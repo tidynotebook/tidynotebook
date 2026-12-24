@@ -105,9 +105,11 @@ Friday`, `every 15th`, `every last day of the month`, `every year on 5 March`.
 - The app marks the words that it reads as a date, a time or a repeat. To keep
   such words in the name, press <kbd>Backspace</kbd> directly after them. The
   mark goes away and the words stay. Words in quotation marks always stay.
+- When words can also be a part of the name, the app keeps them in the name. An
+  hour such as `at 5` is a time only when you also type a day, as in
+  `tomorrow at 5`.
 - `at 1` to `at 6` are in the afternoon. For the early morning, type `05:00` or
   `5am`.
-
 - To add a description, press <kbd>Tab</kbd> after you type the to-do.
 - To change the order of a list, select **Sort tasks**.
 - A to-do belongs to the workspace where you make it. To see the to-dos of all

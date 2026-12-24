@@ -22,6 +22,7 @@ import {
   namedDateWords,
   ordinalDay,
   phraseEnd,
+  strictEnd,
   weekdayWords,
   type DateOrder,
 } from './english-date.ts';
@@ -29,7 +30,7 @@ import {
 const ordinalWords = 'first|1st|second|2nd|third|3rd|fourth|4th|last';
 const weekdayList = `(?:${weekdayWords})(?:(?:,? and |, ?| ?& ?| )(?:${weekdayWords})(?![\\p{L}\\p{N}_]))*`;
 const ofMonth = ' of (?:the|each|every) month';
-const monthlyDay = 'month on (?:the )?(?:[0-9]{1,2}(?:st|nd|rd|th)?|last day)';
+const monthlyDay = `on (?:the )?(?:[0-9]{1,2}(?:st|nd|rd|th)?|last day)${phraseEnd}`;
 const adverbs = new Map([
   ['daily', 'day'],
   ['everyday', 'day'],
@@ -40,21 +41,26 @@ const adverbs = new Map([
   ['yearly', 'year'],
   ['annually', 'year'],
 ]);
-// "Send the weekly report" and "Daily standup" name a thing, not a rule.
-const adverbWords = `(?<!^\\s*|(?:the|an?|my|our|your|this|last|next|first) )(?:${[...adverbs.keys()].join('|')})${phraseEnd}`;
-const everyWords = `(?:every|each) (?:${[
+// "Send the weekly report", "Daily standup" and "twice weekly" are no rule.
+const beforeName =
+  'the|an?|my|our|your|this|last|next|first|from|to|and|or|than|vs|per|of|is|more|less|twice|thrice|times';
+const adverbWords = `(?<!^\\s*|(?:${beforeName}) )(?:monthly ${monthlyDay}|(?:${[...adverbs.keys()].join('|')})${strictEnd})`;
+const monthlyWords = `(?:(?:due )?on )?(?:the )?(?:${ordinalDay}|first|last day|(?:${ordinalWords}) (?:${weekdayWords})) of (?:every|each) (?:(?:${countWords}|other) )?months?`;
+const units = [
   `(?:${ordinalWords}) (?:${weekdayWords})(?:${ofMonth})?`,
   `last day${ofMonth}`,
-  monthlyDay,
+  `month ${monthlyDay}`,
   `year on ${namedDateWords}`,
   `(?:(?:${countWords}|other) )?weeks? on ${weekdayList}`,
   `(?:other )?${weekdayList}`,
   `${ordinalDay}(?:${ofMonth}|${phraseEnd})`,
   `(?:(?:${countWords}|other) )?(?:weekdays?|weekends?|days?|weeks?|fortnights?|months?|quarters?|years?)`,
-].join('|')})`;
-const everyDayPart = `(?:every|each)(?= (?:${dayParts}))`;
+].join('|');
+// "Each day counts" is a name.
+const everyWords = `(?<!of )(?:every (?:${units})|each (?:${units})${phraseEnd})`;
+const everyDayPart = `(?<!of )(?:every|each)(?= (?:${dayParts}))`;
 export const repeatEndWords = `(?:(?:until|till) ${dateWords}|for ${countWords} (?:days?|weeks?|months?|years?))`;
-export const repeatWords = `(?:${everyWords}(?: (?:until|till) ${dateWords})?|${everyDayPart}|${adverbWords})`;
+export const repeatWords = `(?:(?:${monthlyWords}|${everyWords})(?: (?:until|till) ${dateWords})?|${everyDayPart}|${adverbWords})`;
 
 const ordinals = new Map<string, 1 | 2 | 3 | 4 | 'last'>([
   ['first', 1],
@@ -166,6 +172,26 @@ function englishPattern(
     : unitPattern(unit.replace(/s$/, ''), interval, today);
 }
 
+/** Reads "the 1st of each month" and "the last Friday of every 2 months". */
+function dayOfEachMonth(
+  words: string,
+  today: CalendarDate,
+  order: DateOrder,
+): Pattern | null {
+  const [, day, count] =
+    /^(?:due )?(?:on )?(?:the )?(?!every |each )(.+) of (?:every|each) (?:(\S+) )?months?$/.exec(
+      words,
+    ) ?? [];
+  const pattern =
+    day && englishPattern(day === 'first' ? '1st' : day, today, order);
+  return pattern
+    ? {
+        ...pattern,
+        interval: !count ? 1 : count === 'other' ? 2 : englishCount(count),
+      }
+    : null;
+}
+
 /** `start` is the first day of the rule; the end date reads from `today`. */
 export function englishRepeat(
   text: string,
@@ -174,9 +200,17 @@ export function englishRepeat(
   start: CalendarDate = today,
 ): RepeatRule | null {
   const [words = '', end] = text.toLowerCase().split(/ (?:until|till) /);
-  const phrase =
-    adverbs.get(words) ?? (words.replace(/^(?:every|each) ?/, '') || 'day');
-  const pattern = englishPattern(phrase, start, order);
+  const pattern =
+    dayOfEachMonth(words, start, order) ??
+    englishPattern(
+      adverbs.get(words) ??
+        (words
+          .replace(/^(?:every|each) ?/, '')
+          .replace(/^monthly on /, 'month on ') ||
+          'day'),
+      start,
+      order,
+    );
   if (!pattern) return null;
   const anchorDate = formatCalendarDate(start);
   const candidate = { ...pattern, anchor: anchorDate };

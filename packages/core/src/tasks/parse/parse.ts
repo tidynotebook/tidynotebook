@@ -10,11 +10,16 @@ import type { Priority } from '../model.ts';
 import {
   dateLead,
   dateWords,
+  dayParts,
   englishDate,
   englishWeekday,
+  monthWords,
+  weekdayWords,
   type DateOrder,
 } from './english-date.ts';
 import {
+  bareTimeWords,
+  dayPartOf,
   dayPartWords,
   englishTime,
   followsDate,
@@ -72,33 +77,105 @@ export type ParseIssue = InputRange &
 function overlaps(a: InputRange, b: InputRange) {
   return a.start < b.end && b.start < a.end;
 }
-const phrase = (grammar: string) =>
+const whole = (grammar: string) =>
   new RegExp(
     `(?<![\\p{L}\\p{N}_])(?:${grammar})(?![\\p{L}\\p{N}_]|['’]\\p{L})`,
     'giu',
   );
+/** Words that stand alone: not in "sun-dried", "10:30/11:00" or "#today". */
+const phrase = (grammar: string) =>
+  whole(`(?<!#|[\\p{L}\\p{N}][-–/.@])(?:${grammar})(?![-–/.@][\\p{L}\\p{N}])`);
 const phrases = {
-  quote: phrase('"[^"]+"|“[^”]+”'),
-  unknownMember: phrase('\\+[\\p{L}\\p{M}\\p{N}_-]+'),
+  quote: whole('"[^"]+"|“[^”]+”'),
+  unknownMember: whole('\\+[\\p{L}\\p{M}\\p{N}_-]+'),
   repeat: phrase(repeatWords),
   repeatEnd: phrase(repeatEndWords),
   relativeTime: phrase(relativeTimeWords),
   timeRange: phrase(timeRangeWords),
   time: phrase(timeWords),
+  bareTime: new RegExp(`^(?:${bareTimeWords})$`, 'iu'),
   dayPart: phrase(dayPartWords),
-  date: phrase(`(?:${dateLead} )?${dateWords}`),
-  dateAfterRepeat: phrase(`(?:${dateLead} |from )?${dateWords}`),
+  date: phrase(`(?:${dateLead} |@)?${dateWords}`),
+  dateAfterRepeat: phrase(`(?:${dateLead} |@|from )?${dateWords}`),
   tonight: phrase('tonight'),
   priority: phrase('p[1-4]'),
 };
-const leadWords = new RegExp(`^(?:${dateLead}|from) `, 'i');
+const leadWords = new RegExp(`^(?:(?:${dateLead}|from) |@)`, 'i');
 
-function matches(text: string, grammar: RegExp) {
-  return Array.from(text.matchAll(grammar), (m) => ({
-    start: m.index,
-    end: m.index + m[0].length,
-    text: m[0],
-  }));
+/** The parser reads no more than this, because its time grows with the line. */
+const readLimit = 1000;
+
+function readPart(text: string): string {
+  if (text.length <= readLimit) return text;
+  return text.slice(0, text.lastIndexOf(' ', readLimit) + 1);
+}
+
+/** The matches outside the ranges, with the free part of one that overlaps. */
+function matches(
+  text: string,
+  grammar: RegExp,
+  used: readonly InputRange[] = [],
+) {
+  const found: (InputRange & { readonly text: string })[] = [];
+  const next = (source: string, from: number) => {
+    grammar.lastIndex = from;
+    const match = grammar.exec(source);
+    return (
+      match && {
+        start: match.index,
+        end: match.index + match[0].length,
+        text: match[0],
+      }
+    );
+  };
+  let at = 0;
+  for (let match = next(text, at); match; match = next(text, at)) {
+    const { start } = match;
+    const range = match;
+    const block = used
+      .filter((other) => overlaps(range, other))
+      .sort((a, b) => a.start - b.start)[0];
+    if (!block) {
+      found.push(match);
+      at = match.end;
+      continue;
+    }
+    const before =
+      block.start > start ? next(text.slice(0, block.start), start) : null;
+    if (before?.start === start) found.push(before);
+    at = block.end;
+  }
+  return found;
+}
+
+const nameWord = /^\p{Lu}\p{Ll}/u;
+const datedWord = new RegExp(
+  `^(?:${weekdayWords}|${monthWords}|by|on|for|from|at|due|starting|beginning)(?!\\p{L})`,
+  'iu',
+);
+const nextDayPart = new RegExp(`^ (?=\\p{L})(?:${dayParts})(?!\\p{L})`, 'iu');
+
+/** Whether the words are capitalized as in a name, such as "USA Today". */
+function inName(
+  line: string,
+  { start, end, text }: InputRange & { text: string },
+) {
+  if (/(?:^|[.!?:;,()–—-])\s*$/.test(line.slice(0, start))) return false;
+  const after = nextDayPart.exec(line.slice(end))?.[0].trim();
+  return (
+    (after !== undefined && nameWord.test(after)) ||
+    text.split(' ').some((word) => nameWord.test(word) && !datedWord.test(word))
+  );
+}
+
+/** "Read SQL in 10 minutes" names the work. "Call in 10 minutes" does not. */
+const workInTime =
+  /^\s*(?:read|learn|watch|study|teach|explain|master|run)\s+\S.*$/i;
+function namesDuration(
+  line: string,
+  { start, text }: InputRange & { text: string },
+) {
+  return /^in /i.test(text) && workInTime.test(line.slice(0, start));
 }
 
 const memberName = (text: string) =>
@@ -160,6 +237,7 @@ function repeatFrom(
 
 /** The words of one line that are read, with their meaning. */
 function createLine(text: string, literal: readonly InputRange[]) {
+  const readable = readPart(text);
   const parts: TaskPart[] = [],
     issues: ParseIssue[] = [];
   const occupied: InputRange[] = [...literal];
@@ -177,7 +255,11 @@ function createLine(text: string, literal: readonly InputRange[]) {
     parts,
     issues,
     free,
-    find: (grammar: RegExp) => matches(text, grammar).filter(free),
+    readable,
+    find: (grammar: RegExp) =>
+      matches(readable, grammar, occupied).filter(
+        (span) => !inName(text, span) && !namesDuration(text, span),
+      ),
     occupy: (...ranges: readonly InputRange[]) => occupied.push(...ranges),
     /** Adds a part with no check for a second part of its kind. */
     add(range: InputRange, part: ParsedValue) {
@@ -209,7 +291,7 @@ type Clock = {
 function readMembers(line: Line, context: TaskParseContext): string {
   let zone = context.timeZone;
   for (const { members, ...span } of memberMatches(
-    line.text,
+    line.readable,
     context.members,
   )) {
     if (!line.free(span)) continue;
@@ -269,7 +351,17 @@ function readRelativeTime(line: Line, clock: Clock) {
   }
 }
 
-function readTimes(line: Line) {
+/** Whether the line names a day, so that a bare hour can be its time. */
+function namesDay(line: Line, clock: Clock, found: boolean): boolean {
+  return (
+    found ||
+    line
+      .find(phrases.date)
+      .some((span) => dayOf(span.text.replace(leadWords, ''), clock, undefined))
+  );
+}
+
+function readTimes(line: Line, clock: Clock, found: boolean) {
   line.occupy(...line.find(phrases.timeRange));
   const dayParts = line
     .find(phrases.dayPart)
@@ -284,13 +376,15 @@ function readTimes(line: Line) {
     if (value && (/\d|noon/i.test(span.text) || !hasClock(span)))
       line.accept(span, { kind: 'time', value });
   }
-  const night = matches(line.text, phrases.tonight).length
-    ? 'night'
-    : undefined;
+  const night = line.find(phrases.tonight).length ? 'night' : undefined;
+  const dated = dayParts.length > 0 || namesDay(line, clock, found);
   for (const span of line.find(phrases.time)) {
+    if (!dated && phrases.bareTime.test(span.text)) continue;
     const beside = dayParts.find(line.free);
-    const part = beside && /[a-z]+$/i.exec(beside.text)?.[0].toLowerCase();
-    const value = englishTime(span.text, part ?? night);
+    const value = englishTime(
+      span.text,
+      (beside && dayPartOf(beside.text)) ?? night,
+    );
     if (!value) continue;
     line.accept(span, { kind: 'time', value });
     if (beside) line.add(beside, { kind: 'time', value });
@@ -384,7 +478,7 @@ function titleOf({ text, parts }: Line): string {
 
 export function parseTaskInput(text: string, context: TaskParseContext) {
   const line = createLine(text, context.literal ?? []);
-  line.occupy(...matches(text, phrases.quote));
+  line.occupy(...matches(line.readable, phrases.quote));
   const zone = readMembers(line, context);
   const local = floatingTimeAt(context.instant, zone);
   const today = parseCalendarDate(local.date);
@@ -394,7 +488,7 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
   const clock: Clock = { instant, zone, local, today, order };
   const repeats = readRepeats(line, clock);
   readRelativeTime(line, clock);
-  readTimes(line);
+  readTimes(line, clock, repeats.found);
   readDates(line, clock, repeats);
   readRepeatEnd(line, clock, repeats.ending);
   for (const span of repeats.pending) line.invalidRepeat(span);

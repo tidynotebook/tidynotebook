@@ -114,13 +114,22 @@ const phrases = [
   ['Call in 45 min', 'Call', '2026-11-30 10:45'],
   ['Pay rent, tomorrow', 'Pay rent', '2026-12-01'],
   ['Read "The Day After Tomorrow"', 'Read "The Day After Tomorrow"', ''],
-  ['Buy sun cream', 'Buy sun cream', ''],
-  ['Meet at 5 Guys', 'Meet at 5 Guys', ''],
-  ['Meet on the 1st floor', 'Meet on the 1st floor', ''],
   ['Meet Tuesday 3-4pm', 'Meet 3-4pm', '2026-12-01'],
-  ['Out until Friday', 'Out until Friday', ''],
-  ['Write the daily report', 'Write the daily report', ''],
-  ['Weekly report', 'Weekly report', ''],
+  ['Dinner Sun evening at 7', 'Dinner', '2026-12-06 19:00'],
+  ['Church Sun morning', 'Church', '2026-12-06 09:00'],
+  ['Brunch on Sun with Bo', 'Brunch with Bo', '2026-12-06'],
+  ['Cut costs by 10% by Friday', 'Cut costs by 10%', '2026-12-04'],
+  ['Raise budget by 20 tomorrow', 'Raise budget by 20', '2026-12-01'],
+  ['Dinner tomorrow at 19', 'Dinner', '2026-12-01 19:00'],
+  ['Party tonight at 12', 'Party at 12', '2026-11-30'],
+  ['Party tonight at 1am', 'Party at 1am', '2026-11-30'],
+  ['Pack tonight at 05:00', 'Pack at 05:00', '2026-11-30'],
+  ['Party tonight at 8:30', 'Party', '2026-11-30 20:30'],
+  ['Dinner tomorrow evening at 12', 'Dinner evening at 12', '2026-12-01'],
+  ['Lunch @Friday', 'Lunch', '2026-12-04'],
+  ['Call Mum. Tomorrow', 'Call Mum.', '2026-12-01'],
+  ['Submit Report By Friday', 'Submit Report', '2026-12-04'],
+  ['CALL BO TOMORROW', 'CALL BO', '2026-12-01'],
 ] as const;
 for (const [text, title, due] of phrases)
   await test('phrase ' + text, () => {
@@ -137,6 +146,70 @@ for (const [text, title, due] of phrases)
       due,
     );
   });
+const names = [
+  'Cut costs by 10%',
+  'Cut costs by 10 %',
+  'Buy at 10,000',
+  'Look at 4-page draft',
+  'Arrive at 7-Eleven',
+  'Sell at 5€',
+  'Sell at 5 €',
+  'Print at 16:9',
+  'Reduce by 2.5',
+  'Divide 12 by 4',
+  'Raise budget by 20',
+  'Keep fridge at 4',
+  'Cap spend at 5.50',
+  'Set the oven at 200',
+  'Meet at 5 Guys',
+  'Sync bi-weekly',
+  'Sync twice weekly',
+  'Take pills 3 times daily',
+  'Read Entertainment Weekly',
+  'Switch Netflix from monthly to yearly',
+  'Compare weekly and monthly plans',
+  'Write the daily report',
+  'Weekly report',
+  'Send a weekly summary',
+  'Work on the weekend plan',
+  'Plan next weekend trip',
+  'Each day counts poster',
+  'Give each week a theme',
+  'Raise the price of each month',
+  'Read SQL in 10 minutes',
+  'Learn Spanish in 30 days',
+  'Watch Rome in a day',
+  'Install 10.4.2025 build',
+  'Buy 1/2 kg of flour',
+  'Offer 24/7 support',
+  'Watch This Morning',
+  'Watch Saturday Night Live',
+  'Read USA Today',
+  'Read The Day After Tomorrow',
+  'Watch High Noon',
+  'Plan the Black Friday sale',
+  'Buy sun cream',
+  'Buy sun-dried tomatoes',
+  'Draw the sun and the moon',
+  'Update the sat nav',
+  'Open Mon-Fri',
+  'Renew today.com',
+  'Post #friday picture',
+  'Read non-daily news',
+  'Meet on the 1st floor',
+  'Clean the 1st and 2nd floor',
+  'Write end of month report',
+  'Out until Friday',
+  'Make every second count',
+] as const;
+for (const text of names)
+  await test('stays a name: ' + text, () =>
+    assert.deepEqual(parseTaskInput(text, context), {
+      title: text,
+      parts: [],
+      issues: [],
+    }),
+  );
 const rules = [
   ['daily', { frequency: 'daily' }, 1, '2026-11-30'],
   ['every three days', { frequency: 'daily' }, 3, '2026-11-30'],
@@ -159,6 +232,31 @@ const rules = [
     '2026-12-06',
   ],
   ['every weekend', { frequency: 'weekly', weekdays: [6] }, 1, '2026-12-05'],
+  ['each week', { frequency: 'weekly', weekdays: [1] }, 1, '2026-11-30'],
+  [
+    'on the 1st of each month',
+    { frequency: 'monthly', on: { day: 1 } },
+    1,
+    '2026-12-01',
+  ],
+  [
+    'on the 1st of every month',
+    { frequency: 'monthly', on: { day: 1 } },
+    1,
+    '2026-12-01',
+  ],
+  [
+    'on the last Friday of every 2 months',
+    { frequency: 'monthly', on: { ordinal: 'last', weekday: 5 } },
+    2,
+    '2026-12-25',
+  ],
+  [
+    'monthly on the last day',
+    { frequency: 'monthly', on: { day: 'last' } },
+    1,
+    '2026-11-30',
+  ],
   ['every 15th', { frequency: 'monthly', on: { day: 15 } }, 1, '2026-12-15'],
   [
     'every last day of the month',
@@ -196,6 +294,31 @@ await test('the end of a repeat rule can stand apart from the rule', () => {
       else assert.deepEqual([part.kind, part.value], ['time', '08:00']);
     assert.equal(parts.length, 3);
   }
+});
+await test('a date beside words that another part reads is not hidden', () => {
+  const values = (text: string) =>
+    parseTaskInput(text, context).parts.map((part) =>
+      part.kind === 'repeat' ? part.value.until : part.value,
+    );
+  assert.equal(
+    parseTaskInput('Swim every Friday next week', context).title,
+    'Swim',
+  );
+  assert.deepEqual(values('Swim every Friday next week'), [
+    undefined,
+    '2026-12-11',
+  ]);
+  assert.deepEqual(values('Swim every day for 1 week from tomorrow'), [
+    '2026-12-07',
+    '2026-12-07',
+    '2026-12-01',
+  ]);
+});
+await test('a long line is read only to its limit', () => {
+  const text = 'tomorrow morning '.repeat(2500) + 'today';
+  const { title, issues } = parseTaskInput(text, context);
+  assert.ok(title.endsWith('tomorrow morning today'));
+  assert.ok(issues.length < 200);
 });
 await test('member names use the longest match and preserve ambiguous or unknown names', () => {
   assert.equal(

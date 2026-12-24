@@ -12,7 +12,9 @@ const clock = `(?:noon|[0-9]{1,2}:[0-9]{2}(?: ?${period})?|[0-9]{1,2}(?:\\.[0-9]
 const bareClock = `[0-9]{1,2}(?:\\.[0-9]{2})?${phraseEnd}`;
 const inDayPart = ` in the (?:${dayParts})`;
 
-export const timeWords = `(?:(?:at |by |@ ?)?(?:${clock}|[0-9]{1,2}(?=${inDayPart}))|(?:at |by |@ ?)${bareClock})(?:${inDayPart})?`;
+/** An hour with no other sign of a time, such as "at 5" or "by 9.30". */
+export const bareTimeWords = `(?:(?:at |@ ?)${bareClock}|(?<![0-9]\\s)by (?:[1-9]|1[0-2])(?:\\.[0-9]{2})?${phraseEnd})`;
+export const timeWords = `(?:(?:at |by |@ ?)?(?:${clock}|[0-9]{1,2}(?=${inDayPart}))|${bareTimeWords})(?:${inDayPart})?`;
 export const timeRangeWords = `[0-9]{1,2}(?:[:.][0-9]{2})?(?: ?${period})? ?[-–] ?${clock}`;
 export const dayPartWords = `(?:in the )?(?:${dayParts})(?: (?:${clock}|(?:at |@ ?)(?:${clock}|${bareClock}))|${phraseEnd})`;
 export const relativeTimeWords = `in (?:half an|${countWords}) (?:minutes?|mins?|hours?|hrs?)`;
@@ -34,7 +36,15 @@ const dayPartTimes = new Map([
   ['night', '21:00'],
 ]);
 
-function dayPartOf(text: string): string | undefined {
+/** The hours that a person writes with no "am" or "pm" in a part of the day. */
+const partHours = new Map([
+  ['morning', [1, 11]],
+  ['afternoon', [1, 12]],
+  ['evening', [4, 11]],
+  ['night', [5, 11]],
+]);
+
+export function dayPartOf(text: string): string | undefined {
   return new RegExp(`(?:${dayParts})`, 'i').exec(text)?.[0].toLowerCase();
 }
 
@@ -52,23 +62,45 @@ export function englishTime(
     .trim()
     .replace(/^(?:at |by |@ ?)/, '');
   if (!word) return dayPartTimes.get(part ?? '') ?? null;
-  if (word === 'noon') return '12:00';
+  if (word === 'noon') return part && part !== 'afternoon' ? null : '12:00';
   const match = /^(\d{1,2})(?:([:.])(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/.exec(
     word,
   );
   if (!match) return null;
-  const [, digits, separator, minute = '00', suffix] = match;
+  const [, digits = '', separator, minute = '00', suffix] = match;
+  if (Number(minute) > 59) return null;
+  const hour = suffix
+    ? twelveHour(Number(digits), suffix.startsWith('p'), part)
+    : part
+      ? hourInPart(digits, part)
+      : bareHour(Number(digits), separator === ':');
+  return hour === null ? null : String(hour).padStart(2, '0') + ':' + minute;
+}
+
+function twelveHour(
+  hour: number,
+  afternoon: boolean,
+  part: string | undefined,
+): number | null {
+  // "tonight at 1am" is on the next day, so the date of the line is wrong.
+  if (hour < 1 || hour > 12 || (part === 'night' && !afternoon)) return null;
+  return (hour % 12) + (afternoon ? 12 : 0);
+}
+
+function hourInPart(digits: string, part: string): number | null {
   const hour = Number(digits);
-  if (Number(minute) > 59 || (suffix ? hour < 1 || hour > 12 : hour > 23))
-    return null;
-  const afternoon = suffix
-    ? suffix.startsWith('p')
-    : part && part !== 'morning'
-      ? hour < 12
-      : // "at 5" is in the afternoon. "05:00" is a time of 24 hours.
-        !part && separator !== ':' && hour >= 1 && hour <= 6;
-  const value = suffix || afternoon ? (hour % 12) + (afternoon ? 12 : 0) : hour;
-  return String(value).padStart(2, '0') + ':' + minute;
+  if (hour > 12) return hour < 24 ? hour : null;
+  const [from = 0, to = 12] = partHours.get(part) ?? [];
+  if (hour < from || hour > to) return null;
+  if (part === 'morning') return hour;
+  // "tonight at 05:00" is a time of 24 hours, on the next day.
+  return digits.startsWith('0') ? null : (hour % 12) + 12;
+}
+
+/** "at 5" is in the afternoon. "05:00" is a time of 24 hours. */
+function bareHour(hour: number, exact: boolean): number | null {
+  if (hour > 23) return null;
+  return !exact && hour >= 1 && hour <= 6 ? hour + 12 : hour;
 }
 
 export function relativeMinutes(text: string): number {
