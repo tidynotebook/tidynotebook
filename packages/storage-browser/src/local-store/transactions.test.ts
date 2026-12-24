@@ -55,21 +55,17 @@ const trash = async (store: LocalStore, digest: string): Promise<void> => {
 
 // Dexie follows a native `await` with one count for the whole page. A
 // transaction whose function is not `async` takes one from that count at its
-// end, and another transaction then ends before its last write.
-for (const [name, read] of [
-  ['the sync position', (store: LocalStore) => store.readCursor(...place)],
-  ['the notes', (store: LocalStore) => store.listLocalFiles(...place)],
-  ['a note', (store: LocalStore) => store.readCachedNote(...place, 'note')],
-] as const)
-  await test(`a write stays whole while the app reads ${name}`, async (t) => {
-    const { store, mutationId } = await device(t);
-    const refusal = { errorCode: 'quota' };
-    await Promise.all([
-      read(store),
-      store.markConflict('me', mutationId, refusal),
-    ]);
-    assert.equal((await store.pending(...place))[0]?.state, 'conflict');
-    const digest = await contentDigest('');
-    await Promise.all([read(store), trash(store, digest)]);
-    assert.equal(await store.readCursor(...place), '1');
-  });
+// end, and another transaction then ends before its last write. The check
+// `tools/checks/local-transactions.test.mjs` finds each such function.
+await test('a write stays whole while the app reads the sync position', async (t) => {
+  const { store, mutationId } = await device(t);
+  const refusal = { errorCode: 'quota' };
+  await Promise.all([
+    store.readCursor(...place),
+    store.markConflict('me', mutationId, refusal),
+  ]);
+  assert.equal((await store.pending(...place))[0]?.state, 'conflict');
+  const digest = await contentDigest('');
+  await Promise.all([store.readCursor(...place), trash(store, digest)]);
+  assert.equal(await store.readCursor(...place), '1');
+});
