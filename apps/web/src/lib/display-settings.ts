@@ -83,12 +83,28 @@ function readKept(): KeptDisplay | null {
   }
 }
 
+let painted: DisplayPreferences | null = null;
+const watchers = new Set<() => void>();
+
+/** What this page painted last, or `null` before its first change. */
+export function paintedDisplay(): DisplayPreferences | null {
+  return painted;
+}
+
+/** Tells an open Settings page that the account painted another choice. */
+export function watchDisplay(changed: () => void): () => void {
+  watchers.add(changed);
+  return () => watchers.delete(changed);
+}
+
 /** Paints a choice and keeps it. False when this device cannot keep it. */
 function apply(display: DisplayPreferences, chosen: boolean): boolean {
   const properties = displayProperties(display);
   const { style } = window.document.documentElement;
   for (const [name, value] of Object.entries(properties))
     style.setProperty(name, value);
+  painted = display;
+  for (const changed of watchers) changed();
   // An open editor measures its lines again on a resize and on nothing that a
   // change of a custom property causes.
   window.dispatchEvent(new Event('resize'));
@@ -108,7 +124,7 @@ export function followAccountDisplay(stored: DisplayPreferences): void {
   if (readKept()?.chosen !== true) apply(displayPreferencesOf(stored), false);
 }
 
-/** The choice in force on this device. */
+/** The choice in force on this device before the page painted another one. */
 export function currentDisplay(
   stored: DisplayPreferences | undefined,
 ): DisplayPreferences {

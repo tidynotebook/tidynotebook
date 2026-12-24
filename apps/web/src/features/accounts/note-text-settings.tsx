@@ -5,7 +5,7 @@
  * which takes the same custom properties. The account gets it in the
  * background.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   defaultDisplayPreferences,
   isDefaultDisplay,
@@ -27,7 +27,12 @@ import {
   TypefaceTile,
 } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
-import { currentDisplay, displaySync } from '../../lib/display-settings.ts';
+import {
+  currentDisplay,
+  displaySync,
+  paintedDisplay,
+  watchDisplay,
+} from '../../lib/display-settings.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { track } from '../../lib/product-analytics.ts';
 import { SettingRow, SettingsSection } from './settings-section.tsx';
@@ -57,9 +62,9 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
 
 export function NoteTextSettings(): ReactNode {
   const { account, adoptPreferences } = useSession();
-  const [display, setDisplay] = useState(() =>
-    currentDisplay(account?.preferences.display),
-  );
+  const display =
+    useSyncExternalStore(watchDisplay, paintedDisplay) ??
+    currentDisplay(account?.preferences.display);
   const [problem, setProblem] = useState<string | null>(null);
   const sync = useMemo(
     () => displaySync(adoptPreferences, setProblem),
@@ -67,9 +72,7 @@ export function NoteTextSettings(): ReactNode {
   );
 
   function choose(change: Partial<DisplayPreferences>): void {
-    const next = { ...display, ...change };
-    setDisplay(next);
-    sync.choose(next);
+    sync.choose({ ...display, ...change });
     track('settings.changed', { setting: 'other' });
   }
 
@@ -135,17 +138,19 @@ export function NoteTextSettings(): ReactNode {
             help="The longest line of a note on a wide screen."
             stackValueOnPhone
           >
-            <SegmentedControl label="Line width">
-              {widths.map(({ value, name }) => (
-                <Segment
-                  key={value}
-                  pressed={display.lineWidth === value}
-                  onClick={() => choose({ lineWidth: value })}
-                >
-                  {name}
-                </Segment>
-              ))}
-            </SegmentedControl>
+            <div className="narrow-coarse:w-full">
+              <SegmentedControl label="Line width">
+                {widths.map(({ value, name }) => (
+                  <Segment
+                    key={value}
+                    pressed={display.lineWidth === value}
+                    onClick={() => choose({ lineWidth: value })}
+                  >
+                    {name}
+                  </Segment>
+                ))}
+              </SegmentedControl>
+            </div>
           </SettingRow>
         </Card>
         {problem === null ? null : <Notice tone="problem" message={problem} />}
