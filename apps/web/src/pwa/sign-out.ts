@@ -1,5 +1,6 @@
 import { signOut as signOutRequest } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
+import { forgetIdleFavourites } from '../lib/forget-favourites.ts';
 import { forgetPushChannel } from './push.ts';
 
 /** Why a sign-out cannot continue yet. */
@@ -84,9 +85,9 @@ export async function signOutKeepingWork(
   revokeSession: () => Promise<void> = revokeSessionViaClient,
 ): Promise<void> {
   await revokeSession();
-  if (store === null) return;
   try {
-    await store.clearIdleAccounts(null);
+    forgetIdleFavourites(null);
+    await store?.clearIdleAccounts(null);
   } catch {
     // Stated above.
   }

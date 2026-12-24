@@ -6325,7 +6325,7 @@
       "get": {
         "operationId": "listFavorites",
         "summary": "List the favorites of the signed in member.",
-        "description": "Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone. The favorites of another member are never part of the answer.",
+        "description": "Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.",
         "tags": [
           "workspaces"
         ],
@@ -6335,6 +6335,9 @@
           },
           {
             "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FavoritesAccount"
           }
         ],
         "responses": {
@@ -6367,7 +6370,7 @@
       "post": {
         "operationId": "changeFavorites",
         "summary": "Change the favorites of the signed in member.",
-        "description": "Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing, and a change that is sent again gives the same list. The list holds at most 200 items, and an item after that is not added.",
+        "description": "Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.",
         "tags": [
           "workspaces"
         ],
@@ -6377,6 +6380,9 @@
           },
           {
             "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FavoritesAccount"
           }
         ],
         "requestBody": {
@@ -11115,6 +11121,17 @@
           "minLength": 1,
           "maxLength": 8192,
           "pattern": "^[A-Za-z0-9_-]+(\\.[a-f0-9]{64})?$"
+        }
+      },
+      "FavoritesAccount": {
+        "name": "accountId",
+        "in": "query",
+        "required": true,
+        "style": "form",
+        "explode": true,
+        "description": "The account whose favorites the device means. The request is refused when the session belongs to another account.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
         }
       },
       "PublishedNote": {
@@ -16120,12 +16137,16 @@
       },
       "FavoriteChanges": {
         "type": "object",
-        "description": "Changes of the favorites of one member, in their order.",
+        "description": "One batch of changes of the favorites of one member, in their order.",
         "additionalProperties": false,
         "required": [
+          "batchId",
           "changes"
         ],
         "properties": {
+          "batchId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
           "changes": {
             "type": "array",
             "minItems": 1,

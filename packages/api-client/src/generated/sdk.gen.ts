@@ -1714,7 +1714,7 @@ export const inspectWorkspaceExport = <ThrowOnError extends boolean = false>(opt
 /**
  * List the favorites of the signed in member.
  *
- * Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone. The favorites of another member are never part of the answer.
+ * Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.
  */
 export const listFavorites = <ThrowOnError extends boolean = false>(options: Options<ListFavoritesData, ThrowOnError>): RequestResult<ListFavoritesResponses, ListFavoritesErrors, ThrowOnError> => (options.client ?? client).get<ListFavoritesResponses, ListFavoritesErrors, ThrowOnError>({
     security: [{
@@ -1733,7 +1733,7 @@ export const listFavorites = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Change the favorites of the signed in member.
  *
- * Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing, and a change that is sent again gives the same list. The list holds at most 200 items, and an item after that is not added.
+ * Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.
  */
 export const changeFavorites = <ThrowOnError extends boolean = false>(options: Options<ChangeFavoritesData, ThrowOnError>): RequestResult<ChangeFavoritesResponses, ChangeFavoritesErrors, ThrowOnError> => (options.client ?? client).post<ChangeFavoritesResponses, ChangeFavoritesErrors, ThrowOnError>({
     security: [{

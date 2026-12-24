@@ -46,6 +46,11 @@ export function useIdleAccountReset(
 ): void {
   useEffect(() => {
     if (store === null || confirmedAccountId === null) return;
+    void import('../lib/forget-favourites.ts')
+      .then(({ forgetIdleFavourites }) =>
+        forgetIdleFavourites(confirmedAccountId),
+      )
+      .catch(() => {});
     void store.clearIdleAccounts(confirmedAccountId).catch(() => {
       // The data stays until the next sign-in tries again. A failed reset
       // takes nothing from the person who is signed in.

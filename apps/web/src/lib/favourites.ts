@@ -16,9 +16,21 @@ export type HeldFavourites = {
   readonly items: readonly Favorite[];
   /** What the person did since then, in order. */
   readonly pending: readonly FavoriteChange[];
+  /**
+   * The first of these changes, which went to the server together. They stay
+   * one batch until the server answers, so a second send is known as the same.
+   */
+  readonly batch: { readonly id: string; readonly count: number } | null;
+  /** Counts the answers, so a tab knows that another tab took one. */
+  readonly round: number;
 };
 
-export const noFavourites: HeldFavourites = { items: [], pending: [] };
+export const noFavourites: HeldFavourites = {
+  items: [],
+  pending: [],
+  batch: null,
+  round: 0,
+};
 
 function text(value: unknown, key: string): string | null {
   if (value === null || typeof value !== 'object') return null;
@@ -72,12 +84,23 @@ function listOf<T>(value: unknown, read: (entry: unknown) => T | null): T[] {
 /** The favourites of a kept copy, or `null` when there is no copy. */
 export function parseFavourites(source: string | null): HeldFavourites | null {
   const held = cachedObject(source);
-  return held === null
-    ? null
-    : {
-        items: listOf(held['items'], itemOf),
-        pending: listOf(held['pending'], changeOf),
-      };
+  if (held === null) return null;
+  const pending = listOf(held['pending'], changeOf);
+  const id = text(held['batch'], 'id');
+  const count = member(held['batch'], 'count');
+  const { round } = held;
+  return {
+    items: listOf(held['items'], itemOf),
+    pending,
+    batch:
+      id !== null &&
+      typeof count === 'number' &&
+      count > 0 &&
+      count <= pending.length
+        ? { id, count }
+        : null,
+    round: typeof round === 'number' ? round : 0,
+  };
 }
 
 /** One favourite that the sidebar shows. */

@@ -2,9 +2,11 @@ CREATE TABLE "workspace_favorites" (
 	"workspace_id" uuid NOT NULL,
 	"account_id" uuid NOT NULL,
 	"items" jsonb NOT NULL,
+	"batches" jsonb NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "workspace_favorites_workspace_id_account_id_pk" PRIMARY KEY("workspace_id","account_id"),
-	CONSTRAINT "workspace_favorites_items_check" CHECK (jsonb_typeof("workspace_favorites"."items") = 'array' and jsonb_array_length("workspace_favorites"."items") <= 200)
+	CONSTRAINT "workspace_favorites_items_check" CHECK (jsonb_typeof("workspace_favorites"."items") = 'array' and jsonb_array_length("workspace_favorites"."items") <= 200),
+	CONSTRAINT "workspace_favorites_batches_check" CHECK (jsonb_typeof("workspace_favorites"."batches") = 'array' and jsonb_array_length("workspace_favorites"."batches") <= 50)
 );
 --> statement-breakpoint
 ALTER TABLE "workspace_favorites" ADD CONSTRAINT "workspace_favorites_membership_fk" FOREIGN KEY ("workspace_id","account_id") REFERENCES "public"."memberships"("workspace_id","account_id") ON DELETE cascade ON UPDATE no action;
@@ -35,7 +37,7 @@ CREATE POLICY workspace_favorites_member_policy ON public.workspace_favorites
 --> statement-breakpoint
 GRANT SELECT, INSERT ON public.workspace_favorites TO notesapp_app;
 --> statement-breakpoint
-GRANT UPDATE (items, updated_at) ON public.workspace_favorites TO notesapp_app;
+GRANT UPDATE (items, batches, updated_at) ON public.workspace_favorites TO notesapp_app;
 --> statement-breakpoint
 CREATE TRIGGER workspace_favorites_locked_guard
 	BEFORE INSERT OR UPDATE OR DELETE ON public.workspace_favorites

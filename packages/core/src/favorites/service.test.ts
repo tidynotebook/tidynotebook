@@ -6,7 +6,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
-import type { Favorite } from './model.ts';
+import {
+  maxFavorites,
+  type Favorite,
+  type FavoriteChange,
+  type StoredFavorites,
+} from './model.ts';
 import { changeFavorites, readFavorites } from './service.ts';
 
 const workspaceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -33,11 +38,11 @@ function unused(): Promise<never> {
 
 /** One workspace in memory, with the favourites of each account. */
 function fakeStore(): WorkspaceStore & {
-  readonly stored: Map<string, readonly Favorite[]>;
+  readonly stored: Map<string, StoredFavorites>;
   readonly roles: Map<string, Role>;
   readonly readOnly: boolean[];
 } {
-  const stored = new Map<string, readonly Favorite[]>();
+  const stored = new Map<string, StoredFavorites>();
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
@@ -47,11 +52,16 @@ function fakeStore(): WorkspaceStore & {
     role: () => Promise.resolve(roles.get(actor.accountId) ?? null),
     templateSettings: unused,
     saveTemplateSettings: unused,
-    favorites: () => Promise.resolve(stored.get(actor.accountId) ?? []),
-    saveFavorites: (items) => {
-      stored.set(actor.accountId, items);
+    favorites: () =>
+      Promise.resolve(
+        stored.get(actor.accountId) ?? { items: [], batches: [] },
+      ),
+    saveFavorites: (next) => {
+      stored.set(actor.accountId, next);
       return Promise.resolve();
     },
+    foldersWithoutNote: (paths) =>
+      Promise.resolve(paths.filter((path) => path.startsWith('Gone'))),
     file: unused,
     dailyNoteSettings: unused,
     saveDailyNoteSettings: unused,
@@ -65,7 +75,8 @@ function fakeStore(): WorkspaceStore & {
     revisionPaths: unused,
     storedSaves: unused,
     parents: unused,
-    purgedFiles: unused,
+    purgedFiles: (fileIds) =>
+      Promise.resolve(fileIds.filter((fileId) => fileId.startsWith('gone'))),
     listFiles: unused,
     listDeletedFiles: unused,
     takenPaths: unused,
@@ -118,39 +129,124 @@ function fakeStore(): WorkspaceStore & {
   };
 }
 
+const ownerOf = (accountId: string) => ({ workspaceId, accountId });
+let batches = 0;
+const batchOf = (...changes: readonly FavoriteChange[]) => ({
+  batchId: `batch-${String((batches += 1))}`,
+  changes,
+});
+const add = (item: Favorite): FavoriteChange => ({ type: 'add', item });
+
 await test('a person who can only read keeps their own favourites', async () => {
   const store = fakeStore();
   store.roles.set(bob, 'viewer');
   const viewer = actorFor(bob, ['read']);
   assert.deepEqual(
-    await changeFavorites(store, viewer, workspaceId, [
-      { type: 'add', item: note },
-      { type: 'add', item: folder },
-      { type: 'move', item: folder, before: note },
-    ]),
+    await changeFavorites(
+      store,
+      viewer,
+      ownerOf(bob),
+      batchOf(add(note), add(folder), {
+        type: 'move',
+        item: folder,
+        before: note,
+      }),
+    ),
     { ok: true, value: [folder, note] },
   );
-  assert.deepEqual(await readFavorites(store, viewer, workspaceId), {
+  assert.deepEqual(await readFavorites(store, viewer, ownerOf(bob)), {
     ok: true,
     value: [folder, note],
   });
   assert.deepEqual(
-    await readFavorites(store, actorFor(alice, ['read']), workspaceId),
+    await readFavorites(store, actorFor(alice, ['read']), ownerOf(alice)),
     { ok: true, value: [] },
   );
   assert.deepEqual(store.readOnly, [false, true, true]);
 });
 
-await test('a change that changes nothing writes nothing', async () => {
+await test('a session of another account reads and changes nothing', async () => {
   const store = fakeStore();
+  store.roles.set(bob, 'editor');
+  const session = actorFor(bob, ['read']);
+  await changeFavorites(store, session, ownerOf(bob), batchOf(add(note)));
+  for (const answer of [
+    await readFavorites(store, session, ownerOf(alice)),
+    await changeFavorites(store, session, ownerOf(alice), batchOf(add(folder))),
+  ]) {
+    assert.ok(!answer.ok);
+    assert.equal(answer.error.code, 'forbidden');
+  }
+  assert.deepEqual(store.stored.get(bob)?.items, [note]);
+  assert.equal(store.stored.has(alice), false);
+});
+
+await test('a batch that comes again changes nothing', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const plan: Favorite = { kind: 'folder', path: 'Plan' };
+  const next: Favorite = { kind: 'folder', path: 'New' };
+  const old: Favorite = { kind: 'folder', path: 'Old plan' };
+  await changeFavorites(
+    store,
+    actor,
+    ownerOf(alice),
+    batchOf(add(plan), add(next)),
+  );
+  const renames = batchOf(
+    { type: 'replace', item: plan, with: old },
+    { type: 'replace', item: next, with: plan },
+  );
+  for (let turn = 0; turn < 2; turn += 1)
+    assert.deepEqual(
+      await changeFavorites(store, actor, ownerOf(alice), renames),
+      { ok: true, value: [old, plan] },
+    );
+});
+
+await test('the server keeps the last 50 batches', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  for (let turn = 0; turn < 60; turn += 1)
+    await changeFavorites(store, actor, ownerOf(alice), batchOf(add(note)));
+  const kept = store.stored.get(alice)?.batches ?? [];
+  assert.equal(kept.length, 50);
+  assert.equal(kept.at(-1), `batch-${String(batches)}`);
+});
+
+await test('a note that was deleted for good goes out of the favourites', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const gone: Favorite = { kind: 'note', fileId: 'gone' };
+  const empty: Favorite = { kind: 'folder', path: 'Gone' };
+  store.stored.set(alice, { items: [gone, empty, note], batches: [] });
+  assert.deepEqual(await readFavorites(store, actor, ownerOf(alice)), {
+    ok: true,
+    value: [empty, note],
+  });
+  await changeFavorites(store, actor, ownerOf(alice), batchOf(add(folder)));
+  assert.deepEqual(store.stored.get(alice)?.items, [empty, note, folder]);
+});
+
+await test('a full list gives the place of an empty folder to a new favourite', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const items = Array.from({ length: maxFavorites }, (_, at): Favorite => ({
+    kind: 'folder',
+    path: at === 0 ? 'Gone' : `Work ${String(at)}`,
+  }));
+  store.stored.set(alice, { items, batches: [] });
+  const read = await readFavorites(store, actor, ownerOf(alice));
+  assert.ok(read.ok);
+  assert.equal(read.value.length, maxFavorites - 1);
   const answer = await changeFavorites(
     store,
-    actorFor(alice, ['read']),
-    workspaceId,
-    [{ type: 'remove', item: note }],
+    actor,
+    ownerOf(alice),
+    batchOf(add(note)),
   );
-  assert.deepEqual(answer, { ok: true, value: [] });
-  assert.equal(store.stored.size, 0);
+  assert.ok(answer.ok);
+  assert.deepEqual(answer.value, [...items.slice(1), note]);
 });
 
 await test('a folder in another spelling refuses the whole request', async () => {
@@ -164,8 +260,8 @@ await test('a folder in another spelling refuses the whole request', async () =>
       const answer = await changeFavorites(
         store,
         actorFor(alice, ['read']),
-        workspaceId,
-        [{ type: 'add', item: note }, change],
+        ownerOf(alice),
+        batchOf(add(note), change),
       );
       assert.ok(!answer.ok, path);
       assert.equal(answer.error.code, 'invalid_path');
@@ -178,10 +274,8 @@ await test('a person with no role gets and changes no favourites', async () => {
   const store = fakeStore();
   const stranger = actorFor(bob, ['read']);
   for (const answer of [
-    await readFavorites(store, stranger, workspaceId),
-    await changeFavorites(store, stranger, workspaceId, [
-      { type: 'add', item: note },
-    ]),
+    await readFavorites(store, stranger, ownerOf(bob)),
+    await changeFavorites(store, stranger, ownerOf(bob), batchOf(add(note))),
   ]) {
     assert.ok(!answer.ok);
     assert.equal(answer.error.code, 'forbidden');

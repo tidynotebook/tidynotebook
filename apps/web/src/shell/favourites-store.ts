@@ -2,13 +2,14 @@
  * The favourites of one member in one workspace on this device.
  *
  * A change shows at once and waits in the kept copy until the server has it.
- * One request runs at a time. A request sends the oldest changes and gets the
- * list after them, and with no change to send it only reads the list. Each
- * change can run a second time with the same result, so a request whose answer
- * was lost is sent again.
+ * One request runs at a time. A request sends the oldest changes as one batch
+ * and gets the list after them, and with no change to send it only reads the
+ * list. The server applies a batch one time, so a batch whose answer was lost is
+ * sent again.
  */
 import {
   applyFavoriteChanges,
+  generateUUID,
   type Favorite,
   type FavoriteChange,
 } from '@tidynotebook/core';
@@ -28,9 +29,10 @@ export type FavouritesDevice = {
   readonly keep: (held: HeldFavourites) => boolean;
   readonly read: () => Promise<SettingsAnswer<readonly Favorite[]>>;
   readonly send: (
+    batchId: string,
     changes: readonly FavoriteChange[],
   ) => Promise<SettingsAnswer<readonly Favorite[]>>;
-  /** Runs one request at a time over all tabs. */
+  /** Runs one request at a time over all tabs, where the browser can. */
   readonly alone: (work: () => Promise<void>) => Promise<void>;
 };
 
@@ -67,22 +69,46 @@ export function createFavouritesStore(device: FavouritesDevice) {
 
   /** One request. Answers whether the server took it. */
   async function request(): Promise<boolean> {
-    const batch = latest().pending.slice(0, changesPerRequest);
+    const { batch, pending, round } = batched(latest());
     const answer = await (
-      batch.length === 0 ? device.read() : device.send(batch)
+      batch === null
+        ? device.read()
+        : device.send(batch.id, pending.slice(0, batch.count))
     ).catch((): SettingsAnswer<readonly Favorite[]> => ({
       kind: 'refused',
       status: 0,
       error: null,
     }));
-    if (answer.kind === 'refused' && !refusedForGood(answer.status))
+    if (closed || (answer.kind === 'refused' && !refusedForGood(answer.status)))
       return false;
     const now = latest();
+    if (now.round !== round) {
+      again = true;
+      return true;
+    }
+    const count = batch?.count ?? 0;
+    if (answer.kind === 'refused' && count > 1) {
+      // One change that the server never takes must not stop the others.
+      const half = { id: generateUUID(), count: Math.floor(count / 2) };
+      keep({ ...now, batch: half, round: round + 1 });
+      return true;
+    }
     keep({
       items: answer.kind === 'stored' ? answer.settings : now.items,
-      pending: now.pending.slice(batch.length),
+      pending: now.pending.slice(count),
+      batch: null,
+      round: round + 1,
     });
     return true;
+  }
+
+  /** The copy with its oldest changes in a batch, when there are some. */
+  function batched(now: HeldFavourites): HeldFavourites {
+    const count = Math.min(now.pending.length, changesPerRequest);
+    if (now.batch !== null || count === 0) return now;
+    const next = { ...now, batch: { id: generateUUID(), count } };
+    keep(next);
+    return next;
   }
 
   async function sync(): Promise<void> {

@@ -5,18 +5,24 @@
  * row policy binds the same two keys again.
  */
 import { and, eq, sql } from 'drizzle-orm';
-import type { Favorite, WorkspaceTransaction } from '@tidynotebook/core';
+import type { StoredFavorites, WorkspaceTransaction } from '@tidynotebook/core';
 import { workspaceFavorites } from '../favorites-schema.ts';
 import type { RepositoryContext } from './context.ts';
 
 export function favoritesRepository(
   context: RepositoryContext,
-): Pick<WorkspaceTransaction, 'favorites' | 'saveFavorites'> {
-  const { db, actor, workspaceId } = context;
+): Pick<
+  WorkspaceTransaction,
+  'favorites' | 'saveFavorites' | 'foldersWithoutNote'
+> {
+  const { client, db, actor, workspaceId } = context;
   return {
-    async favorites(): Promise<readonly Favorite[]> {
+    async favorites(): Promise<StoredFavorites> {
       const rows = await db
-        .select({ items: workspaceFavorites.items })
+        .select({
+          items: workspaceFavorites.items,
+          batches: workspaceFavorites.batches,
+        })
         .from(workspaceFavorites)
         .where(
           and(
@@ -24,20 +30,35 @@ export function favoritesRepository(
             eq(workspaceFavorites.accountId, actor.accountId),
           ),
         );
-      return rows[0]?.items ?? [];
+      return rows[0] ?? { items: [], batches: [] };
     },
 
-    async saveFavorites(items: readonly Favorite[]): Promise<void> {
+    async saveFavorites({ items, batches }: StoredFavorites): Promise<void> {
       await db
         .insert(workspaceFavorites)
-        .values({ workspaceId, accountId: actor.accountId, items })
+        .values({ workspaceId, accountId: actor.accountId, items, batches })
         .onConflictDoUpdate({
           target: [
             workspaceFavorites.workspaceId,
             workspaceFavorites.accountId,
           ],
-          set: { items, updatedAt: sql`now()` },
+          set: { items, batches, updatedAt: sql`now()` },
         });
+    },
+
+    async foldersWithoutNote(
+      paths: readonly string[],
+    ): Promise<readonly string[]> {
+      const { rows } = await client.query<{ path: string }>(
+        `select folder.path from unnest($2::text[]) as folder(path)
+         where not exists (
+           select 1 from live_paths live
+           where live.workspace_id = $1
+             and starts_with(live.path, folder.path || '/')
+         )`,
+        [workspaceId, paths],
+      );
+      return rows.map((row) => row.path);
     },
   };
 }

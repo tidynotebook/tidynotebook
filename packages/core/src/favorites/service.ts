@@ -11,24 +11,77 @@ import type { Actor } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { isStoredFolderPath } from '../files/path.ts';
 import { permitRead } from '../files/permit.ts';
-import type { WorkspaceStore } from '../files/ports.ts';
+import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
   applyFavoriteChanges,
+  maxFavorites,
   type Favorite,
   type FavoriteChange,
 } from './model.ts';
 
+/** How many batches the server knows again. Each device waits for one. */
+const keptBatches = 50;
+
+/**
+ * Whose favourites a device means. A browser has one session for all its tabs,
+ * and a tab can still show another account than the session has. Then the actor
+ * is not this account, and the request is `forbidden`.
+ */
+export type FavoritesOwner = {
+  readonly workspaceId: string;
+  readonly accountId: string;
+};
+
+async function permitOwner(
+  tx: WorkspaceTransaction,
+  actor: Actor,
+  { workspaceId, accountId }: FavoritesOwner,
+): Promise<Result<unknown>> {
+  return accountId === actor.accountId
+    ? permitRead(tx, actor, workspaceId)
+    : fail('forbidden');
+}
+
+/**
+ * The favourites that can still show. A note that was deleted for good never
+ * comes back, so it goes out. A folder can exist on one device alone while it
+ * holds no note, so such a folder goes out only when its place is necessary.
+ */
+async function withoutGone(
+  tx: WorkspaceTransaction,
+  items: readonly Favorite[],
+  places: number,
+): Promise<readonly Favorite[]> {
+  const notes = items.flatMap((item) =>
+    item.kind === 'note' ? [item.fileId] : [],
+  );
+  const purged = new Set(notes.length === 0 ? [] : await tx.purgedFiles(notes));
+  const kept = items.filter(
+    (item) => item.kind !== 'note' || !purged.has(item.fileId),
+  );
+  if (kept.length + places <= maxFavorites) return kept;
+  const folders = kept.flatMap((item) =>
+    item.kind === 'folder' ? [item.path] : [],
+  );
+  const empty = new Set(
+    folders.length === 0 ? [] : await tx.foldersWithoutNote(folders),
+  );
+  return kept.filter((item) => item.kind !== 'folder' || !empty.has(item.path));
+}
+
 export function readFavorites(
   store: WorkspaceStore,
   actor: Actor,
-  workspaceId: string,
+  owner: FavoritesOwner,
 ): Promise<Result<readonly Favorite[]>> {
   return store.transact<Result<readonly Favorite[]>>(
     actor,
-    workspaceId,
+    owner.workspaceId,
     async (tx) => {
-      const permitted = await permitRead(tx, actor, workspaceId);
-      return permitted.ok ? ok(await tx.favorites()) : permitted;
+      const permitted = await permitOwner(tx, actor, owner);
+      if (!permitted.ok) return permitted;
+      const { items } = await tx.favorites();
+      return ok(await withoutGone(tx, items, 1));
     },
     { readOnly: true },
   );
@@ -42,7 +95,8 @@ function namesFolder(item: Favorite): boolean {
 }
 
 /**
- * Applies the changes of one device and gives the list after them.
+ * Applies one batch of changes of a device and gives the list after them. A
+ * batch that the server already applied changes nothing.
  *
  * A folder that is not in its stored spelling is `invalid_path`, and then no
  * change of the request applies.
@@ -50,15 +104,19 @@ function namesFolder(item: Favorite): boolean {
 export function changeFavorites(
   store: WorkspaceStore,
   actor: Actor,
-  workspaceId: string,
-  changes: readonly FavoriteChange[],
+  owner: FavoritesOwner,
+  batch: {
+    readonly batchId: string;
+    readonly changes: readonly FavoriteChange[];
+  },
 ): Promise<Result<readonly Favorite[]>> {
   return store.transact<Result<readonly Favorite[]>>(
     actor,
-    workspaceId,
+    owner.workspaceId,
     async (tx) => {
-      const permitted = await permitRead(tx, actor, workspaceId);
+      const permitted = await permitOwner(tx, actor, owner);
       if (!permitted.ok) return permitted;
+      const { batchId, changes } = batch;
       const added = changes.flatMap((change) =>
         change.type === 'add'
           ? [change.item]
@@ -68,8 +126,13 @@ export function changeFavorites(
       );
       if (!added.every(namesFolder)) return fail('invalid_path');
       const held = await tx.favorites();
-      const next = applyFavoriteChanges(held, changes);
-      if (next !== held) await tx.saveFavorites(next);
+      const items = await withoutGone(tx, held.items, added.length);
+      if (held.batches.includes(batchId)) return ok(items);
+      const next = applyFavoriteChanges(items, changes);
+      await tx.saveFavorites({
+        items: next,
+        batches: [...held.batches, batchId].slice(-keptBatches),
+      });
       return ok(next);
     },
   );

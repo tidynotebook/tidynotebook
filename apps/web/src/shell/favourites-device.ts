@@ -24,8 +24,15 @@ const fullMessage = `You can have ${String(maxFavorites)} favourites. Remove one
 
 const itemsOf = (answer: Favorites) => answer.items;
 
-function storeOf(key: string, workspaceId: string) {
-  const path = { workspaceId };
+/** A request with no answer must not hold the lock of the other tabs. */
+const answerLimitMs = 20_000;
+
+function storeOf(key: string, accountId: string, workspaceId: string) {
+  const request = () => ({
+    path: { workspaceId },
+    query: { accountId },
+    signal: AbortSignal.timeout(answerLimitMs),
+  });
   return createFavouritesStore({
     load() {
       try {
@@ -42,10 +49,13 @@ function storeOf(key: string, workspaceId: string) {
         return false;
       }
     },
-    read: async () => settingsAnswer(await listFavorites({ path }), itemsOf),
-    send: async (changes) =>
+    read: async () => settingsAnswer(await listFavorites(request()), itemsOf),
+    send: async (batchId, changes) =>
       settingsAnswer(
-        await changeFavorites({ path, body: { changes: [...changes] } }),
+        await changeFavorites({
+          ...request(),
+          body: { batchId, changes: [...changes] },
+        }),
         itemsOf,
       ),
     alone: (work) =>
@@ -65,9 +75,13 @@ export function openFavourites(
   show: (value: FavouritesValue) => void,
 ): () => void {
   const key = memberSettingsKey('favourites', accountId, workspaceId);
-  const store = storeOf(key, workspaceId);
+  const store = storeOf(key, accountId, workspaceId);
 
   let problem: string | null = null;
+  const change: FavouritesValue['change'] = (changes) => {
+    problem = null;
+    store.change(changes);
+  };
 
   function publish(): void {
     const list = store.list();
@@ -76,15 +90,16 @@ export function openFavourites(
       items.every((item) => keys.has(favoriteKey(item)));
     show({
       list,
-      change: store.change,
+      change,
       holds,
       toggle(items) {
         const type = holds(items) ? 'remove' : 'add';
         const added = items.filter((item) => !keys.has(favoriteKey(item)));
         const full = list.length + added.length > maxFavorites;
-        problem = full ? fullMessage : null;
-        if (full) publish();
-        else store.change(items.map((item) => ({ type, item })));
+        if (full) {
+          problem = fullMessage;
+          publish();
+        } else change(items.map((item) => ({ type, item })));
       },
       followFolder,
       problem,

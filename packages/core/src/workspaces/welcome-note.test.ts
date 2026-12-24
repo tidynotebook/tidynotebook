@@ -120,6 +120,7 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     templateSettings: unused,
     favorites: unused,
     saveFavorites: unused,
+    foldersWithoutNote: unused,
     saveTemplateSettings: unused,
     snapshotRevisions: () => Promise.resolve(null),
     revision: unused,

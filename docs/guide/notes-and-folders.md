@@ -51,8 +51,8 @@ Your favourites are the same on all your devices, and you can change them
 without a connection. Other members of the workspace do not see them. Each
 workspace has its own favourites.
 
-If another member renames or moves a folder, it goes out of your favourites. Add
-it again.
+If another member renames or moves a folder, it does not show in your favourites
+any more. Add it again under its new name.
 
 ## Link to another note
 

@@ -1,5 +1,5 @@
 {
-  "id": "bd01bd5d-af9a-4669-98d3-78a05b730b2f",
+  "id": "cf0a8ef8-a7a4-4225-80df-e810560dfe70",
   "prevId": "0a7bf4bd-cb9b-4b85-9e71-7d4899a255c7",
   "version": "7",
   "dialect": "postgresql",
@@ -7573,6 +7573,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "batches": {
+          "name": "batches",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -7605,6 +7611,10 @@
         "workspace_favorites_items_check": {
           "name": "workspace_favorites_items_check",
           "value": "jsonb_typeof(\"workspace_favorites\".\"items\") = 'array' and jsonb_array_length(\"workspace_favorites\".\"items\") <= 200"
+        },
+        "workspace_favorites_batches_check": {
+          "name": "workspace_favorites_batches_check",
+          "value": "jsonb_typeof(\"workspace_favorites\".\"batches\") = 'array' and jsonb_array_length(\"workspace_favorites\".\"batches\") <= 50"
         }
       },
       "isRLSEnabled": false

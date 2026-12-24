@@ -4,8 +4,9 @@
  * A device sends what a person did, as changes, and never a whole list. The
  * server applies the changes to the list that it holds, and the device applies
  * the changes that still wait to the last list it got. So the changes of two
- * devices, also of one that was offline, meet in one list. A change that runs a
- * second time gives the same list, so a device can send it again.
+ * devices, also of one that was offline, meet in one list. The changes travel
+ * in a batch with an identifier, and the server applies each batch one time, so
+ * a device can send a batch again when its answer was lost.
  */
 
 /** One note, by its identifier, or one folder, by its stored path. */
@@ -29,6 +30,13 @@ export type FavoriteChange =
       readonly item: Favorite;
       readonly with: Favorite;
     };
+
+/** The favourites of one member in one workspace, as the server keeps them. */
+export type StoredFavorites = {
+  readonly items: readonly Favorite[];
+  /** The last batches that the server applied, the newest one last. */
+  readonly batches: readonly string[];
+};
 
 /** The most favourites of one member in one workspace. */
 export const maxFavorites = 200;

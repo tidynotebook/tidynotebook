@@ -51,6 +51,7 @@ function fakeStore(): WorkspaceStore & {
       Promise.resolve(stored.get(actor.accountId) ?? null),
     favorites: unused,
     saveFavorites: unused,
+    foldersWithoutNote: unused,
     saveTemplateSettings: (settings) => {
       stored.set(actor.accountId, settings);
       return Promise.resolve();

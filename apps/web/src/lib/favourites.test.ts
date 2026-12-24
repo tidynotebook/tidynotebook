@@ -30,6 +30,8 @@ await test('a kept copy reads back as it was written', () => {
       { type: 'replace', item: folder('Work'), with: folder('Job') },
       { type: 'remove', item: note('a') },
     ],
+    batch: { id: 'one', count: 2 },
+    round: 3,
   };
   assert.deepEqual(parseFavourites(JSON.stringify(held)), held);
 });
@@ -47,9 +49,14 @@ await test('a kept copy keeps what this version can read', () => {
           { type: 'color', item: note('a') },
           { type: 'add', item: note('b') },
         ],
+        batch: { id: 'one', count: 3 },
       }),
     ),
-    { items: [note('a')], pending: [{ type: 'add', item: note('b') }] },
+    {
+      ...noFavourites,
+      items: [note('a')],
+      pending: [{ type: 'add', item: note('b') }],
+    },
   );
 });
 

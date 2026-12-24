@@ -1,9 +1,12 @@
 type: object
-description: Changes of the favorites of one member, in their order.
+description: One batch of changes of the favorites of one member, in their order.
 additionalProperties: false
 required:
+  - batchId
   - changes
 properties:
+  batchId:
+    $ref: './Uuid.yaml'
   changes:
     type: array
     minItems: 1

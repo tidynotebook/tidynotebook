@@ -20,6 +20,7 @@ import { removeOwnAccount } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { problemMessage } from '../../app/problem-message.ts';
+import { forgetFavourites } from '../../lib/forget-favourites.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 
 /**
@@ -62,6 +63,7 @@ export function RemoveOwnAccountDialog({
     // The refresh reads no account any more, and the loader then forgets
     // the account that this device cached.
     try {
+      forgetFavourites(accountId);
       await store?.clearPrivateData(accountId);
     } catch {
       // The account is gone on the server. What stays here is out of view

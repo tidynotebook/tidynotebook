@@ -1418,9 +1418,10 @@ export type FavoriteChange = {
 };
 
 /**
- * Changes of the favorites of one member, in their order.
+ * One batch of changes of the favorites of one member, in their order.
  */
 export type FavoriteChanges = {
+    batchId: Uuid;
     changes: Array<FavoriteChange>;
 };
 
@@ -5845,6 +5846,11 @@ export type FileKindFilter = 'note' | 'attachment';
  * Start with start. For later parts, use the cursor in notesapp-next-export-part. After a HEAD check, use notesapp-export-part to download the checked part.
  */
 export type ExportPart = string;
+
+/**
+ * The account whose favorites the device means. The request is refused when the session belongs to another account.
+ */
+export type FavoritesAccount = Uuid;
 
 /**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
@@ -12197,7 +12203,12 @@ export type ListFavoritesData = {
          */
         workspaceId: Uuid;
     };
-    query?: never;
+    query: {
+        /**
+         * The account whose favorites the device means. The request is refused when the session belongs to another account.
+         */
+        accountId: Uuid;
+    };
     url: '/api/workspaces/{workspaceId}/favorites';
 };
 
@@ -12260,7 +12271,12 @@ export type ChangeFavoritesData = {
          */
         workspaceId: Uuid;
     };
-    query?: never;
+    query: {
+        /**
+         * The account whose favorites the device means. The request is refused when the session belongs to another account.
+         */
+        accountId: Uuid;
+    };
     url: '/api/workspaces/{workspaceId}/favorites';
 };
 

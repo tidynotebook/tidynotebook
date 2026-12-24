@@ -26,6 +26,8 @@ export const workspaceFavorites = pgTable(
     workspaceId: uuid('workspace_id').notNull(),
     accountId: uuid('account_id').notNull(),
     items: jsonb('items').notNull().$type<readonly Favorite[]>(),
+    /** The last batches of changes that the list has. */
+    batches: jsonb('batches').notNull().$type<readonly string[]>(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -40,6 +42,10 @@ export const workspaceFavorites = pgTable(
     check(
       'workspace_favorites_items_check',
       sql`jsonb_typeof(${table.items}) = 'array' and jsonb_array_length(${table.items}) <= 200`,
+    ),
+    check(
+      'workspace_favorites_batches_check',
+      sql`jsonb_typeof(${table.batches}) = 'array' and jsonb_array_length(${table.batches}) <= 50`,
     ),
   ],
 );
