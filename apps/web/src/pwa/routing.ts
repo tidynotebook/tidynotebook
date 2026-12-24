@@ -8,6 +8,7 @@
  */
 import { isLegalPath } from '../lib/legal-path.ts';
 import { isReaderPath } from '../lib/reader-path.ts';
+import { sharePath } from './app-entries.ts';
 import { isAssetPath } from './asset-kinds.ts';
 import { isRootIcon } from './icons.ts';
 
@@ -27,6 +28,13 @@ export function isCacheableAsset(
   const url = new URL(request.url);
   if (url.origin !== origin) return false;
   return !isRootIcon(url.pathname) && isAssetPath(url.pathname);
+}
+
+/** Whether a request is a share of another app, which stays on the device. */
+export function isShare(request: RoutedRequest, origin: string): boolean {
+  if (request.method !== 'POST' || request.mode !== 'navigate') return false;
+  const url = new URL(request.url);
+  return url.origin === origin && url.pathname === sharePath;
 }
 
 /**

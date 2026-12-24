@@ -26,6 +26,8 @@ export type Waiting = Exclude<WaitingWork, 'none'>;
 const questions: Record<Waiting, string> = {
   unsent:
     'Some changes are only on this device. Keep them here for the next sign-in, or remove them now.',
+  shared:
+    'An item from another app waits on this device and is not in a note yet. Keep it here for your next sign-in, or remove it now.',
   unwritten:
     'This device did not store the last words of the open note yet. A sign-out can remove them. Copy them to a safe place first.',
   unknown:
@@ -34,6 +36,7 @@ const questions: Record<Waiting, string> = {
 
 const signOutLabels: Record<Waiting, string> = {
   unsent: 'Sign out and keep them',
+  shared: 'Sign out and keep it',
   unwritten: 'Sign out anyway',
   unknown: 'Sign out',
 };
@@ -42,10 +45,13 @@ const signOutLabels: Record<Waiting, string> = {
 export function SignOutDialog({
   workspaceId,
   waiting,
+  sharedToo,
   onClose,
 }: {
   readonly workspaceId: string;
   readonly waiting: Waiting;
+  /** An item from another app waits besides the other work. */
+  readonly sharedToo: boolean;
   readonly onClose: () => void;
 }): ReactNode {
   const session = useSession();
@@ -95,13 +101,18 @@ export function SignOutDialog({
     >
       <DialogBody>
         <p className="m-0 text-body text-strong">{questions[waiting]}</p>
+        {waiting === 'unsent' && sharedToo ? (
+          <p className="m-0 text-body text-strong">
+            This is also for an item from another app that is not in a note yet.
+          </p>
+        ) : null}
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>
-        {waiting === 'unsent' ? (
+        {waiting === 'unsent' || waiting === 'shared' ? (
           <Button
             variant="secondary"
             tone="danger"

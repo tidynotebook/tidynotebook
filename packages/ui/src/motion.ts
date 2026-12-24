@@ -35,6 +35,23 @@ export const transitionPanel = `motion-safe:transition-(--transition-property-pa
 export const transitionPanelScrim = `motion-safe:transition-opacity ${panelTiming}`;
 
 /**
+ * How a sheet of the frame rises from the lower edge, with the scrim behind it.
+ *
+ * It takes the timing of the shared phone sheet, so the two sheets of a phone
+ * arrive in the same way.
+ */
+export const transitionSheet = `motion-safe:transition-transform ${panelTiming} motion-safe:starting:translate-y-full`;
+
+export const transitionSheetScrim = `${transitionPanelScrim} motion-safe:starting:opacity-0`;
+
+/**
+ * How a small part of a control moves to its other state: the arrow of a
+ * group turns, and the thumb of a switch travels.
+ */
+export const transitionState =
+  'motion-safe:transition motion-safe:duration-120 motion-safe:ease-quick';
+
+/**
  * How a raised thing arrives.
  *
  * A menu, a dialog, and a toast are put into the document when a person opens

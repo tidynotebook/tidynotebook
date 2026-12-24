@@ -505,6 +505,11 @@ await test('a block quote draws a left bar and never a box', () => {
   }
 });
 
+await test('a quote keeps a bar when forced colors remove its background', () => {
+  const forced = rule('@media (forced-colors: active)');
+  assert.deepEqual(forced['.cm-np-quote'], { borderInlineStart: '2px solid' });
+});
+
 await test('each quote level adds one bar from the theme palette', () => {
   for (let level = 1; level <= 4; level += 1) {
     const quote = rule(`.cm-np-quote-${String(level)}`);
@@ -642,4 +647,12 @@ await test('a fence line is quiet and its language is a small label', () => {
   const info = rule('.cm-np-code-info');
   assert.equal(info.backgroundColor, 'var(--notes-surface-hover)');
   assert.equal(info.borderRadius, 'var(--radius-sm)');
+});
+
+await test('a note keeps its tone when a person selects an accent', () => {
+  for (const alert of ['note', 'important'])
+    assert.match(
+      text(rule(`.cm-np-alert-${alert}`), '--cm-np-quote-bar'),
+      /^var\(--notes-info-text,/,
+    );
 });

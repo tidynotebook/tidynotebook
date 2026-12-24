@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Window } from 'happy-dom';
 import {
   defaultDisplayPreferences,
   type DisplayPreferences,
 } from '@tidynotebook/core';
+import { defaultThemeFor, themeFamilies } from '@tidynotebook/ui';
 import {
+  accentProperties,
   displayProperties,
-  displaySync,
+  displayStorageKey,
+  followedDisplay,
   keptDisplay,
-  type DisplayChange,
+  paintChange,
 } from './display-settings.ts';
 
 const sized = (textSize: number): DisplayPreferences => ({
@@ -33,50 +37,66 @@ await test('a kept value of another shape is no choice', () => {
   assert.deepEqual(keptDisplay('{"display":{"textSize":18}}'), {
     display: sized(18),
     chosen: false,
+    accentChosen: false,
   });
 });
 
-/** A queue whose requests answer when the test says so. */
-function heldSync() {
-  const sent: DisplayChange[] = [];
-  const answers: (() => void)[] = [];
-  const problems: (string | null)[] = [];
-  const choose = displaySync(
-    () => {},
-    (message) => problems.push(message),
-    (change) => {
-      sent.push(change);
-      return new Promise((resolve) => {
-        answers.push(() => resolve(undefined));
-      });
-    },
-  );
-  const fail = async (): Promise<void> => {
-    answers.shift()?.();
-    await new Promise(setImmediate);
-  };
-  return { sent, problems, choose, fail };
-}
-
-await test('the changes between two requests go together', async () => {
-  const { sent, problems, choose, fail } = heldSync();
-  choose({ textSize: 17 });
-  choose({ textSize: 18 });
-  choose({ lineWidth: 'wide' });
-  choose({ textSize: 19 });
-  assert.deepEqual(sent, [{ textSize: 17 }]);
-  await fail();
-  assert.deepEqual(sent[1], { textSize: 19, lineWidth: 'wide' });
-  assert.deepEqual(problems, []);
-  await fail();
-  assert.equal(problems.length, 1);
-  assert.match(problems[0] ?? '', /not on your account yet/);
+await test('a device follows the account for what it did not choose', () => {
+  const kept = { ...sized(20), accent: 'plum' };
+  const stored = { ...sized(18), accent: 'blue' };
+  const follow = (chosen: boolean, accentChosen: boolean) =>
+    followedDisplay({ display: kept, chosen, accentChosen }, stored);
+  assert.deepEqual(followedDisplay(null, stored), stored);
+  assert.deepEqual(follow(false, false), stored);
+  assert.deepEqual(follow(true, false), { ...kept, accent: 'blue' });
+  assert.deepEqual(follow(false, true), { ...stored, accent: 'plum' });
 });
 
-await test('a change that did not arrive goes again with the next one', async () => {
-  const { sent, choose, fail } = heldSync();
-  choose({ textSize: 18 });
-  await fail();
-  choose({ writingFont: 'serif' });
-  assert.deepEqual(sent[1], { textSize: 18, writingFont: 'serif' });
+await test('the kept accent holds only the colours that it changes', () => {
+  const theme = defaultThemeFor('light');
+  assert.deepEqual(accentProperties(theme, 'theme'), {});
+  const blue = accentProperties(theme, 'blue');
+  assert.ok('--notes-accent-fill' in blue && '--notes-focus' in blue);
+  assert.ok(!('--notes-bg' in blue));
+  assert.equal(blue['--notes-info-text'], theme.tokens.accentText);
+});
+
+await test('only an accent that changes the theme sets the colour of a note', () => {
+  const page = new Window({ url: 'https://notes.example/' });
+  Object.defineProperty(globalThis, 'window', {
+    value: page,
+    configurable: true,
+  });
+  const family = themeFamilies[0];
+  const theme = family?.variants[0];
+  assert.ok(family !== undefined && theme !== undefined);
+  const root = page.document.documentElement;
+  root.dataset['themeId'] = theme.id;
+  const info = () => root.style.getPropertyValue('--notes-info-text');
+  assert.ok(paintChange(defaultDisplayPreferences, { textSize: 20 }, family));
+  assert.equal(root.style.getPropertyValue('--text-note'), '1.25rem');
+  assert.equal(info(), '');
+  assert.ok(paintChange(defaultDisplayPreferences, { accent: 'plum' }, family));
+  assert.equal(info(), theme.tokens.accentText);
+  assert.ok(
+    paintChange(defaultDisplayPreferences, { accent: 'theme' }, family),
+  );
+  assert.equal(info(), '');
+});
+
+await test('a tab that shows an old choice keeps the choice of another tab', () => {
+  const page = new Window({ url: 'https://notes.example/' });
+  Object.defineProperty(globalThis, 'window', {
+    value: page,
+    configurable: true,
+  });
+  const family = themeFamilies[0];
+  assert.ok(family !== undefined);
+  const before = { ...sized(16), accent: 'theme' };
+  assert.ok(paintChange(before, { accent: 'plum' }, family));
+  assert.ok(paintChange(before, { textSize: 20 }, family));
+  assert.deepEqual(
+    keptDisplay(page.localStorage.getItem(displayStorageKey))?.display,
+    { ...sized(20), accent: 'plum' },
+  );
 });

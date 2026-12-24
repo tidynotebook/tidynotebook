@@ -1259,7 +1259,7 @@ export type DeviceTimeZoneReport = {
 };
 
 /**
- * How the account reads and writes a note. A client that does not know a member ignores it.
+ * How the app looks to the account. A client that does not know a member ignores it.
  */
 export type DisplayPreferences = {
     /**
@@ -1274,6 +1274,10 @@ export type DisplayPreferences = {
      * The typeface of the text of a note.
      */
     writingFont: 'sans' | 'serif' | 'legible' | 'mono';
+    /**
+     * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
+     */
+    accent: string;
 };
 
 /**
@@ -1292,6 +1296,10 @@ export type DisplayPreferencesChange = {
      * The typeface of the text of a note.
      */
     writingFont?: 'sans' | 'serif' | 'legible' | 'mono';
+    /**
+     * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
+     */
+    accent?: string;
 };
 
 /**
@@ -1609,6 +1617,15 @@ export type HistoryRevisionItem = {
      * The contributors to this revision, resolved against current membership.
      */
     contributors?: Array<RevisionContributor>;
+    /**
+     * The connected app that made this revision for the account that reads it. Absent when no app made it, and for each other reader.
+     */
+    app?: {
+        /**
+         * The name that the app claims, while it has access. Null after its access ends, and when the app gave no name.
+         */
+        name: string | null;
+    };
 };
 
 /**

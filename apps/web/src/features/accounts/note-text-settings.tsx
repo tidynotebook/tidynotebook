@@ -5,7 +5,7 @@
  * which takes the same custom properties. The account gets it in the
  * background.
  */
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   defaultDisplayPreferences,
   isDefaultDisplay,
@@ -25,18 +25,9 @@ import {
   Stepper,
   TypefaceTile,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app/session.ts';
-import {
-  currentDisplay,
-  displaySync,
-  paintChange,
-  paintedDisplay,
-  watchDisplay,
-  type DisplayChange,
-} from '../../lib/display-settings.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
-import { track } from '../../lib/product-analytics.ts';
 import { SettingRow, SettingsSection } from './settings-section.tsx';
+import { useDisplaySettings } from './use-display-settings.ts';
 
 const typefaces: readonly {
   readonly value: WritingFont;
@@ -61,24 +52,12 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
     { value: 'full', name: 'Full' },
   ];
 
+const textMembers = ['textSize', 'lineWidth', 'writingFont'] as const;
+
 export function NoteTextSettings(): ReactNode {
-  const { account, adoptPreferences } = useSession();
-  const display =
-    useSyncExternalStore(watchDisplay, paintedDisplay) ??
-    currentDisplay(account?.preferences.display);
-  const [problem, setProblem] = useState<string | null>(null);
-  const sync = useMemo(
-    () => displaySync(adoptPreferences, setProblem),
-    [adoptPreferences],
-  );
-
-  const isDefault = isDefaultDisplay(display);
-
-  function choose(change: DisplayChange): void {
-    if (paintChange(display, change)) sync(change);
-    else setProblem('The text settings could not be stored on this device.');
-    track('settings.changed', { setting: 'other' });
-  }
+  const { display, problem, choose } = useDisplaySettings(textMembers);
+  const { accent, ...defaults } = defaultDisplayPreferences;
+  const isDefault = isDefaultDisplay({ ...display, accent });
 
   return (
     <SettingsSection
@@ -91,7 +70,7 @@ export function NoteTextSettings(): ReactNode {
           aria-disabled={isDefault}
           className="aria-disabled:cursor-not-allowed aria-disabled:text-muted"
           onClick={() => {
-            if (!isDefault) choose(defaultDisplayPreferences);
+            if (!isDefault) choose(defaults);
           }}
         >
           Use the defaults

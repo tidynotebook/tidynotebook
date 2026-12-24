@@ -4,6 +4,7 @@ import {
   forEachBounded,
   isCacheableAsset,
   isServerFailure,
+  isShare,
   notificationAddress,
   opensShell,
   preloadedResponse,
@@ -281,4 +282,18 @@ await test('a failure of the server is no answer of the application', () => {
   assert.ok(isServerFailure(502));
   assert.equal(isServerFailure(403), false);
   assert.equal(isServerFailure(200), false);
+});
+
+await test('only a form that a browser navigates to the share address is a share', () => {
+  const share = {
+    method: 'POST',
+    mode: 'navigate',
+    url: `${origin}/share`,
+  };
+  assert.ok(isShare(share, origin));
+  assert.ok(servedByWorker(share, origin, new Set()));
+  assert.ok(!isShare({ ...share, method: 'GET' }, origin));
+  assert.ok(!isShare({ ...share, mode: 'cors' }, origin));
+  assert.ok(!isShare({ ...share, url: `${origin}/shared` }, origin));
+  assert.ok(!isShare({ ...share, url: 'https://b.example/share' }, origin));
 });

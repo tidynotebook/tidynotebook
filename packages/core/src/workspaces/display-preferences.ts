@@ -1,4 +1,4 @@
-/** How an account reads and writes a note, on every device. */
+/** How the app looks to an account, on every device. */
 
 export const textSizeMinimum = 14;
 export const textSizeMaximum = 24;
@@ -13,18 +13,22 @@ export type DisplayPreferences = {
   readonly textSize: number;
   readonly lineWidth: LineWidth;
   readonly writingFont: WritingFont;
+  /** `theme`, the name of an accent, or a colour such as `#236b52`. */
+  readonly accent: string;
 };
 
 export type DisplayPreferencesChange = {
   readonly textSize?: number | undefined;
   readonly lineWidth?: string | undefined;
   readonly writingFont?: string | undefined;
+  readonly accent?: string | undefined;
 };
 
 export const defaultDisplayPreferences: DisplayPreferences = {
   textSize: 16,
   lineWidth: 'standard',
   writingFont: 'sans',
+  accent: 'theme',
 };
 
 /** True when the stylesheet already shows these settings. */
@@ -32,7 +36,8 @@ export function isDefaultDisplay(display: DisplayPreferences): boolean {
   return (
     display.textSize === defaultDisplayPreferences.textSize &&
     display.lineWidth === defaultDisplayPreferences.lineWidth &&
-    display.writingFont === defaultDisplayPreferences.writingFont
+    display.writingFont === defaultDisplayPreferences.writingFont &&
+    display.accent === defaultDisplayPreferences.accent
   );
 }
 
@@ -42,6 +47,16 @@ function isTextSize(value: unknown): value is number {
     Number.isInteger(value) &&
     value >= textSizeMinimum &&
     value <= textSizeMaximum
+  );
+}
+
+/**
+ * The names of the accents belong to the client that draws them. A client
+ * shows the colours of the theme for a name that it does not know.
+ */
+function isAccent(value: unknown): value is string {
+  return (
+    typeof value === 'string' && /^(?:#[0-9a-f]{6}|[a-z]{1,20})$/.test(value)
   );
 }
 
@@ -56,6 +71,7 @@ export function displayPreferencesOf(value: unknown): DisplayPreferences {
     value !== null && typeof value === 'object' ? Object.entries(value) : [],
   );
   const textSize = members.get('textSize');
+  const accent = members.get('accent');
   return {
     textSize: isTextSize(textSize)
       ? textSize
@@ -66,6 +82,7 @@ export function displayPreferencesOf(value: unknown): DisplayPreferences {
     writingFont:
       writingFonts.find((font) => font === members.get('writingFont')) ??
       defaultDisplayPreferences.writingFont,
+    accent: isAccent(accent) ? accent : defaultDisplayPreferences.accent,
   };
 }
 
@@ -78,16 +95,19 @@ export function changedDisplayPreferences(
     textSize: change.textSize ?? current.textSize,
     lineWidth: change.lineWidth ?? current.lineWidth,
     writingFont: change.writingFont ?? current.writingFont,
+    accent: change.accent ?? current.accent,
   });
   const refused =
     (change.textSize !== undefined && next.textSize !== change.textSize) ||
     (change.lineWidth !== undefined && next.lineWidth !== change.lineWidth) ||
     (change.writingFont !== undefined &&
-      next.writingFont !== change.writingFont);
+      next.writingFont !== change.writingFont) ||
+    (change.accent !== undefined && next.accent !== change.accent);
   if (refused) return null;
   return next.textSize === current.textSize &&
     next.lineWidth === current.lineWidth &&
-    next.writingFont === current.writingFont
+    next.writingFont === current.writingFont &&
+    next.accent === current.accent
     ? current
     : next;
 }
