@@ -22,11 +22,12 @@ import { Stack, Inline, Dialog, DialogBody, TextField } from '@tidynotebook/ui';
 import { useState, type ReactNode } from 'react';
 import { shortcuts } from '@tidynotebook/editor';
 
+import { frameShortcuts } from './frame-keys.ts';
 import { KeyHint } from './key-hint.tsx';
 import { filterShortcuts } from './shortcut-search.ts';
 import { treeShortcuts } from '../lib/tree-keys.ts';
 
-const dialogShortcuts = [...shortcuts, ...treeShortcuts];
+const dialogShortcuts = [...frameShortcuts, ...shortcuts, ...treeShortcuts];
 
 /** The dialog that lists every shortcut. */
 export function ShortcutsDialog({

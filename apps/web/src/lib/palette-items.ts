@@ -500,18 +500,6 @@ export function formatPaletteActions(
   }));
 }
 
-/** The actions whose words contain the query. */
-export function rankActions(
-  query: string,
-  actions: readonly PaletteAction[],
-): readonly PaletteAction[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') return actions;
-  return actions.filter((action) =>
-    `${action.label} ${action.keywords ?? ''}`.toLowerCase().includes(needle),
-  );
-}
-
 /**
  * The choices of a step that match the query.
  *

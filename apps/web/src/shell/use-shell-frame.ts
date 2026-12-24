@@ -16,6 +16,7 @@ import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 import { useCreateNote } from '../features/notes/new-note.tsx';
 import { taskOfAddress } from '../features/tasks/task-path.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
+import type { DragItem } from '../lib/folder-moves.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
 import { recordOpenedNote } from '../lib/opened-notes.ts';
@@ -53,6 +54,13 @@ const loadShortcutsDialog = createModuleLoad(
 );
 
 const noWorkspaces: readonly Workspace[] = [];
+
+/** Asks where one note goes. The palette gave the focus back already. */
+const moveDialog = (note: DragItem): FrameDialog => ({
+  kind: 'move',
+  items: [note],
+  returnFocus: () => {},
+});
 
 export type ShellFrameModel = ReturnType<typeof useShellFrame>;
 
@@ -186,10 +194,13 @@ export function useShellFrame(workspaceId: string) {
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
     openShortcuts: shortcuts.request,
     openSettings: () => openSettings(),
+    moveNote: (note) => openDialog(moveDialog(note)),
   };
+  const readOnly = openWorkspace?.role === 'viewer';
   useFrameKeys({
     loadPalette: () => void loadCommandPalette(),
     openPalette: palette.request,
+    newNote: () => !readOnly && newNote.create(folders.selected),
     toggleSidePanel: () => {
       if (side.available) side.toggle();
     },
@@ -198,7 +209,6 @@ export function useShellFrame(workspaceId: string) {
     openShortcuts: shortcuts.request,
   });
 
-  const readOnly = openWorkspace?.role === 'viewer';
   const paletteFrame = usePaletteFrame(
     {
       workspaceId,

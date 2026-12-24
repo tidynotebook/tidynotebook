@@ -1,0 +1,153 @@
+/** The rows that the palette lists for the text of its field. */
+import { useCallback, useMemo } from 'react';
+import type { NoteSignals } from '@tidynotebook/core';
+import { deadlineLabel } from '../features/tasks/date-labels.ts';
+import { taskDeadlineList } from '../features/tasks/lists.ts';
+import type { useTasks } from '../features/tasks/use-tasks.ts';
+import {
+  rankChoices,
+  rankNotes,
+  rankTasks,
+  type NoteMatch,
+  type PaletteAction,
+  type PaletteChoices,
+  type PaletteHit,
+  type PaletteNote,
+} from '../lib/palette-items.ts';
+import { rankActions, recentNotes } from '../lib/palette-ranking.ts';
+import type { Row } from './palette-row.tsx';
+import type { PaletteNoteStep } from './use-palette-note.ts';
+
+/** How many notes the list can hold at once. */
+const noteLimit = 12;
+
+/** How many notes the list offers before a query. */
+const recentLimit = 6;
+
+const actionRow = (action: PaletteAction): Row => ({
+  kind: 'action',
+  id: `palette-action-${action.id}`,
+  action,
+});
+
+const noteRow = (match: NoteMatch): Row => ({
+  kind: 'note',
+  id: `palette-note-${match.fileId}`,
+  match,
+});
+
+/** The label of the group that a row starts, or `null`. */
+export function groupLabel(
+  row: Row,
+  previous: Row | undefined,
+  stepLabel: string | undefined,
+  /** True before a query, when the list holds the notes to return to. */
+  recent: boolean,
+): string | null {
+  if (previous?.kind === row.kind) return null;
+  if (row.kind === 'action') return stepLabel ?? 'Actions';
+  if (row.kind === 'note') return recent ? 'Recent notes' : 'Notes';
+  if (row.kind === 'task') return 'Tasks';
+  return stepLabel ?? null;
+}
+
+export function usePaletteRows({
+  query,
+  hits,
+  notes,
+  signals,
+  openFileId,
+  actions,
+  choices,
+  noteStep,
+  tasks,
+  workspaceId,
+}: {
+  readonly query: string;
+  readonly hits: readonly PaletteHit[];
+  readonly notes: readonly PaletteNote[];
+  readonly signals: ReadonlyMap<string, NoteSignals>;
+  readonly openFileId: string | null;
+  readonly actions: readonly PaletteAction[];
+  /** The choices of the open step of an action, or `null`. */
+  readonly choices: PaletteChoices | null;
+  /** The step that acts on one note, or `null`. */
+  readonly noteStep: PaletteNoteStep | null;
+  readonly tasks: ReturnType<typeof useTasks>;
+  readonly workspaceId: string;
+}) {
+  const { role, tasks: taskList, zoneOf } = tasks;
+  const taskRows = useCallback(
+    (text: string): readonly Row[] => {
+      if (!role) return [];
+      const now = Date.now();
+      return rankTasks(text, taskList, noteLimit).map(
+        ({ task, excerpt }): Row => {
+          const zone = zoneOf(task);
+          const list =
+            task.state === 'completed'
+              ? 'completed'
+              : taskDeadlineList(task, now, zone);
+          return {
+            kind: 'task',
+            id: 'palette-task-' + task.id,
+            to: `/w/${workspaceId}/tasks/${list}/${encodeURIComponent(task.id)}`,
+            title: task.title,
+            excerpt,
+            due: task.due ? deadlineLabel(task.due, now, zone) : '',
+          };
+        },
+      );
+    },
+    [role, taskList, zoneOf, workspaceId],
+  );
+
+  const build = useCallback(
+    (text: string, found: readonly PaletteHit[]): readonly Row[] => {
+      if (noteStep !== null) {
+        const offered = noteStep.actions(text);
+        return (
+          noteStep.names ? offered : rankActions(text, offered).actions
+        ).map(actionRow);
+      }
+      if (choices !== null)
+        return choices.status === 'ready'
+          ? rankChoices(text, choices.choices).map((choice): Row => ({
+              kind: 'choice',
+              id: `palette-choice-${choice.id}`,
+              choice,
+            }))
+          : [];
+      if (text.trim() === '')
+        return [
+          ...recentNotes(notes, signals, openFileId, recentLimit).map((note) =>
+            noteRow({ fileId: note.fileId, path: note.path, excerpt: null }),
+          ),
+          ...actions.map(actionRow),
+        ];
+      const ranked = rankActions(text, actions);
+      const actionRows = ranked.actions.map(actionRow);
+      const addTask = actions.find((action) => action.id === 'add-task');
+      const suggestion: readonly Row[] =
+        addTask === undefined || ranked.actions.includes(addTask)
+          ? []
+          : [
+              {
+                kind: 'action',
+                id: 'palette-action-add-task',
+                action: addTask,
+                suggested: true,
+              },
+            ];
+      const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(
+        noteRow,
+      );
+      return ranked.sure
+        ? [...actionRows, ...suggestion, ...noteRows, ...taskRows(text)]
+        : [...suggestion, ...noteRows, ...taskRows(text), ...actionRows];
+    },
+    [noteStep, choices, notes, signals, openFileId, actions, taskRows],
+  );
+  const rows = useMemo(() => build(query, hits), [build, query, hits]);
+  return { rows, build };
+}

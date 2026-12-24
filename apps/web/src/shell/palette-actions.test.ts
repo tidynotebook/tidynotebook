@@ -34,6 +34,7 @@ const frame: PaletteFrame = {
       cycleTheme: call('cycleTheme'),
       openShortcuts: call('openShortcuts'),
       openSettings: call('openSettings'),
+      moveNote: () => calls.push('moveNote'),
     },
   },
 };
