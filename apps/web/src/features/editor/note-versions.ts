@@ -26,6 +26,10 @@ import {
   type OpenNote,
 } from './open-note.ts';
 import { recordTiming } from './timing.ts';
+import {
+  createVersionSchedule,
+  type VersionMoment,
+} from './version-schedule.ts';
 import { createWriteSchedule } from './write-schedule.ts';
 
 /** A draft write follows a pause in typing this long. */
@@ -37,30 +41,6 @@ const draftSaveDelayMs = 120;
  * recovery copy of the name and the text can be.
  */
 const draftMaxWaitMs = 1000;
-
-/**
- * A version is created automatically this long after typing stops.
- *
- * The delay coalesces a burst of edits into one version, so a pause, not each
- * keystroke, marks a restore point. A blur, a hidden tab, and leaving the note
- * flush a version at once, and the store drops a version whose content already
- * matches the head, so an extra flush costs nothing.
- */
-const versionPauseMs = 2500;
-
-/**
- * The longest time a change waits for its version while the typing goes on, so
- * a lost device or a closed laptop costs the server only the last seconds. It
- * is several pauses long, so a person who pauses gets no more versions, and
- * the history of one who does not has six for each minute at most.
- */
-const versionMaxWaitMs = 10_000;
-
-/**
- * What asks for a version. During typing the first heading can be half
- * written, so that version leaves the name of the note alone.
- */
-type VersionMoment = 'pause' | 'typing';
 
 /** The clock of the page, injected so a test controls time. */
 export type NoteTimers<Token> = {
@@ -113,6 +93,21 @@ export type NoteVersions = {
   readonly saveForAccess: () => Promise<void>;
 };
 
+/** Whether this note takes no version of this editor, or none any more. */
+const takesNoVersion = ({
+  note,
+  source,
+  work,
+  readOnly,
+}: Pick<
+  NoteVersionsPorts<unknown>,
+  'note' | 'source' | 'work' | 'readOnly'
+>): boolean =>
+  note.deleted ||
+  readOnly() ||
+  work.frozen() ||
+  noteWasReplaced(note, source());
+
 export function createNoteVersions<Token>({
   note,
   source,
@@ -126,8 +121,6 @@ export function createNoteVersions<Token>({
   queued,
   readStore,
 }: NoteVersionsPorts<Token>): NoteVersions {
-  let pause: Token | null = null;
-  let longest: Token | null = null;
   // A version during typing did not read the heading, so the next pause does.
   let headingOwed = false;
   let running: Promise<boolean> | null = null;
@@ -135,16 +128,6 @@ export function createNoteVersions<Token>({
   // of a task box, gets one more checkpoint when the running one ends. The
   // running one froze the document before that change.
   let again: VersionMoment | null = null;
-
-  const cancelLongest = (): void => {
-    if (longest !== null) timers.cancel(longest);
-    longest = null;
-  };
-
-  const cancelPause = (): void => {
-    if (pause !== null) timers.cancel(pause);
-    pause = null;
-  };
 
   const drafted = (draft: Draft): void => {
     facts.written(draft.sequence);
@@ -174,8 +157,16 @@ export function createNoteVersions<Token>({
     pauseMs: draftSaveDelayMs,
     maxWaitMs: draftMaxWaitMs,
     ...timers,
+    versionRuns: () => running !== null,
     write: () => {
       void saveDraft();
+    },
+  });
+
+  const versions = createVersionSchedule<Token>({
+    ...timers,
+    create: (moment) => {
+      void createVersion(moment);
     },
   });
 
@@ -212,13 +203,8 @@ export function createNoteVersions<Token>({
   };
 
   const createVersion = (moment: VersionMoment): Promise<boolean> => {
-    cancelLongest();
-    if (
-      note.deleted ||
-      readOnly() ||
-      work.frozen() ||
-      noteWasReplaced(note, source())
-    )
+    versions.taken();
+    if (takesNoVersion({ note, source, work, readOnly }))
       return Promise.resolve(false);
     const isHeld = (): boolean =>
       work.versionedSequence() === note.sequence.current;
@@ -270,21 +256,12 @@ export function createNoteVersions<Token>({
 
   const cancel = (): void => {
     drafts.cancel();
-    cancelPause();
-    cancelLongest();
+    versions.cancel();
   };
 
   const touch = (): void => {
     drafts.touch();
-    cancelPause();
-    pause = timers.defer(() => {
-      pause = null;
-      void checkpoint();
-    }, versionPauseMs);
-    longest ??= timers.defer(() => {
-      longest = null;
-      void createVersion('typing');
-    }, versionMaxWaitMs);
+    versions.touch();
   };
 
   return {
@@ -301,7 +278,7 @@ export function createNoteVersions<Token>({
     checkpoint,
     flush: () => {
       if (note.deleted || noteWasReplaced(note, source())) return;
-      cancelPause();
+      versions.cancelPause();
       void checkpoint();
     },
     ended: async () => {

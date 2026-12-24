@@ -7,7 +7,9 @@
  * after a pause in typing, and never later than `maxWaitMs` after the first
  * change that it holds, so a long burst still gets a draft while the person
  * types. A hidden tab and the end of the screen run the write at once, and a
- * version cancels it because the version writes the draft itself.
+ * version cancels it because the version writes the draft itself. A write that
+ * is due while a version runs waits for its end, because the store refuses a
+ * version that is older than the stored draft.
  *
  * The timer is injected, so a unit test drives the clock itself.
  */
@@ -33,6 +35,8 @@ export type WriteScheduleOptions<Token> = {
   readonly now: () => number;
   readonly defer: (run: () => void, delayMs: number) => Token;
   readonly cancel: (token: Token) => void;
+  /** Whether a version runs. */
+  readonly versionRuns: () => boolean;
   /** The write itself. It reads the work that the editor holds when it runs. */
   readonly write: () => void;
 };
@@ -57,16 +61,20 @@ export function createWriteSchedule<Token>(
     options.write();
   };
 
+  const waitFor = (delayMs: number): void => {
+    clear();
+    timer = options.defer(() => {
+      if (options.versionRuns()) waitFor(options.pauseMs);
+      else run();
+    }, delayMs);
+  };
+
   return {
     touch: () => {
       const now = options.now();
       heldSince ??= now;
-      clear();
       const latest = heldSince + options.maxWaitMs - now;
-      timer = options.defer(
-        run,
-        Math.max(0, Math.min(options.pauseMs, latest)),
-      );
+      waitFor(Math.max(0, Math.min(options.pauseMs, latest)));
     },
     flush: () => {
       if (heldSince === null) return false;
