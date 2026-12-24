@@ -9,6 +9,7 @@ import {
 import { oauthInvalidMessage, oauthSignInAddress } from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
 import { waitsForConsent } from './legal.ts';
+import { unlockSentence } from './locked.ts';
 import { signInRoute } from './sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from './sign-up-ref.ts';
 
@@ -161,7 +162,7 @@ export function oauthPageStep(
     readonly status: 'loading' | 'signed-in' | 'signed-out';
     readonly account: Pick<
       Account,
-      'controls' | 'accountPortal' | 'consentRequired'
+      'controls' | 'accountPortal' | 'supportLock' | 'consentRequired'
     > | null;
   },
   search: string,
@@ -174,9 +175,7 @@ export function oauthPageStep(
   if (session.account.controls.standing === 'locked')
     return {
       kind: 'locked',
-      message: session.account.accountPortal
-        ? 'Your account is locked. Open your account and use billing to unlock it.'
-        : 'Your account is locked. Ask the administrator to unlock it.',
+      message: `Your account is locked. ${unlockSentence(session.account)}`,
     };
   if (waitsForConsent(session.account)) return { kind: 'terms' };
   return { kind: 'ready', request };

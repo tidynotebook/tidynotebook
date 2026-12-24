@@ -81,7 +81,7 @@ but nobody can change them there. See [Set up email](email.md).
 | `TIDYNOTEBOOK_SMTP_PASSWORD`    | The password. Or use `TIDYNOTEBOOK_SMTP_PASSWORD_FILE`.                                                                                                                    |                                                     |
 | `TIDYNOTEBOOK_SMTP_URL`         | The mail server as one address, for example `smtps://user:password@smtp.example.com:465`. Use it in place of the five settings above. Or use `TIDYNOTEBOOK_SMTP_URL_FILE`. |                                                     |
 | `TIDYNOTEBOOK_MAIL_FROM`        | The sender that people see, for example `Tidy Notebook <notes@example.com>`.                                                                                               |                                                     |
-| `TIDYNOTEBOOK_MAIL_SUPPORT_URL` | The web address of your help page. It shows at the end of each email.                                                                                                      | a line that tells people to ask their administrator |
+| `TIDYNOTEBOOK_MAIL_SUPPORT_URL` | The web address of your help page. It shows at the end of each email and to a person whose account support locked.                                                         | a line that tells people to ask their administrator |
 
 ## Accounts
 
