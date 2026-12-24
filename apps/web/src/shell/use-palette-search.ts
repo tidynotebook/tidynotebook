@@ -52,20 +52,20 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Asks the server after a pause. A refusal is an answer with no hit. */
+/** Asks the server after a pause. `null` when it gives no answer. */
 export async function askServer(
   workspaceId: string,
   query: string,
   limit: number,
   signal: AbortSignal,
-): Promise<readonly PaletteHit[]> {
+): Promise<readonly PaletteHit[] | null> {
   await pause(serverDelayMs, signal);
   const { data, error } = await searchRemote({
     path: { workspaceId },
     query: { query, limit },
     signal,
   });
-  return error !== undefined || data === undefined ? [] : data.hits;
+  return error !== undefined || data === undefined ? null : data.hits;
 }
 
 /** What a query asks of the device and of the server, which knows no filter. */
@@ -243,12 +243,13 @@ export function useContentHits(
           },
           asksServer
             ? async () => {
-                const hits = await askServer(
-                  workspaceId,
-                  words,
-                  limit,
-                  controller.signal,
-                );
+                const hits =
+                  (await askServer(
+                    workspaceId,
+                    words,
+                    limit,
+                    controller.signal,
+                  )) ?? [];
                 if (!controller.signal.aborted) setRemote({ request, hits });
                 return hits;
               }

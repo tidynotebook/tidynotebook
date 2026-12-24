@@ -5,3 +5,6 @@ export type TaskPanelField = 'repeat' | 'reminders' | 'source';
 export function taskPanelFieldId(field: TaskPanelField) {
   return 'task-panel-' + field;
 }
+
+/** The control that reschedules all picked tasks. Their day picker opens at it. */
+export const pickedDateId = 'task-picked-date';

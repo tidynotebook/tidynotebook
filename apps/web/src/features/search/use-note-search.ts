@@ -1,5 +1,5 @@
 /** The notes that answer the search page, from this device and the server. */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ListedNote, NoteSort } from '@tidynotebook/sync';
 import { maxSearchLimit } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
@@ -7,6 +7,7 @@ import { useLocalStore } from '../../app/store.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { rankNotes, type PaletteHit } from '../../lib/palette-items.ts';
 import type { DeviceState } from '../../lib/palette-messages.ts';
+import type { ServerState } from '../../lib/search-words.ts';
 import type { DeviceList } from '../../shell/device-search.ts';
 import {
   deviceNotesOf,
@@ -27,11 +28,11 @@ export type NoteSearch = {
   /** True until the answer to this query is complete. */
   readonly pending: boolean;
   readonly device: DeviceState;
-  /** True when the server answered for the notes that this device lacks. */
-  readonly server: boolean;
+  readonly server: ServerState;
   /** True when the server can have more notes than it gave. */
   readonly more: boolean;
-  readonly retry: () => void;
+  /** Asks again, or `null` when a new try cannot help. */
+  readonly retry: (() => void) | null;
 };
 
 type Question = {
@@ -45,14 +46,14 @@ function useDeviceList(
   { query, sort, limit }: Question,
   workspaceId: string,
   asked: boolean,
+  attempt: number,
 ) {
   const { store, error } = useLocalStore();
   const accountId = useSession().account?.accountId ?? null;
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((count) => count + 1), []);
   const [answer, setAnswer] = useState<{
     readonly query: string;
     readonly sort: NoteSort;
+    readonly attempt: number;
     /** `null` when the search of this device failed. */
     readonly list: DeviceList | null;
   } | null>(null);
@@ -63,7 +64,7 @@ function useDeviceList(
     let turn = 0;
     let unsubscribe = (): void => {};
     const fail = (): void => {
-      if (!ended) setAnswer({ query, sort, list: null });
+      if (!ended) setAnswer({ query, sort, attempt, list: null });
     };
     void loadDeviceSearch().then((search) => {
       if (ended) return;
@@ -74,7 +75,7 @@ function useDeviceList(
         // A key that came during the wait asks for itself.
         if (ended) return;
         const list = await search.listDevice(query, sort, limit);
-        if (!ended && mine === turn) setAnswer({ query, sort, list });
+        if (!ended && mine === turn) setAnswer({ query, sort, attempt, list });
       };
       unsubscribe = search.onDeviceSearchStale(() => void ask().catch(fail));
       ask().catch(fail);
@@ -85,39 +86,53 @@ function useDeviceList(
     };
   }, [asked, store, accountId, workspaceId, query, sort, limit, attempt]);
 
-  const current = answer?.query === query && answer.sort === sort;
+  const sameQuery = answer?.query === query;
+  const current =
+    sameQuery && answer.sort === sort && answer.attempt === attempt;
   return {
-    list: answer?.list ?? null,
+    // A new order can show the notes of the old one until it is ready.
+    list: sameQuery ? answer.list : null,
     current,
-    failed: error !== null || (current && answer.list === null),
-    retry,
+    failed: current && answer.list === null,
+    blocked: error !== null,
   };
 }
 
 const noHits: readonly PaletteHit[] = [];
 
 /** The hits of the server, once `words` is not `null`. */
-function useServerHits(workspaceId: string, words: string | null) {
+function useServerHits(
+  workspaceId: string,
+  words: string | null,
+  attempt: number,
+) {
   const [answer, setAnswer] = useState<{
     readonly words: string;
+    readonly attempt: number;
+    /** `null` when the server gave no answer. */
     readonly hits: readonly PaletteHit[] | null;
   } | null>(null);
   useEffect(() => {
     if (words === null) return;
     const controller = new AbortController();
     const settle = (hits: readonly PaletteHit[] | null): void => {
-      if (!controller.signal.aborted) setAnswer({ words, hits });
+      if (!controller.signal.aborted) setAnswer({ words, attempt, hits });
     };
     askServer(workspaceId, words, maxSearchLimit, controller.signal).then(
       settle,
       () => settle(null),
     );
     return () => controller.abort();
-  }, [workspaceId, words]);
-  const current = words !== null && answer?.words === words ? answer : null;
+  }, [workspaceId, words, attempt]);
+  const current =
+    words !== null && answer?.words === words && answer.attempt === attempt
+      ? answer
+      : null;
+  const state: ServerState =
+    current === null ? null : current.hits === null ? 'failed' : 'answered';
   return {
     hits: current?.hits ?? noHits,
-    answered: current !== null && current.hits !== null,
+    state,
     pending: words !== null && current === null,
   };
 }
@@ -132,18 +147,22 @@ export function useNoteSearch(
   const accountId = useSession().account?.accountId ?? null;
   useDeviceNotes(notes, store, accountId, workspaceId);
   const { asked, words, forServer } = useMemo(() => sourcesOf(query), [query]);
-  const { list, current, failed, retry } = useDeviceList(
+  const [attempt, setAttempt] = useState(0);
+  const { list, current, failed, blocked } = useDeviceList(
     question,
     workspaceId,
     asked,
+    attempt,
   );
-  const device = failed ? 'failed' : deviceStateOf(list?.holds, notes);
-  const reading = !failed && (!current || list?.complete !== true);
+  const device =
+    failed || blocked ? 'failed' : deviceStateOf(list?.holds, notes);
+  const reading = !failed && !blocked && (!current || list?.complete !== true);
   const server = useServerHits(
     workspaceId,
     asked && !reading && device !== 'ready' && forServer && navigator.onLine
       ? words
       : null,
+    attempt,
   );
   const others = useMemo((): readonly ListedNote[] => {
     if (!asked || device === 'ready') return [];
@@ -169,8 +188,11 @@ export function useNoteSearch(
     total: asked ? (list?.total ?? 0) + others.length : 0,
     pending: asked && (reading || server.pending),
     device,
-    server: server.answered,
+    server: server.state,
     more: server.hits.length >= maxSearchLimit,
-    retry,
+    retry:
+      failed || server.state === 'failed'
+        ? () => setAttempt((count) => count + 1)
+        : null,
   };
 }

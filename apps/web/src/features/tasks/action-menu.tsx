@@ -12,6 +12,7 @@ export function TaskActionMenu({
   trash,
   edit,
   reschedule,
+  pick,
   sourceAction,
   reportLink,
 }: {
@@ -23,6 +24,8 @@ export function TaskActionMenu({
   trash: () => void;
   edit?: (() => void) | undefined;
   reschedule?: (() => void) | undefined;
+  /** Starts a selection of many rows with this one. */
+  pick?: (() => void) | undefined;
   /** Opens the source link form, for a task without a link it can show. */
   sourceAction?: { label: string; run: () => void } | undefined;
   reportLink: (message: string) => void;
@@ -47,6 +50,7 @@ export function TaskActionMenu({
         ...(reschedule
           ? [{ id: 'reschedule', label: 'Reschedule', onSelect: reschedule }]
           : []),
+        ...(pick ? [{ id: 'pick', label: 'Select', onSelect: pick }] : []),
         {
           id: 'link',
           label: 'Copy link to task',

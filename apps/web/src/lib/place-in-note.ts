@@ -5,6 +5,8 @@
  * Markdown source, so an offset of one means nothing in the other. The words
  * are the same in both. The place is the one whose words around it agree best
  * with the words of the excerpt, also when links or marks stand between them.
+ * Two places that agree as well as each other, or a place that agrees less
+ * than half, give no place: the start of the note is better than a wrong one.
  */
 import { foldText, type ExcerptPart } from '@tidynotebook/core';
 
@@ -58,6 +60,32 @@ const wordsIn = (text: string): readonly Word[] =>
     to: index + word.length,
   }));
 
+/** Code, which a reader sees as it is written. */
+const code =
+  /^[ \t>]*(?<fence>`{3,}(?!`)|~{3,}(?!~))[\s\S]*?(?:\n[ \t>]*\k<fence>|(?![\s\S]))|`[^`\n]+`/;
+/** The parts of a source that no reader sees. */
+const hidden = [
+  // Front matter.
+  /(?<![\s\S])---[ \t]*\n[\s\S]*?\n---[ \t]*$/,
+  // The address and the title of a link or an image.
+  /(?<=\])\((?:<[^<>\n]*>|\([^()\n]*\)|[^()<\n])*\)/,
+  // A link definition, but not a footnote.
+  /^ {0,3}\[(?!\^)[^\]\n]+\]:.*$/,
+  /<!--(?:(?!<!--)[\s\S])*?-->/,
+  // An HTML tag, but not an address in angle brackets.
+  /<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>/,
+];
+const codeOrHidden = new RegExp(
+  `(?<code>${code.source})|${hidden.map(({ source }) => source).join('|')}`,
+  'gim',
+);
+
+/** The source with spaces in place of what no reader sees. */
+const shownOf = (source: string): string =>
+  source.replace(codeOrHidden, (text: string, shown: string | undefined) =>
+    shown === undefined ? ' '.repeat(text.length) : text,
+  );
+
 /** How many words on each side decide between two places. */
 const sideWords = 12;
 /** How many words of the source, such as an address, can stand between. */
@@ -87,38 +115,85 @@ function agreement(
   return score;
 }
 
-/** Finds a place that holds no word, such as `→`, by its text alone. */
-function rangeOfText(source: string, marked: string): FoundRange | null {
-  const from = marked === '' ? -1 : source.indexOf(marked);
-  return from < 0 ? null : { from, to: from + marked.length };
+/**
+ * The one candidate that agrees best, or `null` when that is not sure. It
+ * reads the candidates in their order.
+ */
+function surestOf(
+  candidates: readonly number[],
+  scoreOf: (candidate: number) => number,
+  possible: number,
+): number | null {
+  let best: number | null = null;
+  let most = -1;
+  let tied = false;
+  for (const candidate of candidates) {
+    const score = scoreOf(candidate);
+    if (score < most) continue;
+    tied = score === most;
+    most = score;
+    best = candidate;
+  }
+  return tied || most < possible / 2 ? null : best;
 }
 
-/** Finds the place in the source of the note, or `null` when it is gone. */
-export function findPlace(
-  source: string,
+/** Finds a place that holds no word, such as `→`, by its text. */
+function findSymbol(
+  shown: string,
+  words: readonly Word[],
   { before, marked, after }: SearchPlace,
 ): FoundRange | null {
+  const wanted = wordsIn(`${before} ${after}`);
+  const next = wordsIn(before).length;
+  const places = marked === '' ? [] : placesOf(shown, marked);
+  let at = 0;
+  const from = surestOf(
+    places,
+    (place) => {
+      while ((words[at]?.from ?? place) < place) at += 1;
+      return (
+        agreement(words, at - 1, wanted, next - 1, -1) +
+        agreement(words, at, wanted, next, 1)
+      );
+    },
+    Math.min(sideWords, next) + Math.min(sideWords, wanted.length - next),
+  );
+  return from === null ? null : { from, to: from + marked.length };
+}
+
+function placesOf(text: string, part: string): readonly number[] {
+  const places: number[] = [];
+  for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1))
+    places.push(at);
+  return places;
+}
+
+/**
+ * Finds the place in the source of the note, or `null` when it is gone or
+ * when another place can be meant as well.
+ */
+export function findPlace(
+  source: string,
+  place: SearchPlace,
+): FoundRange | null {
+  const { before, marked, after } = place;
+  const shown = shownOf(source);
+  const words = wordsIn(shown);
   const wanted = wordsIn(before + marked + after);
   const start = before.length;
   const end = start + marked.length;
   const first = wanted.findIndex((word) => word.to > start);
   const target = wanted[first];
   if (target === undefined || target.from >= end)
-    return rangeOfText(source, marked);
+    return findSymbol(shown, words, place);
   const last = wanted.findLastIndex((word) => word.from < end);
-  const words = wordsIn(source);
-  let best: number | null = null;
-  let most = -1;
-  for (const [at, word] of words.entries()) {
-    if (word.text !== target.text) continue;
-    const score =
+  const best = surestOf(
+    words.flatMap((word, at) => (word.text === target.text ? [at] : [])),
+    (at) =>
       agreement(words, at - 1, wanted, first - 1, -1) +
-      agreement(words, at + 1, wanted, first + 1, 1);
-    if (score > most) {
-      most = score;
-      best = at;
-    }
-  }
+      agreement(words, at + 1, wanted, first + 1, 1),
+    Math.min(sideWords, first) + Math.min(sideWords, wanted.length - first - 1),
+  );
   const found = best === null ? undefined : words[best];
   if (best === null || found === undefined) return null;
   const lastWord = wanted[last];
