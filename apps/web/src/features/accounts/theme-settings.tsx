@@ -405,8 +405,6 @@ export function ThemeSettings(): ReactNode {
         className="hidden"
         type="file"
         accept=".json,application/json"
-        aria-hidden="true"
-        tabIndex={-1}
         onChange={(event): void => {
           const file = event.target.files?.[0];
           event.target.value = '';

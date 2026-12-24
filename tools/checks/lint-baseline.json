@@ -503,7 +503,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/theme-settings.tsx",
       "match": "function `ThemeSettings`",
-      "size": 302
+      "size": 301
     },
     {
       "rule": "complexity",
@@ -904,16 +904,10 @@
       "size": 50
     },
     {
-      "rule": "max-lines",
-      "file": "packages/editor/src/editor-theme.ts",
-      "match": "File",
-      "size": 830
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 572
+      "size": 555
     },
     {
       "rule": "max-lines",

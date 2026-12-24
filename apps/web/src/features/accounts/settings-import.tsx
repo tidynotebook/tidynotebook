@@ -93,8 +93,6 @@ export function ImportSettings({
         className="hidden"
         type="file"
         accept=".zip,application/zip"
-        aria-hidden="true"
-        tabIndex={-1}
         disabled={importing}
         onChange={(event): void => {
           const file = event.target.files?.[0];
