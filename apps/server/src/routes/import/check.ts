@@ -33,7 +33,7 @@ import {
   placedPictures,
   skippedFiles,
   utf8Bytes,
-} from '../import-layout.ts';
+} from '@tidynotebook/markdown';
 import {
   type ArchiveEntry,
   type ArchiveSource,

@@ -44,7 +44,7 @@ import {
   maxPathBytes,
 } from '@tidynotebook/core';
 import { ArchiveRefusedError } from '../plugins/problem.ts';
-import { appleDoubleFolder, appleDoublePrefix } from './import-layout.ts';
+import { appleDoubleFolder, appleDoublePrefix } from '@tidynotebook/markdown';
 
 /** One read range of an archive. */
 export type ArchiveSource = {
