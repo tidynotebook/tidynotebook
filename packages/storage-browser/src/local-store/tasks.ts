@@ -491,7 +491,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         replacement && (await taskCommandDigest(workspaceId, replacement));
       const key: TaskKey = [serverOrigin, accountId, workspaceId, mutationId];
       await guard('resolving a refused task command', () =>
-        db.transaction('rw', tables.taskQueue, tables.taskReceipts, () =>
+        db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
           resolveRefused(ctx, key, replacement, digest),
         ),
       );
