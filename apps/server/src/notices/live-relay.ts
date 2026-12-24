@@ -28,6 +28,12 @@ export type LiveRelay = {
   close(): Promise<void>;
 };
 
+const sendUnlock = (connection: pg.PoolClient, room: string) =>
+  connection.query(
+    "select pg_advisory_unlock(hashtextextended('notesapp-live:' || $1, 0))",
+    [room],
+  );
+
 /** Keeps room locks and the shared listener on one owned database session. */
 export function openLiveRelay(
   databaseUrl: string,
@@ -136,6 +142,12 @@ export function openLiveRelay(
     retry.unref();
   }
 
+  /** Gives the lock of a room back, or ends the session that can hold it. */
+  async function unlock(connection: pg.PoolClient, room: string) {
+    if (client !== connection) return;
+    await sendUnlock(connection, room).catch(() => lose(connection));
+  }
+
   async function connect(): Promise<void> {
     if (client !== null || connecting || closing) return;
     connecting = true;
@@ -194,6 +206,12 @@ export function openLiveRelay(
           "select pg_try_advisory_lock(hashtextextended('notesapp-live:' || $1, 0)) as held",
           [room],
         )
+        .catch(async (error: unknown) => {
+          // The session can hold the lock although its answer is an error.
+          // The room stays pending, so no new lock comes before this unlock.
+          await unlock(connection, room);
+          throw error;
+        })
         .then(({ rows }) => {
           if (client !== connection || rows[0]?.held !== true) return false;
           owned.add(room);
@@ -206,16 +224,7 @@ export function openLiveRelay(
       return next;
     },
     release(room) {
-      const connection = client;
-      if (!owned.delete(room) || connection === null) return;
-      void connection
-        .query(
-          "select pg_advisory_unlock(hashtextextended('notesapp-live:' || $1, 0))",
-          [room],
-        )
-        .catch(() => {
-          lose(connection);
-        });
+      if (owned.delete(room) && client !== null) void unlock(client, room);
     },
     async post(message) {
       const connection = client;

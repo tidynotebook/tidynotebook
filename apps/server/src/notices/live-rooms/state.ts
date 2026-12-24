@@ -79,6 +79,11 @@ export type LiveState = {
    * then adds nothing, because no later step would remove it.
    */
   readonly ended: WeakSet<LiveConnection>;
+  /**
+   * The joins that read the store now. A save that commits after such a read
+   * can send its notice before the room exists, so the notice marks the join.
+   */
+  readonly joins: Set<{ readonly workspaceId: string; changed: boolean }>;
   /** Counts the resets. A join that a reset overtook adds no peer. */
   resets: number;
   /** The bytes of the documents of all rooms. */

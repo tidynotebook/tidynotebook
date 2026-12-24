@@ -244,6 +244,36 @@ export const noPasswordFact = 'Closed: no password';
 export const noPasswordHint =
   'A link without a password is closed. To share the note or folder again, publish it with a password.';
 
+/** Whether two links open the same note or the same folder. */
+function sameScope(left: PublicationScope, right: PublicationScope): boolean {
+  if (left.kind === 'folder')
+    return right.kind === 'folder' && left.path === right.path;
+  return right.kind === 'note' && left.fileId === right.fileId;
+}
+
+/**
+ * What the dialog says about an earlier link of the same scope that is closed
+ * because it has no password, or `null` when there is nothing to say.
+ *
+ * A link that stopped for another reason does not count. An owner who has a
+ * link with a password published again already, so the dialog says nothing.
+ */
+export function closedLinkSentence(
+  scope: PublicationScope,
+  links: readonly OwnedLink[],
+  now: number,
+): string | null {
+  const live = links.filter(
+    (link) =>
+      sameScope(link.scope, scope) &&
+      !link.takenDown &&
+      (link.expiresAt === null || Date.parse(link.expiresAt) > now),
+  );
+  if (live.length === 0 || live.some((link) => link.passwordProtected))
+    return null;
+  return `An earlier link to this ${scope.kind} is closed, because it has no password. Publish again and send the new link.`;
+}
+
 /** How many facts of a link one row shows before the rest go to its tooltip. */
 export const shownLinkFacts = 2;
 

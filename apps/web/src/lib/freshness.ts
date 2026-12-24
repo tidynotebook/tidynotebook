@@ -6,9 +6,10 @@
  * must not go up as if it were. A cold open and a return after a long time
  * away therefore start a check, and the check ends when a read of the feed
  * comes back empty after it started. While the check runs, the screen says
- * that it updates and the note takes no edit. When the check cannot run,
- * because the device is offline or sync waits for the person, the screen
- * says when the copy was last current and edits work as offline edits do.
+ * that it updates, and a copy that is more than a day old takes no edit
+ * (`input-hold.ts`). When the check cannot run, because the device is offline
+ * or sync waits for the person, the screen says when the copy was last
+ * current and edits work as offline edits do.
  */
 import type { SyncState } from './sync-state.ts';
 
@@ -72,6 +73,17 @@ function checkBlocked(state: SyncState): boolean {
   );
 }
 
+/**
+ * Whether a check that starts now can reach the server.
+ *
+ * `waiting` is the answer of an earlier request. The connection can be back
+ * since then, mostly after a long time away, so only a device that knows that
+ * it is offline counts as offline here.
+ */
+export function checkCanStart(online: boolean, state: SyncState): boolean {
+  return online && (state.kind === 'waiting' || !checkBlocked(state));
+}
+
 /** Whether the proof time of the store ends the check that started then. */
 export function checkEnded(
   checkingSince: number,
@@ -104,23 +116,6 @@ export function freshnessOf(input: {
   return { kind: 'checking', since: input.checkingSince };
 }
 
-/**
- * Whether the copy of one note can be behind the server.
- *
- * `madeAt` is when this device made the note, or `null` when it opened a note
- * that was there before. The server can hold nothing newer of a note that was
- * made while the check runs, and its person types at once.
- */
-export function noteCanBeBehind(
-  freshness: Freshness,
-  madeAt: number | null,
-): boolean {
-  return (
-    freshness.kind === 'checking' &&
-    (madeAt === null || madeAt < freshness.since)
-  );
-}
-
 /** Whether a return after this long hidden starts a check. */
 export function resumeStartsCheck(hiddenForMs: number): boolean {
   return hiddenForMs >= resumeCheckAfterMs;
@@ -140,8 +135,7 @@ export type CopyProof = { readonly copy: OpenCopy; readonly servedAt: number };
  * Whether a copy that opens again is still current without a check.
  *
  * The application rests while the person reads new terms. A short rest is no
- * longer than a short time in a hidden tab, and a check would stop a person
- * who types at once.
+ * longer than a short time in a hidden tab, so it needs no check either.
  */
 export function keepsProof(
   proof: CopyProof | null,

@@ -6,15 +6,51 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkPluginArchive, writeArchive } from './plugin-archive.mjs';
+import antigravity from '../../integrations/tidy-notebook/.antigravity-plugin/plugin.json' with { type: 'json' };
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
 import plugin from '../../integrations/tidy-notebook/plugin.json' with { type: 'json' };
 
+const source = new URL('../../integrations/tidy-notebook/', import.meta.url);
 const script = fileURLToPath(
   new URL('./connector-package.mjs', import.meta.url),
 );
 
-await test('the committed Claude package uses the shared connector metadata', () => {
+await test('the committed packages use the shared connector metadata', () => {
   execFileSync(process.execPath, [script, '--check']);
+});
+
+await test('the Antigravity package has the fields that its Marketplace requires', async () => {
+  assert.match(antigravity.name, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  assert.match(antigravity.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(antigravity.displayName, 'Tidy Notebook');
+  assert.equal(antigravity.author.name, 'Tidy Notebook');
+  assert.ok(antigravity.description !== '');
+  assert.ok(antigravity.suggestedPrompts.length <= 3);
+
+  const logo = await readFile(new URL(antigravity.logo, source));
+  assert.equal(logo.toString('latin1', 1, 4), 'PNG');
+  assert.deepEqual([logo.readUInt32BE(16), logo.readUInt32BE(20)], [512, 512]);
+});
+
+await test('a local copy points every client at the given server', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tidynotebook-plugin-'));
+  const output = join(directory, 'copy');
+  const url = 'https://notes.example.com/mcp';
+  try {
+    execFileSync(process.execPath, [script, '--local', output, url]);
+    for (const [file, server] of Object.entries({
+      'mcp.json': { type: 'streamable-http', url },
+      '.mcp.json': { type: 'http', url },
+      'mcp_config.json': { url },
+    }))
+      assert.partialDeepStrictEqual(
+        JSON.parse(await readFile(join(output, file), 'utf8')),
+        { mcpServers: { 'tidy-notebook': server } },
+        file,
+      );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 await test('the OpenAI package declares dynamic registration and the production OAuth endpoints', () => {
