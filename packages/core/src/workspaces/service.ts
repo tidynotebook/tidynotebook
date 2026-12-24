@@ -14,8 +14,10 @@
 import { changedTaskPreferences } from '../tasks/preferences.ts';
 import type { Action, Actor, Role } from '../identity/actor.ts';
 import { actionsForRole, authorize } from '../identity/actor.ts';
+import type { ControlStanding } from '../identity/controls.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
+import { changedDisplayPreferences } from './display-preferences.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
 import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
@@ -300,8 +302,14 @@ export function updatePreferences(
         ? current.tasks
         : changedTaskPreferences(current.tasks, change.tasks);
     if (tasks === null) return fail<AccountSettings>('forbidden');
+    const display =
+      change.display === undefined
+        ? current.display
+        : changedDisplayPreferences(current.display, change.display);
+    if (display === null) return fail<AccountSettings>('forbidden');
     if (
       tasks === current.tasks &&
+      display === current.display &&
       appearance === current.appearance &&
       themeFamily === current.themeFamily &&
       startView === current.startView &&
@@ -317,6 +325,7 @@ export function updatePreferences(
       spellCheck: change.spellCheck ?? current.spellCheck,
       usageAnalytics: change.usageAnalytics ?? current.usageAnalytics,
       startView,
+      display,
     };
     if (!(await tx.savePreferences(checked)))
       return fail<AccountSettings>('forbidden');
@@ -329,12 +338,19 @@ export function updatePreferences(
  *
  * A cookie session carries the full role, so the grants are exactly the
  * actions of the current role in every workspace the account belongs to.
+ *
+ * A locked account keeps only the workspaces that it owns, for the export of
+ * its own notes. The notes of a team belong to the owner of that workspace, so
+ * a lock ends the access of a member to them.
  */
 export function sessionGrants(
   memberships: readonly { workspaceId: string; role: Role }[],
+  standing: ControlStanding,
 ): readonly { workspaceId: string; actions: readonly Action[] }[] {
-  return memberships.map((entry) => ({
-    workspaceId: entry.workspaceId,
-    actions: actionsForRole(entry.role),
-  }));
+  return memberships
+    .filter(({ role }) => standing === 'active' || role === 'owner')
+    .map((entry) => ({
+      workspaceId: entry.workspaceId,
+      actions: actionsForRole(entry.role),
+    }));
 }

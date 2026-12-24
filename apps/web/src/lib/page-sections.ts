@@ -14,6 +14,7 @@ export const settingsSections = [
   { key: 'start-view', id: 'start-view-heading', title: 'Start view' },
   { key: 'task-time-zone', id: 'task-time-zone-heading', title: 'Time zone' },
   { key: 'appearance', id: 'theme-heading', title: 'Appearance' },
+  { key: 'note-text', id: 'note-text-heading', title: 'Note text' },
   { key: 'task-lists', id: 'task-lists-heading', title: 'Lists' },
   { key: 'task-reminders', id: 'task-reminders-heading', title: 'Reminders' },
   {
@@ -68,7 +69,7 @@ export const settingsGroups: readonly {
   readonly keys: readonly SettingsSectionKey[];
 }[] = [
   { title: 'General', keys: ['start-view', 'task-time-zone'] },
-  { title: 'Appearance', keys: ['appearance'] },
+  { title: 'Appearance', keys: ['appearance', 'note-text'] },
   { title: 'Tasks', keys: ['task-lists', 'task-reminders'] },
   {
     title: 'Notifications',

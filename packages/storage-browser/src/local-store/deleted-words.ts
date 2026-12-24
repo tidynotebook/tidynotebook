@@ -35,8 +35,8 @@ import {
   validateSnapshotItem,
 } from '../migrations.ts';
 import {
+  canHoldUnversionedWork,
   coverageAfter,
-  holdsUnversionedWork,
   pendingDocumentUpdates,
   readDocumentRow,
   writeDocumentRow,
@@ -192,49 +192,37 @@ async function keptCopies(
     .filter((copy) => copy.fileId === fileId);
 }
 
-/** The text of the document, when a mark or a save says that it holds words. */
-async function documentText(
-  { tables }: LocalStoreContext,
-  key: DocumentKey,
-  row: DocumentRow | null,
-  isSaved: boolean,
-): Promise<string | null> {
-  if (row === null) return null;
-  const isMarked = holdsUnversionedWork(
-    row,
-    await pendingDocumentUpdates(tables, key),
-  );
-  const isAccepted = stateVectorCovers(
-    coverageAfter(row, []),
-    documentStateVector(row.bytes),
-  );
-  return (isSaved || isMarked) && !isAccepted
-    ? readDocumentText(row.bytes)
-    : null;
-}
+type DraftWords = {
+  /** The texts that the document does not hold. */
+  readonly outside: readonly string[];
+  /** Whether the document holds words of a draft that the server can lack. */
+  readonly areInDocument: boolean;
+};
 
-/** The texts of `drafts` that hold work outside the document `row`. */
-async function draftTextsOutside(
+/** Where the words of `drafts` are that the server can lack. */
+async function draftWords(
   ctx: LocalStoreContext,
   drafts: readonly DraftRow[],
   row: DocumentRow | null,
   file: FileRow | null,
-): Promise<string[]> {
-  const vector = row === null ? null : documentStateVector(row.bytes);
-  const texts: string[] = [];
+): Promise<DraftWords> {
+  const held = row === null ? null : documentStateVector(row.bytes);
+  const accepted = row === null ? null : coverageAfter(row, []);
+  const outside: string[] = [];
+  let areInDocument = false;
   for (const draft of drafts) {
-    const isInDocument =
-      vector !== null &&
-      draft.documentVector != null &&
-      stateVectorCovers(vector, draft.documentVector);
+    if (!(await draftHoldsWork(ctx, draft, file))) continue;
+    const vector = draft.documentVector ?? null;
     if (
-      !draft.deleted &&
-      !isInDocument &&
-      (await draftHoldsWork(ctx, draft, file))
-    )
-      texts.push(draft.text);
+      held === null ||
+      accepted === null ||
+      vector === null ||
+      !stateVectorCovers(held, vector)
+    ) {
+      if (!draft.deleted) outside.push(draft.text);
+    } else if (!stateVectorCovers(accepted, vector)) areInDocument = true;
   }
-  return texts;
+  return { outside, areInDocument };
 }
 
 /**
@@ -252,6 +240,7 @@ type UnsentWords = {
   readonly texts: readonly string[];
   /** Those of the drafts that no document holds. */
   readonly draftTexts: readonly string[];
+  readonly areDraftsInDocument: boolean;
   /** The digest of the accepted head, when this device knows one. */
   readonly digest: string | null;
   readonly path: string;
@@ -262,7 +251,8 @@ type UnsentWords = {
  *
  * A document can hold more than the accepted state with no work of this
  * device, because a live session brings the keys of another device before the
- * feed does. It counts only with a mark or a save of this device.
+ * feed does. It counts when it can hold work of this device: it has a mark, a
+ * save or a draft of this device, or an earlier release wrote it with no mark.
  */
 async function unsentWords(
   ctx: LocalStoreContext,
@@ -274,13 +264,19 @@ async function unsentWords(
   const row = await readDocumentRow(tables, key);
   const saves = await queuedTexts(ctx, key, row);
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
-  const draftTexts = await draftTextsOutside(ctx, drafts, row, file);
+  const { outside, areInDocument } = await draftWords(ctx, drafts, row, file);
+  const countsDocument =
+    row !== null &&
+    (saves.length > 0 ||
+      areInDocument ||
+      canHoldUnversionedWork(row, await pendingDocumentUpdates(tables, key))) &&
+    !stateVectorCovers(coverageAfter(row, []), documentStateVector(row.bytes));
   const copies = await keptCopies(tables, key);
   const queued = new Set(saves.map(({ mutationId }) => mutationId));
   const found = [
-    await documentText(ctx, key, row, saves.length > 0),
+    countsDocument ? readDocumentText(row.bytes) : null,
     ...saves.map((save) => save.text),
-    ...draftTexts,
+    ...outside,
     ...copies.map(({ mutationId, text }) =>
       mutationId !== null && queued.has(mutationId) ? null : text,
     ),
@@ -300,24 +296,23 @@ async function unsentWords(
   }
   return {
     texts,
-    draftTexts: draftTexts.filter((text) => texts.includes(text)),
+    draftTexts: outside.filter((text) => texts.includes(text)),
+    areDraftsInDocument: areInDocument,
     digest,
     path: file?.path ?? drafts[0]?.path ?? copies[0]?.path ?? unknownPath,
   };
 }
 
 /**
- * Removes the stored texts of `digests` that no row of the workspace names. It
- * reads every file of the workspace, so it runs once for all deleted notes.
+ * Removes each stored text of the workspace that no row names, so the texts of
+ * the older versions of a deleted note go too. It reads every file of the
+ * workspace, so it runs once for all deleted notes.
  */
 async function removeUnusedTexts(
   tables: Tables,
   { serverOrigin, accountId, workspaceId }: WorkspaceKey,
-  digests: ReadonlySet<string>,
 ): Promise<void> {
-  if (digests.size === 0) return;
-  const place = [serverOrigin, accountId, workspaceId] as const;
-  const { lower, upper } = partitionRange(...place);
+  const { lower, upper } = partitionRange(serverOrigin, accountId, workspaceId);
   const used = new Set<string | null>();
   const files: unknown[] = await tables.acceptedFiles
     .where(inNote)
@@ -335,18 +330,19 @@ async function removeUnusedTexts(
     .between(lower, upper, true, true)
     .toArray();
   for (const row of staged) used.add(validateSnapshotItem(row).digest);
+  const stored = await tables.contents
+    .where('[serverOrigin+accountId+workspaceId+digest]')
+    .between(lower, upper, true, true)
+    .primaryKeys();
   await tables.contents.bulkDelete(
-    [...digests]
-      .filter((digest) => !used.has(digest))
-      .map((digest) => [...place, digest]),
+    stored.filter(([, , , digest]) => !used.has(digest)),
   );
 }
 
-/** Removes one note with its document. Adds its texts to `digests`. */
+/** Removes one note with its document. */
 async function removeFile(
   ctx: LocalStoreContext,
   key: DocumentKey,
-  digests: Set<string>,
 ): Promise<void> {
   const { tables } = ctx;
   const place = [
@@ -355,13 +351,6 @@ async function removeFile(
     key.workspaceId,
     key.fileId,
   ] as const;
-  const accepted = (await fileOf(tables, key))?.acceptedHeadDigest;
-  if (accepted != null) digests.add(accepted);
-  const versions: unknown[] = await tables.checkpoints
-    .where(inNote)
-    .equals([...place])
-    .toArray();
-  for (const row of versions) digests.add(validateCheckpoint(row).digest);
   await forgetFileRows(ctx, key.accountId, key.workspaceId, key.fileId);
   await tables.documents.delete([...place]);
   await tables.documentUpdates
@@ -372,8 +361,7 @@ async function removeFile(
 
 /**
  * Forgets one note that is deleted for good, and keeps the words of it that
- * only this device holds. Answers whether it kept words, and adds each text
- * that the note used to `digests`.
+ * only this device holds. Answers whether it kept words.
  *
  * The caller runs inside a transaction that covers `deletedFileTables`.
  */
@@ -382,25 +370,24 @@ async function forgetDeletedFile(
   accountId: string,
   workspaceId: string,
   fileId: string,
-  digests: Set<string>,
 ): Promise<boolean> {
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
   const choice = choiceKey(key, fileId);
   if ((await tables.preferences.get(choice)) !== undefined) {
     await tables.preferences.delete(choice);
-    await removeFile(ctx, key, digests);
+    await removeFile(ctx, key);
     return false;
   }
   const { texts, path } = await unsentWords(ctx, key);
   if (texts.length === 0) {
-    await forgetFileRows(ctx, accountId, workspaceId, fileId);
+    await removeFile(ctx, key);
     return false;
   }
   const earlier = (await keptCopies(tables, key)).find(
     ({ reason }) => reason === 'purged',
   );
-  await removeFile(ctx, key, digests);
+  await removeFile(ctx, key);
   await writeRecovery(ctx, accountId, workspaceId, {
     fileId,
     path,
@@ -420,7 +407,6 @@ export function createDeletedFiles(
   workspaceId: string,
 ) {
   const deleted = new Map<string, boolean>();
-  const digests = new Set<string>();
   return {
     /** The tables that a transaction needs for the files of `changes`. */
     tablesFor: (changes: readonly RemoteChange[]) => {
@@ -438,14 +424,16 @@ export function createDeletedFiles(
       if (fileId === null) return;
       deleted.set(
         fileId,
-        await forgetDeletedFile(ctx, accountId, workspaceId, fileId, digests),
+        await forgetDeletedFile(ctx, accountId, workspaceId, fileId),
       );
     },
-    /** Removes the texts that only the forgotten notes used, after the last one. */
+    /** Removes the texts that no note uses, after the last forgotten note. */
     finish: (): Promise<void> => {
       const { serverOrigin, tables } = ctx;
       const key = { serverOrigin, accountId, workspaceId };
-      return removeUnusedTexts(tables, key, digests);
+      return deleted.size === 0
+        ? Promise.resolve()
+        : removeUnusedTexts(tables, key);
     },
     /**
      * Tells the open screens after the transaction. A screen of the note closes
@@ -476,7 +464,10 @@ export async function forgetUnlisted(
 ): Promise<void> {
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
-  const { draftTexts, digest, path } = await unsentWords(ctx, key);
+  const { draftTexts, areDraftsInDocument, digest, path } = await unsentWords(
+    ctx,
+    key,
+  );
   const copies = await keptCopies(tables, key);
   await forgetFileRows(ctx, accountId, workspaceId, fileId);
   await tables.recovery.bulkPut(copies);
@@ -490,17 +481,20 @@ export async function forgetUnlisted(
     });
   // The accepted head goes, and without it nothing tells later that the marked
   // work of this device changes nothing. Work that only removes text stays
-  // marked, so that it goes to the server after a restore.
+  // marked, so that it goes to the server after a restore. The drafts go too,
+  // so a document with their words then says that it can hold such work.
   const row = await readDocumentRow(tables, key);
-  if (
-    row !== null &&
-    holdsUnversionedWork(row, await pendingDocumentUpdates(tables, key)) &&
-    (await isAcceptedText(readDocumentText(row.bytes), digest))
-  )
+  if (row === null) return;
+  const updates = await pendingDocumentUpdates(tables, key);
+  const canHoldWork = canHoldUnversionedWork(row, updates);
+  if (!canHoldWork && !areDraftsInDocument) return;
+  if (await isAcceptedText(readDocumentText(row.bytes), digest))
     await writeDocumentRow(tables, row, true);
+  else if (!canHoldWork)
+    await writeDocumentRow(tables, { ...row, unversioned: undefined });
 }
 
-export type DeletedWords = Pick<LocalStore, 'setDeletedHere'>;
+export type DeletedWords = Pick<LocalStore, 'setDeletedHere' | 'unlistedNotes'>;
 
 export function createDeletedWords({
   serverOrigin,
@@ -508,6 +502,38 @@ export function createDeletedWords({
   tables,
 }: LocalStoreContext): DeletedWords {
   return {
+    unlistedNotes: (accountId, workspaceId) =>
+      guard('finding the notes that are not listed', () =>
+        db.transaction(
+          'r',
+          [tables.documents, tables.drafts, tables.acceptedFiles],
+          async () => {
+            const { lower, upper } = partitionRange(
+              serverOrigin,
+              accountId,
+              workspaceId,
+            );
+            // The keys alone, because the documents hold all text of the
+            // workspace.
+            const fileIds = async (
+              table: Tables['documents' | 'drafts' | 'acceptedFiles'],
+            ): Promise<string[]> => {
+              const keys: unknown[] = await table
+                .where(inNote)
+                .between(lower, upper, true, true)
+                .uniqueKeys();
+              return keys.map((key) => String(Array.isArray(key) && key[3]));
+            };
+            const listed = new Set(await fileIds(tables.acceptedFiles));
+            const held = new Set([
+              ...(await fileIds(tables.documents)),
+              ...(await fileIds(tables.drafts)),
+            ]);
+            return [...held].filter((fileId) => !listed.has(fileId));
+          },
+        ),
+      ),
+
     setDeletedHere: (accountId, workspaceId, fileIds, isDeleted) =>
       guard('noting a permanent deletion of this device', () =>
         db.transaction('rw', tables.preferences, async () => {

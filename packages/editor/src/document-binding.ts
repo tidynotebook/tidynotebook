@@ -24,7 +24,6 @@ import {
  * session itself belongs to the caller that opened the note.
  */
 import {
-  Annotation,
   EditorState,
   type Extension,
   type Transaction,
@@ -43,7 +42,7 @@ import {
   type DocumentSession,
 } from '@tidynotebook/note-document';
 import { remoteCaretLabels } from './remote-caret.ts';
-import { documentHistory } from './history-controls.ts';
+import { documentHistory, historyStep } from './history-controls.ts';
 import {
   yCollab,
   ySyncAnnotation,
@@ -104,9 +103,6 @@ export function remoteWorkGate(session: DocumentSession): RemoteWorkGate {
   };
 }
 
-/** Marks a transaction that an undo or a redo of the person wrote. */
-const historyStep = Annotation.define<true>();
-
 /**
  * Whether one transaction carries work that came from the document.
  *
@@ -147,6 +143,7 @@ export function bindDocument(session: DocumentSession): DocumentBinding {
         canRedo: () => binding.undoManager.canRedo(),
         undo: () => binding.undoManager.undo() !== null,
         redo: () => binding.undoManager.redo() !== null,
+        closeStep: () => binding.undoManager.stopCapturing(),
         watch: (listener) => {
           const events = [
             'stack-item-added',
