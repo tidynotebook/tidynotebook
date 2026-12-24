@@ -8,8 +8,10 @@ import type { DragItem } from '../lib/folder-moves.ts';
 import type { TreeNode } from '../lib/note-list.ts';
 import {
   dragItemOf,
+  folderWaitsText,
   treeActionAllowed,
   treeTargetOf,
+  waitsForList,
   type TreeAction,
   type TreeTarget,
 } from '../lib/tree-actions.ts';
@@ -154,9 +156,10 @@ export function useNoteTree(props: NoteTreeProps) {
   /** Runs one action of the tree on some rows. */
   function run(action: TreeAction, keys: readonly string[]): void {
     if (!treeActionAllowed(action, access)) return;
-    const key = keys[0];
+    if (waitsForList(action, targetsOf(keys), files.complete))
+      return say({ tone: 'status', text: folderWaitsText });
     if (action !== 'rename') actions.run(action, targetsOf(keys));
-    else if (key !== undefined) startRename(key);
+    else if (keys[0] !== undefined) startRename(keys[0]);
   }
   const openMenu = (key: string, anchor: MenuAnchor, keyboard = false): void =>
     send({ kind: 'openMenu', key, order, anchor, keyboard });

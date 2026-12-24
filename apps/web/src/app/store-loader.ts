@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
+import { whenIdle } from '../lib/when-idle.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
+import { keptAccountId } from './kept-account.ts';
 import type { StoreValue } from './store-context.ts';
 
 /** Opens the IndexedDB store of the page origin once. */
@@ -32,6 +34,27 @@ export function useStoreLoader(origin: string): StoreValue {
 }
 
 /**
+ * Deletes the idle data of every account except the confirmed one.
+ *
+ * Another tab can change the account while this one waits, and the data of the
+ * new account must stay. The device keeps the name of the account that is open
+ * now, so another name stops the removal.
+ */
+export async function clearOtherAccounts(
+  store: Pick<LocalStore, 'clearIdleAccounts'>,
+  confirmedAccountId: string,
+  keptNow: string | null,
+): Promise<void> {
+  if (keptNow !== null && keptNow !== confirmedAccountId) return;
+  try {
+    await store.clearIdleAccounts(confirmedAccountId);
+  } catch {
+    // The data stays until the next sign-in tries again. A failed reset takes
+    // nothing from the person who is signed in.
+  }
+}
+
+/**
  * Deletes the idle data of every other account when an account signs in.
  *
  * One browser profile serves the account of its session. The partitions of an
@@ -46,9 +69,10 @@ export function useIdleAccountReset(
 ): void {
   useEffect(() => {
     if (store === null || confirmedAccountId === null) return;
-    void store.clearIdleAccounts(confirmedAccountId).catch(() => {
-      // The data stays until the next sign-in tries again. A failed reset
-      // takes nothing from the person who is signed in.
+    // The reset locks every table, so it waits until the page has read what it
+    // shows.
+    return whenIdle(() => {
+      void clearOtherAccounts(store, confirmedAccountId, keptAccountId());
     });
   }, [store, confirmedAccountId]);
 }
