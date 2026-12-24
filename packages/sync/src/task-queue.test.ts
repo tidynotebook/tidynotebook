@@ -74,6 +74,7 @@ await test('a lost create answer replays the same body before the next occurrenc
     await pushTaskQueue(
       {
         list: () => Promise.resolve(entries),
+        release: () => Promise.resolve(null),
         settle: (_account, _workspace, entry) => {
           settled.push(entry.mutationId);
           return Promise.resolve();
@@ -118,6 +119,7 @@ await test('a refused task write goes to Needs attention only while the workspac
     const outcome = await pushTaskQueue(
       {
         list: () => Promise.resolve([entry]),
+        release: () => Promise.resolve(null),
         settle: (_account, _workspace, row) => {
           refused.push(row.mutationId);
           return Promise.resolve();
@@ -142,4 +144,61 @@ await test('a refused task write goes to Needs attention only while the workspac
     assert.equal(outcome, access);
     assert.deepEqual(refused, access === 'done' ? ['purge'] : []);
   }
+});
+
+await test('a command that follows another one is sent as the store releases it', async () => {
+  const entryOf = (mutationId: string, seenRevision: number) => ({
+    command: {
+      operation: 'restoreTask' as const,
+      taskId: 'task',
+      body: { deviceId: 'device', mutationId, seenRevision },
+    },
+    mutationId,
+    sequence: seenRevision,
+    digest: `${mutationId}-${seenRevision}`,
+    refusal: null,
+    conflicts: [],
+  });
+  const entries: TaskQueueEntry[] = [
+    { ...entryOf('released', 1), follows: 'first' },
+    { ...entryOf('waiting', 2), follows: 'second' },
+    entryOf('alone', 3),
+  ];
+  const sent: unknown[] = [],
+    settled: string[] = [];
+  await pushTaskQueue(
+    {
+      list: () => Promise.resolve(entries),
+      release: (_account, _workspace, { mutationId }) =>
+        Promise.resolve(
+          mutationId === 'released' ? entryOf('released', 7) : null,
+        ),
+      settle: (_account, _workspace, { digest }) => {
+        settled.push(digest);
+        return Promise.resolve();
+      },
+    },
+    'account',
+    'workspace',
+    (command) => {
+      sent.push(command.body);
+      return Promise.resolve({
+        ok: true,
+        value: { kind: 'refused', reason: 'invalid' },
+      });
+    },
+    {
+      signal: new AbortController().signal,
+      random: () => 0,
+      id: () => 'id',
+      sleep: () => Promise.resolve(),
+      announce: () => {},
+    },
+    () => Promise.resolve('done'),
+  );
+  assert.deepEqual(sent, [
+    { deviceId: 'device', mutationId: 'released', seenRevision: 7 },
+    { deviceId: 'device', mutationId: 'alone', seenRevision: 3 },
+  ]);
+  assert.deepEqual(settled, ['released-7', 'alone-3']);
 });

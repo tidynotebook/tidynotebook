@@ -5,13 +5,7 @@
  *
  * The ports are injected, so a unit test drives the queue.
  */
-import {
-  floatingTimeAt,
-  generateUUID,
-  taskDueState,
-  type Role,
-  type Task,
-} from '@tidynotebook/core';
+import { generateUUID, type Role, type Task } from '@tidynotebook/core';
 import type {
   CreateTaskInput,
   UpdateTaskInput,
@@ -21,11 +15,20 @@ import type { QueuedTaskCommand } from '@tidynotebook/sync';
 export type TaskCommandPorts = {
   readonly deviceId: string;
   readonly roles: ReadonlyMap<string, Role>;
-  readonly zoneOf: (task: Task) => string;
   /** Writes to the queue, or `null` while no store is open. */
   readonly enqueue:
-    | ((workspaceId: string, command: QueuedTaskCommand) => Promise<unknown>)
+    | ((
+        workspaceId: string,
+        command: QueuedTaskCommand,
+        follows?: string,
+      ) => Promise<unknown>)
     | null;
+};
+
+type CommandLink = {
+  readonly mutationId?: string;
+  /** The mutation ID of the change that this one takes back. */
+  readonly follows?: string;
 };
 
 export type TaskCommands = ReturnType<typeof createTaskCommands>;
@@ -33,7 +36,6 @@ export type TaskCommands = ReturnType<typeof createTaskCommands>;
 export function createTaskCommands({
   deviceId,
   roles,
-  zoneOf,
   enqueue,
 }: TaskCommandPorts) {
   const ids = (mutationId = generateUUID()) => ({ mutationId, deviceId });
@@ -44,10 +46,14 @@ export function createTaskCommands({
     return !role || role === 'viewer' ? null : role;
   }
 
-  async function write(workspaceId: string, command: QueuedTaskCommand) {
+  async function write(
+    workspaceId: string,
+    command: QueuedTaskCommand,
+    follows?: string,
+  ) {
     const role = writerRole(workspaceId);
     if (!enqueue || !role) throw new Error('This workspace is read only.');
-    await enqueue(workspaceId, command);
+    await enqueue(workspaceId, command, follows);
     return role;
   }
 
@@ -55,12 +61,17 @@ export function createTaskCommands({
     task: Task,
     command: UpdateTaskInput['command'],
     seenRevision = task.revision,
+    { mutationId, follows }: CommandLink = {},
   ) {
-    return write(task.workspaceId, {
-      operation: 'updateTask',
-      taskId: task.id,
-      body: { ...ids(), seenRevision, command },
-    });
+    return write(
+      task.workspaceId,
+      {
+        operation: 'updateTask',
+        taskId: task.id,
+        body: { ...ids(mutationId), seenRevision, command },
+      },
+      follows,
+    );
   }
 
   return {
@@ -86,41 +97,33 @@ export function createTaskCommands({
         taskId: task.id,
         body: { ...ids(mutationId), seenRevision: task.revision, completionId },
       }),
-    trash: (task: Task) =>
+    trash: (task: Task, mutationId?: string) =>
       write(task.workspaceId, {
         operation: 'trashTask',
         taskId: task.id,
         body: {
-          ...ids(),
+          ...ids(mutationId),
           seenRevision: task.revision,
           trashToken: generateUUID(),
         },
       }),
     /**
-     * Moves the deadline of each task to today in its own time zone. Answers
-     * how many are due today now: a task with an earlier time stays overdue.
+     * Takes back the move to Trash with the mutation ID `follows`. The server
+     * refuses it when the task changed after that move.
      */
-    async moveToToday(tasks: readonly Task[]) {
-      const instant = Date.now();
-      const results = await Promise.allSettled(
-        tasks.map(async (task) => {
-          if (writerRole(task.workspaceId) === null || !task.due) return false;
-          const zone = zoneOf(task);
-          const due = { ...task.due, date: floatingTimeAt(instant, zone).date };
-          if (due.date === task.due.date) return false;
-          await update(task, {
-            kind: 'edit',
-            fields: { due },
-            nextOccurrenceId: generateUUID(),
-          });
-          return taskDueState({ ...task, due }, instant, zone) === 'today';
-        }),
-      );
-      return {
-        moved: results.filter((r) => r.status === 'fulfilled' && r.value)
-          .length,
-        failed: results.some((r) => r.status === 'rejected'),
-      };
-    },
+    restore: (task: Task, follows: string) =>
+      write(
+        task.workspaceId,
+        {
+          operation: 'restoreTask',
+          taskId: task.id,
+          body: {
+            ...ids(),
+            seenRevision: task.revision,
+            requireCurrentRevision: true,
+          },
+        },
+        follows,
+      ),
   };
 }
