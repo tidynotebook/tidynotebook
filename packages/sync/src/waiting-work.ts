@@ -1,19 +1,19 @@
 import type { LocalStore } from './local-port.ts';
+import { hasSaveToSend } from './queue-order.ts';
 
 /**
  * Whether the queue of one workspace holds a save to send. A pull stops for
  * it. A wake for a notice alone lets the pull read on, so a backlog still
- * drains in long turns.
+ * drains in long turns. A save that waits after a failure stops no pull.
  */
 export async function saveWaits(
   local: LocalStore,
   accountId: string,
   workspaceId: string,
+  now: number,
 ): Promise<boolean> {
   try {
-    return (await local.pending(accountId, workspaceId)).some(
-      (entry) => entry.state !== 'conflict',
-    );
+    return hasSaveToSend(await local.pending(accountId, workspaceId), now);
   } catch {
     return false;
   }

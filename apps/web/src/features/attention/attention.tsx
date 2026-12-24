@@ -58,6 +58,7 @@ import {
   retryParked,
   type ParkedPlace,
 } from './parked-actions.ts';
+import { taskChangeWords } from './task-change-words.ts';
 import { useNow } from '../../shell/now.ts';
 
 type DiscardProps = {
@@ -375,10 +376,7 @@ export function AttentionRoute(): ReactNode {
             <ul className={pageListClassName()}>
               {tasks.map((entry) => {
                 const command = entry.command;
-                const title =
-                  command.operation === 'createTask'
-                    ? command.body.title
-                    : 'Task change';
+                const words = taskChangeWords(entry);
                 const applyAgain = async () => {
                   const copy: QueuedTaskCommand = structuredClone(command);
                   copy.body.mutationId = generateUUID();
@@ -403,14 +401,13 @@ export function AttentionRoute(): ReactNode {
                 return (
                   <li key={entry.mutationId}>
                     <Stack gap={2}>
-                      <strong>{title}</strong>
-                      <p>
-                        {entry.conflicts.length
-                          ? 'These fields changed on another device: ' +
-                            entry.conflicts.join(', ') +
-                            '.'
-                          : 'The task could not accept this change.'}
-                      </p>
+                      <strong>{words.title}</strong>
+                      {words.description && (
+                        <p className="whitespace-pre-wrap">
+                          {words.description}
+                        </p>
+                      )}
+                      <p>{words.cause}</p>
                       <Inline gap={2}>
                         <Button
                           variant="secondary"

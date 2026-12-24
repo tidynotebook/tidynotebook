@@ -2375,7 +2375,7 @@ for (const code of ['sync_protocol_unsupported', 'storage_unavailable'])
       testContext([], delays),
       noPull,
     );
-    assert.equal(outcome, 'deferred');
+    assert.equal(outcome, 'held');
     assert.equal(ops.commitCalls.length, 4);
     assert.equal(delays.length, 3);
     assert.notEqual(store.queued(), null);
@@ -3765,3 +3765,200 @@ await test('a purge and the records that it replaces stay in one part', () => {
     parts.every((part) => part.changes.every(({ file }) => file === null)),
   );
 });
+
+for (const status of [500, 503, 0])
+  for (const stuck of ['save', 'task change'] as const)
+    await test(`a ${stuck} that always gets ${String(status)} does not stop the pull`, async () => {
+      const base = new FakeStore();
+      base.cursors.set(`${accountId}/${workspaceId}`, '20');
+      const failed = {
+        ok: false as const,
+        problem: { status, code: 'internal_error', fileIds: [] },
+      };
+      if (stuck === 'save')
+        base.enqueue(queuedEntry('file-1', 'rev-1', 'one', null, 'mut-1'));
+      const store = Object.assign(base, {
+        tasks: {
+          ...base.tasks,
+          list: () =>
+            Promise.resolve(
+              stuck === 'save'
+                ? []
+                : [
+                    {
+                      sequence: 1,
+                      mutationId: 'mut-task',
+                      command: {
+                        operation: 'createTask' as const,
+                        body: { mutationId: 'mut-task', title: 'Task' },
+                      },
+                      digest: 'digest',
+                      refusal: null,
+                      conflicts: [],
+                    },
+                  ],
+            ),
+          noteFailedTry: () => Promise.resolve(),
+        },
+      });
+      const reads: string[] = [];
+      const engine = createSyncEngine(store, accountId, workspaceId, {
+        ownerId: 'owner-stuck',
+        operations: {
+          ...stubOperations({
+            commit: () => Promise.resolve(failed),
+            changes: membershipFeed(23, reads),
+          }),
+          sendTask: () => Promise.resolve(failed),
+        },
+        pollIntervalMs: 60_000,
+        leaseTtlMs: 120_000,
+        sleep: (ms, signal) =>
+          ms < 10_000 ? Promise.resolve() : endlessSleep(ms, signal),
+      });
+      const running = engine.run(new AbortController().signal);
+      await waitFor(() => reads.at(-1) === '23');
+      assert.equal(store.cursors.get(`${accountId}/${workspaceId}`), '23');
+      engine.stop();
+      await running;
+    });
+
+/** A queue of saves whose server answers by the first file of a request. */
+function saveQueueOf(answer: (fileId: string) => CommitResult) {
+  const store = new FakeStore();
+  const state: { now: number; sent: string[][]; store: FakeStore } = {
+    now: 0,
+    sent: [],
+    store,
+  };
+  const ops = stubOperations({
+    commit: (input) => {
+      const files = input.revisions.map((revision) => revision.fileId);
+      if (state.sent.at(-1)?.join() !== files.join()) state.sent.push(files);
+      const refused = files.map(answer).find((result) => !result.ok);
+      return Promise.resolve(
+        refused ?? {
+          ok: true,
+          value: accepted(
+            input.mutationId,
+            input.revisions.map((revision) => revision.id),
+            '9',
+          ),
+        },
+      );
+    },
+    mutationReceipt: () =>
+      Promise.resolve({
+        ok: true,
+        value: { status: 'absent' as const, accepted: null },
+      }),
+  });
+  return Object.assign(state, {
+    add: (fileId: string, id: string) =>
+      store.enqueue(queuedEntry(fileId, `rev-${id}`, id, null, id)),
+    waiting: async () =>
+      (await store.pending(accountId, workspaceId))
+        .filter((entry) => entry.state !== 'conflict')
+        .map((entry) => entry.input.mutationId),
+    pass: () => {
+      state.sent = [];
+      return pushQueue(
+        store,
+        accountId,
+        workspaceId,
+        ops,
+        { ...testContext([], []), clock: () => state.now },
+        noPull,
+      );
+    },
+  });
+}
+
+const failsWith = (status: number): CommitResult => ({
+  ok: false,
+  problem: { status, code: 'internal_error', fileIds: [] },
+});
+const fine: CommitResult = { ok: true, value: accepted('any', [], '9') };
+
+await test('a save that the server cannot process holds back only its own note', async () => {
+  const queue = saveQueueOf((id) => (id === 'bad' ? failsWith(500) : fine));
+  queue.add('bad', 'one');
+  assert.equal(await queue.pass(), 'held');
+  queue.add('bad', 'two');
+  queue.add('good', 'three');
+  assert.equal(await queue.pass(), 'done');
+  assert.deepEqual(queue.sent, [['good']]);
+  assert.deepEqual(await queue.waiting(), ['one', 'two']);
+});
+
+await test('one bad save of a batch does not hold back the others', async () => {
+  const queue = saveQueueOf((id) => (id === 'bad' ? failsWith(500) : fine));
+  queue.add('good', 'one');
+  queue.add('bad', 'two');
+  queue.add('fine', 'three');
+  assert.equal(await queue.pass(), 'held');
+  assert.deepEqual(await queue.waiting(), ['two']);
+});
+
+await test('a batch that the server took before it failed is not sent in parts', async () => {
+  const store = new FakeStore();
+  store.enqueue(queuedEntry('a', 'rev-a', 'a', null, 'one'));
+  store.enqueue(queuedEntry('b', 'rev-b', 'b', null, 'two'));
+  const ops = stubOperations({
+    commit: () => Promise.resolve(failsWith(500)),
+    mutationReceipt: (mutationId) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          status: 'accepted' as const,
+          accepted: accepted(mutationId, ['rev-a', 'rev-b'], '9'),
+        },
+      }),
+  });
+  assert.equal(
+    await pushQueue(
+      store,
+      accountId,
+      workspaceId,
+      ops,
+      testContext([], []),
+      noPull,
+    ),
+    'done',
+  );
+  assert.deepEqual(
+    store.acks.map((result) => result.mutationId),
+    ['one', 'two'],
+  );
+});
+
+await test('a save that fails again and again goes to Needs attention with its words', async () => {
+  const queue = saveQueueOf(() => failsWith(500));
+  queue.add('bad', 'the words');
+  let tries = 0;
+  while ((await queue.waiting()).length > 0) {
+    await queue.pass();
+    tries += queue.sent.length;
+    assert.ok(queue.now < 36_000_000, 'the save never left the queue');
+    if ((await queue.waiting()).length > 0) queue.now += 15_000;
+  }
+  assert.equal(tries, 6);
+  assert.ok(queue.now >= 3_600_000);
+  assert.deepEqual(
+    queue.store.recovery.map(({ text, code }) => [text, code]),
+    [['the words', 'internal_error']],
+  );
+});
+
+for (const status of [0, 429, 502, 503])
+  await test(`a save never leaves the queue for ${String(status)} alone`, async () => {
+    const queue = saveQueueOf(() => failsWith(status));
+    queue.add('a', 'one');
+    queue.add('b', 'two');
+    for (let hour = 0; hour < 48; hour += 1) {
+      await queue.pass();
+      queue.now += 3_600_000;
+    }
+    assert.deepEqual(await queue.waiting(), ['one', 'two']);
+    assert.equal(queue.store.queued()?.failed, undefined);
+  });

@@ -97,6 +97,9 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async markSending(...args) {
       return (await load()).markSending(...args);
     },
+    async noteFailedTry(...args) {
+      return (await load()).noteFailedTry(...args);
+    },
     async markConflict(...args) {
       return (await load()).markConflict(...args);
     },

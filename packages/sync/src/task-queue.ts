@@ -24,7 +24,15 @@ import type {
 } from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
 import {
-  sendWithRetry,
+  afterFailure,
+  createPassFailures,
+  isDue,
+  isSpent,
+  type FailedTries,
+  type PassFailures,
+} from './failed-tries.ts';
+import {
+  sendUntilAnswer,
   type PushOutcome,
   type ServiceOutcome,
   type SyncContext,
@@ -49,6 +57,8 @@ export type TaskQueueEntry = {
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
   readonly accepted?: AcceptedTaskAnswer;
+  /** Absent while the server never failed to process this command. */
+  readonly failed?: FailedTries;
 };
 
 export type TaskDirectoryMember = TaskMember & {
@@ -128,6 +138,14 @@ export type TaskQueueStore = {
     entry: TaskQueueEntry,
     answer: TaskAnswer | { kind: 'refused'; reason: string },
   ): Promise<void>;
+  /** Records that the server failed to process one command. */
+  noteFailedTry(
+    accountId: string,
+    workspaceId: string,
+    entry: TaskQueueEntry,
+    failed: FailedTries,
+  ): Promise<void>;
+  /** Replaces a refused command in its place in the queue, or drops it. */
   resolve(
     accountId: string,
     workspaceId: string,
@@ -177,22 +195,69 @@ export function createTaskSender(
   };
 }
 
+/** The tasks that one command changes. */
+function tasksOf(command: QueuedTaskCommand): readonly string[] {
+  if (command.operation === 'createTask') return [command.body.id];
+  if (command.operation === 'emptyTaskTrash')
+    return command.body.entries.map((entry) => entry.taskId);
+  return [command.taskId];
+}
+
+/**
+ * Sends the queued task commands in order.
+ *
+ * A command that the server fails to process waits, and the later commands of
+ * its task wait behind it, because each one builds on the one before. The
+ * commands of a task whose creation needs the person wait as well: the server
+ * has no such task yet.
+ */
 export async function pushTaskQueue(
-  store: Pick<TaskQueueStore, 'list' | 'settle'>,
+  store: Pick<TaskQueueStore, 'list' | 'settle' | 'noteFailedTry'>,
   accountId: string,
   workspaceId: string,
   send: TaskSender,
   ctx: SyncContext,
   confirmRead: () => Promise<PushOutcome>,
+  failures: PassFailures = createPassFailures(),
 ): Promise<PushOutcome> {
-  const entries = await store.list(accountId, workspaceId);
-  for (const entry of entries) {
-    if (entry.refusal !== null || entry.accepted) continue;
-    const outcome = await sendWithRetry(ctx, (signal) =>
+  const clock = ctx.clock ?? Date.now;
+  const held = new Set<string>();
+  let pushed: PushOutcome = 'done';
+  const refuse = (entry: TaskQueueEntry, reason: string): Promise<void> =>
+    store.settle(accountId, workspaceId, entry, { kind: 'refused', reason });
+  for (const entry of await store.list(accountId, workspaceId)) {
+    if (entry.accepted) continue;
+    const tasks = tasksOf(entry.command);
+    const hold = (): void => {
+      for (const task of tasks) held.add(task);
+    };
+    if (entry.refusal !== null) {
+      if (entry.command.operation === 'createTask') hold();
+      continue;
+    }
+    if (tasks.some((task) => held.has(task)) || !isDue(entry.failed, clock())) {
+      hold();
+      continue;
+    }
+    const sent = await sendUntilAnswer(ctx, (signal) =>
       send(entry.command, signal),
     );
-    if (!outcome) return 'deferred';
+    if (sent.answer === null) {
+      const { problem } = sent;
+      const next = await failures.failed(problem, () => {
+        const failed = afterFailure(entry.failed, clock());
+        return isSpent(failed)
+          ? refuse(entry, problem?.code ?? '')
+          : store.noteFailedTry(accountId, workspaceId, entry, failed);
+      });
+      if (next === 'deferred') return next;
+      hold();
+      pushed = 'held';
+      continue;
+    }
+    const outcome = sent.answer;
     if (outcome.ok) {
+      await failures.accepted();
       await store.settle(accountId, workspaceId, entry, outcome.value);
       continue;
     }
@@ -206,10 +271,8 @@ export async function pushTaskQueue(
       ctx.announce({ kind: 'account-locked' });
       return 'done';
     }
-    await store.settle(accountId, workspaceId, entry, {
-      kind: 'refused',
-      reason: code,
-    });
+    await refuse(entry, code);
+    if (entry.command.operation === 'createTask') hold();
   }
-  return 'done';
+  return pushed;
 }

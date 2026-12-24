@@ -21,6 +21,7 @@ import {
   LocalStorageError,
   type CheckpointRecord,
   type Draft,
+  type FailedTries,
   type LocalAcceptedFile,
   type LocalContent,
   type LocalCursor,
@@ -72,6 +73,8 @@ export type QueueRow = {
   readonly digest: string | null;
   readonly errorCode: string | null;
   readonly createdAt: string;
+  /** No earlier release writes or reads it, and it needs no index. */
+  readonly failed?: FailedTries;
 };
 
 /**

@@ -6,9 +6,9 @@ import {
   recoveredNotePath,
   readWithRetry,
   sendWithRetry,
-  takeBatchable,
   type SyncContext,
 } from './queue.ts';
+import { takeBatchable } from './queue-order.ts';
 
 const workspaceId = 'w0000000-0000-4000-8000-000000000001';
 

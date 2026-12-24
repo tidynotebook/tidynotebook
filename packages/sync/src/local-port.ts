@@ -22,6 +22,7 @@ import type {
   FrozenTaskItem,
   TaskFeedRecord,
 } from '@tidynotebook/core';
+import type { FailedTries } from './failed-tries.ts';
 import type { LocalSearchFile } from './local-search.ts';
 
 /**
@@ -109,6 +110,8 @@ export type QueueEntry = {
   readonly state: QueueState;
   readonly digest: string | null;
   readonly errorCode: string | null;
+  /** Absent while the server never failed to process this mutation. */
+  readonly failed?: FailedTries;
 };
 
 /**
@@ -994,6 +997,16 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
+   * Records that the server failed to process one queued mutation, so a
+   * restart of the application keeps the count.
+   */
+  noteFailedTry(
+    accountId: string,
+    mutationId: string,
+    failed: FailedTries,
+  ): Promise<void>;
+
+  /**
    * Marks one queued mutation as conflicting, keeping its body.
    *
    * `errorCode` is optional, so a caller that does not know why the server
@@ -1089,7 +1102,8 @@ export type LocalStore = {
    * revisions, advances the mutable precondition of each unsent save that
    * follows it, and stores the receipt. Drafts and checkpoints created after the
    * submission are preserved. Acknowledging the same mutation twice does
-   * nothing.
+   * nothing. A file that the feed already moved past the acknowledged revision
+   * keeps the head of the feed.
    *
    * A note whose accepted revision is merged gets a Review that names the
    * newest checkpoint of this mutation for that note. The answers of one

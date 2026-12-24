@@ -3,7 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import type { AcceptedChangeset } from '@tidynotebook/core';
 import { startDocument } from '@tidynotebook/note-document';
-import type { Draft, QueueEntry } from '@tidynotebook/sync';
+import type { Draft, QueuedTaskCommand, QueueEntry } from '@tidynotebook/sync';
 import { openLocalStore } from './index.ts';
 
 const accountId = 'account-1';
@@ -350,4 +350,115 @@ await test('a save after a refused one keeps the head that the refused one named
   await accept('renamed.md');
   await refuse();
   assert.deepEqual(await waiting(), [['head', 'old.md']]);
+});
+
+await test('a late answer does not move a note back behind the feed', async (t) => {
+  const { store, save, accept } = await savedNote(t);
+  const mine = await save('mine.md');
+  const fed = (revisionId: string, path: string, deleted: boolean) => ({
+    file: {
+      fileId,
+      revisionId,
+      path,
+      fileKind: 'note' as const,
+      deleted,
+      digest: `digest-${revisionId}`,
+      document: null,
+      text: `text of ${revisionId}`,
+    },
+    purgedFileId: null,
+  });
+  // The answer was lost. The feed brings the save, and then the deletion that
+  // another device made after it.
+  await store.applyRemoteChanges(
+    accountId,
+    workspaceId,
+    [fed(mine, 'mine.md', false), fed('theirs', 'theirs.md', true)],
+    '8',
+    null,
+  );
+  await accept();
+  const [file] = await store.listAcceptedFiles(accountId, workspaceId);
+  assert.equal(file?.acceptedHeadRevisionId, 'theirs');
+  assert.equal(file.localHeadRevisionId, 'theirs');
+  assert.equal(file.acceptedPath, null);
+  assert.equal(file.deleted, true);
+  assert.deepEqual(await store.pending(accountId, workspaceId), []);
+});
+
+await test('a restart keeps the count of the tries that failed', async (t) => {
+  const { store, indexedDB, save } = await savedNote(t);
+  await save();
+  const [entry] = await store.pending(accountId, workspaceId);
+  assert.ok(entry);
+  const command: QueuedTaskCommand = {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: {
+      mutationId: 'trash',
+      deviceId: 'device',
+      seenRevision: 1,
+      trashToken: 'token',
+    },
+  };
+  await store.tasks.enqueue(accountId, workspaceId, command);
+  const [task] = await store.tasks.list(accountId, workspaceId);
+  assert.ok(task);
+  const failed = { count: 2, at: '2026-12-25T00:00:00.000Z' };
+  await store.noteFailedTry(accountId, entry.input.mutationId, failed);
+  await store.tasks.noteFailedTry(accountId, workspaceId, task, failed);
+  store.close();
+  const again = await openLocalStore('https://notes.example.test', {
+    indexedDB,
+    IDBKeyRange,
+  });
+  t.after(() => again.close());
+  const [kept] = await again.pending(accountId, workspaceId);
+  assert.deepEqual(kept, { ...entry, failed });
+  const [keptTask] = await again.tasks.list(accountId, workspaceId);
+  assert.deepEqual(keptTask?.failed, failed);
+});
+
+await test('a task command that is applied again keeps its place in the queue', async (t) => {
+  const { store } = await savedNote(t);
+  const create = (mutationId: string): QueuedTaskCommand => ({
+    operation: 'createTask',
+    body: {
+      mutationId,
+      deviceId: 'device',
+      id: 'task',
+      occurrenceId: 'occurrence',
+      title: 'Title',
+      position: 'a',
+    },
+  });
+  await store.tasks.enqueue(accountId, workspaceId, create('create'));
+  await store.tasks.enqueue(accountId, workspaceId, {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: {
+      mutationId: 'trash',
+      deviceId: 'device',
+      seenRevision: 1,
+      trashToken: 'token',
+    },
+  });
+  const [first] = await store.tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await store.tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'internal_error',
+  });
+  await store.tasks.resolve(
+    accountId,
+    workspaceId,
+    'create',
+    create('create-again'),
+  );
+  assert.deepEqual(
+    (await store.tasks.list(accountId, workspaceId)).map(
+      (entry) => entry.mutationId,
+    ),
+    ['create-again', 'trash'],
+  );
 });

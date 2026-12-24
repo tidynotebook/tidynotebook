@@ -45,7 +45,7 @@ type ServerFile = {
 };
 
 /** A request that fails in transport, with or without an effect. */
-type Fault = 'none' | 'lost-request' | 'lost-answer' | 'unavailable';
+type Fault = 'none' | 'lost-request' | 'lost-answer' | 'unavailable' | 'broken';
 
 const problem = (
   status: number,
@@ -271,6 +271,7 @@ export class ModelServer {
           'lost-request',
           'lost-answer',
           'unavailable',
+          'broken',
         ]);
         repeats = this.random.below(6);
       } else fault = 'none';
@@ -278,6 +279,7 @@ export class ModelServer {
       if (device.offline() || now === 'lost-request')
         throw new Error('The request was lost.');
       if (now === 'unavailable') return problem(503, 'unavailable');
+      if (now === 'broken') return problem(500, 'internal_error');
       await device.between();
       const value = run();
       await device.between();
@@ -293,7 +295,22 @@ export class ModelServer {
     return {
       prepareCommit: (input) => Promise.resolve(digestOf(input)),
       commit: (input) => answer(() => this.#commit(accountId, input)),
-      mutationReceipt: () => Promise.reject(new Error('No earlier release.')),
+      mutationReceipt: (mutationId, digest) =>
+        answer(() => {
+          const receipt = this.#receipts.get(mutationId);
+          const accepted = receipt?.digest === digest ? receipt.outcome : null;
+          return {
+            ok: true as const,
+            value: {
+              status: accepted
+                ? ('accepted' as const)
+                : receipt
+                  ? ('other_request' as const)
+                  : ('absent' as const),
+              accepted,
+            },
+          };
+        }),
       verifySession: () =>
         answer(() =>
           expired()

@@ -170,4 +170,5 @@ export type {
   TaskDirectoryMember,
   TaskAnswer,
 } from './task-queue.ts';
+export type { FailedTries } from './failed-tries.ts';
 export type { SessionNetwork } from './session-check.ts';

@@ -539,7 +539,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/attention/attention.tsx",
       "match": "function `AttentionRoute`",
-      "size": 203
+      "size": 199
     },
     {
       "rule": "max-lines-per-function",
@@ -994,16 +994,10 @@
       "size": 360
     },
     {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/queue.ts",
-      "match": "async function",
-      "size": 30
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 443
+      "size": 428
     },
     {
       "rule": "complexity",
@@ -1051,7 +1045,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 351
+      "size": 324
     },
     {
       "rule": "complexity",
@@ -1171,13 +1165,13 @@
       "rule": "complexity",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 55
+      "size": 51
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 191
+      "size": 178
     },
     {
       "rule": "max-lines-per-function",
@@ -1189,7 +1183,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 342
+      "size": 329
     },
     {
       "rule": "max-lines-per-function",
