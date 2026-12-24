@@ -1250,6 +1250,42 @@ export type DeviceTimeZoneReport = {
 };
 
 /**
+ * How the account reads and writes a note. A client that does not know a member ignores it.
+ */
+export type DisplayPreferences = {
+    /**
+     * The size of the text of a note, in CSS pixels.
+     */
+    textSize: number;
+    /**
+     * The longest line of a note. A full line uses all the space.
+     */
+    lineWidth: 'narrow' | 'standard' | 'wide' | 'full';
+    /**
+     * The typeface of the text of a note.
+     */
+    writingFont: 'sans' | 'serif' | 'legible' | 'mono';
+};
+
+/**
+ * Display settings to store. A member that the body leaves out keeps its stored value.
+ */
+export type DisplayPreferencesChange = {
+    /**
+     * The size of the text of a note, in CSS pixels.
+     */
+    textSize?: number;
+    /**
+     * The longest line of a note. A full line uses all the space.
+     */
+    lineWidth?: 'narrow' | 'standard' | 'wide' | 'full';
+    /**
+     * The typeface of the text of a note.
+     */
+    writingFont?: 'sans' | 'serif' | 'legible' | 'mono';
+};
+
+/**
  * The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.
  */
 export type DocumentEpoch = number;
@@ -2702,6 +2738,10 @@ export type Preferences = {
      */
     readonly startView?: StartView | null;
     /**
+     * The display settings. A server that stores them supplies them.
+     */
+    readonly display?: DisplayPreferences;
+    /**
      * The task settings. A server with task support supplies them.
      */
     readonly tasks?: TaskPreferences;
@@ -2731,6 +2771,10 @@ export type PreferencesInput = {
      * The start view to store.
      */
     startView?: StartView;
+    /**
+     * Display settings to change.
+     */
+    display?: DisplayPreferencesChange;
     /**
      * Change task settings or report a device time zone.
      */
