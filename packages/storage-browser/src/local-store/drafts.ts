@@ -13,7 +13,12 @@ import { guard, type DraftRow } from '../database.ts';
 import { validateAcceptedFile, validateDraft } from '../migrations.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
-import { draftRow, localVersion, type LocalStoreContext } from './shared.ts';
+import {
+  draftRow,
+  localVersion,
+  statedPath,
+  type LocalStoreContext,
+} from './shared.ts';
 
 export type DraftsSlice = Pick<
   LocalStore,
@@ -44,7 +49,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       await guard('saving a draft', () =>
         db.transaction(
           'rw',
-          [tables.drafts, tables.acceptedFiles],
+          [tables.drafts, tables.acceptedFiles, tables.checkpoints],
           async () => {
             const stored: unknown = await tables.drafts.get([
               serverOrigin,
@@ -57,25 +62,31 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             if (current !== null && current.sequence > draft.sequence) return;
             // A draft never states a file live that the store holds as
             // deleted. The text is kept, because a draft is recovery data,
-            // but the tombstone stays until a restore clears it. The file row
-            // is read here for that one reason; the write still touches one
-            // record.
+            // but the tombstone stays until a restore clears it.
             const storedFile: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               draft.accountId,
               draft.workspaceId,
               draft.fileId,
             ]);
+            const file =
+              storedFile === undefined
+                ? null
+                : validateAcceptedFile(storedFile);
             const deleted =
               draft.deleted ||
               (current?.deleted ?? false) ||
-              (storedFile === undefined
-                ? false
-                : validateAcceptedFile(storedFile).deleted);
+              (file?.deleted ?? false);
+            const path = await statedPath(
+              ctx,
+              file,
+              draft,
+              current?.lastCheckpointId ?? draft.baseRevisionId,
+            );
             await tables.drafts.put(
               draftRow(
                 ctx,
-                deleted === draft.deleted ? draft : { ...draft, deleted },
+                { ...draft, path, deleted },
                 current?.lastCheckpointId ?? null,
               ),
             );

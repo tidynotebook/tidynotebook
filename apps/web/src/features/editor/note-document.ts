@@ -7,6 +7,7 @@
  */
 import { documentHolds, type BoundNote } from '@tidynotebook/editor';
 import { LocalStorageError, saveCheckpointMessage } from '@tidynotebook/sync';
+import type { NoteNameState } from './note-name-state.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
 import type { NoteSource, OpenNote } from './open-note.ts';
 import type { ScreenNote } from './screen-note.ts';
@@ -27,7 +28,7 @@ export type NoteDocumentPorts = {
   readonly source: () => NoteSource & { readonly readOnly: boolean };
   readonly screen: ScreenNote<SessionDocument>;
   readonly text: () => string;
-  readonly path: { readonly current: string };
+  readonly name: Pick<NoteNameState, 'forWrite'>;
   /** Asks for a draft write now, outside a version. */
   readonly draftOwed: () => void;
   /** Runs `run` on the next frame and answers how to cancel it. */
@@ -50,7 +51,7 @@ export function createNoteDocument({
   source,
   screen,
   text,
-  path,
+  name,
   draftOwed,
   frame,
 }: NoteDocumentPorts): OpenNoteDocument {
@@ -89,7 +90,7 @@ export function createNoteDocument({
         fileId,
         baseRevisionId: note.base,
         text: text(),
-        path: path.current,
+        ...name.forWrite(),
         deleted,
         sequence: note.sequence.current,
       };

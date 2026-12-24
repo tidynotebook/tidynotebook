@@ -63,6 +63,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed. ([PR 1194](https://github.com/tidynotebook/tidynotebook/pull/1194))
 - A note now opens for live editing without a wait for a save in the same workspace. The list of published links also does not wait. ([PR 1200](https://github.com/tidynotebook/tidynotebook/pull/1200))
 - After you sign in with a second account, an app tab now syncs while another tab still shows a page with no notes from the first account. Before, the changes of the second account stayed on the device until the other tab closed. ([PR 1201](https://github.com/tidynotebook/tidynotebook/pull/1201))
+- A note that you move or rename in the sidebar directly after you type now stays there. Before, the automatic save of the text could put the note back in its old folder or give it its old name. ([PR 1205](https://github.com/tidynotebook/tidynotebook/pull/1205))
 
 ### Operator changes
 
