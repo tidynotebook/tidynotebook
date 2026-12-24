@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
+- The app that you install from Chrome or Edge now takes text, links, images and text files from the share menu of other apps. Save an item as a note, in the note of today, or as a to-do. It works offline too, but images need a connection. The menu of the app icon has **New note**, **New to-do**, **Today's note** and **Search**. On a computer, the installed app also opens `.md` and `.txt` files as new notes. See [Send something to the app](docs/guide/appearance-and-shortcuts.md#send-something-to-the-app). ([PR NNNN](https://github.com/tidynotebook/tidynotebook/pull/NNNN))
 
 ### Changed
 

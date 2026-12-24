@@ -37,6 +37,7 @@ import { usePaletteFrame } from './use-palette-frame.ts';
 import { useSelectedFolder } from './use-selected-folder.ts';
 import { useSidebar } from './use-sidebar.ts';
 import { useSidePanel } from './use-side-panel.ts';
+import { useStartAction } from './use-start-action.ts';
 
 /**
  * The list of shortcuts comes from the editor package, which loads the
@@ -194,6 +195,11 @@ export function useShellFrame(workspaceId: string) {
   });
 
   const readOnly = openWorkspace?.role === 'viewer';
+  useStartAction(store === null ? undefined : openWorkspace?.role, {
+    'new-note': newNote.create,
+    today: commands.openToday,
+    search: palette.request,
+  });
   const paletteFrame = usePaletteFrame(
     {
       workspaceId,

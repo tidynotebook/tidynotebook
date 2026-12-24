@@ -32,7 +32,7 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
     <TaskComposer
       editorKey={add.added}
       addedTo={add.addedTo}
-      initialTitle={add.title}
+      initialWords={add.words}
       workspaceId={page.workspaceId}
       workspaces={
         scope.all

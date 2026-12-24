@@ -557,7 +557,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/daily-notes/daily-notes.tsx",
       "match": "function `DailyNotesProvider`",
-      "size": 173
+      "size": 172
     },
     {
       "rule": "complexity",

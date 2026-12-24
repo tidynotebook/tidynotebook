@@ -1,5 +1,6 @@
 import { signOut as signOutRequest } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
+import { sharedCacheName } from './app-entries.ts';
 import { forgetPushChannel } from './push.ts';
 
 /** Why a sign-out cannot continue yet. */
@@ -22,6 +23,15 @@ export function revokeSessionViaClient(): Promise<void> {
       if (response?.status !== 401 && (error || !response?.ok))
         throw new Error('Sign-out failed.');
     });
+}
+
+/** An item that waits has no account, so the next person must not see it. */
+async function forgetSharedItems(): Promise<void> {
+  try {
+    await globalThis.caches.delete(sharedCacheName);
+  } catch {
+    // A page with no cache storage holds no item.
+  }
 }
 
 /** Counts the queued mutations of several workspaces. */
@@ -84,6 +94,7 @@ export async function signOutKeepingWork(
   revokeSession: () => Promise<void> = revokeSessionViaClient,
 ): Promise<void> {
   await revokeSession();
+  await forgetSharedItems();
   if (store === null) return;
   try {
     await store.clearIdleAccounts(null);

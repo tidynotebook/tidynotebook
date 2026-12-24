@@ -60,6 +60,7 @@ import {
 } from '../../lib/member-settings.ts';
 import { today } from './account-day.ts';
 import {
+  type DailyNoteListener,
   type DailyNotesValue,
   DailyNotesContext,
 } from './daily-notes-context.ts';
@@ -99,6 +100,13 @@ const dailyNoteSettingsSource: MemberSettingsSource<DailyNoteSettings> = {
   refusal: (status, error) => settingsProblem(status, problemMessage(error)),
 };
 
+/** What one open of a daily note asks for. */
+type DailyNoteOpening = {
+  readonly date: CalendarDate;
+  readonly replace: boolean;
+  readonly heard: DailyNoteListener | undefined;
+};
+
 /** Holds the daily notes of the open workspace for every screen of the frame. */
 export function DailyNotesProvider({
   workspaceId,
@@ -125,17 +133,14 @@ export function DailyNotesProvider({
   const opening = useRef(false);
   // An open that came while the settings were loading, which runs as soon as
   // they arrive.
-  const pendingOpen = useRef<{
-    readonly date: CalendarDate;
-    readonly replace: boolean;
-  } | null>(null);
+  const pendingOpen = useRef<DailyNoteOpening | null>(null);
 
   // What a lookup and a new note read, kept current for the async open.
   const live = useRef({ store, accountId, workspaceId, settings, files });
   live.current = { store, accountId, workspaceId, settings, files };
 
   const openDate = useCallback(
-    (date: CalendarDate, replace: boolean): void => {
+    (date: CalendarDate, replace: boolean, heard?: DailyNoteListener): void => {
       if (opening.current) return;
       const current = live.current;
       const activeStore = current.store;
@@ -147,7 +152,7 @@ export function DailyNotesProvider({
       // The path of a date comes from the layout of the member, so an open
       // waits for the settings, and it cannot happen without them.
       if (current.settings.status === 'loading') {
-        pendingOpen.current = { date, replace };
+        pendingOpen.current = { date, replace, heard };
         return;
       }
       if (current.settings.status === 'unavailable') {
@@ -155,6 +160,7 @@ export function DailyNotesProvider({
         return;
       }
       const settings = current.settings.settings;
+      const path = dailyNotePath(date, settings);
       opening.current = true;
       setOpenProblem(null);
       const workspace = current.workspaceId;
@@ -175,6 +181,7 @@ export function DailyNotesProvider({
           }
           if (fileId !== null) {
             openedDaily(fileId, replace);
+            heard?.(fileId, path);
             await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
             return;
           }
@@ -207,7 +214,7 @@ export function DailyNotesProvider({
               activeStore,
               activeAccount,
               workspace,
-              dailyNotePath(date, settings),
+              path,
               text,
               date,
             );
@@ -221,6 +228,7 @@ export function DailyNotesProvider({
           }
           if (templateId !== null && !replace) track('template.applied', {});
           openedDaily(fileId, replace);
+          heard?.(fileId, path);
           await navigate(`/w/${workspace}/notes/${fileId}`, { replace, state });
         } finally {
           opening.current = false;
@@ -234,13 +242,12 @@ export function DailyNotesProvider({
     if (settings.status === 'loading') return;
     const pending = pendingOpen.current;
     pendingOpen.current = null;
-    if (pending !== null) openDate(pending.date, pending.replace);
+    if (pending !== null)
+      openDate(pending.date, pending.replace, pending.heard);
   }, [settings.status, openDate]);
 
-  const open = useCallback(
-    (date: CalendarDate): void => {
-      openDate(date, false);
-    },
+  const open = useCallback<DailyNotesValue['open']>(
+    (date, heard) => openDate(date, false, heard),
     [openDate],
   );
 

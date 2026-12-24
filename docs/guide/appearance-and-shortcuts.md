@@ -28,6 +28,34 @@ window.
 - **On Android:** open the app in Chrome. Open the browser menu and select the
   option to install it or add it to the Home screen.
 
+### Start from the icon
+
+With the app installed from Chrome or Edge, hold its icon on a phone, or
+right-click it on a computer. The menu has **New note**, **New to-do**,
+**Today's note** and **Search**.
+
+### Send something to the app
+
+The installed app is in the share menu of an Android phone. Share text, a link,
+images or a text file from another app, and select Tidy Notebook. The app shows
+what arrived. Change the name or the text, then select one of these:
+
+- **New note** makes a note.
+- **Add to today's note** puts the text at the end of your
+  [daily note](daily-notes.md).
+- **New to-do** opens a new to-do with the name and the text.
+- **Discard** deletes the item.
+
+Nothing is saved before you select one. The item waits on this device, also when
+you are offline, and a message in the app reminds you of it. Images need a
+connection when you save them. When you sign out, the app deletes the items that
+wait.
+
+On a computer, you can also open a `.md` or `.txt` file from your disk with the
+installed app. The app makes a copy as a note and does not change the file.
+
+An iPhone, an iPad and Firefox do not give these functions to web apps.
+
 ## Use the keyboard
 
 On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
