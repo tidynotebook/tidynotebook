@@ -32,6 +32,12 @@ export function oauthNormalizedPrompt(prompt: string): string | undefined {
  * exactOptionalPropertyTypes. The contract owns this documentation. Remove
  * the metadata adjustment when the upstream endpoint type can be used directly.
  * The adapter also refuses account creation before an OAuth page opens.
+ *
+ * The provider revokes the tokens that a session issued when that session
+ * ends. Here, the end of a session does not end the connection of an app, so
+ * the adapter removes these hooks. The database deletes the tokens when the
+ * person disconnects the app or sets a new password, and when an administrator
+ * disables or deletes the account.
  */
 export function adaptOAuthProvider(
   provider: ReturnType<typeof oauthProvider>,
@@ -106,6 +112,17 @@ export function adaptOAuthProvider(
   );
   return {
     ...provider,
+    init: async (context) => {
+      const { options: initialized } = await provider.init(context);
+      const { delete: _revocation, ...session } =
+        initialized.databaseHooks.session;
+      return {
+        options: {
+          ...initialized,
+          databaseHooks: { ...initialized.databaseHooks, session },
+        },
+      };
+    },
     endpoints: { ...provider.endpoints, oauth2Authorize: authorize },
   };
 }

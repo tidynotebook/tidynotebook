@@ -55,6 +55,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- A sign-out in the browser no longer writes the log events `database.query_failed` and `auth.failed` when an AI app is connected. As before, the app stays connected.
 - A link to the sign-up page can have a channel tag, such as `/signup?ref=hn`. The usage event `account.signed_up` has the new property `ref` with the tag, or `none`, for a sign-up by email and with Google. A link without `ref` counts for its `utm_source`. A server with analytics off still records and sends nothing. See [Product analytics](docs/guide/analytics.md#see-which-link-brings-sign-ups). ([PR 1164](https://github.com/tidynotebook/tidynotebook/pull/1164))
 - The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
 - The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))

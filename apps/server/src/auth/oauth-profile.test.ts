@@ -19,7 +19,7 @@ import {
   publicOAuthRegistrationRequest,
 } from './protocol/oauth-requests.ts';
 
-await test('the upstream type adapter changes only authorize OpenAPI parameters', () => {
+await test('the provider adapter changes only the authorize endpoint and the start', () => {
   const original = oauthProvider({
     loginPage: '/sign-in',
     consentPage: '/oauth/consent',
@@ -53,7 +53,7 @@ await test('the upstream type adapter changes only authorize OpenAPI parameters'
     if (name !== 'oauth2Authorize')
       assert.equal(adapted.endpoints?.[name], endpoint, name);
   for (const [name, value] of Object.entries(original))
-    if (name !== 'endpoints')
+    if (name !== 'endpoints' && name !== 'init')
       assert.equal(Reflect.get(adapted, name), value, name);
 });
 
