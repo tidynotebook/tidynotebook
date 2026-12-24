@@ -58,6 +58,7 @@ export type { ObservedCovers, ObservedSave } from './parked.ts';
 export { observedOf, supersededSaves, supersedes } from './parked.ts';
 export type {
   RemoteChange,
+  ServerDocumentWork,
   RemoteFileChange,
   SnapshotRevision,
 } from './local-port.ts';

@@ -56,6 +56,12 @@ properties:
       The stored start view of the account. Null means no choice yet: the
       client opens the daily note when the old daily note setting of the
       workspace asks for it, and Today otherwise.
+  display:
+    allOf:
+      - $ref: './DisplayPreferences.yaml'
+    readOnly: true
+    description: >-
+      The display settings. A server that stores them supplies them.
   tasks:
     allOf:
       - $ref: './TaskPreferences.yaml'

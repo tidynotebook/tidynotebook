@@ -16,6 +16,7 @@ import {
   generationOf,
   holdsUnsentWork,
   holdsUnversionedWork,
+  markAfter,
   pendingDocumentUpdates,
   pendingUpdatesPassBound,
   readDocumentRow,
@@ -343,7 +344,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       // The work of this device is not accepted work, so the state the
       // server holds does not move.
       appliedVector: row?.appliedVector ?? documentStateVector(before),
-      unversioned: isOwn || row?.unversioned === true,
+      unversioned: markAfter(row, isOwn),
       discarded: !isOwn && row?.discarded === true,
     });
     return { bytes: written.bytes, epoch: written.epoch };

@@ -201,8 +201,10 @@ export type DocumentRow = {
    * with no version. The updates that still wait say the same of themselves.
    * Accepted work and live work of another device never set it, so it does
    * not say that the document differs from the head. A version clears it.
+   * `undefined` says that it is not known, as in a row of a release that wrote
+   * no such mark. Such work must not go without a copy.
    */
-  readonly unversioned?: boolean | undefined;
+  readonly unversioned: boolean | undefined;
   /**
    * Whether all of that work is what a Discard left. The person gave up its
    * save, so only an open of the note sends it. A new key ends this.

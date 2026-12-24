@@ -24,6 +24,7 @@ import type {
   WorkspaceSummary,
 } from './ports.ts';
 import type { WorkspaceIcon } from './icon.ts';
+import { defaultDisplayPreferences } from './display-preferences.ts';
 import {
   customThemeLimit,
   deleteTheme,
@@ -185,6 +186,7 @@ function createFakeStore(): FakeStore {
             spellCheck: defaultSpellCheck,
             usageAnalytics: true,
             startView: null,
+            display: defaultDisplayPreferences,
           },
         ),
       savePreferences: (value: Preferences) => {
@@ -205,6 +207,7 @@ function createFakeStore(): FakeStore {
             spellCheck: defaultSpellCheck,
             usageAnalytics: true,
             startView: null,
+            display: defaultDisplayPreferences,
           }),
           themes: [...(themes.get(actor.accountId) ?? [])],
         });
@@ -467,6 +470,7 @@ await test('an appearance outside the union is rejected', async () => {
     spellCheck: true,
     usageAnalytics: true,
     startView: null,
+    display: defaultDisplayPreferences,
   });
 });
 
@@ -484,6 +488,7 @@ await test('a change keeps every setting that it does not name', async () => {
     spellCheck: false,
     usageAnalytics: true,
     startView: null,
+    display: defaultDisplayPreferences,
   });
   // A theme write that does not know the spell check leaves it off.
   const theme = await updatePreferences(store, actorFor(alice), {
@@ -498,6 +503,7 @@ await test('a change keeps every setting that it does not name', async () => {
     spellCheck: false,
     usageAnalytics: true,
     startView: null,
+    display: defaultDisplayPreferences,
   });
   const on = await updatePreferences(store, actorFor(alice), {
     spellCheck: true,
@@ -511,6 +517,7 @@ await test('a change keeps every setting that it does not name', async () => {
     spellCheck: true,
     usageAnalytics: true,
     startView: null,
+    display: defaultDisplayPreferences,
   });
 });
 
@@ -531,6 +538,28 @@ await test('a start view is stored and an unknown one is refused', async () => {
   });
   assert.equal(theme.ok, true);
   assert.equal(store.preferences.get(alice)?.startView, 'daily-note');
+});
+
+await test('one display setting is stored and the others keep their value', async () => {
+  const store = createFakeStore();
+  const bad = await updatePreferences(store, actorFor(alice), {
+    display: { textSize: 18, lineWidth: 'huge' },
+  });
+  assert.equal(bad.ok ? '' : bad.error.code, 'forbidden');
+  assert.equal(store.preferences.get(alice), undefined);
+  await updatePreferences(store, actorFor(alice), {
+    display: { textSize: 18 },
+  });
+  await updatePreferences(store, actorFor(alice), {
+    display: { writingFont: 'serif' },
+  });
+  // A client that does not know the display settings leaves them out.
+  await updatePreferences(store, actorFor(alice), { appearance: 'dark' });
+  assert.deepEqual(store.preferences.get(alice)?.display, {
+    textSize: 18,
+    lineWidth: 'standard',
+    writingFont: 'serif',
+  });
 });
 
 await test('a refused member stores no other member', async () => {
@@ -854,6 +883,7 @@ await test('a setting names an imported theme only while the account holds it', 
     spellCheck: true,
     usageAnalytics: true,
     startView: null,
+    display: defaultDisplayPreferences,
   });
   const stale = await updatePreferences(store, actorFor(alice), {
     appearance: 'dark',
