@@ -497,7 +497,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/theme-settings.tsx",
       "match": "function `ThemeSettings`",
-      "size": 301
+      "size": 299
     },
     {
       "rule": "complexity",

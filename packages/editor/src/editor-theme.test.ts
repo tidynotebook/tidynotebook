@@ -648,3 +648,11 @@ await test('a fence line is quiet and its language is a small label', () => {
   assert.equal(info.backgroundColor, 'var(--notes-surface-hover)');
   assert.equal(info.borderRadius, 'var(--radius-sm)');
 });
+
+await test('a note keeps its tone when a person selects an accent', () => {
+  for (const alert of ['note', 'important'])
+    assert.match(
+      text(rule(`.cm-np-alert-${alert}`), '--cm-np-quote-bar'),
+      /^var\(--notes-info-text,/,
+    );
+});
