@@ -106,13 +106,7 @@ export function useListedNotes(
   local: readonly LocalFileSummary[],
   synced: boolean,
 ): { readonly notes: readonly NoteSummary[]; readonly holdsDates: boolean } {
-  const dates = useListedDates(
-    store,
-    accountId,
-    workspaceId,
-    listed,
-    synced,
-  );
+  const dates = useListedDates(store, accountId, workspaceId, listed, synced);
   const notes = useMemo(
     () => mergeNotes(listed?.files ?? listFromDevice(dates, local), local),
     [listed, dates, local],

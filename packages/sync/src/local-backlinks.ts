@@ -33,7 +33,7 @@
  * it when the server answers.
  */
 import { extractLinks } from '@tidynotebook/markdown';
-import type { LocalSearchFile } from './local-search.ts';
+import type { LocalSearchFile } from './note-index.ts';
 
 /** One note of this device that links to the note a person reads. */
 export type LocalBacklink = {
@@ -83,7 +83,7 @@ function linksTo(file: LocalSearchFile, targetPath: string): boolean {
  * caller reports a failed or a server only read rather than an empty one.
  *
  * If the input holds more than one state for a file, the last state wins, as
- * in `searchLocal`. The browser store places drafts after accepted states, so
+ * in the note index. The browser store places drafts after accepted states, so
  * a link in an unsaved draft counts, which the server index cannot show. A
  * note that links to itself is listed, which is what the server index holds
  * too.

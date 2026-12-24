@@ -84,10 +84,12 @@ export type OpenNotes = {
 
 /**
  * The work that a sign-out finds: `unsent` work is on this device and not on
- * the server, `unwritten` words are only on the screen, and `unknown` means
- * that the store of this device gave no answer.
+ * the server, `unwritten` words are only on the screen, `shared` is an item of
+ * another app that is in no note yet, and `unknown` means that the store of
+ * this device gave no answer.
  */
-export type WaitingWork = 'none' | 'unsent' | 'unwritten' | 'unknown';
+export type WaitingWork =
+  'none' | 'unsent' | 'unwritten' | 'shared' | 'unknown';
 
 async function readWaitingWork(
   store: WordsStore,

@@ -275,6 +275,24 @@ await test('a write that the database refuses for a locked owner answers account
   );
 });
 
+await test('a character that the database cannot store answers invalid_request', () => {
+  for (const code of ['22021', '22P05']) {
+    const driver = Object.assign(new Error('driver detail'), { code });
+    const wrapped = new OperationalError('unexpected', 'test', {
+      cause: new DatabaseFailure(
+        { code, constraint: null, table: null, routine: null },
+        'test',
+      ),
+    });
+    for (const error of [driver, wrapped]) {
+      const classified = classifyError(error);
+      assert.equal(classified.status, 400);
+      assert.equal(classified.code, 'invalid_request');
+      assert.ok(!classified.detail.includes('driver detail'));
+    }
+  }
+});
+
 await test('a closure of the month answers its own code and status', () => {
   const downloads = classifyError(
     new UsageRefusedError({ code: 'download_limit', limit: 'downloads' }),

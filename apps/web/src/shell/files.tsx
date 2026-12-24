@@ -23,7 +23,8 @@ import type { LocalStore, LocalWorkspaceFiles } from '@tidynotebook/sync';
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { useLocalQuery } from '../local-state.ts';
+import { useLocalQuery, type LocalQueryState } from '../local-state.ts';
+import type { NoteChoice } from '@tidynotebook/editor';
 import {
   pruneEmptyFolders,
   removeEmptyFolders as removeEmptyFoldersPure,
@@ -95,6 +96,49 @@ const noLocalFiles: LocalFiles = {
   heldPaths: [],
   synced: false,
 };
+const noLinkNotes: readonly NoteChoice[] = [];
+
+/** Whether the notes of this device are of this area or not readable, and the notes that a link takes. */
+function useLocalRead(
+  { value, status }: LocalQueryState<LocalFiles>,
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+) {
+  const isLocalCurrent =
+    value.accountId === accountId &&
+    value.workspaceId === workspaceId &&
+    value.store === store;
+  const linkNotes = useMemo(
+    () =>
+      isLocalCurrent
+        ? value.files.flatMap((file) =>
+            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+          )
+        : noLinkNotes,
+    [value.files, isLocalCurrent],
+  );
+  return {
+    isLocalCurrent,
+    localRead: isLocalCurrent || status === 'error',
+    linkNotes,
+  };
+}
+
+/** How long work that needs the complete list waits for the server. */
+const listWaitMs = 5000;
+
+/** Whether the server answered, or took so long that nothing waits for it. */
+function useAnsweredInTime(answered: boolean, workspaceId: string): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (answered) return;
+    const timer = window.setTimeout(() => setLate(true), listWaitMs);
+    return () => window.clearTimeout(timer);
+  }, [answered, workspaceId]);
+  return answered || late;
+}
 
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
@@ -242,10 +286,12 @@ export function FilesProvider({
 
   const listed = serverFiles ?? noServerFiles;
   const local = localFiles.value;
-  const isLocalCurrent =
-    local.accountId === accountId &&
-    local.workspaceId === workspaceId &&
-    local.store === store.store;
+  const { isLocalCurrent, localRead, linkNotes } = useLocalRead(
+    localFiles,
+    store.store,
+    accountId,
+    workspaceId,
+  );
   const { notes, holdsDates } = useListedNotes(
     store.store,
     accountId,
@@ -257,15 +303,6 @@ export function FilesProvider({
   const names = useMemo(
     () => namesInUse(notes, local.heldPaths),
     [notes, local.heldPaths],
-  );
-  const linkNotes = useMemo(
-    () =>
-      isLocalCurrent
-        ? local.files.flatMap((file) =>
-            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
-          )
-        : [],
-    [local, isLocalCurrent],
   );
 
   // The notice counts the server rows only. A note that this device holds and
@@ -288,6 +325,7 @@ export function FilesProvider({
     holdsDates,
     notes: notes.length,
   });
+  const complete = useAnsweredInTime(answered, workspaceId) && localRead;
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(
@@ -296,6 +334,7 @@ export function FilesProvider({
       namesInUse: names,
       loading,
       shown,
+      complete,
       listUnavailable,
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
@@ -305,7 +344,17 @@ export function FilesProvider({
       limitNotice,
       reload,
     }),
-    [notes, names, loading, shown, listUnavailable, empty, limitNotice, reload],
+    [
+      notes,
+      names,
+      loading,
+      shown,
+      complete,
+      listUnavailable,
+      empty,
+      limitNotice,
+      reload,
+    ],
   );
 
   return (

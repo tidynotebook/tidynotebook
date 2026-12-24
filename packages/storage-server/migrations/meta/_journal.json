@@ -645,6 +645,20 @@
       "when": 1798141825032,
       "tag": "0091_locked_account_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798142548105,
+      "tag": "0092_app_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798145926406,
+      "tag": "0093_index_definitions",
+      "breakpoints": true
     }
   ]
 }

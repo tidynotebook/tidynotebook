@@ -25,7 +25,7 @@ await test('the dates of a list stay on the device until the account leaves it',
   ];
   await store.keepListedDates('me', 'area', dates);
   assert.equal(await store.readListedDates('me', 'area'), null);
-  await store.applyChanges('me', 'area', [], 'c1', null);
+  await store.applyRemoteChanges('me', 'area', [], 'c1', null);
   await store.keepListedDates('me', 'area', dates);
   assert.deepEqual(await store.readListedDates('me', 'area'), dates);
   assert.equal(await store.readListedDates('me', 'other'), null);
@@ -42,7 +42,7 @@ await test('a write that waits behind a sign-out leaves no dates on the device',
     IDBKeyRange,
   });
   t.after(() => store.close());
-  await store.applyChanges('me', 'area', [], 'c1', null);
+  await store.applyRemoteChanges('me', 'area', [], 'c1', null);
   const signOut = store.clearPrivateData('me');
   await store.keepListedDates('me', 'area', [
     {

@@ -417,6 +417,8 @@
   --container-settings: 58.75rem;
   --height-settings: 38.75rem;
   --height-checkout-frame: 36.25rem;
+  /* A short sheet scrolls as a whole, so each part keeps a useful height. */
+  --spacing-note-side: max(100%, 36rem);
   --spacing-sheet: 92dvh;
   /* A size, not a distance: the tallest an inline diagram grows under touch. */
   --spacing-diagram-inline: min(800px, 60dvh);
