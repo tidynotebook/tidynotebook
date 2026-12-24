@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import {
   floatingTimeAt,
   generateUUID,
+  type InputRange,
   type Task,
   type TaskMember,
   type TaskParseContext,
@@ -44,6 +45,7 @@ import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 import {
   editsChangedField,
+  keptRanges,
   rollPastWeekday,
   taskEditFields,
   typedParts,
@@ -64,6 +66,7 @@ export type RowDraft = {
   assignee: string | null;
   priority: Priority | null;
   assigneeChoices: NonNullable<TaskParseContext['assigneeChoices']>;
+  plain: readonly InputRange[];
   repeat: TaskRepeat | null | undefined;
 };
 
@@ -135,6 +138,8 @@ function TaskEditor({
   const [assigneeChoices, setAssigneeChoices] = useState<
     NonNullable<TaskParseContext['assigneeChoices']>
   >(kept?.assigneeChoices ?? []);
+  // Words that look like a date or a repeat and that the person keeps as text.
+  const [plain, setPlain] = useState<readonly InputRange[]>(kept?.plain ?? []);
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
@@ -162,6 +167,7 @@ function TaskEditor({
       assignee,
       priority,
       assigneeChoices,
+      plain,
       repeat: manualRepeat,
     });
   }, [
@@ -174,6 +180,7 @@ function TaskEditor({
     assignee,
     priority,
     assigneeChoices,
+    plain,
     manualRepeat,
   ]);
   const [occurrenceId] = useState(generateUUID);
@@ -236,11 +243,14 @@ function TaskEditor({
     : original
       ? typedParts(
           (text, literal) =>
-            parser.parseTaskInput(text, { ...parseContext, literal }),
+            parser.parseTaskInput(text, {
+              ...parseContext,
+              literal: text === line ? [...plain, ...literal] : literal,
+            }),
           line,
           original.title,
         )
-      : parser.parseTaskInput(line, parseContext);
+      : parser.parseTaskInput(line, { ...parseContext, literal: plain });
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
@@ -317,20 +327,12 @@ function TaskEditor({
   function changeTitle(value: string) {
     setHideChoices(false);
     if (assigneeChoices.length)
-      setAssigneeChoices(
-        assigneeChoices.flatMap((choice) => {
-          if (value.slice(0, choice.end) === line.slice(0, choice.end))
-            return [choice];
-          const offset = value.length - line.length;
-          const start = choice.start + offset;
-          return start >= 0 && value.slice(start) === line.slice(choice.start)
-            ? [{ ...choice, start, end: choice.end + offset }]
-            : [];
-        }),
-      );
+      setAssigneeChoices(keptRanges(assigneeChoices, line, value));
+    if (plain.length) setPlain(keptRanges(plain, line, value));
     setLine(value);
   }
-  function remove(matches: readonly TaskPart[]) {
+  function keepAsText(range: InputRange, matches: readonly TaskPart[]) {
+    setPlain([...plain, { start: range.start, end: range.end }]);
     for (const { kind } of matches) {
       if (kind === 'priority') setPriority(null);
       if (kind === 'assignee') setAssignee(null);
@@ -592,7 +594,7 @@ function TaskEditor({
             line={line}
             parts={parts}
             change={changeTitle}
-            remove={remove}
+            keepAsText={keepAsText}
             memberName={name}
             autoFocus={existing?.focusTitle ?? true}
             readOnly={saving}

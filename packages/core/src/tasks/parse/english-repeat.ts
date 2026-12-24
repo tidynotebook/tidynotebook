@@ -1,27 +1,61 @@
 import {
+  addDays,
   formatCalendarDate,
   weekdayOf,
   type CalendarDate,
 } from '../../dates/calendar.ts';
 import {
+  isRepeatRule,
   occurrenceOnOrAfter,
   type RepeatPattern,
   type RepeatRule,
 } from '../repeat.ts';
 import {
+  addDateUnits,
+  countWords,
   dateWords,
+  dayParts,
+  englishCount,
   englishDate,
   englishWeekday,
   monthAndDay,
   namedDateWords,
+  ordinalDay,
+  phraseEnd,
   weekdayWords,
   type DateOrder,
 } from './english-date.ts';
 
 const ordinalWords = 'first|1st|second|2nd|third|3rd|fourth|4th|last';
-const weeklyList = `(?:${weekdayWords})(?: and (?:${weekdayWords}))*`;
+const weekdayList = `(?:${weekdayWords})(?:(?:,? and |, ?| ?& ?| )(?:${weekdayWords})(?![\\p{L}\\p{N}_]))*`;
+const ofMonth = ' of (?:the|each|every) month';
 const monthlyDay = 'month on (?:the )?(?:[0-9]{1,2}(?:st|nd|rd|th)?|last day)';
-export const repeatWords = `every (?:(?:${ordinalWords}) (?:${weekdayWords})|${monthlyDay}|year on ${namedDateWords}|${weeklyList}|(?:(?:[0-9]+|other) )?(?:weekdays?|days?|weeks?|months?|years?))(?: until ${dateWords})?`;
+const adverbs = new Map([
+  ['daily', 'day'],
+  ['everyday', 'day'],
+  ['weekly', 'week'],
+  ['fortnightly', 'fortnight'],
+  ['monthly', 'month'],
+  ['quarterly', 'quarter'],
+  ['yearly', 'year'],
+  ['annually', 'year'],
+]);
+// "Send the weekly report" and "Daily standup" name a thing, not a rule.
+const adverbWords = `(?<!^\\s*|(?:the|an?|my|our|your|this|last|next|first) )(?:${[...adverbs.keys()].join('|')})${phraseEnd}`;
+const everyWords = `(?:every|each) (?:${[
+  `(?:${ordinalWords}) (?:${weekdayWords})(?:${ofMonth})?`,
+  `last day${ofMonth}`,
+  monthlyDay,
+  `year on ${namedDateWords}`,
+  `(?:(?:${countWords}|other) )?weeks? on ${weekdayList}`,
+  `(?:other )?${weekdayList}`,
+  `${ordinalDay}(?:${ofMonth}|${phraseEnd})`,
+  `(?:(?:${countWords}|other) )?(?:weekdays?|weekends?|days?|weeks?|fortnights?|months?|quarters?|years?)`,
+].join('|')})`;
+const everyDayPart = `(?:every|each)(?= (?:${dayParts}))`;
+export const repeatEndWords = `(?:(?:until|till) ${dateWords}|for ${countWords} (?:days?|weeks?|months?|years?))`;
+export const repeatWords = `(?:${everyWords}(?: (?:until|till) ${dateWords})?|${everyDayPart}|${adverbWords})`;
+
 const ordinals = new Map<string, 1 | 2 | 3 | 4 | 'last'>([
   ['first', 1],
   ['1st', 1],
@@ -34,12 +68,25 @@ const ordinals = new Map<string, 1 | 2 | 3 | 4 | 'last'>([
   ['last', 'last'],
 ]);
 
+type Pattern = { pattern: RepeatPattern; interval: number };
+
+function weekly(text: string, interval: number): Pattern | null {
+  const weekdays = [
+    ...new Set(
+      text.split(/[\s,&]+/).flatMap((word) => englishWeekday(word) ?? []),
+    ),
+  ];
+  return weekdays.length
+    ? { pattern: { frequency: 'weekly', weekdays }, interval }
+    : null;
+}
+
 function englishPattern(
   phrase: string,
   today: CalendarDate,
   order: DateOrder,
-): { pattern: RepeatPattern; interval: number } | null {
-  const [first = '', second = ''] = phrase.split(' ');
+): Pattern | null {
+  const [first = '', second = ''] = phrase.split(/[\s,&]+/);
   const ordinal = ordinals.get(first),
     weekday = englishWeekday(second);
   if (ordinal && weekday)
@@ -47,7 +94,12 @@ function englishPattern(
       pattern: { frequency: 'monthly', on: { ordinal, weekday } },
       interval: 1,
     };
-  if (phrase.startsWith('month on ')) {
+  if (phrase.startsWith('last day'))
+    return {
+      pattern: { frequency: 'monthly', on: { day: 'last' } },
+      interval: 1,
+    };
+  if (phrase.startsWith('month on ') || /^\d+(?:st|nd|rd|th)/.test(phrase)) {
     const day = phrase.endsWith('last day')
       ? 'last'
       : parseInt(phrase.replace(/^month on (?:the )?/, ''), 10);
@@ -56,30 +108,41 @@ function englishPattern(
   if (phrase.startsWith('year on ')) {
     const date = monthAndDay(phrase.slice(8), order);
     return date
-      ? { pattern: { frequency: 'yearly', ...date }, interval: 1 }
+      ? {
+          pattern: { frequency: 'yearly', month: date.month, day: date.day },
+          interval: 1,
+        }
       : null;
   }
-  if (englishWeekday(first)) {
-    const weekdays = phrase
-      .split(' and ')
-      .flatMap((word) => englishWeekday(word) ?? []);
-    return { pattern: { frequency: 'weekly', weekdays }, interval: 1 };
-  }
-  const interval = second ? (first === 'other' ? 2 : Number(first)) : 1;
-  switch ((second || first).replace(/s$/, '')) {
+  if (englishWeekday(first)) return weekly(phrase, 1);
+  const counted = /^(other|\S+) (.+)$/.exec(phrase);
+  const plain = phrase.startsWith('week on ') || !counted;
+  const interval = plain
+    ? 1
+    : counted[1] === 'other'
+      ? 2
+      : englishCount(counted[1] ?? '');
+  const unit = plain ? phrase : (counted[2] ?? '');
+  if (englishWeekday(unit.split(/[\s,&]/)[0] ?? '') || / on /.test(unit))
+    return weekly(unit, interval);
+  switch (unit.replace(/s$/, '')) {
     case 'day':
       return { pattern: { frequency: 'daily' }, interval };
     case 'weekday':
       return { pattern: { frequency: 'weekdays' }, interval };
+    case 'weekend':
+      return { pattern: { frequency: 'weekly', weekdays: [6] }, interval };
     case 'week':
+    case 'fortnight':
       return {
         pattern: { frequency: 'weekly', weekdays: [weekdayOf(today)] },
-        interval,
+        interval: unit.startsWith('week') ? interval : 2 * interval,
       };
     case 'month':
+    case 'quarter':
       return {
         pattern: { frequency: 'monthly', on: { day: today.day } },
-        interval,
+        interval: unit.startsWith('month') ? interval : 3 * interval,
       };
     case 'year':
       return {
@@ -98,15 +161,38 @@ export function englishRepeat(
   order: DateOrder,
   start: CalendarDate = today,
 ): RepeatRule | null {
-  const [phrase = '', end] = text.toLowerCase().slice(6).split(' until ');
+  const [words = '', end] = text.toLowerCase().split(/ (?:until|till) /);
+  const phrase =
+    adverbs.get(words) ?? (words.replace(/^(?:every|each) ?/, '') || 'day');
   const pattern = englishPattern(phrase, start, order);
   if (!pattern) return null;
   const anchorDate = formatCalendarDate(start);
   const candidate = { ...pattern, anchor: anchorDate };
-  const anchor = occurrenceOnOrAfter(candidate, anchorDate);
+  // "every 2 weeks on Monday" starts on the first Monday, also when the
+  // Monday of this week has passed.
+  const anchor = isRepeatRule(candidate)
+    ? occurrenceOnOrAfter({ ...candidate, interval: 1 }, anchorDate)
+    : null;
   if (!anchor) return null;
   if (end === undefined) return { ...candidate, anchor };
-  const until = englishDate(end, today, order);
-  if (!until || formatCalendarDate(until) < anchor) return null;
-  return { ...candidate, anchor, until: formatCalendarDate(until) };
+  return endedRepeat({ ...candidate, anchor }, `until ${end}`, today, order);
+}
+
+/** The rule with its last day from "until 1 March" or "for 2 weeks". */
+export function endedRepeat(
+  rule: RepeatRule,
+  text: string,
+  today: CalendarDate,
+  order: DateOrder,
+): RepeatRule | null {
+  const [lead, ...rest] = text.toLowerCase().split(' ');
+  let last: CalendarDate | null;
+  if (lead === 'for') {
+    const [year = 0, month = 0, day = 0] = rule.anchor.split('-').map(Number);
+    const [count = '', unit = ''] = rest;
+    const after = addDateUnits({ year, month, day }, englishCount(count), unit);
+    last = after && addDays(after, -1);
+  } else last = englishDate(rest.join(' '), today, order);
+  if (!last || formatCalendarDate(last) < rule.anchor) return null;
+  return { ...rule, until: formatCalendarDate(last) };
 }

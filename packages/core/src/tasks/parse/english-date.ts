@@ -1,6 +1,7 @@
 import {
   addDays,
   addMonths,
+  daysInMonth,
   formatCalendarDate,
   isCalendarDate,
   parseCalendarDate,
@@ -10,66 +11,146 @@ import {
   type Weekday,
 } from '../../dates/calendar.ts';
 
-const weekdayNames = [
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-  'sunday',
+const weekdayForms = [
+  ['monday', 'mon'],
+  ['tuesday', 'tues', 'tue'],
+  ['wednesday', 'weds', 'wed'],
+  ['thursday', 'thurs', 'thur', 'thu'],
+  ['friday', 'fri'],
+  ['saturday', 'sat'],
+  ['sunday', 'sun'],
 ];
-const monthNames = [
-  'january',
-  'february',
-  'march',
-  'april',
-  'may',
-  'june',
-  'july',
-  'august',
-  'september',
-  'october',
-  'november',
-  'december',
+const monthForms = [
+  ['january', 'jan'],
+  ['february', 'feb'],
+  ['march', 'mar'],
+  ['april', 'apr'],
+  ['may'],
+  ['june', 'jun'],
+  ['july', 'jul'],
+  ['august', 'aug'],
+  ['september', 'sept', 'sep'],
+  ['october', 'oct'],
+  ['november', 'nov'],
+  ['december', 'dec'],
 ];
-export const weekdayWords = weekdayNames
-  .flatMap((name) => [name, name.slice(0, 3)])
-  .join('|');
-const monthWords = monthNames
-  .flatMap((name) => [name, name.slice(0, 3)])
-  .join('|');
-export const namedDateWords = `(?:[0-9]{1,2} (?:${monthWords})|(?:${monthWords}) [0-9]{1,2})`;
-export const dateWords = `(?:yesterday|today|tonight|tomorrow|next week|next month|in [0-9]+ days?|[0-9]{4}-[0-9]{2}-[0-9]{2}|${namedDateWords}|[0-9]{1,2}/[0-9]{1,2}|(?:next |this )?(?:${weekdayWords}))`;
+const numberForms = [
+  ['a', 'an', 'one'],
+  ['two'],
+  ['three'],
+  ['four'],
+  ['five'],
+  ['six'],
+  ['seven'],
+  ['eight'],
+  ['nine'],
+  ['ten'],
+  ['eleven'],
+  ['twelve'],
+];
+export const weekdayWords = weekdayForms.flat().join('|');
+export const countWords = `(?:[0-9]+|${numberForms.flat().join('|')})`;
+export const ordinalDay = '[0-9]{1,2}(?:st|nd|rd|th)';
+
+const monthWords = monthForms.flat().join('|');
+const dayNumber = '[0-9]{1,2}(?:st|nd|rd|th)?';
+export const namedDateWords = `(?:(?:the )?${dayNumber}(?: of)? (?:${monthWords})|(?:${monthWords}) ${dayNumber})`;
+
+/**
+ * Words that can follow a date, a time or a repeat. A phrase that is also
+ * common in a title, such as "at 5" or "daily", counts only before one of
+ * them or at the end of a part of the line.
+ */
+const followers = `at|by|before|after|on|due|for|from|starting|beginning|until|till|every|each|with|in|and|or|this|next|noon|today|tonight|tomorrow|p[1-4]|${weekdayWords}`;
+export const phraseEnd = `(?=\\s*(?:$|[^\\p{L}\\p{N}\\s]|[0-9]|(?:${followers})(?![\\p{L}\\p{N}_])))`;
+
+export const dayParts = 'morning|afternoon|evening|night';
+export const dateLead =
+  '(?:(?:due|starting|beginning)(?: on| by| from)?|by|on|for|@)';
+const dateUnits = 'days?|weeks?|fortnights?|months?|years?';
+export const dateWords = `(?:${[
+  '(?:the )?day after tomorrow',
+  `this(?= (?:${dayParts}))`,
+  'yesterday|(?:later )?today|tonight|tomorrow|tmrw|tmw|tmr',
+  `(?:${weekdayWords}) next week`,
+  `next week(?: on)? (?:${weekdayWords})`,
+  'next week|next month',
+  '(?:this|next|(?:at|on) the) weekend',
+  `in ${countWords} (?:${dateUnits})`,
+  `${countWords} (?:${dateUnits}) from (?:now|today|tomorrow|${weekdayWords})`,
+  '[0-9]{4}-[0-9]{2}-[0-9]{2}',
+  `${namedDateWords}(?:,? 20[0-9]{2})?`,
+  '[0-9]{1,2}/[0-9]{1,2}(?:/(?:20)?[0-9]{2})?',
+  '[0-9]{1,2}\\.[0-9]{1,2}\\.20[0-9]{2}',
+  `(?:at )?(?:the )?end of (?:the |this )?month${phraseEnd}`,
+  `(?<=(?:on|by|due|until|till|starting|beginning) )the ${ordinalDay}${phraseEnd}`,
+  `(?:next |this )?(?!sun (?!(?:${followers})(?![\\p{L}\\p{N}_]))\\p{L})(?:${weekdayWords})`,
+].join('|')})`;
 export type DateOrder = 'mdy' | 'dmy' | 'ymd';
 
-export function englishWeekday(word: string): Weekday | null {
-  const normalized = word.toLowerCase();
-  const index = weekdayNames.findIndex(
-    (name) => name === normalized || name.slice(0, 3) === normalized,
-  );
-  return weekdays[index] ?? null;
+function formNumber(forms: readonly (readonly string[])[], word: string) {
+  return forms.findIndex((names) => names.includes(word)) + 1;
 }
 
-export function monthAndDay(
-  text: string,
-  order: DateOrder,
-): { month: number; day: number } | null {
-  const number = /^(\d{1,2})\/(\d{1,2})$/.exec(text);
-  if (number)
-    return order === 'dmy'
-      ? { month: Number(number[2]), day: Number(number[1]) }
-      : { month: Number(number[1]), day: Number(number[2]) };
-  const words = text.toLowerCase().split(' ');
-  const first = words[0] ?? '',
-    second = words[1] ?? '';
-  const dayFirst = /^\d+$/.test(first),
-    monthWord = dayFirst ? second : first;
-  const month =
-    monthNames.findIndex(
-      (name) => name === monthWord || name.slice(0, 3) === monthWord,
-    ) + 1;
-  return month ? { month, day: Number(dayFirst ? first : second) } : null;
+export function englishWeekday(word: string): Weekday | null {
+  return weekdays[formNumber(weekdayForms, word.toLowerCase()) - 1] ?? null;
+}
+
+export function englishCount(word: string): number {
+  return /^\d+$/.test(word) ? Number(word) : formNumber(numberForms, word);
+}
+
+type NamedDay = { month: number; day: number; year?: number };
+
+export function monthAndDay(text: string, order: DateOrder): NamedDay | null {
+  const number = /^(\d{1,2})([/.])(\d{1,2})(?:[/.](\d{2,4}))?$/.exec(text);
+  if (number) {
+    const [, first, separator, second, year] = number;
+    const dayFirst = separator === '.' || order === 'dmy';
+    return {
+      month: Number(dayFirst ? second : first),
+      day: Number(dayFirst ? first : second),
+      ...(year ? { year: (year.length === 2 ? 2000 : 0) + Number(year) } : {}),
+    };
+  }
+  const [first = '', second = '', year] = text
+    .toLowerCase()
+    .replace(/^the | of(?= )|,/g, '')
+    .split(' ');
+  const dayFirst = /^\d/.test(first);
+  const month = formNumber(monthForms, dayFirst ? second : first);
+  return month
+    ? {
+        month,
+        day: parseInt(dayFirst ? first : second, 10),
+        ...(year ? { year: Number(year) } : {}),
+      }
+    : null;
+}
+
+export function addDateUnits(
+  start: CalendarDate,
+  count: number,
+  unit: string,
+): CalendarDate | null {
+  if (!Number.isSafeInteger(count) || count > 4_000_000) return null;
+  const date = unit.startsWith('day')
+    ? addDays(start, count)
+    : unit.startsWith('week')
+      ? addDays(start, 7 * count)
+      : unit.startsWith('fortnight')
+        ? addDays(start, 14 * count)
+        : addMonths(start, unit.startsWith('year') ? 12 * count : count);
+  return isCalendarDate(date) ? date : null;
+}
+
+/** The next day of the month with this number, from today. */
+function dayOfMonth(today: CalendarDate, day: number): CalendarDate | null {
+  for (let months = 0; months <= 12; months++) {
+    const date = { ...addMonths({ ...today, day: 1 }, months), day };
+    if (isCalendarDate(date) && (months > 0 || day >= today.day)) return date;
+  }
+  return null;
 }
 
 export function englishDate(
@@ -78,19 +159,47 @@ export function englishDate(
   order: DateOrder,
 ): CalendarDate | null {
   const word = text.toLowerCase();
-  if (word === 'today' || word === 'tonight') return today;
-  if (word === 'yesterday') {
-    const date = addDays(today, -1);
-    return isCalendarDate(date) ? date : null;
+  const weekStart = addDays(today, 1 - weekdayOf(today));
+  switch (word) {
+    case 'this':
+    case 'today':
+    case 'later today':
+    case 'tonight':
+      return today;
+    case 'yesterday': {
+      const date = addDays(today, -1);
+      return isCalendarDate(date) ? date : null;
+    }
+    case 'tomorrow':
+    case 'tmrw':
+    case 'tmw':
+    case 'tmr':
+      return addDays(today, 1);
+    case 'day after tomorrow':
+    case 'the day after tomorrow':
+      return addDays(today, 2);
+    case 'next week':
+      return addDays(weekStart, 7);
+    case 'next month':
+      return { ...addMonths(today, 1), day: 1 };
   }
-  if (word === 'tomorrow') return addDays(today, 1);
-  if (word === 'next week') return addDays(today, 8 - weekdayOf(today));
-  if (word === 'next month') return { ...addMonths(today, 1), day: 1 };
-  if (word.startsWith('in ')) {
-    const days = Number(word.split(' ')[1]);
-    if (!Number.isSafeInteger(days)) return null;
-    const result = addDays(today, days);
-    return isCalendarDate(result) ? result : null;
+  if (word.endsWith('weekend')) {
+    const saturday = addDays(weekStart, word.startsWith('next') ? 12 : 5);
+    return formatCalendarDate(saturday) < formatCalendarDate(today)
+      ? today
+      : saturday;
+  }
+  if (word.endsWith('month') && word.includes('end of'))
+    return { ...today, day: daysInMonth(today.year, today.month) };
+  if (word.includes('next week')) {
+    const weekday = englishWeekday(word.replace(/ ?next week(?: on)? ?/, ''));
+    return weekday && addDays(weekStart, 6 + weekday);
+  }
+  const relative = /^(?:in )?(\S+) ([a-z]+)(?: from (\S+))?$/.exec(word);
+  if (relative && (word.startsWith('in ') || relative[3])) {
+    const [, count = '', unit = '', from = 'now'] = relative;
+    const start = from === 'now' ? today : englishDate(from, today, order);
+    return start && addDateUnits(start, englishCount(count), unit);
   }
   const weekday = englishWeekday(word.replace(/^(?:next|this) /, ''));
   if (weekday) {
@@ -101,10 +210,16 @@ export function englishDate(
     );
   }
   if (/^\d{4}-/.test(word)) return parseCalendarDate(word);
-  const md = monthAndDay(word, order);
-  if (!md || !isCalendarDate({ ...md, year: 2000 })) return null;
+  const ordinal = /^the (\d+)[a-z]+$/.exec(word);
+  if (ordinal) return dayOfMonth(today, Number(ordinal[1]));
+  const named = monthAndDay(word, order);
+  if (!named || !isCalendarDate({ ...named, year: 2000 })) return null;
+  if (named.year !== undefined) {
+    const date = { ...named, year: named.year };
+    return isCalendarDate(date) ? date : null;
+  }
   for (let year = today.year; year <= Math.min(9999, today.year + 8); year++) {
-    const candidate = { ...md, year };
+    const candidate = { ...named, year };
     if (
       isCalendarDate(candidate) &&
       formatCalendarDate(candidate) >= formatCalendarDate(today)
@@ -112,17 +227,4 @@ export function englishDate(
       return candidate;
   }
   return null;
-}
-
-export function englishTime(text: string): string | null {
-  const word = text.toLowerCase().replace(/^at /, '');
-  if (word === 'noon') return '12:00';
-  const match = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/.exec(word);
-  if (!match) return null;
-  const [, hour, minute = '00', period] = match;
-  let value = Number(hour);
-  if (Number(minute) > 59 || (period ? value < 1 || value > 12 : value > 23))
-    return null;
-  if (period) value = (value % 12) + (period === 'pm' ? 12 : 0);
-  return String(value).padStart(2, '0') + ':' + minute;
 }

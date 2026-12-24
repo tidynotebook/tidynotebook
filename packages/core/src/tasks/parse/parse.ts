@@ -8,13 +8,27 @@ import { floatingTimeAt } from '../time.ts';
 import type { RepeatRule } from '../repeat.ts';
 import type { Priority } from '../model.ts';
 import {
+  dateLead,
   dateWords,
   englishDate,
-  englishTime,
   englishWeekday,
   type DateOrder,
 } from './english-date.ts';
-import { englishRepeat, repeatWords } from './english-repeat.ts';
+import {
+  dayPartWords,
+  englishTime,
+  followsDate,
+  relativeMinutes,
+  relativeTimeWords,
+  timeRangeWords,
+  timeWords,
+} from './english-time.ts';
+import {
+  endedRepeat,
+  englishRepeat,
+  repeatEndWords,
+  repeatWords,
+} from './english-repeat.ts';
 
 export interface InputRange {
   readonly start: number;
@@ -58,19 +72,33 @@ export type ParseIssue = InputRange &
 function overlaps(a: InputRange, b: InputRange) {
   return a.start < b.end && b.start < a.end;
 }
-function matches(text: string, grammar: string) {
-  return Array.from(
-    text.matchAll(
-      new RegExp(
-        `(?<![\\p{L}\\p{N}_])(?:${grammar})(?![\\p{L}\\p{N}_]|['’]\\p{L})`,
-        'giu',
-      ),
-    ),
-    (m) => ({ start: m.index, end: m.index + m[0].length, text: m[0] }),
+const phrase = (grammar: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_])(?:${grammar})(?![\\p{L}\\p{N}_]|['’]\\p{L})`,
+    'giu',
   );
+const phrases = {
+  quote: phrase('"[^"]+"|“[^”]+”'),
+  unknownMember: phrase('\\+[\\p{L}\\p{M}\\p{N}_-]+'),
+  repeat: phrase(repeatWords),
+  repeatEnd: phrase(repeatEndWords),
+  relativeTime: phrase(relativeTimeWords),
+  timeRange: phrase(timeRangeWords),
+  time: phrase(timeWords),
+  dayPart: phrase(dayPartWords),
+  date: phrase(`(?:${dateLead} )?${dateWords}`),
+  dateAfterRepeat: phrase(`(?:${dateLead} |from )?${dateWords}`),
+  priority: phrase('p[1-4]'),
+};
+const leadWords = new RegExp(`^(?:${dateLead}|from) `, 'i');
+
+function matches(text: string, grammar: RegExp) {
+  return Array.from(text.matchAll(grammar), (m) => ({
+    start: m.index,
+    end: m.index + m[0].length,
+    text: m[0],
+  }));
 }
-const timeWords =
-  '(?:at )?(?:noon|[0-9]{1,2}:[0-9]{2}(?: ?(?:am|pm))?|[0-9]{1,2} ?(?:am|pm))';
 
 const memberName = (text: string) =>
   text.normalize('NFC').toLowerCase().replaceAll('ς', 'σ');
@@ -107,6 +135,18 @@ function memberMatches(text: string, members: readonly TaskMember[]) {
     if (best) found.push(best);
   }
   return found;
+}
+
+/** Whether the line has a clock time apart from this part of the day. */
+function hasClock(
+  text: string,
+  dayPart: InputRange,
+  free: (range: InputRange) => boolean,
+) {
+  return matches(text, phrases.time).some(
+    (span) =>
+      free(span) && !overlaps(span, dayPart) && englishTime(span.text) !== null,
+  );
 }
 
 /** A date beside a repeat rule is the first day of the rule. */
@@ -153,6 +193,7 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     }
     parts.push({ start: range.start, end: range.end, ...part });
   }
+  for (const span of matches(text, phrases.quote)) occupied.push(span);
   let zone = context.timeZone;
   for (const { members, ...span } of memberMatches(text, context.members)) {
     if (!free(span)) continue;
@@ -176,7 +217,7 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     accept(span, { kind: 'assignee', value: member.accountId });
     if (first && member.timeZone) zone = member.timeZone;
   }
-  for (const span of matches(text, '\\+[\\p{L}\\p{M}\\p{N}_-]+')) {
+  for (const span of matches(text, phrases.unknownMember)) {
     if (free(span)) occupied.push(span);
   }
   const local = floatingTimeAt(context.instant, zone);
@@ -185,7 +226,7 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     throw new RangeError('The reference date is outside the task calendar.');
   // A rule that is not valid from today can be valid from a date beside it.
   const pending: InputRange[] = [];
-  for (const span of matches(text, repeatWords)) {
+  for (const span of matches(text, phrases.repeat)) {
     if (!free(span)) continue;
     const rule = englishRepeat(span.text, today, context.dateOrder);
     if (rule) accept(span, { kind: 'repeat', value: rule });
@@ -194,27 +235,63 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
       pending.push(span);
     }
   }
-  for (const span of matches(text, 'in [0-9]+ hours?')) {
+  // "every day at 8 until 1 March": the end can stand apart from its rule.
+  const ends = matches(text, phrases.repeatEnd).filter(free);
+  const repeats = pending.length > 0 || parts.some((p) => p.kind === 'repeat');
+  const ending = repeats ? ends[0] : undefined;
+  if (ending) occupied.push(ending);
+  else occupied.push(...ends.filter(({ text }) => !/^for /i.test(text)));
+  for (const span of matches(text, phrases.relativeTime)) {
     if (!free(span)) continue;
-    const instant = context.instant + Number(span.text.split(' ')[1]) * 3600000;
+    const instant = context.instant + relativeMinutes(span.text) * 60_000;
     if (!Number.isFinite(instant) || Math.abs(instant) > 8640000000000000)
       continue;
     const value = floatingTimeAt(instant, zone);
     if (parseCalendarDate(value.date))
       accept(span, { kind: 'relativeTime', value });
   }
-  for (const span of matches(text, timeWords)) {
-    if (!free(span)) continue;
+  occupied.push(...matches(text, phrases.timeRange));
+  const dayParts = matches(text, phrases.dayPart).filter(
+    (span) => free(span) && followsDate(text, span.start),
+  );
+  const night = /(?<![\p{L}\p{N}_])tonight(?![\p{L}\p{N}_])/iu.test(text)
+    ? 'night'
+    : undefined;
+  for (const span of dayParts) {
     const value = englishTime(span.text);
-    if (value) accept(span, { kind: 'time', value });
+    // "at 8 tomorrow evening" names the hour before the part of the day.
+    if (!value || (!/\d|noon/i.test(span.text) && hasClock(text, span, free)))
+      continue;
+    accept(span, { kind: 'time', value });
+  }
+  for (const span of matches(text, phrases.time)) {
+    if (!free(span)) continue;
+    const beside = dayParts.find(free);
+    const part = beside && /[a-z]+$/i.exec(beside.text)?.[0].toLowerCase();
+    const value = englishTime(span.text, part ?? night);
+    if (!value) continue;
+    accept(span, { kind: 'time', value });
+    if (beside) {
+      occupied.push(beside);
+      parts.push({
+        start: beside.start,
+        end: beside.end,
+        kind: 'time',
+        value,
+      });
+    }
   }
   const time = parts.find((p) => p.kind === 'time');
-  for (const span of matches(text, dateWords)) {
+  for (const span of matches(
+    text,
+    repeats ? phrases.dateAfterRepeat : phrases.date,
+  )) {
     if (!free(span)) continue;
-    let value = englishDate(span.text, today, context.dateOrder);
+    const words = span.text.replace(leadWords, '');
+    let value = englishDate(words, today, context.dateOrder);
     if (!value) continue;
     if (
-      englishWeekday(span.text.replace(/^(?:next|this) /i, '')) &&
+      englishWeekday(words.replace(/^(?:next|this) /i, '')) &&
       formatCalendarDate(value) === local.date &&
       time?.kind === 'time' &&
       time.value <= local.time
@@ -250,9 +327,33 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     }
     accept(span, { kind: 'date', value: formatCalendarDate(value) });
   }
+  const rule = parts.findIndex((part) => part.kind === 'repeat');
+  const repeat = parts[rule];
+  if (ending && repeat?.kind === 'repeat') {
+    const value = endedRepeat(
+      repeat.value,
+      ending.text,
+      today,
+      context.dateOrder,
+    );
+    if (value) {
+      parts[rule] = { ...repeat, value };
+      parts.push({
+        start: ending.start,
+        end: ending.end,
+        kind: 'repeat',
+        value,
+      });
+    } else
+      issues.push({
+        start: ending.start,
+        end: ending.end,
+        reason: 'invalid_repeat',
+      });
+  }
   for (const span of pending)
     issues.push({ start: span.start, end: span.end, reason: 'invalid_repeat' });
-  for (const span of matches(text, 'p[1-4]')) {
+  for (const span of matches(text, phrases.priority)) {
     if (!free(span)) continue;
     const value = ([1, 2, 3, 4] as const)[Number(span.text[1]) - 1];
     if (value) accept(span, { kind: 'priority', value });
@@ -264,8 +365,11 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     title += text.slice(last, part.start);
     last = part.end;
   }
+  title = (title + text.slice(last)).replace(/\s+/g, ' ').trim();
   return {
-    title: (title + text.slice(last)).replace(/\s+/g, ' ').trim(),
+    title: parts.length
+      ? title.replace(/ ?[,;](?= ?[,;]|$)/g, '').replace(/ (?=[,;] )/g, '')
+      : title,
     parts,
     issues: issues.sort((a, b) => a.start - b.start),
   };
