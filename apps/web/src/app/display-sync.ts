@@ -4,7 +4,8 @@ import { showDisplay } from '../lib/display-settings.ts';
 import { accountFamily } from '../lib/imported-themes.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { createUnsentDisplay } from '../lib/unsent-display.ts';
-import { isConfirmedAccount, keptAccountId } from './kept-account.ts';
+import { keptAccountId } from './kept-account.ts';
+import { isConfirmedAccount } from './shown-account.ts';
 import { readStored } from './stored-value.ts';
 
 const unsentStorageKey = 'notesapp.display-unsent';

@@ -3,7 +3,13 @@ import {
   browserSignals,
   connectAnalytics,
 } from '../lib/product-analytics.ts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   getAccount,
   type Account,
@@ -15,11 +21,8 @@ import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
-import {
-  cachedAccount,
-  confirmAccount,
-  rememberAccount,
-} from './kept-account.ts';
+import { cachedAccount, rememberAccount } from './kept-account.ts';
+import { isConfirmedAccount, showAccount } from './shown-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
 /**
@@ -74,6 +77,37 @@ function useTrialEnd(account: Account | null, recheck: () => void): void {
       window.removeEventListener('focus', check);
     };
   }, [account, trialRecheck]);
+}
+
+/** Tells the client which account the page shows. */
+function useShownAccount(
+  status: SessionStatus,
+  account: Account | null,
+  confirmed: boolean,
+  recheck: () => void,
+): void {
+  const accountId = account?.accountId;
+  // A layout effect, so the screens below read it in their first effect.
+  useLayoutEffect(() => {
+    showAccount(
+      status === 'signed-in' && accountId !== undefined
+        ? { accountId, confirmed, recheck }
+        : null,
+    );
+  }, [status, accountId, confirmed, recheck]);
+}
+
+/**
+ * The account with the answer of a write. Until the server named the account,
+ * the answer can be of the account of the cookie, so it changes nothing.
+ */
+function withAnswer(
+  account: Account | null,
+  answer: Partial<Pick<Account, 'preferences' | 'name'>>,
+): Account | null {
+  return account === null || !isConfirmedAccount(account.accountId)
+    ? account
+    : { ...account, ...answer };
 }
 
 /** How long one read of the account again can take. */
@@ -173,20 +207,12 @@ export function useSessionLoader(
   }, [generation, initialAccount]);
 
   const adoptPreferences = useCallback((preferences: Preferences): void => {
-    setAccount((current) =>
-      current === null ? null : { ...current, preferences },
-    );
+    setAccount((current) => withAnswer(current, { preferences }));
   }, []);
 
   const adoptProfileName = useCallback((name: string): void => {
-    setAccount((current) => (current === null ? null : { ...current, name }));
+    setAccount((current) => withAnswer(current, { name }));
   }, []);
-
-  useEffect(() => {
-    confirmAccount(
-      status === 'signed-in' && confirmed ? (account?.accountId ?? null) : null,
-    );
-  }, [status, confirmed, account]);
 
   // The cached account follows the settings that a write returned, so a start
   // with no connection reads the settings of the last write.
@@ -223,6 +249,8 @@ export function useSessionLoader(
       },
     }),
   );
+
+  useShownAccount(status, account, confirmed, recheck);
 
   // The person can accept the legal documents in another browser, so the
   // consent page also reads the account again when the person comes back.

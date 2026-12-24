@@ -8,7 +8,7 @@ import {
   type getAccount,
 } from '@tidynotebook/api-client';
 import { readCachedAccount } from '../lib/cached-account.ts';
-import { isConfirmedAccount } from './kept-account.ts';
+import { isConfirmedAccount } from './shown-account.ts';
 import { useSessionLoader } from './session-loader.ts';
 
 type AccountRead = ReturnType<typeof getAccount<false>>;
@@ -113,10 +113,27 @@ await test('a late 401 goes to sign-in', async (t) => {
 await test('the account of the device counts as confirmed only after the server named it', async (t) => {
   const tab = await openFromDevice(t);
   assert.equal(isConfirmedAccount('a'), false);
+  const settings = accountOf('a').preferences;
+  const other = { ...settings, appearance: 'dark' as const };
+  const adopt = () =>
+    act(async () => {
+      tab.session().adoptPreferences(other);
+      tab.session().adoptProfileName('Other');
+    });
+  await adopt();
+  assert.equal(tab.session().account?.preferences.appearance, 'system');
+  assert.notEqual(tab.session().account?.name, 'Other');
+  assert.doesNotMatch(
+    page.localStorage.getItem('notesapp.cached-account') ?? '',
+    /dark|Other/,
+  );
   await tab.open('a');
   assert.equal(tab.session().confirmed, true);
   assert.equal(isConfirmedAccount('a'), true);
   assert.equal(isConfirmedAccount('b'), false);
+  await adopt();
+  assert.equal(tab.session().account?.preferences.appearance, 'dark');
+  assert.equal(tab.session().account?.name, 'Other');
 });
 
 for (const late of ['401', 'account a'])

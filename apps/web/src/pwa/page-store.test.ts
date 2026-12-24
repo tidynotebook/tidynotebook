@@ -1,77 +1,125 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { holdsEarlierPage, keepBuild } from './page-store.ts';
+import { keepBuild, refusesUpdate, type BuildPorts } from './page-store.ts';
 
-const urls = ['/assets/main-1.js', '/index.html', '/manifest.webmanifest'];
-const pageOf = (main: string) =>
-  `<link href="/manifest.webmanifest" /><script src="${main}"></script>`;
+const main = '/assets/main-1.js';
+const urls = [main, '/index.html', '/manifest.webmanifest'];
+const pageOf = (script: string) =>
+  `<link href="/manifest.webmanifest" /><script src="${script}"></script>`;
 
-/** Keeps one build and answers what the device then holds, in order. */
-async function keptAfter(
-  missing: readonly string[],
-  page: string | null = pageOf('/assets/main-1.js'),
-): Promise<readonly string[]> {
-  const kept: string[] = [];
-  const isWhole = await keepBuild(urls, 2, {
-    keep: async (url) => {
-      await Promise.resolve();
-      if (missing.includes(url)) return false;
-      kept.push(url);
-      return true;
+type Server = {
+  readonly missing?: readonly string[];
+  readonly page?: string | null;
+  /** How many files the device has space for. */
+  readonly space?: number;
+};
+
+/** A device with the caches of earlier builds, by name. */
+function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
+  const stored = new Map(
+    Object.entries(held).map(([name, files]) => [name, [...files]]),
+  );
+  const portsOf = (
+    name: string,
+    { missing = [], page = pageOf(main), space = Infinity }: Server,
+  ): BuildPorts => ({
+    name,
+    urls,
+    limit: 2,
+    load: async (url) => {
+      const isGone = missing.includes(url) || (url === '/index.html' && !page);
+      return new Response(url === '/index.html' ? page : url, {
+        status: isGone ? 503 : 200,
+      });
     },
-    readPage: async () => (page === null ? null : new Response(page)),
-    keepPage: async () => {
-      kept.push('/index.html');
+    caches: {
+      keys: async () => [...stored.keys()],
+      delete: async (one) => stored.delete(one),
+      open: async (one) => {
+        const files = stored.get(one) ?? [];
+        stored.set(one, files);
+        return {
+          keys: async () =>
+            files.map((url) => new Request(`https://notes.example.test${url}`)),
+          match: async (url) =>
+            files.includes(url) ? new Response() : undefined,
+          put: async (url) => {
+            if ([...stored.values()].flat().length >= space)
+              throw new DOMException('No space.', 'QuotaExceededError');
+            files.push(url);
+          },
+        };
+      },
     },
   });
-  assert.equal(isWhole, kept.includes('/index.html'));
-  return kept;
+  return {
+    names: () => [...stored.keys()],
+    files: (name: string) => stored.get(name),
+    keep: (name: string, server: Server = {}) =>
+      keepBuild(portsOf(name, server)),
+    refuses: (name: string, server: Server = {}) =>
+      refusesUpdate(portsOf(name, server)),
+  };
 }
 
+const old = { 'notesapp-app-old': ['/assets/old.js', '/index.html'] };
+
 await test('the page is the last file that the device keeps', async () => {
-  const kept = await keptAfter([]);
-  assert.equal(kept.length, 3);
-  assert.equal(kept.at(-1), '/index.html');
+  const device = deviceWith();
+  assert.equal(await device.keep('notesapp-app-new'), 'kept');
+  const files = device.files('notesapp-app-new');
+  assert.equal(files?.length, 3);
+  assert.equal(files?.at(-1), '/index.html');
 });
 
-await test('the device keeps no page when a file of the build is missing', async () => {
-  assert.deepEqual(await keptAfter(['/assets/main-1.js']), [
-    '/manifest.webmanifest',
+for (const [what, server] of [
+  ['when a file of the build is missing', { missing: [main] }],
+  ['when the page does not load', { page: null }],
+  ['of a newer build', { page: pageOf('/assets/main-2.js') }],
+  ['that names no file', { page: '<p>Sign in to this network.</p>' }],
+] as const)
+  await test(`the device keeps no page ${what}`, async () => {
+    const device = deviceWith();
+    assert.equal(await device.keep('notesapp-app-new', server), 'missing');
+    assert.ok(!device.files('notesapp-app-new')?.includes('/index.html'));
+  });
+
+await test('an update with a missing file leaves only the earlier build', async () => {
+  const device = deviceWith({
+    ...old,
+    'notesapp-app-part': ['/assets/part.js'],
+    'notesapp-pinned-v1': ['/pinned.png'],
+  });
+  const server = { missing: [main] };
+  assert.equal(await device.refuses('notesapp-app-new', server), true);
+  assert.deepEqual(device.names(), [
+    'notesapp-app-old',
+    'notesapp-pinned-v1',
+    'notesapp-failed-updates',
   ]);
-  assert.ok(!(await keptAfter([], null)).includes('/index.html'));
+  assert.equal(await device.refuses('notesapp-app-new'), false);
+  assert.equal(device.files('notesapp-app-new')?.at(-1), '/index.html');
 });
 
-await test('the device keeps no page of a newer build', async () => {
-  const kept = await keptAfter([], pageOf('/assets/main-2.js'));
-  assert.ok(!kept.includes('/index.html'));
+await test('a first install with a missing file goes on', async () => {
+  const device = deviceWith({ 'notesapp-app-part': ['/assets/part.js'] });
+  const server = { missing: [main] };
+  assert.equal(await device.refuses('notesapp-app-new', server), false);
+  assert.deepEqual(device.files('notesapp-app-new'), ['/manifest.webmanifest']);
 });
 
-await test('the device keeps no page that names no file of the build', async () => {
-  const kept = await keptAfter([], '<p>Sign in to this network.</p>');
-  assert.ok(!kept.includes('/index.html'));
+await test('an update with no space installs and leaves no part of it', async () => {
+  const device = deviceWith(old);
+  assert.equal(await device.refuses('notesapp-app-new', { space: 3 }), false);
+  assert.deepEqual(device.names(), ['notesapp-app-old']);
+  assert.equal(await device.keep('notesapp-app-new', { space: 4 }), 'full');
+  assert.deepEqual(device.names(), ['notesapp-app-old']);
 });
 
-await test('only a whole earlier build stops an update with a missing file', async () => {
-  const holds = (held: Record<string, readonly string[]>) =>
-    holdsEarlierPage(
-      {
-        keys: async () => Object.keys(held),
-        open: async (name) => ({
-          match: async (url) =>
-            typeof url === 'string' && held[name]?.includes(url) === true
-              ? new Response()
-              : undefined,
-        }),
-      },
-      'notesapp-app-new',
-    );
-  assert.equal(await holds({ 'notesapp-app-old': ['/index.html'] }), true);
-  assert.equal(await holds({ 'notesapp-app-old': ['/icon.svg'] }), false);
-  assert.equal(
-    await holds({
-      'notesapp-app-new': ['/index.html'],
-      'notesapp-pinned-v1': ['/index.html'],
-    }),
-    false,
-  );
+await test('the build after three failed ones installs with a missing file', async () => {
+  const device = deviceWith(old);
+  const server = { missing: [main] };
+  for (const name of ['one', 'one', 'two', 'two', 'three', 'three'])
+    assert.equal(await device.refuses(`notesapp-app-${name}`, server), true);
+  assert.equal(await device.refuses('notesapp-app-four', server), false);
 });

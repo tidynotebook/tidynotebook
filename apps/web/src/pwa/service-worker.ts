@@ -57,7 +57,12 @@ import {
   servedByWorker,
 } from './routing.ts';
 import { servePage } from './navigation.ts';
-import { holdsEarlierPage, keepBuild, pagePath } from './page-store.ts';
+import {
+  type BuildPorts,
+  keepBuild,
+  pagePath,
+  refusesUpdate,
+} from './page-store.ts';
 
 /**
  * What this worker uses of its own registration.
@@ -184,43 +189,14 @@ function readMessage(value: unknown): WorkerMessage | null {
  */
 const precacheConcurrency = 3;
 
-/**
- * Stores every injected precache entry in the versioned asset cache, and
- * answers whether the device holds all of them now.
- */
-async function precacheShell(): Promise<boolean> {
-  let cache: Cache;
-  try {
-    cache = await self.caches.open(appCacheName);
-  } catch {
-    // Storage can be refused or full. The worker still serves the network,
-    // so a missing precache must not fail the install.
-    return false;
-  }
-  try {
-    return await keepBuild(precacheUrls, precacheConcurrency, {
-      keep: async (url) => {
-        try {
-          if ((await cache.match(url)) !== undefined) return true;
-          const response = await fetch(url);
-          if (response.ok) await cache.put(url, response);
-          return response.ok;
-        } catch {
-          // One asset that does not load must not stop the whole precache.
-          return false;
-        }
-      },
-      readPage: async () => {
-        const page = await fetch(pagePath);
-        return page.ok ? page : null;
-      },
-      keepPage: (page) => cache.put(pagePath, page),
-    });
-  } catch {
-    // The next page that opens from the network tries again.
-    return false;
-  }
-}
+/** This build, for the store of its files. */
+const build: BuildPorts = {
+  caches: self.caches,
+  name: appCacheName,
+  urls: precacheUrls,
+  limit: precacheConcurrency,
+  load: (url) => fetch(url),
+};
 
 /**
  * Serves one request for a static asset from the application cache.
@@ -317,22 +293,15 @@ async function cachedShell(): Promise<Response | undefined> {
   }
 }
 
-/**
- * Installs this build. An update with a missing file fails, so the worker of
- * the earlier build and its page stay. The browser tries the update again
- * later, and the files that arrived are already here.
- */
+/** Fails the install when the worker of an earlier build must stay. */
 async function installBuild(): Promise<void> {
-  if (await precacheShell()) return;
-  const keepsEarlier = await holdsEarlierPage(self.caches, appCacheName).catch(
-    () => false,
-  );
-  if (keepsEarlier) throw new Error('A file of the new version did not load.');
+  if (await refusesUpdate(build))
+    throw new Error('A file of the new version did not load.');
 }
 
 /** Reads what the install of this build missed. */
 async function completeShell(): Promise<void> {
-  if ((await cachedShell()) === undefined) await precacheShell();
+  if ((await cachedShell()) === undefined) await keepBuild(build);
 }
 
 /** The document of a navigation, from the network. */

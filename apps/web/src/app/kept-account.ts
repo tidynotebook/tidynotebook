@@ -19,20 +19,6 @@ export function keptAccountId(): string | null {
   }
 }
 
-let confirmedAccountId: string | null = null;
-
-/** Keeps the account that the server named, or `null` until it names one. */
-export function confirmAccount(accountId: string | null): void {
-  confirmedAccountId = accountId;
-}
-
-/**
- * Whether the server named this account. Until then the cookie can belong to
- * another account, and that one would store what this page sends by itself.
- */
-export const isConfirmedAccount = (accountId: string): boolean =>
-  accountId === confirmedAccountId;
-
 export async function cachedAccount(): Promise<Account | null> {
   try {
     const source = window.localStorage.getItem(cachedAccountKey);
