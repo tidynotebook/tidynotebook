@@ -36,6 +36,7 @@ import {
   type RecoveryInput,
 } from './local-port.ts';
 import { createNote } from './create-note.ts';
+import { createdNote, savesWithFreeName } from './name-in-use.ts';
 import { sendUntilAnswer, sendWithRetry } from './send.ts';
 import {
   afterFailure,
@@ -768,6 +769,7 @@ async function submitBatch(
   pull: PullChanges,
   batch: readonly QueueEntry[],
   failures: PassFailures,
+  recoverStale = true,
 ): Promise<PushOutcome> {
   const first = batch[0];
   if (first === undefined) return 'done';
@@ -838,7 +840,7 @@ async function submitBatch(
       pull,
       entry,
       failures,
-      { recoverStale: true, readLateBatch },
+      { recoverStale, readLateBatch },
     );
     if (single === 'held') pushed = 'held';
     else if (single !== 'done') return single;
@@ -945,6 +947,23 @@ async function submitSingle(
       outcome.problem,
       failures,
     );
+  if (outcome.problem.code === 'path_conflict' && options.recoverStale) {
+    const pulled = createdNote(entry) === null ? 'done' : await pull();
+    if (pulled !== 'done') return pulled;
+    const saves = await savesWithFreeName(local, accountId, workspaceId, entry);
+    if (saves !== null)
+      return submitBatch(
+        local,
+        accountId,
+        workspaceId,
+        net,
+        ctx,
+        pull,
+        saves,
+        failures,
+        false,
+      );
+  }
   await parkRefusedSave(
     local,
     accountId,

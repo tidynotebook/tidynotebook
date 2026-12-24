@@ -3,6 +3,7 @@ import type { AcceptedChangeset } from '@tidynotebook/core';
 import type { FailedTries } from '../src/failed-tries.ts';
 import {
   LocalStorageError,
+  type FileMove,
   type Draft,
   type FileSaveSnapshot,
   type HeldPath,
@@ -246,8 +247,36 @@ export class FakeStore implements LocalStore {
   }
 
   /** The engine runs no whole-file action, so both stop the test at once. */
-  moveFiles(): Promise<readonly QueueEntry[]> {
-    throw new Error('the engine must not move a file');
+  /** Queues a rename after the newest save of each note. */
+  moveFiles(
+    _account: string,
+    _workspace: string,
+    moves: readonly FileMove[],
+  ): Promise<readonly QueueEntry[]> {
+    const added = moves.map(({ fileId, toPath }) => {
+      const last = [...this.entries.values()].findLast((entry) =>
+        entry.input.revisions.some((revision) => revision.fileId === fileId),
+      );
+      const revision = last?.input.revisions.at(-1);
+      if (last === undefined || revision === undefined)
+        throw new LocalStorageError('stale', 'The note is not here.');
+      const id = `${revision.id}-moved`;
+      const entry: QueueEntry = {
+        ...last,
+        state: 'pending',
+        digest: null,
+        input: {
+          ...last.input,
+          mutationId: `${last.input.mutationId}-moved`,
+          revisions: [
+            { ...revision, id, parents: [revision.id], path: toPath },
+          ],
+        },
+      };
+      this.enqueue(entry);
+      return entry;
+    });
+    return Promise.resolve(added);
   }
 
   trashFiles(): Promise<readonly QueueEntry[]> {
