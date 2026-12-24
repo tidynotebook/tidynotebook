@@ -1,7 +1,12 @@
 import { lazy, Suspense } from 'react';
-import { Button, Notice, Toast } from '@tidynotebook/ui';
+import { Button, Notice } from '@tidynotebook/ui';
 import type { TaskListModel } from './use-task-list.ts';
 
+// A change message is rare, so the toast loads with the first one and stays
+// off the first screen of Tasks.
+const ChangeToast = lazy(async () => ({
+  default: (await import('./change-toast.ts')).ChangeToast,
+}));
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
 /** What the person must know about the list, above its rows. */
@@ -10,7 +15,9 @@ export function TaskListNotices({ page }: { page: TaskListModel }) {
   return (
     <>
       {change.text && (
-        <Toast message={change.text} onDismiss={change.dismiss} />
+        <Suspense fallback={null}>
+          <ChangeToast message={change.text} onDismiss={change.dismiss} />
+        </Suspense>
       )}
       {open.refused && (
         <Notice
