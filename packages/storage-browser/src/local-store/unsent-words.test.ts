@@ -40,7 +40,7 @@ const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
 async function heldText(indexedDB: IDBFactory, text: string): Promise<unknown> {
   const [found] = await indexedDB.databases();
   const database = await answerOf(indexedDB.open(found?.name ?? ''));
-  const rows: Array<{ digest: string; text: string }> = await answerOf(
+  const rows = await answerOf<{ digest: string; text: string }[]>(
     database.transaction('contents').objectStore('contents').getAll(),
   );
   database.close();
