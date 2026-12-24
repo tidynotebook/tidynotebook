@@ -33,7 +33,10 @@ import {
   stateVectorCovers,
 } from '@tidynotebook/note-document';
 import type { DocumentSave, RevisionInput } from '@tidynotebook/core';
-import { LocalStorageError } from '@tidynotebook/sync';
+import {
+  LocalStorageError,
+  type ServerDocumentWork as FeedDocumentWork,
+} from '@tidynotebook/sync';
 import {
   partitionRange,
   type DocumentRow,
@@ -665,9 +668,26 @@ export async function deletionSave(
 /** What the server sent for one note, as the feed states it. */
 export type ServerDocumentWork =
   /** The work that follows the state this device already holds. */
-  | { readonly kind: 'update'; readonly update: Uint8Array }
+  | {
+      readonly kind: 'update';
+      readonly update: Uint8Array;
+      /** The state of the server after this work, when the server says it. */
+      readonly stateVector?: Uint8Array | null | undefined;
+    }
   /** The whole document, which a snapshot and a new generation both send. */
   | { readonly kind: 'document'; readonly document: Uint8Array };
+
+/**
+ * The work of one record of the feed. A snapshot leaves a deleted note out, so
+ * it repairs no gap there, and the state of the server is not compared.
+ */
+export const feedWork = (
+  { kind, bytes, stateVector }: FeedDocumentWork,
+  isDeleted: boolean,
+): ServerDocumentWork =>
+  kind === 'document'
+    ? { kind, document: bytes }
+    : { kind, update: bytes, stateVector: isDeleted ? null : stateVector };
 
 /**
  * Applies accepted server work to the document of one note.
@@ -711,6 +731,19 @@ export async function applyServerWork(
     throw new LocalStorageError(
       'stale',
       `the accepted work does not fit this document: ${applied.refusal}`,
+    );
+  // Earlier work that never came can be work that this update does not build
+  // on. The update then fits, and only the state of the server shows the gap.
+  if (
+    work.stateVector != null &&
+    !stateVectorCovers(
+      documentStateVector(applied.value.document),
+      work.stateVector,
+    )
+  )
+    throw new LocalStorageError(
+      'stale',
+      'this device misses earlier accepted work of this document',
     );
   // Only the accepted work moves the state this device believes the server
   // has, and only over the ranges that continue what it already applied. The
