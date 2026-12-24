@@ -49,16 +49,6 @@ function readStored(theme: {
   return read.ok ? read.theme : null;
 }
 
-/** One stored theme in the shape of the account, from checked file data. */
-function accountTheme(themeId: string, data: ThemeFileData): ImportedTheme {
-  return {
-    themeId,
-    name: data.name,
-    ...(data.light === undefined ? {} : { light: data.light }),
-    ...(data.dark === undefined ? {} : { dark: data.dark }),
-  };
-}
-
 /**
  * The families of the imported themes that meet every rule of a palette, in
  * the order of the account.
@@ -71,30 +61,6 @@ export function importedFamilies(
     return data === null
       ? []
       : [importedThemeFamily(importedFamilyId(theme.themeId), data)];
-  });
-}
-
-/**
- * The imported themes of an account that this device cached.
- *
- * The cache is text that any script of the origin could write, so each entry
- * passes the reader again, and an entry that fails is left out.
- */
-export function cachedThemes(value: unknown): ImportedTheme[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry: unknown) => {
-    if (entry === null || typeof entry !== 'object') return [];
-    const members: ReadonlyMap<string, unknown> = new Map(
-      Object.entries(entry),
-    );
-    const themeId = members.get('themeId');
-    if (typeof themeId !== 'string' || themeId === '') return [];
-    const data = readStored({
-      name: members.get('name'),
-      light: members.get('light'),
-      dark: members.get('dark'),
-    });
-    return data === null ? [] : [accountTheme(themeId, data)];
   });
 }
 
