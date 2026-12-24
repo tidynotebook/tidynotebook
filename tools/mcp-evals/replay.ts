@@ -14,6 +14,8 @@ a run costs nothing. It shows the number of calls and the size of the answers,
 and fails when a job does not reach its end.
 
 The run uses "pnpm dev" of this worktree, and starts it when it does not run.
+At its end it removes its account, and also the local database when this run
+made it.
 `;
 
 type Cost = { calls: number; characters: number; tokens: number; ms: number };
