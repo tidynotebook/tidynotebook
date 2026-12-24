@@ -15,6 +15,7 @@ import {
   type LocalConflict,
   type LocalStore,
   type ObservedSave,
+  type ParkedWork,
   type QueueEntry,
 } from '@tidynotebook/sync';
 import { observeDocument, observedCovers } from '@tidynotebook/note-document';
@@ -61,7 +62,7 @@ export type QueueSlice = Pick<
   | 'noteFailedTry'
   | 'markConflict'
   | 'discardQueueEntry'
-  | 'parkedWorkHeld'
+  | 'parkedWork'
   | 'reparentQueueEntry'
   | 'acknowledge'
   | 'listLocalConflicts'
@@ -561,12 +562,12 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const change of changes) publish(change);
     },
 
-    parkedWorkHeld(
+    parkedWork(
       accountId: string,
       workspaceId: string,
       mutationId: string,
       fileId: string,
-    ): Promise<number | null> {
+    ): Promise<ParkedWork> {
       return guard('reading the work of a parked save', () =>
         db.transaction(
           'r',
@@ -578,27 +579,38 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
               entry.workspaceId !== workspaceId ||
               entry.state !== 'conflict'
             )
-              return null;
+              return { kind: 'text' };
             const revisions = entry.input.revisions.filter(
               (revision) => revision.fileId === fileId,
             );
+            if (revisions.at(-1)?.deleted === true) return { kind: 'deletion' };
             const row = await readDocumentRow(tables, {
               serverOrigin,
               accountId,
               workspaceId,
               fileId,
             });
-            if (row === null || revisions.length === 0) return null;
+            if (row === null || revisions.length === 0)
+              return { kind: 'text' };
+            const { epoch } = row;
+            if (
+              revisions.every(
+                ({ content }) =>
+                  content.kind === 'markdown' &&
+                  content.document.work.kind === 'none',
+              )
+            )
+              return { kind: 'name', epoch };
             const held: ObservedSave = {
-              epoch: row.epoch,
+              epoch,
               state: observeDocument(row.bytes),
             };
             return revisions.every((revision) => {
               const saved = observedOf(revision);
               return saved !== null && observedCovers(held, saved);
             })
-              ? row.epoch
-              : null;
+              ? { kind: 'document', epoch }
+              : { kind: 'text' };
           },
         ),
       );

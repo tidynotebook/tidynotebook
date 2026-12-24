@@ -45,6 +45,7 @@ export type {
   ReviewCause,
   ReviewRecord,
   NoteDocument,
+  ParkedWork,
   ServerNote,
   HeldFile,
   SnapshotFile,
