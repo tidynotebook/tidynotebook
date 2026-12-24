@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseOpenedNotes, withOpenedNote } from './opened-notes.ts';
+import {
+  forgetOpenedNotes,
+  parseOpenedNotes,
+  withOpenedNote,
+} from './opened-notes.ts';
 
 await test('the last opened note comes first and counts its opens', () => {
   let opened = withOpenedNote(new Map(), 'a', 1_000);
@@ -28,4 +32,27 @@ await test('a damaged record is no record', () => {
   assert.equal(parseOpenedNotes('{').size, 0);
   assert.equal(parseOpenedNotes('{"a":1}').size, 0);
   assert.equal(parseOpenedNotes('[["a","x",1],["b",3,1]]').size, 1);
+});
+
+await test('a sign-out forgets the record of its account alone', () => {
+  const kept = new Set([
+    'notesapp.opened-notes:a:one',
+    'notesapp.opened-notes:a:two',
+    'notesapp.opened-notes:ab:one',
+    'notesapp.theme',
+  ]);
+  const storage = {
+    get length() {
+      return kept.size;
+    },
+    key: (at: number) => [...kept][at] ?? null,
+    removeItem: (key: string) => void kept.delete(key),
+  };
+  forgetOpenedNotes('a', storage);
+  assert.deepEqual(
+    [...kept],
+    ['notesapp.opened-notes:ab:one', 'notesapp.theme'],
+  );
+  forgetOpenedNotes(null, storage);
+  assert.deepEqual([...kept], ['notesapp.theme']);
 });

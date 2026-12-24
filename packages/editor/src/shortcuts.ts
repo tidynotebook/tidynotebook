@@ -84,4 +84,5 @@ export const shortcuts: readonly EditorShortcut[] = [
   { keys: 'Enter', description: 'Leave a table from its empty last row' },
   { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
   { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
+  { keys: 'Alt + Shift + Enter', description: 'Preview the linked note' },
 ];
