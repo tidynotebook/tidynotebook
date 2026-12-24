@@ -7,17 +7,16 @@ CREATE OR REPLACE FUNCTION public.notesapp_app_changes(p_grant text, p_micros bi
 AS $function$
   SELECT (extract(epoch FROM a.at) * 1000000)::bigint, a.at, r.workspace_id, r.changeset_id, r.id, r.file_id,
     f.kind::text, r.path, r.deleted, b.id, b.path, b.deleted,
-    EXISTS (
-      SELECT 1 FROM public.app_changes s
-      WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id AND s.source_id = a.source_id),
+    -- A value and not EXISTS, because PostgreSQL can answer EXISTS with a read of all the changes of the app.
+    (SELECT s.source_id FROM public.app_changes s
+      WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id) IS NOT DISTINCT FROM a.source_id,
     b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted
       -- The message that expandMovedReferences gives to the notes that link to a moved note.
       AND r.message IS NOT DISTINCT FROM 'Keep links after move.',
     f.head_revision_id, f.path, f.deleted,
     -- The app can restore a version too. That is a change of the app, and not an undo of its work.
-    CASE WHEN NOT EXISTS (
-      SELECT 1 FROM public.app_changes s
-      WHERE s.workspace_id = h.workspace_id AND s.changeset_id = h.changeset_id AND s.source_id = a.source_id)
+    CASE WHEN (SELECT s.source_id FROM public.app_changes s
+      WHERE s.workspace_id = h.workspace_id AND s.changeset_id = h.changeset_id) IS DISTINCT FROM a.source_id
     THEN h.restored_from END
   FROM (
     -- The page comes from the index first. One more change than the page fills
