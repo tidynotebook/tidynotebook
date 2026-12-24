@@ -15,19 +15,13 @@ import {
   type StoredSave,
   type WorkspaceTransaction,
 } from '@tidynotebook/core';
-import {
-  changesets,
-  contents,
-  files,
-  noteDocuments,
-  revisionParents,
-  revisions,
-} from '../schema.ts';
+import { changesets, contents, revisionParents, revisions } from '../schema.ts';
 import { assertUuid } from './errors.ts';
 import pg from 'pg';
 import type { RepositoryContext } from './context.ts';
 import {
   historyVersions,
+  revisionByKey,
   snapshotRevisionBatch,
 } from '../key-lookup-queries.ts';
 
@@ -164,56 +158,28 @@ export function historyRepository(
 
     async revision(revisionId: string): Promise<RevisionRecord | null> {
       assertUuid(revisionId, 'the revision');
-      const rows = await db
-        .select({
-          id: revisions.id,
-          fileId: revisions.fileId,
-          path: revisions.path,
-          deleted: revisions.deleted,
-          digest: revisions.contentDigest,
-          message: revisions.message,
-          restoredFrom: revisions.restoredFrom,
-          clientTime: revisions.clientTime,
-          serverTime: revisions.serverTime,
-          kind: contents.kind,
-          size: contents.size,
-          markdown: contents.markdown,
-          objectId: contents.objectId,
-          epoch: revisions.documentEpoch,
-          merged: revisions.merged,
-          document: noteDocuments.bytes,
-          headRevisionId: files.headRevisionId,
-        })
-        .from(revisions)
-        .innerJoin(
-          contents,
-          and(
-            eq(contents.workspaceId, revisions.workspaceId),
-            eq(contents.digest, revisions.contentDigest),
-          ),
-        )
-        .innerJoin(
-          files,
-          and(
-            eq(files.workspaceId, revisions.workspaceId),
-            eq(files.id, revisions.fileId),
-          ),
-        )
-        // The document of a note belongs to its head. An older revision joins
-        // no row, so it carries none.
-        .leftJoin(
-          noteDocuments,
-          and(
-            eq(noteDocuments.workspaceId, revisions.workspaceId),
-            eq(noteDocuments.fileId, revisions.fileId),
-          ),
-        )
-        .where(
-          and(
-            eq(revisions.workspaceId, workspaceId),
-            eq(revisions.id, revisionId),
-          ),
-        );
+      const { rows } = await client.query<{
+        id: string;
+        fileId: string;
+        path: string;
+        deleted: boolean;
+        digest: string;
+        message: string | null;
+        restoredFrom: string | null;
+        clientTime: string;
+        serverTime: string;
+        epoch: number | null;
+        merged: boolean;
+        kind: string;
+        size: string;
+        markdown: string | null;
+        objectId: string | null;
+        document: Buffer | null;
+      }>({
+        text: revisionByKey,
+        values: [workspaceId, revisionId],
+        types: { getTypeParser: timestampAsText },
+      });
       const row = rows[0];
       if (row === undefined) return null;
       const parentRows = await db
@@ -229,7 +195,7 @@ export function historyRepository(
       return {
         epoch: row.epoch,
         merged: row.merged,
-        document: row.headRevisionId === row.id ? (row.document ?? null) : null,
+        document: row.document === null ? null : new Uint8Array(row.document),
         revisionId: row.id,
         fileId: row.fileId,
         path: row.path,
@@ -242,8 +208,8 @@ export function historyRepository(
         objectId: row.objectId,
         message: row.message,
         restoredFrom: row.restoredFrom,
-        clientTime: row.clientTime.toISOString(),
-        serverTime: row.serverTime.toISOString(),
+        clientTime: new Date(row.clientTime).toISOString(),
+        serverTime: new Date(row.serverTime).toISOString(),
       };
     },
 
@@ -326,9 +292,9 @@ export function historyRepository(
         values: [workspaceId, fileId, cursor, limit + 1],
         types: { getTypeParser: timestampAsText },
       });
-      // The read of one revision goes through Drizzle, which parses the text
-      // with Date. The parser of pg reads a year below 100 differently, so
-      // both reads use the Drizzle conversion and answer the same instant.
+      // The other reads go through Drizzle, which parses the text with Date.
+      // The parser of pg reads a year below 100 differently, so each read uses
+      // the Drizzle conversion and answers the same instant.
       const rows = result.rows.map((row) => ({
         ...row,
         clientTime: new Date(row.clientTime),
