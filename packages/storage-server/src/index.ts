@@ -63,6 +63,7 @@ export {
   type WorkspaceStoreHandle,
   type WorkspaceStoreOptions,
 } from './workspace-store/index.ts';
+export type { NotePreparation } from './workspace-store/prepared-notes.ts';
 export { readOnlyTransactionCode } from './workspace-store/publication-transaction.ts';
 export { markdownLimitCode } from './markdown-limits.ts';
 export {

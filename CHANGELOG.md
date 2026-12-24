@@ -72,7 +72,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection, for 20 notes at most at each start. Before, they stayed on this device until you opened the same note again. This needs a current browser. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
 - **Sign out** now also sends the words that you typed last, and it asks you what to do when some of them are not on the server after 2 seconds. When your device did not store the last words, for example because it is full, the app tells you this before it signs out, in the window where you sign out. Before, it could sign out and not tell you in these cases. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
 - When another person or device deletes a note for good and your device has text of it that was not sent, that text is now in **Needs attention** until you save it as a new note or discard it. Before, it was removed without a message. When you delete the note for good yourself on this device, nothing of it stays there. ([PR 1211](https://github.com/tidynotebook/tidynotebook/pull/1211))
-- A person whose account is locked can no longer read or export the notes of a team. The export of the workspaces that the person owns still works. See [Your account](docs/guide/account.md#if-your-account-is-locked). ([PR 1220](https://github.com/tidynotebook/tidynotebook/pull/1220))
+- A move of many long notes now writes its search index in small parts, so it does not end with an error because one step takes too long. ([PR 1218](https://github.com/tidynotebook/tidynotebook/pull/1218))
 
 ### Operator changes
 
@@ -90,6 +90,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The field `problemCode` of the log record `http.request.completed` now also has the standard OAuth error code when an OAuth route answers a request with an error status, such as `invalid_grant` from the token endpoint. A code that is not standard shows as `oauth_error_other`. A refusal that the authorization endpoint sends as a redirect, or as an address in an answer with status 200, has no code.
+- A save of a note now works while the server moves a very large folder in the same workspace. Before, a move of 1,000 notes could make each such save fail until the move ended. ([PR 1212](https://github.com/tidynotebook/tidynotebook/pull/1212))
 
 ## 0.38.40 - 2026-12-22
 

@@ -10,6 +10,7 @@ import type pg from 'pg';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { Actor, DocumentService, Role } from '@tidynotebook/core';
 import type { OpeningValue } from '../pool.ts';
+import type { PreparedNotes } from './prepared-notes.ts';
 
 /** The bound scope of one repository inside one open transaction. */
 export type RepositoryContext = {
@@ -25,6 +26,8 @@ export type RepositoryContext = {
   readonly documents: DocumentService;
   /** The role of the actor that the opening of the transaction read. */
   readonly openingRole?: OpeningRole;
+  /** The notes of a move that were parsed before the transaction. */
+  readonly prepared?: PreparedNotes | null;
 };
 
 /**
