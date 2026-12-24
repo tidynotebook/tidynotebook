@@ -1,0 +1,12 @@
+type: object
+description: Changes of the favorites of one member, in their order.
+additionalProperties: false
+required:
+  - changes
+properties:
+  changes:
+    type: array
+    minItems: 1
+    maxItems: 100
+    items:
+      $ref: './FavoriteChange.yaml'

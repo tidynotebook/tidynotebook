@@ -44,6 +44,7 @@ import {
 import type { OpeningRole } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
+import { favoritesRepository } from './favorites-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
@@ -273,6 +274,7 @@ function createTransaction(
     ...membershipRepository(context),
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),
+    ...favoritesRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
     ...trashRepository(context),

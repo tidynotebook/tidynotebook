@@ -118,6 +118,8 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     dailyNoteSettings: unused,
     saveDailyNoteSettings: unused,
     templateSettings: unused,
+    favorites: unused,
+    saveFavorites: unused,
     saveTemplateSettings: unused,
     snapshotRevisions: () => Promise.resolve(null),
     revision: unused,

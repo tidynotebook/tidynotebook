@@ -6321,6 +6321,104 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/favorites": {
+      "get": {
+        "operationId": "listFavorites",
+        "summary": "List the favorites of the signed in member.",
+        "description": "Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone. The favorites of another member are never part of the answer.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Favorites"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "changeFavorites",
+        "summary": "Change the favorites of the signed in member.",
+        "description": "Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing, and a change that is sent again gives the same list. The list holds at most 200 items, and an item after that is not added.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/FavoriteChanges"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Favorites"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/files": {
       "get": {
         "operationId": "listFiles",
@@ -11164,6 +11262,17 @@
           }
         }
       },
+      "FavoriteChanges": {
+        "description": "The changes to apply to the favorites of the signed in member.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/FavoriteChanges"
+            }
+          }
+        }
+      },
       "WorkspaceName": {
         "description": "The name to give the workspace.",
         "required": true,
@@ -11901,6 +12010,16 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/TemplateSettings"
+            }
+          }
+        }
+      },
+      "Favorites": {
+        "description": "The favorites of the signed in member, in their order.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Favorites"
             }
           }
         }
@@ -15787,6 +15906,160 @@
               "type": "null"
             }
           ]
+        }
+      },
+      "Favorite": {
+        "description": "One note or one folder that a member keeps as a favorite.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "fileId"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "note"
+              },
+              "fileId": {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "path"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "folder"
+              },
+              "path": {
+                "type": "string",
+                "description": "The path of the folder, for example Work/Plans.",
+                "minLength": 1,
+                "maxLength": 1024
+              }
+            }
+          }
+        ]
+      },
+      "FavoriteChange": {
+        "description": "One change of the favorites of a member.",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Add puts the item at the end of the list, and remove takes it out.",
+            "required": [
+              "type",
+              "item"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "add",
+                  "remove"
+                ]
+              },
+              "item": {
+                "$ref": "#/components/schemas/Favorite"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Puts the item in front of another item, or at the end for null.",
+            "required": [
+              "type",
+              "item",
+              "before"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "move"
+              },
+              "item": {
+                "$ref": "#/components/schemas/Favorite"
+              },
+              "before": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Favorite"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Puts another item in the place of the item, for example after a folder moved.",
+            "required": [
+              "type",
+              "item",
+              "with"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "replace"
+              },
+              "item": {
+                "$ref": "#/components/schemas/Favorite"
+              },
+              "with": {
+                "$ref": "#/components/schemas/Favorite"
+              }
+            }
+          }
+        ]
+      },
+      "FavoriteChanges": {
+        "type": "object",
+        "description": "Changes of the favorites of one member, in their order.",
+        "additionalProperties": false,
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/FavoriteChange"
+            }
+          }
+        }
+      },
+      "Favorites": {
+        "type": "object",
+        "description": "The favorites of one member in one workspace.",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "$ref": "#/components/schemas/Favorite"
+            }
+          }
         }
       },
       "FileChange": {

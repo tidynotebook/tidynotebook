@@ -68,6 +68,7 @@ import { scratchFolder } from './scratch.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
 import { createBacklinkHandlers } from './backlinks.ts';
 import { createDailyNoteHandlers } from './daily-notes.ts';
+import { createFavoriteHandlers } from './favorites.ts';
 import { createTemplateHandlers } from './templates.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import { createPublicationHandlers } from './publications.ts';
@@ -382,6 +383,7 @@ export function createHandlers(
     ...createBacklinkHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createDailyNoteHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createTemplateHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createFavoriteHandlers(dependencies.content ?? missingWorkspaceStore()),
     ...createAttachmentHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.attachments ?? missingAttachmentStore(),

@@ -605,6 +605,14 @@ export {
   readTemplateSettings,
   updateTemplateSettings,
 } from './templates/settings.ts';
+export type { Favorite, FavoriteChange } from './favorites/model.ts';
+export {
+  applyFavoriteChanges,
+  favoriteKey,
+  followMovedFolder,
+  maxFavorites,
+} from './favorites/model.ts';
+export { changeFavorites, readFavorites } from './favorites/service.ts';
 export type {
   DailyNoteLayout,
   DailyNoteLayoutProblem,

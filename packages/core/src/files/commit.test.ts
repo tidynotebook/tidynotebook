@@ -80,6 +80,8 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     dailyNoteSettings: () => Promise.resolve(null),
     saveDailyNoteSettings: () => Promise.resolve(),
     templateSettings: () => Promise.resolve(null),
+    favorites: () => Promise.resolve([]),
+    saveFavorites: () => Promise.resolve(),
     saveTemplateSettings: () => Promise.resolve(),
     backlinks: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),

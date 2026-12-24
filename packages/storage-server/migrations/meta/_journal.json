@@ -624,6 +624,13 @@
       "when": 1798054113985,
       "tag": "0088_live_checks_without_workspace_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798137338059,
+      "tag": "0089_workspace_favorites",
+      "breakpoints": true
     }
   ]
 }
