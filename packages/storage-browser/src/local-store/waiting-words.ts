@@ -1,13 +1,7 @@
 import { Dexie } from 'dexie';
 import { contentDigest } from '@tidynotebook/core';
-import { readDocumentText } from '@tidynotebook/note-document';
 import type { WaitingWords } from '@tidynotebook/sync';
-import {
-  guard,
-  partitionRange,
-  type DocumentRow,
-  type FileRow,
-} from '../database.ts';
+import { guard, partitionRange, type FileRow } from '../database.ts';
 import {
   validateAcceptedFile,
   validateDocument,
@@ -15,8 +9,8 @@ import {
 } from '../migrations.ts';
 import {
   foldDocumentRow,
-  holdsUnmarkedWork,
   holdsUnversionedWork,
+  unmarkedText,
 } from './documents.ts';
 import { localVersion, type LocalStoreContext } from './shared.ts';
 
@@ -28,18 +22,16 @@ const readSize = 50;
 type NoteKey = [string, string, string, string];
 
 /**
- * Whether the document of an earlier release has another text than the version
- * that the note follows. A save that waits in the queue is such a version.
+ * Whether `text`, from the document of an earlier release, differs from the
+ * version that the note follows. A save that waits in the queue is such a version.
  */
 async function differsFromVersion(
   ctx: LocalStoreContext,
-  row: DocumentRow,
+  text: string,
   file: FileRow,
 ): Promise<boolean> {
   const version = await localVersion(ctx, file);
-  const digest = await Dexie.waitFor(
-    contentDigest(readDocumentText(row.bytes)),
-  );
+  const digest = await Dexie.waitFor(contentDigest(text));
   return digest !== (version?.digest ?? file.acceptedHeadDigest);
 }
 
@@ -65,15 +57,16 @@ async function readPart(
     const row = validateDocument(rows[index]);
     const own = updates.filter((update) => update.fileId === row.fileId);
     const isMarked = holdsUnversionedWork(row, own);
-    if (!isMarked && !holdsUnmarkedWork(row)) continue;
+    const text = isMarked ? null : unmarkedText(row);
+    if (!isMarked && text === null) continue;
     const stored: unknown = await tables.acceptedFiles.get(key);
     if (stored === undefined) continue;
     const file = validateAcceptedFile(stored);
     if (file.deleted) continue;
     // The person can have given these words up in the earlier release, so only
     // an open sends them.
-    if (!isMarked) {
-      if (await differsFromVersion(ctx, row, file))
+    if (text !== null) {
+      if (await differsFromVersion(ctx, text, file))
         found.push({ fileId: row.fileId, sendsAtStart: false });
       continue;
     }
