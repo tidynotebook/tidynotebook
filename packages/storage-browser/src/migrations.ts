@@ -179,6 +179,9 @@ function failedTries(value: unknown): Pick<QueueRow, 'failed'> {
     failed: {
       count: count(row, 'count', 'failed tries'),
       at: text(row, 'at', 'failed tries'),
+      ...(row['proved'] !== undefined && {
+        proved: count(row, 'proved', 'failed tries'),
+      }),
       ...(row['unproved'] === true && { unproved: true as const }),
     },
   };

@@ -23,6 +23,9 @@ change the heading.
 Two notes in the same folder cannot have the same name. A name cannot contain
 `/` or `\`.
 
+If you make a note with no connection, another device can use its name first. The
+app then adds a number to the name of your new note, for example **Plan 2**.
+
 ## Put notes in a folder
 
 1. Select **New folder** at the top of the sidebar.
@@ -53,6 +56,26 @@ workspace has its own favourites.
 
 If another member renames or moves a folder, it does not show in your favourites
 any more. Add it again under its new name.
+
+## Group notes with tags
+
+Write `#` and a word anywhere in a note, for example `#recipe`. Notes in
+different folders can have the same tag, and a note can have many tags.
+
+When a note has a tag, **Tags** shows in the sidebar below **All notes**.
+Select it to see each tag with the number of its notes, and select a tag to see
+the notes.
+
+- **Make a tag below another tag:** put `/` between the words, for example
+  `#recipe/dinner`. The tag `#recipe` then also shows the notes of
+  `#recipe/dinner`.
+- **Keep tags out of the text:** put them in a list at the start of the note,
+  between two lines of `---`, for example `tags: [recipe, family]`.
+- **Remove a tag:** delete it from the notes. A tag with no notes goes away.
+
+Capital letters do not make a different tag. A number such as `#12`, a colour
+such as `#ff8800`, and text in code are not tags. The list of tags also works
+offline, with the notes that are on your device.
 
 ## Link to another note
 

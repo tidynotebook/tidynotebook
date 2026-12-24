@@ -58,6 +58,7 @@ export const repositoryTree = {
     'packages/ui/src/': [
       'py-menu-row',
       'py-list-row',
+      'py-tree-row',
       'py-touch-row',
       'py-field-block',
       'pe-select-edge',

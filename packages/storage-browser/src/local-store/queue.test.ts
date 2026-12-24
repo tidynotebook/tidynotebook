@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
-import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
+import {
+  contentDigest,
+  type AcceptedChangeset,
+  type Task,
+} from '@tidynotebook/core';
 import { startDocument } from '@tidynotebook/note-document';
 import {
   taskCommandDigest,
@@ -547,13 +551,13 @@ const titleOf = (mutationId: string, seenRevision: number, taskId = 'task') =>
     },
   }) satisfies QueuedTaskCommand;
 
-/** Three edits of one task, and the first one used up its tries. */
-async function spentEdit(t: TestContext) {
+/** Edits of one task, and the first one used up its tries. */
+async function spentEdit(t: TestContext, undoOf?: string) {
   const { store } = await savedNote(t);
   const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), undoOf);
   for (const command of [
-    titleOf('one', 4),
-    titleOf('two', 5),
     titleOf('other', 9, 'other-task'),
     titleOf('three', 6),
   ])
@@ -567,6 +571,7 @@ async function spentEdit(t: TestContext) {
   await tasks.settle(accountId, workspaceId, first, {
     kind: 'refused',
     reason: 'internal_error',
+    failed: { count: 5, proved: 6, at: '2026-12-25T01:00:00.000Z' },
   });
   return tasks;
 }
@@ -590,6 +595,99 @@ await test('Discard of a task change corrects the revision that the later ones n
     assert.equal(digest, await taskCommandDigest(workspaceId, command));
 });
 
+await test('Discard of a task change also removes the undo of it', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  await tasks.resolve(accountId, workspaceId, 'one', null);
+  assert.deepEqual(
+    (await tasks.list(accountId, workspaceId)).map(
+      ({ mutationId, command }) => [
+        mutationId,
+        'seenRevision' in command.body && command.body.seenRevision,
+      ],
+    ),
+    [
+      ['other', 9],
+      ['three', 4],
+    ],
+  );
+});
+
+const task: Task = {
+  id: 'task',
+  title: 'Send the drawings',
+  description: '',
+  workspaceId: 'workspace',
+  position: 'b',
+  occurrenceId: '4a39f077-7946-4cf4-a19b-42b76605a729',
+  revision: 3,
+  state: 'open',
+  assigneeId: null,
+  createdBy: 'owner',
+  createdByGrant: null,
+  due: { date: '2026-12-01' },
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+await test('the undo of a task change goes after Apply again, with the answered revision', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  const [before, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(before && undo);
+  await tasks.resolve(accountId, workspaceId, 'one', before.command);
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [again] = await tasks.list(accountId, workspaceId);
+  assert.ok(again);
+  await tasks.settle(accountId, workspaceId, again, {
+    kind: 'applied',
+    task: { ...task, revision: 8 },
+    conflicts: [],
+  });
+  const released = await tasks.release(accountId, workspaceId, undo);
+  assert.ok(released && 'seenRevision' in released.command.body);
+  assert.equal(released.command.body.seenRevision, 8);
+});
+
+await test('an undo that goes because of a refusal leaves the count of the later changes', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  await tasks.enqueue(accountId, workspaceId, titleOf('three', 6));
+  const [first, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(first && undo);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [, last] = await tasks.list(accountId, workspaceId);
+  assert.equal(last?.mutationId, 'three');
+  assert.ok('seenRevision' in last.command.body);
+  assert.equal(last.command.body.seenRevision, 4);
+});
+
+await test('the undo of a refused change follows the new request of it', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  const [first] = await tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'field_conflict',
+  });
+  await tasks.resolve(accountId, workspaceId, 'one', titleOf('again', 7));
+  const undo = (await tasks.list(accountId, workspaceId)).find(
+    ({ mutationId }) => mutationId === 'two',
+  );
+  assert.equal(undo?.follows, 'again');
+});
+
 await test('a task change that the server can hold goes again as the same request', async (t) => {
   const tasks = await spentEdit(t);
   const [before] = await tasks.list(accountId, workspaceId);
@@ -600,7 +698,7 @@ await test('a task change that the server can hold goes again as the same reques
   await tasks.resolve(accountId, workspaceId, 'one', before.command);
   const [again] = await tasks.list(accountId, workspaceId);
   const { failed: _tries, ...fresh } = before;
-  assert.deepEqual(again, { ...fresh, refusal: null });
+  assert.deepEqual(again, { ...fresh, refusal: null, uncountedTo: 4 });
   await tasks.settle(accountId, workspaceId, again, {
     kind: 'refused',
     reason: 'invalid',

@@ -27,7 +27,8 @@ export async function draftOf(item: SharedItem): Promise<SharedDraft> {
   for (const file of item.files) {
     if (isTextFile(file)) {
       const text = decodeTextFile(await file.arrayBuffer());
-      if (fitsNote(text)) texts.push({ name: nameOfFile(file.name), text });
+      if (fitsNote(text) && !text.includes('\0'))
+        texts.push({ name: nameOfFile(file.name), text });
       else refused.push(file.name);
     } else if (
       attachmentMediaTypeOf(file.name) !== null ||

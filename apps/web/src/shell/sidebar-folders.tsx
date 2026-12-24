@@ -22,6 +22,7 @@ import { useFavourites } from './favourites-context.ts';
 import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
+import { SidebarTags } from './sidebar-tags.tsx';
 
 const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
@@ -40,7 +41,15 @@ const SidebarFavourites = lazy(async () => ({
  * opens.
  */
 function AllNotesRow({
-  frame: { workspaceId, readOnly, folders, sidebar, newNote, newFolder },
+  frame: {
+    workspaceId,
+    readOnly,
+    folders,
+    sidebar,
+    newNote,
+    newFolder,
+    openDialog,
+  },
   drag,
 }: {
   readonly frame: ShellFrameModel;
@@ -121,6 +130,11 @@ function AllNotesRow({
                 label: 'New folder',
                 onSelect: () => newFolder(''),
               },
+              {
+                id: 'import',
+                label: 'Import notes…',
+                onSelect: () => openDialog({ kind: 'import', folder: '' }),
+              },
             ]}
           />
         </IconSlot>
@@ -157,6 +171,10 @@ export function SidebarFolders({
           aria-label="Folders"
         >
           <AllNotesRow frame={frame} drag={drag} />
+          <SidebarTags
+            workspaceId={workspaceId}
+            onNavigate={sidebar.closeDrawer}
+          />
           {!files.shown ? (
             <div className="ui-sidebar-message">
               <LoadingState shape="list" rows={4} label="Loading notes" />

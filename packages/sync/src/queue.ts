@@ -717,16 +717,14 @@ async function acknowledgeBatch(
   batch: readonly QueueEntry[],
   accepted: AcceptedChangeset,
 ): Promise<void> {
-  let offset = 0;
   const results = batch.map((entry): AcceptedChangeset => {
-    const count = entry.input.revisions.length;
-    const revisionIds = accepted.revisionIds.slice(offset, offset + count);
-    const revisions = accepted.revisions.slice(offset, offset + count);
-    offset += count;
+    const ids = new Set(entry.input.revisions.map((revision) => revision.id));
     return {
       mutationId: entry.input.mutationId,
-      revisionIds,
-      revisions,
+      revisionIds: accepted.revisionIds.filter((id) => ids.has(id)),
+      revisions: accepted.revisions.filter(({ revisionId }) =>
+        ids.has(revisionId),
+      ),
       cursor: accepted.cursor,
       superseded: accepted.superseded.filter((moved) =>
         entry.input.revisions.some(
@@ -748,6 +746,49 @@ async function acknowledgeBatch(
       ),
     ],
   });
+}
+
+/**
+ * Settles each save that the server holds from the first request of one
+ * identity, or answers `null` when the server does not hold that request.
+ *
+ * The server refuses another body under an identity that it knows. A save can
+ * have the identity of a batch that got no answer, and the server can store
+ * that batch later, also after a restart of the application. The frozen digest
+ * names the first request, so its receipt tells which saves are on the server.
+ */
+async function settleByReceipt(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: QueueNetwork,
+  ctx: SyncContext,
+  { mutationId, digest }: { mutationId: string; digest: string },
+  failures: PassFailures,
+): Promise<PushOutcome | null> {
+  const receipt = await sendWithRetry(ctx, (signal) =>
+    net.mutationReceipt(mutationId, digest, signal),
+  );
+  if (receipt === null || !receipt.ok) return 'deferred';
+  const { accepted } = receipt.value;
+  if (accepted === null) return null;
+  const held = new Set(accepted.revisionIds);
+  const stored = (await local.pending(accountId, workspaceId)).filter(
+    ({ state, input }) =>
+      state !== 'conflict' && input.revisions.every(({ id }) => held.has(id)),
+  );
+  const [first] = stored;
+  if (first === undefined) return null;
+  await failures.accepted();
+  await acknowledgeBatch(
+    local,
+    accountId,
+    ctx,
+    batchBody(workspaceId, first, stored),
+    stored,
+    accepted,
+  );
+  return 'done';
 }
 
 /**
@@ -801,21 +842,6 @@ async function submitBatch(
       ctx.announce({ kind: 'account-locked' });
     if (action === 'leave') return 'done';
   }
-  /**
-   * A server that gave no answer in time can still store the batch, and it
-   * then refuses the first entry, which has the identity of the batch.
-   */
-  const readLateBatch = async (): Promise<PushOutcome | null> => {
-    const receipt = await sendWithRetry(ctx, (signal) =>
-      net.mutationReceipt(first.input.mutationId, digest, signal),
-    );
-    if (receipt === null || !receipt.ok) return 'deferred';
-    const { accepted } = receipt.value;
-    if (accepted === null) return null;
-    await failures.accepted();
-    await acknowledgeBatch(local, accountId, ctx, body, batch, accepted);
-    return 'done';
-  };
   let pushed: PushOutcome = 'done';
   for (const { input } of batch) {
     // Each entry is read again, because the answer to the one before it can
@@ -840,7 +866,7 @@ async function submitBatch(
       pull,
       entry,
       failures,
-      { recoverStale, readLateBatch },
+      { recoverStale },
     );
     if (single === 'held') pushed = 'held';
     else if (single !== 'done') return single;
@@ -866,8 +892,6 @@ async function submitSingle(
   failures: PassFailures,
   options: {
     readonly recoverStale: boolean;
-    /** Settles the batch that this entry was in, if the server stored it. */
-    readonly readLateBatch?: () => Promise<PushOutcome | null>;
   } = { recoverStale: true },
 ): Promise<PushOutcome> {
   const input = entry.input;
@@ -917,8 +941,16 @@ async function submitSingle(
     ctx.announce({ kind: 'account-locked' });
   if (action === 'leave') return 'done';
   if (outcome.problem.code === 'mutation_reused') {
-    const late = (await options.readLateBatch?.()) ?? null;
-    if (late !== null) return late;
+    const settled = await settleByReceipt(
+      local,
+      accountId,
+      workspaceId,
+      net,
+      ctx,
+      { mutationId: input.mutationId, digest },
+      failures,
+    );
+    if (settled !== null) return settled;
   }
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only

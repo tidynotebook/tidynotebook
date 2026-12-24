@@ -4,6 +4,7 @@ import type {
   DeviceSearchMessage,
   DeviceSearchOutput,
   DeviceSearchReply,
+  DeviceTagsReply,
 } from './device-search-protocol.ts';
 
 /**
@@ -40,7 +41,7 @@ function post(output: DeviceSearchOutput): void {
 /** Takes one message of the page: a change to the notes, or a query. */
 export default function handleDeviceSearch(
   message: DeviceSearchMessage,
-): DeviceSearchReply | DeviceSearchFailed | null {
+): DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | null {
   if (message.type === 'use') {
     index.use(new Map(message.signals));
     return null;
@@ -55,6 +56,11 @@ export default function handleDeviceSearch(
     return null;
   }
   try {
+    if (message.type === 'tags') {
+      const complete = index.complete();
+      if (!complete) answeredEarly = true;
+      return { type: 'tags', id: message.id, tags: index.tags(), complete };
+    }
     const hits = index.search(message.query);
     const complete = index.complete();
     if (!complete) answeredEarly = true;

@@ -18,7 +18,7 @@ export type ImportResult = {
 };
 
 /** A count with its noun, for example `1 note` and `3 notes`. */
-function counted(count: number, one: string, many: string): string {
+export function counted(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 
@@ -29,9 +29,18 @@ function kindWords(kind: string): string {
   return `.${kind}`;
 }
 
+/** The notes and the images of an import, without a kind that has none. */
+export function notesAndImages(notes: number, images: number): string {
+  return images === 0
+    ? counted(notes, 'note', 'notes')
+    : notes === 0
+      ? counted(images, 'image', 'images')
+      : `${counted(notes, 'note', 'notes')} and ${counted(images, 'image', 'images')}`;
+}
+
 /** The sentence of one import. */
 export function importResultSentence(result: ImportResult): string {
-  const written = `Imported ${counted(result.notes, 'note', 'notes')} and ${counted(result.attachments, 'image', 'images')}.`;
+  const written = `Imported ${notesAndImages(result.notes, result.attachments)}.`;
   if (result.skipped.files === 0) return written;
   const kinds = result.skipped.kinds.map(kindWords).join(', ');
   return `${written} Left out ${counted(result.skipped.files, 'file', 'files')} that a note cannot hold: ${kinds}.`;

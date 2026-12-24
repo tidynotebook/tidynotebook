@@ -355,6 +355,8 @@ export type Tables = {
       mutationId: string;
       digest: string;
       result: string;
+      /** The revision that the command gave its task. */
+      revision?: number;
     },
     [string, string, string, string]
   >;

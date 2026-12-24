@@ -37,7 +37,6 @@ export function useNoteCompletion(
     commands: createTaskCommands({
       deviceId: store.deviceId,
       roles: new Map(role ? [[workspaceId, role]] : []),
-      zoneOf: view.zoneOf,
       enqueue: (target, command) =>
         store.tasks.enqueue(account?.accountId ?? '', target, command),
     }),

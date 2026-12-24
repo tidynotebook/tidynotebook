@@ -159,6 +159,8 @@ export { localBacklinks } from './local-backlinks.ts';
 export type { LocalSearchFile, NoteIndex } from './note-index.ts';
 export { createNoteIndex } from './note-index.ts';
 export { typingErrors } from './typing-errors.ts';
+export type { TagNotes } from './tag-list.ts';
+export { tagList } from './tag-list.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
@@ -172,3 +174,4 @@ export type {
 } from './task-queue.ts';
 export type { FailedTries } from './failed-tries.ts';
 export type { SessionNetwork } from './session-check.ts';
+export { pushTaskQueue } from './task-queue.ts';

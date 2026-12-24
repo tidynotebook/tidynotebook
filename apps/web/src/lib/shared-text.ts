@@ -1,4 +1,5 @@
 /** What an item of another app becomes: a name and the text of a note. */
+import { decodeText } from './decode-text.ts';
 import { displayNoteName, noteBaseNameProblem } from './note-name.ts';
 
 const maxNameLength = 60;
@@ -66,20 +67,9 @@ export function sharedName({ title, text, url }: SharedWords): string {
   return storableName(title) ?? storableName(site ?? words) ?? 'Shared note';
 }
 
-/** The text of a file, which an older editor can keep in another encoding. */
+/** The text of a file with the line ends of a note. */
 export function decodeTextFile(bytes: ArrayBuffer): string {
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder(
-      new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength)).join() ===
-        '255,254'
-        ? 'utf-16le'
-        : 'windows-1252',
-    ).decode(bytes);
-  }
-  return text.replace(/\r\n?/g, '\n');
+  return decodeText(new Uint8Array(bytes)).text.replace(/\r\n?/g, '\n');
 }
 
 /** The name of a note from the name of its file. */

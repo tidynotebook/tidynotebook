@@ -9,6 +9,22 @@ import {
 import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
 import type { TaskQueueEntry } from '@tidynotebook/sync';
 
+/**
+ * The queued changes that the screen shows. A change that waits in Needs
+ * attention is not one of them, so an undo of it has nothing to take back.
+ */
+function shown(entries: readonly TaskQueueEntry[]) {
+  const refused = new Set(
+    entries.flatMap(({ mutationId, refusal }) =>
+      refusal === null ? [] : [mutationId],
+    ),
+  );
+  return entries.filter(
+    ({ mutationId, follows = '' }) =>
+      !refused.has(mutationId) && !refused.has(follows),
+  );
+}
+
 export function applyPendingTasks(
   tasks: readonly Task[],
   completions: readonly TaskCompletion[],
@@ -30,8 +46,7 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, refusal, accepted, createdAt, sequence } of entries) {
-    if (refusal !== null) continue;
+  for (const { command, accepted, createdAt, sequence } of shown(entries)) {
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;
@@ -112,12 +127,8 @@ export function applyPendingTasks(
                     id: command.body.mutationId,
                     replaceId: command.body.command.id,
                     reminder: command.body.command.reminder,
-                    seenRevision: command.body.seenRevision,
                   }
-                : {
-                    ...command.body.command,
-                    seenRevision: command.body.seenRevision,
-                  }
+                : command.body.command
               : command.operation === 'trashTask'
                 ? {
                     kind: 'trash' as const,
@@ -126,6 +137,8 @@ export function applyPendingTasks(
                 : command.operation === 'restoreTask'
                   ? { kind: 'restore' as const }
                   : { kind: 'purge' as const };
+          // This edit names no revision, so the words stay on the screen when
+          // the queue knows a newer revision than the feed brought.
           return applyTaskCommand(task, edit, {
             role,
             at,
@@ -138,7 +151,12 @@ export function applyPendingTasks(
       }
     };
     const result = resolve();
-    if ('task' in result) byId.set(task.id, result.task);
+    // The next change counts each waiting one. The queue corrects the count
+    // when the server answers that a change did nothing.
+    byId.set(task.id, {
+      ...('task' in result ? result.task : task),
+      revision: task.revision + 1,
+    });
     if (
       result.kind === 'applied' &&
       (task.due?.date !== result.task.due?.date ||
