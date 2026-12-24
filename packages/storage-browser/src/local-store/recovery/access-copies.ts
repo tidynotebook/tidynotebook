@@ -14,10 +14,12 @@ import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
 import {
   draftHoldsWork,
   matchesPartition,
+  unknownPath,
   type LocalStoreContext,
 } from '../shared.ts';
 
-type AddCopy = (copy: AccessRecoveryCopy) => void;
+/** Adds a copy, or with `new text` only when no copy has its text yet. */
+type AddCopy = (copy: AccessRecoveryCopy, only?: 'new text') => void;
 
 function matchesAcceptedText(
   file: FileRow | null,
@@ -149,9 +151,15 @@ async function addDocuments(
       workspaceId,
       fileId,
     ]);
-    if (row === null || file === undefined) continue;
-    const accepted = validateAcceptedFile(file);
+    if (row === null) continue;
     const text = readDocumentText(row.bytes);
+    if (file === undefined) {
+      // A full snapshot left the note out, and it took the name. A draft with
+      // the same text still has it.
+      add({ identity: fileId, path: unknownPath, text }, 'new text');
+      continue;
+    }
+    const accepted = validateAcceptedFile(file);
     if (!(await matchesAcceptedText(accepted, accepted.path, text)))
       add({ identity: fileId, path: accepted.path, text });
   }
@@ -193,7 +201,9 @@ export async function accessCopies(
 ): Promise<AccessRecoveryCopy[]> {
   const copies: AccessRecoveryCopy[] = [];
   const noted = new Set<string>();
-  const add = (copy: AccessRecoveryCopy): void => {
+  const add: AddCopy = (copy, only) => {
+    if (only === 'new text' && copies.some(({ text }) => text === copy.text))
+      return;
     const key = JSON.stringify([copy.path, copy.text]);
     if (noted.has(key)) return;
     noted.add(key);
