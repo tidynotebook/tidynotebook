@@ -1,21 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
+import { readFolderList, writeFolderList } from '../lib/folder-lists.ts';
 
-const openFoldersKey = 'notesapp.open-folders:';
-
-/** Reads the folders a person left open, without trusting the stored shape. */
-function readOpenFolders(workspaceId: string): ReadonlySet<string> {
-  try {
-    const stored = window.localStorage.getItem(
-      `${openFoldersKey}${workspaceId}`,
-    );
-    if (stored === null) return new Set();
-    const value: unknown = JSON.parse(stored);
-    if (!Array.isArray(value)) return new Set();
-    return new Set(value.filter((entry) => typeof entry === 'string'));
-  } catch {
-    return new Set();
-  }
-}
+const readOpenFolders = (
+  accountId: string | null,
+  workspaceId: string,
+): ReadonlySet<string> =>
+  new Set(readFolderList('open-folders', accountId, workspaceId));
 
 /**
  * Which folders of the tree are open, and how to change that.
@@ -39,28 +29,24 @@ export type OpenFoldersControl = {
  * folder that the person collapsed stays collapsed when a keystroke changes
  * a local file summary, and it is still collapsed after a page reload.
  */
-export function useOpenFolders(workspaceId: string): OpenFoldersControl {
+export function useOpenFolders(
+  accountId: string | null,
+  workspaceId: string,
+): OpenFoldersControl {
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(() =>
-    readOpenFolders(workspaceId),
+    readOpenFolders(accountId, workspaceId),
   );
 
   useEffect(() => {
-    setOpenFolders(readOpenFolders(workspaceId));
-  }, [workspaceId]);
+    setOpenFolders(readOpenFolders(accountId, workspaceId));
+  }, [accountId, workspaceId]);
 
   /** Stores the open set so a reload keeps the shape of the tree. */
   const remember = useCallback(
     (next: ReadonlySet<string>): void => {
-      try {
-        window.localStorage.setItem(
-          `${openFoldersKey}${workspaceId}`,
-          JSON.stringify([...next]),
-        );
-      } catch {
-        // The tree still works when browser preference storage fails.
-      }
+      writeFolderList('open-folders', accountId, workspaceId, next);
     },
-    [workspaceId],
+    [accountId, workspaceId],
   );
 
   const toggleFolder = useCallback(

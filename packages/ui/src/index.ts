@@ -270,6 +270,7 @@ export {
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
+  FilterIcon,
   HashIcon,
   HistoryIcon,
   InfoIcon,
@@ -294,12 +295,7 @@ export {
   StrikethroughIcon,
   HighlightIcon,
   SunIcon,
-  TableColumnAddIcon,
-  TableColumnRemoveIcon,
-  TableRemoveIcon,
   TableIcon,
-  TableRowAddIcon,
-  TableRowRemoveIcon,
   TaskListIcon,
   TemplateIcon,
   TrashIcon,
@@ -355,6 +351,13 @@ export {
 
 export { chevronDownParts, moreParts, replaceParts } from './glyph-parts.ts';
 export { ReplaceIcon } from './icons.tsx';
+export {
+  TableRowAddIcon,
+  TableRowRemoveIcon,
+  TableRemoveIcon,
+  TableColumnAddIcon,
+  TableColumnRemoveIcon,
+} from './table-icons.tsx';
 
 export { panelMotion } from './motion.ts';
 
