@@ -1039,7 +1039,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 254
+      "size": 244
     },
     {
       "rule": "max-lines-per-function",
@@ -1057,7 +1057,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 434
+      "size": 424
     },
     {
       "rule": "max-lines-per-function",

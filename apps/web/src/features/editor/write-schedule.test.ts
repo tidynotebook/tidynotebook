@@ -8,6 +8,7 @@ function scheduleOnClock(pauseMs = 120, maxWaitMs = 1000) {
   let next = 0;
   const timers = new Map<number, { at: number; run: () => void }>();
   const writes: number[] = [];
+  const version = { runs: false };
   const schedule = createWriteSchedule<number>({
     pauseMs,
     maxWaitMs,
@@ -20,6 +21,7 @@ function scheduleOnClock(pauseMs = 120, maxWaitMs = 1000) {
     cancel: (token) => {
       timers.delete(token);
     },
+    versionRuns: () => version.runs,
     write: () => {
       writes.push(now);
     },
@@ -38,7 +40,7 @@ function scheduleOnClock(pauseMs = 120, maxWaitMs = 1000) {
     }
     now = end;
   };
-  return { schedule, advance, writes, pending: () => timers.size };
+  return { schedule, advance, writes, version, pending: () => timers.size };
 }
 
 await test('a key writes nothing, and a pause writes the burst once', () => {
@@ -83,4 +85,27 @@ await test('a cancelled write never runs', () => {
   clock.advance(5000);
   assert.deepEqual(clock.writes, []);
   assert.equal(clock.schedule.waiting(), false);
+});
+
+await test('a write that is due during a version follows its end', () => {
+  const clock = scheduleOnClock(120, 1000);
+  clock.version.runs = true;
+  for (let key = 0; key < 75; key += 1) {
+    clock.schedule.touch();
+    clock.advance(40);
+  }
+  assert.deepEqual(clock.writes, []);
+  assert.ok(clock.schedule.waiting());
+  clock.version.runs = false;
+  clock.advance(120);
+  assert.equal(clock.writes.length, 1);
+  assert.equal(clock.schedule.waiting(), false);
+});
+
+await test('the end of the screen writes during a version too', () => {
+  const clock = scheduleOnClock();
+  clock.version.runs = true;
+  clock.schedule.touch();
+  assert.equal(clock.schedule.flush(), true);
+  assert.deepEqual(clock.writes, [0]);
 });
