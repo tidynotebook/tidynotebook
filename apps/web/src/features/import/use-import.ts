@@ -92,6 +92,13 @@ async function pathsInUse(
   return [...waiting, ...files].map((file) => file.path);
 }
 
+function resultSentence(result: ImportResult, here: boolean): string {
+  const sentence = importResultSentence(result);
+  return here
+    ? sentence
+    : `${sentence} They are in the workspace where you started the import.`;
+}
+
 function readingProblem(error: unknown): string {
   return error instanceof ZipRefusedError || error instanceof Error
     ? error.message
@@ -174,15 +181,8 @@ export function useImport(
         if (result === undefined) back();
         else {
           requestSync();
-          const sentence = importResultSentence(result);
-          show({
-            step: 'done',
-            sentence:
-              openWorkspace.current === workspaceId
-                ? sentence
-                : `${sentence} They are in the workspace where you started the import.`,
-            left,
-          });
+          const here = openWorkspace.current === workspaceId;
+          show({ step: 'done', sentence: resultSentence(result, here), left });
         }
       } catch (error) {
         const problem = transferFailureMessage(error);
