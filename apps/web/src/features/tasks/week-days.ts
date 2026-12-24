@@ -59,3 +59,18 @@ export function stripTitle(days: readonly StripDay[], today: CalendarDate) {
 /** The number of tasks on each day of the list. */
 export const tasksPerDay = (groups: TaskGroups): ReadonlyMap<string, number> =>
   new Map(groups.map(([date, rows]) => [date, rows.length]));
+
+/**
+ * The number of tasks on today, or `undefined` when it is not known: of the
+ * other workspaces, the Upcoming list reads only the upcoming tasks. A task of
+ * a person in a time zone where today has not started is still upcoming.
+ */
+export const countOfToday = ({
+  today,
+  upcoming,
+  allWorkspaces,
+}: {
+  today: number;
+  upcoming: number;
+  allWorkspaces: boolean;
+}) => (allWorkspaces ? undefined : today + upcoming);

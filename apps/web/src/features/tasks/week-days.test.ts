@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseCalendarDate } from '@tidynotebook/core';
-import { stripDays, stripTitle } from './week-days.ts';
+import { countOfToday, stripDays, stripTitle } from './week-days.ts';
 
 function dateOf(text: string) {
   const date = parseCalendarDate(text);
@@ -44,4 +44,18 @@ await test('the strip stops at the last day that a deadline can have', () => {
     ['9999-12-29', '9999-12-30', '9999-12-31'],
   );
   assert.equal(stripTitle(stripDays(today, 1), today), '');
+});
+
+await test('today counts the tasks that are still upcoming for another person', () => {
+  assert.equal(
+    countOfToday({ today: 2, upcoming: 1, allWorkspaces: false }),
+    3,
+  );
+});
+
+await test('today has no count when some of its tasks are not read', () => {
+  assert.equal(
+    countOfToday({ today: 1, upcoming: 0, allWorkspaces: true }),
+    undefined,
+  );
 });

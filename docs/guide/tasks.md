@@ -22,7 +22,8 @@ date, and **Upcoming** shows later dates.
 ## Plan your week
 
 **Upcoming** shows a week above the to-dos, with the number of to-dos on each
-day. Use the arrows to go to a later week.
+day. Use the arrows to go to a later week. With **Show tasks from all workspaces**
+on, today has no number.
 
 - **Go to a day:** select it. If the day has no to-dos, the app opens a new one
   for that day.
