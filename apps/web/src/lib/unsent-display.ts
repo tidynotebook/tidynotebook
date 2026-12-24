@@ -47,7 +47,7 @@ function unsentOf(source: string | null): Unsent {
 }
 
 export type UnsentDisplay = {
-  /** Keeps a change and sends it. False when this device cannot keep it. */
+  /** Keeps a change now and sends it soon. False when this device cannot keep it. */
   readonly add: (accountId: string, change: DisplayChange) => boolean;
   /** Sends what waits for the account that is signed in. */
   readonly resend: () => void;
@@ -72,6 +72,7 @@ export function createUnsentDisplay({
   write,
   signedIn,
   send,
+  afterChanges,
   onReturn,
 }: {
   readonly read: () => string | null;
@@ -80,6 +81,8 @@ export function createUnsentDisplay({
   readonly signedIn: () => string | null;
   /** True when the account stored the change. */
   readonly send: (change: DisplayChange) => Promise<boolean>;
+  /** Runs the last call after the changes of the person stop. */
+  readonly afterChanges: (run: () => void) => void;
   /** Hears the next chance to send. Answers the function that stops it. */
   readonly onReturn: (listener: () => void) => () => void;
 }): UnsentDisplay {
@@ -88,6 +91,7 @@ export function createUnsentDisplay({
   const failures = new Set<string>();
   const watchers = new Set<() => void>();
   let stopWaiting: (() => void) | null = null;
+  let changing: string | null = null;
 
   const waiting = (accountId: string): DisplayChange =>
     unsentOf(read()).get(accountId) ?? {};
@@ -119,15 +123,15 @@ export function createUnsentDisplay({
       if (arrived) {
         const left = waiting(accountId);
         if (
-          keep(
+          !keep(
             accountId,
             membersOf(left, (n) => left[n] !== change[n]),
           )
         )
-          continue;
-        break;
+          break;
       }
-      if (newer.has(accountId)) continue;
+      if (changing === accountId) break;
+      if (arrived || newer.has(accountId)) continue;
       report(accountId, true);
       stopWaiting ??= onReturn(resend);
       break;
@@ -146,7 +150,11 @@ export function createUnsentDisplay({
     add(accountId, change) {
       if (!keep(accountId, { ...waiting(accountId), ...change })) return false;
       newer.add(accountId);
-      void run(accountId);
+      changing = accountId;
+      afterChanges(() => {
+        changing = null;
+        void run(accountId);
+      });
       return true;
     },
     resend,

@@ -30,6 +30,7 @@ import {
   scrollbarValue,
   shiftAwayFrom,
   syntaxPropertyName,
+  textContrastMinimum,
   syntaxPropertyNames,
   themePropertyName,
   themePropertyNames,
@@ -251,11 +252,18 @@ await test('a palette with an unreadable tone keeps the page behind it', () => {
   assert.equal(derivedValue(tokens, 'dangerSurface'), tokens.background);
 });
 
-await test('the default theme already wears the green accent', () => {
-  for (const appearance of ['light', 'dark'] as const) {
-    const theme = defaultThemeFor(appearance);
-    assert.deepEqual(withAccent(theme, 'green'), theme);
-  }
+await test('the default action is ink and the blue carries meaning', () => {
+  // The fill of the one action is near black on the light page and near white
+  // on the dark page, and the blue stays where colour states a meaning that no
+  // shape states: the link and the focus ring.
+  const light = defaultThemeFor('light').tokens;
+  const dark = defaultThemeFor('dark').tokens;
+  assert.ok(relativeLuminance(light.accentFill) < 0.05, 'the light ink fill');
+  assert.ok(relativeLuminance(dark.accentFill) > 0.8, 'the dark ink fill');
+  assert.notEqual(light.accentFill, light.focus);
+  assert.notEqual(dark.accentFill, dark.focus);
+  assert.equal(light.accentText, '#1a63c4');
+  assert.equal(dark.accentText, '#6fa8f5');
 });
 
 await test('every accent can be read on every theme', () => {
@@ -268,6 +276,22 @@ await test('every accent can be read on every theme', () => {
         `${accent} on ${theme.id}`,
       );
     }
+});
+
+await test('selected text can be read with every accent', () => {
+  const contrast = (tokens: Theme['tokens'], share: number) =>
+    contrastRatio(
+      tokens.text,
+      mixHexColors(tokens.focus, tokens.background, share) ?? tokens.text,
+    );
+  for (const theme of themes)
+    for (const accent of [...accents.map(({ id }) => id), '#ffffff', '#000000'])
+      for (const share of [0.22, 0.4])
+        assert.ok(
+          contrast(withAccent(theme, accent).tokens, share) >=
+            Math.min(textContrastMinimum, contrast(theme.tokens, share)),
+          `${accent} on ${theme.id} at ${String(share)}`,
+        );
 });
 
 await test('an accent that this release does not know changes nothing', () => {

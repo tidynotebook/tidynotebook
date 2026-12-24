@@ -2,10 +2,7 @@
 import { productName } from '@tidynotebook/core';
 import { emailLogoCids } from './logo.ts';
 
-/**
- * The colors of email. The button stays black and white like the mark above it,
- * because a mail client can change a color in its dark mode.
- */
+/** Default theme colors used in email. */
 export const emailPalettes = {
   light: {
     background: '#ffffff',

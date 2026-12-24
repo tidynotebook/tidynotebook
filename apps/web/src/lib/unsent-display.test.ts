@@ -4,7 +4,7 @@ import type { DisplayChange } from './display-settings.ts';
 import { createUnsentDisplay } from './unsent-display.ts';
 
 /** A device whose requests answer when the test says so. */
-function device() {
+function device(afterChanges = (run: () => void): void => run()) {
   const sent: DisplayChange[] = [];
   const answers: ((arrived: boolean) => void)[] = [];
   const page: {
@@ -24,6 +24,7 @@ function device() {
         sent.push(change);
         return new Promise((resolve) => answers.push(resolve));
       },
+      afterChanges,
       onReturn(listener) {
         page.returns.push(listener);
         return () => {
@@ -101,4 +102,24 @@ await test('a kept value that is no choice is not sent', () => {
   page.kept = 'no json';
   start().resend();
   assert.equal(sent.length, 1);
+});
+
+await test('a drag through many values sends one request', async () => {
+  const runs: (() => void)[] = [];
+  const { sent, page, start, answer } = device((run) => runs.push(run));
+  const settle = (): void => runs.at(-1)?.();
+  const unsent = start();
+  for (const accent of ['#111111', '#222222', '#333333'])
+    unsent.add('a', { accent });
+  assert.equal(sent.length, 0);
+  assert.equal(page.kept, '{"a":{"accent":"#333333"}}');
+  settle();
+  assert.deepEqual(sent, [{ accent: '#333333' }]);
+  unsent.add('a', { accent: '#444444' });
+  await answer(true);
+  assert.equal(sent.length, 1);
+  settle();
+  assert.deepEqual(sent[1], { accent: '#444444' });
+  await answer(true);
+  assert.equal(page.kept, '{}');
 });

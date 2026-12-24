@@ -148,12 +148,21 @@ export function devicePaletteCss(): string {
 }
 
 /**
+ * The own accent of the theme, for a mark whose colour has a meaning.
+ *
+ * Only an accent of the person needs it. Without one, the style sheet reads
+ * the accent of the theme.
+ */
+export const infoTextProperty = '--notes-info-text';
+
+/**
  * Paints the accent that this device kept for one theme, over that theme.
  *
  * `display-settings.ts` writes it and loads on demand, so a change of the mode
  * reads the kept values and never shows the accent of the theme between.
  */
 export function paintKeptAccent(source: string | null, themeId: string): void {
+  document.documentElement.style.removeProperty(infoTextProperty);
   try {
     let values: unknown = JSON.parse(source ?? 'null');
     for (const key of ['accents', themeId])

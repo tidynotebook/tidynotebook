@@ -93,6 +93,51 @@ function readableText(tokens: ThemeTokens, accentText: string): boolean {
   );
 }
 
+const focusFills = [
+  'overlayHover',
+  'overlaySelected',
+  'cardRaisedHover',
+  'cardRaisedSelected',
+] as const;
+
+/** How much of the focus colour a selection and the match in use take. */
+const focusTints = [0.22, 0.4];
+
+/** The contrast of the text on each tint of the focus colour. */
+function tintContrasts(tokens: ThemeTokens, focus: string): readonly number[] {
+  return [tokens.background, tokens.surface].flatMap((page) =>
+    focusTints.map((share) =>
+      contrastRatio(tokens.text, mixHexColors(focus, page, share) ?? page),
+    ),
+  );
+}
+
+/**
+ * True when the focus ring is visible and selected text can be read.
+ *
+ * Some themes miss a minimum on a tint or on a derived fill with their own
+ * focus colour. An accent must then be as good as the theme.
+ */
+function readableFocus(tokens: ThemeTokens, ring: string): boolean {
+  const own = tintContrasts(tokens, tokens.focus);
+  return (
+    surfaceNames.every(
+      (name) => contrastRatio(ring, tokens[name]) >= uiContrastMinimum,
+    ) &&
+    focusFills.every((name) => {
+      const fill = derivedValue(tokens, name);
+      return (
+        contrastRatio(ring, fill) >=
+        Math.min(uiContrastMinimum, contrastRatio(tokens.focus, fill))
+      );
+    }) &&
+    tintContrasts(tokens, ring).every(
+      (contrast, index) =>
+        contrast >= Math.min(textContrastMinimum, own[index] ?? 0),
+    )
+  );
+}
+
 /** True when a button with this fill stands on the page and can be read. */
 function readableFill(
   tokens: ThemeTokens,
@@ -132,11 +177,8 @@ export function withAccent(theme: Theme, accent: string): Theme {
     nearestPassing(seed, poles, (text) => readableText(tokens, text)) ??
     tokens.accentText;
   const focus =
-    nearestPassing(seed, poles, (ring) =>
-      surfaceNames.every(
-        (name) => contrastRatio(ring, tokens[name]) >= uiContrastMinimum,
-      ),
-    ) ?? tokens.focus;
+    nearestPassing(seed, poles, (ring) => readableFocus(tokens, ring)) ??
+    tokens.focus;
   const wanted = named?.quietFill ? tokens.textStrong : seed;
   // A dark label keeps a little of the hue, so it does not look like a hole.
   const label = darkPage ? (mixHexColors(wanted, black, 0.14) ?? black) : white;

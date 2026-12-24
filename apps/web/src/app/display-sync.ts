@@ -1,4 +1,5 @@
 import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
+import { afterLast } from '../lib/after-last.ts';
 import { showDisplay } from '../lib/display-settings.ts';
 import { accountFamily } from '../lib/imported-themes.ts';
 import { onPageReturn } from '../lib/page-return.ts';
@@ -27,6 +28,7 @@ export const unsentDisplay = createUnsentDisplay({
         signal: AbortSignal.timeout(15_000),
       })
     ).data !== undefined,
+  afterChanges: afterLast(300),
   onReturn: onPageReturn,
 });
 

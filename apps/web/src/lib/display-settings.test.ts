@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Window } from 'happy-dom';
 import {
   defaultDisplayPreferences,
   type DisplayPreferences,
 } from '@tidynotebook/core';
-import { defaultThemeFor } from '@tidynotebook/ui';
+import { defaultThemeFor, themeFamilies } from '@tidynotebook/ui';
 import {
   accentProperties,
   displayProperties,
+  displayStorageKey,
   followedDisplay,
   keptDisplay,
+  paintChange,
 } from './display-settings.ts';
 
 const sized = (textSize: number): DisplayPreferences => ({
@@ -55,4 +58,22 @@ await test('the kept accent holds only the colours that it changes', () => {
   const blue = accentProperties(theme, 'blue');
   assert.ok('--notes-accent-fill' in blue && '--notes-focus' in blue);
   assert.ok(!('--notes-bg' in blue));
+  assert.equal(blue['--notes-info-text'], theme.tokens.accentText);
+});
+
+await test('a tab that shows an old choice keeps the choice of another tab', () => {
+  const page = new Window({ url: 'https://notes.example/' });
+  Object.defineProperty(globalThis, 'window', {
+    value: page,
+    configurable: true,
+  });
+  const family = themeFamilies[0];
+  assert.ok(family !== undefined);
+  const before = { ...sized(16), accent: 'theme' };
+  assert.ok(paintChange(before, { accent: 'plum' }, family));
+  assert.ok(paintChange(before, { textSize: 20 }, family));
+  assert.deepEqual(
+    keptDisplay(page.localStorage.getItem(displayStorageKey))?.display,
+    { ...sized(20), accent: 'plum' },
+  );
 });

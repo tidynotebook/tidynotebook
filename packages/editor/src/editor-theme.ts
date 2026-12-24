@@ -151,6 +151,12 @@ function headingRules(): Record<string, Record<string, string>> {
   return rules;
 }
 
+/**
+ * The tone of a note. The accent of a person does not move it, so a green
+ * accent does not make a note look like a tip.
+ */
+const noteTone = 'var(--notes-info-text, var(--notes-accent-text))';
+
 /** The width of one quote bar. */
 const quoteBarWidth = 'calc(var(--spacing) * 0.5)';
 
@@ -667,10 +673,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // five alerts of GitHub map onto those three and the title word states
     // which one a person is reading.
     '.cm-np-alert': { color: 'var(--notes-text)' },
-    '.cm-np-alert-note': { '--cm-np-quote-bar': 'var(--notes-accent-text)' },
-    '.cm-np-alert-important': {
-      '--cm-np-quote-bar': 'var(--notes-accent-text)',
-    },
+    '.cm-np-alert-note': { '--cm-np-quote-bar': noteTone },
+    '.cm-np-alert-important': { '--cm-np-quote-bar': noteTone },
     '.cm-np-alert-tip': { '--cm-np-quote-bar': 'var(--notes-success-text)' },
     '.cm-np-alert-warning': { '--cm-np-quote-bar': 'var(--notes-danger-text)' },
     '.cm-np-alert-caution': { '--cm-np-quote-bar': 'var(--notes-danger-text)' },

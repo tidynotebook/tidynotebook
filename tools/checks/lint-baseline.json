@@ -907,13 +907,13 @@
       "rule": "max-lines",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "File",
-      "size": 830
+      "size": 829
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 572
+      "size": 570
     },
     {
       "rule": "max-lines",

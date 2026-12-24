@@ -16,6 +16,7 @@ import {
   type LineWidth,
   type WritingFont,
 } from '@tidynotebook/core';
+import { infoTextProperty } from './first-paint.ts';
 import {
   themeProperties,
   withAccent,
@@ -68,11 +69,15 @@ export function accentProperties(
   accent: string,
 ): Readonly<Record<string, string>> {
   const plain = new Map(themeProperties(theme));
-  return Object.fromEntries(
-    themeProperties(withAccent(theme, accent)).filter(
-      ([name, value]) => plain.get(name) !== value,
-    ),
+  const changed = themeProperties(withAccent(theme, accent)).filter(
+    ([name, value]) => plain.get(name) !== value,
   );
+  return changed.length === 0
+    ? {}
+    : {
+        ...Object.fromEntries(changed),
+        [infoTextProperty]: theme.tokens.accentText,
+      };
 }
 
 export type DisplayChange = Partial<DisplayPreferences>;
@@ -150,7 +155,10 @@ function apply(kept: KeptDisplay, family: ThemeFamily): boolean {
     // Every colour, because the last accent can have changed other ones.
     ...(shown === undefined
       ? []
-      : themeProperties(withAccent(shown, display.accent))),
+      : [
+          ...themeProperties(withAccent(shown, display.accent)),
+          [infoTextProperty, shown.tokens.accentText] as const,
+        ]),
   ])
     root.style.setProperty(name, value);
   painted = display;
@@ -201,7 +209,12 @@ export function currentDisplay(
   return followedDisplay(readKept(), displayPreferencesOf(stored));
 }
 
-/** Paints a change of the person. False when this device cannot keep it. */
+/**
+ * Paints a change of the person. False when this device cannot keep it.
+ *
+ * The record of the device wins over what this tab shows, because another tab
+ * can have changed it.
+ */
 export function paintChange(
   current: DisplayPreferences,
   change: DisplayChange,
@@ -211,7 +224,7 @@ export function paintChange(
   const { accent, ...text } = change;
   return apply(
     {
-      display: { ...current, ...change },
+      display: { ...current, ...kept?.display, ...change },
       chosen: kept?.chosen === true || Object.keys(text).length > 0,
       accentChosen: kept?.accentChosen === true || accent !== undefined,
     },

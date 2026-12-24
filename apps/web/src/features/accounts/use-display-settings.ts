@@ -3,6 +3,7 @@ import type { DisplayPreferences } from '@tidynotebook/core';
 import { unsentDisplay } from '../../app/display-sync.ts';
 import { useSession } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
+import { afterLast } from '../../lib/after-last.ts';
 import {
   currentDisplay,
   paintChange,
@@ -12,6 +13,8 @@ import {
 } from '../../lib/display-settings.ts';
 import { accountFamily } from '../../lib/imported-themes.ts';
 import { track } from '../../lib/product-analytics.ts';
+
+const countLater = afterLast(300);
 
 /**
  * The display settings in force, and the way to change some of them.
@@ -47,7 +50,7 @@ export function useDisplaySettings(
         ? 'The change is set on this device but not on your account yet. The app sends it again later.'
         : null,
     choose(change) {
-      track('settings.changed', { setting: 'other' });
+      countLater(() => track('settings.changed', { setting: 'other' }));
       const family = accountFamily(account?.preferences.themes ?? [], familyId);
       setRefused(
         !paintChange(display, change, family) ||
