@@ -44,6 +44,7 @@ function installation(options?: {
   const accounts = new Map<string, string>();
   const consents: { accountId: string; consent: ConsentVersions }[] = [];
   const sent: MailMessage[] = [];
+  const budget = { left: Infinity };
   let policy: RegistrationPolicy = 'open';
   let next = 0;
   const identityUsers: IdentityUsers = {
@@ -101,6 +102,17 @@ function installation(options?: {
       available: () => Promise.resolve(true),
       current: () => Promise.resolve({ supportUrl: null, send }),
       send,
+      reserve: () => {
+        if (budget.left === 0) return Promise.resolve(null);
+        budget.left -= 1;
+        return Promise.resolve({
+          send,
+          giveBack: () => {
+            budget.left += 1;
+            return Promise.resolve();
+          },
+        });
+      },
     },
     origin: 'https://notes.invalid',
     pendingHours: 24,
@@ -127,6 +139,7 @@ function installation(options?: {
     accounts,
     consents,
     sent,
+    budget,
     closeRegistration: () => {
       policy = 'invitation';
     },
@@ -187,8 +200,8 @@ async function signUpAndSend(
   );
   assert.ok(letter !== null);
   const answer = await sendSignUpMessage(
-    { ...setup.dependencies, mail: { ...setup.dependencies.mail, send } },
-    letter,
+    setup.dependencies,
+    { ...letter, send },
     {
       mailFailed: () => {
         failures += 1;
@@ -273,17 +286,13 @@ await test('the removal of a pending user waits for the lock of its address', as
   await sendSignUpMessage(
     {
       ...setup.dependencies,
-      mail: {
-        ...setup.dependencies.mail,
-        send: () => Promise.reject(new Error('refused')),
-      },
       serialize: (key, run) => {
         locks.push(key);
         assert.equal(setup.users.size, 1);
         return run();
       },
     },
-    letter,
+    { ...letter, send: () => Promise.reject(new Error('refused')) },
     {
       mailFailed: () => {},
       removalFailed: () => assert.fail('the removal failed'),
@@ -297,26 +306,23 @@ await test('a removal that fails keeps the answer of the refused message and is 
   const setup = installation();
   const { letter } = await signUp(setup.dependencies, 'owner@notes.invalid');
   assert.ok(letter !== null);
-  const refusing = {
-    ...setup.dependencies,
-    mail: {
-      ...setup.dependencies.mail,
-      send: () => Promise.reject(new Error('refused')),
-    },
+  const refused = {
+    ...letter,
+    send: () => Promise.reject(new Error('refused')),
   };
   const broken = new Error('database');
   for (const dependencies of [
     {
-      ...refusing,
+      ...setup.dependencies,
       users: {
-        ...refusing.users,
+        ...setup.dependencies.users,
         removePending: () => Promise.reject(broken),
       },
     },
-    { ...refusing, serialize: () => Promise.reject(broken) },
+    { ...setup.dependencies, serialize: () => Promise.reject(broken) },
   ]) {
     const told: unknown[] = [];
-    const answer = await sendSignUpMessage(dependencies, letter, {
+    const answer = await sendSignUpMessage(dependencies, refused, {
       mailFailed: () => told.push('mail'),
       removalFailed: (error) => told.push(error),
     });
@@ -412,6 +418,58 @@ await test('a later use of a link answers the account and ignores its password',
     ok: true,
     value: { email: 'owner@notes.invalid', verified: true },
   });
+});
+
+await test('a sign-up over the mail budget keeps the earlier link and makes no pending user', async () => {
+  const setup = installation();
+  const { token } = await signUp(setup.dependencies, 'owner@notes.invalid');
+  setup.budget.left = 0;
+  for (const email of ['owner@notes.invalid', 'new@notes.invalid']) {
+    const { letter } = await signUp(setup.dependencies, email);
+    assert.equal(letter, null);
+  }
+  assert.deepEqual([...setup.users.keys()], ['user-1']);
+  assert.deepEqual(await readVerification(setup.dependencies, token), {
+    ok: true,
+    value: { email: 'owner@notes.invalid', verified: false },
+  });
+});
+
+await test('a sign-up over the mail budget reads nothing about the address', async () => {
+  const setup = installation();
+  setup.budget.left = 0;
+  const { letter } = await signUp(
+    {
+      ...setup.dependencies,
+      users: {
+        ...setup.dependencies.users,
+        byEmail: () => assert.fail('the address was read'),
+      },
+      canonicalOwner: () => assert.fail('the address was read'),
+    },
+    'owner@notes.invalid',
+  );
+  assert.equal(letter, null);
+});
+
+await test('a sign-up that fails gives its message back to the budget', async () => {
+  const setup = installation();
+  setup.budget.left = 1;
+  const broken = new Error('database');
+  await assert.rejects(
+    signUp(
+      {
+        ...setup.dependencies,
+        users: {
+          ...setup.dependencies.users,
+          createPending: () => Promise.reject(broken),
+        },
+      },
+      'owner@notes.invalid',
+    ),
+    broken,
+  );
+  assert.equal(setup.budget.left, 1);
 });
 
 await test('a new sign-up of a pending address replaces it, so the earlier link opens nothing', async () => {
