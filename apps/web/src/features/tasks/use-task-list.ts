@@ -5,18 +5,31 @@ import type {
 } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
-import { taskDestination, type TaskRow } from './lists.ts';
+import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
 import { useAddTask } from './use-add-task.ts';
 import { useChangeNotice } from './use-change-notice.ts';
 import { useRowActions } from './use-row-actions.ts';
 import { useRowEditor } from './use-row-editor.ts';
+import { useTaskChanges } from './use-task-changes.ts';
 import { useTaskCompletion } from './use-task-completion.ts';
 import { useTaskListData, type TaskListInput } from './use-task-list-data.ts';
 import { useTaskSelection } from './use-task-selection.ts';
 
 export type TaskListModel = ReturnType<typeof useTaskList>;
+
+/**
+ * An editor or an undo runs after the list drew again, so it needs the copy
+ * of a task that the last save wrote.
+ */
+function useNewest(tasks: ReadonlyMap<string, Task>) {
+  const newest = useRef(tasks);
+  useLayoutEffect(() => {
+    newest.current = tasks;
+  });
+  return newest;
+}
 
 /** The state of one task list page, which its views share. */
 export function useTaskList(input: TaskListInput) {
@@ -26,7 +39,10 @@ export function useTaskList(input: TaskListInput) {
   const { selected } = data.open;
   const completedList = list.id === 'completed';
   const readOnly = !view.role || view.role === 'viewer';
-  const change = useChangeNotice();
+  // The page shows one toast at a time.
+  const change = useChangeNotice(() => {
+    if (feedback.notice) feedback.dismiss(feedback.notice);
+  });
   const [failure, setFailure] = useState('');
   const [linkMessage, reportLink] = useState('');
   const fail = (
@@ -39,10 +55,8 @@ export function useTaskList(input: TaskListInput) {
   const commands = createTaskCommands({
     deviceId: store?.deviceId ?? '',
     roles: scope.roles,
-    zoneOf: view.zoneOf,
     enqueue:
-      store &&
-      ((target, command) => store.tasks.enqueue(accountId, target, command)),
+      store && ((...queued) => store.tasks.enqueue(accountId, ...queued)),
   });
   const viewedWorkspace = scope.all ? null : workspaceId;
   const destinationOf = (task: Task) =>
@@ -77,21 +91,31 @@ export function useTaskList(input: TaskListInput) {
     fail('The task editor could not load. Check the connection and try again.'),
   );
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  const newestTasks = useNewest(known.tasks);
+  const changes = useTaskChanges({
+    commands,
+    store,
+    accountId,
+    roles: scope.roles,
+    lastRead: view.lastRead,
+    zoneOf: view.zoneOf,
+    leaves: (task) => destinationOf(task) !== undefined,
+    addButton: () => addButton.current,
+    show: change.show,
+    fail,
+  });
   const actions = useRowActions({
     commands,
     selection,
     selected,
-    complete: completion.complete,
+    complete(...completed) {
+      change.dismiss();
+      return completion.complete(...completed);
+    },
     startEdit: editor.start,
     focused: setFocusedRow,
-    addButton: () => addButton.current,
+    changes,
     fail,
-  });
-  // The editor of a row completes the task after it closes, so it needs the
-  // copy that its last save wrote.
-  const newestTasks = useRef(known.tasks);
-  useLayoutEffect(() => {
-    newestTasks.current = known.tasks;
   });
 
   return {
@@ -102,6 +126,7 @@ export function useTaskList(input: TaskListInput) {
     view,
     readOnly,
     change,
+    changes,
     failure:
       failure ||
       (view.failed ? 'The tasks could not be read from this device.' : ''),
@@ -158,18 +183,6 @@ export function useTaskList(input: TaskListInput) {
         fail();
         return false;
       }
-    },
-    async moveToToday(items: readonly TaskRow[]) {
-      const { moved, failed } = await commands.moveToToday(
-        items.map(({ task }) => task),
-      );
-      if (failed) fail();
-      if (moved > 0)
-        change.show(
-          moved === 1
-            ? 'Moved 1 task to Today.'
-            : `Moved ${moved} tasks to Today.`,
-        );
     },
   };
 }
