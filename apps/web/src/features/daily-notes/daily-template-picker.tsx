@@ -39,7 +39,13 @@ import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';
 import { useTemplates } from '../templates/templates-context.ts';
 import { today, useAccountZone } from './account-day.ts';
-const TemplatePreview = lazy(() => import('../templates/template-preview.tsx'));
+const NotePreview = lazy(() => import('../editor/note-preview.tsx'));
+
+const previewWords = {
+  label: 'Daily note preview',
+  emptyText: 'This template is empty. New notes will start blank.',
+  failedText: 'The preview could not be shown. Choose the template again.',
+};
 
 export function DailyTemplatePicker({
   settings,
@@ -309,13 +315,13 @@ function TemplateSelection({
               </>
             ) : (
               <Suspense fallback={<LoadingState label="Loading preview" />}>
-                <TemplatePreview
+                <NotePreview
                   store={store}
                   accountId={accountId}
                   workspaceId={workspaceId}
                   path={chosen.path}
                   text={templatePreviewText(ready.text, name, instant)}
-                  label="Daily note preview"
+                  {...previewWords}
                   expandOnPhone
                   highlights={templatePreviewHighlights(
                     ready.text,

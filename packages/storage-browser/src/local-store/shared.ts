@@ -687,6 +687,9 @@ export const localVersion = (
     );
 };
 
+/** The name of a kept text when this device knows no name of its note. */
+export const unknownPath = 'Deleted note.md';
+
 /** The revision that the next version of a draft builds on. */
 export const draftBase = (draft: DraftRow): string | null =>
   draft.lastCheckpointId ?? draft.baseRevisionId;

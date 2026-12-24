@@ -20,6 +20,7 @@ import {
 } from '../features/trash/trash.tsx';
 import { ApplicationNotices } from './application-notices.tsx';
 import { BackLink } from './back-link.tsx';
+import { FavouritesProvider } from './favourites.tsx';
 import { FilesProvider } from './files.tsx';
 import { FrameDialogs } from './frame-dialogs.tsx';
 import { FrameHeader } from './frame-header.tsx';
@@ -85,21 +86,23 @@ export function Shell(): ReactNode {
   // actions a route places reach the one slot of the frame.
   return (
     <RequireCurrentWorkspace workspaceId={workspaceId}>
-      <FilesProvider workspaceId={workspaceId}>
-        <DailyNotesProvider workspaceId={workspaceId}>
-          <TemplatesProvider workspaceId={workspaceId}>
-            <NoteSaveScope>
-              <NoteActionsScope>
-                <HeaderSlotProvider>
-                  <TaskMembersProvider workspaceId={workspaceId}>
-                    <ShellFrame workspaceId={workspaceId} />
-                  </TaskMembersProvider>
-                </HeaderSlotProvider>
-              </NoteActionsScope>
-            </NoteSaveScope>
-          </TemplatesProvider>
-        </DailyNotesProvider>
-      </FilesProvider>
+      <FavouritesProvider workspaceId={workspaceId}>
+        <FilesProvider workspaceId={workspaceId}>
+          <DailyNotesProvider workspaceId={workspaceId}>
+            <TemplatesProvider workspaceId={workspaceId}>
+              <NoteSaveScope>
+                <NoteActionsScope>
+                  <HeaderSlotProvider>
+                    <TaskMembersProvider workspaceId={workspaceId}>
+                      <ShellFrame workspaceId={workspaceId} />
+                    </TaskMembersProvider>
+                  </HeaderSlotProvider>
+                </NoteActionsScope>
+              </NoteSaveScope>
+            </TemplatesProvider>
+          </DailyNotesProvider>
+        </FilesProvider>
+      </FavouritesProvider>
     </RequireCurrentWorkspace>
   );
 }

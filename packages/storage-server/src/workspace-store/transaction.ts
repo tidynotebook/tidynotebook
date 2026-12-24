@@ -44,6 +44,7 @@ import {
   uuidLiteral,
   WorkspaceUnavailableError,
 } from './errors.ts';
+import { writeTurn } from './write-turns.ts';
 
 /**
  * Assembles the repositories of one context over one open transaction.
@@ -104,10 +105,13 @@ export async function runTransaction<Built, T>(
   // also not an unexpected fault: the pool is full or the database is not
   // there, and both say that the store cannot be reached right now.
   const borrowed = 'release' in connection;
+  const endTurn =
+    borrowed || options.readOnly === true ? null : await writeTurn(workspaceId);
   let client: pg.PoolClient;
   try {
     client = borrowed ? connection : await connection.connect();
   } catch (error) {
+    endTurn?.();
     throw operational(error);
   }
   let discard = false;
@@ -202,6 +206,7 @@ export async function runTransaction<Built, T>(
     return await execute();
   } finally {
     if (!borrowed) client.release(discard);
+    endTurn?.();
   }
 }
 

@@ -19,7 +19,7 @@ async function writeImageSources(folder, commit = '') {
     typeof libvipsSourceCommit !== 'string' ||
     typeof vips !== 'string'
   )
-    throw new Error('The native binary inventory has no source identity.');
+    throw new Error('The binary inventory has no source identity.');
   const inventories = await Promise.all(
     ['debian-base.tsv', 'debian-runtime.tsv'].map((file) =>
       readFile(join(folder, file), 'utf8'),
@@ -55,9 +55,10 @@ async function writeImageSources(folder, commit = '') {
       `libvips: https://github.com/libvips/libvips/tree/v${vips}`,
       `libvips build scripts, dependency sources and patches: https://github.com/lovell/sharp-libvips/tree/${libvipsSourceCommit}`,
       'Use dpkg-source -x to unpack the source and recipes from a Debian source descriptor.',
-      'You may replace libvips with a compatible modified library and debug your changes.',
-      "In /app/server run node -p \"require('node:module').createRequire(require.resolve('sharp')).resolve('@img/sharp-libvips-linux-' + process.arch + '/binary')\" to find its path.",
-      'Bind mount the replacement at that path or copy it there in a derived image. Keep the file name and ABI.',
+      'Sharp and libvips are one WebAssembly module, and npm/wasm32 of the Sharp source builds it.',
+      'You may replace it with a module that has a compatible modified library and debug your changes.',
+      "In /app/server run node -p \"require('node:module').createRequire(require.resolve('sharp')).resolve('@img/sharp-wasm32/sharp.node')\". The module is the .wasm file in the lib folder beside that path.",
+      'Bind mount the replacement at the path of the module or copy it there in a derived image. Keep the file name.',
       'Debian notices are in /usr/share/doc. Node notices are in /usr/local/LICENSE.',
       '',
     ].join('\n'),

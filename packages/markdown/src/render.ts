@@ -78,6 +78,7 @@ import {
   neutralizeAuthorTags,
 } from './html-elements.ts';
 import { headingSlug } from './heading-slug.ts';
+import type { Highlight } from './highlight.ts';
 import { linearHandlers } from './linear-handlers.ts';
 import { createMarkdownProcessor, parseMarkdown } from './parse.ts';
 import { renderMath } from './math.ts';
@@ -878,6 +879,16 @@ function buildRenderProcessor(options: RenderMarkdownOptions = {}) {
       clobberPrefix: 'user-content-',
       handlers: {
         ...linearHandlers,
+        highlight: (state, node: Highlight) => {
+          const mark: Element = {
+            type: 'element',
+            tagName: 'mark',
+            properties: {},
+            children: state.all(node),
+          };
+          state.patch(node, mark);
+          return mark;
+        },
         code: (_state, node: Code) => codeBlock(node),
         inlineMath: (_state, node: InlineMathNode) => mathPlaceholder(node),
         math: (_state, node: MathNode) => mathPlaceholder(node),

@@ -107,7 +107,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 447
+      "size": 443
     },
     {
       "rule": "max-lines-per-function",
@@ -197,13 +197,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "async function `uploadAttachment`",
-      "size": 208
+      "size": 196
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "function `createAttachmentHandlers`",
-      "size": 375
+      "size": 363
     },
     {
       "rule": "max-lines-per-function",
@@ -227,7 +227,7 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 43
+      "size": 39
     },
     {
       "rule": "max-lines-per-function",
@@ -805,13 +805,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 47
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 383
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
@@ -823,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 183
+      "size": 182
     },
     {
       "rule": "max-lines-per-function",
@@ -877,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 877
+      "size": 876
     },
     {
       "rule": "complexity",
@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 996
+      "size": 895
     },
     {
       "rule": "max-lines-per-function",
@@ -967,7 +967,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 360
+      "size": 351
     },
     {
       "rule": "max-lines-per-function",
@@ -1231,7 +1231,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/field-popover.tsx",
       "match": "function `FieldPopover`",
-      "size": 174
+      "size": 166
     },
     {
       "rule": "complexity",

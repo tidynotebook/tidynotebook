@@ -469,14 +469,10 @@ await test('a short listener gap ends with reconcile', async () => {
   await target.close();
 });
 
-await test('an unlock in a listener gap still tells that the account changed', async (t) => {
+await test('an unlock whose hint is lost reaches the stream at the next access check', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const accessCheckMs = 10;
-  const {
-    gateway: target,
-    listener,
-    stores,
-  } = gateway({ accessCheckMs, listenerGraceMs: 1_000 });
+  const { gateway: target, listener, stores } = gateway({ accessCheckMs });
   t.after(() => target.close());
   await settle();
   const socket = await openStream(target);
@@ -486,9 +482,7 @@ await test('an unlock in a listener gap still tells that the account changed', a
   listener.hint({ kind: 'account', accountId: account });
   await settle();
 
-  listener.lose();
   stores.readable = [first];
-  listener.restore();
   const before = socket.sent.length;
   t.mock.timers.tick(accessCheckMs);
   await settle();
@@ -499,6 +493,38 @@ await test('an unlock in a listener gap still tells that the account changed', a
   t.mock.timers.tick(accessCheckMs);
   await settle();
   assert.equal(socket.sent.length, before + 2);
+});
+
+await test('each stream reads its account again after a listener gap', async () => {
+  const {
+    gateway: target,
+    listener,
+    stores,
+  } = gateway({ listenerGraceMs: 1_000 });
+  await settle();
+  const early = await openStream(target);
+  early.receive(subscribe(1, [first]));
+  await settle();
+  stores.readable = [];
+  const late = await openStream(target);
+  late.receive(subscribe(1, [first]));
+  await settle();
+
+  listener.lose();
+  stores.readable = [first];
+  const before = [early.sent.length, late.sent.length];
+  listener.restore();
+  await settle();
+  assert.deepEqual(early.sent.slice(before[0]), [
+    { kind: 'reconcile', generation: 1 },
+    { kind: 'account' },
+  ]);
+  // The server refused the set of this stream, so it sends the set again.
+  assert.deepEqual(late.sent.slice(before[1]), [{ kind: 'account' }]);
+  late.receive(subscribe(2, [first]));
+  await settle();
+  assert.equal(late.sent.at(-1)?.['kind'], 'subscribed');
+  await target.close();
 });
 
 await test('a long listener gap stops every stream', async () => {

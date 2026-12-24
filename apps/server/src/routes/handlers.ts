@@ -69,6 +69,7 @@ import { scratchFolder } from './scratch.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
 import { createBacklinkHandlers } from './backlinks.ts';
 import { createDailyNoteHandlers } from './daily-notes.ts';
+import { createFavoriteHandlers } from './favorites.ts';
 import { createTemplateHandlers } from './templates.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
 import { createPublicationHandlers } from './publications.ts';
@@ -296,6 +297,7 @@ export function createHandlers(
   dependencies: HandlerDependencies = {},
 ): HandlerMap {
   const store = dependencies.store ?? missingStore();
+  const content = dependencies.content ?? missingWorkspaceStore();
   const settings =
     dependencies.settings ??
     createInstallationSettings({
@@ -372,17 +374,16 @@ export function createHandlers(
           )),
     ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
-    ...createChangeSummaryHandlers(
-      dependencies.content ?? missingWorkspaceStore(),
-    ),
+    ...createChangeSummaryHandlers(content),
     ...createSyncHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.noticeProtocols ?? ((): readonly string[] => []),
     ),
-    ...createSearchHandlers(dependencies.content ?? missingWorkspaceStore()),
-    ...createBacklinkHandlers(dependencies.content ?? missingWorkspaceStore()),
-    ...createDailyNoteHandlers(dependencies.content ?? missingWorkspaceStore()),
-    ...createTemplateHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createSearchHandlers(content),
+    ...createBacklinkHandlers(content),
+    ...createDailyNoteHandlers(content),
+    ...createTemplateHandlers(content),
+    ...createFavoriteHandlers(content),
     ...createAttachmentHandlers(
       dependencies.content ?? missingWorkspaceStore(),
       dependencies.attachments ?? missingAttachmentStore(),

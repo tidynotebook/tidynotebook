@@ -246,6 +246,16 @@ await test('the tone blend is the one step of every tone surface', () => {
   }
 });
 
+await test('a highlight is seen on the page and its text is readable', () => {
+  for (const theme of themes) {
+    const fill = derivedValue(theme.tokens, 'markSurface');
+    const seen = contrastRatio(fill, theme.tokens.background);
+    assert.ok(seen >= 1.3, `${theme.id}: ${String(seen)}`);
+    const read = contrastRatio(theme.tokens.textStrong, fill);
+    assert.ok(read >= textContrastMinimum, `${theme.id}: ${String(read)}`);
+  }
+});
+
 await test('a palette with an unreadable tone keeps the page behind it', () => {
   const base = defaultThemeFor('dark').tokens;
   const tokens = { ...base, dangerText: 'rebeccapurple' };

@@ -19,6 +19,7 @@
  * every key. A transaction that reads or writes a document therefore covers
  * `documentUpdates` as well.
  */
+import { Dexie } from 'dexie';
 import {
   advanceCoverage,
   applyDocumentUpdate,
@@ -32,7 +33,11 @@ import {
   startDocument,
   stateVectorCovers,
 } from '@tidynotebook/note-document';
-import type { DocumentSave, RevisionInput } from '@tidynotebook/core';
+import {
+  contentDigest,
+  type DocumentSave,
+  type RevisionInput,
+} from '@tidynotebook/core';
 import {
   LocalStorageError,
   type ServerDocumentWork as FeedDocumentWork,
@@ -45,6 +50,7 @@ import {
   type Tables,
 } from '../database.ts';
 import {
+  validateAcceptedFile,
   validateDocument,
   validateDocumentUpdate,
   validateQueueRow,
@@ -226,6 +232,45 @@ export const canHoldUnversionedWork = (
 ): boolean =>
   row.unversioned === undefined || holdsUnversionedWork(row, updates);
 
+/**
+ * The text of a document that an earlier release wrote with no mark, when it
+ * holds insertions that the server is not known to hold. The answer is `null`
+ * for every other document.
+ */
+export function unmarkedText(row: DocumentRow): string | null {
+  if (row.unversioned !== undefined) return null;
+  try {
+    const seen = documentStateVector(row.bytes);
+    return stateVectorCovers(coverageAfter(row, []), seen)
+      ? null
+      : readDocumentText(row.bytes);
+  } catch {
+    // Bytes that do not decode hold no words that a person can get back.
+    return null;
+  }
+}
+
+/** Whether a document with no mark has another text than its accepted head. */
+async function holdsUnmarkedWork(
+  tables: Tables,
+  row: DocumentRow,
+): Promise<boolean> {
+  const text = unmarkedText(row);
+  if (text === null) return false;
+  const stored: unknown = await tables.acceptedFiles.get([
+    row.serverOrigin,
+    row.accountId,
+    row.workspaceId,
+    row.fileId,
+  ]);
+  if (stored === undefined) return true;
+  const file = validateAcceptedFile(stored);
+  return (
+    file.deleted ||
+    (await Dexie.waitFor(contentDigest(text))) !== file.acceptedHeadDigest
+  );
+}
+
 /** The notes of one partition whose document holds such work. */
 export async function notesWithUnversionedWork(
   tables: Tables,
@@ -241,6 +286,7 @@ export async function notesWithUnversionedWork(
       .toArray()
   ).map(validateDocumentUpdate);
   const fileIds: string[] = [];
+  const unmarked: DocumentRow[] = [];
   await tables.documents
     .where('[serverOrigin+accountId+workspaceId+fileId]')
     .between(range.lower, range.upper, true, true)
@@ -248,7 +294,10 @@ export async function notesWithUnversionedWork(
       const row = validateDocument(stored);
       const own = updates.filter((update) => update.fileId === row.fileId);
       if (holdsUnversionedWork(row, own)) fileIds.push(row.fileId);
+      else if (unmarkedText(row) !== null) unmarked.push(row);
     });
+  for (const row of unmarked)
+    if (await holdsUnmarkedWork(tables, row)) fileIds.push(row.fileId);
   return fileIds;
 }
 

@@ -1,0 +1,10 @@
+name: accountId
+in: query
+required: true
+style: form
+explode: true
+description: >-
+  The account whose favorites the device means. The request is refused when the
+  session belongs to another account.
+schema:
+  $ref: '../schemas/Uuid.yaml'
