@@ -1,0 +1,31 @@
+type: object
+description: >-
+  How the account reads and writes a note. A client that does not know a
+  member ignores it.
+additionalProperties: false
+required:
+  - textSize
+  - lineWidth
+  - writingFont
+properties:
+  textSize:
+    type: integer
+    minimum: 14
+    maximum: 24
+    description: The size of the text of a note, in CSS pixels.
+  lineWidth:
+    type: string
+    enum:
+      - narrow
+      - standard
+      - wide
+      - full
+    description: The longest line of a note. A full line uses all the space.
+  writingFont:
+    type: string
+    enum:
+      - sans
+      - serif
+      - legible
+      - mono
+    description: The typeface of the text of a note.

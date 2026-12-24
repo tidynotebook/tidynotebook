@@ -222,6 +222,7 @@ export const controls: readonly Story[] = [
       'SwitchRow',
       'SegmentedControl',
       'Segment',
+      'Stepper',
       'ChoiceRow',
     ],
     states: {
@@ -288,6 +289,22 @@ export const controls: readonly Story[] = [
                 </ui.Segment>
               ))}
             </ui.SegmentedControl>
+          )}
+        </Held>
+      ),
+      Stepper: () => (
+        <Held initial={16}>
+          {(value, set) => (
+            <ui.Stepper
+              label="Text size"
+              value={value}
+              unit="px"
+              minimum={14}
+              maximum={24}
+              lessLabel="Make the text smaller"
+              moreLabel="Make the text larger"
+              onChange={set}
+            />
           )}
         </Held>
       ),

@@ -1,7 +1,7 @@
 import { track } from '../lib/product-analytics.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
-import { isThemeFamilyId } from '@tidynotebook/core';
+import { isDefaultDisplay, isThemeFamilyId } from '@tidynotebook/core';
 import {
   appearanceStorageKey,
   applyThemeToDocument,
@@ -124,6 +124,16 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
       setChoiceState(parseAppearanceChoice(stored.appearance));
     if (readSetting(themeFamilyStorageKey) === null)
       setFamilyState(parseFamilySetting(stored.themeFamily));
+    const { display } = stored;
+    if (
+      display !== undefined &&
+      (readSetting('notesapp.display') !== null || !isDefaultDisplay(display))
+    )
+      void import('../lib/display-settings.ts').then(
+        ({ followAccountDisplay }) => followAccountDisplay(display),
+        // The next start of the app follows the account again.
+        () => undefined,
+      );
   }, [stored]);
 
   const store = useCallback(

@@ -26,6 +26,10 @@ properties:
     allOf:
       - $ref: './StartView.yaml'
     description: The start view to store.
+  display:
+    allOf:
+      - $ref: './DisplayPreferencesChange.yaml'
+    description: Display settings to change.
   tasks:
     oneOf:
       - $ref: './TaskPreferencesChange.yaml'

@@ -44,6 +44,9 @@ export const appCachePrefix = 'notesapp-app-';
  */
 const excludedPrefix = '/src/diagram/';
 
+/** The address prefix of the typefaces that a person can choose for notes. */
+const writingFontPrefix = '/fonts/writing/';
+
 /** The address prefix of the emitted card of a link preview. */
 const socialCardPrefix = `/assets/${socialCard.file.slice(0, socialCard.file.lastIndexOf('.'))}-`;
 
@@ -94,6 +97,8 @@ export type Precache = {
 function isPrecached(file: BuiltFile): boolean {
   if (file.url === `/${workerFileName}` || isRootIcon(file.url)) return false;
   if (file.url.startsWith(excludedPrefix)) return false;
+  // A device needs only the typeface that its person chose.
+  if (file.url.startsWith(writingFontPrefix)) return false;
   // Only a crawler reads the card of a link preview.
   if (file.url.startsWith(socialCardPrefix)) return false;
   return isAssetPath(file.url);
