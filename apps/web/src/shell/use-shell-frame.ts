@@ -18,7 +18,6 @@ import { taskOfAddress } from '../features/tasks/task-path.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
-import type { recordOpenedNote } from '../lib/opened-notes.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import { settingsValueOf } from '../lib/settings-address.ts';
 import { nextThemeChoice } from '../lib/theme-choice.ts';
@@ -34,10 +33,12 @@ import { useFrameKeys } from './use-frame-keys.ts';
 import { useFrameSize } from './use-frame-size.ts';
 import { useOnDemandView } from './use-on-demand-view.ts';
 import { useOpenFolders } from './use-open-folders.ts';
+import { useOpenedNoteRecord } from './use-opened-note-record.ts';
 import { usePaletteFrame } from './use-palette-frame.ts';
 import { useSelectedFolder } from './use-selected-folder.ts';
 import { useSidebar } from './use-sidebar.ts';
 import { useSidePanel } from './use-side-panel.ts';
+import { useStartAction } from './use-start-action.ts';
 
 /**
  * The list of shortcuts comes from the editor package, which loads the
@@ -86,18 +87,6 @@ function useFolderTree(workspaceId: string, openNotePath: string | null) {
     loading,
   });
   return { ...useOpenFolders(workspaceId), known, selected, select };
-}
-
-/**
- * Records an open of a note after the first screen, which does not need the
- * record. An open that is not recorded changes only the order of two equal
- * results.
- */
-function recordOpen(...open: Parameters<typeof recordOpenedNote>): void {
-  import('../lib/opened-notes.ts').then(
-    (module) => module.recordOpenedNote(...open),
-    () => {},
-  );
 }
 
 /** The state of the application frame, which its views share. */
@@ -152,10 +141,7 @@ export function useShellFrame(workspaceId: string) {
     () => files.notes.find((note) => note.fileId === fileId)?.path ?? null,
     [fileId, files.notes],
   );
-  useEffect(() => {
-    if (accountId !== null && fileId !== null && page === 'note')
-      recordOpen(accountId, workspaceId, fileId, Date.now());
-  }, [accountId, workspaceId, fileId, page]);
+  useOpenedNoteRecord(accountId, workspaceId, page === 'note' ? fileId : null);
   const folders = useFolderTree(workspaceId, openNotePath);
   const revealOwner = useMemo(
     () => ({
@@ -192,7 +178,8 @@ export function useShellFrame(workspaceId: string) {
     go: (path) => void navigate(path),
     newNote: newNote.create,
     newFolder,
-    openToday: () => daily.open(today(account?.preferences.tasks?.timeZone)),
+    openToday: () =>
+      void daily.open(today(account?.preferences.tasks?.timeZone)),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
@@ -211,6 +198,11 @@ export function useShellFrame(workspaceId: string) {
   });
 
   const readOnly = openWorkspace?.role === 'viewer';
+  useStartAction(store === null ? undefined : openWorkspace?.role, {
+    'new-note': () => openDialog({ kind: 'start-note' }),
+    today: commands.openToday,
+    search: palette.request,
+  });
   const paletteFrame = usePaletteFrame(
     {
       workspaceId,
