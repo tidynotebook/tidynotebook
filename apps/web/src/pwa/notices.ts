@@ -62,6 +62,8 @@ export type TabNoticeDependencies = {
   readonly accountId: string;
   /** The owner of the lease, which every engine of the tab shares. */
   readonly tabId: string;
+  /** Whether the page of one tab is open, where the browser can tell. */
+  readonly isOpen?: ((tabId: string) => Promise<boolean>) | undefined;
   readonly channel: (name: string) => TabChannel;
   readonly loadStream: () => Promise<CreateTabNoticeStream>;
   readonly streamLoadFailed: () => void;
@@ -216,10 +218,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   };
 
   const keeper = createLeaseKeeper(deps.store, {
+    ...deps,
     ownerId: deps.tabId,
     ttlMs: leaseTtlMs,
-    clock: deps.clock,
-    schedule: deps.schedule,
   });
 
   const createStream = (create: CreateTabNoticeStream) =>
@@ -329,6 +330,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (keeper.held()) wakeWorkspace(message.workspaceId);
       return;
     }
+    // A goodbye is only a reason to look. The page can still be open.
+    if (message.kind === 'bye') keeper.look();
     if (tableChanged(table, message, deps.clock())) recompute();
   });
 

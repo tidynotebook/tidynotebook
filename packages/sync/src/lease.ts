@@ -19,7 +19,7 @@
  * The store owns the compare-and-set; this module owns the expiry math so it
  * stays testable with a fake clock.
  */
-import type { LocalStore } from './local-port.ts';
+import type { LeaseState, LocalStore } from './local-port.ts';
 
 /**
  * The part of the local store that the lease needs.
@@ -90,6 +90,6 @@ export function isLeaseExpired(expiresAt: number, now: number): boolean {
  */
 export async function readWorkerLease(
   local: Pick<LeaseStore, 'readLeaseState'>,
-): Promise<{ readonly ownerId: string; readonly expiresAt: number } | null> {
+): Promise<LeaseState | null> {
   return local.readLeaseState();
 }

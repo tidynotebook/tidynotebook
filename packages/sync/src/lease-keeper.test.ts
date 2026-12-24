@@ -38,7 +38,11 @@ class LeaseRow {
       Promise.resolve(
         this.owner === null
           ? null
-          : { ownerId: this.owner, expiresAt: this.expiresAt },
+          : {
+              ownerId: this.owner,
+              expiresAt: this.expiresAt,
+              provable: false,
+            },
       ),
   };
 }
