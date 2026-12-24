@@ -320,7 +320,7 @@ export function useLiveNote(input: {
     };
     window.addEventListener('online', online);
     window.addEventListener('offline', reset);
-    const stopWatching = join.watchAcceptance();
+    const stopWatching = join.watch(stream.onAccountChanged);
     const retry = window.setInterval(join.tryJoin, liveRetryMs);
     join.tryJoin();
     return () => {
