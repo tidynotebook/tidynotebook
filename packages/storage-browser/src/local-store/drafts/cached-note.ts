@@ -261,6 +261,20 @@ function draftBase(draft: DraftRow): string | null {
   return draft.lastCheckpointId ?? draft.baseRevisionId;
 }
 
+/**
+ * Whether a draft is the first one of a note that this device made, as an
+ * earlier release wrote it with no vector. Its version started the document,
+ * so each document of that first generation holds the draft.
+ */
+function startedDocument(draft: DraftRow, document: NoteDocument): boolean {
+  return (
+    draft.sequence === 1 &&
+    draft.baseRevisionId === null &&
+    draft.lastCheckpointId !== null &&
+    document.epoch === 1
+  );
+}
+
 /** How a draft stands against the document and the accepted head. */
 function standingOf(
   draft: DraftRow,
@@ -278,8 +292,9 @@ function standingOf(
   const vector = draft.documentVector ?? null;
   const covered =
     document !== null &&
-    vector !== null &&
-    stateVectorCovers(documentStateVector(document.bytes), vector)
+    (vector === null
+      ? startedDocument(draft, document)
+      : stateVectorCovers(documentStateVector(document.bytes), vector))
       ? document
       : null;
   const live = !draft.deleted && !accepted.deleted;

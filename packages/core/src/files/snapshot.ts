@@ -16,7 +16,7 @@
  */
 import { authorize, type Actor } from '../identity/actor.ts';
 import { fail, ok, type Result } from './model.ts';
-import { permitRead } from './permit.ts';
+import { permitRead, stableRead } from './permit.ts';
 import type {
   SnapshotPage,
   SyncAreas,
@@ -212,6 +212,7 @@ export async function getSnapshotPage(
       if (page === null) return fail('snapshot_required');
       return ok(page);
     },
+    stableRead,
   );
 }
 
@@ -266,39 +267,44 @@ export async function getChanges(
     return fail('unsupported_version');
   const after = parseSyncCursor(options.cursor);
   if (after === null) return fail('invalid_content', []);
-  return store.transact<Result<SyncPage>>(actor, workspaceId, async (tx) => {
-    const role = await tx.role();
-    if (role === null) return fail('forbidden');
-    const permitted = authorize(actor, workspaceId, role, 'read');
-    if (!permitted.ok) return fail('forbidden');
-    const feed = await tx.syncChanges(
-      formatSyncCursor(after),
-      syncLimit(options.limit),
-      options.version,
-      options.areas,
-    );
-    const high = BigInt(feed.highWater);
-    const oldest =
-      feed.oldestRetained === null ? null : BigInt(feed.oldestRetained);
-    // The client missed records that cleanup already removed.
-    if (oldest !== null && after < oldest) return fail('snapshot_required');
-    if (feed.changes.length === 0) {
-      // No record after the cursor, yet the cursor is behind the high-water
-      // mark: the records in between are gone, so this is a restart, not an
-      // empty poll.
-      if (oldest === null && after < high) return fail('snapshot_required');
-      return ok({
-        changes: [],
-        nextCursor: after > high ? formatSyncCursor(after) : feed.highWater,
-      });
-    }
-    const last = feed.changes[feed.changes.length - 1];
-    if (last === undefined) return fail('snapshot_required');
-    if (
-      feed.backlog !== undefined &&
-      feed.backlog.changes > catchUpReplayLimit(feed.backlog.files)
-    )
-      return fail('snapshot_required');
-    return ok({ changes: feed.changes, nextCursor: last.cursor });
-  });
+  return store.transact<Result<SyncPage>>(
+    actor,
+    workspaceId,
+    async (tx) => {
+      const role = await tx.role();
+      if (role === null) return fail('forbidden');
+      const permitted = authorize(actor, workspaceId, role, 'read');
+      if (!permitted.ok) return fail('forbidden');
+      const feed = await tx.syncChanges(
+        formatSyncCursor(after),
+        syncLimit(options.limit),
+        options.version,
+        options.areas,
+      );
+      const high = BigInt(feed.highWater);
+      const oldest =
+        feed.oldestRetained === null ? null : BigInt(feed.oldestRetained);
+      // The client missed records that cleanup already removed.
+      if (oldest !== null && after < oldest) return fail('snapshot_required');
+      if (feed.changes.length === 0) {
+        // No record after the cursor, yet the cursor is behind the high-water
+        // mark: the records in between are gone, so this is a restart, not an
+        // empty poll.
+        if (oldest === null && after < high) return fail('snapshot_required');
+        return ok({
+          changes: [],
+          nextCursor: after > high ? formatSyncCursor(after) : feed.highWater,
+        });
+      }
+      const last = feed.changes[feed.changes.length - 1];
+      if (last === undefined) return fail('snapshot_required');
+      if (
+        feed.backlog !== undefined &&
+        feed.backlog.changes > catchUpReplayLimit(feed.backlog.files)
+      )
+        return fail('snapshot_required');
+      return ok({ changes: feed.changes, nextCursor: last.cursor });
+    },
+    stableRead,
+  );
 }
