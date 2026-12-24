@@ -11,7 +11,13 @@ export type FilesValue = {
    * reads this list, never `notes` alone.
    */
   readonly namesInUse: readonly NameInUse[];
+  /** The server has not answered yet, so a note can be missing from `notes`. */
   readonly loading: boolean;
+  /**
+   * The rows can be drawn: the server answered, or this device holds the
+   * workspace. Code that needs the complete list reads `loading`.
+   */
+  readonly shown: boolean;
   readonly listUnavailable: boolean;
   /** Every folder that the note paths imply, sorted by path. */
   readonly folders: readonly string[];
@@ -45,6 +51,7 @@ export const FilesContext = createContext<FilesValue>({
   notes: [],
   namesInUse: [],
   loading: true,
+  shown: false,
   listUnavailable: false,
   folders: [],
   emptyFolders: [],

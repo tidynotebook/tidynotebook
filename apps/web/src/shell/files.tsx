@@ -41,7 +41,7 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import { mergeNotes, namesInUse } from '../lib/note-list.ts';
+import { isListShown, mergeNotes, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
 import {
   type FilesValue,
@@ -109,7 +109,17 @@ export function FilesProvider({
     accountId: string | null;
     workspaceId: string;
     files: readonly LocalFileSummary[];
-  }>(() => ({ store: null, accountId: null, workspaceId: '', files: [] }), []);
+    holdsWorkspace: boolean;
+  }>(
+    () => ({
+      store: null,
+      accountId: null,
+      workspaceId: '',
+      files: [],
+      holdsWorkspace: false,
+    }),
+    [],
+  );
   const localFiles = useLocalQuery(
     store.store,
     accountId,
@@ -118,12 +128,21 @@ export function FilesProvider({
       activeStore: LocalStore,
       accountId: string,
       activeWorkspace: string,
-    ) => ({
-      store: activeStore,
-      accountId,
-      workspaceId: activeWorkspace,
-      files: await activeStore.listLocalFiles(accountId, activeWorkspace),
-    }),
+    ) => {
+      const [files, cursor] = await Promise.all([
+        activeStore.listLocalFiles(accountId, activeWorkspace),
+        // Only the code of the sync reads the cursor, and the list must not
+        // depend on a module that did not load.
+        activeStore.readCursor(accountId, activeWorkspace).catch(() => null),
+      ]);
+      return {
+        store: activeStore,
+        accountId,
+        workspaceId: activeWorkspace,
+        files,
+        holdsWorkspace: cursor !== null,
+      };
+    },
     emptyLocalFiles,
     (change) =>
       change.kind === 'draft' ||
@@ -257,18 +276,20 @@ export function FilesProvider({
     () => namesInUse(notes, heldPaths.value),
     [notes, heldPaths.value],
   );
-  const linkNotes = useMemo(() => {
-    const local = localFiles.value;
-    if (
-      local.accountId !== accountId ||
-      local.workspaceId !== workspaceId ||
-      local.store !== store.store
-    )
-      return [];
-    return local.files.flatMap((file) =>
-      file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
-    );
-  }, [localFiles.value, accountId, workspaceId, store.store]);
+  const local = localFiles.value;
+  const isLocalCurrent =
+    local.accountId === accountId &&
+    local.workspaceId === workspaceId &&
+    local.store === store.store;
+  const linkNotes = useMemo(
+    () =>
+      isLocalCurrent
+        ? local.files.flatMap((file) =>
+            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+          )
+        : [],
+    [local, isLocalCurrent],
+  );
 
   // The notice counts the server rows only. A note that this device holds and
   // the server does not is in the list whatever the bound is, so it is not a
@@ -284,6 +305,11 @@ export function FilesProvider({
   );
 
   const loading = !answered;
+  const shown = isListShown({
+    answered,
+    holdsWorkspace: isLocalCurrent && local.holdsWorkspace,
+    notes: notes.length,
+  });
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(
@@ -291,6 +317,7 @@ export function FilesProvider({
       notes,
       namesInUse: names,
       loading,
+      shown,
       listUnavailable,
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
@@ -300,7 +327,7 @@ export function FilesProvider({
       limitNotice,
       reload,
     }),
-    [notes, names, loading, listUnavailable, empty, limitNotice, reload],
+    [notes, names, loading, shown, listUnavailable, empty, limitNotice, reload],
   );
 
   return (

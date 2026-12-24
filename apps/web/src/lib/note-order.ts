@@ -103,6 +103,14 @@ export function noteOrderLabel(order: NoteOrder): {
   return { label, hint, group: field };
 }
 
+/**
+ * Whether only the server knows this order. The device does not keep the date
+ * that another device created a note.
+ */
+export function needsServerDates(order: NoteOrder): boolean {
+  return noteOrderRules[order].field === 'created';
+}
+
 /** Tells whether a value is one of the orders. */
 function isNoteOrder(value: unknown): value is NoteOrder {
   return noteOrders.some((order) => order === value);

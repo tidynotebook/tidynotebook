@@ -58,6 +58,21 @@ export function mergeNotes(
     });
 }
 
+/**
+ * Whether the notes can be drawn before the server lists them.
+ *
+ * A device that synced the workspace holds every note of it, so the list does
+ * not wait for the network. A device with no note waits, because the server
+ * can hold notes that this device does not know yet.
+ */
+export function isListShown(list: {
+  readonly answered: boolean;
+  readonly holdsWorkspace: boolean;
+  readonly notes: number;
+}): boolean {
+  return list.answered || (list.holdsWorkspace && list.notes > 0);
+}
+
 /** One name that a note holds, as a path with the note that holds it. */
 export type NameInUse = {
   readonly fileId: string;
