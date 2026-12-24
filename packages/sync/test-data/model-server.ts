@@ -45,7 +45,8 @@ type ServerFile = {
 };
 
 /** A request that fails in transport, with or without an effect. */
-type Fault = 'none' | 'lost-request' | 'lost-answer' | 'unavailable' | 'broken';
+type Fault =
+  'none' | 'lost-request' | 'lost-answer' | 'unavailable' | 'broken' | 'late';
 
 const problem = (
   status: number,
@@ -262,6 +263,8 @@ export class ModelServer {
   ): EngineOperations {
     let fault: Fault = 'none';
     let repeats = 0;
+    /** The requests that the server still works on after it gave no answer. */
+    let late: { run: () => unknown; after: number }[] = [];
     const travel = async <T>(
       run: () => T,
     ): Promise<T | ReturnType<typeof problem>> => {
@@ -272,13 +275,21 @@ export class ModelServer {
           'lost-answer',
           'unavailable',
           'broken',
+          'late',
         ]);
         repeats = this.random.below(6);
       } else fault = 'none';
       const now = this.faults ? fault : 'none';
+      for (const work of late) work.after -= 1;
+      for (const work of late) if (work.after < 0) work.run();
+      late = late.filter((work) => work.after >= 0);
       if (device.offline() || now === 'lost-request')
         throw new Error('The request was lost.');
       if (now === 'unavailable') return problem(503, 'unavailable');
+      if (now === 'late') {
+        late.push({ run, after: this.random.below(6) });
+        return problem(504, 'unexpected_response');
+      }
       if (now === 'broken') return problem(500, 'internal_error');
       await device.between();
       const value = run();

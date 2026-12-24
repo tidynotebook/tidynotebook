@@ -47,6 +47,7 @@ import {
 import { recordMergeReview } from './reviews.ts';
 import {
   dropDeletedDrafts,
+  dropSavedDrafts,
   storedCursor,
   writeRecovery,
   type LocalStoreContext,
@@ -209,6 +210,29 @@ const queueChange = (entry: QueueRow): LocalChange => ({
   kind: 'queue',
 });
 
+/** Removes the drafts of a file that an accepted version leaves without work. */
+const dropSettledDrafts = async (
+  ctx: LocalStoreContext,
+  checkpoint: CheckpointRow,
+  before: FileRow | null,
+  after: FileRow,
+  isRead: boolean,
+): Promise<void> => {
+  const { accountId, workspaceId, fileId, revisionId } = checkpoint;
+  // A tombstone that the server accepted needs no draft. A leftover
+  // deleted draft would shadow a later restore of the same file, so
+  // it goes once this checkpoint is the local head and no later
+  // local work depends on it.
+  if (
+    checkpoint.deleted &&
+    before?.localHeadRevisionId !== null &&
+    after.localHeadRevisionId === revisionId
+  )
+    await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+  if (isRead && before?.localHeadRevisionId === revisionId)
+    await dropSavedDrafts(ctx, checkpoint);
+};
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -338,17 +362,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       const acceptedPath = acceptedPathOf(result, checkpoint);
       const next = fileAfterAnswer(ctx, file, checkpoint, acceptedPath, isRead);
       await tables.acceptedFiles.put(next);
-
-      // A tombstone that the server accepted needs no draft. A leftover
-      // deleted draft would shadow a later restore of the same file, so
-      // it goes once this checkpoint is the local head and no later
-      // local work depends on it.
-      if (
-        checkpoint.deleted &&
-        file?.localHeadRevisionId !== null &&
-        next.localHeadRevisionId === checkpoint.revisionId
-      )
-        await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+      await dropSettledDrafts(ctx, checkpoint, file, next, isRead);
 
       for (const row of advanceFollowers(
         entry,

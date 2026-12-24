@@ -23,7 +23,6 @@ import { startPass } from './engine-pass.ts';
 import { createLeaseKeeper } from './lease-keeper.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import {
-  backoffDelay,
   pushQueue,
   SyncFailedError,
   type CommitResult,
@@ -33,6 +32,8 @@ import {
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
+import { pushChanges } from './push.ts';
+import { backoffDelay } from './send.ts';
 import { downloadLimitCode } from './failure-codes.ts';
 import {
   applyBatches,
@@ -3886,8 +3887,8 @@ await test('a save that the server cannot process holds back only its own note',
   assert.equal(await queue.pass(), 'held');
   queue.add('bad', 'two');
   queue.add('good', 'three');
-  assert.equal(await queue.pass(), 'done');
-  assert.deepEqual(queue.sent, [['good']]);
+  assert.equal(await queue.pass(), 'held');
+  assert.deepEqual(queue.sent, [['good'], ['bad']]);
   assert.deepEqual(await queue.waiting(), ['one', 'two']);
 });
 
@@ -3932,13 +3933,14 @@ await test('a batch that the server took before it failed is not sent in parts',
   );
 });
 
-await test('a save that fails again and again goes to Needs attention with its words', async () => {
-  const queue = saveQueueOf(() => failsWith(500));
+await test('a save that alone fails again and again goes to Needs attention with its words', async () => {
+  const queue = saveQueueOf((id) => (id === 'bad' ? failsWith(500) : fine));
   queue.add('bad', 'the words');
   let tries = 0;
   while ((await queue.waiting()).length > 0) {
+    queue.add('good', `good-${String(queue.now)}`);
     await queue.pass();
-    tries += queue.sent.length;
+    tries += queue.sent.filter((files) => files.join() === 'bad').length;
     assert.ok(queue.now < 36_000_000, 'the save never left the queue');
     if ((await queue.waiting()).length > 0) queue.now += 15_000;
   }
@@ -3948,6 +3950,115 @@ await test('a save that fails again and again goes to Needs attention with its w
     queue.store.recovery.map(({ text, code }) => [text, code]),
     [['the words', 'internal_error']],
   );
+});
+
+await test('saves that always get 503 do not block the others', async () => {
+  const queue = saveQueueOf((id) => (id === 'good' ? fine : failsWith(503)));
+  for (const id of ['a', 'b', 'c', 'd', 'e', 'good']) queue.add(id, id);
+  for (let pass = 0; pass < 4; pass += 1) {
+    await queue.pass();
+    queue.now += 300_000;
+  }
+  assert.deepEqual(await queue.waiting(), ['a', 'b', 'c', 'd', 'e']);
+});
+
+await test('two saves that the server cannot process do not hold back the task changes', async () => {
+  const store = new FakeStore();
+  for (const id of ['a', 'b']) store.enqueue(queuedEntry(id, id, id, null, id));
+  const sent: string[] = [];
+  const entry = {
+    sequence: 1,
+    mutationId: 'task-change',
+    command: {
+      operation: 'purgeTask' as const,
+      taskId: 'task',
+      body: { mutationId: 'task-change', deviceId: 'device', seenRevision: 1 },
+    },
+    digest: 'digest',
+    refusal: null,
+    conflicts: [],
+  };
+  const local = Object.assign(store, {
+    tasks: {
+      ...store.tasks,
+      list: () => Promise.resolve(sent.length === 0 ? [entry] : []),
+      settle: () => Promise.resolve(),
+    },
+  });
+  const outcome = await pushChanges(
+    local,
+    accountId,
+    workspaceId,
+    {
+      ...stubOperations({
+        commit: () => Promise.resolve(failsWith(500)),
+        mutationReceipt: () =>
+          Promise.resolve({
+            ok: true,
+            value: { status: 'absent' as const, accepted: null },
+          }),
+      }),
+      sendTask: ({ body }) => {
+        sent.push(body.mutationId);
+        return Promise.resolve({
+          ok: true,
+          value: { kind: 'purged', taskId: 'task' },
+        });
+      },
+    },
+    testContext([], []),
+    noPull,
+    noPull,
+  );
+  assert.equal(outcome, 'deferred');
+  assert.deepEqual(sent, ['task-change']);
+  // The accepted task change proves that the failures belong to the saves.
+  for (const { failed } of store.entries.values())
+    assert.deepEqual([failed?.count, failed?.unproved], [1, undefined]);
+});
+
+await test('a batch that the server stores after its answer failed parks nothing', async () => {
+  const store = new FakeStore();
+  store.enqueue(queuedEntry('a', 'rev-a', 'a', null, 'one'));
+  store.enqueue(queuedEntry('b', 'rev-b', 'b', null, 'two'));
+  let isStored = false;
+  const sizes: number[] = [];
+  const ops = stubOperations({
+    commit: ({ revisions }) => {
+      sizes.push(revisions.length);
+      if (revisions.length > 1) return Promise.resolve(failsWith(504));
+      isStored = true;
+      return Promise.resolve({
+        ok: false,
+        problem: { status: 409, code: 'mutation_reused', fileIds: ['a'] },
+      });
+    },
+    mutationReceipt: (mutationId) =>
+      Promise.resolve({
+        ok: true,
+        value: isStored
+          ? {
+              status: 'accepted' as const,
+              accepted: accepted(mutationId, ['rev-a', 'rev-b'], '9'),
+            }
+          : { status: 'absent' as const, accepted: null },
+      }),
+  });
+  const outcome = await pushQueue(
+    store,
+    accountId,
+    workspaceId,
+    ops,
+    testContext([], []),
+    noPull,
+  );
+  assert.equal(outcome, 'done');
+  assert.equal(sizes.at(-1), 1);
+  assert.deepEqual(
+    store.acks.map((result) => result.mutationId),
+    ['one', 'two'],
+  );
+  assert.deepEqual(store.recovery, []);
 });
 
 for (const status of [0, 429, 502, 503])
@@ -3960,5 +4071,5 @@ for (const status of [0, 429, 502, 503])
       queue.now += 3_600_000;
     }
     assert.deepEqual(await queue.waiting(), ['one', 'two']);
-    assert.equal(queue.store.queued()?.failed, undefined);
+    assert.equal(queue.store.queued()?.failed?.count ?? 0, 0);
   });

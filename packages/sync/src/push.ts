@@ -30,8 +30,9 @@ export async function pushChanges(
     pull,
     failures,
   );
+  const isFull = failures.nextQueue();
   if (
-    (saves !== 'done' && saves !== 'held') ||
+    (saves !== 'done' && saves !== 'held' && !isFull) ||
     operations.sendTask === undefined ||
     syncProtocolVersion < 2
   )

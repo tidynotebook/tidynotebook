@@ -38,10 +38,10 @@ import { downloadLimitCode } from './failure-codes.ts';
 import {
   SnapshotRestartNeeded,
   SyncFailedError,
-  readWithRetry,
   type ServiceOutcome,
   type SyncContext,
 } from './queue.ts';
+import { readWithRetry } from './send.ts';
 
 /** One pinned file of a snapshot page, in domain shape. */
 export type SnapshotItemData = FrozenTaskItem | SnapshotFile;

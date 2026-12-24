@@ -119,6 +119,85 @@ async function insertCommand(
   });
 }
 
+type TaskKey = [string, string, string, string];
+
+/**
+ * Moves the later commands of a task over a discarded one.
+ *
+ * Each command names the revision that the ones before it lead to. The server
+ * never took the discarded one, so it refuses the revision that counts it.
+ * None of the later commands was sent, because each waited for this one.
+ */
+async function closeGap(
+  { tables }: LocalStoreContext,
+  {
+    serverOrigin,
+    accountId,
+    workspaceId,
+    sequence,
+    command,
+  }: TaskQueueEntry & TaskPartition,
+): Promise<void> {
+  if (!('seenRevision' in command.body) || !('taskId' in command)) return;
+  const seen = command.body.seenRevision ?? 0;
+  const later = await queuedTasks(tables, {
+    serverOrigin,
+    accountId,
+    workspaceId,
+  })
+    .filter((row) => row.sequence > sequence && row.refusal === null)
+    .toArray();
+  for (const row of later) {
+    const next = structuredClone(row.command);
+    if (
+      !('taskId' in next) ||
+      next.taskId !== command.taskId ||
+      next.body.seenRevision === undefined ||
+      next.body.seenRevision <= seen
+    )
+      continue;
+    next.body.seenRevision -= 1;
+    const digest = await Dexie.waitFor(taskCommandDigest(workspaceId, next));
+    await tables.taskQueue.put({ ...row, command: next, digest });
+  }
+}
+
+/** Repeats a refused command, replaces it in its place, or drops it. */
+async function resolveRefused(
+  ctx: LocalStoreContext,
+  key: TaskKey,
+  replacement: QueuedTaskCommand | null,
+  digest: string | null,
+): Promise<void> {
+  const { tables } = ctx;
+  const [, accountId, workspaceId, mutationId] = key;
+  const row = await tables.taskQueue.get(key);
+  if (!row || row.refusal === null) return;
+  if (replacement?.body.mutationId === mutationId) {
+    if (row.failed === undefined || row.digest !== digest)
+      throw new LocalStorageError(
+        'aborted',
+        'Use a new mutation ID to apply the command again.',
+      );
+    const { failed: _tries, ...fresh } = row;
+    await tables.taskReceipts.delete(key);
+    await tables.taskQueue.put({ ...fresh, refusal: null });
+    return;
+  }
+  await tables.taskQueue.delete(key);
+  // The later commands of the task build on this one.
+  if (replacement && digest)
+    await insertCommand(
+      ctx,
+      accountId,
+      workspaceId,
+      replacement,
+      digest,
+      row.sequence,
+    );
+  else if (row.failed !== undefined) await closeGap(ctx, row);
+}
+
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const { serverOrigin, db, tables } = ctx;
   const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
@@ -408,38 +487,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     },
     async resolve(accountId, workspaceId, mutationId, input) {
       const replacement = input && structuredClone(input);
-      if (replacement?.body.mutationId === mutationId)
-        throw new LocalStorageError(
-          'aborted',
-          'Use a new mutation ID to apply the command again.',
-        );
       const digest =
         replacement && (await taskCommandDigest(workspaceId, replacement));
+      const key: TaskKey = [serverOrigin, accountId, workspaceId, mutationId];
       await guard('resolving a refused task command', () =>
-        db.transaction(
-          'rw',
-          tables.taskQueue,
-          tables.taskReceipts,
-          async () => {
-            const key: [string, string, string, string] = [
-              serverOrigin,
-              accountId,
-              workspaceId,
-              mutationId,
-            ];
-            const row = await tables.taskQueue.get(key);
-            if (!row || row.refusal === null) return;
-            await tables.taskQueue.delete(key);
-            // The later commands of the task build on this one.
-            if (replacement && digest)
-              await insert(
-                accountId,
-                workspaceId,
-                replacement,
-                digest,
-                row.sequence,
-              );
-          },
+        db.transaction('rw', tables.taskQueue, tables.taskReceipts, () =>
+          resolveRefused(ctx, key, replacement, digest),
         ),
       );
       changed(accountId, workspaceId);

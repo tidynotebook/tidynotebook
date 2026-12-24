@@ -73,17 +73,19 @@ export type {
   SyncNotice,
 } from './queue.ts';
 export {
+  parkRefusedSave,
+  pushQueue,
+  SnapshotRestartNeeded,
+  SyncFailedError,
+} from './queue.ts';
+export {
   backoffBaseMs,
   backoffCapMs,
   backoffDelay,
   isRetryableStatus,
   maxAttempts,
-  parkRefusedSave,
-  pushQueue,
   sendWithRetry,
-  SnapshotRestartNeeded,
-  SyncFailedError,
-} from './queue.ts';
+} from './send.ts';
 export { downloadLimitCode, transportFailedCode } from './failure-codes.ts';
 export type {
   ChangeRecord,

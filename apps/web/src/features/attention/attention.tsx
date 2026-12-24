@@ -1,6 +1,10 @@
 import { useChannelAttention } from '../../pwa/channel-attention.ts';
 import { generateUUID } from '@tidynotebook/core';
-import type { QueuedTaskCommand } from '@tidynotebook/sync';
+import type {
+  LocalStore,
+  QueuedTaskCommand,
+  TaskQueueEntry,
+} from '@tidynotebook/sync';
 import {
   PreviewBlock,
   Inline,
@@ -234,6 +238,27 @@ export function ParkedSaveRow({
 }
 
 /** The routed Needs attention screen of one workspace. */
+/**
+ * The command that "Apply again" sends. A command that the server failed to
+ * process keeps its identity, because the server can hold it already.
+ */
+async function commandAgain(
+  store: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  entry: TaskQueueEntry,
+): Promise<QueuedTaskCommand> {
+  const copy = structuredClone(entry.command);
+  if (entry.failed !== undefined) return copy;
+  copy.body.mutationId = generateUUID();
+  if ('taskId' in copy) {
+    const mirror = await store.tasks.read(accountId, workspaceId);
+    const current = mirror.tasks.find((task) => task.id === copy.taskId);
+    if (current) copy.body.seenRevision = current.revision;
+  }
+  return copy;
+}
+
 export function AttentionRoute(): ReactNode {
   const params = useParams();
   const workspaceId =
@@ -375,21 +400,14 @@ export function AttentionRoute(): ReactNode {
             <h2 className={pageGroupLabelClassName()}>Task changes</h2>
             <ul className={pageListClassName()}>
               {tasks.map((entry) => {
-                const command = entry.command;
                 const words = taskChangeWords(entry);
                 const applyAgain = async () => {
-                  const copy: QueuedTaskCommand = structuredClone(command);
-                  copy.body.mutationId = generateUUID();
-                  if ('taskId' in copy) {
-                    const mirror = await store.tasks.read(
-                      accountId,
-                      workspaceId,
-                    );
-                    const current = mirror.tasks.find(
-                      (t) => t.id === copy.taskId,
-                    );
-                    if (current) copy.body.seenRevision = current.revision;
-                  }
+                  const copy = await commandAgain(
+                    store,
+                    accountId,
+                    workspaceId,
+                    entry,
+                  );
                   await store.tasks.resolve(
                     accountId,
                     workspaceId,

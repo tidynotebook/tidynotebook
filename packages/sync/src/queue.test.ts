@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { QueueEntry } from './local-port.ts';
-import {
-  isRetryableStatus,
-  recoveredNotePath,
-  readWithRetry,
-  sendWithRetry,
-  type SyncContext,
-} from './queue.ts';
+import { recoveredNotePath, type SyncContext } from './queue.ts';
 import { takeBatchable } from './queue-order.ts';
+import { isRetryableStatus, readWithRetry, sendWithRetry } from './send.ts';
 
 const workspaceId = 'w0000000-0000-4000-8000-000000000001';
 

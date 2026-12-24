@@ -62,13 +62,13 @@ import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
 import {
   SyncFailedError,
-  readWithRetry,
   type PushOutcome,
   type QueueNetwork,
   type ServiceOutcome,
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
+import { readWithRetry } from './send.ts';
 import {
   isPausedSession,
   sessionCheckOf,

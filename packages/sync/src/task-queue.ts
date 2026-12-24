@@ -26,17 +26,17 @@ import { toProblem } from './problem.ts';
 import {
   afterFailure,
   createPassFailures,
-  isDue,
   isSpent,
   type FailedTries,
   type PassFailures,
 } from './failed-tries.ts';
+import { divideChanges, type DividedQueue } from './queue-order.ts';
 import {
-  sendUntilAnswer,
   type PushOutcome,
   type ServiceOutcome,
   type SyncContext,
 } from './queue.ts';
+import { sendUntilAnswer } from './send.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -145,7 +145,11 @@ export type TaskQueueStore = {
     entry: TaskQueueEntry,
     failed: FailedTries,
   ): Promise<void>;
-  /** Replaces a refused command in its place in the queue, or drops it. */
+  /**
+   * Replaces a refused command in its place in the queue, or drops it. A
+   * command that the server failed to process can replace itself: the server
+   * can hold it, and it answers the same request with the first result.
+   */
   resolve(
     accountId: string,
     workspaceId: string,
@@ -204,15 +208,50 @@ function tasksOf(command: QueuedTaskCommand): readonly string[] {
 }
 
 /**
- * Sends the queued task commands in order.
+ * Divides the queued commands.
  *
- * A command that the server fails to process waits, and the later commands of
- * its task wait behind it, because each one builds on the one before. The
- * commands of a task whose creation needs the person wait as well: the server
- * has no such task yet.
+ * The later commands of a task wait behind one that failed, because each one
+ * builds on the one before. That stays so after the last try, until the person
+ * decides, and for a task whose creation was refused: the server has no such
+ * task yet.
+ */
+function divideCommands(
+  entries: readonly TaskQueueEntry[],
+  failures: PassFailures,
+  now: number,
+): DividedQueue<TaskQueueEntry> {
+  return divideChanges(
+    entries
+      .filter(
+        ({ accepted, refusal, failed, command }) =>
+          !accepted &&
+          (refusal === null ||
+            failed !== undefined ||
+            command.operation === 'createTask'),
+      )
+      .map((entry) => ({
+        entry,
+        mutationId: entry.mutationId,
+        targets: tasksOf(entry.command),
+        failed: entry.failed,
+        isRefused: entry.refusal !== null,
+      })),
+    failures,
+    now,
+  );
+}
+
+type TaskQueueWriter = Pick<
+  TaskQueueStore,
+  'list' | 'settle' | 'noteFailedTry'
+>;
+
+/**
+ * Sends the queued task commands in order. A command that the server fails to
+ * process waits with the later commands of its task, and the others go.
  */
 export async function pushTaskQueue(
-  store: Pick<TaskQueueStore, 'list' | 'settle' | 'noteFailedTry'>,
+  store: TaskQueueWriter,
   accountId: string,
   workspaceId: string,
   send: TaskSender,
@@ -221,45 +260,32 @@ export async function pushTaskQueue(
   failures: PassFailures = createPassFailures(),
 ): Promise<PushOutcome> {
   const clock = ctx.clock ?? Date.now;
-  const held = new Set<string>();
-  let pushed: PushOutcome = 'done';
+  const divide = async (): Promise<DividedQueue<TaskQueueEntry>> =>
+    divideCommands(await store.list(accountId, workspaceId), failures, clock());
   const refuse = (entry: TaskQueueEntry, reason: string): Promise<void> =>
     store.settle(accountId, workspaceId, entry, { kind: 'refused', reason });
-  for (const entry of await store.list(accountId, workspaceId)) {
-    if (entry.accepted) continue;
-    const tasks = tasksOf(entry.command);
-    const hold = (): void => {
-      for (const task of tasks) held.add(task);
-    };
-    if (entry.refusal !== null) {
-      if (entry.command.operation === 'createTask') hold();
-      continue;
-    }
-    if (tasks.some((task) => held.has(task)) || !isDue(entry.failed, clock())) {
-      hold();
-      continue;
-    }
+  /** Sends one command, or answers `stop` when the account is locked. */
+  const submit = async (
+    entry: TaskQueueEntry,
+  ): Promise<PushOutcome | 'refused' | 'stop'> => {
     const sent = await sendUntilAnswer(ctx, (signal) =>
       send(entry.command, signal),
     );
     if (sent.answer === null) {
       const { problem } = sent;
-      const next = await failures.failed(problem, () => {
-        const failed = afterFailure(entry.failed, clock());
+      failures.tried.add(entry.mutationId);
+      return failures.failed(problem, (failure) => {
+        const failed = afterFailure(entry.failed, failure, clock());
         return isSpent(failed)
           ? refuse(entry, problem?.code ?? '')
           : store.noteFailedTry(accountId, workspaceId, entry, failed);
       });
-      if (next === 'deferred') return next;
-      hold();
-      pushed = 'held';
-      continue;
     }
     const outcome = sent.answer;
     if (outcome.ok) {
       await failures.accepted();
       await store.settle(accountId, workspaceId, entry, outcome.value);
-      continue;
+      return 'done';
     }
     const { status, code } = outcome.problem;
     if (status === 401) return 'paused';
@@ -269,10 +295,32 @@ export async function pushTaskQueue(
     }
     if (status === 423 || code === 'account_locked') {
       ctx.announce({ kind: 'account-locked' });
-      return 'done';
+      return 'stop';
     }
     await refuse(entry, code);
-    if (entry.command.operation === 'createTask') hold();
+    return 'refused';
+  };
+  let pushed: PushOutcome = 'done';
+  for (;;) {
+    const held = new Set<string>();
+    for (const entry of (await divide()).clear) {
+      const tasks = tasksOf(entry.command);
+      if (!tasks.some((task) => held.has(task))) {
+        const sent = await submit(entry);
+        if (sent === 'stop') return 'done';
+        if (sent === 'held') pushed = 'held';
+        else if (sent !== 'done' && sent !== 'refused') return sent;
+        else if (sent === 'done' || entry.command.operation !== 'createTask')
+          continue;
+      }
+      for (const task of tasks) held.add(task);
+    }
+    const [entry] = (await divide()).again;
+    if (entry === undefined) return pushed;
+    const sent = await submit(entry);
+    failures.tried.add(entry.mutationId);
+    if (sent === 'held') pushed = 'held';
+    else if (sent === 'stop') return 'done';
+    else if (sent !== 'done' && sent !== 'refused') return sent;
   }
-  return pushed;
 }

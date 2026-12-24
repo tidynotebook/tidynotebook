@@ -1,56 +1,90 @@
-/** Which queued saves one pass sends, and in which requests. */
+/** Which queued changes one pass sends, and in which requests. */
 import type { ChangesetInput } from '@tidynotebook/core';
-import { isDue } from './failed-tries.ts';
+import { isDue, type FailedTries, type PassFailures } from './failed-tries.ts';
 import type { QueueEntry } from './local-port.ts';
 import type { QueueNetwork } from './queue.ts';
 
-/** The queue of one workspace, by what this pass can do with each save. */
-export type DividedQueue = {
-  /** The saves that no failure holds back, in order. */
-  readonly clear: readonly QueueEntry[];
-  /** The saves that failed before and that can go again, each one alone. */
-  readonly again: readonly QueueEntry[];
+/** One queued change, with what it changes: its notes or its tasks. */
+export type QueuedChange<T> = {
+  readonly entry: T;
+  readonly mutationId: string;
+  readonly targets: readonly string[];
+  readonly failed: FailedTries | undefined;
+  /** Whether it waits for the person and holds back what follows it. */
+  readonly isRefused: boolean;
+};
+
+/** A queue, by what this pass can do with each change. */
+export type DividedQueue<T> = {
+  /** The changes that no failure holds back, in order. */
+  readonly clear: readonly T[];
+  /**
+   * The changes that failed before and that can go again, each one alone. The
+   * one with the oldest try is first, so none of them blocks another one.
+   */
+  readonly again: readonly T[];
 };
 
 /**
- * Divides the queue at the saves that the server failed to process.
+ * Divides a queue at the changes that the server failed to process.
  *
- * Such a save holds back the later saves of its notes, because they build on
- * it. The other saves go first and never share a request with it: a lost
- * answer to a batch is repeated with the same saves (`sentRun`), so a batch
- * must not change when the wait of a failed save ends.
+ * Such a change holds back the later changes of its notes or tasks, because
+ * they build on it. The other changes go first.
+ */
+export function divideChanges<T>(
+  changes: readonly QueuedChange<T>[],
+  failures: Pick<PassFailures, 'tried' | 'accepts'> | null,
+  now: number,
+): DividedQueue<T> {
+  const clear: T[] = [];
+  const again: { readonly entry: T; readonly at: string }[] = [];
+  const held = new Set<string>();
+  const earlier = new Set<string>();
+  for (const { entry, mutationId, targets, failed, isRefused } of changes) {
+    const isStopped = isRefused || failures?.tried.has(mutationId) === true;
+    if (
+      isStopped ||
+      failed !== undefined ||
+      targets.some((target) => held.has(target))
+    ) {
+      if (
+        !isStopped &&
+        failed !== undefined &&
+        isDue(failed, now, failures?.accepts()) &&
+        !targets.some((target) => earlier.has(target))
+      )
+        again.push({ entry, at: failed.at });
+      for (const target of targets) held.add(target);
+    } else clear.push(entry);
+    for (const target of targets) earlier.add(target);
+  }
+  again.sort((left, right) => left.at.localeCompare(right.at));
+  return { clear, again: again.map(({ entry }) => entry) };
+}
+
+/**
+ * Divides the queued saves. A save that failed never shares a request with
+ * another one: a lost answer to a batch is repeated with the same saves
+ * (`sentRun`), so a batch must not change when the wait of a failed save ends.
  */
 export function divideQueue(
   entries: readonly QueueEntry[],
-  tried: ReadonlySet<string>,
+  failures: Pick<PassFailures, 'tried' | 'accepts'> | null,
   now: number,
-): DividedQueue {
-  const clear: QueueEntry[] = [];
-  const again: QueueEntry[] = [];
-  const held = new Set<string>();
-  const earlier = new Set<string>();
-  for (const entry of entries) {
-    if (entry.state === 'conflict') continue;
-    const { mutationId, revisions } = entry.input;
-    const files = revisions.map((revision) => revision.fileId);
-    const isTried = tried.has(mutationId);
-    if (
-      isTried ||
-      entry.failed !== undefined ||
-      files.some((fileId) => held.has(fileId))
-    ) {
-      if (
-        !isTried &&
-        entry.failed !== undefined &&
-        isDue(entry.failed, now) &&
-        !files.some((fileId) => earlier.has(fileId))
-      )
-        again.push(entry);
-      for (const fileId of files) held.add(fileId);
-    } else clear.push(entry);
-    for (const fileId of files) earlier.add(fileId);
-  }
-  return { clear, again };
+): DividedQueue<QueueEntry> {
+  return divideChanges(
+    entries
+      .filter((entry) => entry.state !== 'conflict')
+      .map((entry) => ({
+        entry,
+        mutationId: entry.input.mutationId,
+        targets: entry.input.revisions.map((revision) => revision.fileId),
+        failed: entry.failed,
+        isRefused: false,
+      })),
+    failures,
+    now,
+  );
 }
 
 /** Whether a save waits that the next push would send. */
@@ -58,7 +92,7 @@ export function hasSaveToSend(
   entries: readonly QueueEntry[],
   now: number,
 ): boolean {
-  const { clear, again } = divideQueue(entries, new Set(), now);
+  const { clear, again } = divideQueue(entries, null, now);
   return clear.length > 0 || again.length > 0;
 }
 

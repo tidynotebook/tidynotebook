@@ -182,19 +182,7 @@ function taskQueueOf(
   commands: readonly QueuedTaskCommand[],
   answer: (mutationId: string) => SendAnswer,
 ) {
-  const rows = new Map<string, TaskQueueEntry>(
-    commands.map((command, index) => [
-      command.body.mutationId,
-      {
-        command,
-        sequence: index + 1,
-        mutationId: command.body.mutationId,
-        digest: `digest-${command.body.mutationId}`,
-        refusal: null,
-        conflicts: [],
-      },
-    ]),
-  );
+  const rows = new Map<string, TaskQueueEntry>();
   const state: { now: number; sent: string[]; rows: typeof rows } = {
     now: 0,
     sent: [],
@@ -236,7 +224,19 @@ function taskQueueOf(
       () => Promise.resolve('done'),
     );
   };
-  return Object.assign(state, { pass });
+  const add = (command: QueuedTaskCommand): void => {
+    const { mutationId } = command.body;
+    rows.set(mutationId, {
+      command,
+      sequence: rows.size + 1,
+      mutationId,
+      digest: `digest-${mutationId}`,
+      refusal: null,
+      conflicts: [],
+    });
+  };
+  commands.forEach(add);
+  return Object.assign(state, { pass, add });
 }
 
 const accepted: SendAnswer = {
@@ -254,13 +254,15 @@ await test('a command that the server cannot process holds back only its own tas
   assert.deepEqual([...queue.rows.keys()], ['create-bad', 'new-bad']);
 });
 
-await test('a command that fails again and again goes to Needs attention with its words', async () => {
+await test('a command that alone fails again and again goes to Needs attention with its words', async () => {
   const bad = titleOf('bad', 'words');
-  const queue = taskQueueOf([bad, titleOf('bad', 'later')], (id) =>
+  const later = titleOf('bad', 'later');
+  const queue = taskQueueOf([bad, later], (id) =>
     id === 'words-bad' ? failedWith(500) : accepted,
   );
   const triedAt: number[] = [];
   while (queue.rows.get('words-bad')?.refusal === null) {
+    queue.add(createOf(`good-${String(queue.now)}`));
     await queue.pass();
     if (queue.sent.includes('words-bad')) triedAt.push(queue.now / minute);
     assert.ok(queue.now < 600 * minute, 'the command never left the queue');
@@ -271,8 +273,30 @@ await test('a command that fails again and again goes to Needs attention with it
   const row = queue.rows.get('words-bad');
   assert.equal(row?.refusal, 'internal_error');
   assert.deepEqual(row?.command, bad);
+  // The later change names a revision that the server does not have.
   await queue.pass();
-  assert.deepEqual([...queue.rows.keys()], ['words-bad']);
+  assert.deepEqual([...queue.rows.keys()], ['words-bad', 'later-bad']);
+  assert.equal(queue.rows.get('later-bad')?.refusal, null);
+});
+
+await test('a server that fails every write parks nothing, and all goes when it is back', async () => {
+  let isBroken = true;
+  const ids = Array.from({ length: 12 }, (_, index) => `t${String(index)}`);
+  const queue = taskQueueOf(ids.map(createOf), () =>
+    isBroken ? failedWith(500) : accepted,
+  );
+  for (; queue.now < 48 * 60 * minute; queue.now += minute) await queue.pass();
+  assert.equal(queue.rows.size, ids.length);
+  for (const { refusal, failed } of queue.rows.values()) {
+    assert.equal(refusal, null);
+    assert.ok((failed?.count ?? 0) <= 5);
+  }
+  isBroken = false;
+  while (queue.sent.length === 0) {
+    queue.now += minute;
+    await queue.pass();
+  }
+  assert.equal(queue.rows.size, 0);
 });
 
 for (const [name, answer] of [
@@ -290,7 +314,7 @@ for (const [name, answer] of [
     }
     for (const row of queue.rows.values()) {
       assert.equal(row.refusal, null);
-      assert.equal(row.failed, undefined);
+      assert.equal(row.failed?.count ?? 0, 0);
     }
     assert.equal(queue.rows.size, 2);
   });
@@ -299,12 +323,32 @@ await test('a 503 counts against a command only when the server accepts another 
   const queue = taskQueueOf([createOf('slow'), createOf('good')], (id) =>
     id === 'create-slow' ? failedWith(503, 'storage_unavailable') : accepted,
   );
+  const failed = () => queue.rows.get('create-slow')?.failed;
   assert.equal(await queue.pass(), 'held');
   assert.equal(queue.rows.has('create-good'), false);
-  assert.equal(queue.rows.get('create-slow')?.failed?.count, 1);
+  assert.deepEqual(failed(), { count: 1, at: new Date(0).toISOString() });
   queue.now += minute;
   await queue.pass();
-  assert.equal(queue.rows.get('create-slow')?.failed?.count, 1);
+  assert.equal(failed()?.count, 1);
+  // The command that failed goes last, and the proof came before it.
+  queue.now += minute;
+  queue.add(createOf('fine'));
+  await queue.pass();
+  assert.deepEqual(queue.sent, ['create-fine', 'create-slow']);
+  assert.equal(failed()?.count, 2);
+});
+
+await test('commands that always get 503 do not block the others', async () => {
+  const slow = ['a', 'b', 'c', 'd', 'e'];
+  const queue = taskQueueOf([...slow, 'good'].map(createOf), (id) =>
+    id === 'create-good' ? accepted : failedWith(503, 'storage_unavailable'),
+  );
+  for (let pass = 0; pass < 3; pass += 1) {
+    await queue.pass();
+    queue.now += 5 * minute;
+  }
+  assert.equal(queue.rows.has('create-good'), false);
+  assert.equal(queue.rows.size, slow.length);
 });
 
 await test('one pass stops after two commands that the server cannot process', async () => {
