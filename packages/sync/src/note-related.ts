@@ -44,9 +44,21 @@ const linkWeight = 1.5;
 /** A note with less than this part of the best score is not related. */
 const enoughPart = 0.25;
 
+/**
+ * English words that join others. In a small workspace few notes hold them, so
+ * the count of the notes cannot tell them from a word with a meaning.
+ */
+const joiningWords = new Set(
+  'about after also been before could does each from have here into just more most only other over should some such than that their them then there these they this those very were what when where which while will with would your'.split(
+    ' ',
+  ),
+);
+
 /** Whether a word can say what a note is about. */
 const isTelling = (term: string): boolean =>
-  !/^[\d.,]+$/.test(term) && (term.length > 3 || /[^\p{ASCII}]/u.test(term));
+  !joiningWords.has(term) &&
+  !/^[\d.,]+$/.test(term) &&
+  (term.length > 3 || /[^\p{ASCII}]/u.test(term));
 
 type Shared = {
   score: number;

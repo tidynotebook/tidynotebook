@@ -47,6 +47,14 @@ await test('one shared word or a common word relates no notes', () => {
   assert.deepEqual(paths(index, 'a.md'), []);
 });
 
+await test('words that only join others relate no notes', () => {
+  const index = indexOf({
+    'a.md': 'With tomatoes from there.',
+    'b.md': 'With flour from there.',
+  });
+  assert.deepEqual(paths(index, 'a.md'), []);
+});
+
 await test('a shared tag or a link to the same note relates two notes', () => {
   const index = indexOf({
     'a.md': 'One. #garden',
