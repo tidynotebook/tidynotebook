@@ -62,6 +62,12 @@ text.
 Links continue to work when you rename or move a note. To see which notes link
 to the open note, look at **Links to this note** in the panel on the right.
 
+## Make a to-do from a line
+
+Put the cursor on a line and press <kbd>Ctrl + Shift + Enter</kbd>. The panel on
+the right shows the to-dos of the note. See
+[Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+
 ## Delete a note, or get it back
 
 - **Delete:** open the menu of the note and select **Move to Trash**. If you do

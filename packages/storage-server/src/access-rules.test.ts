@@ -59,6 +59,8 @@ const rules: Readonly<Record<string, Access>> = {
   account_themes: personal('read insert delete'),
   accounts: { owner: 'read' },
   api_keys: closed,
+  app_changes: closed,
+  app_sources: closed,
   archive_delete_claims: closed,
   archive_import_activity_retries: closed,
   archive_import_deletes: memberOwned('insert'),

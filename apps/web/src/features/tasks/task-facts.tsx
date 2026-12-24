@@ -1,8 +1,10 @@
 import type { MouseEvent, MouseEventHandler, ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
   BellIcon,
   CalendarIcon,
   CheckIcon,
+  FileTextIcon,
   Inline,
   LinkIcon,
   RepeatIcon,
@@ -16,6 +18,8 @@ import {
   type Task,
   type TaskCompletion,
 } from '@tidynotebook/core';
+import { NoteSourceName } from './note-source-name.tsx';
+import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
 import { deadlineLabel } from './date-labels.ts';
 import type { TaskPanelField } from './task-panel-field.ts';
@@ -100,11 +104,15 @@ function PanelMark({
 export function TaskPanelMarks({
   task,
   open,
+  linkNote = false,
 }: {
-  task: Pick<Task, 'reminders' | 'repeat' | 'source'>;
+  task: Pick<Task, 'reminders' | 'repeat' | 'source' | 'workspaceId'>;
+  /** Opens the note that the task comes from, in place of the side panel. */
+  linkNote?: boolean;
   open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
 }) {
   const source = sourceAddress(task.source?.url);
+  const note = sourceNote(task);
   return (
     <>
       {!!task.reminders.length && (
@@ -131,14 +139,33 @@ export function TaskPanelMarks({
           {repeatLabel(task.repeat)}
         </PanelMark>
       )}
-      {source && (
+      {note && linkNote && (
+        <Link
+          to={note.path}
+          className={taskMarkClassName() + ' min-w-0'}
+          data-tooltip="Open the note"
+        >
+          <FileTextIcon className="size-icon-property shrink-0" />
+          <NoteSourceName fileId={note.fileId} />
+        </Link>
+      )}
+      {source && !(note && linkNote) && (
         <PanelMark
           field="source"
           open={open}
-          label={'Source, ' + sourceHost(source)}
+          label={note ? 'Source, a note' : 'Source, ' + sourceHost(source)}
         >
-          <LinkIcon className="size-icon-property shrink-0" />
-          <span className="truncate">{sourceHost(source)}</span>
+          {note ? (
+            <>
+              <FileTextIcon className="size-icon-property shrink-0" />
+              <NoteSourceName fileId={note.fileId} />
+            </>
+          ) : (
+            <>
+              <LinkIcon className="size-icon-property shrink-0" />
+              <span className="truncate">{sourceHost(source)}</span>
+            </>
+          )}
         </PanelMark>
       )}
     </>
@@ -193,7 +220,7 @@ export function TaskFacts({
           </span>
         </Inline>
       )}
-      <TaskPanelMarks task={task} open={openPanel} />
+      <TaskPanelMarks task={task} open={openPanel} linkNote />
       {workspace && <span className="min-w-0 truncate">{workspace}</span>}
     </Inline>
   );

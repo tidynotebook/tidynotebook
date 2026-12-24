@@ -14,6 +14,7 @@ export default defineConfig({
     './src/schema.ts',
     './src/favorites-schema.ts',
     './src/mail-schema.ts',
+    './src/app-changes-schema.ts',
   ],
   out: './migrations',
   strict: true,

@@ -537,6 +537,11 @@ export type HistoryRevision = {
     readonly formerMember: boolean;
     readonly colorSlot?: number | undefined;
   }[];
+  /**
+   * Present when a connected app wrote this revision for the account that
+   * reads it. The name is present only while the app has access.
+   */
+  readonly app?: { readonly name: string | null };
 
   readonly clientTime: string;
   readonly serverTime: string;

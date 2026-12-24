@@ -1,5 +1,5 @@
 {
-  "id": "3f647397-dd91-4664-bbec-fbca85058bf0",
+  "id": "1ffe5eb9-a545-41d4-9e56-b664acf301fa",
   "prevId": "4988a483-a02a-4cf2-8426-8daee34952da",
   "version": "7",
   "dialect": "postgresql",
@@ -7551,74 +7551,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.workspace_favorites": {
-      "name": "workspace_favorites",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "batches": {
-          "name": "batches",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "workspace_favorites_membership_fk": {
-          "name": "workspace_favorites_membership_fk",
-          "tableFrom": "workspace_favorites",
-          "tableTo": "memberships",
-          "columnsFrom": ["workspace_id", "account_id"],
-          "columnsTo": ["workspace_id", "account_id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "workspace_favorites_workspace_id_account_id_pk": {
-          "name": "workspace_favorites_workspace_id_account_id_pk",
-          "columns": ["workspace_id", "account_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "workspace_favorites_items_check": {
-          "name": "workspace_favorites_items_check",
-          "value": "jsonb_typeof(\"workspace_favorites\".\"items\") = 'array' and jsonb_array_length(\"workspace_favorites\".\"items\") <= 200"
-        },
-        "workspace_favorites_batches_check": {
-          "name": "workspace_favorites_batches_check",
-          "value": "jsonb_typeof(\"workspace_favorites\".\"batches\") = 'array' and jsonb_array_length(\"workspace_favorites\".\"batches\") <= 50"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.mail_days": {
       "name": "mail_days",
       "schema": "",
@@ -7647,6 +7579,129 @@
           "value": "\"mail_days\".\"sent\" > 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.app_changes": {
+      "name": "app_changes",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changeset_id": {
+          "name": "changeset_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "app_changes_source_idx": {
+          "name": "app_changes_source_idx",
+          "columns": [
+            {
+              "expression": "source_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "changeset_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "app_changes_changeset_fk": {
+          "name": "app_changes_changeset_fk",
+          "tableFrom": "app_changes",
+          "tableTo": "changesets",
+          "columnsFrom": ["workspace_id", "changeset_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "app_changes_workspace_id_changeset_id_pk": {
+          "name": "app_changes_workspace_id_changeset_id_pk",
+          "columns": ["workspace_id", "changeset_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.app_sources": {
+      "name": "app_sources",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "grant_id": {
+          "name": "grant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "app_sources_grant_id_auth_oauth_consent_id_fk": {
+          "name": "app_sources_grant_id_auth_oauth_consent_id_fk",
+          "tableFrom": "app_sources",
+          "tableTo": "auth_oauth_consent",
+          "columnsFrom": ["grant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "app_sources_grant_id_unique": {
+          "name": "app_sources_grant_id_unique",
+          "nullsNotDistinct": false,
+          "columns": ["grant_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

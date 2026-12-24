@@ -121,6 +121,18 @@ The access is for all your workspaces. An agent cannot delete anything
 permanently, invite people, or change your settings. See
 [what an agent can do](mcp-tools.md) for the full list.
 
+## See what an agent changed
+
+Open the note, select **Note actions**, and then select **Version history**.
+Each version that an agent made for you shows **through** and the name that the
+agent gives itself. Select a version to see the change, or select **Restore** to
+go back to an older version.
+
+Only you see this mark. Other members of the workspace see only your name. After
+you disconnect the agent, you see **through a connected app**, without its name.
+
+A version from before Tidy Notebook kept this mark shows nothing.
+
 ## Disconnect an agent
 
 1. Open **Settings**, then **API keys and apps**.
