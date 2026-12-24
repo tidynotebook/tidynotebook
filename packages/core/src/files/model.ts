@@ -124,6 +124,8 @@ export type StoredRevisionInput = Omit<RevisionInput, 'content'> & {
 export type DocumentWrite = {
   readonly fileId: string;
   readonly bytes: Uint8Array;
+  /** False when the workspace already holds this document, as after a move. */
+  readonly changed: boolean;
   readonly epoch: number;
   readonly state: Uint8Array;
   readonly merged: boolean;

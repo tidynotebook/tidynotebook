@@ -1,8 +1,10 @@
 import {
+  Annotation,
   Compartment,
   Facet,
   StateEffect,
   type EditorState,
+  type Transaction,
 } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 /** The bound document supplies its existing local undo manager here. */
@@ -11,12 +13,26 @@ export type DocumentHistory = {
   canRedo(): boolean;
   undo(): boolean;
   redo(): boolean;
+  /** Ends the undo step, so the next edit starts a new one. */
+  closeStep(): void;
   watch(listener: () => void): () => void;
 };
 export const documentHistory = Facet.define<
   DocumentHistory,
   DocumentHistory | null
 >({ combine: (values) => values[0] ?? null });
+
+/** Marks a transaction that an undo or a redo of the bound document wrote. */
+export const historyStep = Annotation.define<true>();
+
+/** Whether an undo or a redo of the person wrote one transaction. */
+export function isHistoryStep(transaction: Transaction): boolean {
+  return (
+    transaction.annotation(historyStep) === true ||
+    transaction.isUserEvent('undo') ||
+    transaction.isUserEvent('redo')
+  );
+}
 
 /** Availability of the bound document's local history. */
 export type EditorHistoryState = {

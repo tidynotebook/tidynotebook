@@ -47,6 +47,7 @@ import type { renderMarkdown } from '@tidynotebook/markdown';
 
 import {
   type AttachmentStore,
+  type NotePreparation,
   type WorkspaceStoreHandle,
 } from '@tidynotebook/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
@@ -217,7 +218,7 @@ export type HandlerDependencies = {
   /** Tells the process that a legal document changed. */
   readonly legalChanged?: () => void;
   /** The workspace content store of the deployment. */
-  readonly content?: WorkspaceStore;
+  readonly content?: WorkspaceStore & Partial<NotePreparation>;
   /** The attachment store of the deployment. */
   readonly attachments?: AttachmentStore;
   /**
@@ -314,7 +315,7 @@ export function createHandlers(
   const accountHandlers = createAccountHandlers(
     store,
     async (stored) => (await settings.legal(stored)).documents,
-    config.accountPortal,
+    { accountPortal: config.accountPortal, supportUrl: config.mailSupportUrl },
     usage,
     config.mcpOrigin !== null,
     config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,

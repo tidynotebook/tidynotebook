@@ -69,6 +69,21 @@ await test('the screen names the portal only when the installation has one', () 
   for (const sentence of plain) assert.doesNotMatch(sentence, /\d{4}-|_/);
 });
 
+await test('a lock by support never sends the person to billing', () => {
+  const sentences = lockedSentences(
+    {
+      controls: { ...controls, removalAt: null },
+      accountPortal: true,
+      supportLock: { url: null },
+    },
+    now,
+  );
+  assert.deepEqual(sentences, [
+    'Your notes are safe, but you cannot change them now.',
+    'Contact support to unlock the account. A payment does not unlock it.',
+  ]);
+});
+
 await test('a read of the account again adopts it, signs out a gone account, and keeps it through a failure', () => {
   const read = { startedIn: 3, finishedIn: 3 };
   assert.equal(

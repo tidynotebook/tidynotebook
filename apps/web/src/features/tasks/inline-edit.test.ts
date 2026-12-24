@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/core';
 import {
   editsChangedField,
+  keptRanges,
   rollPastWeekday,
   taskEditFields,
   typedParts,
@@ -211,4 +212,14 @@ await test('a newer task meets a draft only on the same field', () => {
     editsChangedField({ repeat: null }, task, { ...task, repeat: null }),
     true,
   );
+});
+
+await test('words kept as text stay so until an edit changes them', () => {
+  const line = 'Watch Friday Night Lights';
+  const kept = [{ start: 6, end: 12 }];
+  assert.deepEqual(keptRanges(kept, line, line + ' tomorrow'), kept);
+  assert.deepEqual(keptRanges(kept, line, 'Re' + line), [
+    { start: 8, end: 14 },
+  ]);
+  assert.deepEqual(keptRanges(kept, line, 'Watch Frida Night Lights'), []);
 });
