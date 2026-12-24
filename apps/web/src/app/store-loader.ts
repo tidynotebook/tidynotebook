@@ -4,6 +4,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { whenIdle } from '../lib/when-idle.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import { keptAccountId } from './kept-account.ts';
+import type { SessionValue } from './session-context.ts';
 import type { StoreValue } from './store-context.ts';
 
 /** Opens the IndexedDB store of the page origin once. */
@@ -65,8 +66,9 @@ export async function clearOtherAccounts(
  */
 export function useIdleAccountReset(
   store: LocalStore | null,
-  confirmedAccountId: string | null,
+  { account, confirmed }: Pick<SessionValue, 'account' | 'confirmed'>,
 ): void {
+  const confirmedAccountId = confirmed ? (account?.accountId ?? null) : null;
   useEffect(() => {
     if (store === null || confirmedAccountId === null) return;
     // The reset locks every table, so it waits until the page has read what it
