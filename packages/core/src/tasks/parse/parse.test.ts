@@ -131,7 +131,9 @@ for (const [text, title, due] of phrases)
     assert.equal(parsed.title, title);
     assert.deepEqual(issues, []);
     assert.equal(
-      [relative?.date ?? day, relative?.time ?? time].filter(Boolean).join(' '),
+      [relative?.date ?? day, relative?.time ?? time]
+        .filter((value) => typeof value === 'string')
+        .join(' '),
       due,
     );
   });
