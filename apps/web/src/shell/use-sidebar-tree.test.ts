@@ -90,6 +90,7 @@ async function openTree(t: TestContext, order: NoteOrder) {
     status: 'signed-in',
     account,
     error: null,
+    confirmed: true,
     refresh: () => {},
     recheck: () => {},
     signOut: () => Promise.resolve(),
