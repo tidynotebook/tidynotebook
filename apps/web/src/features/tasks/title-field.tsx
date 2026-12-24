@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, type RefObject } from 'react';
-import type { TaskPart } from '@tidynotebook/core';
+import type { InputRange, TaskPart } from '@tidynotebook/core';
 import {
   inlineTextAreaClassName,
   taskTitleMatchClasses,
@@ -33,7 +33,7 @@ export function TaskTitleField({
   parts,
   change,
   memberName,
-  remove,
+  keepAsText,
   readOnly = false,
   autoFocus = true,
 }: {
@@ -45,17 +45,16 @@ export function TaskTitleField({
   parts: readonly TaskPart[];
   change: (value: string) => void;
   memberName: (id: string) => string;
-  remove: (parts: readonly TaskPart[]) => void;
+  /** Takes a match back, so its words stay in the name of the task. */
+  keepAsText: (range: InputRange, parts: readonly TaskPart[]) => void;
 }) {
   const matches = taskTitleMatches(line, parts);
-  function eraseMatch(input: HTMLTextAreaElement) {
+  function releaseMatch(input: HTMLTextAreaElement) {
     if (input.readOnly || input.selectionStart !== input.selectionEnd)
       return false;
     const match = matches.find((part) => part.end === input.selectionStart);
     if (!match) return false;
-    input.setRangeText('', match.start, match.end, 'start');
-    change(input.value);
-    remove(match.parts);
+    keepAsText(match, match.parts);
     return true;
   }
   useLayoutEffect(() => {
@@ -68,7 +67,7 @@ export function TaskTitleField({
         !event.isComposing &&
         event.cancelable &&
         input &&
-        eraseMatch(input)
+        releaseMatch(input)
       )
         event.preventDefault();
     }
@@ -115,7 +114,7 @@ export function TaskTitleField({
             !event.ctrlKey &&
             !event.altKey &&
             !event.metaKey &&
-            eraseMatch(event.currentTarget)
+            releaseMatch(event.currentTarget)
           )
             event.preventDefault();
         }}
@@ -125,10 +124,16 @@ export function TaskTitleField({
         aria-relevant="additions text"
         className="sr-only"
       >
-        {matches.map((match) => (
-          <span key={match.parts[0]?.kind}>
-            {match.parts.map((part) => matchValue(part, memberName)).join(', ')}
-            .{' '}
+        {matches.map(({ parts }, i) => (
+          <span
+            key={
+              parts[0]?.kind +
+              (matches.findIndex((m) => m.parts[0]?.kind === parts[0]?.kind) < i
+                ? '-more'
+                : '')
+            }
+          >
+            {parts.map((part) => matchValue(part, memberName)).join(', ')}.{' '}
           </span>
         ))}
       </div>

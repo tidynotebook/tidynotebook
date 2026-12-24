@@ -98,12 +98,6 @@
       "size": 33
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/read-tools.ts",
-      "match": "function `readSearchPosition`",
-      "size": 27
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/task-tools.ts",
       "match": "function `taskWriteTool`",
@@ -179,7 +173,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 272
+      "size": 269
     },
     {
       "rule": "max-lines-per-function",
@@ -710,7 +704,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 144
+      "size": 143
     },
     {
       "rule": "exhaustive-deps",
@@ -721,13 +715,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "File",
-      "size": 869
+      "size": 858
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 639
+      "size": 626
     },
     {
       "rule": "complexity",
@@ -910,12 +904,6 @@
       "size": 50
     },
     {
-      "rule": "complexity",
-      "file": "packages/core/src/tasks/parse/parse.ts",
-      "match": "function `parseTaskInput`",
-      "size": 43
-    },
-    {
       "rule": "max-lines",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "File",
@@ -931,7 +919,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 1106
+      "size": 996
     },
     {
       "rule": "max-lines-per-function",
@@ -973,7 +961,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 2025
+      "size": 2002
     },
     {
       "rule": "max-lines",

@@ -80,6 +80,23 @@ type Parse<P extends Range & { readonly kind: string }, I extends Range> = {
   readonly issues: readonly I[];
 };
 
+/** The ranges of a line that an edit left unchanged, at their new place. */
+export function keptRanges<R extends Range>(
+  ranges: readonly R[],
+  before: string,
+  after: string,
+): R[] {
+  const offset = after.length - before.length;
+  return ranges.flatMap((range) => {
+    if (after.slice(0, range.end) === before.slice(0, range.end))
+      return [range];
+    const start = range.start + offset;
+    return start >= 0 && after.slice(start) === before.slice(range.start)
+      ? [{ ...range, start, end: range.end + offset }]
+      : [];
+  });
+}
+
 /** Longer lines compare by their common prefix and suffix only. */
 const alignLimit = 250_000;
 
@@ -213,7 +230,8 @@ export function typedParts<
   return literal.length ? parse(line, literal) : first;
 }
 
-const weekdayPhrase = /^(?:this\s+)?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i;
+const weekdayPhrase =
+  /^(?:(?:due|starting|beginning|by|on|for|from|@)\s+)*(?:this\s+)?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*$/i;
 
 /**
  * The date of a typed weekday with the deadline time that the task keeps. On
