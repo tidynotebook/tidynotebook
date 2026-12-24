@@ -406,7 +406,7 @@ await test('one lease read with no answer delays the send and does not stop it',
   const { keeper } = browser.open('first');
   await browser.advance(0);
   const { store } = browser;
-  const { readLeaseState } = store;
+  const readLeaseState = store.readLeaseState.bind(store);
   store.readLeaseState = silence;
   const hold = answerOf(keeper.gate.hold());
   await browser.advance(4_999);
@@ -427,7 +427,7 @@ for (const [name, answer] of [
     const changes: boolean[] = [];
     keeper.onChange((held) => changes.push(held));
     const { store } = browser;
-    const { readLeaseState } = store;
+    const readLeaseState = store.readLeaseState.bind(store);
     store.readLeaseState = answer;
     const hold = answerOf(keeper.gate.hold());
     await browser.advance(10_000);
@@ -448,7 +448,7 @@ await test('a late answer of an old check gives no right to send', async () => {
   store.acquireLease = (ownerId, expiresAt, options) =>
     ownerId === 'first'
       ? old.answer
-      : acquireLease.call(store, ownerId, expiresAt, options);
+      : acquireLease(ownerId, expiresAt, options);
   await browser.advance(checkMs + 5_000);
   assert.equal(first.keeper.held(), false);
   store.acquireLease = acquireLease;
@@ -492,7 +492,7 @@ await test('a pause during a check costs the tab one second', async () => {
 await test('a pause during a lease read does not stop the send', async () => {
   const { browser, first, second } = await twoTabs();
   const { store } = browser;
-  const { readLeaseState } = store;
+  const readLeaseState = store.readLeaseState.bind(store);
   const slow = later<typeof store.lease>();
   const old = store.lease;
   store.readLeaseState = () => slow.answer;
@@ -512,7 +512,7 @@ await test('a pause during a lease read does not stop the send', async () => {
 await test('a pause during a lease read that lasts too long sends nothing', async () => {
   const { browser, first, second } = await twoTabs();
   const { store } = browser;
-  const { readLeaseState } = store;
+  const readLeaseState = store.readLeaseState.bind(store);
   const slow = later<typeof store.lease>();
   const old = store.lease;
   store.readLeaseState = () => slow.answer;

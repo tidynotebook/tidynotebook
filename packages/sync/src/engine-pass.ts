@@ -44,12 +44,12 @@ export function startPass(
       signal.throwIfAborted();
       return send(input, signal);
     };
-  const { commit, sendTask } = operations;
+  const { sendTask } = operations;
   return {
     signal: pass.signal,
     operations: {
       ...operations,
-      commit: whenHeld(commit),
+      commit: whenHeld((input, signal) => operations.commit(input, signal)),
       ...(sendTask === undefined ? {} : { sendTask: whenHeld(sendTask) }),
     },
     isLeaseLost: () => leaseLost,
