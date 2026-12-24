@@ -15,10 +15,9 @@ AS $function$
     f.head_revision_id, f.path, f.deleted, h.restored_from
   FROM (
     -- The page comes from the index first. One more change than the page fills
-    -- the place of the change that the cursor names.
+    -- the place of the change that the cursor names. The conditions are not
+    -- joins, because a join reads all the changes of the app.
     SELECT c.at, c.workspace_id, c.changeset_id FROM public.app_changes c
-    JOIN public.memberships m ON m.workspace_id = c.workspace_id AND m.account_id = public.notesapp_current_account()
-    JOIN public.workspaces w ON w.id = c.workspace_id AND w.deleting_at IS NULL
     WHERE c.source_id = (
         SELECT s.id FROM public.app_sources s
         JOIN public.auth_oauth_consent g ON g.id = s.grant_id
@@ -27,7 +26,11 @@ AS $function$
       AND (c.at, c.changeset_id) <= (
         coalesce('epoch'::timestamptz + p_micros * interval '1 microsecond', 'infinity'),
         coalesce(p_changeset, 'ffffffff-ffff-ffff-ffff-ffffffffffff'))
-      AND EXISTS (SELECT 1 FROM public.revisions v WHERE v.workspace_id = c.workspace_id AND v.changeset_id = c.changeset_id)
+      AND c.workspace_id = ANY (ARRAY(
+        SELECT m.workspace_id FROM public.memberships m
+        JOIN public.workspaces w ON w.id = m.workspace_id AND w.deleting_at IS NULL
+        WHERE m.account_id = public.notesapp_current_account()))
+      AND (SELECT true FROM public.revisions v WHERE v.workspace_id = c.workspace_id AND v.changeset_id = c.changeset_id LIMIT 1)
     ORDER BY c.at DESC, c.changeset_id DESC
     LIMIT p_limit + 1
   ) a
