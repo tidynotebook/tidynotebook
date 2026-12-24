@@ -31,18 +31,27 @@ export function daysUntil(instant: string, now: number): string | null {
   return days === 1 ? 'in 1 day' : `in ${String(days)} days`;
 }
 
+/** Who can unlock the account, and what the person does for it. */
+export function unlockSentence(
+  account: Pick<Account, 'accountPortal' | 'supportLock'>,
+): string {
+  if (account.supportLock !== undefined)
+    return 'Contact support to unlock the account. A payment does not unlock it.';
+  return account.accountPortal
+    ? 'Open billing to unlock the account.'
+    : 'Ask the administrator of this installation to unlock the account.';
+}
+
 /** The sentences of the locked screen, in the order a person reads them. */
 export function lockedSentences(
-  account: Pick<Account, 'controls' | 'accountPortal'>,
+  account: Pick<Account, 'controls' | 'accountPortal' | 'supportLock'>,
   now: number,
 ): readonly string[] {
   const trial = trialStatus(account.controls, now);
   const sentences = [
     ...(trial === null ? [] : [trial]),
     'Your notes are safe, but you cannot change them now.',
-    account.accountPortal
-      ? 'Open billing to unlock the account.'
-      : 'Ask the administrator of this installation to unlock the account.',
+    unlockSentence(account),
   ];
   const removal =
     account.controls.removalAt === null
