@@ -375,6 +375,18 @@ for (const [name, order] of [
     assert.doesNotMatch(await d.onDevice(), /mine|deleted-for-good/);
   });
 
+for (const hearsOfTrash of [true, false])
+  await test(`the person deletes a note for good that this device still holds as live, with Trash news: ${hearsOfTrash}`, async (t) => {
+    const d = await device(t);
+    await d.type('Text mine');
+    await d.save('Text mine');
+    await d.store.setDeletedHere(...place, ['note'], true);
+    if (hearsOfTrash) await d.feed('trash', '', null);
+    await d.deleted();
+    assert.deepEqual(await d.kept(), []);
+    assert.doesNotMatch(await d.onDevice(), /mine/);
+  });
+
 for (const [name, undo] of [
   [
     'the server refused it',
@@ -386,13 +398,15 @@ for (const [name, undo] of [
   ],
 ] as const)
   await test(`a choice to delete here ends when ${name}`, async (t) => {
-    const d = await device(t);
-    await d.feed('trash', '', null);
-    await d.store.setDeletedHere(...place, ['note'], true);
-    await undo(d);
-    await d.type('Text mine');
-    await d.deleted();
-    assert.deepEqual(await d.kept(), keptAs('Text mine'));
+    for (const heardOfTrash of [true, false]) {
+      const d = await device(t);
+      if (heardOfTrash) await d.feed('trash', '', null);
+      await d.store.setDeletedHere(...place, ['note'], true);
+      await undo(d);
+      await d.type('Text mine');
+      await d.deleted();
+      assert.deepEqual(await d.kept(), keptAs('Text mine'));
+    }
   });
 
 await test('two tabs and a repeated start keep one record', async (t) => {

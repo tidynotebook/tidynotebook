@@ -29,6 +29,7 @@ import {
 import {
   validateAcceptedFile,
   validateCheckpoint,
+  validatePreference,
   validateRecovery,
   validateSnapshotItem,
 } from '../migrations.ts';
@@ -90,6 +91,24 @@ const fileOf = (tables: Tables, key: DocumentKey): Promise<FileRow | null> =>
     .then((stored: unknown) =>
       stored === undefined ? null : validateAcceptedFile(stored),
     );
+
+/**
+ * Whether the person deleted this note for good on this device.
+ *
+ * A restore ends that choice, and it gives the note a new head. A live note
+ * with the head of the choice was not restored: this device has not heard yet
+ * that the note is in Trash.
+ */
+async function wasDeletedHere(
+  tables: Tables,
+  key: DocumentKey,
+  file: FileRow | null,
+): Promise<boolean> {
+  const stored: unknown = await tables.preferences.get(deletedHereKey(key));
+  if (stored === undefined) return false;
+  if (file === null || file.deleted || file.acceptedPath === null) return true;
+  return validatePreference(stored).value === file.acceptedHeadRevisionId;
+}
 
 /** The texts of the queued saves of one note, and whether `row` holds each. */
 async function queuedTexts(
@@ -334,12 +353,9 @@ async function forgetDeletedFile(
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
   const file = await fileOf(tables, key);
-  const isInTrash = file === null || file.deleted || file.acceptedPath === null;
-  const wasDeletedHere =
-    (await tables.preferences.get(deletedHereKey(key))) !== undefined;
+  const isDeletedHere = await wasDeletedHere(tables, key, file);
   await tables.preferences.delete(deletedHereKey(key));
-  // A restore after the choice of the person ends that choice.
-  if (wasDeletedHere && isInTrash) {
+  if (isDeletedHere) {
     await removeFile(ctx, key);
     return false;
   }
@@ -446,24 +462,27 @@ export function createDeletedWords({
   return {
     setDeletedHere: (accountId, workspaceId, fileIds, isDeleted) =>
       guard('noting a permanent deletion of this device', () =>
-        db.transaction('rw', tables.preferences, async () => {
-          const keys = fileIds.map((fileId) =>
-            deletedHereKey({ serverOrigin, accountId, workspaceId, fileId }),
-          );
-          if (!isDeleted) {
-            await tables.preferences.bulkDelete(keys);
-            return;
-          }
-          await tables.preferences.bulkPut(
-            keys.map(([, , , name]) => ({
-              serverOrigin,
-              accountId,
-              workspaceId,
-              name,
-              value: '1',
-            })),
-          );
-        }),
+        db.transaction(
+          'rw',
+          tables.preferences,
+          tables.acceptedFiles,
+          async () => {
+            for (const fileId of fileIds) {
+              const key = { serverOrigin, accountId, workspaceId, fileId };
+              const [, , , name] = deletedHereKey(key);
+              if (isDeleted)
+                await tables.preferences.put({
+                  serverOrigin,
+                  accountId,
+                  workspaceId,
+                  name,
+                  value:
+                    (await fileOf(tables, key))?.acceptedHeadRevisionId ?? '',
+                });
+              else await tables.preferences.delete(deletedHereKey(key));
+            }
+          },
+        ),
       ),
   };
 }
