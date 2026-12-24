@@ -84,11 +84,13 @@ BEGIN
 	DELETE FROM public.note_documents
 	WHERE workspace_id = p_workspace_id AND file_id = ANY(p_file_ids);
 
-	DELETE FROM public.note_client_bindings
-	WHERE workspace_id = p_workspace_id AND file_id = ANY(p_file_ids);
-
 	DELETE FROM public.files
 	WHERE workspace_id = p_workspace_id AND id = ANY(p_file_ids);
+
+	-- After the files: a client that binds now holds a lock on its file, so the
+	-- statement before this one waits for it and this one sees its row.
+	DELETE FROM public.note_client_bindings
+	WHERE workspace_id = p_workspace_id AND file_id = ANY(p_file_ids);
 
 	INSERT INTO public.purge_markers (workspace_id, file_id, purged_at)
 	SELECT p_workspace_id, unnest(p_file_ids), clock_timestamp()

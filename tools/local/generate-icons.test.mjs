@@ -137,6 +137,7 @@ await test('the check command refuses a changed icon', async () => {
       'packages/ui/src/icons.tsx',
       'packages/ui/src/themes/default.ts',
       'apps/web/icons',
+      'integrations/tidy-notebook/assets',
     ]) {
       await mkdir(dirname(join(directory, path)), { recursive: true });
       await cp(resolve(root, path), join(directory, path), { recursive: true });

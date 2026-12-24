@@ -8,6 +8,7 @@ import {
   currentPeer,
   dropEmptyRoom,
   readNote,
+  refreshRoom,
 } from './peers.ts';
 import { sendPresence } from './presence.ts';
 import {
@@ -55,10 +56,17 @@ export async function joinNote(
   const knownHead = room?.head;
   const admittedKey = consentKey(state);
   const { resets } = state;
-  const current = await readNote(state, connection, note, {
-    bind: true,
-    ...(knownHead === undefined ? {} : { knownHead }),
-  });
+  const reading = { workspaceId: note.workspaceId, changed: false };
+  state.joins.add(reading);
+  let current: Awaited<ReturnType<typeof readNote>>;
+  try {
+    current = await readNote(state, connection, note, {
+      bind: true,
+      ...(knownHead === undefined ? {} : { knownHead }),
+    });
+  } finally {
+    state.joins.delete(reading);
+  }
   if (state.ended.has(connection)) return;
   if (state.resets !== resets)
     return stop(connection, note.roomId, 'unavailable');
@@ -86,7 +94,7 @@ export async function joinNote(
     state.memory += room.document.byteLength;
   }
   const target = room;
-  await serial(target, async () => {
+  const joined = serial(target, async () => {
     if (state.ended.has(connection)) return dropEmptyRoom(state, target);
     if (state.resets !== resets) {
       dropEmptyRoom(state, target);
@@ -130,4 +138,6 @@ export async function joinNote(
         writeAwareness(peer, other.awareness);
     await sendPresence(state, note.workspaceId);
   });
+  if (reading.changed) refreshRoom(state, target);
+  await joined;
 }

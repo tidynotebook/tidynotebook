@@ -1,5 +1,6 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { fail, type Result } from './model.ts';
+import { stableRead } from './permit.ts';
 import type { SyncAreas, SyncEntityKind, WorkspaceStore } from './ports.ts';
 
 export type ChangePosition = {
@@ -60,6 +61,6 @@ export function listWorkspaceChanges(
         return fail('forbidden');
       return tx.changeSummaries(query);
     },
-    { readOnly: true, isolation: 'repeatable-read' },
+    stableRead,
   );
 }
