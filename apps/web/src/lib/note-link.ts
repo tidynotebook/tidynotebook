@@ -46,29 +46,47 @@ export function resolveLinkAction(
 
 type NamedNote = { readonly fileId: string; readonly path: string };
 
+function noteActionOf({ kind, target }: LinkTarget, sourcePath: string) {
+  if (kind === 'wiki') return { kind } as const;
+  const action = resolveLinkAction(target, sourcePath);
+  return action.kind === 'external' || action.kind === 'none' ? null : action;
+}
+
+/** Whether a link names a note, which can also be one that does not exist. */
+export function namesNote(target: LinkTarget, sourcePath: string): boolean {
+  return noteActionOf(target, sourcePath) !== null;
+}
+
 /**
- * The note of a list that a link names, `missing` when the list holds no such
- * note, or `null` for a link that names no note.
+ * The note of a list that a link names, or `null` for a link that names no
+ * note. A name that no note has is `missing`. An identifier that the list does
+ * not hold is `unlisted`: the note can be in the trash or in another workspace.
  */
 export function linkedNote<Note extends NamedNote>(
-  { kind, target }: LinkTarget,
+  link: LinkTarget,
   sourcePath: string,
   notes: readonly Note[],
-): Note | 'missing' | null {
-  const action: LinkAction | { readonly kind: 'wiki' } =
-    kind === 'wiki' ? { kind } : resolveLinkAction(target, sourcePath);
-  if (action.kind === 'external' || action.kind === 'none') return null;
+): Note | 'missing' | 'unlisted' | null {
+  const action = noteActionOf(link, sourcePath);
+  if (action === null) return null;
   if (action.kind === 'note-id')
-    return notes.find((note) => note.fileId === action.fileId) ?? 'missing';
+    return notes.find((note) => note.fileId === action.fileId) ?? 'unlisted';
   const path =
     action.kind === 'wiki'
-      ? wikiLinkResolver(notes.map((note) => note.path))(target, sourcePath)
+      ? wikiLinkResolver(notes.map((note) => note.path))(
+          link.target,
+          sourcePath,
+        )
       : action.path;
   return notes.find((note) => note.path === path) ?? 'missing';
 }
 
 /** The copy shown when a written note name matches no note. */
 export const missingNoteNotice = 'No note has that name yet.';
+
+/** The copy of a preview whose link holds an identifier outside the list. */
+export const unlistedNoteNotice =
+  'This note is not in the list. Open the link to see more.';
 
 /** The message for an address that the shared policy refuses. */
 export const blockedLinkNotice =

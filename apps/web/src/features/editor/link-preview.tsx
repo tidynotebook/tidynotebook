@@ -18,8 +18,16 @@ import {
 import type { LinkPreviewRequest, LinkTarget } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 import { Inset, LoadingState, Popover, rowClassName } from '@tidynotebook/ui';
-import { onLinkOrCard, previewSource } from '../../lib/link-preview.ts';
-import { linkedNote, missingNoteNotice } from '../../lib/note-link.ts';
+import {
+  keyEndsPreview,
+  onLinkOrCard,
+  previewSource,
+} from '../../lib/link-preview.ts';
+import {
+  linkedNote,
+  missingNoteNotice,
+  unlistedNoteNotice,
+} from '../../lib/note-link.ts';
 import { displayNoteName, folderOf } from '../../lib/note-name.ts';
 import { useFiles } from '../../shell/files-context.ts';
 
@@ -50,12 +58,16 @@ export function LinkPreview(props: Props): ReactNode {
     () => linkedNote(request.target, sourcePath, notes),
     [request, sourcePath, notes],
   );
-  return note === null ? null : (
+  if (note === null) return null;
+  return typeof note === 'string' ? (
     <Card
-      key={note === 'missing' ? '' : note.fileId}
+      key={note}
       {...props}
-      note={note === 'missing' ? null : note}
+      note={null}
+      notice={note === 'missing' ? missingNoteNotice : unlistedNoteNotice}
     />
+  ) : (
+    <Card key={note.fileId} {...props} note={note} notice="" />
   );
 }
 
@@ -85,7 +97,7 @@ function useCardEnd(
           event.preventDefault();
           event.stopImmediatePropagation();
           close(by === 'key');
-        } else if (by !== 'key') close(false);
+        } else if (by !== 'key' && keyEndsPreview(event)) close(false);
       },
       { signal, capture: true },
     );
@@ -124,10 +136,13 @@ function Card({
   source,
   request,
   note,
+  notice,
   onOpen,
   onClose,
 }: Props & {
   readonly note: { readonly fileId: string; readonly path: string } | null;
+  /** What the card tells when it has no note. */
+  readonly notice: string;
 }): ReactNode {
   const { store, accountId, workspaceId } = source;
   const id = useId();
@@ -140,7 +155,7 @@ function Card({
   useEffect(() => {
     if (fileId === undefined) return undefined;
     let active = true;
-    store
+    void store
       .readCachedNote(accountId, workspaceId, fileId)
       .then((held) => held?.text ?? null)
       .catch(() => null)
@@ -165,7 +180,7 @@ function Card({
     >
       {note === null ? (
         <Inset pad={2}>
-          <p className="m-0 text-secondary text-muted">{missingNoteNotice}</p>
+          <p className="m-0 text-secondary text-muted">{notice}</p>
         </Inset>
       ) : (
         <>

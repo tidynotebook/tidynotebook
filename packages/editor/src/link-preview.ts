@@ -21,7 +21,8 @@ export type LinkPreviewRequest = {
   readonly by: 'pointer' | 'touch' | 'key';
 };
 
-export type LinkPreviewOpener = (request: LinkPreviewRequest) => void;
+/** Shows a preview, and answers `false` for a link that has none. */
+export type LinkPreviewOpener = (request: LinkPreviewRequest) => boolean;
 
 /** How long a pointer rests on a link before its preview. */
 const restMs = 500;
@@ -49,71 +50,79 @@ function linkTargetOf(
   return linkSpanAt(view.state, view.posAtDOM(element))?.target ?? null;
 }
 
+type PointerAt = Pick<
+  PointerEvent,
+  'pointerType' | 'isPrimary' | 'buttons' | 'clientX' | 'clientY'
+>;
+
 /** Waits for a rest or a press on one link, and swallows the end of a press. */
-class LinkRest implements PluginValue {
-  private timer: number | undefined;
-  private element: HTMLElement | null = null;
+export class LinkRest<Link> {
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private link: Link | null = null;
   private start = { x: 0, y: 0 };
   private pressed = false;
-  private readonly view: EditorView;
-  private readonly open: LinkPreviewOpener;
+  private readonly open: (link: Link, by: 'pointer' | 'touch') => boolean;
 
-  constructor(view: EditorView, open: LinkPreviewOpener) {
-    this.view = view;
+  /** `open` answers whether the link has a preview. */
+  constructor(open: (link: Link, by: 'pointer' | 'touch') => boolean) {
     this.open = open;
   }
 
-  update(): void {}
-
-  destroy(): void {
-    this.cancel();
-  }
-
   cancel(): void {
-    window.clearTimeout(this.timer);
-    this.element = null;
+    clearTimeout(this.timer);
+    this.link = null;
   }
 
-  private wait(element: HTMLElement, by: 'pointer' | 'touch'): void {
+  private wait(link: Link, by: 'pointer' | 'touch'): void {
     this.cancel();
-    this.element = element;
-    this.timer = window.setTimeout(
+    this.link = link;
+    this.timer = setTimeout(
       () => {
-        const target = linkTargetOf(this.view, element);
-        if (target === null) return;
-        this.pressed = by === 'touch';
-        this.open({ target, element, by });
+        // A press on a link with no preview keeps what the browser does.
+        this.pressed = this.open(link, by) && by === 'touch';
       },
       by === 'touch' ? pressMs : restMs,
     );
   }
 
-  move(event: PointerEvent): void {
-    if (event.pointerType === 'touch') {
+  move(at: PointerAt, link: Link | null): void {
+    if (at.pointerType === 'touch') {
       const { x, y } = this.start;
-      if (Math.hypot(event.clientX - x, event.clientY - y) > pressSlop)
-        this.cancel();
+      if (Math.hypot(at.clientX - x, at.clientY - y) > pressSlop) this.cancel();
       return;
     }
-    const element = event.buttons === 0 ? linkElementOf(event.target) : null;
-    if (element === null) this.cancel();
-    else if (element !== this.element) this.wait(element, 'pointer');
+    if (link === null || at.buttons !== 0) this.cancel();
+    else if (link !== this.link) this.wait(link, 'pointer');
   }
 
-  down(event: PointerEvent): void {
+  down(at: PointerAt, link: Link | null): void {
     this.cancel();
     this.pressed = false;
-    this.start = { x: event.clientX, y: event.clientY };
-    const element = linkElementOf(event.target);
-    if (event.pointerType === 'touch' && event.isPrimary && element !== null)
-      this.wait(element, 'touch');
+    this.start = { x: at.clientX, y: at.clientY };
+    if (at.pointerType === 'touch' && at.isPrimary && link !== null)
+      this.wait(link, 'touch');
   }
 
   /** Whether the event ends a press that opened a preview. */
-  ends(event: Event): boolean {
+  ends(event: Pick<Event, 'preventDefault'>): boolean {
     if (!this.pressed) return false;
     event.preventDefault();
     return true;
+  }
+}
+
+class LinkRestPlugin implements PluginValue {
+  readonly rest: LinkRest<HTMLElement>;
+
+  constructor(view: EditorView, open: LinkPreviewOpener) {
+    this.rest = new LinkRest((element, by) => {
+      const target = linkTargetOf(view, element);
+      return target !== null && open({ target, element, by });
+    });
+  }
+
+  destroy(): void {
+    this.rest.cancel();
   }
 }
 
@@ -134,32 +143,32 @@ function previewAtCaret(view: EditorView, open: LinkPreviewOpener): boolean {
 
 export function linkPreview(open: LinkPreviewOpener): Extension {
   return [
-    ViewPlugin.define((view) => new LinkRest(view, open), {
+    ViewPlugin.define((view) => new LinkRestPlugin(view, open), {
       eventHandlers: {
         pointermove(event) {
-          this.move(event);
+          this.rest.move(event, linkElementOf(event.target));
         },
         pointerdown(event) {
-          this.down(event);
+          this.rest.down(event, linkElementOf(event.target));
         },
         pointerup() {
-          this.cancel();
+          this.rest.cancel();
         },
         pointercancel() {
-          this.cancel();
+          this.rest.cancel();
         },
         pointerleave() {
-          this.cancel();
+          this.rest.cancel();
         },
         keydown() {
-          this.cancel();
+          this.rest.cancel();
         },
         // A press must not also select a word, open a menu or follow the link.
         contextmenu(event) {
-          return this.ends(event);
+          return this.rest.ends(event);
         },
         mousedown(event) {
-          return this.ends(event);
+          return this.rest.ends(event);
         },
       },
     }),

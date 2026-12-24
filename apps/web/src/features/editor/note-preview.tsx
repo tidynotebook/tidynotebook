@@ -15,13 +15,12 @@ import { useAttachmentUrls } from './note-editor-attachments.ts';
 const noUploads: ReadonlyMap<string, string> = new Map();
 const noHighlights: readonly string[] = [];
 
-/** Takes the addresses out of a document, so that it asks no other host. */
+/** Takes the addresses out of a document, so that it sends no request. */
 function withoutAddresses(parsed: Document): void {
   for (const link of parsed.querySelectorAll('a[href]'))
     link.removeAttribute('href');
   for (const image of parsed.querySelectorAll('img'))
-    if (!(image.getAttribute('src') ?? '').startsWith('blob:'))
-      image.replaceWith(image.alt);
+    image.replaceWith(image.alt === '' ? 'Picture' : image.alt);
 }
 
 /** Draws inert note content, and marks the given words only in this preview. */
@@ -48,7 +47,7 @@ export default function NotePreview({
   readonly emptyText: string;
   readonly failedText: string;
   readonly highlights?: readonly string[];
-  /** No surface of its own, no address and no scroll, for a small card. */
+  /** No surface, address, picture or scroll of its own, for a small card. */
   readonly plain?: boolean;
   readonly fill?: boolean;
   readonly expandOnPhone?: boolean;
@@ -56,16 +55,18 @@ export default function NotePreview({
   const host = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef(path);
   pathRef.current = path;
+  // A card names a picture and does not load it.
+  const scannedText = plain ? '' : text;
   const { attachmentUrls, scan } = useAttachmentUrls(
     store,
     accountId,
     workspaceId,
     pathRef,
-    text,
+    scannedText,
     noUploads,
   );
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => scan(text), [scan, text, path]);
+  useEffect(() => scan(scannedText), [scan, scannedText, path]);
   useEffect(() => {
     let active = true;
     let stopObservingMath: (() => void) | undefined;

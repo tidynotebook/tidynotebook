@@ -11,6 +11,27 @@ export function previewSource(text: string, length = previewLength): string {
   return `${start.slice(0, cut ?? length).trimEnd()}\n\n…`;
 }
 
+type PressedKey = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey'>;
+
+const modifierKeys = new Set([
+  'Alt',
+  'AltGraph',
+  'CapsLock',
+  'Control',
+  'Fn',
+  'Meta',
+  'Shift',
+]);
+
+/** Whether a key goes on with the note. A copy from the card does not. */
+export function keyEndsPreview(pressed: PressedKey): boolean {
+  if (modifierKeys.has(pressed.key)) return false;
+  const isCopy =
+    (pressed.ctrlKey || pressed.metaKey) &&
+    (pressed.code === 'KeyC' || pressed.key.toLowerCase() === 'c');
+  return !isCopy;
+}
+
 export type Box = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>;
 type Point = { readonly x: number; readonly y: number };
 

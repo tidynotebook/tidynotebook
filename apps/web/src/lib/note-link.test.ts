@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { linkedNote, resolveLinkAction } from './note-link.ts';
+import { linkedNote, namesNote, resolveLinkAction } from './note-link.ts';
 
 const noteId = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 
@@ -92,6 +92,20 @@ await test('a link finds its note in the list, or says that none has the name', 
   assert.equal(find('wiki', 'plan'), plan);
   assert.equal(find('url', 'Gone.md'), 'missing');
   assert.equal(find('wiki', 'Gone'), 'missing');
+  assert.equal(
+    find('url', '/notes/00000000-0000-4000-8000-0000000000ff'),
+    'unlisted',
+  );
+  for (const [target, expected] of [
+    ['Gone.md', true],
+    ['https://example.com', false],
+    ['mailto:a@example.com', false],
+  ] as const)
+    assert.equal(
+      namesNote({ kind: 'url', target }, 'work/Today.md'),
+      expected,
+      target,
+    );
   assert.equal(find('url', 'https://example.com'), null);
   assert.equal(find('url', 'javascript:alert(1)'), null);
 });

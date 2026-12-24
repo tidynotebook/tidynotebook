@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { onLinkOrCard, previewSource } from './link-preview.ts';
+import { keyEndsPreview, onLinkOrCard, previewSource } from './link-preview.ts';
 
 await test('a short note is its own preview', () => {
   assert.equal(previewSource('# Plan\n\nText\n'), '# Plan\n\nText\n');
@@ -16,6 +16,19 @@ await test('a long note ends between two blocks', () => {
     '- first\n- second\n\n…',
   );
   assert.equal(previewSource('x'.repeat(30), 10), `${'x'.repeat(10)}\n\n…`);
+});
+
+await test('a copy and a modifier key keep the card', () => {
+  const press = (key: string, code: string, ctrlKey = false, metaKey = false) =>
+    keyEndsPreview({ key, code, ctrlKey, metaKey });
+  assert.equal(press('Control', 'ControlLeft', true), false);
+  assert.equal(press('Meta', 'MetaLeft', false, true), false);
+  assert.equal(press('Shift', 'ShiftLeft'), false);
+  assert.equal(press('c', 'KeyC', true), false);
+  assert.equal(press('с', 'KeyC', false, true), false);
+  assert.equal(press('c', 'KeyC'), true);
+  assert.equal(press('v', 'KeyV', true), true);
+  assert.equal(press('ArrowDown', 'ArrowDown'), true);
 });
 
 await test('the card stays while the pointer goes from the link to it', () => {
