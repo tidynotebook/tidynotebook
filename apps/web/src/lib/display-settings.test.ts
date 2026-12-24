@@ -25,6 +25,8 @@ await test('a larger text keeps the count of characters in a line', () => {
     '--text-note': '1rem',
     '--container-note': '40rem',
     '--font-note': 'var(--font-sans)',
+    '--spacing-tree-row': 'calc(1 * var(--spacing))',
+    '--spacing-list-row': 'calc(2 * var(--spacing))',
   });
   const large = displayProperties(sized(20));
   assert.equal(large['--text-note'], '1.25rem');
@@ -38,18 +40,42 @@ await test('a kept value of another shape is no choice', () => {
     display: sized(18),
     chosen: false,
     accentChosen: false,
+    spacingChosen: false,
   });
 });
 
 await test('a device follows the account for what it did not choose', () => {
-  const kept = { ...sized(20), accent: 'plum' };
-  const stored = { ...sized(18), accent: 'blue' };
-  const follow = (chosen: boolean, accentChosen: boolean) =>
-    followedDisplay({ display: kept, chosen, accentChosen }, stored);
+  const kept: DisplayPreferences = {
+    ...sized(20),
+    accent: 'plum',
+    listSpacing: 'compact',
+  };
+  const stored: DisplayPreferences = {
+    ...sized(18),
+    accent: 'blue',
+    listSpacing: 'roomy',
+  };
+  const follow = (
+    chosen: boolean,
+    accentChosen: boolean,
+    spacingChosen = false,
+  ) =>
+    followedDisplay(
+      { display: kept, chosen, accentChosen, spacingChosen },
+      stored,
+    );
   assert.deepEqual(followedDisplay(null, stored), stored);
   assert.deepEqual(follow(false, false), stored);
-  assert.deepEqual(follow(true, false), { ...kept, accent: 'blue' });
+  assert.deepEqual(follow(true, false), {
+    ...kept,
+    accent: 'blue',
+    listSpacing: 'roomy',
+  });
   assert.deepEqual(follow(false, true), { ...stored, accent: 'plum' });
+  assert.deepEqual(follow(false, false, true), {
+    ...stored,
+    listSpacing: 'compact',
+  });
 });
 
 await test('the kept accent holds only the colours that it changes', () => {

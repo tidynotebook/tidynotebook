@@ -1278,6 +1278,10 @@ export type DisplayPreferences = {
      * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
      */
     accent: string;
+    /**
+     * The space between the rows of a list with a mouse. Rows on a touch screen keep their size.
+     */
+    listSpacing: 'compact' | 'standard' | 'roomy';
 };
 
 /**
@@ -1300,6 +1304,10 @@ export type DisplayPreferencesChange = {
      * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
      */
     accent?: string;
+    /**
+     * The space between the rows of a list with a mouse. Rows on a touch screen keep their size.
+     */
+    listSpacing?: 'compact' | 'standard' | 'roomy';
 };
 
 /**

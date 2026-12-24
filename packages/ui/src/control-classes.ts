@@ -412,7 +412,7 @@ export const contentEdgeRowClassName =
   'ui-content-row relative isolate before:absolute before:inset-y-0 before:-inset-x-2 narrow-coarse:before:-inset-x-3 before:-z-10 before:rounded-md coarse:before:rounded-lg before:bg-inherit before:pointer-events-auto';
 
 export const rowPadding = {
-  compact: 'py-menu-row coarse:py-touch-row',
+  compact: 'py-tree-row coarse:py-touch-row',
   menu: 'py-menu-row coarse:py-touch-row',
   list: 'py-list-row coarse:py-menu-row',
   pageLink: 'py-list-row coarse:py-touch-row',
