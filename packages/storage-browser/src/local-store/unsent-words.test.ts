@@ -48,6 +48,33 @@ async function heldText(indexedDB: IDBFactory, text: string): Promise<unknown> {
   return rows.find((row) => row.digest === digest)?.text;
 }
 
+/** The answer of the server that accepts one version of one note. */
+const accepted = (
+  input: QueueEntry['input'],
+  revisionId: string,
+  digest: string,
+) => ({
+  mutationId: input.mutationId,
+  revisionIds: [revisionId],
+  cursor: '1',
+  superseded: [],
+  revisions: input.revisions.map((revision) => ({
+    revisionId: revision.id,
+    fileId: revision.fileId,
+    parents: revision.parents,
+    path: revision.path,
+    deleted: revision.deleted,
+    digest,
+    size: 6,
+    actorAccountId: 'me',
+    serverTime: revision.clientTime,
+    message: revision.message,
+    epoch: 1,
+    acceptedState: null,
+    merged: false,
+  })),
+});
+
 /** The note `Plan.md` that the server holds as `Text`, open on this device. */
 async function openNote(t: TestContext) {
   const indexedDB = new IDBFactory();
@@ -121,7 +148,7 @@ async function openNote(t: TestContext) {
         deleted: work === null,
         revisionId,
         digest: await contentDigest(text),
-        text: null,
+        text: work === null ? '' : null,
         document:
           work === null
             ? null
@@ -146,29 +173,7 @@ await test('a version that comes back keeps its text, and later words stay unsen
   const work = await type('Text a');
   const { input } = await save('Text a');
   const id = input.revisions[0]?.id ?? '';
-  await store.acknowledge('me', [
-    {
-      mutationId: input.mutationId,
-      revisionIds: [id],
-      cursor: '1',
-      superseded: [],
-      revisions: input.revisions.map((revision) => ({
-        revisionId: revision.id,
-        fileId: revision.fileId,
-        parents: revision.parents,
-        path: revision.path,
-        deleted: revision.deleted,
-        digest,
-        size: 6,
-        actorAccountId: 'me',
-        serverTime: revision.clientTime,
-        message: revision.message,
-        epoch: 1,
-        acceptedState: null,
-        merged: false,
-      })),
-    },
-  ]);
+  await store.acknowledge('me', [accepted(input, id, digest)]);
   await type('Text ab');
   await store.saveDraft(draft('Text ab'));
   await feed(id, 'Text a', work);
@@ -214,14 +219,59 @@ for (const [name, other] of [
       assert.equal(await unversioned(), true);
     });
 
-await test('a restore keeps the mark of a note that was in Trash at Discard', async (t) => {
-  const { store, served, refused, feed, unversioned } = await openNote(t);
+for (const [name, marked] of [
+  ['this device', true],
+  ['another device', false],
+] as const)
+  await test(`a restore after Discard finds ${marked ? 'a' : 'no'} mark when ${name} moved the note to Trash`, async (t) => {
+    const { store, served, refused, feed, unversioned } = await openNote(t);
+    const mutationId = await refused('Text a');
+    if (name === 'this device') {
+      const [trash] = await store.trashFiles(...place, ['note']);
+      assert.ok(trash);
+      const { input } = trash;
+      const id = input.revisions[0]?.id ?? '';
+      await store.acknowledge('me', [
+        accepted(input, id, await contentDigest('')),
+      ]);
+      await store.discardQueueEntry('me', mutationId, 'drop');
+    } else {
+      await feed('trash', '', null);
+      await store.discardQueueEntry('me', mutationId, 'drop');
+      assert.equal(await unversioned(), false);
+      const { hasUncheckpointedDraft } = await store.readFileSaveSnapshot(
+        ...note,
+      );
+      assert.equal(hasUncheckpointedDraft, false);
+    }
+    await feed('restored', 'Text', changed(served, 'Text').work);
+    assert.equal(await unversioned(), marked);
+    assert.equal((await store.readCachedNote(...note))?.text, 'Text a');
+  });
+
+await test('Discard keeps a draft whose words only the draft holds', async (t) => {
+  const { store, draft, refused, feed } = await openNote(t);
   const mutationId = await refused('Text a');
+  await store.saveDraft({ ...draft('Text b'), workingCopyId: 'other' });
   await feed('trash', '', null);
   await store.discardQueueEntry('me', mutationId, 'drop');
-  await feed('restored', 'Text', changed(served, 'Text').work);
-  assert.equal(await unversioned(), true);
-  assert.equal((await store.readCachedNote(...note))?.text, 'Text a');
+  assert.equal((await store.readCachedNote(...note))?.text, 'Text b');
+});
+
+await test('Discard marks a note that the server never held', async (t) => {
+  const { store, draft } = await openNote(t);
+  const fresh = { ...draft('New'), fileId: 'fresh', baseRevisionId: null };
+  const entry = await store.checkpoint(
+    { ...fresh, workingCopyId: 'fresh', path: 'Fresh.md' },
+    null,
+    'text',
+  );
+  assert.ok(entry);
+  const { mutationId } = entry.input;
+  await store.markConflict('me', mutationId, { errorCode: 'quota' });
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  const cached = await store.readCachedNote(...place, 'fresh');
+  assert.equal(cached?.unversioned, true);
 });
 
 await test('Discard marks nothing when a later save holds the words', async (t) => {
