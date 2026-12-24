@@ -3,6 +3,7 @@ import type { Task, TaskCompletion } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
+import { taskZone } from '../../lib/task-zone.ts';
 import { deadlineZone, useTaskDirectory } from './task-directory.ts';
 import { keepLoadingFirstTasks } from './first-tasks.ts';
 import { tasksWithPending, unappliedTaskChecks } from './pending.ts';
@@ -28,7 +29,7 @@ export function useTasks(workspaceId: string) {
     { store } = useLocalStore(),
     role = useWorkspaceRole(workspaceId);
   const accountId = account?.accountId;
-  const zone = account?.preferences.tasks?.timeZone ?? 'UTC';
+  const zone = taskZone(account?.preferences.tasks);
   const directory = useTaskDirectory();
   const zoneOf = useCallback(
     (task: Task) => deadlineZone(task, directory, accountId ?? '', zone),

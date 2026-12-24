@@ -4,11 +4,15 @@ import {
   contentRowOffsets,
   contentRowWindow,
   scrollTopWithAnchor,
+  usualHeight,
 } from '../lib/content-row-window.ts';
 import { pinRow, sameRowWindow, type RowWindow } from '../lib/row-window.ts';
 import {
   defaultOverscan,
+  rowSpacing,
   scrollerOf,
+  watchRows,
+  writeRowSpace,
   type RowWindowAnchor,
   type RowWindowControl,
 } from './row-window.ts';
@@ -20,6 +24,7 @@ export function useContentRowWindow(
   const listRef = useRef<HTMLElement | null>(null);
   const sizes = useRef(new Map<string, number>());
   const width = useRef(0);
+  const spacing = useRef('');
   const estimate = useRef(44);
   const gap = useRef(4);
   const keysRef = useRef(keys);
@@ -35,16 +40,17 @@ export function useContentRowWindow(
       defaultOverscan,
     ),
   );
+  const heightOf = (key: string) => sizes.current.get(key) ?? estimate.current;
   const offsets = () =>
-    contentRowOffsets(
-      keysRef.current.map((key) => sizes.current.get(key) ?? estimate.current),
-      gap.current,
+    contentRowOffsets(keysRef.current.map(heightOf), gap.current);
+  const keep = (shown: RowWindow) =>
+    pinRow(
+      shown,
+      pinned,
+      keys.length,
+      heightOf(keys[pinned ?? -1] ?? '') + gap.current,
     );
-  const pinnedHeight =
-    pinned === null
-      ? estimate.current
-      : (sizes.current.get(keys[pinned] ?? '') ?? estimate.current);
-  const kept = pinRow(window, pinned, keys.length, pinnedHeight + gap.current);
+  const kept = keep(window);
   const [anchorRevision, setAnchorRevision] = useState(0);
   const pendingAnchor = useRef<{
     readonly keys: readonly string[];
@@ -53,40 +59,51 @@ export function useContentRowWindow(
   } | null>(null);
   const rendered = useRef(kept.indexes);
   rendered.current = kept.indexes;
+  const shown = useRef({ window, keep });
+  shown.current = { window, keep };
 
   const update = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
     const scroller = scrollerOf(list);
+    // The place of a row comes from the sizes that the list has on screen now.
+    const laidOut = sizes.current.size > 0 ? offsets() : null;
     const newWidth = list.getBoundingClientRect().width;
-    if (newWidth !== width.current) {
+    const newSpacing = rowSpacing();
+    if (newWidth !== width.current || newSpacing !== spacing.current) {
       sizes.current.clear();
       width.current = newWidth;
+      spacing.current = newSpacing;
     }
-    const sample =
-      list.querySelector('[data-ui-row]') ?? list.firstElementChild;
-    const sampleHeight = sample?.getBoundingClientRect().height ?? 0;
-    if (sampleHeight > 0) estimate.current = sampleHeight;
+    const heights = [...list.children].map(
+      (element) => element.getBoundingClientRect().height,
+    );
+    estimate.current = usualHeight(heights) ?? estimate.current;
     gap.current = parseFloat(getComputedStyle(list).rowGap) || 0;
-    const oldOffsets = offsets();
+    const oldOffsets = laidOut ?? offsets();
     const listTop = () =>
       list.getBoundingClientRect().top -
       (scroller?.getBoundingClientRect().top ?? 0);
     const anchor = contentRowWindow(oldOffsets, -listTop(), 0, 0).start;
-    for (const [position, element] of [...list.children].entries()) {
+    for (const [position, height] of heights.entries()) {
       const index = rendered.current[position];
       const key = index === undefined ? undefined : keysRef.current[index];
-      const height = element.getBoundingClientRect().height;
       // Hidden or not-yet-laid-out rows do not replace a useful estimate.
-      if (height > 0) {
-        if (key !== undefined) sizes.current.set(key, height);
-      }
+      if (height > 0 && key !== undefined) sizes.current.set(key, height);
     }
     const measured = offsets();
     // Measurements above the visible row must not move that row on screen.
     if (scroller && scroller.scrollTop > 0) {
       const delta = (measured[anchor] ?? 0) - (oldOffsets[anchor] ?? 0);
-      if (delta !== 0) scroller.scrollTop += delta;
+      if (delta !== 0) {
+        // The space comes first, because the browser limits the scroll to it.
+        const top = scroller.scrollTop + delta;
+        const { start, end } = shown.current.window;
+        const before = measured[start] ?? 0;
+        const after = (measured.at(-1) ?? 0) - (measured[end] ?? 0);
+        writeRowSpace(list, shown.current.keep({ start, end, before, after }));
+        scroller.scrollTop = top;
+      }
     }
     const next = contentRowWindow(
       measured,
@@ -101,38 +118,14 @@ export function useContentRowWindow(
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    list.dataset.windowBefore = String(kept.before);
-    list.dataset.windowAfter = String(kept.after);
-    list.style.paddingTop = `${kept.before}px`;
-    list.style.paddingBottom = `${kept.after}px`;
+    writeRowSpace(list, { before: kept.before, after: kept.after });
     update();
   }, [keys, kept.before, kept.after, update]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    const scroller = scrollerOf(list);
-    let frame: number | null = null;
-    const schedule = () => {
-      if (frame !== null) return;
-      frame = requestAnimationFrame(() => {
-        frame = null;
-        update();
-      });
-    };
-    const observer = new ResizeObserver(schedule);
-    observer.observe(list);
-    for (const child of list.children) observer.observe(child);
-    if (scroller) observer.observe(scroller);
-    const target = scroller ?? globalThis.window;
-    target.addEventListener('scroll', schedule, { passive: true });
-    globalThis.window.addEventListener('resize', schedule);
-    return () => {
-      observer.disconnect();
-      target.removeEventListener('scroll', schedule);
-      globalThis.window.removeEventListener('resize', schedule);
-      if (frame !== null) cancelAnimationFrame(frame);
-    };
+    return watchRows(list, update);
   }, [window.start, window.end, keys, update]);
 
   const reveal = useCallback(

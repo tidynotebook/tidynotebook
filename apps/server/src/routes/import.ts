@@ -41,7 +41,8 @@
  * `maxFilesPerChangeset` and `noteBatchBytes` bound, so the memory of an
  * import is one batch of notes or one image.
  *
- * An Obsidian vault imports as well. `import-layout.ts` leaves out the settings
+ * An Obsidian vault imports as well. `archive-layout.ts` of
+ * `@tidynotebook/markdown` leaves out the settings
  * of a tool and every file that is neither a note nor a picture, and the answer
  * names them. It moves a picture beside a note into `attachments/`, and turns
  * each wiki link whose target is in the archive into a standard link. The check

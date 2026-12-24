@@ -62,6 +62,7 @@ export {
 } from '../theme.ts';
 export { defaultThemeFamilyId } from '../appearance.ts';
 import { catppuccin } from './catppuccin.ts';
+import { contrast } from './contrast.ts';
 import { defaultFamily } from './default.ts';
 import { dracula } from './dracula.ts';
 import { github } from './github.ts';
@@ -76,6 +77,7 @@ import { tokyoNight } from './tokyo-night.ts';
 /** Every family, in the order the settings screen offers them. */
 export const themeFamilies: readonly ThemeFamily[] = [
   defaultFamily,
+  contrast,
   ink,
   tokyoNight,
   catppuccin,

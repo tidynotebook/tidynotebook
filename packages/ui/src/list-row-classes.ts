@@ -23,7 +23,7 @@ export function listRowClasses(
 ): string {
   return density === 'setting'
     ? `ui-settings-row ui-setting-fill fine:isolate fine:before:pointer-events-auto fine:before:absolute fine:before:inset-y-0 fine:before:-inset-x-2 fine:before:-z-10 fine:before:rounded-md fine:before:bg-inherit text-left relative flex min-w-0 w-full items-center gap-4 py-3 px-0 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b after:border-edge-subtle last:after:hidden ${contentEdge ? '' : 'coarse:px-4 coarse:after:inset-x-4'}`
-    : `flex min-w-0 w-full items-center gap-2 rounded-md text-left coarse:rounded-lg ${ownsTouchTarget ? 'py-menu-row coarse:py-0' : rowPadding[density === 'menu' ? 'menu' : 'compact']} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
+    : `flex min-w-0 w-full items-center gap-2 rounded-md text-left coarse:rounded-lg ${ownsTouchTarget ? 'py-tree-row coarse:py-0' : rowPadding[density === 'menu' ? 'menu' : 'compact']} ${contentEdge ? 'px-0 ' + contentEdgeRowClassName : 'px-2 narrow-coarse:px-3'}`;
 }
 
 /** The colour of the label of a row. A row that is not available is muted. */

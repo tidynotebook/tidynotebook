@@ -9,6 +9,12 @@ export function contentRowOffsets(
   return offsets;
 }
 
+/** The usual height of a row, which a few wrapped names do not change. */
+export function usualHeight(heights: readonly number[]): number | null {
+  const known = heights.filter((height) => height > 0).sort((a, b) => a - b);
+  return known[Math.floor(known.length / 2)] ?? null;
+}
+
 /** The window around the view, using measured offsets instead of one stride. */
 export function contentRowWindow(
   offsets: readonly number[],
