@@ -1015,10 +1015,9 @@ async function submitSingle(
   if (isLockedRefusal(outcome.problem))
     ctx.announce({ kind: 'account-locked' });
   if (action === 'leave') return 'done';
-  // A purged file is gone on the server for good. Its queued mutation can never
-  // apply, and keeping the mutation, or its text as a recovery copy, would put
-  // a permanently deleted note in front of the person again. Forget every local
-  // trace of the file instead of parking it.
+  // A purged file is gone on the server for good, so its queued mutation can
+  // never apply. The store forgets the file, and it keeps the words that only
+  // this device holds as one kept text, unless the person deleted the file here.
   if (outcome.problem.code === 'purged') {
     await local.forgetPurgedFiles(
       accountId,

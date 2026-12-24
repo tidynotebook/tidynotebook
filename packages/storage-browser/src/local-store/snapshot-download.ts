@@ -20,11 +20,11 @@ import {
   validateSnapshot,
   validateSnapshotItem,
 } from '../migrations.ts';
+import { forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   bodyOfDigest,
-  forgetFileRows,
   storedCursor,
   type HeadState,
   type LocalStoreContext,
@@ -356,7 +356,7 @@ export function createSnapshotDownload(
                   file.fileId,
                 ]);
               } else
-                await forgetFileRows(ctx, accountId, workspaceId, file.fileId);
+                await forgetUnlisted(ctx, accountId, workspaceId, file.fileId);
               forgotten.push(file.fileId);
             }
             let taskAnswersRemoved = 0;

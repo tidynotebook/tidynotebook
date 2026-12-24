@@ -707,6 +707,10 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(true);
   }
 
+  setDeletedHere(): Promise<void> {
+    return Promise.resolve();
+  }
+
   forgetPurgedFiles(
     _account: string,
     _workspace: string,

@@ -580,10 +580,8 @@ await test('a managed quota refusal keeps the text for recovery', async () => {
   }
 });
 
-await test('a purged file is forgotten, not preserved', async () => {
-  // The file was permanently deleted, so its queued save can never apply.
-  // Parking it, or keeping its text, would put a deleted note in front of the
-  // person again, so the local trace is forgotten instead.
+await test('a purged file goes to the store, which keeps the words of it', async () => {
+  // The queued save of a deleted file can never apply, so it is not parked.
   const store = new FakeStore();
   store.enqueue(queuedEntry('file-a', 'rev-b', '# B\n', 'rev-a', 'mutation-2'));
   const notices: SyncNotice[] = [];

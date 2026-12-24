@@ -22,6 +22,7 @@ export type WordsStore = Pick<
   | 'listHeldPaths'
   | 'pending'
   | 'readCachedNote'
+  | 'recover'
   | 'subscribe'
   | 'waitingWords'
 >;
@@ -175,5 +176,6 @@ export async function workWaits(
   limit.abort();
   const notes = await store.waitingWords(accountId, workspaceId);
   const saves = await store.pending(accountId, workspaceId);
-  return notes.length > 0 || saves.length > 0;
+  const kept = await store.recover(accountId, workspaceId);
+  return notes.length > 0 || saves.length > 0 || kept.length > 0;
 }

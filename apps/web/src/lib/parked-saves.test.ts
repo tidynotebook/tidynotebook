@@ -79,7 +79,7 @@ await test('every other recovery reason has its own sentence', () => {
   // A code never changes the sentence of a reason that is not a refusal.
   assert.equal(
     parkedSaveReason('purged', 'path_conflict'),
-    'The note was permanently deleted.',
+    'Another person or device deleted this note for good. This device has text that was not sent.',
   );
 });
 

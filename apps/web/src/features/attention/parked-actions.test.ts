@@ -18,6 +18,7 @@ const save: ParkedSave = {
   path: 'Plan.md',
   reason: 'The server refused this save.',
   managedQuota: false,
+  noteIsGone: false,
   text: 'kept text',
   createdAt: '2026-12-23T18:00:00.000Z',
 };

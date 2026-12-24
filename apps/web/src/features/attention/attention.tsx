@@ -29,7 +29,8 @@ import {
  * Retry sends the work again on top of the current accepted head, so a save
  * that a stale head or a taken name refused can now succeed. It saves the
  * document of the note when that holds the work, and the kept text when it
- * does not (`parked-actions.ts`). Save as new note keeps the text in a separate
+ * does not (`parked-actions.ts`). A note that is deleted for good takes no
+ * save, so its text has no Retry. Save as new note keeps the text in a separate
  * note. Copy text puts it on the clipboard. Discard needs a second click,
  * because it removes the kept text. The note keeps its text.
  *
@@ -171,18 +172,20 @@ function ParkedSaveRow({
             variant="secondary"
           />
         ) : null}
+        {save.noteIsGone ? null : (
+          <Button
+            variant="primary"
+            size="compact"
+            label={`Retry the save of ${save.name}`}
+            onClick={() => {
+              onRetry(save);
+            }}
+          >
+            Retry
+          </Button>
+        )}
         <Button
-          variant="primary"
-          size="compact"
-          label={`Retry the save of ${save.name}`}
-          onClick={() => {
-            onRetry(save);
-          }}
-        >
-          Retry
-        </Button>
-        <Button
-          variant="secondary"
+          variant={save.noteIsGone ? 'primary' : 'secondary'}
           size="compact"
           label={`Save as new note from ${save.name}`}
           onClick={() => {

@@ -775,7 +775,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 446
+      "size": 432
     },
     {
       "rule": "complexity",
@@ -1057,7 +1057,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 203
+      "size": 197
     },
     {
       "rule": "max-lines-per-function",
@@ -1069,7 +1069,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 367
+      "size": 344
     },
     {
       "rule": "max-lines-per-function",
