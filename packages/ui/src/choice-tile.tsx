@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { tileClassName } from './choice-tile-classes.ts';
 import { focusOutline } from './control-classes.ts';
-import { CheckIcon } from './icons.tsx';
+import { CheckIcon, PaletteIcon } from './icons.tsx';
 import { Inline } from './primitives.tsx';
 import type { Theme } from './theme.ts';
 import { useThemeColours } from './use-theme-colours.ts';
@@ -52,7 +52,39 @@ export function TypefaceTile({
   );
 }
 
-/** A tile that shows the button colour of a theme beside the accent name. */
+/** The button colour of a theme, with the check mark of a chosen tile. */
+function Swatch({
+  theme,
+  chosen,
+}: {
+  readonly theme: Theme;
+  readonly chosen: boolean;
+}): ReactNode {
+  const root = useThemeColours<HTMLSpanElement>(theme);
+  return (
+    <span
+      ref={root}
+      aria-hidden="true"
+      className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-fill text-on-accent forced-colors:forced-color-adjust-none"
+    >
+      {chosen ? <CheckIcon /> : null}
+    </span>
+  );
+}
+
+/** The place of a swatch before there is a colour. */
+function NoSwatch(): ReactNode {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex size-5 shrink-0 items-center justify-center text-muted"
+    >
+      <PaletteIcon />
+    </span>
+  );
+}
+
+/** A tile that shows an accent beside its name. */
 export function AccentTile({
   group,
   value,
@@ -65,12 +97,11 @@ export function AccentTile({
   readonly group: string;
   readonly value: string;
   readonly name: string;
-  /** The theme with the accent on it. */
-  readonly theme: Theme;
+  /** The theme with the accent on it, or `null` before there is a colour. */
+  readonly theme: Theme | null;
   readonly chosen: boolean;
   readonly onChoose: () => void;
 }): ReactNode {
-  const swatch = useThemeColours<HTMLSpanElement>(theme);
   return (
     <label
       className={`${tileClassName(chosen)} justify-center coarse:min-h-touch-target`}
@@ -84,17 +115,12 @@ export function AccentTile({
         onChange={onChoose}
       />
       <Inline as="span" padY={2} padX={2} gap={2} align="center">
-        <span
-          ref={swatch}
-          aria-hidden="true"
-          className="size-4 shrink-0 rounded-full bg-accent-fill forced-colors:forced-color-adjust-none"
-        />
+        {theme === null ? (
+          <NoSwatch />
+        ) : (
+          <Swatch theme={theme} chosen={chosen} />
+        )}
         <span className="min-w-0 flex-1 truncate">{name}</span>
-        {chosen ? (
-          <span className="inline-flex items-center" aria-hidden="true">
-            <CheckIcon />
-          </span>
-        ) : null}
       </Inline>
     </label>
   );

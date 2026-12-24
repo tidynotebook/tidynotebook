@@ -15,7 +15,7 @@ import { useTheme } from '../../app/theme.ts';
 import { SettingRow } from './settings-section.tsx';
 import { useDisplaySettings } from './use-display-settings.ts';
 
-const choices = [{ id: themeAccent, name: 'From the theme' }, ...accents];
+const choices = [{ id: themeAccent, name: 'Theme colour' }, ...accents];
 
 /** The accent of the app, on the theme and the mode in force. */
 export function AccentSettings(): ReactNode {
@@ -43,7 +43,7 @@ export function AccentSettings(): ReactNode {
           group="accent"
           value="own"
           name="Your colour"
-          theme={withAccent(theme, own ?? accentFill)}
+          theme={own === null ? null : withAccent(theme, own)}
           chosen={own !== null}
           onChoose={() => choose({ accent: accentFill.toLowerCase() })}
         />

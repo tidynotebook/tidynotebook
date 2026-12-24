@@ -21,7 +21,6 @@ import {
   type Theme,
   type ThemeFamily,
 } from '@tidynotebook/ui';
-import { readProperty } from './cached-account.ts';
 
 /** One variant as the script receives it: its identifier and its values. */
 export type InlineThemeVariant = {
@@ -156,10 +155,9 @@ export function devicePaletteCss(): string {
  */
 export function paintKeptAccent(source: string | null, themeId: string): void {
   try {
-    const values = readProperty(
-      readProperty(JSON.parse(source ?? 'null'), 'accents'),
-      themeId,
-    );
+    let values: unknown = JSON.parse(source ?? 'null');
+    for (const key of ['accents', themeId])
+      values = new Map<string, unknown>(Object.entries(values ?? {})).get(key);
     for (const [name, value] of Object.entries(values ?? {}))
       document.documentElement.style.setProperty(name, String(value));
   } catch {
