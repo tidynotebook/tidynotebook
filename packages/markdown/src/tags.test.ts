@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { seededRandom } from '../test-data/random.ts';
+import { corpusMarkdown } from '../test-data/content.ts';
+import { MarkdownLimitError, markdownLimits } from './limits.ts';
+import { indexNote } from './links.ts';
+import {
+  distinctTags,
+  extractTags,
+  readTag,
+  renameTag,
+  scanTags,
+  tagBeingTyped,
+  tagKey,
+  tagLevels,
+  tagMaxLength,
+  tagWithin,
+} from './tags.ts';
+
+const names = (source: string): string[] =>
+  extractTags(source).map((tag) => tag.name);
+
+const cases: ReadonlyArray<
+  readonly [group: string, source: string, tags: readonly string[]]
+> = [
+  // Words.
+  ['word', '#tag', ['tag']],
+  ['word', 'Call Sam #work today', ['work']],
+  ['word', '#a and #b', ['a', 'b']],
+  ['word', '#a,#b, #c', ['a', 'b', 'c']],
+  ['word', '#a#b', ['a']],
+  ['word', '#work.', ['work']],
+  [
+    'word',
+    '#work, #home! (#later) "#maybe"',
+    ['work', 'home', 'later', 'maybe'],
+  ],
+  ['word', '#read-later #read_later', ['read-later', 'read_later']],
+  ['word', '#work_ #work- #work/', ['work', 'work', 'work']],
+  ['word', 'a line\n#tag\nanother', ['tag']],
+  ['word', 'a line\r\n#tag\r\nanother', ['tag']],
+  ['word', "#sam's", ['sam']],
+  // Levels.
+  ['level', '#area/topic', ['area/topic']],
+  ['level', '#a/b/c', ['a/b/c']],
+  ['level', '#a//b', ['a']],
+  ['level', '#/a', []],
+  ['level', '#2026/plan', ['2026/plan']],
+  // Languages and emoji.
+  [
+    'language',
+    '#café #straße #идея #標籤 #תג #ไทย',
+    ['café', 'straße', 'идея', '標籤', 'תג', 'ไทย'],
+  ],
+  ['language', '#cafe\u0301', ['café']],
+  ['language', '#हिन्दी #می\u200cخواهم', ['हिन्दी', 'می\u200cخواهم']],
+  ['language', '完成。#標籤,後', ['標籤']],
+  ['language', '#🎉 #trip🏝️ #👩‍💻 #👍🏽 #🇳🇱', ['🎉', 'trip🏝️', '👩‍💻', '👍🏽', '🇳🇱']],
+  ['language', '#️⃣ #1️⃣', []],
+  // Numbers.
+  ['number', '#1 #12 #2026 #1-2 #1_000 #12/3', []],
+  ['number', '#y2026 #3d #1st', ['y2026', '3d', '1st']],
+  // Colours.
+  ['colour', '#fff #FFF #000 #a1b2c3 #12ab #11223344 #ffffff', []],
+  ['colour', '#ffccee #fafafa #eeeeeeff #1a2', []],
+  ['colour', 'color:#abcdef; background: #eee;', []],
+  [
+    'colour',
+    '#cafe #face #add #facade #decade #feed',
+    ['cafe', 'face', 'add', 'facade', 'decade', 'feed'],
+  ],
+  [
+    'colour',
+    '#fff1 #fffff #a1b2c3d #fff/x #ffg',
+    ['fffff', 'a1b2c3d', 'fff/x', 'ffg'],
+  ],
+  // Characters before the tag.
+  ['before', 'C#sharp page#part 1#a _#tag x/#a &#a', ['tag']],
+  ['before', 'F# and C# are languages', []],
+  ['before', '\\#tag \\\\#tag', []],
+  ['before', '##tag ###tag', []],
+  ['before', '&#35;tag &num;tag', []],
+  ['before', '#include <stdio.h> #!/bin/sh', ['include']],
+  // Emphasis.
+  [
+    'emphasis',
+    '**#bold** _#it_ *#star* ~~#gone~~ ***#all***',
+    ['bold', 'it', 'star', 'gone', 'all'],
+  ],
+  ['emphasis', '_#a_-b_ x', ['a_-b']],
+  ['emphasis', '_a_ #tag_ *b*', ['tag']],
+  // Headings.
+  ['heading', '# Title', []],
+  ['heading', '#', []],
+  ['heading', '## Two ##', []],
+  ['heading', '# Plan #work', ['work']],
+  ['heading', '#Title', ['Title']],
+  ['heading', 'Setext #one\n===', ['one']],
+  ['heading', '## Name {#identifier}', []],
+  // Blocks.
+  ['block', '- #a\n- [ ] #b\n1. #c\n> #d\n> - #e', ['a', 'b', 'c', 'd', 'e']],
+  ['block', '| #a | b |\n| --- | --- |\n| c | #d |', ['a', 'd']],
+  ['block', '|#a|b|\n|-|-|\n|c|#d|', ['a', 'd']],
+  ['block', 'x[^1]\n\n[^1]: #foot', ['foot']],
+  ['block', '> [!NOTE]\n> #alert', ['alert']],
+  // Code.
+  ['code', '`#a` ``#b ` #c``', []],
+  ['code', '```\n#a\n```\n#b', ['b']],
+  ['code', '~~~sh #a\n#b\n~~~', []],
+  ['code', '```\n#a', []],
+  ['code', '    #a\n\n#b', ['b']],
+  ['code', '- one\n\n      #a', []],
+  ['code', '` #a #b', ['a', 'b']],
+  ['code', '`#a #b', ['b']],
+  // Math.
+  ['math', '$#a$ $$#b$$ \\(#c\\)', []],
+  ['math', '$$\n#a\n$$', []],
+  ['math', '$5 #a $6', ['a']],
+  // Links.
+  ['link', '[#a](https://a.example/#b) [c](#d)', []],
+  ['link', '![#a](b.png "#c")', []],
+  ['link', '[x][#a]\n\n[#a]: /b "#c"', []],
+  ['link', '[#a] and [ #b ]', ['a', 'b']],
+  [
+    'link',
+    '<https://a.example/#a> https://a.example/(#b) www.a.example/#c',
+    [],
+  ],
+  ['link', '[[Note#Part]] [[#Part]] [[Note|#label]] ![[a.png|#b]]', []],
+  ['link', '[[open #a', ['a']],
+  ['link', '[x](a.md)#a [x](a.md) #b', ['b']],
+  // HTML.
+  ['html', '<!-- #a --> <a href="#b">c</a>', []],
+  ['html', 'x <b>#a</b> <!-- #b -->', ['a']],
+  ['html', '<div>\n#a\n</div>', []],
+  // Front matter.
+  ['matter', '---\ntags: [a, b/c]\n---\n#d', ['a', 'b/c', 'd']],
+  ['matter', '---\ntags: ["#a", \'b\', "c d", e]\n---', ['a', 'b', 'e']],
+  ['matter', '---\ntags: [\n  a, # one\n  b\n  ]\ntitle: x\n---', ['a', 'b']],
+  ['matter', '---\ntags:\n  [a, b]\n---', ['a', 'b']],
+  [
+    'matter',
+    '---\ntitle: x\ntags:\n  - a\n  - "b"\n\n  # note\n  - c # why\nmore:\n  - d\n---',
+    ['a', 'b', 'c'],
+  ],
+  ['matter', '---\r\ntags:\r\n- a\r\n- b\r\n---\r\n', ['a', 'b']],
+  ['matter', '---\ntags: a\n---', ['a']],
+  ['matter', '---\ntags: a, b c # d\n---', ['a', 'b', 'c']],
+  ['matter', '---\ntags: "a, b"\n---', ['a', 'b']],
+  ['matter', '---\n"tags": [a]\n---', ['a']],
+  ['matter', '---\nTags: [a]\n---', ['a']],
+  ['matter', '---\ntags: [fff, 2026, 7d]\n---', ['fff', '7d']],
+  ['matter', '---\ntags: #a\n---', []],
+  ['matter', '---\ntags:\n---\n- #a', ['a']],
+  ['matter', '---\ntags: []\n---', []],
+  ['matter', '---\ntags:\n  a: b\n  - c\n---', []],
+  ['matter', '---\nmeta:\n  tags: [a]\nhashtags: [b]\ntagsx: [c]\n---', []],
+  ['matter', '---\ntitle: "#a"\n---', []],
+  ['matter', 'text\n\n---\ntags: [a]\n---', []],
+  ['matter', '---\ntags: [a]\n', []],
+];
+
+await test('each case has its tags', () => {
+  for (const [group, source, tags] of cases)
+    assert.deepEqual(names(source), tags, `${group}: ${source}`);
+});
+
+await test('a range holds the name and nothing else', () => {
+  for (const [, source] of cases)
+    for (const marked of [source, `\uFEFF${source}`])
+      for (const { range, name, key, place } of extractTags(marked)) {
+        assert.equal(
+          marked.slice(range.from, range.to).normalize('NFC'),
+          name,
+          source,
+        );
+        assert.equal(tagKey(name), key);
+        if (place === 'text') assert.equal(marked[range.from - 1], '#');
+      }
+});
+
+await test('the corpus gives its tags', () => {
+  const tags = extractTags(corpusMarkdown);
+  assert.deepEqual(indexNote(corpusMarkdown).tags, tags);
+  assert.ok(tags.some((tag) => tag.place === 'front-matter'));
+});
+
+await test('a word over the longest length is text', () => {
+  assert.deepEqual(names(`#${'a'.repeat(tagMaxLength)}`).length, 1);
+  assert.deepEqual(names(`#${'a'.repeat(tagMaxLength + 1)}`), []);
+});
+
+await test('a scan of each line gives the marks of the whole text', () => {
+  const pieces = [
+    '#a',
+    '#b/c',
+    '#fff',
+    '[[',
+    ']]',
+    '|',
+    ' ',
+    '\n',
+    '`',
+    '*',
+    '_',
+    '(',
+    '#',
+    'x',
+    '1',
+    '/',
+    '-',
+    '[',
+    '\\',
+    '{',
+    '🎉',
+    '\u0301',
+  ] as const;
+  for (let seed = 1; seed <= 2000; seed += 1) {
+    const random = seededRandom(seed);
+    const text = Array.from({ length: 24 }, () =>
+      random.pick([...pieces]),
+    ).join('');
+    let offset = 0;
+    const byLine = text.split('\n').flatMap((line) => {
+      const start = offset;
+      offset += line.length + 1;
+      return scanTags(line).map((mark) => ({
+        ...mark,
+        from: mark.from + start,
+        to: mark.to + start,
+      }));
+    });
+    assert.deepEqual(byLine, scanTags(text), JSON.stringify(text));
+  }
+});
+
+await test('a note that can hold a tag keeps the limits of the parser', () => {
+  assert.throws(
+    () => extractTags(`#a ${'x'.repeat(markdownLimits.maxInputBytes)}`),
+    MarkdownLimitError,
+  );
+});
+
+await test('two spellings of a tag are one tag', () => {
+  assert.equal(tagKey('CAFE\u0301'), tagKey('café'));
+  assert.deepEqual(distinctTags(extractTags('#Work #work #home #WORK')), [
+    { name: 'Work', key: 'work' },
+    { name: 'home', key: 'home' },
+  ]);
+});
+
+await test('a tag holds the tags below it', () => {
+  assert.ok(tagWithin('area/topic', 'area'));
+  assert.ok(tagWithin('area', 'area'));
+  assert.ok(!tagWithin('areas', 'area'));
+  assert.ok(!tagWithin('area', 'area/topic'));
+  assert.deepEqual(tagLevels('a/b/c'), ['a', 'a/b', 'a/b/c']);
+});
+
+await test('a typed name is a tag only when a note would read it so', () => {
+  assert.deepEqual(readTag(' #Area/Topic '), {
+    name: 'Area/Topic',
+    key: 'area/topic',
+  });
+  for (const input of [
+    '',
+    '#',
+    'a b',
+    '12',
+    'fff',
+    'a/',
+    'a-',
+    '-a',
+    '##a',
+    'a.b',
+  ])
+    assert.equal(readTag(input), null, input);
+});
+
+await test('the tag at the caret is found while a person types it', () => {
+  assert.deepEqual(tagBeingTyped('see #'), { from: 4, query: '' });
+  assert.deepEqual(tagBeingTyped('see #ar'), { from: 4, query: 'ar' });
+  assert.deepEqual(tagBeingTyped('#area/'), { from: 0, query: 'area/' });
+  assert.deepEqual(tagBeingTyped('#read-'), { from: 0, query: 'read-' });
+  for (const before of ['', 'see', '# ', '##', 'C#', 'a #b ', 'a#b', '\\#a'])
+    assert.equal(tagBeingTyped(before), null, before);
+});
+
+function rename(source: string, from: string, to: string) {
+  const old = readTag(from);
+  const next = readTag(to);
+  assert.ok(old && next);
+  return renameTag(source, old, next);
+}
+
+await test('a rename changes each place of the tag and nothing else', () => {
+  const source =
+    '---\ntags: [work, "#Work/Today", workshop]\n---\n# work\n#work `#work` #WORK/a/b #workshop [#work](a.md) work';
+  assert.deepEqual(rename(source, 'work', 'job'), {
+    text: '---\ntags: [job, "#job/Today", workshop]\n---\n# work\n#job `#work` #job/a/b #workshop [#work](a.md) work',
+    count: 4,
+  });
+});
+
+await test('a rename of a lower level moves the tags below it', () => {
+  assert.deepEqual(rename('#a/b #a/b/c #a #a/bc', 'a/b', 'x'), {
+    text: '#x #x/c #a #a/bc',
+    count: 2,
+  });
+});
+
+await test('a rename to the same name changes nothing', () => {
+  assert.deepEqual(rename('#work', 'work', 'work'), {
+    text: '#work',
+    count: 0,
+  });
+  assert.deepEqual(rename('#work', 'work', 'Work'), {
+    text: '#Work',
+    count: 1,
+  });
+});
+
+await test('a renamed note has the new tag in each place of the old one', () => {
+  for (const [, source] of cases)
+    for (const tag of distinctTags(extractTags(source))) {
+      const next = { name: 'new/name', key: 'new/name' };
+      const renamed = renameTag(source, tag, next);
+      const keys = extractTags(renamed.text).map((found) => found.key);
+      assert.equal(keys.length, extractTags(source).length, source);
+      assert.ok(!keys.some((key) => tagWithin(key, tag.key)), source);
+    }
+});
