@@ -374,7 +374,7 @@ export function isClick(press: Point, end: Point): boolean {
  * Opens the tag that a plain click or tap hits, as a link opens.
  *
  * The press decides which tag that is, because it moves the caret into the
- * tag. The tag opens at the end of the click, so a drag from a tag selects
+ * tag. The tag opens at the end of the press, so a drag from a tag selects
  * text. A tap leaves the caret and the keyboard of a phone as they are.
  */
 const openTagOnClick = ViewPlugin.fromClass(
@@ -404,7 +404,9 @@ const openTagOnClick = ViewPlugin.fromClass(
         if (this.touch) event.preventDefault();
         return this.touch;
       },
-      click(event, view): boolean {
+      // The press gives the note the focus and draws the tag again, and a
+      // browser sends no `click` for an element that is gone.
+      mouseup(event, view): boolean {
         const { press } = this;
         this.press = null;
         const { onOpenTag } = view.state.facet(tagSource);
