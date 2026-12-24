@@ -1,6 +1,7 @@
 # Appearance and shortcuts
 
-Change how the app looks, and work faster with the keyboard.
+Change how the app looks, and work faster with the keyboard. Choose light or
+dark mode, make your own theme, and install the app on your computer or phone.
 
 ## Change the colours
 
