@@ -32,7 +32,7 @@ function ListSpacingSettings(): ReactNode {
       <Card responsive>
         <SettingRow
           label="Space between rows"
-          help="For the sidebar, notes and tasks. Touch screens keep larger rows."
+          help="In the sidebar, the notes and the tasks."
         >
           <SegmentedControl label="Space between rows">
             {spacings.map(({ value, name }) => (
@@ -55,9 +55,9 @@ function ListSpacingSettings(): ReactNode {
 /** The colours of the app and the space in its lists. */
 export function AppearanceSettings(): ReactNode {
   return (
-    <>
+    <Stack gap={6}>
       <ThemeSettings />
       <ListSpacingSettings />
-    </>
+    </Stack>
   );
 }
