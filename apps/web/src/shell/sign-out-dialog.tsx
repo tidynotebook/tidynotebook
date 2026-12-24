@@ -27,14 +27,14 @@ const questions: Record<Waiting, string> = {
   unsent:
     'Some changes are only on this device. Keep them here for the next sign-in, or remove them now.',
   unwritten:
-    'This device could not store the last words of the open note. They are only on this screen, and a sign-out removes them. Copy them to a safe place first.',
+    'This device did not store the last words of the open note yet. A sign-out can remove them. Copy them to a safe place first.',
   unknown:
     'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.',
 };
 
 const signOutLabels: Record<Waiting, string> = {
   unsent: 'Sign out and keep them',
-  unwritten: 'Sign out and lose them',
+  unwritten: 'Sign out anyway',
   unknown: 'Sign out',
 };
 

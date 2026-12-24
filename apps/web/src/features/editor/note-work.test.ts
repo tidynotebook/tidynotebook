@@ -287,11 +287,56 @@ await test('no append runs once an append failed', async () => {
   await editor.work.version();
   assert.deepEqual(editor.versions, ['ab']);
   assert.equal(editor.work.lost(), false);
-  // The work that waited goes with the next take, and appends go on.
+  // The whole document held the work that waited, so no write repeats it. A
+  // repeated write looks like words that no version holds.
+  await editor.work.flush();
+  assert.deepEqual(editor.appended, [['a']]);
+  assert.deepEqual(editor.work.takenMark(), new Uint8Array([2]));
   editor.type('c');
   await editor.work.flush();
-  assert.deepEqual(editor.appended.at(-1), ['b', 'c']);
+  assert.deepEqual(editor.appended.at(-1), ['c']);
   assert.deepEqual(editor.stored, ['a', 'b', 'c']);
+});
+
+await test('a whole write that fails too loses no key', async () => {
+  const editor = new Editor();
+  editor.appendFails = true;
+  editor.type('a');
+  await editor.work.flush();
+  editor.appendFails = false;
+  editor.mergeFails = true;
+  editor.type('b');
+  assert.equal((await editor.work.version()).kind, 'failed');
+  assert.equal(editor.work.lost(), true);
+  editor.type('c');
+  await editor.work.flush();
+  assert.deepEqual(editor.stored, []);
+  assert.equal((await editor.work.writeDraft(false))?.text, 'abc');
+  editor.mergeFails = false;
+  await editor.work.version();
+  assert.deepEqual(editor.versions, ['abc']);
+});
+
+await test('a version writes the keys that it read while another one repaired', async () => {
+  const editor = new Editor();
+  editor.appendFails = true;
+  editor.type('a');
+  await editor.work.flush();
+  editor.appendFails = false;
+  const gate = deferred();
+  editor.mergeGate = gate.promise;
+  const first = editor.work.version();
+  await settle();
+  editor.mergeGate = null;
+  // This version reads the document with the key, and the first one repairs the
+  // loss before this one writes.
+  const append = editor.work.flush();
+  editor.type('b');
+  gate.resolve();
+  const second = editor.work.version();
+  await Promise.all([first, append, second]);
+  assert.deepEqual(editor.stored, ['a', 'b']);
+  assert.equal(editor.versions.at(-1), 'ab');
 });
 
 await test('a key typed while the whole document is written goes after it', async () => {

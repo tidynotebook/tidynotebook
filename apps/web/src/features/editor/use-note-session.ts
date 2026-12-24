@@ -123,14 +123,7 @@ export function useNoteSaving(
     if (!readOnly) session.versions.resume();
   }, [session, readOnly]);
 
-  useEffect(
-    () =>
-      registerOpenNote({
-        save: session.saveNow,
-        unwritten: session.facts.unwritten,
-      }),
-    [session],
-  );
+  useEffect(() => registerOpenNote(session), [session]);
 
   // The window shortcut also saves when the note name field has focus.
   useEffect(() => {
