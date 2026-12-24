@@ -217,3 +217,42 @@ await test('another failure does not run the transaction again', async () => {
     assert.equal(runs, 1);
   }
 });
+
+await test('a write that waits for its workspace holds no connection, and a read does not wait', async () => {
+  let connections = 0;
+  const pool = Object.assign(new pg.Pool(), {
+    connect: () => {
+      connections += 1;
+      return Promise.resolve(connection('editor').pooled);
+    },
+  });
+  const held = Promise.withResolvers<void>();
+  const transact = (work: () => Promise<void>, options: TransactOptions) =>
+    runTransaction(pool, actor(), workspaceId, work, options, () => null);
+  const nothing = () => Promise.resolve();
+  const first = transact(() => held.promise, {});
+  const second = transact(nothing, {});
+  await transact(nothing, { readOnly: true });
+  assert.equal(connections, 2);
+  held.resolve();
+  await Promise.all([first, second]);
+  assert.equal(connections, 3);
+});
+
+await test('a write with no connection gives its turn to the next one', async () => {
+  const pool = Object.assign(new pg.Pool(), {
+    connect: () => Promise.reject(new Error('no connection')),
+  });
+  for (let write = 0; write < 2; write += 1)
+    await assert.rejects(
+      runTransaction(
+        pool,
+        actor(),
+        workspaceId,
+        () => Promise.resolve(),
+        {},
+        () => null,
+      ),
+      OperationalError,
+    );
+});

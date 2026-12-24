@@ -288,6 +288,7 @@ export {
   SettingsIcon,
   SignOutIcon,
   SortIcon,
+  StarIcon,
   StrikethroughIcon,
   HighlightIcon,
   SunIcon,

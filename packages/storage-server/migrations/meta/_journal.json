@@ -663,8 +663,15 @@
     {
       "idx": 94,
       "version": "7",
-      "when": 1798146283342,
-      "tag": "0094_app_change_list",
+      "when": 1798146266336,
+      "tag": "0094_workspace_favorites",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798147647933,
+      "tag": "0095_app_change_list",
       "breakpoints": true
     }
   ]
