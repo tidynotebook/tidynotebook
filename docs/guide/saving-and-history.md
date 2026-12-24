@@ -26,7 +26,8 @@ message shows only when something waits:
 2. **Look at a version**
 
    Select a version in the list. **Changes** shows what is different from the
-   note now. **Preview** shows the complete older text.
+   note now. **Preview** shows the complete older text. When a connected app
+   made a version for a person, the list shows the name of the app.
 
 3. **Restore it**
 

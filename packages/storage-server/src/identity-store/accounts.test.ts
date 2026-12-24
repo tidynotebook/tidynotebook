@@ -117,6 +117,24 @@ void test('a disabled account loses each way to sign in', async () => {
   assert.equal(await identities.noticeAccess(session, accountId), null);
 });
 
+void test('the notice stream of a locked account names no workspace', async () => {
+  const account = await signUp(database, 'lena');
+  const { accountId, workspaceId } = account;
+  await addMember(database, administrator.workspaceId, account, 'editor');
+  const session = await openSession('lena');
+  const all = [workspaceId, administrator.workspaceId].sort();
+  assert.deepEqual(await identities.noticeAccess(session, accountId), all);
+  const stand = (standing: 'locked' | 'active') =>
+    database.admin.query('update accounts set standing = $2 where id = $1', [
+      accountId,
+      standing,
+    ]);
+  await stand('locked');
+  assert.deepEqual(await identities.noticeAccess(session, accountId), []);
+  await stand('active');
+  assert.deepEqual(await identities.noticeAccess(session, accountId), all);
+});
+
 void test('an account ends its own sessions only', async () => {
   const account = await signUp(database, 'sam');
   const [first, second, third] = [

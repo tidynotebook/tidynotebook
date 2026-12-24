@@ -13,7 +13,6 @@ import {
   ListRow,
   LoadingState,
   Notice,
-  PresenceAvatar,
   Page,
   pageGroupLabelClassName,
   PageHeader,
@@ -63,7 +62,7 @@ import {
   restoreRevision,
   type HistoryRevisionItem,
 } from '@tidynotebook/api-client';
-import { generateUUID, workspacePresenceColor } from '@tidynotebook/core';
+import { generateUUID } from '@tidynotebook/core';
 import type { DiffHunk, LineChangeCount } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 
@@ -76,8 +75,6 @@ import {
   loadAttachmentBinary,
   type LoadedAttachment,
 } from '../../lib/attachment-content.ts';
-import { connectedAppName } from '../../lib/connected-apps.ts';
-import { initialOf } from '../../lib/initial.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import {
   requestDiff,
@@ -94,6 +91,7 @@ import { countDiffRows, diffBlocks } from '../../lib/diff-rows.ts';
 import { headAfterChangeset } from '../../lib/history-head.ts';
 import { historyDays, savedAtLabel } from '../../lib/history-times.ts';
 import { InlineDiff } from './inline-diff.tsx';
+import { RevisionWriters } from './revision-writers.tsx';
 import {
   attachmentPreviewFailedMessage,
   attachmentPreviewView,
@@ -712,18 +710,10 @@ function HistoryDetail({
                                 <span className="truncate">
                                   {rowReading(change, item.merged)}
                                 </span>
-                                {item.contributors?.length ? (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <RevisionContributors
-                                      contributors={item.contributors}
-                                      expanded={selected}
-                                    />
-                                  </>
-                                ) : null}
-                                {item.app === undefined ? null : (
-                                  <RevisionApp name={item.app.name} />
-                                )}
+                                <RevisionWriters
+                                  revision={item}
+                                  expanded={selected}
+                                />
                               </Inline>
                             </span>
                           </button>
@@ -792,67 +782,6 @@ function HistoryDetail({
 }
 
 /** The identifier of the heading of one day of the history. */
-function RevisionContributors({
-  contributors,
-  expanded = false,
-}: {
-  readonly contributors: NonNullable<HistoryRevisionItem['contributors']>;
-  readonly expanded?: boolean;
-}): ReactNode {
-  return (
-    <Inline
-      as="span"
-      gap={2}
-      wrap={expanded}
-      className={
-        expanded ? 'text-secondary text-muted' : 'min-w-0 overflow-hidden'
-      }
-    >
-      {contributors.map((person, index) => {
-        const name = person.formerMember
-          ? 'Former member'
-          : (person.displayName ?? 'Member');
-        const slot = person.colorSlot ?? 0;
-        return (
-          <Inline
-            as="span"
-            gap={1}
-            key={person.accountId ?? index}
-            className="min-w-0"
-          >
-            <PresenceAvatar
-              pending={person.formerMember ?? false}
-              slot={slot}
-              color={workspacePresenceColor(slot)}
-            >
-              {person.formerMember ? '?' : initialOf(name)}
-            </PresenceAvatar>
-            <span className="truncate" data-tooltip={name}>
-              {name}
-            </span>
-          </Inline>
-        );
-      })}
-    </Inline>
-  );
-}
-
-/** The connected app that wrote a version for the person beside it. */
-function RevisionApp({ name }: { readonly name: string | null }): ReactNode {
-  const app = connectedAppName({ clientName: name });
-  return (
-    <>
-      <span aria-hidden="true">·</span>
-      <span
-        className="truncate"
-        data-tooltip={`The connected app ${app} made this version`}
-      >
-        through {app}
-      </span>
-    </>
-  );
-}
-
 function dayHeadingId(key: string): string {
   return `history-day-${key}`;
 }

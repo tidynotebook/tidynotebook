@@ -5,7 +5,7 @@
  * revisions, restore, and permanent deletion.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { WorkspaceStore } from '@tidynotebook/core';
+import type { HistoryRevision, WorkspaceStore } from '@tidynotebook/core';
 import {
   listHistory,
   previewPurge,
@@ -29,6 +29,30 @@ import {
 
 const jsonMediaType = 'application/json';
 
+function revisionBody(r: HistoryRevision) {
+  return {
+    revisionId: r.revisionId,
+    fileId: r.fileId,
+    path: r.path,
+    deleted: r.deleted,
+    parents: [...r.parents],
+    digest: r.digest,
+    size: r.size,
+    actorAccountId: r.actorAccountId,
+    contributors: r.contributors ?? [],
+    ...(r.app === undefined ? {} : { app: r.app }),
+    clientTime: r.clientTime,
+    serverTime: r.serverTime,
+    message: r.message ?? null,
+    isCheckpoint: r.isCheckpoint ?? false,
+    checkpointName: r.checkpointName ?? null,
+    restoredFrom: r.restoredFrom ?? null,
+    text: r.text ?? null,
+    objectId: r.objectId ?? null,
+    merged: r.merged,
+  };
+}
+
 /** Builds the history, restore, and purge handlers. */
 export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
   return {
@@ -51,27 +75,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
         status: 200,
         mediaType: jsonMediaType,
         body: {
-          revisions: page.revisions.map((r) => ({
-            revisionId: r.revisionId,
-            fileId: r.fileId,
-            path: r.path,
-            deleted: r.deleted,
-            parents: [...r.parents],
-            digest: r.digest,
-            size: r.size,
-            actorAccountId: r.actorAccountId,
-            contributors: r.contributors ?? [],
-            ...(r.app === undefined ? {} : { app: r.app }),
-            clientTime: r.clientTime,
-            serverTime: r.serverTime,
-            message: r.message ?? null,
-            isCheckpoint: r.isCheckpoint ?? false,
-            checkpointName: r.checkpointName ?? null,
-            restoredFrom: r.restoredFrom ?? null,
-            text: r.text ?? null,
-            objectId: r.objectId ?? null,
-            merged: r.merged,
-          })),
+          revisions: page.revisions.map(revisionBody),
           nextCursor: page.nextCursor ?? null,
         },
       };

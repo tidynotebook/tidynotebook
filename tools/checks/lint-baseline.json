@@ -17,7 +17,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/actor.ts",
       "match": "function `createIdentityAdapter`",
-      "size": 183
+      "size": 179
     },
     {
       "rule": "max-lines",
@@ -240,12 +240,6 @@
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
       "size": 175
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/routes/history.ts",
-      "match": "function `createHistoryHandlers`",
-      "size": 166
     },
     {
       "rule": "max-lines-per-function",
@@ -650,13 +644,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 934
+      "size": 884
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 524
+      "size": 519
     },
     {
       "rule": "max-lines-per-function",
@@ -1123,7 +1117,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 323
+      "size": 319
     },
     {
       "rule": "max-lines-per-function",
@@ -1153,7 +1147,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 402
+      "size": 399
     },
     {
       "rule": "max-lines-per-function",

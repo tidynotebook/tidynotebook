@@ -32,6 +32,7 @@ import {
   verifyActor,
 } from '@tidynotebook/core';
 import type {
+  AccountAccess,
   IdentityStoreHandle,
   OAuthTokenIdentity,
 } from '@tidynotebook/storage-server';
@@ -107,6 +108,12 @@ const delegations = new AsyncLocalStorage<ToolDelegation>();
 function requireActiveDelegation(delegation: ToolDelegation): void {
   if (!delegation.active)
     throw new UnauthenticatedError('This tool call has ended.');
+}
+
+function activeGrantId(delegation?: ToolDelegation): string | undefined {
+  if (delegation === undefined) return undefined;
+  requireActiveDelegation(delegation);
+  return delegation.grant.grantId;
 }
 
 function allowsDelegatedOperation(
@@ -306,6 +313,17 @@ export type IdentityAdapter = {
   ): Promise<void>;
 };
 
+/** Whether an account owns this personal workspace and has no first note yet. */
+function waitsForWelcomeNote(
+  entry: AccountAccess['memberships'][number],
+): boolean {
+  return (
+    entry.personal === true &&
+    entry.role === 'owner' &&
+    entry.welcomePending === true
+  );
+}
+
 /** The account call that resolves a session. */
 type SessionAccountStore = Pick<IdentityStoreHandle, 'sessionAccount'>;
 
@@ -449,19 +467,11 @@ export function createIdentityAdapter(
     const { memberships, consent } = await dependencies.identity.accountAccess(
       input.accountId,
     );
-    if (delegation !== undefined) requireActiveDelegation(delegation);
-    const verified = verifyActor(
-      input.accountId,
-      sessionGrants(memberships),
-      delegation?.grant.grantId,
-    );
+    const appGrantId = activeGrantId(delegation);
+    const grants = sessionGrants(memberships, input.standing);
+    const verified = verifyActor(input.accountId, grants, appGrantId);
     if (!verified.ok) return null;
-    const personal = memberships.find(
-      (entry) =>
-        entry.personal === true &&
-        entry.role === 'owner' &&
-        entry.welcomePending === true,
-    );
+    const personal = memberships.find(waitsForWelcomeNote);
     return {
       actor: verified.value,
       ...(delegation && {

@@ -10,6 +10,7 @@ import {
   maxPageSize,
   snapshotRevisionBatchBytes,
   type HistoryPage,
+  type HistoryRevision,
   type PageRequest,
   type RevisionRecord,
   type StoredSave,
@@ -32,6 +33,20 @@ function timestampAsText(
 ): (value: string) => unknown {
   if (oid === pg.types.builtins.TIMESTAMPTZ) return (value) => value;
   return pg.types.getTypeParser(oid, format);
+}
+
+function contributorOf(person: {
+  readonly account_id: string | null;
+  readonly display_name: string | null;
+  readonly former_member: boolean;
+  readonly color_slot: number | null;
+}): NonNullable<HistoryRevision['contributors']>[number] {
+  return {
+    accountId: person.account_id,
+    displayName: person.display_name,
+    formerMember: person.former_member,
+    ...(person.color_slot === null ? {} : { colorSlot: person.color_slot }),
+  };
 }
 
 /** Builds the history slice of the port over one open transaction. */
@@ -354,14 +369,7 @@ export function historyRepository(
           size: Number(row.size),
           actorAccountId: row.actorAccountId,
           contributors: (contributorsByRevision.get(row.id) ?? []).map(
-            (person) => ({
-              accountId: person.account_id,
-              displayName: person.display_name,
-              formerMember: person.former_member,
-              ...(person.color_slot === null
-                ? {}
-                : { colorSlot: person.color_slot }),
-            }),
+            contributorOf,
           ),
           ...(row.byApp ? { app: { name: row.appName } } : {}),
           clientTime: row.clientTime.toISOString(),
