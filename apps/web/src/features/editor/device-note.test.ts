@@ -6,6 +6,7 @@ import type {
   LocalChange,
   NoteDocument,
 } from '@tidynotebook/sync';
+import { endClosedNote } from './closing-notes.ts';
 import {
   createDeviceOpens,
   keepsEditor,
@@ -89,6 +90,29 @@ await test('a note with its document opens from the device', async () => {
     document: { bytes, epoch: 2 },
     unversioned: false,
   });
+});
+
+await test('an open reads the device after the closed editor of the note ended', async () => {
+  const last = Promise.withResolvers<void>();
+  const reads: string[] = [];
+  const store = {
+    ...storeOf(cachedNote, { bytes: new Uint8Array([1]), epoch: 1 }),
+    readCachedNote: async (_account: string, _area: string, file: string) => {
+      reads.push(file);
+      return cachedNote;
+    },
+    subscribe: () => () => {},
+  };
+  endClosedNote(
+    { ...identity, store },
+    { ended: last.promise, giveUp: () => {}, freeze: () => {} },
+  );
+  const opened = readDeviceNote(store, identity);
+  await readDeviceNote(store, { ...identity, fileId: 'note-two' });
+  assert.deepEqual(reads, ['note-two']);
+  last.resolve();
+  await opened;
+  assert.deepEqual(reads, ['note-two', 'note-one']);
 });
 
 await test('a note of the server without its document asks the server', async () => {

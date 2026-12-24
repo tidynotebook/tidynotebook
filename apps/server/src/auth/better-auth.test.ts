@@ -8,13 +8,11 @@ import {
 } from '@tidynotebook/core';
 import pg from 'pg';
 import { loadServerConfig } from '../config.ts';
+import { authQueries, buildAuth, resetPasswordLink } from './better-auth.ts';
 import {
-  authQueries,
-  buildAuth,
   oauthCreateRequested,
   oauthNormalizedPrompt,
-  resetPasswordLink,
-} from './better-auth.ts';
+} from './oauth-provider-adapter.ts';
 import { authProblemCode, withoutSessionToken } from './protocol/answers.ts';
 import { readProperty } from '../values.ts';
 import { oauthAuthorizationRequest } from './protocol/oauth-requests.ts';
@@ -243,4 +241,61 @@ await test('a session that the database cannot read is an outage and not a refus
   );
   outage = false;
   assert.equal((await ask()).status, 401);
+});
+
+await test('a sign-out ends the session and leaves the tokens of connected apps', async () => {
+  const pool = new pg.Pool({ connectionString: url });
+  const statements: string[] = [];
+  const session: Record<string, unknown> = {
+    id: 'session',
+    token: 'token',
+    user_id: 'user',
+    expires_at: new Date(Date.now() + 60_000),
+    created_at: new Date(),
+    updated_at: new Date(),
+  };
+  const query = ({ text }: { text: string }) => {
+    statements.push(text);
+    const columns = /^select (?<columns>.+?) from "auth_session"/.exec(text)
+      ?.groups?.columns;
+    const row = columns
+      ?.split(', ')
+      .map((column) => session[column.replace(/^.*\.|"/g, '')] ?? null);
+    return Promise.resolve({
+      rows: row === undefined ? [] : [row],
+      rowCount: 1,
+    });
+  };
+  Object.defineProperty(pool, 'query', { value: query });
+  Object.defineProperty(pool, 'connect', {
+    value: () => Promise.resolve({ query, release: () => {} }),
+  });
+  const auth = buildAuth(
+    config,
+    { mail: null, sessionAllowed: () => Promise.resolve(true) },
+    authQueries(pool),
+    new Set(),
+  );
+  const signature = createHmac('sha256', secret)
+    .update('token')
+    .digest('base64');
+  const answer = await auth.handler(
+    new Request(`${origin}/api/auth/sign-out`, {
+      method: 'POST',
+      headers: {
+        cookie: `notesapp_session=${encodeURIComponent(`token.${signature}`)}`,
+        origin,
+      },
+    }),
+  );
+  assert.equal(answer.status, 200);
+  assert.ok(
+    statements.some((text) => /^delete from "auth_session"/.test(text)),
+  );
+  assert.deepEqual(
+    statements.filter((text) =>
+      /auth_oauth_(?:access|refresh)_token/.test(text),
+    ),
+    [],
+  );
 });

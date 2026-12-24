@@ -22,17 +22,20 @@ import {
   type QueueEntry,
 } from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type FileRow } from '../database.ts';
-import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import {
   anchorOfDraft,
   byteLength,
   bodyOfDigest,
   draftLeads,
   draftsOfFile,
-  expectedHeadOfParent,
+  expectedHeadOfNextSave,
+  localVersion,
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
+  pathOfDraft,
+  pathOfFile,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -119,7 +122,7 @@ export function createFileActionsSlice(
     if (leading !== null)
       return {
         fileId,
-        path: leading.path,
+        path: await pathOfDraft(ctx, file, leading),
         text: leading.deleted ? '' : leading.text,
         deleted: leading.deleted,
         // Never a checkpoint that left the device.
@@ -139,16 +142,8 @@ export function createFileActionsSlice(
         workingCopyId: newId(),
       };
 
-    const local = file.localHeadRevisionId;
-    if (local !== null && local !== file.acceptedHeadRevisionId) {
-      const row: unknown = await tables.checkpoints.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        local,
-      ]);
-      if (row === undefined) return null;
-      const checkpoint = validateCheckpoint(row);
+    const checkpoint = await localVersion(ctx, file);
+    if (checkpoint !== null) {
       const body = checkpoint.deleted
         ? ''
         : await bodyOfDigest(ctx, accountId, workspaceId, checkpoint.digest);
@@ -176,7 +171,7 @@ export function createFileActionsSlice(
           );
     return {
       fileId,
-      path: file.path,
+      path: await pathOfFile(ctx, file),
       text: body,
       deleted: false,
       parentId: file.acceptedHeadRevisionId,
@@ -374,7 +369,7 @@ export function createFileActionsSlice(
               // a deletion state it from the parent chain, as a save does, so
               // no write of this store takes its precondition from the mirror.
               expectedHeads: {
-                [state.fileId]: await expectedHeadOfParent(
+                [state.fileId]: await expectedHeadOfNextSave(
                   ctx,
                   accountId,
                   workspaceId,

@@ -229,7 +229,8 @@ function checkPreconditions(
  * - The path of the head survives. A rebased update keeps the path of the
  *   current head, so a rename made elsewhere is not reverted. The submitted
  *   path wins only when the client changed it in this save, which shows as a
- *   submitted path that differs from the path of the head the client saw.
+ *   submitted path that differs from the path of the head the client saw. A
+ *   later save of the same file follows the save before it in the same way.
  *
  * Every file whose head moved is reported in `superseded`, so the answer of an
  * accepted rebase says which head became a history entry.
@@ -285,19 +286,23 @@ async function rebaseHeads(
       .map((fileId) => expected[fileId] ?? null)
       .filter((head): head is string => head !== null),
   );
-  const first = new Set<string>();
+  const placed = new Map<string, PlacedPath>();
   const revisions = input.revisions.map((revision) => {
-    if (first.has(revision.fileId)) return revision;
-    first.add(revision.fileId);
-    const head = heads.get(revision.fileId);
-    const current = head?.revisionId ?? null;
-    const submitted = expected[revision.fileId] ?? null;
-    if (current === submitted) return revision;
-    return {
-      ...revision,
-      parents: current === null ? [] : [current],
-      path: rebasedPath(revision, head, expected[revision.fileId], seenPaths),
-    };
+    const { fileId } = revision;
+    const before = placed.get(fileId);
+    const current = headId(fileId);
+    const seen = expected[fileId] ?? null;
+    const path = rebasedPath(
+      revision.path,
+      before ?? {
+        submitted: seen === null ? undefined : seenPaths.get(seen),
+        accepted: heads.get(fileId)?.path,
+      },
+    );
+    placed.set(fileId, { submitted: revision.path, accepted: path });
+    if (before === undefined && current !== seen)
+      return { ...revision, parents: current === null ? [] : [current], path };
+    return path === revision.path ? revision : { ...revision, path };
   });
   const superseded: SupersededHead[] = moved.map((fileId) => {
     const current = headId(fileId);
@@ -322,29 +327,30 @@ async function rebaseHeads(
   });
 }
 
+/** One version of a file: the path that the client named, and the stored one. */
+type PlacedPath = {
+  readonly submitted: string | undefined;
+  readonly accepted: string | undefined;
+};
+
 /**
- * The path that one rebased revision takes.
+ * The path that one revision of a rebased changeset takes.
  *
  * The path of a note is content: a rename is a revision like any other. A
  * stale save that kept its own path would therefore revert a rename made on
- * another device. The current head decides the path, unless this save renamed
- * the file itself, which shows as a submitted path that differs from the path
- * of the head the client saw.
+ * another device. The version before it decides the path, unless this save
+ * renamed the file itself, which shows as a submitted path that differs from
+ * the path that the client gave that version. For the first save of a file,
+ * that version is the head the client saw, and the current head stands in its
+ * place. A client that sends several saves of one file repeats the old path in
+ * each of them, so each later save follows the save before it.
+ *
+ * Without the path the client saw there is no way to tell a rename in this
+ * save from a path that the client only carried along, so the submitted path
+ * stays.
  */
-function rebasedPath(
-  revision: RevisionInput,
-  head: HeadState | undefined,
-  expectedHead: string | null | undefined,
-  seenPaths: ReadonlyMap<string, string>,
-): string {
-  if (head === undefined) return revision.path;
-  if (expectedHead === null || expectedHead === undefined) return revision.path;
-  const seen = seenPaths.get(expectedHead);
-  // Without the path the client saw there is no way to tell a rename in this
-  // save from a path that the client only carried along, so the submitted
-  // path stays.
-  if (seen === undefined) return revision.path;
-  return revision.path === seen ? head.path : revision.path;
+function rebasedPath(path: string, before: PlacedPath): string {
+  return path === before.submitted ? (before.accepted ?? path) : path;
 }
 
 /**

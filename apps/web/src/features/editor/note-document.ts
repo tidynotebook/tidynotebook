@@ -5,8 +5,18 @@
  * module gives it the document, the store and the draft of the moment, and
  * ends the writes before the document closes.
  */
-import { documentHolds, type BoundNote } from '@tidynotebook/editor';
-import { LocalStorageError, saveCheckpointMessage } from '@tidynotebook/sync';
+import {
+  documentHolds,
+  mergeDocumentUpdates,
+  type BoundNote,
+} from '@tidynotebook/editor';
+import {
+  LocalStorageError,
+  saveCheckpointMessage,
+  type Draft,
+} from '@tidynotebook/sync';
+import { endClosedNote } from './closing-notes.ts';
+import type { NoteNameState } from './note-name-state.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
 import type { NoteSource, OpenNote } from './open-note.ts';
 import type { ScreenNote } from './screen-note.ts';
@@ -27,11 +37,17 @@ export type NoteDocumentPorts = {
   readonly source: () => NoteSource & { readonly readOnly: boolean };
   readonly screen: ScreenNote<SessionDocument>;
   readonly text: () => string;
-  readonly path: { readonly current: string };
+  readonly name: Pick<NoteNameState, 'forWrite'>;
   /** Asks for a draft write now, outside a version. */
   readonly draftOwed: () => void;
   /** Runs `run` on the next frame and answers how to cancel it. */
   readonly frame: (run: () => void) => () => void;
+};
+
+/** A document that closed, with its state vector at the close. */
+type ClosedDocument = {
+  readonly bound: Pick<SessionDocument, 'work'>;
+  readonly vector: Uint8Array;
 };
 
 export type OpenNoteDocument = {
@@ -40,17 +56,53 @@ export type OpenNoteDocument = {
   readonly released: () => boolean;
   /**
    * Opens the document for writes and runs `first`. The answer closes it, after
-   * `last` writes what still waits.
+   * `last` writes what still waits. `ended` settles after those writes.
    */
-  readonly open: (first: () => void, last: () => void) => () => void;
+  readonly open: (
+    first: () => void,
+    last: () => void,
+    ended: () => Promise<void>,
+  ) => () => void;
 };
+
+/** Two works of one editor as one. */
+function joined(
+  first: Uint8Array | null,
+  second: Uint8Array | null,
+): Uint8Array | null {
+  if (first === null || second === null) return first ?? second;
+  return mergeDocumentUpdates([first, second]);
+}
+
+/** The draft with the vector of the document that holds it, if one does. */
+const stating = (draft: Draft, vector: Uint8Array | undefined): Draft =>
+  vector === undefined ? draft : { ...draft, documentVector: vector };
+
+/**
+ * Removes the draft that this editor put in the store after the note left. A
+ * draft that another editor wrote in the meantime stays. The document and a
+ * queued save stay too, because work of another writer can be in them.
+ */
+async function removeLateDraft(
+  store: NoteSource['store'],
+  draft: Draft,
+): Promise<void> {
+  const { accountId, workspaceId, workingCopyId, sequence, text } = draft;
+  try {
+    const held = await store.readDraft(accountId, workspaceId, workingCopyId);
+    if (held?.sequence === sequence && held.text === text)
+      await store.dropDraft(accountId, workspaceId, workingCopyId);
+  } catch {
+    // The row then stays until the next removal of the data.
+  }
+}
 
 export function createNoteDocument({
   note,
   source,
   screen,
   text,
-  path,
+  name,
   draftOwed,
   frame,
 }: NoteDocumentPorts): OpenNoteDocument {
@@ -58,7 +110,13 @@ export function createNoteDocument({
   // so the store folds its text into that document and never starts one of its
   // own (see `startWork` in `@tidynotebook/editor`).
   let started: Promise<void> = Promise.resolve();
-  let released = false;
+  // What the document held when it closed. A version that waited for another
+  // one runs after the close, and it writes the last keys and the last text.
+  let closed: ClosedDocument | null = null;
+  // The work of the person that no write took before the close.
+  let waiting: Uint8Array | null = null;
+  let stopClosing: () => void = () => {};
+  let startEnded = true;
   // A write at the end of the page cannot check that this device holds the
   // document of the note, so the editor knows it from its own start.
   let stored = source().openedStored;
@@ -74,26 +132,33 @@ export function createNoteDocument({
     );
   };
 
+  const draftNow = (deleted: boolean): Draft => {
+    const { accountId, workspaceId, workingCopyId, fileId } = source();
+    return {
+      accountId,
+      workspaceId,
+      workingCopyId,
+      fileId,
+      baseRevisionId: note.base,
+      text: text(),
+      ...name.forWrite(),
+      deleted,
+      sequence: note.sequence.current,
+    };
+  };
+
   const work = createNoteWork({
-    takeWork: () => screen.noteRef.current.takeLocalWork(),
-    wholeWork: () => screen.noteRef.current.work(),
-    stateVector: () => (released ? null : screen.noteRef.current.stateVector()),
+    takeWork: () => {
+      const before = waiting;
+      waiting = null;
+      if (closed !== null) return before;
+      return joined(before, screen.noteRef.current.takeLocalWork());
+    },
+    wholeWork: () => (closed?.bound ?? screen.noteRef.current).work(),
+    stateVector: () => closed?.vector ?? screen.noteRef.current.stateVector(),
     holds: documentHolds,
     sequence: () => note.sequence.current,
-    draft: (deleted) => {
-      const { accountId, workspaceId, workingCopyId, fileId } = source();
-      return {
-        accountId,
-        workspaceId,
-        workingCopyId,
-        fileId,
-        baseRevisionId: note.base,
-        text: text(),
-        path: path.current,
-        deleted,
-        sequence: note.sequence.current,
-      };
-    },
+    draft: draftNow,
     started: () => started,
     append: async (bytes) => {
       const { store, accountId, workspaceId, fileId, workingCopyId } = source();
@@ -122,6 +187,7 @@ export function createNoteDocument({
     stored: () => stored,
     merge,
     saveDraft: (draft) => source().store.saveDraft(draft),
+    remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
       source().readOnly
         ? Promise.reject(
@@ -135,16 +201,52 @@ export function createNoteDocument({
     frame,
   });
 
+  /**
+   * States that the document now holds the draft that this editor opened. No
+   * key goes to the store before it, because a draft that states no document
+   * hides each later key from the next open.
+   */
+  const stateDraft = async (draft: Draft): Promise<void> => {
+    if (!source().openedDraft || work.frozen()) return;
+    try {
+      await source().store.saveDraft(draft);
+    } catch {
+      // The draft stays as it was, and the next draft write states it.
+    }
+  };
+
+  /** Writes the words that no version holds in one draft, and nothing later. */
+  const giveUp = (): void => {
+    const held = work.versionedSequence() ?? source().openedSequence;
+    // The store runs its writes in their order, so the document holds each
+    // work that it was asked to take before this draft.
+    const states = startEnded && waiting === null && !work.lost();
+    if (!work.frozen() && note.sequence.current > held)
+      source()
+        .store.saveDraft(
+          stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+        )
+        .catch(() => {
+          // An earlier draft of these words can be in the store.
+        });
+    work.giveUp();
+  };
+
   return {
     work,
-    released: () => released,
-    open: (first, last) => {
+    released: () => closed !== null,
+    open: (first, last, ended) => {
       const { note: bound, release } = screen.holdNote();
-      released = false;
-      if (bound.startWork !== null)
+      stopClosing();
+      closed = null;
+      if (bound.startWork !== null) {
+        const draft = stating(draftNow(false), bound.stateVector());
+        startEnded = false;
         started = merge(bound.startWork).then(
           () => {
             stored = true;
+            startEnded = true;
+            return stateDraft(draft);
           },
           () => {
             // A note that the server holds and whose document this device
@@ -152,14 +254,21 @@ export function createNoteDocument({
             // draft write reports a failed store.
           },
         );
+      }
       const stopListening = bound.onLocalWork(work.changed);
       first();
       return () => {
         stopListening();
         work.stop();
         last();
-        released = true;
+        waiting = joined(waiting, bound.takeLocalWork());
+        closed = { bound, vector: bound.stateVector() };
         release();
+        stopClosing = endClosedNote(source(), {
+          ended: ended(),
+          giveUp,
+          freeze: work.freeze,
+        });
       };
     },
   };

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Writable } from 'type-fest';
+import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
   LocalStorageError,
   type Draft,
   type FileSaveSnapshot,
   type LocalChange,
   type NoteDocument,
+  type QueueEntry,
 } from '@tidynotebook/sync';
+import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
 import { blocksInput, type EditorStore } from './open-note.ts';
@@ -32,6 +35,39 @@ const change: LocalChange = {
 };
 
 interface Bound extends SessionDocument, ScreenBoundNote<Bound> {}
+
+const entryOf = (mutationId: string): QueueEntry => ({
+  accountId: 'me',
+  input: {
+    workspaceId: 'area',
+    mutationId,
+    deviceId: 'device',
+    expectedHeads: {},
+    revisions: [],
+  },
+  state: 'pending',
+  digest: null,
+  errorCode: null,
+});
+
+/** The work of a note that starts with this text. */
+function workOf(text: string): Uint8Array {
+  const note = openBoundNote(null, text);
+  note.release();
+  return note.work();
+}
+
+const draftOf = (text: string, sequence: number): Draft => ({
+  accountId: 'me',
+  workspaceId: 'area',
+  workingCopyId: 'copy',
+  fileId: 'note',
+  baseRevisionId: 'head',
+  text,
+  path: 'Work/Plan.md',
+  deleted: false,
+  sequence,
+});
 
 /** Lets every settled promise run its handlers. */
 const settle = () => new Promise<void>((done) => setImmediate(done));
@@ -74,23 +110,40 @@ function createClock() {
 /** One open note over a store that logs its writes. */
 function openNote({
   store: storeChange = {},
+  bound: boundChange = {},
   input = {},
   snapshot = saved,
 }: {
   readonly store?: Partial<EditorStore>;
+  readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
+  const drafts: Draft[] = [];
   const clock = createClock();
   const held: {
     snapshot: FileSaveSnapshot;
     document: NoteDocument | null;
     unversioned: boolean;
-  } = { snapshot, document: null, unversioned: true };
+    draft: Draft | null;
+    listeners: number;
+  } = {
+    snapshot,
+    document: null,
+    unversioned: true,
+    draft: null,
+    listeners: 0,
+  };
   const page = { reloadBlocked: false, replaced: 0, state: '' };
   let typedWork = 0;
+  let released = false;
+  // A released document answers only its work.
+  const whileOpen = (bytes: number[]) => {
+    if (released) throw new Error('The document session has ended.');
+    return new Uint8Array(bytes);
+  };
   let heard: (change: LocalChange) => void = () => {};
   const bound: Bound = {
     startWork: null,
@@ -101,10 +154,18 @@ function openNote({
       return new Uint8Array([1]);
     },
     work: () => new Uint8Array([2]),
-    stateVector: () => new Uint8Array([3]),
+    stateVector: () => whileOpen([3]),
     join: () => log.push('join'),
-    release: () => log.push('release'),
-    reopen: () => bound,
+    release: () => {
+      typedWork = 0;
+      released = true;
+      log.push('release');
+    },
+    reopen: () => {
+      released = false;
+      return bound;
+    },
+    ...boundChange,
   };
   const store: EditorStore = {
     appendNoteWork: async () => void log.push('append'),
@@ -115,6 +176,8 @@ function openNote({
     }),
     saveDraft: async (draft) => {
       log.push(`draft ${draft.text}`);
+      held.draft = draft;
+      drafts.push(draft);
       held.snapshot = { ...held.snapshot, path: draft.path };
     },
     checkpoint: async (draft) => {
@@ -141,9 +204,14 @@ function openNote({
     readNoteDocument: async () => held.document,
     subscribe: (listener) => {
       heard = listener;
-      return () => {};
+      held.listeners += 1;
+      return () => {
+        held.listeners -= 1;
+      };
     },
     trashFiles: async () => [],
+    dropDraft: async (_account, _area, copy) => void log.push(`drop ${copy}`),
+    readDraft: async () => held.draft,
     ...storeChange,
   };
   const latest: Writable<NoteSessionInput> = {
@@ -199,6 +267,7 @@ function openNote({
     latest,
     log,
     versions,
+    drafts,
     held,
     page,
     clock,
@@ -241,6 +310,438 @@ await test('leaving the note writes the work before the document closes', async 
     'version Text a',
   ]);
   await assert.rejects(session.keepDraftForHandoff());
+});
+
+await test('a version that fails after the note closed leaves a draft that states its document', async () => {
+  const drafts: Draft[] = [];
+  const { type, leave } = openNote({
+    store: {
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+      saveDraft: async (draft) => void drafts.push(draft),
+    },
+  });
+  type('Text a');
+  leave();
+  await settle();
+  assert.equal(drafts.at(-1)?.text, 'Text a');
+  assert.deepEqual(drafts.at(-1)?.documentVector, new Uint8Array([3]));
+});
+
+await test('a version that waits when the note closes writes the last keys', async () => {
+  const merged = Promise.withResolvers<void>();
+  let appends = 0;
+  const { type, leave, log, session } = openNote({
+    store: {
+      appendNoteWork: async () => {
+        appends += 1;
+        if (appends === 1) throw new LocalStorageError('quota', 'full');
+        log.push('append');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  // This version writes the whole document first, without the next key.
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  await settle();
+  merged.resolve();
+  await settle();
+  assert.ok(log.indexOf('append') > log.indexOf('release'));
+  assert.equal(log.at(-1), 'version Text ab');
+});
+
+await test('a version after the close writes the whole document when a write failed', async () => {
+  const merged = Promise.withResolvers<void>();
+  const merges: Uint8Array[] = [];
+  const { type, leave, versions, session } = openNote({
+    store: {
+      appendNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        merges.push(bytes);
+        if (merges.length === 1) await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  await settle();
+  merged.reject(new LocalStorageError('quota', 'full'));
+  await settle();
+  assert.deepEqual(merges.at(-1), new Uint8Array([2]));
+  assert.equal(merges.length > 1, true);
+  assert.deepEqual(
+    versions.map((version) => version.text),
+    ['Text ab'],
+  );
+});
+
+/** An editor whose first write failed, with a version that repairs it. */
+async function openRepair(store: Partial<EditorStore> = {}) {
+  const merged = Promise.withResolvers<void>();
+  let appends = 0;
+  const note = openNote({
+    store: {
+      appendNoteWork: async () => {
+        appends += 1;
+        if (appends === 1) throw new LocalStorageError('quota', 'full');
+        note.log.push('append');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+      ...store,
+    },
+  });
+  note.type('Text a');
+  await note.session.work.flush();
+  void note.session.versions.checkpoint();
+  await settle();
+  return { ...note, merged };
+}
+
+await test('the next open waits for the last version of a closed editor', async () => {
+  const { type, leave, log, latest, merged } = await openRepair();
+  type('Text ab');
+  leave();
+  const limit = Promise.withResolvers<void>();
+  const opened = closedNotesEnd(latest.store, latest, () => limit.promise).then(
+    () => log.push('open'),
+  );
+  await settle();
+  assert.equal(log.includes('open'), false);
+  merged.resolve();
+  await opened;
+  assert.deepEqual(log.slice(-2), ['version Text ab', 'open']);
+});
+
+await test('a closed editor that is not done at the limit leaves one draft', async () => {
+  const { type, leave, log, latest, merged } = await openRepair();
+  type('Text ab');
+  leave();
+  await settle();
+  log.length = 0;
+  await closedNotesEnd(latest.store, latest, async () => {});
+  await settle();
+  assert.deepEqual(log, ['draft Text ab']);
+  merged.resolve();
+  await settle();
+  assert.deepEqual(log, ['draft Text ab']);
+});
+
+await test('a key during a repair gets a draft with the end of the version', async () => {
+  const { type, log, merged, clock } = await openRepair();
+  type('Text ab');
+  merged.resolve();
+  await settle();
+  await clock.pass(0);
+  assert.equal(log.at(-1), 'draft Text ab');
+});
+
+await test('a closed editor writes nothing after the note left', async () => {
+  for (const kind of ['reset', 'purge'] as const) {
+    const { type, leave, log, held, merged, tell } = await openRepair();
+    type('Text ab');
+    leave();
+    log.length = 0;
+    await tell(kind);
+    merged.resolve();
+    await settle();
+    assert.deepEqual(log, []);
+    assert.equal(held.listeners, 0);
+  }
+});
+
+/** An editor that closed while the store takes its version. */
+async function closeDuringVersion() {
+  const taken = Promise.withResolvers<QueueEntry | null>();
+  const note = openNote({ store: { checkpoint: () => taken.promise } });
+  note.type('Text a');
+  note.leave();
+  await settle();
+  note.log.length = 0;
+  return { ...note, taken };
+}
+
+await test('a version that ends after the note left stays, without its draft', async () => {
+  const { log, held, tell, taken } = await closeDuringVersion();
+  await tell('reset');
+  held.draft = draftOf('Text a', 1);
+  taken.resolve(entryOf('late'));
+  await settle();
+  // The version can hold work of another editor, which only it would send.
+  assert.deepEqual(log, ['drop copy']);
+});
+
+await test('a version that waits when the note leaves repairs nothing', async () => {
+  const appended = Promise.withResolvers<void>();
+  let merges = 0;
+  const { type, leave, log, tell, session } = openNote({
+    store: {
+      appendNoteWork: () => appended.promise,
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        merges += 1;
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  void session.versions.checkpoint();
+  await settle();
+  leave();
+  log.length = 0;
+  await tell('reset');
+  appended.reject(new LocalStorageError('quota', 'full'));
+  await settle();
+  assert.equal(merges, 0);
+  assert.deepEqual(log, []);
+});
+
+await test('the draft of another editor stays after the note left', async () => {
+  const { log, held, tell, taken } = await closeDuringVersion();
+  await tell('reset');
+  held.draft = draftOf('Text of another editor', 1);
+  taken.resolve(null);
+  await settle();
+  assert.deepEqual(log, []);
+});
+
+await test('a draft that ends after the note left is removed again', async () => {
+  const saved = Promise.withResolvers<void>();
+  const { type, log, held, session, tell } = openNote({
+    store: { saveDraft: () => saved.promise },
+  });
+  session.reads.mount();
+  type('Text a');
+  const written = session.versions.saveDraft();
+  await settle();
+  await tell('purge');
+  held.draft = draftOf('Text a', 1);
+  saved.resolve();
+  await written;
+  assert.deepEqual(log, ['append', 'drop copy']);
+});
+
+await test('a slow store keeps a draft that states its document', async () => {
+  const { held, latest } = await closeDuringVersion();
+  let waits = 0;
+  const limit = async () => {
+    waits += 1;
+  };
+  await closedNotesEnd(latest.store, latest, limit);
+  assert.equal(held.draft?.text, 'Text a');
+  assert.deepEqual(held.draft?.documentVector, new Uint8Array([3]));
+  // An editor that gave up holds no later open.
+  await closedNotesEnd(latest.store, latest, limit);
+  assert.equal(waits, 1);
+});
+
+await test('an editor that gives up claims no work that the store lacks', async () => {
+  const failed = await openRepair();
+  failed.leave();
+
+  // The repair ends, but the key that came during it went to no write.
+  const repaired = await openRepair({
+    checkpoint: () => Promise.withResolvers<null>().promise,
+  });
+  repaired.type('Text a');
+  repaired.leave();
+  repaired.merged.resolve();
+
+  const started = Promise.withResolvers<void>();
+  const starting = openNote({
+    bound: { startWork: new Uint8Array([4]) },
+    store: {
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await started.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  starting.type('Text a');
+  starting.leave();
+
+  for (const { held, latest } of [failed, repaired, starting]) {
+    await settle();
+    await closedNotesEnd(latest.store, latest, async () => {});
+    assert.equal(held.draft?.text, 'Text a');
+    assert.equal(held.draft.documentVector, undefined);
+  }
+  // The draft holds the words now, so the document must not get them too.
+  started.resolve();
+  await settle();
+  assert.equal(starting.log.includes('append'), false);
+});
+
+await test('the next open waits for a version that waited for another one', async () => {
+  const ends: (() => void)[] = [];
+  const { type, leave, log, latest, session } = openNote({
+    store: {
+      checkpoint: () =>
+        new Promise((done) => {
+          ends.push(() => done(null));
+        }),
+    },
+  });
+  type('Text a');
+  void session.versions.checkpoint();
+  await settle();
+  type('Text ab');
+  leave();
+  const opened = closedNotesEnd(
+    latest.store,
+    latest,
+    () => Promise.withResolvers<void>().promise,
+  ).then(() => log.push('open'));
+  ends[0]?.();
+  await settle();
+  assert.equal(ends.length, 2);
+  assert.equal(log.includes('open'), false);
+  ends[1]?.();
+  await opened;
+});
+
+await test('the next open waits for a draft that a closed editor writes', async () => {
+  const saved = Promise.withResolvers<void>();
+  const { type, leave, log, latest, session } = openNote({
+    store: { saveDraft: () => saved.promise },
+  });
+  type('Text a');
+  void session.versions.saveDraft();
+  await settle();
+  leave();
+  const opened = closedNotesEnd(
+    latest.store,
+    latest,
+    () => Promise.withResolvers<void>().promise,
+  ).then(() => log.push('open'));
+  await settle();
+  assert.deepEqual(log.slice(-2), ['release', 'version Text a']);
+  saved.resolve();
+  await opened;
+  assert.equal(log.at(-1), 'open');
+});
+
+await test('a session that opens again is no closed editor', async () => {
+  const { latest, session, held } = await closeDuringVersion();
+  session.open();
+  await closedNotesEnd(latest.store, latest, async () => {});
+  assert.equal(session.work.frozen(), false);
+  assert.equal(held.listeners, 0);
+});
+
+await test('the work of two closes goes to the store as one', async () => {
+  const [first, second] = [workOf('one'), workOf('two')];
+  const appended: Uint8Array[] = [];
+  let takes: Uint8Array[] = [];
+  const merged = Promise.withResolvers<void>();
+  const { type, leave, session } = openNote({
+    bound: { takeLocalWork: () => takes.shift() ?? null },
+    store: {
+      appendNoteWork: async (_account, _area, _file, _epoch, bytes) => {
+        appended.push(bytes);
+        if (appended.length === 1) throw new LocalStorageError('quota', 'full');
+      },
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  takes = [new Uint8Array([1])];
+  type('Text a');
+  await session.work.flush();
+  void session.versions.checkpoint();
+  await settle();
+  let close = leave;
+  for (const work of [first, second]) {
+    takes = [work];
+    type('Text more');
+    close();
+    close = session.open();
+  }
+  merged.resolve();
+  await settle();
+  await session.work.flush();
+  assert.deepEqual(appended.at(-1), mergeDocumentUpdates([first, second]));
+});
+
+await test('a session that opens again during a repair keeps the last keys', async () => {
+  const { type, leave, log, merged, session } = await openRepair();
+  type('Text ab');
+  leave();
+  session.open();
+  merged.resolve();
+  await settle();
+  await session.work.flush();
+  assert.equal(log.filter((entry) => entry === 'append').length, 1);
+});
+
+await test('an editor that froze while it opened writes no draft', async () => {
+  const merged = Promise.withResolvers<void>();
+  const drafts: Draft[] = [];
+  const { session } = openNote({
+    bound: { startWork: new Uint8Array([4]) },
+    input: { openedDraft: true },
+    store: {
+      saveDraft: async (draft) => void drafts.push(draft),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await merged.promise;
+        return { bytes, epoch };
+      },
+    },
+  });
+  session.work.freeze();
+  merged.resolve();
+  await settle();
+  assert.deepEqual(drafts, []);
+});
+
+await test('an open that writes its draft to the document states that in the draft', async () => {
+  const start = { startWork: new Uint8Array([4]) };
+  const drafts: Draft[] = [];
+  const saveDraft = async (draft: Draft) => void drafts.push(draft);
+  const opened = openNote({
+    bound: start,
+    input: { openedDraft: true },
+    store: {
+      saveDraft,
+      appendNoteWork: async () => {
+        assert.equal(drafts.length, 1);
+      },
+    },
+  });
+  opened.type('Text a');
+  await opened.session.work.flush();
+  assert.equal(drafts[0]?.text, 'Text');
+  assert.deepEqual(drafts[0].documentVector, new Uint8Array([3]));
+
+  drafts.length = 0;
+  openNote({ bound: start, store: { saveDraft } });
+  openNote({
+    bound: start,
+    input: { openedDraft: true },
+    store: {
+      saveDraft,
+      mergeNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  await settle();
+  assert.deepEqual(drafts, []);
 });
 
 await test('text typed before the access went gets one version when it is back', async () => {
@@ -311,7 +812,7 @@ await test('a change during a version gets one more version', async () => {
 });
 
 await test('the note keeps its path until the person keeps a free name', async () => {
-  const { session, held, tell, clock, versions } = openNote();
+  const { session, held, tell, clock, versions, drafts } = openNote();
   const { name } = session;
   session.reads.mount();
   name.type('Taken');
@@ -333,7 +834,51 @@ await test('the note keeps its path until the person keeps a free name', async (
   assert.equal(name.path.current, 'Moved/Next.md');
   await clock.pass(2620);
   assert.equal(versions[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0]?.path, 'Moved/Next.md');
+  assert.equal(drafts[0].knownPath, 'Moved/Plan.md');
 });
+
+for (const kind of ['draft', 'version'] as const)
+  await test(`a ${kind} takes a name back while the draft before it writes`, async () => {
+    const writes: Draft[] = [];
+    const ends: Array<() => void> = [];
+    // The store runs the writes in the order that they start.
+    const write = (draft: Draft): Promise<void> => {
+      writes.push(draft);
+      return new Promise((done) => ends.push(done));
+    };
+    const { session, type, clock } = openNote({
+      store: {
+        saveDraft: write,
+        checkpoint: (draft) => write(draft).then(() => null),
+      },
+    });
+    const { name } = session;
+    name.type('Next');
+    assert.equal(session.commitName(), true);
+    await clock.pass(120);
+    name.type('Plan');
+    assert.equal(session.commitName(), true);
+    type('Text a');
+    if (kind === 'version') session.versions.flush();
+    else await clock.pass(120);
+    await settle();
+    assert.deepEqual(
+      writes.map(({ path, knownPath }) => [path, knownPath]),
+      [
+        ['Work/Next.md', 'Work/Plan.md'],
+        ['Work/Plan.md', 'Work/Next.md'],
+      ],
+    );
+    for (const end of ends) {
+      end();
+      await settle();
+    }
+    assert.deepEqual(name.path, {
+      current: 'Work/Plan.md',
+      known: 'Work/Plan.md',
+    });
+  });
 
 await test('a note in Trash gets no version, and a refused move lifts that', async () => {
   let refuse = false;

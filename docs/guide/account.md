@@ -18,7 +18,10 @@ Open **Settings**, then **Devices**. You see each browser where you are signed
 in. Select **Sign out** beside a device that you do not use or do not know.
 
 If you think that someone knows your password, select **Sign out every other
-device**, and then change your password.
+device**, and then change your password. Do both: AI agents that you connected
+stay connected when you sign out a device, and a new password disconnects all of
+them. To disconnect only one, see
+[Disconnect an agent](mcp.md#disconnect-an-agent).
 
 To sign out of the device that you use now, open the account menu and select
 **Sign out**.
