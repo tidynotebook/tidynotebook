@@ -137,6 +137,15 @@ export type Account = {
      */
     readonly accountPortal: boolean;
     hostedPlan?: HostedPlanLabel;
+    /**
+     * Present only when support locked the account of a hosted service, so billing cannot unlock it.
+     */
+    readonly supportLock?: {
+        /**
+         * The help page of the installation, or null when none is set.
+         */
+        url: string | null;
+    };
 };
 
 /**
@@ -1247,6 +1256,42 @@ export type DeviceId = string;
 export type DeviceTimeZoneReport = {
     deviceTimeZone: string;
     version: number;
+};
+
+/**
+ * How the account reads and writes a note. A client that does not know a member ignores it.
+ */
+export type DisplayPreferences = {
+    /**
+     * The size of the text of a note, in CSS pixels.
+     */
+    textSize: number;
+    /**
+     * The longest line of a note. A full line uses all the space.
+     */
+    lineWidth: 'narrow' | 'standard' | 'wide' | 'full';
+    /**
+     * The typeface of the text of a note.
+     */
+    writingFont: 'sans' | 'serif' | 'legible' | 'mono';
+};
+
+/**
+ * Display settings to store. A member that the body leaves out keeps its stored value.
+ */
+export type DisplayPreferencesChange = {
+    /**
+     * The size of the text of a note, in CSS pixels.
+     */
+    textSize?: number;
+    /**
+     * The longest line of a note. A full line uses all the space.
+     */
+    lineWidth?: 'narrow' | 'standard' | 'wide' | 'full';
+    /**
+     * The typeface of the text of a note.
+     */
+    writingFont?: 'sans' | 'serif' | 'legible' | 'mono';
 };
 
 /**
@@ -2702,6 +2747,10 @@ export type Preferences = {
      */
     readonly startView?: StartView | null;
     /**
+     * The display settings. A server that stores them supplies them.
+     */
+    readonly display?: DisplayPreferences;
+    /**
      * The task settings. A server with task support supplies them.
      */
     readonly tasks?: TaskPreferences;
@@ -2731,6 +2780,10 @@ export type PreferencesInput = {
      * The start view to store.
      */
     startView?: StartView;
+    /**
+     * Display settings to change.
+     */
+    display?: DisplayPreferencesChange;
     /**
      * Change task settings or report a device time zone.
      */

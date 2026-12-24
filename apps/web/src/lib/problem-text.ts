@@ -15,7 +15,7 @@ const sentences: Readonly<Record<string, string>> = {
     'Your account has 25 API keys. Revoke a key before you create another.',
   account_exists: 'An account already uses this address.',
   account_locked:
-    'Your account is locked. Your notes are safe. Open the account page to unlock it.',
+    'Your account is locked. Your notes are safe. Open the account page to see how to unlock it.',
   account_unavailable:
     'This account cannot sign in. Ask an administrator of this installation.',
   provider_address_unverified:

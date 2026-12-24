@@ -404,6 +404,7 @@ export type {
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
 export { startViews } from './workspaces/ports.ts';
+export * from './workspaces/display-preferences.ts';
 export {
   readAccountOverview,
   readOwnStanding,
@@ -431,11 +432,9 @@ export {
   workspaceIconTextMaximumLength,
   workspaceMark,
   workspaceMonogram,
-} from './workspaces/icon.ts';
-export type {
-  WorkspaceIcon,
-  WorkspaceIconColor,
-  WorkspaceMark,
+  type WorkspaceIcon,
+  type WorkspaceIconColor,
+  type WorkspaceMark,
 } from './workspaces/icon.ts';
 export {
   defaultWorkspaceErasureOptions,

@@ -13,6 +13,8 @@ import test from 'node:test';
 import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { parseMarkdown } from '@tidynotebook/markdown';
+import { insideCodeFence } from './fenced-block.ts';
+import { leaveTableBelowSpec, tableSpec } from './table-insert.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
 import { parseListLine } from './list-line.ts';
 import { moveListItemDownSpec, moveListItemUpSpec } from './list-move.ts';
@@ -43,15 +45,12 @@ import {
   headingLevelSpec,
   indentListSpec,
   inListItem,
-  insideCodeFence,
   isLinkDestination,
-  leaveTableBelowSpec,
   linkDestinationSpec,
   linkSpec,
   outdentListSpec,
   shortcutKeys,
   shortcuts,
-  tableSpec,
   toggleInlineSpec,
   toggleListSpec,
   toggleQuoteSpec,
