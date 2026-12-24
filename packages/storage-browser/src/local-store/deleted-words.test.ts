@@ -180,6 +180,36 @@ async function device(t: TestContext) {
     );
   };
   return {
+    /** Adds a note of an old release whose bytes do not decode. */
+    breakOldDocument: async (fileId: string): Promise<void> => {
+      await store.cacheServerNote(...place, {
+        ...(await live()),
+        fileId,
+        path: `${fileId}.md`,
+      });
+      const database = await opened(indexedDB);
+      const table = database
+        .transaction('documents', 'readwrite')
+        .objectStore('documents');
+      const rows: unknown[] = await settled(table.getAll());
+      for (const row of rows)
+        if (
+          typeof row === 'object' &&
+          row !== null &&
+          'fileId' in row &&
+          row.fileId === fileId
+        )
+          await settled(
+            table.put({
+              ...row,
+              bytes: new Uint8Array([9, 9, 9]),
+              unversioned: undefined,
+            }),
+          );
+      database.close();
+    },
+    /** Leaves the note as an old release wrote it. */
+    readInOldRelease: () => writeAsOldRelease(indexedDB),
     open,
     store,
     served,
@@ -936,3 +966,118 @@ await test('a draft that is written after the deletion is not lost', async (t) =
   await d.store.forgetPurgedFiles(...place, ['note']);
   assert.deepEqual(await d.kept(), keptAs('Text late'));
 });
+
+/** The copies that an end of access offers. */
+const copiesOf = async (d: Device) =>
+  (await d.store.workspaceAccessCopies(...place)).map(({ path, text }) => [
+    path,
+    text,
+  ]);
+
+/** Brings `text` of this device through the feed, as the server accepts it. */
+async function acceptWords(d: Device, text: string): Promise<void> {
+  const held = await d.store.readNoteDocument(...note);
+  assert.ok(held);
+  const work = encodeDocumentDelta(held.bytes, documentStateVector(d.served));
+  await d.feed('head-2', text, work);
+}
+
+await test('words of an old release stay at a sign-out and at an end of access', async (t) => {
+  const d = await device(t);
+  await d.typeInOldRelease('Text mine');
+  assert.deepEqual(await copiesOf(d), [['Plan.md', 'Text mine']]);
+  // Nothing tells whether the person gave the words up, so no start sends them.
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+  assert.deepEqual(await d.store.clearIdleAccounts(null), ['me']);
+  assert.deepEqual(await copiesOf(d), [['Plan.md', 'Text mine']]);
+});
+
+for (const [name, work] of [
+  ['only read', (d: Device) => d.typeInOldRelease('Text')],
+  [
+    'sent',
+    async (d: Device) => {
+      await d.typeInOldRelease('Text mine');
+      await acceptWords(d, 'Text mine');
+    },
+  ],
+] as const)
+  await test(`words of an old release that a person ${name} do not wait`, async (t) => {
+    const d = await device(t);
+    await work(d);
+    assert.deepEqual(await copiesOf(d), []);
+    assert.deepEqual(await d.store.waitingWords(...place), []);
+    assert.deepEqual(await d.store.clearIdleAccounts(null), []);
+    assert.doesNotMatch(await d.onDevice(), /Text/);
+  });
+
+await test('words that a save of an old release holds do not wait', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.save('Text mine');
+  await d.readInOldRelease();
+  assert.deepEqual(await d.store.waitingWords(...place), []);
+});
+
+await test('words of an old release do not wait after their save', async (t) => {
+  const d = await device(t);
+  await d.typeInOldRelease('Text mine');
+  await d.save('Text mine');
+  assert.equal((await d.store.pending(...place)).length, 1);
+  assert.deepEqual(await d.store.waitingWords(...place), []);
+});
+
+await test('an old document that does not decode hides no words of another note', async (t) => {
+  const d = await device(t);
+  await d.typeInOldRelease('Text mine');
+  await d.breakOldDocument('broken');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+  assert.deepEqual(await copiesOf(d), [['Plan.md', 'Text mine']]);
+  assert.deepEqual(await d.store.clearIdleAccounts(null), ['me']);
+});
+
+await test('a note that a full snapshot left out gives its text one time', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.leaveOut();
+  await d.store.saveDraft(d.draft('Text mine'));
+  assert.deepEqual(await copiesOf(d), [['Plan.md', 'Text mine']]);
+});
+
+await test('an account that only read notes in an old release goes at a sign-out', async (t) => {
+  const d = await device(t);
+  await d.readInOldRelease();
+  assert.deepEqual(await d.store.clearIdleAccounts(null), []);
+  assert.doesNotMatch(await d.onDevice(), /Text/);
+});
+
+for (const [origin, work] of [
+  ['an old release', (d: Device) => d.typeInOldRelease('Text mine')],
+  ['an older draft', openWithOlderDraft],
+  ['this release', (d: Device) => d.type('Text mine')],
+] as const) {
+  await test(`words of ${origin} stay after a discarded move to Trash and the deletion`, async (t) => {
+    const d = await device(t);
+    await work(d);
+    await d.store.trashFiles(...place, ['note']);
+    for (const { input } of await d.store.pending(...place))
+      await d.store.discardQueueEntry('me', input.mutationId, 'drop');
+    await d.deleted();
+    assert.deepEqual(await d.kept(), keptAs('Text mine'));
+  });
+
+  await test(`a full snapshot leaves out a note with words of ${origin}: an end of access offers them`, async (t) => {
+    const d = await device(t);
+    await work(d);
+    await d.leaveOut();
+    assert.deepEqual(
+      (await copiesOf(d)).map(([, text]) => text),
+      ['Text mine'],
+    );
+    assert.deepEqual(await d.store.clearIdleAccounts(null), ['me']);
+  });
+}

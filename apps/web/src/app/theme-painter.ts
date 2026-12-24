@@ -15,6 +15,7 @@ import {
   importedPaletteStorageKey,
   inlineImportedFamily,
   keptImportedFamily,
+  paintKeptAccent,
 } from '../lib/first-paint.ts';
 import {
   chooseableFamilies,
@@ -56,10 +57,15 @@ export function createThemePainter(familyId: string): ThemePainter {
           : [kept]
         : importedFamilies(themes);
     const family = familyAmong(chooseableFamilies(imported), wanted);
-    applyThemeToDocument(themeOfFamily(family, appearance));
+    const theme = themeOfFamily(family, appearance);
+    applyThemeToDocument(theme);
     // The script of the first paint reads the chosen imported theme from this
     // device, because the account arrives after it.
     try {
+      paintKeptAccent(
+        window.localStorage.getItem('notesapp.display'),
+        theme.id,
+      );
       if (isImportedFamilyId(family.id))
         window.localStorage.setItem(
           importedPaletteStorageKey,

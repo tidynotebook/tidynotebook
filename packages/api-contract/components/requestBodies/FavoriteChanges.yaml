@@ -1,0 +1,6 @@
+description: The changes to apply to the favorites of the signed in member.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/FavoriteChanges.yaml'

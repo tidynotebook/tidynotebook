@@ -26,6 +26,7 @@ await test('the line at the cursor gives its words without Markdown marks', () =
     ['> - [ ] Call Bo', 'Call Bo'],
     ['## Call Bo', 'Call Bo'],
     ['Call [[Bo]]', 'Call Bo'],
+    ['Call ==Bo==', 'Call Bo'],
     ['-5 degrees', '-5 degrees'],
   ] as const)
     assert.deepEqual(linesOf(`Before\n\n${line}\n\nAfter`, line), [text], line);

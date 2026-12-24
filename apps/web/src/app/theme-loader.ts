@@ -120,17 +120,21 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
       setChoiceState(parseAppearanceChoice(stored.appearance));
     if (readSetting(themeFamilyStorageKey) === null)
       setFamilyState(parseFamilySetting(stored.themeFamily));
+  }, [stored]);
+
+  useEffect(() => {
+    if (stored === null) return;
     const { display } = stored;
     if (
       readSetting('notesapp.display') !== null ||
       (display !== undefined && !isDefaultDisplay(display))
     )
       void import('./display-sync.ts').then(
-        ({ syncDisplay }) => syncDisplay(display),
+        ({ syncDisplay }) => syncDisplay(stored, storedFamilyId),
         // The next start of the app follows the account again.
         () => undefined,
       );
-  }, [stored]);
+  }, [stored, storedFamilyId]);
 
   const store = useCallback(
     (nextChoice: AppearanceChoice, nextFamily: string | null): boolean => {

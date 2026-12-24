@@ -1,3 +1,4 @@
+import { Dexie } from 'dexie';
 import { accountWide } from '@tidynotebook/sync';
 import { partitionRange } from '../../database.ts';
 import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
@@ -14,24 +15,38 @@ import { privateTables } from './private-tables.ts';
  * With no signed-in account, every account of the origin is another one.
  *
  * Only the keys are read, so the text of a note does not leave the disk
- * for a partition that is only counted. The account-wide part of an
- * account is in the answer as `accountWide`.
+ * for a partition that is only counted. The read also skips the keys of the
+ * signed-in account: this runs at each start in a transaction that every other
+ * read of the device waits for. The account-wide part of an account is in the
+ * answer as `accountWide`.
  */
 async function partitionsOfOthers(
   ctx: LocalStoreContext,
   signedInAccountId: string | null,
 ): Promise<Map<string, Set<string>>> {
   const { serverOrigin, tables } = ctx;
+  const first = [serverOrigin];
+  const last = [serverOrigin, Dexie.maxKey];
+  // Each primary key starts with the origin and the account.
+  const ranges =
+    signedInAccountId === null
+      ? [[first, last]]
+      : [
+          [first, [serverOrigin, signedInAccountId]],
+          [[serverOrigin, signedInAccountId, Dexie.maxKey], last],
+        ];
   const keyLists: readonly (readonly (readonly string[])[])[] =
     await Promise.all(
-      privateTables(tables).map((table) => table.toCollection().primaryKeys()),
+      privateTables(tables).flatMap((table) =>
+        ranges.map(([lower, upper]) =>
+          table.where(':id').between(lower, upper).primaryKeys(),
+        ),
+      ),
     );
   const partitions = new Map<string, Set<string>>();
   for (const keys of keyLists)
-    for (const [keyOrigin, accountId, workspaceId] of keys) {
-      if (keyOrigin !== serverOrigin) continue;
+    for (const [, accountId, workspaceId] of keys) {
       if (accountId === undefined || workspaceId === undefined) continue;
-      if (accountId === signedInAccountId) continue;
       const workspaces = partitions.get(accountId) ?? new Set<string>();
       workspaces.add(workspaceId);
       partitions.set(accountId, workspaces);

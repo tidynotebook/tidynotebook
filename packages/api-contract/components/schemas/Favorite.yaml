@@ -1,0 +1,27 @@
+description: One note or one folder that a member keeps as a favorite.
+oneOf:
+  - type: object
+    additionalProperties: false
+    required:
+      - kind
+      - fileId
+    properties:
+      kind:
+        type: string
+        const: note
+      fileId:
+        $ref: './Uuid.yaml'
+  - type: object
+    additionalProperties: false
+    required:
+      - kind
+      - path
+    properties:
+      kind:
+        type: string
+        const: folder
+      path:
+        type: string
+        description: The path of the folder, for example Work/Plans.
+        minLength: 1
+        maxLength: 1024

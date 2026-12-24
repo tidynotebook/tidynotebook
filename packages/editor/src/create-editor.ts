@@ -55,6 +55,7 @@ import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
 import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
+import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
 import { spellCheck } from './spell-check.ts';
 import { slashMenu, type SlashMenu } from './slash-menu.ts';
 import { noteTags, type NoteTagSource } from './note-tags.ts';
@@ -63,6 +64,8 @@ import { noteTags, type NoteTagSource } from './note-tags.ts';
 export type CreateEditorOptions = {
   /** Opens link targets, for example through the application router. */
   readonly navigation?: EditorNavigation | undefined;
+  /** Shows what a link leads to, before a person opens it. */
+  readonly onLinkPreview?: LinkPreviewOpener | undefined;
   /** Runs the Save checkpoint, for example on Ctrl+S or Cmd+S. */
   readonly onSave?: (() => void) | undefined;
   /** Read-only rendering, for a preview that must not be edited. */
@@ -256,6 +259,9 @@ export function createEditor(
       placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
       textMetrics(),
+      ...(options.onLinkPreview === undefined
+        ? []
+        : [linkPreview(options.onLinkPreview)]),
       // After the keys of a link, so Alt+Enter opens a link first.
       saveKeymap,
       noteTags(options.tags),

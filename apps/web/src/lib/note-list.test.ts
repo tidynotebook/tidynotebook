@@ -4,6 +4,9 @@ import { freeNotePath } from './new-note-draft.ts';
 import {
   ancestorFolders,
   buildNoteTree,
+  isListShown,
+  describesNotes,
+  listFromDevice,
   mergeNotes,
   namesInUse,
   notesInFolder,
@@ -334,4 +337,75 @@ await test('the names in use join the listed notes with the held paths', () => {
     ),
     'New note 2.md',
   );
+});
+
+await test('a device that holds the workspace shows its notes before the server answers', () => {
+  const held = {
+    answered: false,
+    holdsWorkspace: true,
+    holdsDates: true,
+    notes: 3,
+  };
+  assert.equal(isListShown(held), true);
+  assert.equal(isListShown({ ...held, notes: 0 }), false);
+  assert.equal(isListShown({ ...held, holdsWorkspace: false }), false);
+  assert.equal(isListShown({ ...held, holdsDates: false }), false);
+  assert.equal(
+    isListShown({
+      answered: true,
+      holdsWorkspace: false,
+      holdsDates: false,
+      notes: 0,
+    }),
+    true,
+  );
+});
+
+await test('the list of the device shows the dates of the server and not the time of the sync', () => {
+  const synced = '2026-06-01T00:00:00Z';
+  const local = (fileId: string, head: string, deleted = false) => ({
+    fileId,
+    path: `${fileId}.md`,
+    kind: 'note' as const,
+    deleted,
+    updatedAt: synced,
+    acceptedHeadRevisionId: head,
+    localHeadRevisionId: head,
+    localOnly: false,
+  });
+  const dated = (fileId: string) => ({
+    fileId,
+    headRevisionId: 'r1',
+    createdAt: '2025-01-01T00:00:00Z',
+    updatedAt: '2025-02-01T00:00:00Z',
+  });
+  const files = [
+    local('same', 'r1'),
+    local('changed', 'r2'),
+    { ...local('behind', 'r2'), updatedAt: '2025-01-15T00:00:00Z' },
+    local('trashed', 'r1', true),
+    local('new', 'r1'),
+  ];
+  const dates = ['same', 'changed', 'behind', 'trashed', 'erased'].map(dated);
+  const notes = mergeNotes(listFromDevice(dates, files), files);
+  assert.deepEqual(
+    notes.map(({ fileId, createdAt, updatedAt }) => [
+      fileId,
+      createdAt.slice(0, 7),
+      updatedAt.slice(0, 7),
+    ]),
+    [
+      ['behind', '2025-01', '2025-01'],
+      ['changed', '2025-01', '2026-06'],
+      ['new', '2026-06', '2026-06'],
+      ['same', '2025-01', '2025-02'],
+    ],
+  );
+  assert.deepEqual(listFromDevice(null, files), []);
+
+  assert.equal(describesNotes(dates, files), true);
+  assert.equal(describesNotes(dates.slice(0, 1), files), false);
+  assert.equal(describesNotes([], files), false);
+  assert.equal(describesNotes(null, files), false);
+  assert.equal(describesNotes([], []), true);
 });

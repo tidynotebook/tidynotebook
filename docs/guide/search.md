@@ -15,6 +15,9 @@ word in a heading counts more than a word in the text. When two notes match
 alike, the one that you opened or changed last comes first. To-dos show when
 your words are in the name or the description.
 
+Before you type, search lists the notes that you opened last. So press
+<kbd>Ctrl + P</kbd> and then <kbd>Enter</kbd> to go back to the note before.
+
 Search looks in the open workspace only. To look in another workspace, open
 that workspace first.
 
@@ -26,6 +29,19 @@ Search also runs actions. Type what you want to do, for example:
 - `publish`
 - `template`
 - `theme`
+
+Type the words in any order, or the first letters of the words: `nn` finds
+**New note**. An action with a shortcut shows its keys.
+
+## Do something with a note in the list
+
+1. Move to the note with the arrow keys, and press <kbd>Tab</kbd>. With a mouse
+   or on a phone, select the button with three dots at the end of the row.
+2. Select **Open in a new tab**, **Copy link**, **Rename**, **Move to folder** or
+   **Version history**.
+
+To go back to the list, press <kbd>Backspace</kbd> in the empty field. To open a
+note in a new tab at once, press <kbd>Ctrl + Enter</kbd>.
 
 ## Get better results
 

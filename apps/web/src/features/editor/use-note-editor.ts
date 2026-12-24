@@ -18,6 +18,7 @@ import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
+import { useHeldText } from './held-text.ts';
 import { useImageUndo } from './image-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -181,6 +182,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     watchHistory: history.watch,
   });
   useFocusNewNote(viewRef, focusText);
+  useHeldText(viewRef, fileId, inputBlocked);
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 
@@ -230,6 +232,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     surface,
     history,
     view: useCallback(() => viewRef.current, []),
+    path: () => pathRef.current,
+    openLink: props.onOpenLink,
     focusNote: () => viewRef.current?.focus(),
     image: {
       open: openImage,

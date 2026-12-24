@@ -26,6 +26,7 @@ import {
   writeVersionedRow,
   type DocumentKey,
 } from './documents.ts';
+import { Dexie } from 'dexie';
 import {
   applyDocumentUpdate,
   documentStateVector,
@@ -89,8 +90,64 @@ type PreviousVersion = Pick<
   'revisionId' | 'digest' | 'path' | 'deleted'
 >;
 
-/** How often a checkpoint reads a document that moved under it again. */
-const frozenTextAttempts = 3;
+/**
+ * When a checkpoint reads the text that it freezes: before its transaction, so
+ * a long text does not hold the store, or inside it, where no key and no
+ * remote work can move the document.
+ */
+type FreezeMoment = 'before' | 'inside';
+
+/**
+ * The text that a version freezes. A tombstone carries no text: the revision
+ * before it still holds the content of the note, and a deletion that submitted
+ * Markdown would add content while it claims to remove a file, which the
+ * server refuses. An open editor saves the text of its document, never its own
+ * text, which can lag the document.
+ */
+function textToFreeze(
+  tables: Tables,
+  key: DocumentKey,
+  draft: Draft,
+  source: CheckpointSource,
+): Promise<string> {
+  if (draft.deleted) return Promise.resolve('');
+  return source === 'text'
+    ? Promise.resolve(draft.text)
+    : frozenText(tables, key);
+}
+
+type FrozenText = { readonly text: string; readonly digest: string };
+
+const withDigest = async (text: string): Promise<FrozenText> => ({
+  text,
+  digest: await contentDigest(text),
+});
+
+/**
+ * Answers how the transaction of a version gets its text. A browser without
+ * WebCrypto cannot address content, so the caller receives the same typed
+ * failure as for a refused write.
+ */
+async function freezing(
+  { db, tables }: LocalStoreContext,
+  moment: FreezeMoment,
+  read: () => Promise<string>,
+): Promise<() => Promise<FrozenText>> {
+  // WebCrypto is not a database promise, so `waitFor` keeps the transaction
+  // open until the digest is there.
+  if (moment === 'inside')
+    return async () => Dexie.waitFor(withDigest(await read()));
+  const before = await guard('creating a checkpoint', async () =>
+    withDigest(
+      await db.transaction(
+        'r',
+        [tables.documents, tables.documentUpdates],
+        async () => read(),
+      ),
+    ),
+  );
+  return () => Promise.resolve(before);
+}
 
 /**
  * The recovery draft of one version, with the text that the version froze.
@@ -298,32 +355,12 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
     draft: Draft,
     message: string | null,
     source: CheckpointSource,
+    moment: FreezeMoment,
   ): Promise<QueueEntry | null | 'moved'> => {
     const { accountId, workspaceId, fileId } = draft;
     const key = { serverOrigin, accountId, workspaceId, fileId };
-    // A tombstone carries no text. The revision before it still holds the
-    // content of the note, and a deletion that submitted Markdown would add
-    // content while it claims to remove a file, which the server refuses.
-    // An open editor saves the text of its document, never its own text,
-    // which can lag the document.
-    const revisionText = draft.deleted
-      ? ''
-      : source !== 'text'
-        ? await guard('creating a checkpoint', () =>
-            db.transaction(
-              'r',
-              [tables.documents, tables.documentUpdates],
-              async () => frozenText(tables, key),
-            ),
-          )
-        : draft.text;
-    // The digest is computed before the transaction. WebCrypto is not a
-    // database promise, so awaiting it inside a Dexie transaction would
-    // leave the transaction zone and the transaction would already be gone.
-    // A browser without WebCrypto cannot address content, so the caller
-    // receives the same typed failure as for a refused write.
-    const digest = await guard('creating a checkpoint', () =>
-      contentDigest(revisionText),
+    const freeze = await freezing(ctx, moment, () =>
+      textToFreeze(tables, key, draft, source),
     );
     const clientTime = nowIso();
     const revisionId = newId();
@@ -342,6 +379,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           tables.legacySaves,
         ],
         async (): Promise<QueueEntry | null | 'moved'> => {
+          const frozen = await freeze();
           const storedDraft: unknown = await tables.drafts.get([
             serverOrigin,
             accountId,
@@ -424,7 +462,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           if (
             !shouldCheckpoint(
               previous,
-              { digest, path, deleted: draft.deleted },
+              { digest: frozen.digest, path, deleted: draft.deleted },
               message,
             ) &&
             // Undo and redo in an open editor can give the text of the
@@ -440,8 +478,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               hasDraft: current !== null,
               previous,
               lastCheckpointId,
-              text: revisionText,
-              digest,
+              ...frozen,
             });
           }
 
@@ -460,14 +497,14 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               ? await freezeDocument(
                   tables,
                   key,
-                  revisionText,
+                  frozen.text,
                   noteExists,
                   source.epoch,
                 )
               : await foldTextIntoDocument(
                   tables,
                   key,
-                  revisionText,
+                  frozen.text,
                   noteExists,
                 );
           if (folded === null) return 'moved';
@@ -487,10 +524,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             serverOrigin,
             accountId,
             workspaceId,
-            digest,
-            text: revisionText,
+            digest: frozen.digest,
+            text: frozen.text,
             bytes: null,
-            size: byteLength(revisionText),
+            size: byteLength(frozen.text),
           });
           const checkpoint: CheckpointRow = {
             serverOrigin,
@@ -502,7 +539,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             parents,
             path,
             deleted: draft.deleted,
-            digest,
+            digest: frozen.digest,
             message,
             clientTime,
             mutationId,
@@ -579,7 +616,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           await tables.drafts.put({
             ...draftRow(
               ctx,
-              versionedDraft({ ...draft, path }, revisionText, folded.row),
+              versionedDraft({ ...draft, path }, frozen.text, folded.row),
               lastCheckpointId,
             ),
             lastCheckpointId: revisionId,
@@ -731,12 +768,11 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       message: string | null,
       source: CheckpointSource,
     ): Promise<QueueEntry | null> {
-      // Remote work that lands between the read of the frozen text and the
-      // write moves the document, so the checkpoint reads it again. Each try
-      // needs a write of another device in that short gap, so a few are
-      // enough, and the last one refuses rather than guess.
-      for (let attempt = 1; attempt <= frozenTextAttempts; attempt += 1) {
-        const created = await checkpointOnce(draft, message, source);
+      // A key or remote work that lands between the read of the frozen text
+      // and the write moves the document. A person who types with no pause does
+      // that at each try, so the second one reads inside its transaction.
+      for (const moment of ['before', 'inside'] as const) {
+        const created = await checkpointOnce(draft, message, source, moment);
         if (created !== 'moved') return created;
       }
       throw new LocalStorageError(

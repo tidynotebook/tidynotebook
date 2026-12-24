@@ -34,6 +34,9 @@ does this for you:
 If a note with the same name is already in the same folder, the import stops.
 Rename one of the two notes and import again.
 
+If a note is not plain UTF-8 text, the import stops before it saves a note, and
+tells you the name of that note. Save the note as UTF-8 and import again.
+
 ## Export one note
 
 Open the note, select **Note actions**, and then select **Export as Markdown**.

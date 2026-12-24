@@ -308,6 +308,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_daily-note-settings.yaml'
   /api/workspaces/{workspaceId}/template-settings:
     $ref: './paths/api_workspaces_workspaceId_template-settings.yaml'
+  /api/workspaces/{workspaceId}/favorites:
+    $ref: './paths/api_workspaces_workspaceId_favorites.yaml'
   /legal/{document}:
     $ref: './paths/legal_document.yaml'
   /published/{token}:
@@ -474,6 +476,8 @@ components:
       $ref: './components/requestBodies/DailyNoteSettingsUpdate.yaml'
     TemplateSettingsUpdate:
       $ref: './components/requestBodies/TemplateSettingsUpdate.yaml'
+    FavoriteChanges:
+      $ref: './components/requestBodies/FavoriteChanges.yaml'
     WorkspaceName:
       $ref: './components/requestBodies/WorkspaceName.yaml'
     WorkspaceIcon:
@@ -591,6 +595,8 @@ components:
       $ref: './components/responses/DailyNoteSettings.yaml'
     TemplateSettings:
       $ref: './components/responses/TemplateSettings.yaml'
+    Favorites:
+      $ref: './components/responses/Favorites.yaml'
     Workspace:
       $ref: './components/responses/Workspace.yaml'
     WorkspaceList:
@@ -914,6 +920,14 @@ components:
       $ref: './components/schemas/TemplateSettings.yaml'
     TemplateSettingsInput:
       $ref: './components/schemas/TemplateSettingsInput.yaml'
+    Favorite:
+      $ref: './components/schemas/Favorite.yaml'
+    Favorites:
+      $ref: './components/schemas/Favorites.yaml'
+    FavoriteChange:
+      $ref: './components/schemas/FavoriteChange.yaml'
+    FavoriteChanges:
+      $ref: './components/schemas/FavoriteChanges.yaml'
     Account:
       $ref: './components/schemas/Account.yaml'
     LiveNoteJoin:

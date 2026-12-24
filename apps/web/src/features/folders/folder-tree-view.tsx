@@ -7,8 +7,7 @@ import {
   Inset,
   Button,
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  DisclosureIcon,
   FolderIcon,
   fieldClassName,
   DialogHeaderAction,
@@ -460,11 +459,7 @@ export default function FolderTreeView({
                               className="inline-flex text-muted"
                               aria-hidden="true"
                             >
-                              {row.expanded ? (
-                                <ChevronDownIcon />
-                              ) : (
-                                <ChevronRightIcon />
-                              )}
+                              <DisclosureIcon open={row.expanded} />
                             </span>
                           </>
                         }

@@ -30,6 +30,8 @@ export type {
   LocalFileKind,
   LocalFileSummary,
   LocalReceipt,
+  LocalWorkspaceFiles,
+  ListedDates,
   LocalStorageErrorKind,
   LocalStore,
   FileSaveSnapshot,
@@ -154,6 +156,7 @@ export type { LocalBacklink } from './local-backlinks.ts';
 export { localBacklinks } from './local-backlinks.ts';
 export type { LocalSearchFile, NoteIndex } from './note-index.ts';
 export { createNoteIndex } from './note-index.ts';
+export { typingErrors } from './typing-errors.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 

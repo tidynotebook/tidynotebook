@@ -365,7 +365,9 @@ export const actionIconNames = [
   'heading-one',
   'heading-three',
   'heading-two',
+  'highlight',
   'history',
+  'favourite',
   'image',
   'inline-code',
   'insert-link',
@@ -464,6 +466,12 @@ type PaletteActionBase = {
   readonly label: string;
   /** Extra words that also find this action, such as "palette" or "dark". */
   readonly keywords?: string | undefined;
+  /**
+   * True for an action that takes something away. Its keywords count only as
+   * whole words, no guess offers it, and Enter runs it only after a person
+   * marked it.
+   */
+  readonly careful?: true | undefined;
   /** The glyph of this action, which every other surface shows as well. */
   readonly icon: ActionIconName;
   /** The key line of this action, when a key runs it as well. */
@@ -500,18 +508,6 @@ export function formatPaletteActions(
   }));
 }
 
-/** The actions whose words contain the query. */
-export function rankActions(
-  query: string,
-  actions: readonly PaletteAction[],
-): readonly PaletteAction[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') return actions;
-  return actions.filter((action) =>
-    `${action.label} ${action.keywords ?? ''}`.toLowerCase().includes(needle),
-  );
-}
-
 /**
  * The choices of a step that match the query.
  *
@@ -545,7 +541,7 @@ export function rankChoices(
 }
 
 /** A count of results as a whole phrase, for example `1 result`. */
-function resultCount(count: number): string {
+export function resultCount(count: number): string {
   return count === 1 ? '1 result' : `${String(count)} results`;
 }
 

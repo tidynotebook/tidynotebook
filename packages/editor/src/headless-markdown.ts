@@ -23,6 +23,7 @@ import {
 } from '@lezer/common';
 import { autolinkMarkdownExtension } from './autolink-syntax.ts';
 import { footnoteMarkdownExtension } from './footnote-syntax.ts';
+import { highlightMarkdownExtension } from './highlight-markdown.ts';
 import { mathMarkdownExtension } from './math-syntax.ts';
 import { wikiLinkMarkdownExtension } from './wiki-link-syntax.ts';
 
@@ -114,6 +115,7 @@ export function markdownWithFences(
   const content = markdown({
     extensions: [
       GFM,
+      highlightMarkdownExtension,
       autolinkMarkdownExtension,
       mathMarkdownExtension,
       footnoteMarkdownExtension,

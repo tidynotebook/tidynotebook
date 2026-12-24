@@ -17,6 +17,7 @@ import {
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { planMove, type DragItem, type MoveArea } from '../lib/folder-moves.ts';
+import { waitsForList } from '../lib/tree-actions.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 
 /** The media type of one dragged row. It stays inside this application. */
@@ -53,6 +54,7 @@ export function useTreeDrag({
   accountId,
   workspaceId,
   area,
+  complete,
   emptyFolders,
   moveEmptyFolders,
   openFolder,
@@ -62,6 +64,8 @@ export function useTreeDrag({
   readonly workspaceId: string;
   /** The notes and the names in use of the area. */
   readonly area: MoveArea;
+  /** The area names every note, so a folder can move. */
+  readonly complete: boolean;
   readonly emptyFolders: readonly string[];
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
   readonly openFolder: (folder: string) => void;
@@ -93,11 +97,12 @@ export function useTreeDrag({
   const accepts = useCallback(
     (folder: string): boolean => {
       const current = dragged.current;
-      if (current === null) return false;
+      if (current === null || waitsForList('move', current, complete))
+        return false;
       const outcome = planMove(current, folder, area, emptyFolders);
       return outcome.plan !== null;
     },
-    [area, emptyFolders],
+    [area, complete, emptyFolders],
   );
 
   const drop = useCallback(
@@ -113,10 +118,15 @@ export function useTreeDrag({
       const plan = outcome.plan;
       if (plan === null) return;
       setProblem(null);
-      for (const rewrite of plan.folderMoves)
-        moveEmptyFolders(rewrite.from, rewrite.to);
+      const moveFolders = (): void => {
+        for (const rewrite of plan.folderMoves)
+          moveEmptyFolders(rewrite.from, rewrite.to);
+      };
       if (folder !== '') openFolder(folder);
-      if (plan.moves.length === 0) return;
+      if (plan.moves.length === 0) {
+        moveFolders();
+        return;
+      }
       if (store === null || accountId === null) {
         setProblem('Local storage is unavailable, so nothing moved.');
         return;
@@ -128,7 +138,8 @@ export function useTreeDrag({
           workspaceId,
           plan.moves,
         );
-        if (failure !== null) setProblem(failure);
+        if (failure === null) moveFolders();
+        else setProblem(failure);
       })();
     },
     [

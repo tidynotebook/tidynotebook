@@ -1,0 +1,52 @@
+description: One change of the favorites of a member.
+oneOf:
+  - type: object
+    additionalProperties: false
+    description: >-
+      Add puts the item at the end of the list, and remove takes it out.
+    required:
+      - type
+      - item
+    properties:
+      type:
+        type: string
+        enum:
+          - add
+          - remove
+      item:
+        $ref: './Favorite.yaml'
+  - type: object
+    additionalProperties: false
+    description: >-
+      Puts the item in front of another item, or at the end for null.
+    required:
+      - type
+      - item
+      - before
+    properties:
+      type:
+        type: string
+        const: move
+      item:
+        $ref: './Favorite.yaml'
+      before:
+        oneOf:
+          - $ref: './Favorite.yaml'
+          - type: 'null'
+  - type: object
+    additionalProperties: false
+    description: >-
+      Puts another item in the place of the item, for example after a folder
+      moved.
+    required:
+      - type
+      - item
+      - with
+    properties:
+      type:
+        type: string
+        const: replace
+      item:
+        $ref: './Favorite.yaml'
+      with:
+        $ref: './Favorite.yaml'

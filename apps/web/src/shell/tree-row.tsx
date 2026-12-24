@@ -2,8 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { workspacePresenceColor } from '@tidynotebook/core';
 import {
   Badge,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  DisclosureIcon,
   FileTextIcon,
   FolderIcon,
   FolderOpenIcon,
@@ -24,6 +23,7 @@ import {
   sidebarTreeIndentCount,
   treeDisclosureSlotClassName,
   treeItemClassName,
+  treeNameTextClassName,
   treeRowClassName,
 } from '../lib/tree-row.ts';
 import type { ActionableRow, TreeRowEntry } from '../lib/tree-rows.ts';
@@ -142,13 +142,7 @@ function Disclosure({
         event.stopPropagation();
         onToggle();
       }}
-      glyph={
-        row.expanded ? (
-          <ChevronDownIcon className="text-muted" />
-        ) : (
-          <ChevronRightIcon className="text-muted" />
-        )
-      }
+      glyph={<DisclosureIcon open={row.expanded} className="text-muted" />}
     />
   ) : (
     <IconSlot
@@ -233,7 +227,7 @@ function RowName({
     renaming === null ? (
       <span
         data-tree-name
-        className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere coarse:max-md:line-clamp-2"
+        className={treeNameTextClassName}
         data-tooltip={row.name}
       >
         {row.name}

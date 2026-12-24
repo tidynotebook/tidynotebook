@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { PublicationScope } from '@tidynotebook/core';
 import {
   MoveItemsDialog,
@@ -14,6 +14,10 @@ import {
   NewWorkspaceDialog,
 } from './workspaces.tsx';
 
+const StartNoteDialog = lazy(async () => ({
+  default: (await import('./start-note-dialog.tsx')).StartNoteDialog,
+}));
+
 /**
  * The one dialog that the frame shows.
  *
@@ -24,14 +28,16 @@ import {
  */
 export type FrameDialog =
   | { readonly kind: 'new-workspace' | 'edit-workspace' | 'delete-workspace' }
+  /** A shortcut of the icon asks for a new note. */
+  | { readonly kind: 'start-note' }
   /** `parent` is the folder that receives the new one. */
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
   | {
       readonly kind: 'move';
       readonly items: readonly DragItem[];
-      /** Gives the focus back to the tree. */
-      readonly returnFocus: () => void;
+      /** Gives the focus back to the tree, when the tree asked. */
+      readonly returnFocus?: () => void;
     };
 
 export function FrameDialogs({
@@ -84,6 +90,14 @@ export function FrameDialogs({
         parent={dialog?.kind === 'new-folder' ? dialog.parent : ''}
         onCreated={frame.folderCreation.onCreated}
       />
+      {dialog?.kind === 'start-note' && (
+        <Suspense fallback={null}>
+          <StartNoteDialog
+            onClose={() => closeDialog('start-note')}
+            onStart={frame.newNote.create}
+          />
+        </Suspense>
+      )}
       {dialog?.kind === 'publish' && (
         <Suspense fallback={null}>
           <PublishDialog
