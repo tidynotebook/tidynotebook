@@ -34,13 +34,12 @@ export function useWaitingWords(
         if (store === null || accountId === null || workspaceId === null)
           return;
         saved = true;
+        const isAllowed = (): boolean => mayWrite.current && !signal.aborted;
         saveWaitingWords(
           store,
           { accountId, workspaceId },
           async () =>
-            mayWrite.current &&
-            !signal.aborted &&
-            (await notices?.gate.hold()) === true,
+            isAllowed() && (await notices?.gate.hold()) === true && isAllowed(),
         ).catch(() => {
           // The words stay in the document, and the next start tries again.
         });

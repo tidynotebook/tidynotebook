@@ -342,6 +342,32 @@ await test('words that a Discard left wait until the person types again', async 
   assert.deepEqual(await waits(), [true]);
 });
 
+await test('the whole document of an editor waits for the next start, and live work of another device does not', async (t) => {
+  const { store, served } = await openNote(t);
+  const waiting = () => store.waitingWords(...place);
+  const far = changed(served, 'B Text');
+  await store.mergeNoteWork(...note, 1, far.document);
+  assert.deepEqual(await waiting(), []);
+  const own = changed(far.document, 'B Text a').document;
+  await store.mergeNoteWork(...note, 1, own, true);
+  assert.deepEqual(await waiting(), [{ fileId: 'note', sendsAtStart: true }]);
+});
+
+await test('the whole document of an editor ends the wait after a Discard', async (t) => {
+  const { store, served, refused } = await openNote(t);
+  const waits = async () =>
+    (await store.waitingWords(...place)).map((held) => held.sendsAtStart);
+  const mutationId = await refused('Text a');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  await store.mergeNoteWork(...note, 1, changed(served, 'B Text').document);
+  assert.deepEqual(await waits(), [false]);
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  const own = changed(held.bytes, 'B Text ab').document;
+  await store.mergeNoteWork(...note, 1, own, true);
+  assert.deepEqual(await waits(), [true]);
+});
+
 await test('a Discard does not hold back words that its save never carried', async (t) => {
   const { store, served, type, refused, feed } = await openNote(t);
   const mutationId = await refused('Text a');
