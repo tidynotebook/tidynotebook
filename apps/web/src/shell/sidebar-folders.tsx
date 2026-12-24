@@ -18,12 +18,17 @@ import {
   treeRowClassName,
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
+import { useFavourites } from './favourites-context.ts';
 import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 
 const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
+}));
+
+const SidebarFavourites = lazy(async () => ({
+  default: (await import('./sidebar-favourites.tsx')).SidebarFavourites,
 }));
 
 /**
@@ -148,66 +153,74 @@ export function SidebarFolders({
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
+  const hasFavourites = useFavourites().list.length > 0;
   return (
     <>
-      <Stack
-        as="section"
-        gap={0.5}
-        pad={0}
-        className="ui-sidebar-tree-items"
-        aria-label="Folders"
-      >
-        <AllNotesRow frame={frame} drag={drag} />
-        {files.loading ? (
-          <div className="ui-sidebar-message">
-            <LoadingState shape="list" rows={4} label="Loading notes" />
-          </div>
-        ) : nodes.length === 0 ? (
-          <p className="ui-sidebar-message text-secondary text-muted">
-            {files.listUnavailable
-              ? 'The note list did not load.'
-              : 'No notes yet.'}
-          </p>
-        ) : (
-          <Stack gap={0.5} pad={0} className={treeListClassName}>
-            <Suspense
-              fallback={
-                <LoadingState shape="list" rows={4} label="Loading notes" />
-              }
+      <Stack gap={3}>
+        {hasFavourites && (
+          <Suspense fallback={null}>
+            <SidebarFavourites frame={frame} drag={drag} />
+          </Suspense>
+        )}
+        <Stack
+          as="section"
+          gap={0.5}
+          pad={0}
+          className="ui-sidebar-tree-items"
+          aria-label="Folders"
+        >
+          <AllNotesRow frame={frame} drag={drag} />
+          {!files.shown ? (
+            <div className="ui-sidebar-message">
+              <LoadingState shape="list" rows={4} label="Loading notes" />
+            </div>
+          ) : nodes.length === 0 ? (
+            <p className="ui-sidebar-message text-secondary text-muted">
+              {files.listUnavailable
+                ? 'The note list did not load.'
+                : 'No notes yet.'}
+            </p>
+          ) : (
+            <Stack gap={0.5} pad={0} className={treeListClassName}>
+              <Suspense
+                fallback={
+                  <LoadingState shape="list" rows={4} label="Loading notes" />
+                }
+              >
+                <NoteTree
+                  workspaceId={workspaceId}
+                  nodes={nodes}
+                  knownFolders={folders.known}
+                  activeFileId={fileId}
+                  takeSidebarAnchor={tree.takeAnchor}
+                  selectedFolder={folders.selected}
+                  folderReveal={frame.folderCreation}
+                  folders={folders}
+                  drag={drag}
+                  onSelectFolder={folders.select}
+                  onNavigate={sidebar.closeDrawer}
+                  onNewNoteIn={newNote.create}
+                  onNewFolderIn={newFolder}
+                  onPublish={(scope) =>
+                    frame.openDialog({ kind: 'publish', scope })
+                  }
+                  onMove={(items, returnFocus) =>
+                    frame.openDialog({ kind: 'move', items, returnFocus })
+                  }
+                />
+              </Suspense>
+            </Stack>
+          )}
+          {files.limitNotice === null ? null : (
+            <p
+              className="ui-sidebar-message text-secondary text-muted"
+              role="status"
+              aria-live="polite"
             >
-              <NoteTree
-                workspaceId={workspaceId}
-                nodes={nodes}
-                knownFolders={folders.known}
-                activeFileId={fileId}
-                takeSidebarAnchor={tree.takeAnchor}
-                selectedFolder={folders.selected}
-                folderReveal={frame.folderCreation}
-                folders={folders}
-                drag={drag}
-                onSelectFolder={folders.select}
-                onNavigate={sidebar.closeDrawer}
-                onNewNoteIn={newNote.create}
-                onNewFolderIn={newFolder}
-                onPublish={(scope) =>
-                  frame.openDialog({ kind: 'publish', scope })
-                }
-                onMove={(items, returnFocus) =>
-                  frame.openDialog({ kind: 'move', items, returnFocus })
-                }
-              />
-            </Suspense>
-          </Stack>
-        )}
-        {files.limitNotice === null ? null : (
-          <p
-            className="ui-sidebar-message text-secondary text-muted"
-            role="status"
-            aria-live="polite"
-          >
-            {files.limitNotice}
-          </p>
-        )}
+              {files.limitNotice}
+            </p>
+          )}
+        </Stack>
       </Stack>
       {drag.problem === null ? null : (
         <p className={treeMessageClassName('problem')} role="alert">

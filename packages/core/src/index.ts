@@ -587,10 +587,9 @@ export {
   isTemplatePath,
   templateFolderProblem,
 } from './templates/model.ts';
-export {
-  readTemplateSettings,
-  updateTemplateSettings,
-} from './templates/settings.ts';
+export * from './templates/settings.ts';
+export * from './favorites/model.ts';
+export * from './favorites/service.ts';
 export type {
   DailyNoteLayout,
   DailyNoteLayoutProblem,

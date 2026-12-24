@@ -1,4 +1,4 @@
-/** The table of the mail count. `schema.ts` holds every other table. */
+/** The table of the mail count. `schema.ts` holds most other tables. */
 import { sql } from 'drizzle-orm';
 import { check, date, integer, pgTable } from 'drizzle-orm/pg-core';
 
