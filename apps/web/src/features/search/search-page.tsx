@@ -7,6 +7,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -65,9 +66,68 @@ const firstPlaces = 3;
 /** Safari refuses an address that changes more than 100 times in 30 s. */
 const addressDelayMs = 400;
 
-/** The list that a person made longer, for the way back from a note. */
-let keptLimit: { readonly address: string; readonly limit: number } | null =
-  null;
+/** What a person opened in the list of one address. */
+type Opened = {
+  readonly address: string;
+  readonly limit: number;
+  /** The notes that show all their places. */
+  readonly files: ReadonlySet<string>;
+};
+
+/** What was open last, for the way back from a note. */
+let keptOpened: Opened | null = null;
+
+function useOpened(address: string) {
+  const [opened, setOpened] = useState(keptOpened);
+  const current =
+    opened?.address === address
+      ? opened
+      : { address, limit: pageSize, files: new Set<string>() };
+  const keep = (change: Partial<Opened>): void => {
+    keptOpened = { ...current, ...change };
+    setOpened(keptOpened);
+  };
+  return {
+    limit: current.limit,
+    files: current.files,
+    showMore: () => keep({ limit: current.limit + pageSize }),
+    openFile: (fileId: string) =>
+      keep({ files: new Set([...current.files, fileId]) }),
+  };
+}
+
+/**
+ * Moves the focus to the first new note after a press for more. The answer
+ * can come late, so a person who went on to another control stays there.
+ */
+function useFocusOnNew(address: string, notes: readonly ListedNote[]) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const before = useRef<{
+    readonly address: string;
+    readonly files: ReadonlySet<string>;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const seen = before.current;
+    if (seen?.address !== address) return;
+    const first = notes.findIndex(({ fileId }) => !seen.files.has(fileId));
+    if (first < 0) return;
+    before.current = null;
+    const active = document.activeElement;
+    if (active !== document.body && active !== moreRef.current) return;
+    listRef.current?.children[first]?.querySelector('a')?.focus();
+  }, [address, notes]);
+  return {
+    listRef,
+    moreRef,
+    waitForNew: () => {
+      before.current = {
+        address,
+        files: new Set(notes.map(({ fileId }) => fileId)),
+      };
+    },
+  };
+}
 
 const sortNames: readonly (readonly [NoteSort, string])[] = [
   ['match', 'Best match'],
@@ -91,19 +151,42 @@ function PlaceText({
   );
 }
 
+/** The device answers in a few milliseconds, so rows would only flash. */
+const placeholderDelayMs = 200;
+
+function LatePlaceholder(): ReactNode {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), placeholderDelayMs);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return late ? <LoadingState shape="list" rows={5} label="Searching" /> : null;
+}
+
 /** One note with its places. Each place opens the note there. */
 function NoteResult({
   note,
   to,
   updatedAt,
   now,
+  all,
+  onShowAll,
 }: {
   readonly note: ListedNote;
   readonly to: string;
   readonly updatedAt: string | null;
   readonly now: number;
+  /** True when the note shows more than its first places. */
+  readonly all: boolean;
+  readonly onShowAll: () => void;
 }): ReactNode {
-  const [all, setAll] = useState(false);
+  const firstNew = useRef<HTMLAnchorElement>(null);
+  const pressed = useRef(false);
+  useLayoutEffect(() => {
+    if (!all || !pressed.current) return;
+    pressed.current = false;
+    firstNew.current?.focus();
+  }, [all]);
   const { name, folder, when } = noteRowMeta(note.path, updatedAt ?? '', now);
   const places = all ? note.excerpts : note.excerpts.slice(0, firstPlaces);
   const hidden = note.excerpts.length - places.length;
@@ -145,6 +228,7 @@ function NoteResult({
           {places.map((excerpt, index) => (
             <li key={index}>
               <Link
+                ref={index === firstPlaces ? firstNew : undefined}
                 className={rowClassName({
                   density: 'pageLink',
                   inset: false,
@@ -170,7 +254,10 @@ function NoteResult({
             variant="ghost"
             size="compact"
             label={`${morePlaces(hidden)} in ${name}`}
-            onClick={() => setAll(true)}
+            onClick={() => {
+              pressed.current = true;
+              onShowAll();
+            }}
           >
             {morePlaces(hidden)}
           </Button>
@@ -256,9 +343,9 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
   const fieldRef = useRef<HTMLInputElement>(null);
   const { search, setSearch, address, write } = useSearchOfAddress(workspaceId);
   const { query, sort } = search;
-  const [longer, setLonger] = useState(keptLimit);
-  const limit = longer?.address === address ? longer.limit : pageSize;
+  const { limit, files, showMore, openFile } = useOpened(address);
   const found = useNoteSearch({ query, sort, limit }, workspaceId, notes);
+  const { listRef, moreRef, waitForNew } = useFocusOnNew(address, found.notes);
   const keepOffset = useKeptOffset(address, found.asked && !found.pending);
   const changedAt = useMemo(
     () => new Map(notes.map((note) => [note.fileId, note.updatedAt])),
@@ -328,7 +415,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
           >
             {[status, notice].filter((text) => text !== '').join(' · ')}
           </p>
-          {found.asked && !found.pending && found.device === 'failed' ? (
+          {found.asked && !found.pending && found.retry !== null ? (
             <span>
               <Button variant="secondary" size="compact" onClick={found.retry}>
                 Try again
@@ -343,7 +430,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
             description="Type words, a phrase in quotes, or a filter such as in:Projects or is:todo."
           />
         ) : found.notes.length > 0 ? (
-          <Stack as="ul" gap={2} aria-label="Notes">
+          <Stack as="ul" gap={2} aria-label="Notes" ref={listRef}>
             {found.notes.map((note) => (
               <NoteResult
                 key={note.fileId}
@@ -351,11 +438,13 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
                 to={`/w/${workspaceId}/notes/${note.fileId}`}
                 updatedAt={changedAt.get(note.fileId) ?? null}
                 now={now}
+                all={files.has(note.fileId)}
+                onShowAll={() => openFile(note.fileId)}
               />
             ))}
           </Stack>
         ) : found.pending ? (
-          <LoadingState shape="list" rows={5} label="Searching" />
+          <LatePlaceholder />
         ) : notice === '' ? (
           <EmptyState
             icon={<SearchIcon size={20} />}
@@ -367,9 +456,10 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
           <span>
             <Button
               variant="secondary"
+              buttonRef={moreRef}
               onClick={() => {
-                keptLimit = { address, limit: limit + pageSize };
-                setLonger(keptLimit);
+                waitForNew();
+                showMore();
               }}
             >
               Show more notes
