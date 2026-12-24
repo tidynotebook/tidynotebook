@@ -4,8 +4,8 @@
  * The queue orders the mutations of one partition and records their state as
  * they are sent, acknowledged, conflicted, discarded, or reparented. An
  * acknowledgment marks the accepted checkpoints, advances the accepted head,
- * rebases the next pending child, removes the parked saves that it carried,
- * and writes the receipt. Parking a save moves its unsent children to its
+ * rebases the pending saves that follow, removes the parked saves that it
+ * carried, and writes the receipt. Parking a save moves its unsent children to its
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
@@ -30,6 +30,7 @@ import {
   validateCheckpoint,
   validateQueueRow,
 } from '../migrations.ts';
+import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
@@ -37,11 +38,14 @@ import {
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
-import { dropSupersededSaves, moveChildrenOffParked } from './parked.ts';
+import {
+  dropSupersededSaves,
+  moveChildrenOffParked,
+  queueRowsOf,
+} from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
-  draftsOfFile,
-  forgetMutationWork,
+  dropDeletedDrafts,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
@@ -76,6 +80,79 @@ function acceptedPathOf(
   return revision?.path ?? checkpoint.path;
 }
 
+/**
+ * The unsent saves that follow an accepted one, with the head that they name
+ * from now on: the accepted save.
+ *
+ * When the server placed that save at the name of another device, they keep
+ * the head that it named. The server finds their older name there, so it reads
+ * the name as carried and not as a rename.
+ *
+ * The feed can move the accepted head first. A note still follows its own
+ * saves then. An attachment keeps the older head, so its deletion cannot
+ * remove content that this device never saw.
+ */
+function advanceFollowers(
+  entry: QueueRow,
+  checkpoint: CheckpointRow,
+  acceptedPath: string | null,
+  previousAcceptedHead: string | null,
+  laterQueue: readonly QueueRow[],
+): readonly QueueRow[] {
+  const { fileId, revisionId } = checkpoint;
+  const named = entry.input.expectedHeads[fileId] ?? null;
+  const isPlaced =
+    acceptedPath !== null && acceptedPath !== checkpoint.path.normalize('NFC');
+  const head = isPlaced && named !== null ? named : revisionId;
+  const chain = new Set([revisionId]);
+  const advanced: QueueRow[] = [];
+  for (const row of laterQueue) {
+    const followers = row.input.revisions.filter(
+      (revision) =>
+        revision.fileId === fileId &&
+        revision.parents.some((parent) => chain.has(parent)),
+    );
+    if (followers.length === 0) continue;
+    for (const { id } of followers) chain.add(id);
+    const expected = row.input.expectedHeads[fileId];
+    const isNote = followers.every(
+      ({ content }) => content.kind === 'markdown',
+    );
+    if (
+      row.state !== 'pending' ||
+      row.digest !== null ||
+      (expected !== previousAcceptedHead && !(isNote && expected === named))
+    )
+      continue;
+    advanced.push({
+      ...row,
+      input: {
+        ...row.input,
+        expectedHeads: { ...row.input.expectedHeads, [fileId]: head },
+      },
+    });
+  }
+  return advanced;
+}
+
+/** One version once the server accepted it, at the path that it stored. */
+const acceptedRow = (
+  result: AcceptedChangeset,
+  checkpoint: CheckpointRow,
+): CheckpointRow => ({
+  ...checkpoint,
+  path: acceptedPathOf(result, checkpoint) ?? checkpoint.path,
+  accepted: true,
+});
+
+/** The change that tells every tab to read the queue of one entry again. */
+const queueChange = (entry: QueueRow): LocalChange => ({
+  accountId: entry.accountId,
+  workspaceId: entry.workspaceId,
+  fileId: entry.input.revisions[0]?.fileId ?? null,
+  kind: 'queue',
+});
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -92,18 +169,24 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   };
 
   /**
-   * Applies the result of one accepted mutation, and answers what changed.
-   * The caller opens the transaction over the tables of `acknowledge`.
+   * Applies the result of one accepted mutation, and answers its entry, or
+   * `null` when the answer was already applied. The caller opens the
+   * transaction over the tables of `acknowledge`, and writes `rebasedQueue`
+   * after the last result, so a long queue is written one time.
    */
   const applyResult = async (
     accountId: string,
     result: AcceptedChangeset,
-  ): Promise<LocalChange[]> => {
-    const entry = await queueEntryOf(accountId, result.mutationId);
+    rebasedQueue: Map<string, QueueRow>,
+    changes: LocalChange[],
+  ): Promise<QueueRow | null> => {
+    const entry =
+      rebasedQueue.get(result.mutationId) ??
+      (await queueEntryOf(accountId, result.mutationId));
     // The queue entry is gone, so this answer was already applied.
     // Repeating it must change nothing.
-    if (entry === null) return [];
-    const changes: LocalChange[] = [];
+    if (entry === null) return null;
+    rebasedQueue.delete(entry.mutationId);
     const workspaceId = entry.workspaceId;
     for (const revision of entry.input.revisions)
       changes.push({
@@ -131,16 +214,9 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       .where('[serverOrigin+accountId+workspaceId+mutationId]')
       .equals([serverOrigin, accountId, workspaceId, entry.mutationId])
       .toArray();
-    const range = partitionRange(serverOrigin, accountId, workspaceId);
-    const laterQueue = (
-      await tables.queue
-        .where('[serverOrigin+accountId+workspaceId+sequence]')
-        .between(range.lower, range.upper, true, true)
-        .toArray()
-    )
-      .map((row: unknown) => validateQueueRow(row))
-      .filter((row) => row.sequence > entry.sequence);
-    const rebasedQueue = new Map<string, QueueRow>();
+    const laterQueue = (await queueRowsOf(ctx, accountId, workspaceId)).filter(
+      (row) => row.sequence > entry.sequence,
+    );
     const accepted = new Set(result.revisionIds);
     // The entry leaves the queue before the feed brings its work, so
     // the document keeps what the server acknowledged. It comes from
@@ -166,7 +242,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     for (const row of rows) {
       const checkpoint = validateCheckpoint(row);
       if (!accepted.has(checkpoint.revisionId)) continue;
-      await tables.checkpoints.put({ ...checkpoint, accepted: true });
+      await tables.checkpoints.put(acceptedRow(result, checkpoint));
       const seen = newest.get(checkpoint.fileId);
       if (seen === undefined || checkpoint.sequence > seen.sequence)
         newest.set(checkpoint.fileId, checkpoint);
@@ -209,6 +285,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         file !== null && file.localHeadRevisionId !== checkpoint.revisionId
           ? file
           : null;
+      const acceptedPath = acceptedPathOf(result, checkpoint);
       await tables.acceptedFiles.put({
         serverOrigin,
         accountId,
@@ -219,7 +296,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         deleted: later?.deleted ?? checkpoint.deleted,
         acceptedHeadRevisionId: checkpoint.revisionId,
         acceptedHeadDigest: checkpoint.digest,
-        acceptedPath: acceptedPathOf(result, checkpoint),
+        acceptedPath,
         localHeadRevisionId: file?.localHeadRevisionId ?? checkpoint.revisionId,
         updatedAt: nowIso(),
       });
@@ -229,59 +306,17 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       // it goes once this checkpoint is the local head and no later
       // local work depends on it.
       if (checkpoint.deleted && later === null)
-        for (const draft of await draftsOfFile(
-          ctx,
-          accountId,
-          workspaceId,
-          fileId,
-        )) {
-          if (!draft.deleted) continue;
-          await tables.drafts.delete([
-            serverOrigin,
-            accountId,
-            workspaceId,
-            draft.workingCopyId,
-          ]);
-        }
+        await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
 
-      // The first later mutation of this file can be a child that was
-      // queued while this request was in flight. Its body is still
-      // mutable only while it is pending and has no frozen digest.
-      // Advance that child's precondition with its accepted parent so
-      // the file does not conflict with its own ordered checkpoints.
-      const storedSuccessor = laterQueue.find((row) =>
-        row.input.revisions.some((revision) => revision.fileId === fileId),
-      );
-      if (storedSuccessor === undefined) continue;
-      const successor =
-        rebasedQueue.get(storedSuccessor.mutationId) ?? storedSuccessor;
-      const directlyFollows = successor.input.revisions.some(
-        (revision) =>
-          revision.fileId === fileId &&
-          revision.parents.includes(checkpoint.revisionId),
-      );
-      if (
-        successor.state !== 'pending' ||
-        successor.digest !== null ||
-        successor.input.expectedHeads[fileId] !== previousAcceptedHead ||
-        !directlyFollows
-      )
-        continue;
-      rebasedQueue.set(successor.mutationId, {
-        ...successor,
-        input: {
-          ...successor.input,
-          expectedHeads: {
-            ...successor.input.expectedHeads,
-            [fileId]: checkpoint.revisionId,
-          },
-        },
-      });
+      for (const row of advanceFollowers(
+        entry,
+        checkpoint,
+        acceptedPath,
+        previousAcceptedHead,
+        laterQueue.map((later) => rebasedQueue.get(later.mutationId) ?? later),
+      ))
+        rebasedQueue.set(row.mutationId, row);
     }
-    for (const row of rebasedQueue.values()) await tables.queue.put(row);
-    // A parked save whose work this save carried is done: the
-    // server holds every word of it now.
-    changes.push(...(await dropSupersededSaves(ctx, entry)));
     // A receipt confirms this write. Only applying feed records can
     // advance the read cursor, or this device can miss intervening edits.
     await tables.receipts.put({
@@ -293,7 +328,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       cursor: result.cursor,
       acknowledgedAt: nowIso(),
     });
-    return changes;
+    return entry;
   };
 
   return {
@@ -442,6 +477,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     async discardQueueEntry(
       accountId: string,
       mutationId: string,
+      name: 'keep' | 'drop' = 'keep',
     ): Promise<void> {
       const changes: LocalChange[] = [];
       await guard('discarding a queued mutation', () =>
@@ -452,33 +488,16 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             tables.checkpoints,
             tables.acceptedFiles,
             tables.drafts,
+            tables.documents,
+            tables.documentUpdates,
           ],
           async () => {
             const entry = await queueEntryOf(accountId, mutationId);
             if (entry === null) return;
-            const workspaceId = entry.workspaceId;
-            await tables.queue.delete([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              entry.mutationId,
-            ]);
             changes.push(
-              ...(await forgetMutationWork(
-                ctx,
-                accountId,
-                workspaceId,
-                entry.mutationId,
-                entry.input.revisions,
-                'follow',
-              )),
+              ...(await discardSave(ctx, entry, name)),
+              queueChange(entry),
             );
-            changes.push({
-              accountId,
-              workspaceId,
-              fileId: entry.input.revisions[0]?.fileId ?? null,
-              kind: 'queue',
-            });
           },
         ),
       );
@@ -590,8 +609,24 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             tables.documentUpdates,
           ],
           async () => {
-            for (const result of results)
-              changes.push(...(await applyResult(accountId, result)));
+            const rebasedQueue = new Map<string, QueueRow>();
+            const applied: QueueRow[] = [];
+            for (const result of results) {
+              const entry = await applyResult(
+                accountId,
+                result,
+                rebasedQueue,
+                changes,
+              );
+              if (entry !== null) applied.push(entry);
+            }
+            for (const row of rebasedQueue.values())
+              await tables.queue.put(row);
+            // A parked save whose work an accepted save carried is done: the
+            // server holds every word of it now. This step also changes the
+            // waiting saves, so it reads them after the write above.
+            for (const entry of applied)
+              changes.push(...(await dropSupersededSaves(ctx, entry)));
           },
         ),
       );
