@@ -26,15 +26,25 @@ function editorHighlights(doc: string): readonly string[] {
   return found;
 }
 
+/** What the test reads of a node of the published page. */
+type PageNode = {
+  readonly type: string;
+  readonly position?:
+    | {
+        readonly start: { readonly offset?: number | undefined };
+        readonly end: { readonly offset?: number | undefined };
+      }
+    | undefined;
+  readonly children?: readonly PageNode[];
+};
+
 function pageHighlights(doc: string): readonly string[] {
   const found: string[] = [];
-  const walk = (node: ReturnType<typeof parseMarkdown> | object): void => {
-    if (!('type' in node)) return;
-    if (node.type === 'highlight' && 'position' in node && node.position)
-      found.push(
-        `${String(node.position.start.offset)}-${String(node.position.end.offset)}`,
-      );
-    if ('children' in node) node.children.forEach(walk);
+  const walk = (node: PageNode): void => {
+    const { start, end } = node.position ?? {};
+    if (node.type === 'highlight')
+      found.push(`${String(start?.offset)}-${String(end?.offset)}`);
+    node.children?.forEach(walk);
   };
   walk(parseMarkdown(doc));
   return found;
