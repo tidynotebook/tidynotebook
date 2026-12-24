@@ -223,7 +223,11 @@ await test('a note that got its version in the meantime gets no other', async (t
   const [entry] = await store.pending(...area);
   await store.dropDraft(...area, 'closed page');
   assert.ok(entry);
-  const late = { ...store, waitingWords: () => Promise.resolve(notes) };
+  const late: WordsStore = {
+    ...store,
+    waitingWords: () => Promise.resolve(notes),
+    checkpoint: () => assert.fail('The note has its version.'),
+  };
   await saveWaitingWords(late, place, always);
   assert.equal((await saves()).length, 1);
 });

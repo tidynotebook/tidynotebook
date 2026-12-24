@@ -424,3 +424,55 @@ await test('words that go away again wait while the save of them does', async (t
   assert.equal(await store.checkpoint(other, null, version), null);
   assert.equal((await store.waitingWords(...place)).length, 1);
 });
+
+await test('a Discard of a later move still holds back the words of the first', async (t) => {
+  const { store, refused } = await openNote(t);
+  const words = await refused('Te');
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const move = (await store.pending(...place)).at(-1)?.input.mutationId ?? '';
+  await store.discardQueueEntry('me', words, 'drop');
+  await store.discardQueueEntry('me', move, 'drop');
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+});
+
+for (const typesAgain of [false, true])
+  await test(`a new copy from the server ${typesAgain ? 'lets the words of the person go' : 'still holds back the words of a Discard'}`, async (t) => {
+    const { store, served, type, refused } = await openNote(t);
+    const mutationId = await refused('Text a');
+    await store.discardQueueEntry('me', mutationId, 'drop');
+    if (typesAgain) await type('Text ab');
+    const { document } = changed(served, 'B Text');
+    const from = await store.readCursor(...place);
+    await store.stageSnapshot(
+      ...place,
+      'token',
+      ['other'],
+      '9',
+      from,
+      'engine',
+      [],
+      undefined,
+      [],
+    );
+    await store.storeSnapshotRevisions(...place, [
+      {
+        token: 'token',
+        revisionId: 'other',
+        fileId: 'note',
+        path: 'Plan.md',
+        kind: 'note',
+        deleted: false,
+        digest: await contentDigest('B Text'),
+        text: 'B Text',
+        document,
+        epoch: 1,
+        serverTime: '2026-10-03T12:00:00.000Z',
+      },
+    ]);
+    await store.activateSnapshot('token');
+    assert.deepEqual(await store.waitingWords(...place), [
+      { fileId: 'note', sendsAtStart: typesAgain },
+    ]);
+  });
