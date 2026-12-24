@@ -69,6 +69,21 @@ await test('rapid typing changes nothing within the grace period', (t) => {
   tracker.dispose();
 });
 
+await test('the grace period counts from the end of a burst that one draft holds', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const tick = (ms: number): void => t.mock.timers.tick(ms);
+  const { tracker, seen } = track(synced);
+  // The draft of a burst follows its first key by one second.
+  tracker.update(keystroke);
+  tick(1000);
+  tracker.update(onDevice);
+  tick(syncWaitGraceMs - 1);
+  assert.deepEqual(seen, []);
+  tick(1);
+  assert.deepEqual(seen, [{ line: waitingLine, dot: 'pending' }]);
+  tracker.dispose();
+});
+
 await test('a long wait for the server shows Waiting to upload', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const tick = (ms: number): void => t.mock.timers.tick(ms);

@@ -138,6 +138,8 @@ export function calmSyncTracker(
     update: (next) => {
       const isTaken =
         facts.state.kind === 'sending' && next.state.kind === 'in-step';
+      // One draft can hold a second of typing, so its write ends the edit.
+      const isEdit = facts.editing || next.editing;
       facts = next;
       const now = Date.now();
       if (!syncWorkPending(next)) {
@@ -150,7 +152,7 @@ export function calmSyncTracker(
           waitedLong = false;
         }
         started ??= now;
-        if (next.editing || lastEdit === null) lastEdit = now;
+        if (isEdit || lastEdit === null) lastEdit = now;
       }
       emit();
       arm();
