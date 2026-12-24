@@ -367,6 +367,7 @@ export const actionIconNames = [
   'heading-two',
   'highlight',
   'history',
+  'favourite',
   'image',
   'inline-code',
   'insert-link',

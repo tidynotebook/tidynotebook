@@ -659,6 +659,13 @@
       "when": 1798145926406,
       "tag": "0093_index_definitions",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798146266336,
+      "tag": "0094_workspace_favorites",
+      "breakpoints": true
     }
   ]
 }
