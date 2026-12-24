@@ -26,10 +26,6 @@ function recordingStore(failCheckpoint: boolean): {
   const calls: string[] = [];
   const checkpointed: Draft[] = [];
   const store: NoteCreationStore = {
-    saveDraft: (saved) => {
-      calls.push(`draft ${saved.workingCopyId}`);
-      return Promise.resolve();
-    },
     checkpoint: (saved, message) => {
       calls.push(`checkpoint ${saved.workingCopyId} ${String(message)}`);
       if (failCheckpoint)
@@ -37,31 +33,23 @@ function recordingStore(failCheckpoint: boolean): {
       checkpointed.push(saved);
       return Promise.resolve(null);
     },
-    dropDraft: (accountId, workspaceId, workingCopyId) => {
-      calls.push(`drop ${accountId} ${workspaceId} ${workingCopyId}`);
-      return Promise.resolve();
-    },
   };
   return { store, calls, checkpointed };
 }
 
-await test('a new note writes its draft and then queues its create', async () => {
+await test('a new note queues its create with its first version', async () => {
   const { store, calls, checkpointed } = recordingStore(false);
   await createNote(store, draft);
-  assert.deepEqual(calls, ['draft working-1', 'checkpoint working-1 null']);
+  assert.deepEqual(calls, ['checkpoint working-1 null']);
   assert.deepEqual(checkpointed, [draft]);
 });
 
-await test('a failed checkpoint drops the draft and reports the failure', async () => {
+await test('a failed checkpoint reports the failure', async () => {
   const { store, calls } = recordingStore(true);
   await assert.rejects(
     createNote(store, draft),
     (failure: unknown) =>
       failure instanceof LocalStorageError && failure.kind === 'quota',
   );
-  assert.deepEqual(calls, [
-    'draft working-1',
-    'checkpoint working-1 null',
-    'drop account-1 workspace-1 working-1',
-  ]);
+  assert.deepEqual(calls, ['checkpoint working-1 null']);
 });
