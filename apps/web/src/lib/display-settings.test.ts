@@ -61,6 +61,29 @@ await test('the kept accent holds only the colours that it changes', () => {
   assert.equal(blue['--notes-info-text'], theme.tokens.accentText);
 });
 
+await test('only an accent that changes the theme sets the colour of a note', () => {
+  const page = new Window({ url: 'https://notes.example/' });
+  Object.defineProperty(globalThis, 'window', {
+    value: page,
+    configurable: true,
+  });
+  const family = themeFamilies[0];
+  const theme = family?.variants[0];
+  assert.ok(family !== undefined && theme !== undefined);
+  const root = page.document.documentElement;
+  root.dataset['themeId'] = theme.id;
+  const info = () => root.style.getPropertyValue('--notes-info-text');
+  assert.ok(paintChange(defaultDisplayPreferences, { textSize: 20 }, family));
+  assert.equal(root.style.getPropertyValue('--text-note'), '1.25rem');
+  assert.equal(info(), '');
+  assert.ok(paintChange(defaultDisplayPreferences, { accent: 'plum' }, family));
+  assert.equal(info(), theme.tokens.accentText);
+  assert.ok(
+    paintChange(defaultDisplayPreferences, { accent: 'theme' }, family),
+  );
+  assert.equal(info(), '');
+});
+
 await test('a tab that shows an old choice keeps the choice of another tab', () => {
   const page = new Window({ url: 'https://notes.example/' });
   Object.defineProperty(globalThis, 'window', {

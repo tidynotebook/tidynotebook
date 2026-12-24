@@ -8,36 +8,18 @@
  * failure keeps the text and reports one notice.
  */
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { finalizeAttachment, uploadAttachment } from '@tidynotebook/api-client';
-import { generateUUID } from '@tidynotebook/core';
 import { insertText, type EditorView } from '@tidynotebook/editor';
 import { portableRelativePath } from '@tidynotebook/markdown';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
-import {
-  imageUploadInterruption,
-  imageUploadTooLarge,
-  imageUploadFailure,
-} from '../../lib/image-upload-feedback.ts';
-import { problemCode } from '../../lib/problem-text.ts';
-import { webLogger } from '../../logging.ts';
-import {
-  maxPastedBytes,
-  sanitizeAttachmentName,
-} from './note-editor-attachments.ts';
+import { imageUploadInterruption } from '../../lib/image-upload-feedback.ts';
+import { uploadImage } from './upload-image.ts';
 
 /** What one attachment upload is doing right now. */
 export type AttachState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'uploading'; readonly name: string }
   | { readonly kind: 'failed'; readonly message: string };
-
-/** Keep the existing safe problem event separate from the fixed screen text. */
-function failureText(error: unknown): string {
-  const code = problemCode(error);
-  if (code !== null) webLogger.emit('web.problem', { problemCode: code });
-  return imageUploadFailure(error);
-}
 
 /** The upload of the pictures of one open note. */
 export function useImageUpload({
@@ -76,53 +58,26 @@ export function useImageUpload({
         const current = live.current;
         for (const file of images) {
           setAttachState({ kind: 'uploading', name: file.name });
-          if (file.size > maxPastedBytes) {
-            const message = imageUploadTooLarge();
-            setAttachState({ kind: 'failed', message });
-            continue;
-          }
           try {
-            const uploaded = await uploadAttachment({
-              path: { workspaceId: current.workspaceId },
-              body: { file },
-            });
-            if (uploaded.error !== undefined || uploaded.data === undefined) {
-              const message = failureText(uploaded.error);
-              setAttachState({ kind: 'failed', message });
+            const uploaded = await uploadImage(
+              current.store,
+              current.workspaceId,
+              file,
+            );
+            if ('problem' in uploaded) {
+              setAttachState({ kind: 'failed', message: uploaded.problem });
               continue;
             }
-            const fileId = generateUUID();
-            const revisionId = generateUUID();
-            const safeName = sanitizeAttachmentName(file.name);
-            const finalized = await finalizeAttachment({
-              path: {
-                workspaceId: current.workspaceId,
-                objectId: uploaded.data.objectId,
-              },
-              body: {
-                fileId,
-                revisionId,
-                mutationId: generateUUID(),
-                deviceId: current.store.deviceId,
-                path: `attachments/${fileId}-${safeName}`,
-                digest: uploaded.data.digest,
-              },
-            });
-            if (finalized.error !== undefined) {
-              const message = failureText(finalized.error);
-              setAttachState({ kind: 'failed', message });
-              continue;
-            }
-            const attachmentPath = `attachments/${fileId}-${safeName}`;
+            const { name, path, revisionId } = uploaded;
             setRecentAttachments((currentAttachments) =>
-              new Map(currentAttachments).set(attachmentPath, revisionId),
+              new Map(currentAttachments).set(path, revisionId),
             );
             requestSync();
             const view = viewRef.current;
             if (view !== null)
               insertText(
                 view,
-                `![${safeName}](${portableRelativePath(pathRef.current, attachmentPath)})`,
+                `![${name}](${portableRelativePath(pathRef.current, path)})`,
               );
             setAttachState({ kind: 'idle' });
           } catch {

@@ -12,6 +12,12 @@ export type FilesValue = {
    */
   readonly namesInUse: readonly NameInUse[];
   readonly loading: boolean;
+  /**
+   * The server answered, failed or took more than 5 seconds, and the notes of
+   * this device are read. A name that is not in the list before that can still
+   * be in use.
+   */
+  readonly complete: boolean;
   readonly listUnavailable: boolean;
   /** Every folder that the note paths imply, sorted by path. */
   readonly folders: readonly string[];
@@ -45,6 +51,7 @@ export const FilesContext = createContext<FilesValue>({
   notes: [],
   namesInUse: [],
   loading: true,
+  complete: false,
   listUnavailable: false,
   folders: [],
   emptyFolders: [],

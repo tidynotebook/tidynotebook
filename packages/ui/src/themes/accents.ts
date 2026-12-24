@@ -105,10 +105,11 @@ const focusTints = [0.22, 0.4];
 
 /** The contrast of the text on each tint of the focus colour. */
 function tintContrasts(tokens: ThemeTokens, focus: string): readonly number[] {
-  return [tokens.background, tokens.surface].flatMap((page) =>
-    focusTints.map((share) =>
-      contrastRatio(tokens.text, mixHexColors(focus, page, share) ?? page),
-    ),
+  return [tokens.background, tokens.surface, tokens.surfaceHover].flatMap(
+    (page) =>
+      focusTints.map((share) =>
+        contrastRatio(tokens.text, mixHexColors(focus, page, share) ?? page),
+      ),
   );
 }
 

@@ -31,7 +31,7 @@ export function ThemePreview({
     <span
       ref={root}
       aria-hidden="true"
-      className={`flex h-14 min-w-0 overflow-hidden bg-app ${className}`}
+      className={`flex h-14 min-w-0 overflow-hidden bg-app forced-color-adjust-none ${className}`}
     >
       <Stack
         as="span"

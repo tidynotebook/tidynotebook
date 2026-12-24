@@ -155,12 +155,14 @@ function apply(kept: KeptDisplay, family: ThemeFamily): boolean {
     // Every colour, because the last accent can have changed other ones.
     ...(shown === undefined
       ? []
-      : [
-          ...themeProperties(withAccent(shown, display.accent)),
-          [infoTextProperty, shown.tokens.accentText] as const,
-        ]),
+      : themeProperties(withAccent(shown, display.accent))),
   ])
     root.style.setProperty(name, value);
+  if (shown !== undefined) {
+    const info = accentProperties(shown, display.accent)[infoTextProperty];
+    if (info === undefined) root.style.removeProperty(infoTextProperty);
+    else root.style.setProperty(infoTextProperty, info);
+  }
   painted = display;
   for (const changed of watchers) changed();
   try {
