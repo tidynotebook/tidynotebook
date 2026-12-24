@@ -64,7 +64,7 @@ export function ParkedTaskChanges({
   return (
     <section aria-label="Task changes">
       <h2 className={pageGroupLabelClassName()}>Task changes</h2>
-      <ul className={pageListClassName()}>
+      <Stack as="ul" gap={4} className={pageListClassName()}>
         {tasks.map((entry) => {
           const { command, mutationId } = entry;
           const words = taskChangeWords(
@@ -121,7 +121,7 @@ export function ParkedTaskChanges({
             </li>
           );
         })}
-      </ul>
+      </Stack>
     </section>
   );
 }
