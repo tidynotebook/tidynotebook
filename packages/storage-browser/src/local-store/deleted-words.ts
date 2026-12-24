@@ -211,16 +211,16 @@ async function draftWords(
   const outside: string[] = [];
   let areInDocument = false;
   for (const draft of drafts) {
-    if (draft.deleted || !(await draftHoldsWork(ctx, draft, file))) continue;
+    if (!(await draftHoldsWork(ctx, draft, file))) continue;
     const vector = draft.documentVector ?? null;
     if (
       held === null ||
       accepted === null ||
       vector === null ||
       !stateVectorCovers(held, vector)
-    )
-      outside.push(draft.text);
-    else if (!stateVectorCovers(accepted, vector)) areInDocument = true;
+    ) {
+      if (!draft.deleted) outside.push(draft.text);
+    } else if (!stateVectorCovers(accepted, vector)) areInDocument = true;
   }
   return { outside, areInDocument };
 }

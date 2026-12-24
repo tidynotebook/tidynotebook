@@ -338,6 +338,21 @@ for (const [origin, work] of [
     ['a full snapshot that leaves it out', (d) => d.leaveOut(), 'Text mine'],
     ['a full snapshot that names it', (d) => d.list(), 'Text mine'],
     [
+      'a move to Trash here',
+      async (d) => {
+        await d.store.trashFiles(...place, ['note']);
+      },
+      'Text mine',
+    ],
+    [
+      'a move to Trash here and a full snapshot that leaves it out',
+      async (d) => {
+        await d.store.trashFiles(...place, ['note']);
+        await d.leaveOut();
+      },
+      'Text mine',
+    ],
+    [
       'a version of another person',
       (d) => d.feed('head-2', 'New Text', changed(d.served, 'New Text').work),
       'New Text mine',
