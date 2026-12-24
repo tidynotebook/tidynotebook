@@ -14,7 +14,9 @@
  * has no such limit, and Korean has none, because a particle follows its noun.
  */
 
-const word = /[\p{L}\p{N}_]/u;
+// A vowel sign or an accent is a part of its word. The two signs that only
+// change the look of an emoji are not.
+const word = /(?![\ufe0e\ufe0f\u20e3])[\p{L}\p{M}\p{N}_]/u;
 
 const scriptWithoutSpaces =
   /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;

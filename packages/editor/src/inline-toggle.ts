@@ -21,6 +21,27 @@ function wholeWords(doc: Text, { from, to }: SelectionRange): SelectionRange {
   return EditorSelection.range(from, to);
 }
 
+/** The state with whole words selected, and each word in one range. */
+function withWholeWords(state: EditorState): EditorState {
+  const joined: SelectionRange[] = [];
+  let main = 0;
+  state.selection.ranges.forEach((selected, index) => {
+    const range = wholeWords(state.doc, selected);
+    const last = joined.at(-1);
+    if (last !== undefined && range.from <= last.to)
+      joined[joined.length - 1] = EditorSelection.range(
+        last.from,
+        Math.max(last.to, range.to),
+      );
+    else joined.push(range);
+    if (index === state.selection.mainIndex) main = joined.length - 1;
+  });
+  return state.update({
+    selection: EditorSelection.create(joined, main),
+    filter: false,
+  }).state;
+}
+
 /**
  * Toggles one inline marker around every selection range.
  *
@@ -36,8 +57,9 @@ export function toggleInlineSpec(
 ): TransactionSpec {
   const width = marker.length;
   const doubled = `${marker}${marker}`;
-  return state.changeByRange((selected) => {
-    const range = marker === '==' ? wholeWords(state.doc, selected) : selected;
+  // No highlight splits a word, so two carets in one word are one highlight.
+  const ranges = marker === '==' ? withWholeWords(state) : state;
+  return ranges.changeByRange((range) => {
     const { from, to } = range;
     const before = state.doc.sliceString(Math.max(0, from - width), from);
     const after = state.doc.sliceString(

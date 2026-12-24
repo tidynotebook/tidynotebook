@@ -30,6 +30,9 @@ await test('two equals signs on each side make a highlight', () => {
     ['==단어==는', '==단어=='],
     ['He said "==yes==" and (==no==)', '==yes==', '==no=='],
     ['\\===a==', '==a=='],
+    ['यह ==हिन्दी== है', '==हिन्दी=='],
+    ['a ==cafe\u0301== b', '==cafe\u0301=='],
+    ['\u2764\ufe0f==a== b', '==a=='],
   ] as const)
     assert.deepEqual(highlights(source), expected, source);
 });
@@ -53,6 +56,8 @@ await test('a comparison and other runs of equals signs stay text', () => {
     '`==a==`',
     'https://a.example/?q==a==',
     'Title\n==',
+    'हिन्दी==a== b',
+    'cafe\u0301==a== b',
   ])
     assert.deepEqual(highlights(source), [], source);
 });

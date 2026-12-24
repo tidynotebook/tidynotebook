@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { syntaxTree } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { parseMarkdown } from '@tidynotebook/markdown';
 import { contentText } from './heading-text.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
@@ -103,6 +103,17 @@ await test('a paste writes only the highlights that work', () => {
     ['a \uFDD0b\uFDD1 c', 'a b c'],
   ] as const)
     assert.equal(htmlToMarkdown(`<p>${html}</p>`), expected, html);
+  for (const [html, expected] of [
+    ['<ul><li>un<mark>believ</mark>able</li></ul>', '- unbelievable'],
+    ['<ul><li><mark>a</mark><mark>b</mark></li></ul>', '- ==ab=='],
+    ['<ul><li>a <mark>b</mark> c</li></ul>', '- a ==b== c'],
+    ['un<mark>believ</mark>able', 'unbelievable'],
+    ['<mark>a</mark><mark>b</mark>', '==ab=='],
+    ['<div>un<mark>believ</mark>able</div>', 'unbelievable'],
+    ['<blockquote><mark>a</mark><mark>b</mark></blockquote>', '> ==ab=='],
+    ['&#xFDD0;b&#64977; c', 'b c'],
+  ] as const)
+    assert.equal(htmlToMarkdown(html), expected, html);
 });
 
 await test('the command highlights whole words and takes the marks away', () => {
@@ -112,6 +123,8 @@ await test('the command highlights whole words and takes the marks away', () => 
     ['a (b) c', 2, 5, 'a ==(b)== c'],
     ['a  b', 2, 2, 'a ==== b'],
     ['단어는', 0, 2, '==단어==는'],
+    ['यह हिन्दी है', 5, 5, 'यह ==हिन्दी== है'],
+    ['a cafe\u0301 b', 3, 3, 'a ==cafe\u0301== b'],
   ] as const) {
     const state = EditorState.create({
       doc,
@@ -122,6 +135,46 @@ await test('the command highlights whole words and takes the marks away', () => 
     assert.equal(
       set.update(toggleInlineSpec(set, '==')).state.doc.toString(),
       doc,
+    );
+  }
+});
+
+await test('two selections in one word make one highlight', () => {
+  for (const [ranges, expected] of [
+    [
+      [
+        [4, 4],
+        [8, 8],
+      ],
+      'an ==unbelievable== day',
+    ],
+    [
+      [
+        [4, 7],
+        [6, 9],
+      ],
+      'an ==unbelievable== day',
+    ],
+    [
+      [
+        [0, 1],
+        [5, 5],
+      ],
+      '==an== ==unbelievable== day',
+    ],
+  ] as const) {
+    const state = EditorState.create({
+      doc: 'an unbelievable day',
+      extensions: [EditorState.allowMultipleSelections.of(true)],
+      selection: EditorSelection.create(
+        ranges.map(([from, to]) => EditorSelection.range(from, to)),
+      ),
+    });
+    const set = state.update(toggleInlineSpec(state, '==')).state;
+    assert.equal(set.doc.toString(), expected);
+    assert.equal(
+      set.update(toggleInlineSpec(set, '==')).state.doc.toString(),
+      'an unbelievable day',
     );
   }
 });
