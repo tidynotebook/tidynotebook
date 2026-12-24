@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFilters } from './filters.ts';
+import { filterBeingTyped, inFolder, readFilters } from './filters.ts';
 
 const now = new Date(2026, 11, 25, 9, 30).getTime();
 const read = (query: string) => readFilters(query, now);
@@ -83,4 +83,27 @@ await test('has and is take one word or its plural', () => {
     { kind: 'has', content: 'image', not: false },
     { kind: 'is', state: 'todo', not: false },
   ]);
+});
+
+await test('the filter at the end of a query is the one that a person types', () => {
+  const typed = (query: string) => filterBeingTyped(query);
+  assert.deepEqual(typed('plan in:Pro'), {
+    name: 'in',
+    value: 'Pro',
+    not: false,
+    from: 5,
+  });
+  assert.equal(typed('-tag:')?.not, true);
+  assert.equal(typed('in:"My Pro')?.value, 'My Pro');
+  assert.equal(typed('in:Home '), null);
+  assert.equal(typed('in:Home oven'), null);
+  assert.equal(typed('note:'), null);
+});
+
+await test('a folder is a whole name at any level, with the folders below it', () => {
+  assert.equal(inFolder('work/projects/a.md', 'projects'), true);
+  assert.equal(inFolder('work/projects/a.md', 'work'), true);
+  assert.equal(inFolder('work/projects/a.md', 'work/projects'), true);
+  assert.equal(inFolder('work/projects/a.md', 'project'), false);
+  assert.equal(inFolder('projects.md', 'projects.md'), false);
 });

@@ -143,33 +143,55 @@ function readFilter(
 const isFilterName = (name: string): name is FilterName =>
   filterNames.some((known) => known === name);
 
-/** Splits a query into its words and its filters. */
-export function readFilters(
-  query: string,
-  now: number = Date.now(),
-): FilteredQuery {
+/** One run of a query, with its place in it. */
+type QueryRun = {
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+  readonly not: boolean;
+  readonly name: string | undefined;
+  readonly value: string;
+  readonly quoted: boolean;
+};
+
+/** The runs of a query between its spaces. A quote holds its spaces. */
+function runsOf(query: string): readonly QueryRun[] {
   const typed = query
     .slice(0, maxQueryLength)
     .replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"');
-  const words: string[] = [];
-  const filters: NoteFilter[] = [];
-  const open: OpenFilter[] = [];
+  const runs: QueryRun[] = [];
   let at = 0;
   while (at < typed.length) {
-    if (/\s/.test(typed[at] ?? '')) {
+    if (/\s/.test(typed.charAt(at))) {
       at += 1;
       continue;
     }
     run.lastIndex = at;
     const match = run.exec(typed);
-    if (match === null || match[0] === '') {
-      words.push(typed.slice(at));
-      break;
-    }
-    at += match[0].length;
-    const not = match[1] === '-';
-    const name = match[2]?.toLowerCase();
-    const value = (match[3] ?? match[4] ?? '').trim();
+    const text = match?.[0] || typed.slice(at);
+    runs.push({
+      from: at,
+      to: at + text.length,
+      text,
+      not: match?.[1] === '-',
+      name: match?.[2]?.toLowerCase(),
+      value: (match?.[3] ?? match?.[4] ?? '').trim(),
+      quoted: match?.[3] !== undefined,
+    });
+    at += text.length;
+  }
+  return runs;
+}
+
+/** Splits a query into its words and its filters. */
+export function readFilters(
+  query: string,
+  now: number = Date.now(),
+): FilteredQuery {
+  const words: string[] = [];
+  const filters: NoteFilter[] = [];
+  const open: OpenFilter[] = [];
+  for (const { text, not, name, value, quoted } of runsOf(query)) {
     if (name !== undefined && isFilterName(name)) {
       const filter = readFilter(name, value, not, now);
       if (filter === null) open.push({ name, value });
@@ -178,10 +200,32 @@ export function readFilters(
       filters.push({
         kind: 'text',
         text: foldText(value).replace(/\s+/g, ' '),
-        phrase: match[3] !== undefined,
+        phrase: quoted,
         not,
       });
-    else words.push(match[0]);
+    else words.push(text);
   }
   return { text: words.join(' '), filters, open };
+}
+
+/** The filter that a person types at the end of a query, or `null`. */
+export function filterBeingTyped(query: string):
+  | (OpenFilter & {
+      readonly not: boolean;
+      /** Where the filter starts in the query. */
+      readonly from: number;
+    })
+  | null {
+  const last = runsOf(query).at(-1);
+  if (last === undefined || last.to !== query.length) return null;
+  const { name, value, not, from } = last;
+  return name !== undefined && isFilterName(name)
+    ? { name, value, not, from }
+    : null;
+}
+
+/** Whether a note stands in a folder, or in one below it, by folded paths. */
+export function inFolder(notePath: string, folder: string): boolean {
+  const place = notePath.slice(0, notePath.lastIndexOf('/') + 1);
+  return `/${place}`.includes(`/${folder}/`);
 }

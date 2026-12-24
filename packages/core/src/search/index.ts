@@ -27,4 +27,10 @@ export type {
   NoteState,
   OpenFilter,
 } from './filters.ts';
-export { filterNames, filterValues, readFilters } from './filters.ts';
+export {
+  filterBeingTyped,
+  filterNames,
+  filterValues,
+  inFolder,
+  readFilters,
+} from './filters.ts';

@@ -16,12 +16,19 @@ import {
   isPreferred,
   nameWords,
   queryParts,
+  readFilters,
   wordsOf,
   type NoteSignals,
   type QueryPart,
   type SearchHit,
 } from '@tidynotebook/core';
-import { distinctTags, searchableNote, type Tag } from '@tidynotebook/markdown';
+import {
+  distinctTags,
+  searchableNote,
+  type NoteContents,
+  type Tag,
+} from '@tidynotebook/markdown';
+import { filterTest, noContents } from './note-filters.ts';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { excerptOf } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
@@ -43,6 +50,7 @@ type Entry = RankedNote & {
     readonly folded: string;
     readonly length: number;
     readonly tags: readonly Tag[];
+    readonly contents: NoteContents;
   } | null;
 };
 
@@ -72,6 +80,10 @@ export type NoteIndex = {
   readonly use: (signals: ReadonlyMap<string, NoteSignals>) => void;
   /** How many notes this index parsed. */
   readonly parses: () => number;
+  /**
+   * The best notes for a query. A query of filters alone lists the notes that
+   * pass, the last changed first.
+   */
   readonly search: (query: string, limit?: number) => readonly SearchHit[];
   /** The tags of each parsed note, and the notes of each tag. */
   readonly tags: () => readonly TagNotes[];
@@ -104,6 +116,7 @@ function readableOf(file: LocalSearchFile): {
   readonly text: string;
   readonly headings: readonly string[];
   readonly tags: readonly Tag[];
+  readonly contents: NoteContents;
 } {
   try {
     return searchableNote(file.text, { title: noteTitle(file.path) });
@@ -111,7 +124,7 @@ function readableOf(file: LocalSearchFile): {
     // A text that the grammar refuses, by its size or its depth, is
     // searched as it is, so the device still finds it. Any other failure of
     // one note must not stop the search of all of them.
-    return { text: file.text, headings: [], tags: [] };
+    return { text: file.text, headings: [], tags: [], contents: noContents };
   }
 }
 
@@ -128,7 +141,10 @@ function hitOf({ file, body }: Entry, parts: readonly QueryPart[]): SearchHit {
     fileId: file.fileId,
     path: file.path,
     revisionId: file.revisionId,
-    excerpt: body === null ? [] : excerptOf(body.text, body.folded, parts),
+    excerpt:
+      body === null || parts.length === 0
+        ? []
+        : excerptOf(body.text, body.folded, parts),
   };
 }
 
@@ -231,8 +247,13 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       if (count !== undefined) counts.set(term, -count);
     }
     lists.addBody(place, counts);
-    const tags = distinctTags(readable.tags);
-    entry.body = { text, folded, length: words.length, tags };
+    entry.body = {
+      text,
+      folded,
+      length: words.length,
+      tags: distinctTags(readable.tags),
+      contents: readable.contents,
+    };
     bodies += 1;
     bodyWords += words.length;
   };
@@ -241,13 +262,16 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
    * Parses the waiting notes that hold the words of a query first, so an
    * answer before the end of the warm up holds what a person asks for.
    */
-  const readFor = (parts: readonly QueryPart[]): void => {
+  const readFor = (
+    parts: readonly QueryPart[],
+    canPass: (entry: Entry) => boolean,
+  ): void => {
     const needed = parts.filter((part) => !isPreferred(part));
     let left = maxParsesPerQuery;
     for (const place of [...waiting]) {
       if (left === 0) return;
       const entry = entries[place];
-      if (entry === undefined) continue;
+      if (entry === undefined || !canPass(entry)) continue;
       const folded = foldText(entry.file.text);
       const holds = needed.every(
         ({ text }) => folded.includes(text) || entry.foldedPath.includes(text),
@@ -285,17 +309,45 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     },
     parses: () => parses,
     search: (query, limit = defaultSearchLimit) => {
-      const parts = queryParts(query);
-      if (parts.length === 0) return [];
-      if (waiting.size > 0) readFor(parts);
+      const { text, filters } = readFilters(query, now());
+      const parts = queryParts(text);
+      if (parts.length === 0 && filters.length === 0) return [];
+      const changedAt = ({ fileId }: Entry): number | null =>
+        signals.get(fileId)?.changedAt ?? null;
+      const outside = filters.filter(
+        ({ kind }) => kind === 'in' || kind === 'changed',
+      );
+      if (
+        waiting.size > 0 &&
+        (parts.length > 0 || outside.length < filters.length)
+      ) {
+        const canPass = filterTest(outside);
+        readFor(parts, (entry) => canPass(entry, changedAt(entry)));
+      }
+      const holds = filterTest(filters);
+      const passes = (entry: Entry) => holds(entry, changedAt(entry));
+      if (parts.length === 0)
+        return entries
+          .flatMap((entry) =>
+            entry !== undefined && passes(entry)
+              ? [{ entry, changed: changedAt(entry) ?? 0 }]
+              : [],
+          )
+          .sort(
+            (left, right) =>
+              right.changed - left.changed ||
+              (left.entry.path < right.entry.path ? -1 : 1),
+          )
+          .slice(0, limit)
+          .map(({ entry }) => hitOf(entry, parts));
       const size = {
         notes: places.size,
         averageLength: Math.max(1, bodyWords / Math.max(1, bodies)),
       };
       return rankMatches(
-        query,
+        text,
         parts,
-        { lists, notes: entries, size, signals, now: now() },
+        { lists, notes: entries, size, signals, now: now(), passes },
         limit,
       ).map((entry) => hitOf(entry, parts));
     },
