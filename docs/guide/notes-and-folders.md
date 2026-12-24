@@ -43,6 +43,12 @@ text.
 Links continue to work when you rename or move a note. To see which notes link
 to the open note, look at **Links to this note** in the panel on the right.
 
+To read a linked note and stay in the open one, let the pointer rest on the link.
+A card shows the start of the note. On a phone, press the link and hold. With the
+keyboard, put the cursor in the link and press <kbd>Alt + Shift + Enter</kbd>;
+<kbd>Escape</kbd> closes the card. The card reads the note from your device, so it
+also works offline.
+
 ## Make a to-do from a line
 
 Put the cursor on a line and press <kbd>Ctrl + Shift + Enter</kbd>. The panel on

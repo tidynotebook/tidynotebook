@@ -901,7 +901,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 996
+      "size": 994
     },
     {
       "rule": "max-lines-per-function",
@@ -1243,7 +1243,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/field-popover.tsx",
       "match": "function `FieldPopover`",
-      "size": 174
+      "size": 166
     },
     {
       "rule": "complexity",

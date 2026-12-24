@@ -9,7 +9,8 @@
  * The shared Markdown policy checks external schemes and internal targets.
  */
 
-import { classifyUrl } from '@tidynotebook/markdown';
+import type { LinkTarget } from '@tidynotebook/editor';
+import { classifyUrl, wikiLinkResolver } from '@tidynotebook/markdown';
 
 /** The one action that an activated link destination asks for. */
 export type LinkAction =
@@ -41,6 +42,29 @@ export function resolveLinkAction(
   if (target.kind === 'relative' && target.path.endsWith('.md'))
     return { kind: 'note-path', path: target.path };
   return noAction;
+}
+
+type NamedNote = { readonly fileId: string; readonly path: string };
+
+/**
+ * The note of a list that a link names, `missing` when the list holds no such
+ * note, or `null` for a link that names no note.
+ */
+export function linkedNote<Note extends NamedNote>(
+  { kind, target }: LinkTarget,
+  sourcePath: string,
+  notes: readonly Note[],
+): Note | 'missing' | null {
+  const action: LinkAction | { readonly kind: 'wiki' } =
+    kind === 'wiki' ? { kind } : resolveLinkAction(target, sourcePath);
+  if (action.kind === 'external' || action.kind === 'none') return null;
+  if (action.kind === 'note-id')
+    return notes.find((note) => note.fileId === action.fileId) ?? 'missing';
+  const path =
+    action.kind === 'wiki'
+      ? wikiLinkResolver(notes.map((note) => note.path))(target, sourcePath)
+      : action.path;
+  return notes.find((note) => note.path === path) ?? 'missing';
 }
 
 /** The copy shown when a written note name matches no note. */

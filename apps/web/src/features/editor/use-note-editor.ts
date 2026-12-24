@@ -230,6 +230,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     surface,
     history,
     view: useCallback(() => viewRef.current, []),
+    path: () => pathRef.current,
+    openLink: props.onOpenLink,
     focusNote: () => viewRef.current?.focus(),
     image: {
       open: openImage,

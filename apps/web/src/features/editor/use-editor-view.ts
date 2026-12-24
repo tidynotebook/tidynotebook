@@ -18,6 +18,7 @@ import {
   taskBoxClassName,
   type EditorView,
   type FormatContext,
+  type LinkPreviewRequest,
   type LinkTarget,
   type RichWidgetResolvers,
   type SlashMenu,
@@ -75,6 +76,9 @@ export function useEditorView({
   const activeNote = useActiveNoteControl();
   const [formatContext, setFormatContext] =
     useState<FormatContext>(plainTextContext);
+  const [linkPreview, setLinkPreview] = useState<LinkPreviewRequest | null>(
+    null,
+  );
   const [tableMenu, setTableMenu] = useState<TableMenuRequest | null>(null);
   // The resolvers that the view holds, so the view never takes the ones that
   // it was made with again.
@@ -101,6 +105,7 @@ export function useEditorView({
       },
       {
         navigation: { onOpenLink },
+        onLinkPreview: setLinkPreview,
         onSave: session.versions.flush,
         theme,
         spellCheck,
@@ -177,6 +182,8 @@ export function useEditorView({
     containerRef,
     marginRef,
     formatContext,
+    linkPreview,
+    closeLinkPreview: useCallback(() => setLinkPreview(null), []),
     tableMenu,
     closeTableMenu: useCallback(() => setTableMenu(null), []),
   };

@@ -1375,10 +1375,7 @@ export const formattingKeymap: readonly KeyBinding[] = [
  */
 export const shortcuts: readonly EditorShortcut[] = [
   { keys: 'Cmd or Ctrl + S', description: 'Save the note' },
-  {
-    keys: 'Cmd or Ctrl + K',
-    description: 'Insert a link in the note',
-  },
+  { keys: 'Cmd or Ctrl + K', description: 'Insert a link in the note' },
   { keys: 'Cmd or Ctrl + P', description: 'Open the command palette' },
   { keys: 'Cmd or Ctrl + \\', description: 'Show or hide the sidebar' },
   {
@@ -1431,4 +1428,5 @@ export const shortcuts: readonly EditorShortcut[] = [
   { keys: 'Enter', description: 'Leave a table from its empty last row' },
   { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
   { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
+  { keys: 'Alt + Shift + Enter', description: 'Preview the linked note' },
 ];
