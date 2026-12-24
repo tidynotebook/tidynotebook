@@ -130,14 +130,17 @@ function AllTags({
   readonly state: TagsState;
   readonly workspaceId: string;
 }): ReactNode {
-  const { notes } = useFiles();
+  const { notes, loading } = useFiles();
   useDocumentTitle(tagsTitle);
   const tags = state.kind === 'ready' ? state.tags : [];
   const keepOffset = useKeptOffset(`${workspaceId}#`, state.kind === 'ready');
   return (
     <Page
       emptyState={
-        state.kind === 'ready' && state.complete && tags.length === 0 ? (
+        state.kind === 'ready' &&
+        state.complete &&
+        !loading &&
+        tags.length === 0 ? (
           <EmptyState
             icon={<HashIcon size={20} />}
             title="No tags yet"
@@ -166,7 +169,7 @@ function OneTag({
   readonly state: TagsState;
   readonly workspaceId: string;
 }): ReactNode {
-  const { notes, loading } = useFiles();
+  const { notes, loading, shown } = useFiles();
   const now = useNow();
   const asked = useMemo(() => readTag(text), [text]);
   const tags = state.kind === 'ready' ? state.tags : null;
@@ -184,7 +187,7 @@ function OneTag({
     () => (tag === undefined ? [] : tagsBelow(tags ?? [], tag.key)),
     [tags, tag],
   );
-  const ready = state.kind === 'ready' && !loading;
+  const ready = state.kind === 'ready' && shown;
   const keepOffset = useKeptOffset(`${workspaceId}#${asked?.key ?? ''}`, ready);
   const above = asked === null ? null : tagAbove(asked.key);
   return (
@@ -218,7 +221,7 @@ function OneTag({
             }
           />
           <TagsStatus state={state} notes={notes} />
-          {ready && state.complete && tag === undefined ? (
+          {ready && state.complete && !loading && tag === undefined ? (
             <EmptyState
               icon={<HashIcon size={20} />}
               title="No notes with this tag"

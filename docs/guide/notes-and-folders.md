@@ -35,6 +35,25 @@ the button with three dots, and then select **Move to folder**.
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
 
+## Keep favourites at the top
+
+Put the notes and folders that you use most at the top of the sidebar. Open the
+menu of a note or a folder and select **Add to favourites**. You can also drag
+it onto **Favourites** when that section has something in it.
+
+- **Change the order:** drag a favourite up or down. You can also use **Move
+  up** and **Move down** in its menu. With the keyboard, go to a favourite and
+  press <kbd>Alt</kbd> and an arrow key.
+- **Remove a favourite:** open its menu and select **Remove from favourites**.
+  The note or the folder stays where it is.
+
+Your favourites are the same on all your devices, and you can change them
+without a connection. Other members of the workspace do not see them. Each
+workspace has its own favourites.
+
+If another member renames or moves a folder, it does not show in your favourites
+any more. Add it again under its new name.
+
 ## Group notes with tags
 
 Write `#` and a word anywhere in a note, for example `#recipe`. Notes in

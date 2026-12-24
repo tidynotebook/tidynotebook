@@ -51,6 +51,12 @@ patchedDependencies:
   mermaid@12.4.1: patches/mermaid@12.4.1.patch
   y-codemirror.next@0.3.6: patches/y-codemirror.next@0.3.6.patch
   micromark@4.0.3: patches/micromark@4.0.3.patch
+# The image worker of the server loads this build and no native code, and Sharp
+# names it only in its installation guide. Keep both versions equal.
+packageExtensions:
+  sharp:
+    dependencies:
+      '@img/sharp-wasm32': 0.35.6
 # These parent packages pin affected releases. Keep the fixes within the
 # same major line. The dependency security tests exercise both refusals.
 # Remove each override when its parent selects a fixed release on its own.

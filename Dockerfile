@@ -42,6 +42,9 @@ RUN --network=none pnpm build
 # The install above applied the release age policy to the same versions, so the
 # deploy needs no network for it.
 #
+# The image worker loads only the WebAssembly build of Sharp, so the native
+# builds go.
+#
 # Node reads none of the deleted files. The source maps of the workspace
 # packages stay, because a server error names the TypeScript line with them.
 #
@@ -50,6 +53,7 @@ RUN --network=none pnpm build
 RUN --network=none set -e; \
     server=/prod/packages/app/server; \
     pnpm --filter @tidynotebook/server deploy --prod --offline --ignore-scripts --config.minimumReleaseAge=0 "$server"; \
+    find "$server/node_modules" -regex '.*/@img[/+]sharp-\(linux\|libvips\)[^/]*' -prune -exec rm -r {} +; \
     node tools/release/runtime-dependencies.mjs "$server"; \
     node tools/release/distribution-notices.mjs "$server" /prod/licenses; \
     node tools/release/distribution-notices.mjs /usr/local/lib/node_modules/npm /prod/licenses/base-npm; \

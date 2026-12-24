@@ -179,6 +179,15 @@ export type LogEventFields = {
    * note failed. The reason is `exit`, `deadline`, `memory` or `error`.
    */
   readonly 'note_parser.failed': { readonly reason: string };
+  /**
+   * The process that checks an image ended with no answer. The detail is the
+   * start of its error output, with no path of the image.
+   */
+  readonly 'image_check.failed': {
+    readonly exitCode: number | null;
+    readonly signal: string | null;
+    readonly detail: string;
+  };
   /** A queued erasure is older than the bound that the privacy notice names. */
   readonly 'workspace.erasure.overdue': {
     readonly oldestAgeSeconds: number;
@@ -367,6 +376,10 @@ export const logEventCatalog = {
     fields: ['errorClass', 'attempts'],
   },
   'note_parser.failed': { level: 'error', fields: ['reason'] },
+  'image_check.failed': {
+    level: 'error',
+    fields: ['exitCode', 'signal', 'detail'],
+  },
   'maintenance.completed': { level: 'info', fields: ['job', 'durationMs'] },
   'database.query_failed': {
     level: 'warn',
