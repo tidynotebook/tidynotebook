@@ -53,7 +53,7 @@ import { typedMarkers } from './typed-markers.ts';
 import { tableControls } from './table-controls.ts';
 import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
-import { tagCompletion } from './note-tags.ts';
+import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
 
@@ -95,6 +95,7 @@ export function editorCommands(): Extension {
     // The keyboard of a phone that opens over the text keeps the caret in
     // view.
     caretInView(),
+    enterAfterFullTag,
     autocompletion({
       // The list of notes after `[[` and `](`, the tags after `#`, and the
       // slash menu of the blocks (issue 259).

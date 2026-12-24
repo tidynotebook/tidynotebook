@@ -9,14 +9,17 @@
  * The package never reads the notes of a workspace. The note screen gives the
  * tags that exist and hears the tag that a person opens.
  */
-import type {
-  Completion,
-  CompletionContext,
-  CompletionResult,
+import {
+  closeCompletion,
+  selectedCompletion,
+  type Completion,
+  type CompletionContext,
+  type CompletionResult,
 } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
 import {
   Facet,
+  Prec,
   type EditorState,
   type Extension,
   type Range,
@@ -209,6 +212,32 @@ export async function tagCompletion(
   if (context.aborted || options.length === 0) return null;
   return { from, to: pos + rest.length, options, filter: false };
 }
+
+/** Whether the text before the caret is already the tag of a choice. */
+export function isTypedInFull(state: EditorState, label: string): boolean {
+  const { empty, head } = state.selection.main;
+  const tag = empty ? tagAt(state, head) : null;
+  return tag?.to === head && state.sliceDoc(tag.from, tag.to) === label;
+}
+
+/**
+ * Enter after a tag typed in full makes a new line. The list would take the
+ * key for a choice that changes nothing. This keymap stands before the one of
+ * the list, and it leaves the key to the next keymap.
+ */
+export const enterAfterFullTag = Prec.highest(
+  keymap.of([
+    {
+      key: 'Enter',
+      run: (view): boolean => {
+        const choice = selectedCompletion(view.state);
+        if (choice !== null && isTypedInFull(view.state, choice.label))
+          closeCompletion(view);
+        return false;
+      },
+    },
+  ]),
+);
 
 /**
  * Opens the tag that a plain click or tap hits, as a link opens. A click on a

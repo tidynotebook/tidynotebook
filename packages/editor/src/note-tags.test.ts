@@ -10,6 +10,7 @@ import { extractTags } from '@tidynotebook/markdown';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import {
+  isTypedInFull,
   matchingTags,
   noteTags,
   tagAt,
@@ -210,4 +211,18 @@ await test('an editor with no list of tags offers none', async () => {
     await tagCompletion(new CompletionContext(state, 6, true)),
     null,
   );
+});
+
+await test('Enter keeps its new line only after a tag typed in full', () => {
+  const full = (text: string, label: string) => {
+    const caret = text.indexOf('‸');
+    const { state } = stateOf(text).update({ selection: { anchor: caret } });
+    return isTypedInFull(state, label);
+  };
+  assert.equal(full('A #home‸', '#home'), true);
+  assert.equal(full('A #home‸, more', '#home'), true);
+  assert.equal(full('A #hom‸', '#home'), false);
+  assert.equal(full('A #Home‸', '#home'), false, 'a choice corrects the case');
+  assert.equal(full('A #ho‸me', '#home'), false, 'a choice moves the caret');
+  assert.equal(full('`#home‸`', '#home'), false);
 });
