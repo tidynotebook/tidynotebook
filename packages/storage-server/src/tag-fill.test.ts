@@ -89,8 +89,14 @@ function fillWith(
   );
 }
 
+/** The store with a fill that a read waits for, also on a slow computer. */
+const patientStore = () => ({
+  transact: store.transact,
+  fillTags: fillWith({}).fillTags,
+});
+
 const tagsOf = async (actor: Actor, workspaceId: string) =>
-  valueOf(await listTags(store, actor, workspaceId)).tags.map(
+  valueOf(await listTags(patientStore(), actor, workspaceId)).tags.map(
     ({ name, notes }) => `${name} ${String(notes)}`,
   );
 
@@ -121,7 +127,7 @@ void test('a member who can only read fills the tags, and a stranger does not', 
   await addMember(database, workspaceId, viewer, 'viewer');
   const page = valueOf(
     await listTaggedNotes(
-      store,
+      patientStore(),
       actorOf(viewer, workspaceId, 'viewer'),
       workspaceId,
       'one',
