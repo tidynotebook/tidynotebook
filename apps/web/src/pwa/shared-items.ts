@@ -202,7 +202,9 @@ async function removeItem(cache: ItemCache, id: string): Promise<void> {
  */
 async function removeRemains(cache: ItemCache): Promise<void> {
   for (const id of await storedIds(cache))
-    if ((await readRecord(cache, id)) === null) await removeItem(cache, id);
+    // A record that this read cannot parse is still a record.
+    if ((await cache.match(itemAddress(id))) === undefined)
+      await removeItem(cache, id);
 }
 
 /** The account that was signed in last on this device, for the worker. */
@@ -298,13 +300,17 @@ export async function sharedItemWaits(accountId: string): Promise<boolean> {
   }
 }
 
-/** The first item that waits for an account, and how many wait. */
+/**
+ * The first item that waits for an account, and how many wait. The item with
+ * the id `wanted` comes before the others when the account can see it.
+ */
 export async function readSharedItems(
   caches: ItemCaches,
   accountId: string,
+  wanted: string | null = null,
 ): Promise<{ readonly item: SharedItem | null; readonly count: number }> {
   const records = await recordsFor(caches, accountId);
-  const [first] = records;
+  const first = records.find(({ id }) => id === wanted) ?? records[0];
   if (first === undefined) return { item: null, count: 0 };
   const cache = await caches.open(sharedCacheName);
   const files: File[] = [];

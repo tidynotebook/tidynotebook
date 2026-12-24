@@ -122,6 +122,21 @@ function useLocalRead(
   return { localRead: matches || status === 'error', linkNotes };
 }
 
+/** How long work that needs the complete list waits for the server. */
+const listWaitMs = 5000;
+
+/** Whether the server answered, or took so long that nothing waits for it. */
+function useAnsweredInTime(answered: boolean, workspaceId: string): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (answered) return;
+    const timer = window.setTimeout(() => setLate(true), listWaitMs);
+    return () => window.clearTimeout(timer);
+  }, [answered, workspaceId]);
+  return answered || late;
+}
+
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
   workspaceId,
@@ -311,7 +326,7 @@ export function FilesProvider({
   );
 
   const loading = !answered;
-  const complete = answered && localRead;
+  const complete = useAnsweredInTime(answered, workspaceId) && localRead;
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(

@@ -32,9 +32,13 @@ export type WaitingItem =
 
 /**
  * The item that waits for this account, with the files that the system opened
- * as one too. `failure` is the reason that an item was not kept or read.
+ * as one too. The item `wanted` comes first. `failure` is the reason that an
+ * item was not kept or read.
  */
-export function useSharedItem(accountId: string | null): {
+export function useSharedItem(
+  accountId: string | null,
+  wanted: string | null,
+): {
   readonly waiting: WaitingItem;
   readonly failure: string | null;
   readonly readAgain: () => void;
@@ -44,7 +48,11 @@ export function useSharedItem(accountId: string | null): {
   const read = useCallback(async (): Promise<void> => {
     if (accountId === null) return;
     try {
-      const { item, count } = await readSharedItems(window.caches, accountId);
+      const { item, count } = await readSharedItems(
+        window.caches,
+        accountId,
+        wanted,
+      );
       setWaiting(
         item === null ? { kind: 'none' } : { kind: 'item', item, count },
       );
@@ -52,7 +60,7 @@ export function useSharedItem(accountId: string | null): {
       setWaiting({ kind: 'none' });
       setFailure('read');
     }
-  }, [accountId]);
+  }, [accountId, wanted]);
   useEffect(() => void read(), [read]);
   useEffect(() => {
     if (accountId === null) return;

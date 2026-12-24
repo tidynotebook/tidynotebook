@@ -21,6 +21,20 @@ import {
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
 
+function taskWords(
+  name: string,
+  text: string,
+  sharedItem: string,
+): NewTaskWords {
+  const title = name.trim();
+  const description = text.trim();
+  return {
+    title,
+    description: description === title ? '' : description,
+    sharedItem,
+  };
+}
+
 /**
  * The name and the words of a shared item, and the places it can go. The item
  * leaves the device storage only after this device stored its note or its to-do.
@@ -45,6 +59,7 @@ export function useSaveShared(
   const [text, setText] = useState(draft.first.text);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const discarded = useRef(false);
   const uploaded = useRef(new Map<File, UploadedImage>());
   const accountId = session.account?.accountId ?? null;
   const { item, images, others } = draft;
@@ -94,7 +109,8 @@ export function useSaveShared(
         item.id,
         async () => {
           const sent = await sendImages(store);
-          if (sent !== null) await write(store, accountId, sent);
+          if (sent !== null && !discarded.current)
+            await write(store, accountId, sent);
         },
       );
       if (answer === 'busy')
@@ -144,7 +160,8 @@ export function useSaveShared(
       const opened = await daily.open(
         today(session.account?.preferences.tasks?.timeZone),
         (fileId, path) => {
-          stored = holdTextFor(fileId, withImages(text, path, sent));
+          if (!discarded.current)
+            stored = holdTextFor(fileId, withImages(text, path, sent));
         },
       );
       if (!opened) dropHeldText();
@@ -154,11 +171,7 @@ export function useSaveShared(
 
   const saveTask = () =>
     save(async () => {
-      const newTask: NewTaskWords = {
-        title: name.trim(),
-        description: text.trim() === name.trim() ? '' : text.trim(),
-        sharedItem: item.id,
-      };
+      const newTask = taskWords(name, text, item.id);
       await navigate(`/w/${workspaceId}/tasks/inbox?add=1`, {
         replace: true,
         state: { newTask },
@@ -177,6 +190,11 @@ export function useSaveShared(
     saveNote: () => void saveNote(),
     saveToday: () => void saveToday(),
     saveTask: () => void saveTask(),
-    discard: () => void finishSharedItem(item.id).then(heard.gone),
+    /** Works during a save too, which then writes nothing more. */
+    discard: () => {
+      discarded.current = true;
+      daily.cancel();
+      void finishSharedItem(item.id).then(heard.gone);
+    },
   };
 }

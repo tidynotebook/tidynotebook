@@ -23,6 +23,8 @@ export type DailyNotesValue = {
     date: CalendarDate,
     opening?: DailyNoteListener,
   ) => Promise<boolean>;
+  /** Drops an open that still waits for the settings or the notes. */
+  readonly cancel: () => void;
   /** True while the note list that a lookup needs is still loading. */
   readonly waiting: boolean;
   /** Why the last open did not happen. */
@@ -34,6 +36,7 @@ export const DailyNotesContext = createContext<DailyNotesValue>({
   save: () => {},
   saveProblem: null,
   open: () => Promise.resolve(false),
+  cancel: () => {},
   waiting: true,
   openProblem: null,
 });

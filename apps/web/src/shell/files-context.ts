@@ -13,8 +13,9 @@ export type FilesValue = {
   readonly namesInUse: readonly NameInUse[];
   readonly loading: boolean;
   /**
-   * The server answered or failed, and the notes of this device are read. A
-   * name that is not in the list before that can still be in use.
+   * The server answered, failed or took more than 5 seconds, and the notes of
+   * this device are read. A name that is not in the list before that can still
+   * be in use.
    */
   readonly complete: boolean;
   readonly listUnavailable: boolean;

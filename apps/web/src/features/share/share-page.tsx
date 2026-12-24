@@ -21,7 +21,7 @@ import {
 import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { queryValue } from '../../lib/address-query.ts';
-import { shareTitle } from '../../pwa/app-entries.ts';
+import { sharedItemMember, shareTitle } from '../../pwa/app-entries.ts';
 import { finishSharedItem } from '../../pwa/shared-item-saved.ts';
 import {
   arrivalOf,
@@ -171,7 +171,7 @@ function SaveForm({
             New to-do
           </Button>
         )}
-        <Button variant="ghost" disabled={busy} onClick={form.discard}>
+        <Button variant="ghost" onClick={form.discard}>
           Discard
         </Button>
       </Inline>
@@ -250,7 +250,10 @@ export function SharePage(): ReactNode {
   const navigate = useNavigate();
   const accountId = useSession().account?.accountId ?? null;
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
-  const { waiting, failure, readAgain } = useSharedItem(accountId);
+  const { waiting, failure, readAgain } = useSharedItem(
+    accountId,
+    queryValue(search, sharedItemMember),
+  );
   const [stopped, setStopped] = useState<StoppedSave | null>(null);
   // The person came back, so an earlier choice of today's note is over.
   useEffect(dropHeldText, []);

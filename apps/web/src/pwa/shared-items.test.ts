@@ -168,6 +168,30 @@ await test('the own items of an account come before an item of nobody', async ()
   assert.equal(count, 2);
 });
 
+await test('the item that the page names comes first, when the account sees it', async () => {
+  const caches = memoryCaches();
+  await keepSharedItem(caches, words('own'), 'ann', 1, 'a');
+  const loose = await keepSharedItem(caches, words('loose'), null, 2, 'b');
+  const ben = await keepSharedItem(caches, words('ben'), 'ben', 3, 'c');
+  const title = async (wanted: string) =>
+    (await readSharedItems(caches, 'ann', wanted)).item?.title;
+  assert.equal(await title(loose), 'loose');
+  assert.equal(await title(ben), 'own');
+});
+
+await test('an item whose record does not read stays', async () => {
+  const caches = memoryCaches();
+  const id = await keepSharedItem(caches, words('kept'), 'ann', 1, 'a');
+  const cache = await caches.open(sharedCacheName);
+  const address = `/shared-items/${id}`;
+  const record = await cache.match(address);
+  assert.ok(record);
+  await cache.put(address, new Response('{'));
+  await keepSharedItem(caches, words('next'), 'ann', 2, 'b');
+  await cache.put(address, record);
+  assert.equal(await countSharedItems(caches, 'ann'), 2);
+});
+
 await test('the files of an arrival that stopped leave with the next change', async () => {
   const caches = memoryCaches();
   const stop = async () => {

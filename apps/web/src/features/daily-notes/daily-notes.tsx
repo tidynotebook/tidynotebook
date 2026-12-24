@@ -63,6 +63,7 @@ import {
   type DailyNotesValue,
   DailyNotesContext,
 } from './daily-notes-context.ts';
+import { usePendingOpen } from './pending-open.ts';
 
 /** The settings that one answer of the server states. */
 function settingsOfAnswer(answer: DailyNoteSettings): DailyNoteSettings {
@@ -99,14 +100,8 @@ const dailyNoteSettingsSource: MemberSettingsSource<DailyNoteSettings> = {
   refusal: (status, error) => settingsProblem(status, problemMessage(error)),
 };
 
-/** What one open of a daily note asks for. */
-type DailyNoteOpening = {
-  readonly date: CalendarDate;
-  readonly replace: boolean;
-  readonly heard: DailyNoteListener | undefined;
-  /** Hears whether the note opened. */
-  readonly ended: (opened: boolean) => void;
-};
+/** How long an open waits for settings that do not arrive. */
+const settingsWaitMs = 5000;
 
 /** Holds the daily notes of the open workspace for every screen of the frame. */
 export function DailyNotesProvider({
@@ -132,9 +127,9 @@ export function DailyNotesProvider({
   );
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const opening = useRef(false);
-  // An open that came while the settings or the notes were loading, which runs
-  // as soon as they arrive.
-  const pendingOpen = useRef<DailyNoteOpening | null>(null);
+  // An open that came while the settings or the notes were loading runs as
+  // soon as they arrive.
+  const { hold, take, cancel } = usePendingOpen();
 
   // What a lookup and a new note read, kept current for the async open.
   const live = useRef({ store, accountId, workspaceId, settings, files });
@@ -152,15 +147,16 @@ export function DailyNotesProvider({
         setOpenProblem(dailyNoteProblems.storage);
         return false;
       }
-      const wait = () => {
-        pendingOpen.current?.ended(false);
-        return new Promise<boolean>((ended) => {
-          pendingOpen.current = { date, replace, heard, ended };
-        });
-      };
       // The path of a date comes from the layout of the member, so an open
       // waits for the settings, and it cannot happen without them.
-      if (settings.status === 'loading') return wait();
+      if (settings.status === 'loading')
+        return hold(
+          { date, replace, heard },
+          {
+            after: settingsWaitMs,
+            run: () => setOpenProblem(dailyNoteProblems.settings),
+          },
+        );
       if (settings.status === 'unavailable') {
         setOpenProblem(dailyNoteProblems.settings);
         return false;
@@ -169,7 +165,8 @@ export function DailyNotesProvider({
       const listed = dailyNoteOf(files.notes, date, layout);
       // The note of the date or its template can be in a list that did not
       // arrive yet, and a second note of the date is a conflict.
-      if (listed === null && !files.complete) return wait();
+      if (listed === null && !files.complete)
+        return hold({ date, replace, heard });
       const path = dailyNotePath(date, layout);
       const templateId = effectiveTemplateId(layout, files.notes);
       const state = { noteMadeAt: Date.now() };
@@ -208,19 +205,17 @@ export function DailyNotesProvider({
         opening.current = false;
       }
     },
-    [navigate],
+    [navigate, hold],
   );
 
   useEffect(() => {
     if (settings.status === 'loading') return;
-    const pending = pendingOpen.current;
-    pendingOpen.current = null;
+    const pending = take();
     if (pending !== null)
       void openDate(pending.date, pending.replace, pending.heard).then(
         pending.ended,
       );
-  }, [settings.status, files.complete, openDate]);
-  useEffect(() => () => pendingOpen.current?.ended(false), []);
+  }, [settings.status, files.complete, openDate, take]);
 
   const open = useCallback<DailyNotesValue['open']>(
     (date, heard) => openDate(date, false, heard),
@@ -242,7 +237,8 @@ export function DailyNotesProvider({
     }),
     decided: false,
   });
-  const waiting = !files.complete || store === null;
+  // The start asks nobody, so it waits for the server without a limit.
+  const waiting = files.loading || !files.complete || store === null;
   useEffect(() => {
     const first = start.current;
     if (first.decided) return;
@@ -267,8 +263,8 @@ export function DailyNotesProvider({
   }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(
-    () => ({ settings, save, saveProblem, open, waiting, openProblem }),
-    [settings, save, saveProblem, open, waiting, openProblem],
+    () => ({ settings, save, saveProblem, open, cancel, waiting, openProblem }),
+    [settings, save, saveProblem, open, cancel, waiting, openProblem],
   );
   return (
     <DailyNotesContext.Provider value={value}>
