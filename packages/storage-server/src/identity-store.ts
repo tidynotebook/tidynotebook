@@ -138,10 +138,11 @@ export function openIdentityStore(
       actor: Actor | null,
       workspaceId: string | null,
       run: (tx: CollaborationTransaction) => Promise<T>,
+      options: { readonly workspaceLock?: false } = {},
     ): Promise<T> {
       return inTransaction(
         actor?.accountId ?? null,
-        workspaceId,
+        options.workspaceLock === false ? null : workspaceId,
         (client, first) =>
           run(
             collaborationTransaction(

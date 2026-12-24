@@ -1,5 +1,8 @@
 # Tidy Notebook
 
+[Tidy Notebook](https://tidynotebook.com) is the open source app for notes and
+tasks in Markdown.
+
 **Self-hosted Markdown notes and tasks in one app.** Write linked notes, plan
 your day with tasks that understand plain English, and keep everything on a
 server that you control. Export it all as ordinary Markdown files at any time.

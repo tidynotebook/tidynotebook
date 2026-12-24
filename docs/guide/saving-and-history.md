@@ -1,6 +1,7 @@
 # Offline and history
 
-Write without a connection, and go back to an older version of a note.
+Write without a connection, and go back to an older version of a note. The app
+saves while you type, and puts together the changes from two devices.
 
 ## Do I have to save?
 

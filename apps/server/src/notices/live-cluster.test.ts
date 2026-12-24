@@ -21,10 +21,15 @@ function turn(): Promise<void> {
   });
 }
 
-function openProcess(locks: Map<string, symbol>) {
+type Bus = Set<(message: unknown) => void>;
+
+/** With a shared `bus`, the processes also get the messages of each other. */
+function openProcess(locks: Map<string, symbol>, bus: Bus = new Set()) {
   const self = Symbol('process');
   const reads: (() => void)[] = [];
+  const relay = { fails: false };
   let receive = (_message: unknown): void => {};
+  bus.add((message) => receive(message));
   const access = {
     head: 'head',
     epoch: 1,
@@ -69,13 +74,17 @@ function openProcess(locks: Map<string, symbol>) {
         owns: (room) => locks.get(room) === self,
         acquire: async (room) => {
           await Promise.resolve();
+          if (relay.fails) throw new Error('The lock did not answer.');
           if (!locks.has(room)) locks.set(room, self);
           return locks.get(room) === self;
         },
         release: (room) => {
           if (locks.get(room) === self) locks.delete(room);
         },
-        post: () => Promise.resolve(),
+        post: (message) => {
+          for (const deliver of bus) deliver(message);
+          return Promise.resolve();
+        },
         close: () => Promise.resolve(),
       };
     },
@@ -110,6 +119,7 @@ function openProcess(locks: Map<string, symbol>) {
   };
   return {
     connect,
+    relay,
     /** Ends the oldest read of the store that waits. */
     answer: () => reads.shift()?.(),
     receive: (message: unknown) => receive(message),
@@ -217,4 +227,73 @@ await test('a join from another process keeps the lock when the last member leav
   });
   await turn();
   assert.equal(locks.size, 0);
+});
+
+await test('a room lock that does not answer stops only its note', async () => {
+  const locks = new Map<string, symbol>();
+  const server = openProcess(locks);
+  const tab = server.connect('tab', 7);
+  server.relay.fails = true;
+  await tab.join();
+  assert.deepEqual(tab.sent, ['noteStopped']);
+
+  server.relay.fails = false;
+  const again = tab.join();
+  await turn();
+  server.answer();
+  await again;
+  assert.deepEqual(tab.sent, ['noteStopped', 'noteJoined']);
+});
+
+await test('a failed second join also ends the member in the other process', async () => {
+  const locks = new Map<string, symbol>();
+  const bus: Bus = new Set();
+  const one = openProcess(locks, bus);
+  const two = openProcess(locks, bus);
+  const holds = one.connect('holds', 7);
+  const first = holds.join();
+  await turn();
+  one.answer();
+  await first;
+  const tab = two.connect('tab', 8);
+  await tab.join();
+  await turn();
+  one.answer();
+  await turn();
+  assert.deepEqual(tab.sent, ['noteJoined']);
+  holds.close();
+  assert.equal(locks.size, 1);
+
+  two.relay.fails = true;
+  await tab.join();
+  await turn();
+  assert.deepEqual(tab.sent, ['noteJoined', 'noteStopped']);
+  assert.equal(locks.size, 0, 'the other process still has the member');
+});
+
+await test('a late answer to the first join does not follow a failed second join', async () => {
+  const locks = new Map<string, symbol>();
+  const bus: Bus = new Set();
+  const one = openProcess(locks, bus);
+  const two = openProcess(locks, bus);
+  const holds = one.connect('holds', 7);
+  const first = holds.join();
+  await turn();
+  one.answer();
+  await first;
+  const tab = two.connect('tab', 8);
+  await tab.join();
+  await turn();
+  two.relay.fails = true;
+  await tab.join();
+  one.answer();
+  await turn();
+  assert.deepEqual(tab.sent, ['noteStopped']);
+
+  two.relay.fails = false;
+  await tab.join();
+  await turn();
+  one.answer();
+  await turn();
+  assert.deepEqual(tab.sent, ['noteStopped', 'noteJoined']);
 });
