@@ -5,7 +5,7 @@
  * notes follow by a score: a rare word counts more than a common one, a word
  * of a heading more than a word of the text, a whole word more than a part of
  * one, and words side by side more than words apart. For a text with a symbol,
- * such as `c++`, the notes that hold it as typed come before the others.
+ * such as `c++`, only the notes that hold it as typed count, when there is one.
  */
 import {
   foldText,
@@ -30,6 +30,9 @@ export type RankedNote = {
 const titleWeight = 5;
 const folderWeight = 1.5;
 const headingWeight = 2.5;
+/** A word counts more in a short name than in a long one. */
+const shortName = (name: NameWords | undefined): number =>
+  0.75 + 0.5 / Math.max(1, name?.terms.length ?? 1);
 /** What each further word side by side adds, up to three of them. */
 const sideBySideWeight = 0.75;
 
@@ -39,8 +42,6 @@ const readAgain = 200;
 type Found<Note> = {
   readonly note: Note;
   readonly named: boolean;
-  /** True when the note holds each text with a symbol as typed. */
-  readonly asTyped: boolean;
   score: number;
 };
 
@@ -56,7 +57,10 @@ function valuesOf(
     for (let at = 0; at < postings.names.length; at += 1) {
       const place = postings.names[at] ?? 0;
       const value =
-        weight * (postings.inTitle[at] === 1 ? titleWeight : folderWeight);
+        weight *
+        (postings.inTitle[at] === 1
+          ? titleWeight * shortName(notes[place]?.name)
+          : folderWeight);
       if (value > (names[place] ?? 0)) names[place] = value;
     }
     for (let at = 0; at < postings.bodies.length; at += 1) {
@@ -121,7 +125,6 @@ function inOrder<Note extends RankedNote>(
 ): number {
   return (
     Number(right.named) - Number(left.named) ||
-    Number(right.asTyped) - Number(left.asTyped) ||
     right.score - left.score ||
     (left.note.path < right.note.path ? -1 : 1)
   );
@@ -173,20 +176,23 @@ export function rankMatches<Note extends RankedNote>(
 ): readonly Note[] {
   const { lists, notes, size, signals, now } = source;
   const phrases = parts.filter((part) => part.exact);
-  const preferred = parts.filter(isPreferred);
-  const found: Found<Note>[] = [];
+  const matching: Found<Note>[] = [];
   for (const [place, score] of candidates(parts, lists, notes, size)) {
     const note = notes[place];
     if (note === undefined) continue;
     if (!phrases.every(({ text }) => holdsText(note, text))) continue;
     const name = nameScore(parts, note.name);
-    found.push({
+    matching.push({
       note,
       named: name !== null,
-      asTyped: preferred.every(({ text }) => holdsText(note, text)),
       score: (name ?? score) * signalBoost(signals.get(note.fileId), now),
     });
   }
+  const preferred = parts.filter(isPreferred);
+  const asTyped = matching.filter(({ note }) =>
+    preferred.every(({ text }) => holdsText(note, text)),
+  );
+  const found = asTyped.length > 0 ? asTyped : matching;
   found.sort(inOrder);
   const best = found.slice(0, Math.max(limit, readAgain));
   if (parts.length > 1) {

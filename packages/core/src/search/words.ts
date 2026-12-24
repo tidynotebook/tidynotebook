@@ -125,13 +125,13 @@ export type QueryPart = {
   readonly terms: readonly string[];
   /**
    * True when the note must hold the text itself, and not only its words. A
-   * part that is not exact and has no word excludes no note: the notes that
-   * hold its text come first.
+   * part that is not exact and has no word excludes a note only when another
+   * note holds its text.
    */
   readonly exact: boolean;
 };
 
-/** True for the text of a part that puts the notes that hold it first. */
+/** True for a text that a note must hold only when some note holds it. */
 export function isPreferred(part: QueryPart): boolean {
   return !part.exact && part.terms.length === 0;
 }
@@ -167,9 +167,9 @@ const sentenceMarks = /^'+|[.,;:!?'\u3001\u3002]+$/g;
 /**
  * The parts of one run of a query between two spaces.
  *
- * Its words find the notes, and a run such as `c++` or `foo_bar` also puts
- * the notes that hold it as typed first. A symbol alone, such as an arrow,
- * must be in the note.
+ * A run such as `c++` or `foo_bar` is asked for as typed, and its words
+ * answer when no note holds it so. A symbol alone, such as an arrow, must be
+ * in the note.
  */
 function runParts(run: string): readonly QueryPart[] {
   const words = wordsOf(run);

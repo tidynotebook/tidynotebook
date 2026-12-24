@@ -290,7 +290,8 @@ await test('a symbol and a part of a word find the notes that hold them', () => 
     '🎉 → ✔ c++ c# #project foo_bar bob@ €45 50% .net 학교 h2o'.split(' ');
   for (const [at, query] of queries.entries())
     assert.equal(index.search(query)[0]?.fileId, texts[at], query);
-  assert.ok(index.search('foo_ba').length > 1);
+  assert.equal(index.search('c++').length, 1);
+  assert.equal(index.search('foo-bar', 100).length, 81);
   assert.deepEqual(
     index.search('c++')[0]?.excerpt.filter((part) => part.marked),
     [{ text: 'c++', marked: true }],
@@ -356,6 +357,15 @@ await test('each query of the ranking set finds its note first', () => {
   while (index.readNext());
   for (const { query, first, about } of rankedQueries)
     assert.equal(index.search(query)[0]?.path ?? '', first, about);
+});
+
+await test('a typing error finds the short name before the long one', () => {
+  const file = { revisionId: 'r', text: 'Sand it.' };
+  const index = indexOf([
+    { ...file, fileId: 'long', path: 'A/A renovation of a kitchen table.md' },
+    { ...file, fileId: 'short', path: 'B/Kitchen renovation.md' },
+  ]);
+  assert.equal(index.search('kichen renovation')[0]?.fileId, 'short');
 });
 
 await test('a note that a person opens often comes before its twin', () => {
