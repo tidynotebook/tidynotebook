@@ -403,6 +403,7 @@ async function plantWorkspace(
         path: { workspaceId },
         body: {
           scope: { kind: 'note', fileId: files.get(path)?.fileId ?? '' },
+          password: randomUUID(),
           ...(expiresAt === null ? {} : { expiresAt }),
         },
       }),

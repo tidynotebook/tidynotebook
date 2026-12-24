@@ -221,6 +221,19 @@ await test('a join that a reset overtakes stops, so the tab joins again', async 
   assert.deepEqual(tab.sent, ['noteStopped unavailable', 'noteJoined']);
 });
 
+await test('a reset at each step of a join leaves no member and no room', async () => {
+  for (let steps = 0; steps < 60; steps += 1) {
+    const { rooms, connect, hasRoom } = openRooms();
+    const tab = connect();
+    const joining = tab.join();
+    for (let step = 0; step < steps; step += 1) await Promise.resolve();
+    rooms.reset();
+    await joining;
+    assert.equal(tab.sent.at(-1), 'noteStopped unavailable', `step ${steps}`);
+    assert.equal(hasRoom(), false, `a room is left after step ${steps}`);
+  }
+});
+
 await test('a connection that ends while it starts a watch is not read again', async () => {
   const { rooms, connect, hold, accessReads } = openRooms();
   const closed = connect();

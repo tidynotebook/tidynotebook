@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  checkCanStart,
   checkEnded,
   freshnessLine,
   freshnessPhoneLine,
   freshnessOf,
   keepsProof,
-  noteCanBeBehind,
   resumeStartsCheck,
 } from './freshness.ts';
 
@@ -57,26 +57,6 @@ await test('an online check with old proof is checking, even when saves are in s
       }),
       { kind: 'checking', since },
     );
-});
-
-await test('a note made while the check runs cannot be behind', () => {
-  const checking = { kind: 'checking', since } as const;
-  assert.equal(noteCanBeBehind(checking, null), true);
-  assert.equal(noteCanBeBehind(checking, since + 1), false);
-  assert.equal(noteCanBeBehind(checking, since), false);
-});
-
-await test('a check that starts after the note was made holds the note again', () => {
-  const later = { kind: 'checking', since: since + 60_000 } as const;
-  assert.equal(noteCanBeBehind(later, since), true);
-});
-
-await test('a note waits for no check that does not run', () => {
-  assert.equal(noteCanBeBehind({ kind: 'current' }, null), false);
-  assert.equal(
-    noteCanBeBehind({ kind: 'stale', currentAt: before, syncing: true }, null),
-    false,
-  );
 });
 
 await test('a check that cannot run says when the copy was current', () => {
@@ -185,4 +165,13 @@ await test('a check that runs past its deadline lets the person edit', () => {
     }),
     { kind: 'current' },
   );
+});
+
+await test('a request that failed before the return does not stop the check', () => {
+  assert.equal(checkCanStart(true, { kind: 'waiting' }), true);
+  assert.equal(checkCanStart(true, { kind: 'in-step' }), true);
+  assert.equal(checkCanStart(false, { kind: 'waiting' }), false);
+  assert.equal(checkCanStart(false, { kind: 'in-step' }), false);
+  for (const kind of ['signed-out', 'consent', 'stopped'] as const)
+    assert.equal(checkCanStart(true, { kind }), false);
 });

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { oauthScopes } from '@tidynotebook/core';
 import { createMcpTools } from './registry.ts';
 
-const tools = createMcpTools('https://pages.notes.invalid');
+const tools = createMcpTools();
 const toolNames = new Set(tools.map(({ definition }) => definition.name));
 
 async function packageFile(name: string): Promise<unknown> {
@@ -118,15 +118,9 @@ await test('the plugin skill names every server tool and no other tool', async (
   assert.deepEqual(named, toolNames);
 });
 
-await test('each positive review case names existing tools that every plan allows', async () => {
+await test('each positive review case names existing tools', async () => {
   const clients = await positiveReviewCases();
   assert.ok(clients.size > 0, 'The plugin declares no review cases.');
-  const planLimited = new Map(
-    tools.flatMap(({ definition, planFeature }) =>
-      planFeature === undefined ? [] : [[definition.name, planFeature]],
-    ),
-  );
-  assert.equal(planLimited.get('publish_note'), 'publishing');
   for (const [client, cases] of clients)
     for (const { prompt, tools: named } of cases) {
       assert.ok(named.length > 0, `${client} case "${prompt}" names no tool.`);
@@ -134,10 +128,6 @@ await test('each positive review case names existing tools that every plan allow
         assert.ok(
           toolNames.has(name),
           `${client} case "${prompt}" names ${name}, which is not a server tool.`,
-        );
-        assert.ok(
-          !planLimited.has(name),
-          `${client} case "${prompt}" uses ${name}, which needs the ${planLimited.get(name)} plan feature. A free plan account refuses it.`,
         );
       }
     }

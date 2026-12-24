@@ -193,7 +193,7 @@ void test('a deleted workspace is closed at once and then loses each row', async
     await store.publishedLinks.create(actor, workspaceId, {
       tokenDigest: createHash('sha256').update(workspaceId).digest('hex'),
       scope: { kind: 'note', fileId: note.fileId },
-      passwordDigest: null,
+      passwordDigest: 'digest',
       expiresAt: null,
     }),
   );

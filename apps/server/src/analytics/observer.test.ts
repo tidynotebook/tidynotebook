@@ -5,7 +5,7 @@ import {
   defaultAnalyticsPolicy,
   verifyActor,
 } from '@tidynotebook/core';
-import { createMcpTools } from '../mcp/registry.ts';
+import { createMcpTools, retiredTools } from '../mcp/registry.ts';
 import type { ResolvedActor } from '../auth/actor.ts';
 import {
   accountMadeReporter,
@@ -369,14 +369,15 @@ await test('a sign-in is reported for its account unless the browser asks not to
   ]);
 });
 
-await test('the catalog names every tool of the live MCP registry', () => {
-  const live = createMcpTools('https://notes.example.org')
-    .map((tool) => tool.definition.name)
-    .sort();
+await test('the catalog names every live and every retired tool of the MCP server', () => {
+  const known = [
+    ...createMcpTools().map((tool) => tool.definition.name),
+    ...retiredTools.keys(),
+  ].sort();
   const catalog = analyticsToolNames
     .filter((name) => name !== 'other')
     .toSorted();
-  assert.deepEqual(catalog, live);
+  assert.deepEqual(catalog, known);
 });
 
 await test('a new assistant is reported with its provider unless the browser asks not to be tracked', async () => {

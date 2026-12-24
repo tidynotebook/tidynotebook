@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
 import mcp from '../../integrations/tidy-notebook/mcp.json' with { type: 'json' };
@@ -43,17 +43,74 @@ function claudeMcp(url) {
   return { mcpServers: { [plugin.name]: { type: 'http', url } } };
 }
 
+/** Antigravity shows one logo on its light theme and on its dark theme. */
+const antigravityLogo = 'assets/notebook-tile.png';
+const antigravity = {
+  $schema: 'https://antigravity.google/schemas/v1/plugin.json',
+  name: plugin.name,
+  displayName: listing.displayName,
+  version: plugin.version,
+  description: plugin.description,
+  logo: antigravityLogo,
+  suggestedPrompts: listing.defaultPrompt,
+  author: plugin.author,
+  homepage: documentationUrl,
+  repository: plugin.repository,
+  license: plugin.license,
+  keywords: plugin.keywords,
+};
+
+/** @param {string} url */
+function antigravityMcp(url) {
+  return { mcpServers: { [plugin.name]: { url } } };
+}
+
+const links = `[Guide](${documentationUrl}) | [Support](${listing.supportURL}) | [Privacy](${listing.privacyPolicyURL}) | [Terms](${listing.termsOfServiceURL})`;
+
+const antigravityReadme = `# ${listing.displayName}
+
+Work with your ${listing.displayName} notes and tasks in Antigravity.
+
+## What you can do
+
+- Search and read notes, and compare them with earlier versions.
+- Create notes, add text to a section and change the text of a note.
+- Find tasks, add them with dates and reminders, and complete them.
+- See what changed in a workspace.
+
+A note or a task that the agent deletes goes to Trash. You can restore it.
+
+## Set up
+
+1. Add the plugin. You need a ${listing.displayName} account. You do not need an API key.
+2. Open the plugin and select **Sign in**. Your browser opens.
+3. Choose the access to notes and to tasks: no access, read, or read and write.
+
+To remove the access, open **Settings** in ${listing.displayName}, then **API keys and apps**.
+
+## Examples
+
+${listing.defaultPrompt.map((prompt) => `- "${prompt}"`).join('\n')}
+
+${links}
+`;
+
 const readme = `# ${listing.displayName}
 
 ${listing.longDescription}
 
-[Guide](${documentationUrl}) | [Support](${listing.supportURL}) | [Privacy](${listing.privacyPolicyURL}) | [Terms](${listing.termsOfServiceURL})
+${links}
 `;
 const files = {
   '.claude-plugin/plugin.json': await format(jsonText(claude), {
     parser: 'json',
   }),
   '.mcp.json': jsonText(claudeMcp(server.url)),
+  '.antigravity-plugin/plugin.json': await format(jsonText(antigravity), {
+    parser: 'json',
+  }),
+  '.antigravity-plugin/README.md': antigravityReadme,
+  'mcp_config.json': jsonText(antigravityMcp(server.url)),
   'README.md': readme,
 };
 
@@ -120,10 +177,11 @@ const openaiArchive = async () => {
 };
 
 const [mode, destination, endpoint] = process.argv.slice(2);
-// The Claude directory reads committed files from the plugin folder.
+// The directories of Claude and Antigravity read committed files from the
+// plugin folder.
 if (mode === '--write') {
-  await mkdir(join(source, '.claude-plugin'), { recursive: true });
   for (const [path, content] of Object.entries(files)) {
+    await mkdir(dirname(join(source, path)), { recursive: true });
     await writeFile(join(source, path), content);
   }
 } else if (mode === '--check') {
@@ -134,7 +192,7 @@ if (mode === '--write') {
       );
     }
   }
-  for (const icon of icons) {
+  for (const icon of [...icons, antigravityLogo]) {
     await readFile(join(source, icon));
   }
 } else if (mode === '--openai' && destination) {
@@ -166,6 +224,10 @@ if (mode === '--write') {
   };
   await writeFile(join(output, 'mcp.json'), jsonText(localMcp));
   await writeFile(join(output, '.mcp.json'), jsonText(claudeMcp(url.href)));
+  await writeFile(
+    join(output, 'mcp_config.json'),
+    jsonText(antigravityMcp(url.href)),
+  );
 } else {
   throw new Error(
     'Use --check, --write, --openai <file.zip>, or --local <new folder> <MCP URL>.',

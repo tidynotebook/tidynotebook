@@ -5,8 +5,10 @@ import {
   expiryPhrase,
   folderScopeSentences,
   linkFacts,
+  linkPasswordProblem,
   linkPasswordRule,
   linkTitle,
+  noPasswordFact,
   noteCountPhrase,
   notesInScope,
   openableLinkScope,
@@ -87,8 +89,11 @@ await test('a note link counts the one note it names', () => {
   assert.equal(notesInScope({ kind: 'note', fileId: 'gone' }, notes), 0);
 });
 
-await test('the password rule states that it is optional and gives the minimum length', () => {
-  assert.equal(linkPasswordRule, 'Optional. At least 15 characters.');
+await test('a link needs a password of the minimum length', () => {
+  assert.match(linkPasswordRule, /^Use at least 15 characters\./);
+  assert.equal(linkPasswordProblem(''), 'Enter a password.');
+  assert.equal(linkPasswordProblem('short'), 'This password is too short.');
+  assert.equal(linkPasswordProblem('orange boat lamp 88'), null);
 });
 
 await test('a note link takes the name of its note and hides the suffix', () => {
@@ -181,7 +186,7 @@ await test('the row facts state the reach, the password, the expiry and the age'
   ]);
 });
 
-await test('a note link with no password and no expiry reads plainly', () => {
+await test('a link with no password says first that it is closed', () => {
   const link: OwnedLink = {
     publicationId: 'p2',
     scope: { kind: 'note', fileId: 'a' },
@@ -191,6 +196,7 @@ await test('a note link with no password and no expiry reads plainly', () => {
     takenDown: false,
   };
   assert.deepEqual(linkFacts(link, 1, now), [
+    noPasswordFact,
     'One note',
     'No expiry',
     'published just now',

@@ -21,8 +21,7 @@
     "complete_task": "54bb4c921a7d4fdc",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
-    "publish_note": "c3b186b49c04fe49",
-    "list_published_links": "df3fd237ed629338",
+    "list_published_links": "37d42a3b587e917e",
     "revoke_published_link": "c14acd9d4f9e0035"
   },
   "tasks": {
@@ -175,5 +174,5 @@
       "passed": 3
     }
   },
-  "seal": "9a2253bbb5229d3d"
+  "seal": "21b3ccb376e86327"
 }

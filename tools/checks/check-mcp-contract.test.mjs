@@ -53,35 +53,12 @@ await test('published fields, tools, types, and scopes remain available', () => 
   ]);
 });
 
-await test('only the released optional publish password can be removed', () => {
-  const password = { type: 'string', minLength: 15, maxLength: 512 };
-  const withPassword = {
-    ...tool,
-    inputSchema: {
-      ...inputSchema,
-      properties: { ...inputSchema.properties, password },
-    },
-  };
-  assert.deepEqual(
-    checkToolContract({ publish_note: withPassword }, { publish_note: tool }),
-    [],
-  );
-  assert.deepEqual(
-    checkToolContract({ other_tool: withPassword }, { other_tool: tool }),
-    ['other_tool.inputSchema.password was removed.'],
-  );
-  assert.deepEqual(
-    checkToolContract(
-      { publish_note: withPassword },
-      {
-        publish_note: {
-          ...tool,
-          inputSchema: { ...inputSchema, properties: {} },
-        },
-      },
-    ),
-    ['publish_note.inputSchema.offset was removed.'],
-  );
+await test('a retired tool can leave the list, and its name gets no new use', () => {
+  const retired = new Set(['list_workspaces']);
+  assert.deepEqual(checkToolContract(released, {}, retired), []);
+  assert.deepEqual(checkToolContract(released, released, retired), [
+    'list_workspaces uses the name of a retired tool.',
+  ]);
 });
 
 await test('an optional output field is compatible only when the cached output allows it', () => {
