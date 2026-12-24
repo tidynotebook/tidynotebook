@@ -90,10 +90,9 @@ export function ImportSettings({
     >
       <input
         ref={importInput}
-        className="sr-only"
+        className="hidden"
         type="file"
         accept=".zip,application/zip"
-        aria-label="Choose a workspace zip archive"
         disabled={importing}
         onChange={(event): void => {
           const file = event.target.files?.[0];

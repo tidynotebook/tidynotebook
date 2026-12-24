@@ -2,13 +2,19 @@ import { presenceColorSlot } from '@tidynotebook/core';
 import { liveBounds } from '../live-bounds.ts';
 import type { LiveConnection, LiveState } from './state.ts';
 
-/** Sends the open notes of a workspace to each connection that watches it. */
+/**
+ * Sends the open notes of a workspace to each connection that watches it, or
+ * only to `target`.
+ */
 export async function sendPresence(
   state: LiveState,
   workspaceId: string,
+  target?: LiveConnection,
 ): Promise<void> {
-  for (const [connection, watch] of state.watches) {
-    if (!watch.workspaceIds.has(workspaceId)) continue;
+  const connections = target ? [target] : [...state.watches.keys()];
+  for (const connection of connections) {
+    const watch = state.watches.get(connection);
+    if (!watch?.workspaceIds.has(workspaceId)) continue;
     const allowed = await state.input.noticeAccess(
       connection.sessionId,
       connection.accountId,
@@ -81,7 +87,7 @@ export async function watchPresence(
   );
   const ids = readableIds(requestedIds, allowed);
   watches.set(connection, { generation, requestedIds, workspaceIds: ids });
-  for (const id of ids) await sendPresence(state, id);
+  for (const id of ids) await sendPresence(state, id, connection);
 }
 
 function readableIds(
@@ -110,5 +116,5 @@ export async function recheckWatch(
   const before = watch.workspaceIds;
   watch.workspaceIds = readableIds(watch.requestedIds, allowed);
   for (const id of watch.workspaceIds)
-    if (!before.has(id)) await sendPresence(state, id);
+    if (!before.has(id)) await sendPresence(state, id, connection);
 }
