@@ -81,6 +81,47 @@ function weekly(text: string, interval: number): Pattern | null {
     : null;
 }
 
+function unitPattern(
+  unit: string,
+  count: number,
+  today: CalendarDate,
+): Pattern | null {
+  const week: RepeatPattern = {
+    frequency: 'weekly',
+    weekdays: [weekdayOf(today)],
+  };
+  const month: RepeatPattern = {
+    frequency: 'monthly',
+    on: { day: today.day },
+  };
+  switch (unit) {
+    case 'day':
+      return { pattern: { frequency: 'daily' }, interval: count };
+    case 'weekday':
+      return { pattern: { frequency: 'weekdays' }, interval: count };
+    case 'weekend':
+      return {
+        pattern: { frequency: 'weekly', weekdays: [6] },
+        interval: count,
+      };
+    case 'week':
+      return { pattern: week, interval: count };
+    case 'fortnight':
+      return { pattern: week, interval: 2 * count };
+    case 'month':
+      return { pattern: month, interval: count };
+    case 'quarter':
+      return { pattern: month, interval: 3 * count };
+    case 'year':
+      return {
+        pattern: { frequency: 'yearly', month: today.month, day: today.day },
+        interval: count,
+      };
+    default:
+      return null;
+  }
+}
+
 function englishPattern(
   phrase: string,
   today: CalendarDate,
@@ -115,43 +156,14 @@ function englishPattern(
       : null;
   }
   if (englishWeekday(first)) return weekly(phrase, 1);
-  const counted = /^(other|\S+) (.+)$/.exec(phrase);
-  const plain = phrase.startsWith('week on ') || !counted;
-  const interval = plain
-    ? 1
-    : counted[1] === 'other'
-      ? 2
-      : englishCount(counted[1] ?? '');
-  const unit = plain ? phrase : (counted[2] ?? '');
-  if (englishWeekday(unit.split(/[\s,&]/)[0] ?? '') || / on /.test(unit))
-    return weekly(unit, interval);
-  switch (unit.replace(/s$/, '')) {
-    case 'day':
-      return { pattern: { frequency: 'daily' }, interval };
-    case 'weekday':
-      return { pattern: { frequency: 'weekdays' }, interval };
-    case 'weekend':
-      return { pattern: { frequency: 'weekly', weekdays: [6] }, interval };
-    case 'week':
-    case 'fortnight':
-      return {
-        pattern: { frequency: 'weekly', weekdays: [weekdayOf(today)] },
-        interval: unit.startsWith('week') ? interval : 2 * interval,
-      };
-    case 'month':
-    case 'quarter':
-      return {
-        pattern: { frequency: 'monthly', on: { day: today.day } },
-        interval: unit.startsWith('month') ? interval : 3 * interval,
-      };
-    case 'year':
-      return {
-        pattern: { frequency: 'yearly', month: today.month, day: today.day },
-        interval,
-      };
-    default:
-      return null;
-  }
+  const [, count, rest = ''] = phrase.startsWith('week on ')
+    ? []
+    : (/^(\S+) (.+)$/.exec(phrase) ?? []);
+  const unit = count ? rest : phrase;
+  const interval = !count ? 1 : count === 'other' ? 2 : englishCount(count);
+  return englishWeekday(unit.split(/[\s,&]/)[0] ?? '') || / on /.test(unit)
+    ? weekly(unit, interval)
+    : unitPattern(unit.replace(/s$/, ''), interval, today);
 }
 
 /** `start` is the first day of the rule; the end date reads from `today`. */

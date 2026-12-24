@@ -88,6 +88,7 @@ const phrases = {
   dayPart: phrase(dayPartWords),
   date: phrase(`(?:${dateLead} )?${dateWords}`),
   dateAfterRepeat: phrase(`(?:${dateLead} |from )?${dateWords}`),
+  tonight: phrase('tonight'),
   priority: phrase('p[1-4]'),
 };
 const leadWords = new RegExp(`^(?:${dateLead}|from) `, 'i');
@@ -137,18 +138,6 @@ function memberMatches(text: string, members: readonly TaskMember[]) {
   return found;
 }
 
-/** Whether the line has a clock time apart from this part of the day. */
-function hasClock(
-  text: string,
-  dayPart: InputRange,
-  free: (range: InputRange) => boolean,
-) {
-  return matches(text, phrases.time).some(
-    (span) =>
-      free(span) && !overlaps(span, dayPart) && englishTime(span.text) !== null,
-  );
-}
-
 /** A date beside a repeat rule is the first day of the rule. */
 function repeatFrom(
   text: string,
@@ -169,34 +158,61 @@ function repeatFrom(
     : null;
 }
 
-export function parseTaskInput(text: string, context: TaskParseContext) {
+/** The words of one line that are read, with their meaning. */
+function createLine(text: string, literal: readonly InputRange[]) {
   const parts: TaskPart[] = [],
     issues: ParseIssue[] = [];
-  const occupied: InputRange[] = [...(context.literal ?? [])];
+  const occupied: InputRange[] = [...literal];
   const free = (range: InputRange) =>
     !occupied.some((other) => overlaps(range, other));
-  function accept(range: InputRange, part: ParsedValue) {
-    occupied.push(range);
-    const keys = (kind: ParsedValue['kind']) =>
-      kind === 'repeat'
-        ? ['repeat', 'date']
-        : kind === 'relativeTime'
-          ? ['date', 'time']
-          : [kind];
-    if (
-      parts.some((p) =>
+  const keys = (kind: ParsedValue['kind']) =>
+    kind === 'repeat'
+      ? ['repeat', 'date']
+      : kind === 'relativeTime'
+        ? ['date', 'time']
+        : [kind];
+  const rangeOf = ({ start, end }: InputRange) => ({ start, end });
+  return {
+    text,
+    parts,
+    issues,
+    free,
+    find: (grammar: RegExp) => matches(text, grammar).filter(free),
+    occupy: (...ranges: readonly InputRange[]) => occupied.push(...ranges),
+    /** Adds a part with no check for a second part of its kind. */
+    add(range: InputRange, part: ParsedValue) {
+      occupied.push(range);
+      parts.push({ ...rangeOf(range), ...part });
+    },
+    accept(range: InputRange, part: ParsedValue) {
+      occupied.push(range);
+      const conflict = parts.some((p) =>
         keys(p.kind).some((key) => keys(part.kind).includes(key)),
-      )
-    ) {
-      issues.push({ start: range.start, end: range.end, reason: 'conflict' });
-      return;
-    }
-    parts.push({ start: range.start, end: range.end, ...part });
-  }
-  for (const span of matches(text, phrases.quote)) occupied.push(span);
+      );
+      if (conflict) issues.push({ ...rangeOf(range), reason: 'conflict' });
+      else parts.push({ ...rangeOf(range), ...part });
+    },
+    invalidRepeat: (range: InputRange) =>
+      issues.push({ ...rangeOf(range), reason: 'invalid_repeat' }),
+  };
+}
+type Line = ReturnType<typeof createLine>;
+type Clock = {
+  readonly instant: number;
+  readonly zone: string;
+  readonly local: { readonly date: string; readonly time: string };
+  readonly today: CalendarDate;
+  readonly order: DateOrder;
+};
+
+/** Reads the assignee. Answers the time zone in which the line is read. */
+function readMembers(line: Line, context: TaskParseContext): string {
   let zone = context.timeZone;
-  for (const { members, ...span } of memberMatches(text, context.members)) {
-    if (!free(span)) continue;
+  for (const { members, ...span } of memberMatches(
+    line.text,
+    context.members,
+  )) {
+    if (!line.free(span)) continue;
     const choice = context.assigneeChoices?.find(
       (item) => item.start === span.start && item.end === span.end,
     );
@@ -205,160 +221,155 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     const member = selected ?? members[0];
     if (!member) continue;
     if (members.length > 1 && !selected) {
-      occupied.push(span);
-      issues.push({
+      line.occupy(span);
+      line.issues.push({
         ...span,
         reason: 'ambiguous_member',
         accounts: members.map((m) => m.accountId),
       });
       continue;
     }
-    const first = !parts.some((part) => part.kind === 'assignee');
-    accept(span, { kind: 'assignee', value: member.accountId });
+    const first = !line.parts.some((part) => part.kind === 'assignee');
+    line.accept(span, { kind: 'assignee', value: member.accountId });
     if (first && member.timeZone) zone = member.timeZone;
   }
-  for (const span of matches(text, phrases.unknownMember)) {
-    if (free(span)) occupied.push(span);
-  }
-  const local = floatingTimeAt(context.instant, zone);
-  const today = parseCalendarDate(local.date);
-  if (!today)
-    throw new RangeError('The reference date is outside the task calendar.');
+  line.occupy(...line.find(phrases.unknownMember));
+  return zone;
+}
+
+function readRepeats(line: Line, { today, order }: Clock) {
   // A rule that is not valid from today can be valid from a date beside it.
   const pending: InputRange[] = [];
-  for (const span of matches(text, phrases.repeat)) {
-    if (!free(span)) continue;
-    const rule = englishRepeat(span.text, today, context.dateOrder);
-    if (rule) accept(span, { kind: 'repeat', value: rule });
+  for (const span of line.find(phrases.repeat)) {
+    const rule = englishRepeat(span.text, today, order);
+    if (rule) line.accept(span, { kind: 'repeat', value: rule });
     else {
-      occupied.push(span);
+      line.occupy(span);
       pending.push(span);
     }
   }
+  const found =
+    pending.length > 0 || line.parts.some((part) => part.kind === 'repeat');
   // "every day at 8 until 1 March": the end can stand apart from its rule.
-  const ends = matches(text, phrases.repeatEnd).filter(free);
-  const repeats = pending.length > 0 || parts.some((p) => p.kind === 'repeat');
-  const ending = repeats ? ends[0] : undefined;
-  if (ending) occupied.push(ending);
-  else occupied.push(...ends.filter(({ text }) => !/^for /i.test(text)));
-  for (const span of matches(text, phrases.relativeTime)) {
-    if (!free(span)) continue;
-    const instant = context.instant + relativeMinutes(span.text) * 60_000;
+  const ends = line.find(phrases.repeatEnd);
+  const ending = found ? ends[0] : undefined;
+  if (ending) line.occupy(ending);
+  else line.occupy(...ends.filter(({ text }) => !/^for /i.test(text)));
+  return { pending, found, ending };
+}
+
+function readRelativeTime(line: Line, clock: Clock) {
+  for (const span of line.find(phrases.relativeTime)) {
+    const instant = clock.instant + relativeMinutes(span.text) * 60_000;
     if (!Number.isFinite(instant) || Math.abs(instant) > 8640000000000000)
       continue;
-    const value = floatingTimeAt(instant, zone);
+    const value = floatingTimeAt(instant, clock.zone);
     if (parseCalendarDate(value.date))
-      accept(span, { kind: 'relativeTime', value });
+      line.accept(span, { kind: 'relativeTime', value });
   }
-  occupied.push(...matches(text, phrases.timeRange));
-  const dayParts = matches(text, phrases.dayPart).filter(
-    (span) => free(span) && followsDate(text, span.start),
-  );
-  const night = /(?<![\p{L}\p{N}_])tonight(?![\p{L}\p{N}_])/iu.test(text)
-    ? 'night'
-    : undefined;
+}
+
+function readTimes(line: Line) {
+  line.occupy(...line.find(phrases.timeRange));
+  const dayParts = line
+    .find(phrases.dayPart)
+    .filter((span) => followsDate(line.text, span.start));
+  const hasClock = (dayPart: InputRange) =>
+    line
+      .find(phrases.time)
+      .some((span) => !overlaps(span, dayPart) && englishTime(span.text));
   for (const span of dayParts) {
     const value = englishTime(span.text);
     // "at 8 tomorrow evening" names the hour before the part of the day.
-    if (!value || (!/\d|noon/i.test(span.text) && hasClock(text, span, free)))
-      continue;
-    accept(span, { kind: 'time', value });
+    if (value && (/\d|noon/i.test(span.text) || !hasClock(span)))
+      line.accept(span, { kind: 'time', value });
   }
-  for (const span of matches(text, phrases.time)) {
-    if (!free(span)) continue;
-    const beside = dayParts.find(free);
+  const night = matches(line.text, phrases.tonight).length
+    ? 'night'
+    : undefined;
+  for (const span of line.find(phrases.time)) {
+    const beside = dayParts.find(line.free);
     const part = beside && /[a-z]+$/i.exec(beside.text)?.[0].toLowerCase();
     const value = englishTime(span.text, part ?? night);
     if (!value) continue;
-    accept(span, { kind: 'time', value });
-    if (beside) {
-      occupied.push(beside);
-      parts.push({
-        start: beside.start,
-        end: beside.end,
-        kind: 'time',
-        value,
-      });
-    }
+    line.accept(span, { kind: 'time', value });
+    if (beside) line.add(beside, { kind: 'time', value });
   }
-  const time = parts.find((p) => p.kind === 'time');
-  for (const span of matches(
-    text,
-    repeats ? phrases.dateAfterRepeat : phrases.date,
+}
+
+/** The day that a phrase names, for a deadline at the time of the line. */
+function dayOf(
+  words: string,
+  { today, order, local }: Clock,
+  time: TaskPart | undefined,
+) {
+  const day = englishDate(words, today, order);
+  const passed =
+    day &&
+    englishWeekday(words.replace(/^(?:next|this) /i, '')) &&
+    formatCalendarDate(day) === local.date &&
+    time?.kind === 'time' &&
+    time.value <= local.time;
+  return passed ? addDays(day, 7) : day;
+}
+
+function readDates(
+  line: Line,
+  clock: Clock,
+  { pending, found }: { pending: InputRange[]; found: boolean },
+) {
+  const { parts } = line;
+  const time = parts.find((part) => part.kind === 'time');
+  for (const span of line.find(
+    found ? phrases.dateAfterRepeat : phrases.date,
   )) {
-    if (!free(span)) continue;
-    const words = span.text.replace(leadWords, '');
-    let value = englishDate(words, today, context.dateOrder);
-    if (!value) continue;
-    if (
-      englishWeekday(words.replace(/^(?:next|this) /i, '')) &&
-      formatCalendarDate(value) === local.date &&
-      time?.kind === 'time' &&
-      time.value <= local.time
-    )
-      value = addDays(value, 7);
+    const day = dayOf(span.text.replace(leadWords, ''), clock, time);
+    if (!day) continue;
     const repeat = parts.findIndex((part) => part.kind === 'repeat');
     const first = !parts.some(
-      (p) => p.kind === 'date' || p.kind === 'relativeTime',
+      (part) => part.kind === 'date' || part.kind === 'relativeTime',
     );
     const start = first
       ? repeatFrom(
-          text,
+          line.text,
           repeat >= 0 ? parts[repeat] : pending[0],
-          today,
-          value,
-          context.dateOrder,
+          clock.today,
+          day,
+          clock.order,
         )
       : null;
-    if (start) {
-      occupied.push(span);
-      if (repeat >= 0) parts[repeat] = start;
-      else {
-        pending.shift();
-        parts.push(start);
-      }
-      parts.push({
-        start: span.start,
-        end: span.end,
-        kind: 'date',
-        value: start.value.anchor,
-      });
+    if (!start) {
+      line.accept(span, { kind: 'date', value: formatCalendarDate(day) });
       continue;
     }
-    accept(span, { kind: 'date', value: formatCalendarDate(value) });
+    if (repeat >= 0) parts[repeat] = start;
+    else {
+      pending.shift();
+      parts.push(start);
+    }
+    line.add(span, { kind: 'date', value: start.value.anchor });
   }
-  const rule = parts.findIndex((part) => part.kind === 'repeat');
-  const repeat = parts[rule];
-  if (ending && repeat?.kind === 'repeat') {
-    const value = endedRepeat(
-      repeat.value,
-      ending.text,
-      today,
-      context.dateOrder,
-    );
-    if (value) {
-      parts[rule] = { ...repeat, value };
-      parts.push({
-        start: ending.start,
-        end: ending.end,
-        kind: 'repeat',
-        value,
-      });
-    } else
-      issues.push({
-        start: ending.start,
-        end: ending.end,
-        reason: 'invalid_repeat',
-      });
+}
+
+function readRepeatEnd(
+  line: Line,
+  { today, order }: Clock,
+  ending: (InputRange & { readonly text: string }) | undefined,
+) {
+  const index = line.parts.findIndex((part) => part.kind === 'repeat');
+  const repeat = line.parts[index];
+  if (!ending || repeat?.kind !== 'repeat') return;
+  const value = endedRepeat(repeat.value, ending.text, today, order);
+  if (!value) {
+    line.invalidRepeat(ending);
+    return;
   }
-  for (const span of pending)
-    issues.push({ start: span.start, end: span.end, reason: 'invalid_repeat' });
-  for (const span of matches(text, phrases.priority)) {
-    if (!free(span)) continue;
-    const value = ([1, 2, 3, 4] as const)[Number(span.text[1]) - 1];
-    if (value) accept(span, { kind: 'priority', value });
-  }
-  parts.sort((a, b) => a.start - b.start);
+  line.parts[index] = { ...repeat, value };
+  line.add(ending, { kind: 'repeat', value });
+}
+
+/** The words that no part reads. */
+function titleOf({ text, parts }: Line): string {
   let title = '',
     last = 0;
   for (const part of parts) {
@@ -366,11 +377,35 @@ export function parseTaskInput(text: string, context: TaskParseContext) {
     last = part.end;
   }
   title = (title + text.slice(last)).replace(/\s+/g, ' ').trim();
+  return parts.length
+    ? title.replace(/ ?[,;](?= ?[,;]|$)/g, '').replace(/ (?=[,;] )/g, '')
+    : title;
+}
+
+export function parseTaskInput(text: string, context: TaskParseContext) {
+  const line = createLine(text, context.literal ?? []);
+  line.occupy(...matches(text, phrases.quote));
+  const zone = readMembers(line, context);
+  const local = floatingTimeAt(context.instant, zone);
+  const today = parseCalendarDate(local.date);
+  if (!today)
+    throw new RangeError('The reference date is outside the task calendar.');
+  const { instant, dateOrder: order } = context;
+  const clock: Clock = { instant, zone, local, today, order };
+  const repeats = readRepeats(line, clock);
+  readRelativeTime(line, clock);
+  readTimes(line);
+  readDates(line, clock, repeats);
+  readRepeatEnd(line, clock, repeats.ending);
+  for (const span of repeats.pending) line.invalidRepeat(span);
+  for (const span of line.find(phrases.priority)) {
+    const value = ([1, 2, 3, 4] as const)[Number(span.text[1]) - 1];
+    if (value) line.accept(span, { kind: 'priority', value });
+  }
+  line.parts.sort((a, b) => a.start - b.start);
   return {
-    title: parts.length
-      ? title.replace(/ ?[,;](?= ?[,;]|$)/g, '').replace(/ (?=[,;] )/g, '')
-      : title,
-    parts,
-    issues: issues.sort((a, b) => a.start - b.start),
+    title: titleOf(line),
+    parts: line.parts,
+    issues: line.issues.sort((a, b) => a.start - b.start),
   };
 }

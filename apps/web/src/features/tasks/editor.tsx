@@ -40,12 +40,12 @@ import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
+import { useLineRanges, type LineRanges } from './use-line-ranges.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 import { TaskTitleField } from './title-field.tsx';
 import { writableRepeat, type newTaskDestination } from './input.ts';
 import {
   editsChangedField,
-  keptRanges,
   rollPastWeekday,
   taskEditFields,
   typedParts,
@@ -65,8 +65,7 @@ export type RowDraft = {
   time: string | null;
   assignee: string | null;
   priority: Priority | null;
-  assigneeChoices: NonNullable<TaskParseContext['assigneeChoices']>;
-  plain: readonly InputRange[];
+  ranges: LineRanges;
   repeat: TaskRepeat | null | undefined;
 };
 
@@ -135,11 +134,8 @@ function TaskEditor({
     [time, setTime] = useState<string | null>(kept?.time ?? null),
     [assignee, setAssignee] = useState<string | null>(kept?.assignee ?? null),
     [priority, setPriority] = useState<Priority | null>(kept?.priority ?? null);
-  const [assigneeChoices, setAssigneeChoices] = useState<
-    NonNullable<TaskParseContext['assigneeChoices']>
-  >(kept?.assigneeChoices ?? []);
-  // Words that look like a date or a repeat and that the person keeps as text.
-  const [plain, setPlain] = useState<readonly InputRange[]>(kept?.plain ?? []);
+  const lineRanges = useLineRanges(kept?.ranges);
+  const { ranges } = lineRanges;
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
@@ -166,8 +162,7 @@ function TaskEditor({
       time,
       assignee,
       priority,
-      assigneeChoices,
-      plain,
+      ranges,
       repeat: manualRepeat,
     });
   }, [
@@ -179,8 +174,7 @@ function TaskEditor({
     time,
     assignee,
     priority,
-    assigneeChoices,
-    plain,
+    ranges,
     manualRepeat,
   ]);
   const [occurrenceId] = useState(generateUUID);
@@ -232,7 +226,7 @@ function TaskEditor({
     instant,
     timeZone: selectedZone,
     dateOrder: order,
-    assigneeChoices,
+    assigneeChoices: ranges.assigneeChoices,
     members:
       assignee === null
         ? people
@@ -245,12 +239,12 @@ function TaskEditor({
           (text, literal) =>
             parser.parseTaskInput(text, {
               ...parseContext,
-              literal: text === line ? [...plain, ...literal] : literal,
+              literal: text === line ? [...ranges.plain, ...literal] : literal,
             }),
           line,
           original.title,
         )
-      : parser.parseTaskInput(line, { ...parseContext, literal: plain });
+      : parser.parseTaskInput(line, { ...parseContext, literal: ranges.plain });
   const ambiguous = parsed?.issues.find(
     (issue) => issue.reason === 'ambiguous_member',
   );
@@ -326,13 +320,11 @@ function TaskEditor({
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
   function changeTitle(value: string) {
     setHideChoices(false);
-    if (assigneeChoices.length)
-      setAssigneeChoices(keptRanges(assigneeChoices, line, value));
-    if (plain.length) setPlain(keptRanges(plain, line, value));
+    lineRanges.move(line, value);
     setLine(value);
   }
   function keepAsText(range: InputRange, matches: readonly TaskPart[]) {
-    setPlain([...plain, { start: range.start, end: range.end }]);
+    lineRanges.keep(range);
     for (const { kind } of matches) {
       if (kind === 'priority') setPriority(null);
       if (kind === 'assignee') setAssignee(null);
@@ -635,16 +627,11 @@ function TaskEditor({
                       selected={false}
                       choose={(id) => {
                         setAssignee(null);
-                        setAssigneeChoices((choices) => [
-                          ...choices.filter(
-                            (choice) => choice.start !== ambiguous.start,
-                          ),
-                          {
-                            start: ambiguous.start,
-                            end: ambiguous.end,
-                            accountId: id,
-                          },
-                        ]);
+                        lineRanges.choose({
+                          start: ambiguous.start,
+                          end: ambiguous.end,
+                          accountId: id,
+                        });
                         titleField.current?.focus();
                       }}
                     />
@@ -705,7 +692,7 @@ function TaskEditor({
                 onSelect: () => {
                   setWorkspace(id);
                   setAssignee(null);
-                  setAssigneeChoices([]);
+                  lineRanges.clearChoices();
                   setHideChoices(false);
                 },
               }))}

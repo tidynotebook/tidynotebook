@@ -1,8 +1,8 @@
 import {
   addDays,
   addMonths,
+  daysBetween,
   daysInMonth,
-  formatCalendarDate,
   isCalendarDate,
   parseCalendarDate,
   weekdayOf,
@@ -153,12 +153,8 @@ function dayOfMonth(today: CalendarDate, day: number): CalendarDate | null {
   return null;
 }
 
-export function englishDate(
-  text: string,
-  today: CalendarDate,
-  order: DateOrder,
-): CalendarDate | null {
-  const word = text.toLowerCase();
+/** The words that name one day, or one day of a week or a month. */
+function namedPhrase(word: string, today: CalendarDate): CalendarDate | null {
   const weekStart = addDays(today, 1 - weekdayOf(today));
   switch (word) {
     case 'this':
@@ -166,10 +162,8 @@ export function englishDate(
     case 'later today':
     case 'tonight':
       return today;
-    case 'yesterday': {
-      const date = addDays(today, -1);
-      return isCalendarDate(date) ? date : null;
-    }
+    case 'yesterday':
+      return addDays(today, -1);
     case 'tomorrow':
     case 'tmrw':
     case 'tmw':
@@ -185,9 +179,7 @@ export function englishDate(
   }
   if (word.endsWith('weekend')) {
     const saturday = addDays(weekStart, word.startsWith('next') ? 12 : 5);
-    return formatCalendarDate(saturday) < formatCalendarDate(today)
-      ? today
-      : saturday;
+    return daysBetween(today, saturday) < 0 ? today : saturday;
   }
   if (word.endsWith('month') && word.includes('end of'))
     return { ...today, day: daysInMonth(today.year, today.month) };
@@ -195,10 +187,37 @@ export function englishDate(
     const weekday = englishWeekday(word.replace(/ ?next week(?: on)? ?/, ''));
     return weekday && addDays(weekStart, 6 + weekday);
   }
+  return null;
+}
+
+/** The next day with this name, or the day itself when it names its year. */
+function writtenDate(
+  text: string,
+  today: CalendarDate,
+  order: DateOrder,
+): CalendarDate | null {
+  const named = monthAndDay(text, order);
+  if (!named || !isCalendarDate({ ...named, year: 2000 })) return null;
+  if (named.year !== undefined) return { ...named, year: named.year };
+  for (let year = today.year; year <= today.year + 8; year++) {
+    const candidate = { ...named, year };
+    if (isCalendarDate(candidate) && daysBetween(today, candidate) >= 0)
+      return candidate;
+  }
+  return null;
+}
+
+function readDate(
+  word: string,
+  today: CalendarDate,
+  order: DateOrder,
+): CalendarDate | null {
+  const named = namedPhrase(word, today);
+  if (named) return named;
   const relative = /^(?:in )?(\S+) ([a-z]+)(?: from (\S+))?$/.exec(word);
   if (relative && (word.startsWith('in ') || relative[3])) {
     const [, count = '', unit = '', from = 'now'] = relative;
-    const start = from === 'now' ? today : englishDate(from, today, order);
+    const start = from === 'now' ? today : readDate(from, today, order);
     return start && addDateUnits(start, englishCount(count), unit);
   }
   const weekday = englishWeekday(word.replace(/^(?:next|this) /, ''));
@@ -211,20 +230,16 @@ export function englishDate(
   }
   if (/^\d{4}-/.test(word)) return parseCalendarDate(word);
   const ordinal = /^the (\d+)[a-z]+$/.exec(word);
-  if (ordinal) return dayOfMonth(today, Number(ordinal[1]));
-  const named = monthAndDay(word, order);
-  if (!named || !isCalendarDate({ ...named, year: 2000 })) return null;
-  if (named.year !== undefined) {
-    const date = { ...named, year: named.year };
-    return isCalendarDate(date) ? date : null;
-  }
-  for (let year = today.year; year <= Math.min(9999, today.year + 8); year++) {
-    const candidate = { ...named, year };
-    if (
-      isCalendarDate(candidate) &&
-      formatCalendarDate(candidate) >= formatCalendarDate(today)
-    )
-      return candidate;
-  }
-  return null;
+  return ordinal
+    ? dayOfMonth(today, Number(ordinal[1]))
+    : writtenDate(word, today, order);
+}
+
+export function englishDate(
+  text: string,
+  today: CalendarDate,
+  order: DateOrder,
+): CalendarDate | null {
+  const date = readDate(text.toLowerCase(), today, order);
+  return date && isCalendarDate(date) ? date : null;
 }
