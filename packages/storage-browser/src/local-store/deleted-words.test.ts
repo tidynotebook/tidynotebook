@@ -50,8 +50,10 @@ async function writeAsOldRelease(indexedDB: IDBFactory): Promise<void> {
   const table = database
     .transaction('documents', 'readwrite')
     .objectStore('documents');
-  const rows: Record<string, unknown>[] = await settled(table.getAll());
-  for (const row of rows) {
+  const rows: unknown[] = await settled(table.getAll());
+  for (const stored of rows) {
+    assert.ok(typeof stored === 'object' && stored !== null);
+    const row: Record<string, unknown> = { ...stored };
     delete row['unversioned'];
     delete row['discarded'];
     assert.deepEqual(Object.keys(row).sort(), [
