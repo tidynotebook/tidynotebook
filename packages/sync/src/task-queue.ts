@@ -16,12 +16,11 @@ import {
   type TrashTaskInput,
   type UpdateTaskInput,
 } from '@tidynotebook/api-client';
-import {
-  requestDigest,
-  type Task,
-  type TaskCompletion,
-  type TaskMember,
-  type TaskWriteResult,
+import type {
+  Task,
+  TaskCompletion,
+  TaskMember,
+  TaskWriteResult,
 } from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
 import {
@@ -136,23 +135,6 @@ export type TaskQueueStore = {
     replacement: QueuedTaskCommand | null,
   ): Promise<void>;
 };
-
-export function taskCommandDigest(
-  workspaceId: string,
-  command: QueuedTaskCommand,
-) {
-  const path =
-    command.operation === 'emptyTaskTrash'
-      ? { workspaceId }
-      : {
-          workspaceId,
-          taskId:
-            command.operation === 'createTask'
-              ? command.body.id
-              : command.taskId,
-        };
-  return requestDigest(command.operation, path, command.body);
-}
 
 export type TaskSender = (
   command: QueuedTaskCommand,

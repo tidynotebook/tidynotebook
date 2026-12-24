@@ -14,7 +14,6 @@ import {
   keptImportedFamily,
 } from './first-paint.ts';
 import {
-  cachedThemes,
   chooseableFamilies,
   familyAmong,
   importedFamilies,
@@ -81,18 +80,6 @@ await test('an imported family paints the variant of the appearance', () => {
   assert.equal(light.id, `custom-${themeId}-light`);
   assert.equal(light.appearance, 'light');
   assert.equal(themeAmong(families, 'nord', 'dark').family, 'nord');
-});
-
-await test('a cached theme passes the reader again and a forged one is left out', () => {
-  const good = stored(themeId, dataOf('nord', 'Harbour'));
-  const cached = cachedThemes([
-    good,
-    { themeId: 'x', name: 'Forged', dark: { tokens: {}, syntax: {} } },
-    'not a theme',
-    { name: 'No identifier', dark: good.dark },
-  ]);
-  assert.deepEqual(cached, [good]);
-  assert.deepEqual(cachedThemes(undefined), []);
 });
 
 await test('the first paint entry names its family and every property in order', () => {

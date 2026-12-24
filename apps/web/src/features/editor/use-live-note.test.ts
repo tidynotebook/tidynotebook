@@ -7,6 +7,7 @@ import type {
   SyncNoticesServerMessage,
 } from '@tidynotebook/api-client';
 import { openBoundNote } from '@tidynotebook/editor';
+import { createSyncEngine } from '@tidynotebook/sync';
 import { SessionContext } from '../../app/session-context.ts';
 import { NoticesContext } from '../../app/sync-context.ts';
 import { readCachedAccount } from '../../lib/cached-account.ts';
@@ -30,6 +31,7 @@ function openLiveNote() {
   let hear: (message: SyncNoticesServerMessage | null) => void = () => {};
   let changeAccount: () => void = () => {};
   const notices: TabNotices = {
+    createEngine: createSyncEngine,
     gate: { hold: async () => true, release: async () => {} },
     interval: () => 60_000,
     register: () => () => {},

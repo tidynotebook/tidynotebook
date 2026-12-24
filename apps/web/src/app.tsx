@@ -37,12 +37,13 @@ import {
 import { useWorkspaceLoader } from './app/workspace-loader.ts';
 import { StoreContext } from './app/store-context.ts';
 import { useStoreLoader, useIdleAccountReset } from './app/store-loader.ts';
-import { type ThemeValue, ThemeContext } from './app/theme-context.ts';
+import { ThemeContext } from './app/theme-context.ts';
 import { useThemeLoader } from './app/theme-loader.ts';
 import {
   type SyncValue,
   SyncSessionContext,
   NoticesContext,
+  SyncLoadFailedContext,
   SyncContext,
   SyncRequestContext,
   FreshnessContext,
@@ -150,7 +151,7 @@ export function AppProviders({
     session.account === null || isLocked(session.account) || consentWaits
       ? null
       : session.account.accountId;
-  const notices = useTabNotices(
+  const { notices, loadFailed } = useTabNotices(
     storeValue.store,
     session.account?.accountId ?? null,
     syncSession,
@@ -185,8 +186,7 @@ export function AppProviders({
   }, []);
 
   const signedOutStore = storeValue.store;
-  const invalidateSession = session.invalidate;
-  const reportError = session.reportError;
+  const { invalidate: invalidateSession, reportError } = session;
   const doSignOut = useCallback(() => {
     async function end(): Promise<void> {
       const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
@@ -234,10 +234,8 @@ export function AppProviders({
     ],
   );
 
-  const themeValue = useMemo<ThemeValue>(() => theme, [theme]);
-
   return (
-    <ThemeContext.Provider value={themeValue}>
+    <ThemeContext.Provider value={theme}>
       <StoreContext.Provider value={storeValue}>
         <SessionContext.Provider value={sessionValue}>
           <WorkspaceContext.Provider value={workspaceValue}>
@@ -247,7 +245,9 @@ export function AppProviders({
                   accountKey={session.account?.accountId ?? 'signed-out'}
                 >
                   <AccountNotifications waits={consentWaits} />
-                  {children}
+                  <SyncLoadFailedContext.Provider value={loadFailed}>
+                    {children}
+                  </SyncLoadFailedContext.Provider>
                 </SessionScope>
               </NoticesContext.Provider>
             </SyncSessionContext.Provider>
