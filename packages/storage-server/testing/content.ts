@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   commitChangeset,
   createFileChangeset,
+  restoreRevision,
   updateFileChangeset,
   workspaceText,
   type Actor,
@@ -85,6 +86,64 @@ export function changeNote(
     ids: submission(),
   });
   return commitChangeset(store, actor, input, input.mutationId);
+}
+
+/** Brings a version of a note back at a path, and gives the new head. */
+export async function restoreNote(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  note: Note,
+  version: string,
+): Promise<Note> {
+  const ids = submission();
+  const saved = valueOf(
+    await restoreRevision(
+      store,
+      actor,
+      {
+        workspaceId,
+        fileId: note.fileId,
+        targetRevisionId: version,
+        expectedHead: note.head,
+        revisionId: randomUUID(),
+        path: note.path,
+        message: null,
+        ids,
+      },
+      ids.mutationId,
+    ),
+  );
+  return movedNote(saved.revisions, note);
+}
+
+/** The note as an answer of the store left it. */
+export function movedNote(
+  revisions: readonly {
+    readonly fileId: string;
+    readonly path: string;
+    readonly revisionId: string;
+  }[],
+  { fileId }: Note,
+): Note {
+  const revision = revisions.find((one) => one.fileId === fileId);
+  if (revision === undefined) throw new Error('The save wrote no revision.');
+  return { fileId, path: revision.path, head: revision.revisionId };
+}
+
+/** The text of each live note, by path. */
+export async function textsOf(
+  { admin }: TestDatabase,
+  workspaceId: string,
+): Promise<Record<string, string>> {
+  const { rows } = await admin.query<{ path: string; text: string }>(
+    `select f.path, c.markdown as text from files f
+       join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+       join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+      where f.workspace_id = $1 and not f.deleted`,
+    [workspaceId],
+  );
+  return Object.fromEntries(rows.map(({ path, text }) => [path, text]));
 }
 
 /** Saves a change of several notes in one changeset. */

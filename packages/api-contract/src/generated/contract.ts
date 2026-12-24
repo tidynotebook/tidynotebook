@@ -17290,7 +17290,7 @@ export const operations: readonly OperationEntry[] = [
                         "type": "boolean"
                       },
                       "restoredFrom": {
-                        "description": "The version that the current version brought back, or null.",
+                        "description": "The version that a person or another app brought back in the current version, or null.",
                         "oneOf": [
                           {
                             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"

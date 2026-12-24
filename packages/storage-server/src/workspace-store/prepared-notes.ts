@@ -33,7 +33,7 @@ import {
 } from '@tidynotebook/markdown';
 import { movedNoteSizes, portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, readReferences } from '../note-parser.ts';
-import { noteDocuments, noteLinks } from '../schema.ts';
+import { files, noteDocuments, noteLinks } from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
 /** The rows that the search index and the links of one note need. */
@@ -161,25 +161,64 @@ function keepsText(revision: RevisionInput): boolean {
   );
 }
 
-/** The new path of each live file that keeps living at another path. */
-export function movedPathsOf(
-  current: readonly {
-    readonly fileId: string;
-    readonly path: string;
-    readonly deleted: boolean;
-  }[],
+type CurrentFile = {
+  readonly fileId: string;
+  readonly path: string;
+  readonly deleted: boolean;
+};
+
+/**
+ * The new path of each file that lives at another path after the changeset.
+ *
+ * A note that comes back from Trash at another path moves too, so the links to
+ * its path in Trash follow it. When another file has or had that path, a link
+ * can mean that file, so the links stay as they are.
+ */
+export async function movedPathsOf(
+  db: NodePgDatabase,
+  workspaceId: string,
+  current: readonly CurrentFile[],
   tips: ReadonlyMap<
     string,
     { readonly path: string; readonly deleted: boolean }
   >,
-): Map<string, string> {
-  const movedPaths = new Map<string, string>();
-  for (const { fileId, path, deleted } of current) {
+): Promise<Map<string, string>> {
+  const moves = current.flatMap(({ fileId, path, deleted }) => {
     const tip = tips.get(fileId);
-    if (tip !== undefined && !deleted && !tip.deleted && tip.path !== path)
-      movedPaths.set(path, tip.path);
-  }
-  return movedPaths;
+    return tip === undefined || tip.deleted || tip.path === path
+      ? []
+      : { fileId, from: path, to: tip.path, fromTrash: deleted };
+  });
+  const trashPaths = moves
+    .filter(({ fromTrash }) => fromTrash)
+    .map(({ from }) => from);
+  const holders =
+    trashPaths.length === 0
+      ? []
+      : await db
+          .select({ fileId: files.id, path: files.path })
+          .from(files)
+          .where(
+            and(
+              eq(files.workspaceId, workspaceId),
+              // Both values let the read use the index of the paths.
+              inArray(files.deleted, [true, false]),
+              inArray(files.path, trashPaths),
+            ),
+          );
+  const taken = new Set([...tips.values()].map(({ path }) => path));
+  return new Map(
+    moves
+      .filter(
+        ({ fileId, from, fromTrash }) =>
+          !fromTrash ||
+          (!taken.has(from) &&
+            holders.every(
+              (holder) => holder.path !== from || holder.fileId === fileId,
+            )),
+      )
+      .map(({ from, to }) => [from, to]),
+  );
 }
 
 type Plan = {
@@ -233,7 +272,7 @@ async function planOf(
       fileId,
       ...head,
     }));
-    const movedPaths = movedPathsOf(current, tips);
+    const movedPaths = await movedPathsOf(db, workspaceId, current, tips);
     if (movedPaths.size === 0) return null;
     if (await namesOtherGeneration(db, workspaceId, planned.revisions))
       return null;

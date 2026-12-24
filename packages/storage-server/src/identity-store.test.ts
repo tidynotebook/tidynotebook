@@ -28,6 +28,7 @@ import {
   changeNotes,
   newNote,
   refusalOf,
+  restoreNote,
   rowsOf,
   valueOf,
   writeNote,
@@ -702,4 +703,42 @@ void test('an edit in the same changeset as a move is not an update of links', a
     ),
     { 'Work/one.md': false, 'two.md': false, 'index.md': true },
   );
+});
+
+void test('a version that the app brings back is its own change, and not an undo', async () => {
+  const person = await signUp(database, 'app-restorer');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+  const plan = await writeNote(store, actor, workspaceId, 'plan.md', 'One');
+  const headAfter = async (writer: typeof actor, head: string, text: string) =>
+    valueOf(
+      await changeNote(store, writer, workspaceId, { ...plan, head }, { text }),
+    ).revisions[0]?.revisionId ?? assert.fail();
+  const edited = await headAfter(app, plan.head, 'Two');
+  const words = await headAfter(actor, edited, 'Two and my words');
+  const newest = async () =>
+    valueOf(
+      await listAppChanges(identities, actor, grantId, {
+        cursor: null,
+        limit: null,
+      }),
+    ).changes[0];
+
+  const byApp = await restoreNote(
+    store,
+    app,
+    workspaceId,
+    { ...plan, head: words },
+    edited,
+  );
+  const change = await newest();
+  assert.equal(change?.revisionId, byApp.head);
+  assert.equal(change.before?.revisionId, words);
+  assert.equal(change.file.headRevisionId, byApp.head);
+  assert.equal(change.file.restoredFrom, null);
+
+  await restoreNote(store, actor, workspaceId, byApp, words);
+  assert.equal((await newest())?.file.restoredFrom, words);
 });

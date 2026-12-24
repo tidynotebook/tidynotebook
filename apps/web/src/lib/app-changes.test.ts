@@ -364,3 +364,30 @@ await test('a note that a person moved after an undo is not ready', () => {
   ]);
   assert.deepEqual(statesOf(list), ['changed']);
 });
+
+await test('a version that the app brings back does not hide the words of a person', () => {
+  const over = { head: 'back' };
+  const list = listOf([
+    change('back', 'words', over),
+    change('edited', 'start', over),
+  ]);
+  assert.deepEqual(statesOf(list), ['ready', 'changed']);
+  const [run] = appRuns(list.changes);
+  assert.ok(run);
+  assert.deepEqual(undoOf(run), {
+    kind: 'restore',
+    revisionId: 'words',
+    path: 'Plan.md',
+  });
+  const undone = listOf(
+    list.changes.map((one) => ({
+      ...one,
+      file: { ...one.file, headRevisionId: 'undo', restoredFrom: 'words' },
+    })),
+  );
+  assert.deepEqual(statesOf(undone), ['undone', 'changed']);
+});
+
+await test('an old version of a person that the app brings back can be undone', () => {
+  assert.deepEqual(statesOf(listOf([change('back', 'second')])), ['ready']);
+});

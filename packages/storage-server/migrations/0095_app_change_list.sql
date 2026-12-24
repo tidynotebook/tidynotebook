@@ -13,7 +13,12 @@ AS $function$
     b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted
       -- The message that expandMovedReferences gives to the notes that link to a moved note.
       AND r.message IS NOT DISTINCT FROM 'Keep links after move.',
-    f.head_revision_id, f.path, f.deleted, h.restored_from
+    f.head_revision_id, f.path, f.deleted,
+    -- The app can restore a version too. That is a change of the app, and not an undo of its work.
+    CASE WHEN NOT EXISTS (
+      SELECT 1 FROM public.app_changes s
+      WHERE s.workspace_id = h.workspace_id AND s.changeset_id = h.changeset_id AND s.source_id = a.source_id)
+    THEN h.restored_from END
   FROM (
     -- The page comes from the index first. One more change than the page fills
     -- the place of the change that the cursor names. The conditions are not

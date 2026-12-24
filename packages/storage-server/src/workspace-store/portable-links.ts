@@ -209,20 +209,15 @@ function linkOrigin(
   movedPaths: ReadonlyMap<string, string>,
 ): { sourcePath: string; moves: ReadonlyMap<string, string> } {
   const written = pathOfVersion.get(revision.restoredFrom ?? '');
-  if (
-    written === undefined ||
-    written === revision.path ||
-    movedPaths.has(written)
-  )
-    return {
-      sourcePath: written ?? currentPath ?? revision.path,
-      moves: movedPaths,
-    };
-  // A version can come back at a third path with a link to itself.
-  return {
-    sourcePath: written,
-    moves: new Map([...movedPaths, [written, revision.path]]),
-  };
+  if (written === undefined)
+    return { sourcePath: currentPath ?? revision.path, moves: movedPaths };
+  // In the text of a version, the path of that version is this note, and the
+  // path that this note has now was free or was another note.
+  const moves = new Map(movedPaths);
+  if (currentPath !== undefined) moves.delete(currentPath);
+  if (written === revision.path) moves.delete(written);
+  else moves.set(written, revision.path);
+  return { sourcePath: written, moves };
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
@@ -249,9 +244,18 @@ export async function expandMovedReferences(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, submittedIds)),
     );
   const currentById = new Map(current.map((row) => [row.fileId, row]));
-  const movedPaths = movedPathsOf(current, submittedTips);
-  if (movedPaths.size === 0) return ok(input);
+  const movedPaths = await movedPathsOf(
+    db,
+    workspaceId,
+    current,
+    submittedTips,
+  );
   const pathOfVersion = await restoredPaths(db, workspaceId, input);
+  const versionMoves = input.revisions.some(({ restoredFrom, path }) => {
+    const written = pathOfVersion.get(restoredFrom ?? '');
+    return written !== undefined && written !== path;
+  });
+  if (movedPaths.size === 0 && !versionMoves) return ok(input);
   const inboundRows = await db
     .select({ sourceFileId: noteLinks.sourceFileId })
     .from(noteLinks)

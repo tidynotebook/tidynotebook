@@ -136,7 +136,8 @@ before Tidy Notebook kept a mark for the agent is not in the list.
   the agent created goes to Trash.
 - **Undo all** does this for each note of that day.
 - **Changed later** means that somebody changed the note after the agent. Open
-  its version history to select what to restore.
+  its version history to select what to restore. You can also see this when the
+  undo of a move wrote the links of the note back.
 
 An undo makes a new version, so you can restore the change of the agent too.
 

@@ -1080,7 +1080,7 @@ export type ConnectedAppChange = {
         path: FilePath;
         deleted: boolean;
         /**
-         * The version that the current version brought back, or null.
+         * The version that a person or another app brought back in the current version, or null.
          */
         restoredFrom: Uuid | null;
     };
