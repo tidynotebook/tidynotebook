@@ -27,8 +27,8 @@ Open **Settings**, then **Appearance and editor**, and go to **Note text**:
 - **Line width** sets the longest line of a note on a wide screen. **Full** uses all
   the space.
 
-The change applies immediately. It changes only what you see. It does not change
-the note or a published page.
+The change applies immediately. It changes only what you see and what you print. It
+does not change the note or a published page.
 
 A new device starts with the settings of your account. When you change them on a
 device, that device keeps its own settings. So your phone can have larger text
