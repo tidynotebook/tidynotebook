@@ -3,7 +3,7 @@ import { canonicalEmail } from '@tidynotebook/core';
 import type { Logger } from '@tidynotebook/logging';
 import type { ServerConfig } from '../config.ts';
 import type { AttemptCounter } from '../plugins/attempt-store.ts';
-import { budgetedTransport, type Mailer } from './mail.ts';
+import { budgetedTransport, type BudgetedMailer, type Mailer } from './mail.ts';
 
 /**
  * The mailer of every message that a person with no session can cause.
@@ -21,7 +21,7 @@ export function createStrangerMail(input: {
   readonly giveBack: (key: string) => Promise<void>;
   readonly limit: ServerConfig['rateLimit']['routes']['addressMail'];
   readonly logger: Logger;
-}): Mailer {
+}): BudgetedMailer {
   const { mail, attempts, giveBack, logger } = input;
   const { windowSeconds, max } = input.limit;
   const windowMs = windowSeconds * 1000;
