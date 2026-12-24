@@ -290,6 +290,7 @@ export {
   SortIcon,
   StarIcon,
   StrikethroughIcon,
+  HighlightIcon,
   SunIcon,
   TableColumnAddIcon,
   TableColumnRemoveIcon,

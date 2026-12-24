@@ -3,11 +3,13 @@
  *
  * It stores the small settings that survive a reload: attachment pins,
  * history pins, and the account-wide sign-out marker that reconnect reads
- * first. The single sync worker lease joins it from `lease.ts`.
+ * first. The single sync worker lease joins it from `lease.ts`, and the dates
+ * of the notes from `listed-dates.ts`.
  */
 import { accountWide, type LocalStore } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import { createLeaseSlice, type LeaseSlice } from './lease.ts';
+import { createListedDatesSlice } from './listed-dates.ts';
 import { signOutMarkerName, type LocalStoreContext } from './shared.ts';
 
 type PreferencesSlice = LeaseSlice &
@@ -20,6 +22,8 @@ type PreferencesSlice = LeaseSlice &
     | 'setSignOutMarker'
     | 'hasSignOutMarker'
     | 'clearSignOutMarker'
+    | 'keepListedDates'
+    | 'readListedDates'
   >;
 
 export function createPreferencesSlice(
@@ -29,6 +33,7 @@ export function createPreferencesSlice(
 
   return {
     ...createLeaseSlice(ctx),
+    ...createListedDatesSlice(ctx),
 
     setAttachmentPinned(
       accountId: string,

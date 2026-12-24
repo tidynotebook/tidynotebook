@@ -157,7 +157,7 @@ export function SidebarFolders({
           aria-label="Folders"
         >
           <AllNotesRow frame={frame} drag={drag} />
-          {files.loading ? (
+          {!files.shown ? (
             <div className="ui-sidebar-message">
               <LoadingState shape="list" rows={4} label="Loading notes" />
             </div>

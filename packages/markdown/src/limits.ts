@@ -34,6 +34,7 @@
  * message for the author; see `packages/storage-server/src/markdown-limits.ts`.
  */
 
+import { highlightRun } from './highlight-syntax.ts';
 import { authorNestingDepth, neutralizeAuthorTags } from './html-elements.ts';
 
 /** The fixed resource limits of this package. */
@@ -290,6 +291,14 @@ function countLine(text: string, from: number, to: number): LineCounts {
       index += 1;
       continue;
     }
+    if (char === '=') {
+      const start = index;
+      while (index + 1 < to && text[index + 1] === '=') index += 1;
+      if (index - start !== 1) continue;
+      const run = highlightRun(text[start - 1] ?? '', text[index + 1] ?? '');
+      if (run.open || run.close) marks += 1;
+      continue;
+    }
     if (char === '|') pipes += 1;
     else if (char !== undefined && markCharacters.has(char)) marks += 1;
   }
@@ -299,7 +308,8 @@ function countLine(text: string, from: number, to: number): LineCounts {
 /**
  * The marks of `text`: the characters that can open or close an inline
  * construct, which are `*`, `_`, `~`, `[`, `]`, `$` and `<`, and the pairs
- * `\(` and `\)`. An escaped character is no mark.
+ * `\(` and `\)`. A run `==` that can open or close a highlight is one mark. An
+ * escaped character is no mark.
  */
 export function inlineMarks(text: string, from = 0, to = text.length): number {
   return countLine(text, from, to).marks;

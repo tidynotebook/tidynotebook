@@ -122,6 +122,26 @@ export function treeActionAllowed(
   return action !== 'publish' || canPublish;
 }
 
+/** What the tree says when a folder must wait for the complete list. */
+export const folderWaitsText =
+  'The notes of this folder are still loading. Try again in a moment.';
+
+/**
+ * Whether an action must wait for the complete list. A rename, a move and a
+ * move to Trash of a folder act on each note that the list names in it, so a
+ * note that the list does not have yet would stay behind.
+ */
+export function waitsForList(
+  action: TreeAction,
+  targets: readonly Pick<TreeTarget, 'kind'>[],
+  complete: boolean,
+): boolean {
+  if (complete) return false;
+  if (action !== 'rename' && action !== 'move' && action !== 'move-to-trash')
+    return false;
+  return targets.some((target) => target.kind === 'folder');
+}
+
 /**
  * The menu that an action started from one or more rows opens. `favourite` is
  * true when each target is a favourite.

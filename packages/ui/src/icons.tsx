@@ -587,6 +587,17 @@ export function StrikethroughIcon(props: IconProps): ReactNode {
   );
 }
 
+/** A marker pen above a line, for highlighted text. */
+export function HighlightIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M9.5 11.5l6-7.5 4 3.5-6 7.5z" />
+      <path d="M9.5 11.5l-1.5 4 1.5 1.5 4-2" />
+      <path d="M4 20h16" />
+    </IconFrame>
+  );
+}
+
 /** Two angle brackets, for inline code. */
 export function CodeIcon(props: IconProps): ReactNode {
   return (
