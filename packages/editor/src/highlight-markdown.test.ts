@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { parseMarkdown } from '@tidynotebook/markdown';
 import { contentText } from './heading-text.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
+import { toggleInlineSpec } from './inline-toggle.ts';
 import { htmlToMarkdown } from './paste.ts';
 
 function parsed(doc: string): EditorState {
@@ -84,4 +85,43 @@ await test('the outline and a paste know the highlight', () => {
     htmlToMarkdown('<p>One <mark>two</mark> three</p>'),
     'One ==two== three',
   );
+});
+
+await test('a paste writes only the highlights that work', () => {
+  for (const [html, expected] of [
+    ['un<mark>believ</mark>able', 'unbelievable'],
+    ['un<span><mark>believ</mark></span>able', 'unbelievable'],
+    ['a<mark> b </mark>c', 'a ==b== c'],
+    ['<mark>a</mark><mark>b</mark>', '==ab=='],
+    ['<mark>a <mark>b</mark></mark>', '==a b=='],
+    ['<b><mark> a </mark></b>', '**==a==**'],
+    [
+      'a <mark><b>b</b></mark>, <a href="/c"><mark>c</mark></a>',
+      'a ==**b**==, [==c==](/c)',
+    ],
+    ['a<mark> </mark>b', 'a b'],
+    ['a \uFDD0b\uFDD1 c', 'a b c'],
+  ] as const)
+    assert.equal(htmlToMarkdown(`<p>${html}</p>`), expected, html);
+});
+
+await test('the command highlights whole words and takes the marks away', () => {
+  for (const [doc, from, to, expected] of [
+    ['an unbelievable day', 5, 11, 'an ==unbelievable== day'],
+    ['an unbelievable day', 7, 7, 'an ==unbelievable== day'],
+    ['a (b) c', 2, 5, 'a ==(b)== c'],
+    ['a  b', 2, 2, 'a ==== b'],
+    ['단어는', 0, 2, '==단어==는'],
+  ] as const) {
+    const state = EditorState.create({
+      doc,
+      selection: { anchor: from, head: to },
+    });
+    const set = state.update(toggleInlineSpec(state, '==')).state;
+    assert.equal(set.doc.toString(), expected);
+    assert.equal(
+      set.update(toggleInlineSpec(set, '==')).state.doc.toString(),
+      doc,
+    );
+  }
 });

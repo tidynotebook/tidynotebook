@@ -26,6 +26,9 @@ await test('two equals signs on each side make a highlight', () => {
     ['| ==a== |\n| --- |\n| ==b== |', '==a==', '==b=='],
     ['==a ==b== c==', '==a ==b== c==', '==b=='],
     ['中文==重点==中文', '==重点=='],
+    ['サーバー==重点==です', '==重点=='],
+    ['==단어==는', '==단어=='],
+    ['He said "==yes==" and (==no==)', '==yes==', '==no=='],
     ['\\===a==', '==a=='],
   ] as const)
     assert.deepEqual(highlights(source), expected, source);
@@ -37,6 +40,11 @@ await test('a comparison and other runs of equals signs stay text', () => {
     'if (a==b && c==d)',
     'f(x)==1 || g(y)==2',
     'a!==b && c!==d',
+    'arr[0]=="x" && arr[1]=="y"',
+    'if ("a"=="b" && "c"=="d")',
+    'f(a)==(b) && g(a)==(c)',
+    '{a}=={b} && {c}=={d}',
+    '"a"==(b) && "c"==(d)',
     '===a===',
     '====',
     '== a ==',

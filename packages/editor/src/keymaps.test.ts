@@ -50,11 +50,11 @@ import {
   linkSpec,
   outdentListSpec,
   shortcutKeys,
-  toggleInlineSpec,
   toggleListSpec,
   toggleQuoteSpec,
   type FormatActionId,
 } from './keymaps.ts';
+import { toggleInlineSpec } from './inline-toggle.ts';
 import { shortcuts } from './shortcuts.ts';
 
 /** Builds a parsed state from text that marks its selection. */

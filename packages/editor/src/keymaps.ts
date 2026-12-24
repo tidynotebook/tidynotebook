@@ -54,6 +54,7 @@ import {
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
+import { toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
   leaveTableBelowSpec,
@@ -68,9 +69,6 @@ import {
   moveListItemDownSpec,
   moveListItemUpSpec,
 } from './list-move.ts';
-
-/** The inline markers this module can toggle. */
-export type InlineMarker = '**' | '*' | '`' | '~~' | '==';
 
 /** The list shapes this module can toggle. */
 export type ListKind = 'bullet' | 'ordered' | 'task';
@@ -109,65 +107,6 @@ function blockTargets(state: EditorState): readonly number[] {
     (number) => state.doc.line(number).text.trim() !== '',
   );
   return filled.length === 0 ? numbers : filled;
-}
-
-/**
- * Toggles one inline marker around every selection range.
- *
- * Markers directly outside the range and markers at both ends inside the
- * range are both recognised, so bold applied to bold text removes it whether
- * the selection includes the stars or not. A one character marker never
- * unwraps a doubled marker, so italic on `**bold**` adds emphasis instead of
- * breaking the bold pair.
- */
-export function toggleInlineSpec(
-  state: EditorState,
-  marker: InlineMarker,
-): TransactionSpec {
-  const width = marker.length;
-  const doubled = `${marker}${marker}`;
-  return state.changeByRange((range) => {
-    const { from, to } = range;
-    const before = state.doc.sliceString(Math.max(0, from - width), from);
-    const after = state.doc.sliceString(
-      to,
-      Math.min(state.doc.length, to + width),
-    );
-    const wider =
-      state.doc.sliceString(Math.max(0, from - width * 2), from) === doubled &&
-      state.doc.sliceString(to, Math.min(state.doc.length, to + width * 2)) ===
-        doubled;
-    if (before === marker && after === marker && !(width === 1 && wider))
-      return {
-        changes: [
-          { from: from - width, to: from },
-          { from: to, to: to + width },
-        ],
-        range: EditorSelection.range(from - width, to - width),
-      };
-    const inner = state.doc.sliceString(from, to);
-    if (
-      inner.length >= width * 2 &&
-      inner.startsWith(marker) &&
-      inner.endsWith(marker)
-    )
-      return {
-        changes: [
-          { from, to: from + width },
-          { from: to - width, to },
-        ],
-        range: EditorSelection.range(from, to - width * 2),
-      };
-    return {
-      changes: [
-        { from, insert: marker },
-        { from: to, insert: marker },
-      ],
-      range: range.empty
-        ? EditorSelection.cursor(from + width)
-        : EditorSelection.range(from + width, to + width),
-    };
-  });
 }
 
 /** Reports whether a string is a link destination this editor may insert. */

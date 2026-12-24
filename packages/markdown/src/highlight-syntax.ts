@@ -9,18 +9,28 @@
  * A run of exactly two equals signs is a mark. It opens before a character that
  * is no space, and closes after one. A comparison in a text such as
  * `a==b && c==d` holds two such runs, so a run does not open directly after a
- * word and does not close directly before one. A script that puts no space
- * between words, such as Chinese, has no such limit.
+ * word or a closing bracket, or between two quotes, and does not close directly
+ * before a word. A script that puts no space between words, such as Chinese,
+ * has no such limit, and Korean has none, because a particle follows its noun.
  */
 
 const word = /[\p{L}\p{N}_]/u;
 
 const scriptWithoutSpaces =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
 
-function joinsWord(character: string): boolean {
+/**
+ * Whether a character is a part of a word that no mark can split. A command
+ * that writes marks puts them outside such a word.
+ */
+export function joinsHighlight(character: string): boolean {
   return word.test(character) && !scriptWithoutSpaces.test(character);
 }
+
+/** The end of an operand, such as `f(a)`, `a[0]` and `"a"`. */
+const closingBracket = /[)\]}]/;
+const quote = /["'`\u2018\u2019\u201c\u201d]/;
+const startsOperand = /["'`\u2018\u2019\u201c\u201d([{]/;
 
 /** What one run of two equals signs can do. */
 export type HighlightRun = { readonly open: boolean; readonly close: boolean };
@@ -31,7 +41,11 @@ export type HighlightRun = { readonly open: boolean; readonly close: boolean };
  */
 export function highlightRun(before: string, after: string): HighlightRun {
   return {
-    open: /\S/.test(after) && !joinsWord(before),
-    close: /\S/.test(before) && !joinsWord(after),
+    open:
+      /\S/.test(after) &&
+      !joinsHighlight(before) &&
+      !closingBracket.test(before) &&
+      !(quote.test(before) && startsOperand.test(after)),
+    close: /\S/.test(before) && !joinsHighlight(after),
   };
 }

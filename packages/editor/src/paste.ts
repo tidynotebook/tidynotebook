@@ -18,6 +18,7 @@ import {
   type EditorState,
   type Extension,
 } from '@codemirror/state';
+import { highlightRun } from '@tidynotebook/markdown';
 import { insideCodeFence } from './fenced-block.ts';
 import { withNoteLinks } from './completion.ts';
 import { insideLiteral } from './literal-context.ts';
@@ -256,18 +257,72 @@ const inlineMarkers: ReadonlyMap<string, string> = new Map([
   ['del', '~~'],
   ['s', '~~'],
   ['strike', '~~'],
-  ['mark', '=='],
 ]);
+
+// The edges of a `<mark>` until the text around it is known. Unicode keeps these
+// two for the use inside a program, so no text of a page needs them.
+const markStart = '\uFDD0';
+const markEnd = '\uFDD1';
+const markEdges = /[\uFDD0\uFDD1]/g;
+const markedText = /(\uFDD0[^\uFDD1]*\uFDD1)/;
+
+/**
+ * Writes the highlights of a text with marked edges.
+ *
+ * A page can mark a part of a word, where the signs would show as text. Only
+ * the word goes in there.
+ */
+function writeHighlights(text: string): string {
+  if (!text.includes(markStart)) return text;
+  return text
+    .replaceAll(`${markEnd}${markStart}`, '')
+    .split(markedText)
+    .map((part, index, parts) => {
+      if (index % 2 === 0) return part;
+      const inner = part.slice(1, -1);
+      const before = parts[index - 1]?.at(-1) ?? '';
+      const after = parts[index + 1]?.charAt(0) ?? '';
+      const first = inner.charAt(0);
+      const last = inner.at(-1) ?? '';
+      return ![before, first, last, after].includes('=') &&
+        highlightRun(before, first).open &&
+        highlightRun(last, after).close
+        ? `==${inner}==`
+        : inner;
+    })
+    .join('');
+}
 
 /** Renders the inline content of one element. */
 function renderInline(nodes: readonly HtmlNode[]): string {
+  return writeHighlights(inlineText(nodes));
+}
+
+/** A marked text with its outer spaces outside. A mark in a mark is one mark. */
+function withMarkEdges(inner: string): string {
+  const text = inner.trim();
+  if (text === '') return inner;
+  const start = inner.indexOf(text);
+  return [
+    inner.slice(0, start),
+    markStart,
+    text.replace(markEdges, ''),
+    markEnd,
+    inner.slice(start + text.length),
+  ].join('');
+}
+
+/** The inline content of one element, with the edges of its marks. */
+function inlineText(nodes: readonly HtmlNode[]): string {
   let out = '';
   for (const node of nodes) {
     if (node.kind === 'text') {
-      out += escapeMarkdown(collapse(decodeEntities(node.value)));
+      out += escapeMarkdown(
+        collapse(decodeEntities(node.value)).replace(markEdges, ''),
+      );
       continue;
     }
-    const inner = renderInline(node.children);
+    const inner = inlineText(node.children);
     const marker = inlineMarkers.get(node.tag);
     if (marker !== undefined) {
       const text = inner.trim();
@@ -275,6 +330,9 @@ function renderInline(nodes: readonly HtmlNode[]): string {
       continue;
     }
     switch (node.tag) {
+      case 'mark':
+        out += withMarkEdges(inner);
+        break;
       case 'br':
         out += '  \n';
         break;
