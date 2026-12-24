@@ -98,12 +98,6 @@
       "size": 33
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/read-tools.ts",
-      "match": "function `readSearchPosition`",
-      "size": 27
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/task-tools.ts",
       "match": "function `taskWriteTool`",

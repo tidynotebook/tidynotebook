@@ -24,6 +24,7 @@ import {
 import type { Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
+import { closestLines, hintList, linesWith } from './note-hints.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {
   fits,
@@ -33,6 +34,7 @@ import {
   noteRequired,
   objectSchema,
   record,
+  refusedInput,
   rows,
   result,
   text,
@@ -79,15 +81,18 @@ export async function writeContract(
             ? 'This account cannot change these notes. Check access in the application.'
             : answer.status === 404 || answer.status === 410
               ? 'The note or workspace is not available. Read the list and try again.'
-              : answer.status === 409
-                ? 'The change conflicts with a note. Read the note list and choose another path or read the note again.'
-                : answer.status === 413
-                  ? 'The text is too large. Use less text and try again.'
-                  : answer.status === 400 ||
-                      answer.status === 422 ||
-                      answer.status === 428
-                    ? 'The change is not valid. Check the input and try again.'
-                    : 'The server cannot change the note. Try again later.',
+              : answer.status === 409 &&
+                  record(answer.body).code === 'path_conflict'
+                ? 'A note already uses this path. Choose another path, or read that note and edit it.'
+                : answer.status === 409
+                  ? 'The change conflicts with a note. Read the note list and choose another path or read the note again.'
+                  : answer.status === 413
+                    ? 'The text is too large. Use less text and try again.'
+                    : answer.status === 400 ||
+                        answer.status === 422 ||
+                        answer.status === 428
+                      ? 'The change is not valid. Check the input and try again.'
+                      : 'The server cannot change the note. Try again later.',
     );
   }
   return record(answer.body);
@@ -158,7 +163,7 @@ export function writeTool(
     grantId?: string,
   ) => Promise<Record<string, unknown>>,
   scope: 'notes:write' | 'tasks:write' = 'notes:write',
-  invalidInput = 'Check the input and try again.',
+  invalidInput?: string,
 ): McpTool {
   const outputSchema: NonNullable<Tool['outputSchema']> =
     definition.outputSchema ?? writeOutput;
@@ -189,7 +194,9 @@ export function writeTool(
     run: async (input, context) => {
       try {
         if (!validateInput(input))
-          throw new ToolFailure(`The tool input is not valid. ${invalidInput}`);
+          throw new ToolFailure(
+            refusedInput(definition.inputSchema, input, invalidInput),
+          );
         const body = await run(input, context.call, context.grantId);
         if (!validateOutput(body) || !fits(body))
           throw new Error('The tool answer is not valid.');
@@ -228,6 +235,28 @@ export function newNoteDocument(sourceText: string) {
     epoch: 1,
     observed: base64(documents.observe(source)),
   };
+}
+
+/** Overlapping matches count too, because each of them can be the wrong one. */
+export function exactMatch(
+  source: string,
+  wanted: string,
+  field: 'anchor' | 'oldText',
+): number {
+  const at = source.indexOf(wanted);
+  if (at < 0) {
+    const closest = closestLines(source, wanted);
+    throw new ToolFailure(
+      `The ${field} is not in the note. ${closest.length === 0 ? 'Read the note and copy the text exactly.' : `Copy the text exactly. The closest lines are ${hintList(closest)}.`}`,
+    );
+  }
+  if (source.indexOf(wanted, at + 1) >= 0) {
+    const lines = linesWith(source, wanted, 5);
+    throw new ToolFailure(
+      `The ${field} occurs more than once. Use longer text that occurs once.${lines.length === 0 ? '' : ` It is in lines such as ${hintList(lines)}.`}`,
+    );
+  }
+  return at;
 }
 
 async function createNoteAt(
@@ -486,17 +515,7 @@ const editNote = writeTool(
     if (typeof input.text === 'string') next = input.text;
     else {
       const oldText = text(input, 'oldText');
-      const at = head.source.indexOf(oldText);
-      // Count overlapping matches too. A repeated call cannot reach this step
-      // once its first write moves the required version.
-      if (at < 0)
-        throw new ToolFailure(
-          'The old text is not in the note. Read the note again and choose text from the note.',
-        );
-      if (head.source.indexOf(oldText, at + 1) >= 0)
-        throw new ToolFailure(
-          'The old text occurs more than once. Read the note again and choose text that occurs once.',
-        );
+      const at = exactMatch(head.source, oldText, 'oldText');
       next =
         head.source.slice(0, at) +
         text(input, 'newText') +
