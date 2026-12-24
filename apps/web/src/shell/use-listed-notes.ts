@@ -11,7 +11,7 @@ import {
   type NoteSummary,
 } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
-import { useSameItems } from '../lib/same-items.ts';
+import { useSameItems } from './use-same-items.ts';
 import { whenIdle } from '../lib/when-idle.ts';
 
 /** The list of the server, with the area that it describes. */

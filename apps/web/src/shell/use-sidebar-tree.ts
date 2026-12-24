@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { buildNoteTree, showsSameInTree } from '../lib/note-list.ts';
-import { useSameItems } from '../lib/same-items.ts';
+import { useSameItems } from './use-same-items.ts';
 import { useTreeDrag } from './tree-drag.ts';
 import { useFollowedNote } from './use-followed-note.ts';
 import { useNoteOrder } from './use-note-order.ts';

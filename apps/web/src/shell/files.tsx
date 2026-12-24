@@ -36,7 +36,7 @@ import {
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
-import { useSameItems } from '../lib/same-items.ts';
+import { useSameItems } from './use-same-items.ts';
 import {
   type FilesValue,
   FilesContext,
