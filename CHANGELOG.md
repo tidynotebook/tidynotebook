@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
+- **Settings**, then **Appearance and editor**, has a new part **Note text**. You can choose the typeface, the size and the line width of your notes: **Sans**, **Serif**, **Easy to read** or **Mono**, 14 to 24 px, and four widths. The change applies immediately and does not change the note or a published page. A device downloads a typeface only after you choose it. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
 
 ### Changed
 

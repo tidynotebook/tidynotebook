@@ -17,6 +17,7 @@ import {
 } from '@tidynotebook/core';
 import {
   Button,
+  Card,
   Grid,
   Notice,
   Segment,
@@ -116,7 +117,7 @@ export function NoteTextSettings(): ReactNode {
             ))}
           </Grid>
         </fieldset>
-        <div>
+        <Card responsive>
           <SettingRow label="Text size">
             <Stepper
               label="Text size"
@@ -129,7 +130,11 @@ export function NoteTextSettings(): ReactNode {
               onChange={(textSize) => choose({ textSize })}
             />
           </SettingRow>
-          <SettingRow label="Line width" stackValueOnPhone>
+          <SettingRow
+            label="Line width"
+            help="The longest line of a note on a wide screen."
+            stackValueOnPhone
+          >
             <SegmentedControl label="Line width">
               {widths.map(({ value, name }) => (
                 <Segment
@@ -142,7 +147,7 @@ export function NoteTextSettings(): ReactNode {
               ))}
             </SegmentedControl>
           </SettingRow>
-        </div>
+        </Card>
         {problem === null ? null : <Notice tone="problem" message={problem} />}
       </Stack>
     </SettingsSection>
