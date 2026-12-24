@@ -1,12 +1,13 @@
 /** The list of the open palette, with the searches that fill it. */
 import { useMemo } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { useLocalStore } from '../app/store.ts';
 import {
   emptyFilterHint,
   filterChoices,
   openFilterHint,
 } from '../lib/palette-filters.ts';
-import { listMessage } from '../lib/palette-messages.ts';
+import { listMessage, taskStateOf } from '../lib/palette-messages.ts';
 import { usePaletteRows } from './use-palette-rows.ts';
 import {
   useContentHits,
@@ -24,6 +25,7 @@ export function usePaletteList({
   readonly store: LocalStore | null;
   readonly accountId: string | null;
 }) {
+  const { error: storeError } = useLocalStore();
   const { notes, workspaceId } = list;
   const query = inStep ? '' : list.query;
   const content = useContentHits(query, store, accountId, workspaceId, notes);
@@ -52,5 +54,12 @@ export function usePaletteList({
         device: typedTag.wanted ? typedTag.device : content.device,
         more: content.more,
       });
-  return { rows, build, content: { ...content, pending }, filterHint, message };
+  return {
+    rows,
+    build,
+    content: { ...content, pending },
+    filterHint,
+    message,
+    taskState: taskStateOf(list.tasks, storeError !== null),
+  };
 }

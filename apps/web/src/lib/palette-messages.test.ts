@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   emptyMessage,
   listMessage,
+  taskStateOf,
   type ListFacts,
 } from './palette-messages.ts';
 
@@ -51,4 +52,12 @@ await test('an empty list never says that no note matches when that is not known
     emptyMessage({ ...list, rows, message: '' }),
     'No notes or tasks match.',
   );
+});
+
+await test('storage that could not open ends the wait for the tasks', () => {
+  const tasks = { role: 'owner', loading: true, failed: false };
+  assert.equal(taskStateOf(tasks, false), 'loading');
+  assert.equal(taskStateOf(tasks, true), 'failed');
+  assert.equal(taskStateOf({ ...tasks, loading: false }, false), 'ready');
+  assert.equal(taskStateOf({ ...tasks, role: undefined }, true), 'ready');
 });

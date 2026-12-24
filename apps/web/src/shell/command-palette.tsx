@@ -237,19 +237,20 @@ function PaletteDialog({
     setQuery,
   });
   const inStep = step !== null || note.step !== null;
-  const { rows, build, content, filterHint, message } = usePaletteList({
-    query: listQuery,
-    inStep,
-    store,
-    accountId,
-    notes,
-    openFileId,
-    actions,
-    choices: stepChoices,
-    noteStep: note.step,
-    tasks,
-    workspaceId,
-  });
+  const { rows, build, content, filterHint, message, taskState } =
+    usePaletteList({
+      query: listQuery,
+      inStep,
+      store,
+      accountId,
+      notes,
+      openFileId,
+      actions,
+      choices: stepChoices,
+      noteStep: note.step,
+      tasks,
+      workspaceId,
+    });
   const typed = listQuery.trim() !== '';
   useSearchReport(!inStep && typed, content.pending, rows);
 
@@ -344,9 +345,7 @@ function PaletteDialog({
   };
 
   const searching =
-    !inStep &&
-    (content.pending ||
-      (typed && tasks.role !== null && tasks.loading && !tasks.failed));
+    !inStep && (content.pending || (typed && taskState === 'loading'));
   const listEnd =
     inStep || searching
       ? ''
@@ -447,7 +446,7 @@ function PaletteDialog({
           searching,
           offline: content.offline,
           deviceOnly: content.deviceOnly,
-          tasksFailed: tasks.failed,
+          tasksFailed: taskState === 'failed',
         })}
         verb={note.step?.verb ?? verbOf(marked)}
         onNote={marked?.kind === 'note'}

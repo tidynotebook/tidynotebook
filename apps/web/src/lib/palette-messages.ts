@@ -6,6 +6,23 @@
  */
 export type DeviceState = 'ready' | 'partial' | 'failed';
 
+/**
+ * What the palette knows of the tasks. Storage that could not open gives no
+ * task and reports no failure, so `storeFailed` decides first.
+ */
+export function taskStateOf(
+  tasks: {
+    readonly role: string | undefined;
+    readonly loading: boolean;
+    readonly failed: boolean;
+  },
+  storeFailed: boolean,
+): 'ready' | 'loading' | 'failed' {
+  if (tasks.role === undefined) return 'ready';
+  if (tasks.failed || storeFailed) return 'failed';
+  return tasks.loading ? 'loading' : 'ready';
+}
+
 /** What the message over the list reads. */
 export type ListFacts = {
   /** What is wrong with a filter that does not count, or `null`. */
