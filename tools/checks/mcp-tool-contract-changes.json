@@ -688,6 +688,148 @@
       "required": ["revisions", "nextCursor"]
     }
   },
+  "read_notes": {
+    "scope": "notes:read",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "workspaceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fileId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "link": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "heading": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1048576
+              },
+              "headingOccurrence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "outline": {
+                "type": "boolean"
+              }
+            },
+            "required": []
+          }
+        }
+      },
+      "required": ["items"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer"
+              },
+              "note": {
+                "type": "object",
+                "properties": {
+                  "workspaceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fileId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "version": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 16384
+                  },
+                  "nextCursor": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "characters": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "headings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1048576
+                        },
+                        "headingOccurrence": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "characters": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": ["heading", "characters"]
+                    }
+                  },
+                  "headingsOmitted": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": ["workspaceId", "fileId", "path", "version"]
+              },
+              "error": {
+                "type": "string"
+              }
+            },
+            "required": ["index"]
+          }
+        }
+      },
+      "required": ["results"]
+    }
+  },
   "create_note": {
     "scope": "notes:write",
     "inputSchema": {

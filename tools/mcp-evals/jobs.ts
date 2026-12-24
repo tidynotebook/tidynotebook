@@ -65,6 +65,33 @@ async function wholeText(tools: Tools, target: Json): Promise<string> {
   return text;
 }
 
+/** Reads some notes or sections in one call, and each cut text to its end. */
+async function texts(tools: Tools, items: readonly Json[]): Promise<string[]> {
+  const found: string[] = [];
+  const page = await tools.call('read_notes', { items });
+  for (const result of list(page, 'results')) {
+    const one = Object.assign({}, result.note);
+    const { text, nextCursor }: Json = one;
+    found.push(
+      typeof nextCursor === 'string'
+        ? String(text) + (await wholeText(tools, { cursor: nextCursor }))
+        : String(text),
+    );
+  }
+  return found;
+}
+
+/** The headings of a long note. */
+async function headings(tools: Tools, target: Json): Promise<string[]> {
+  const page = await tools.call('read_notes', {
+    items: [{ ...target, outline: true }],
+  });
+  const [result] = list(page, 'results');
+  return list(Object.assign({}, result?.note), 'headings').map((one) =>
+    String(one.heading),
+  );
+}
+
 const row = (id: number, state: string, owner: string): string =>
   `| T-${String(id)} | Step ${String(id)} of the launch | ${owner} | ${state} |`;
 
@@ -312,11 +339,13 @@ const longNoteJobs: readonly Job[] = [
   {
     id: 'long-note-question',
     prompt: 'What is our insurance policy number? See the handbook.',
-    run: async (tools) =>
-      wholeText(
-        tools,
-        note(await find(tools, 'renovation handbook', /handbook/)),
-      ),
+    run: async (tools) => {
+      const target = note(await find(tools, 'renovation handbook', /handbook/));
+      const heading = (await headings(tools, target)).find((line) =>
+        line.includes('Insurance'),
+      );
+      return (await texts(tools, [{ ...target, heading }])).join('');
+    },
     answer: [/HB-77-1204/],
   },
   {
@@ -324,8 +353,9 @@ const longNoteJobs: readonly Job[] = [
     prompt: 'Add to the permits in the handbook that the city said yes.',
     run: async (tools) => {
       const target = note(await find(tools, 'renovation handbook', /handbook/));
-      const text = await wholeText(tools, target);
-      const heading = text.split('\n').find((line) => /^#.*Permits/.test(line));
+      const heading = (await headings(tools, target)).find((line) =>
+        line.includes('Permits'),
+      );
       await tools.call('append_to_note', {
         ...target,
         requestId: randomUUID(),
@@ -390,10 +420,7 @@ const manyNoteJobs: readonly Job[] = [
         workspaceId,
         folder: 'Cities',
       });
-      const texts = [];
-      for (const one of list(page, 'notes'))
-        texts.push(await wholeText(tools, note(one)));
-      return texts.join('\n');
+      return (await texts(tools, list(page, 'notes').map(note))).join('\n');
     },
     answer: [/Rent: 900/, /Rent: 1400/],
   },
@@ -408,10 +435,8 @@ const manyNoteJobs: readonly Job[] = [
         sort: 'path',
         limit: 50,
       });
-      const texts = [];
-      for (const one of list(page, 'notes').slice(-6))
-        texts.push(await wholeText(tools, note(one)));
-      return texts.join('\n');
+      const last = list(page, 'notes').slice(-6);
+      return (await texts(tools, last.map(note))).join('\n');
     },
     answer: [/minutes of meeting 24/, /minutes of meeting 19/],
   },
@@ -420,12 +445,14 @@ const manyNoteJobs: readonly Job[] = [
     prompt: 'The name is Jonas, not Jonasz. Correct it in all my notes.',
     run: async (tools) => {
       const page = await tools.call('search_notes', { query: 'Jonasz' });
-      for (const hit of list(page, 'hits')) {
-        const text = await wholeText(tools, note(hit));
+      const hits = list(page, 'hits').map(note);
+      const found = await texts(tools, hits);
+      for (const [index, target] of hits.entries()) {
+        const text = found[index] ?? '';
         const line = text.split('\n').find((one) => one.includes('Jonasz'));
         if (line === undefined) continue;
         await tools.call('patch_note', {
-          ...note(hit),
+          ...target,
           requestId: randomUUID(),
           changes: [
             {
@@ -497,10 +524,8 @@ const manyNoteJobs: readonly Job[] = [
     run: async (tools) => {
       const target = note(await find(tools, 'venue', /Venue/));
       const page = await tools.call('list_backlinks', target);
-      const texts = [];
-      for (const one of list(page, 'backlinks'))
-        texts.push(await wholeText(tools, note(one)));
-      return texts.join('\n');
+      const plans = list(page, 'backlinks').map(note);
+      return (await texts(tools, plans)).join('\n');
     },
     answer: [/Plan A/, /is free/],
   },

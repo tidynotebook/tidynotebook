@@ -6,13 +6,14 @@
 import type { Task } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { deadlineLabel } from './date-labels.ts';
+import { counted } from './lists.ts';
 import { focusOrHeading } from './row-focus.ts';
 import { dueOn } from './schedule.ts';
 import {
-  counted,
   createUndo,
   focusKeeper,
   named,
+  openOccurrencesNow,
   openTasksNow,
   shown,
   tasksNow,
@@ -87,10 +88,14 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
 
   return {
     async reschedule(pressed: readonly Task[], date: string | null) {
-      const edits = (await openTasksNow(ports, pressed)).flatMap((task) => {
-        const due = dueOn(task, date);
-        return due?.date === task.due?.date ? [] : [{ task, fields: { due } }];
-      });
+      const edits = (await openOccurrencesNow(ports, pressed)).flatMap(
+        (task) => {
+          const due = dueOn(task, date);
+          return due?.date === task.due?.date
+            ? []
+            : [{ task, fields: { due } }];
+        },
+      );
       const [first] = edits;
       if (!first) return;
       const day =
