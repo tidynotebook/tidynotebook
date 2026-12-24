@@ -27,9 +27,10 @@ import { useReportLiveConnection } from './note-save-context.ts';
 import { blocksInput } from './open-note.ts';
 import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
-import { useNoteCommands } from './use-note-commands.ts';
+import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
 import { useNoteSaving, useNoteSession } from './use-note-session.ts';
 import { useRichResolvers } from './use-rich-resolvers.ts';
+import { useSlashMenu } from './use-slash-menu.ts';
 
 /** Props of the editing surface. The text and the document are read once. */
 export type NoteEditorProps = {
@@ -162,6 +163,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   const [openImage, setOpenImage] = useState<ImageOpenRequest | null>(null);
   const imageUndo = useImageUndo(viewRef);
   const history = useEditorHistory(viewRef);
+  const commandsRef = useRef<NoteCommands | null>(null);
+  const slashMenu = useSlashMenu({ fileId, filesRef, commandsRef });
   const surface = useEditorView({
     viewRef,
     session,
@@ -173,6 +176,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       pathRef,
       openImage: setOpenImage,
     }),
+    slashMenu,
     onOpenLink: props.onOpenLink,
     changed: imageUndo.clear,
     watchHistory: history.watch,
@@ -194,6 +198,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     onMoveToFolder: props.onMoveToFolder,
     onPublish: props.onPublish,
   });
+  commandsRef.current = commands.actions;
   const live = useEditorLiveBinding({
     ...source,
     epoch: document?.epoch ?? null,
