@@ -67,21 +67,26 @@ function codeOf(element: Element): void {
   ];
 }
 
-const isList = (node: ElementContent) => isElement(node, /^[ou]l$/);
+const isList = (node: ElementContent): boolean => isElement(node, /^[ou]l$/);
+
+/** The lists of a child that is a list, or an item with only lists in it. */
+function listsAlone(child: ElementContent): readonly ElementContent[] {
+  if (isList(child)) return [child];
+  return isElement(child, /^li$/) &&
+    child.children.every((inner) => isList(inner) || isBlank(inner))
+    ? child.children.filter(isList)
+    : [];
+}
 
 /** Puts a list that has no item of its own into the item before it. */
 function nestLists(list: Element): void {
   const items: ElementContent[] = [];
   for (const child of list.children) {
     const before = items.findLast((item) => isElement(item, /^li$/));
-    const alone =
-      isList(child) ||
-      (isElement(child, /^li$/) &&
-        child.children.some(isList) &&
-        child.children.every((inner) => isList(inner) || isBlank(inner)));
-    if (!alone || !isElement(before, /^li$/)) items.push(child);
-    else if (isElement(child, /^li$/)) before.children.push(...child.children);
-    else before.children.push(child);
+    const lists = listsAlone(child);
+    if (lists.length > 0 && isElement(before, /^li$/))
+      before.children.push(...lists);
+    else items.push(child);
   }
   list.children = items;
 }

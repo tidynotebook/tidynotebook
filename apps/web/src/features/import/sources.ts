@@ -7,10 +7,8 @@ import {
   readZipEntry,
   type ZipEntry,
   ZipRefusedError,
+  tooManyFiles,
 } from './zip-reader.ts';
-
-export const tooManyFiles =
-  'There are too many files for one import. Import one folder at a time.';
 
 /** What a person chose or dropped. */
 export type ImportInput = {

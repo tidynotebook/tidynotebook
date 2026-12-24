@@ -4,8 +4,8 @@ import { fromEvernote } from './evernote.ts';
 import { fromHtml } from './html.ts';
 import { fromKeep } from './keep.ts';
 import { fromNotion } from './notion.ts';
-import { tooManyFiles, type SourceFile } from './sources.ts';
-import { ZipRefusedError } from './zip-reader.ts';
+import type { SourceFile } from './sources.ts';
+import { tooManyFiles, ZipRefusedError } from './zip-reader.ts';
 
 /** An export of this app has this file. */
 const ownManifest = /(?:^|\/)\.tidynotebook\/manifest\.json$/;
