@@ -62,6 +62,7 @@ import {
 } from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
+import { taskShortcuts } from './task-shortcuts.ts';
 import { writeMarkerSpec } from './typed-markers.ts';
 import {
   inMovableListItem,
@@ -1375,10 +1376,7 @@ export const formattingKeymap: readonly KeyBinding[] = [
  */
 export const shortcuts: readonly EditorShortcut[] = [
   { keys: 'Cmd or Ctrl + S', description: 'Save the note' },
-  {
-    keys: 'Cmd or Ctrl + K',
-    description: 'Insert a link in the note',
-  },
+  { keys: 'Cmd or Ctrl + K', description: 'Insert a link in the note' },
   { keys: 'Cmd or Ctrl + P', description: 'Open the command palette' },
   { keys: 'Cmd or Ctrl + \\', description: 'Show or hide the sidebar' },
   {
@@ -1396,18 +1394,7 @@ export const shortcuts: readonly EditorShortcut[] = [
     description: 'Find and replace in this note',
   },
   { keys: 'Escape', description: 'Close the find panel or the dialog' },
-  { keys: 'F2', description: 'Edit the focused task in the list' },
-  { keys: 'T', description: 'Reschedule the focused task in the list' },
-  {
-    keys: '1 to 4',
-    description: 'Set the priority of the focused task in the list',
-  },
-  {
-    keys: 'Delete',
-    // Cmd + Backspace is the move to Trash of a Mac, with no Ctrl form.
-    apple: 'Delete or Cmd + Backspace',
-    description: 'Move the focused task in the list to Trash',
-  },
+  ...taskShortcuts,
   { keys: 'Cmd or Ctrl + B', description: 'Bold' },
   { keys: 'Cmd or Ctrl + I', description: 'Italic' },
   { keys: 'Cmd or Ctrl + E', description: 'Inline code' },

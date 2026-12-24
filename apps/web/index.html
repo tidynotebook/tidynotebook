@@ -102,6 +102,18 @@
         document.documentElement.setAttribute('data-theme', 'dark');
         document.documentElement.style.colorScheme = 'dark';
       }
+      // `src/lib/display-settings.ts` keeps the size, the measure and the
+      // typeface of note text here, so a note opens without a second layout.
+      try {
+        var display = JSON.parse(localStorage.getItem('notesapp.display'));
+        for (var name in display.properties)
+          document.documentElement.style.setProperty(
+            name,
+            display.properties[name],
+          );
+      } catch (error) {
+        // The stylesheet holds the default values.
+      }
     </script>
     <script>
       // A start that fails before React draws, such as a module of the entry

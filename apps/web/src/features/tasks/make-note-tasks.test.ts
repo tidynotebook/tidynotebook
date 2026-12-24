@@ -115,6 +115,13 @@ await test('a day or a time in the past is no deadline and stays in the name', (
   });
 });
 
+await test('a repeat keeps its rule when its time has passed today', () => {
+  const { title, due, repeat } = fields('Water plants every day at 8am');
+  assert.equal(title, 'Water plants');
+  assert.deepEqual(due, { date: '2026-11-30', time: '08:00' });
+  assert.deepEqual(repeat?.pattern, { frequency: 'daily' });
+});
+
 await test('a line is the same task with the same name, deadline and rule', () => {
   const key = (text: string) => noteTaskKey(fields(text));
   assert.equal(key('Call Bo on Monday'), key('Call Bo monday'));

@@ -19,6 +19,18 @@ import { useTaskSelection } from './use-task-selection.ts';
 
 export type TaskListModel = ReturnType<typeof useTaskList>;
 
+/**
+ * An editor or an undo runs after the list drew again, so it needs the copy
+ * of a task that the last save wrote.
+ */
+function useNewest(tasks: ReadonlyMap<string, Task>) {
+  const newest = useRef(tasks);
+  useLayoutEffect(() => {
+    newest.current = tasks;
+  });
+  return newest;
+}
+
 /** The state of one task list page, which its views share. */
 export function useTaskList(input: TaskListInput) {
   const { workspaceId, list, feedback, view } = input;
@@ -80,12 +92,7 @@ export function useTaskList(input: TaskListInput) {
     fail('The task editor could not load. Check the connection and try again.'),
   );
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
-  // An editor or an undo runs after the list drew again, so it needs the copy
-  // of a task that the last save wrote.
-  const newestTasks = useRef(known.tasks);
-  useLayoutEffect(() => {
-    newestTasks.current = known.tasks;
-  });
+  const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({
     commands,
     newest: newestTasks,

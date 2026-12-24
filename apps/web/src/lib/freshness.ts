@@ -69,6 +69,7 @@ function checkBlocked(state: SyncState): boolean {
     state.kind === 'consent' ||
     state.kind === 'update-required' ||
     state.kind === 'server-behind' ||
+    state.kind === 'not-loaded' ||
     state.kind === 'stopped'
   );
 }
@@ -131,6 +132,15 @@ export type OpenCopy = {
 /** A copy that was current, and when its screen last followed the server. */
 export type CopyProof = { readonly copy: OpenCopy; readonly servedAt: number };
 
+/** Whether two screens open the same copy. */
+export function isSameCopy(one: OpenCopy, other: OpenCopy): boolean {
+  return (
+    one.store === other.store &&
+    one.accountId === other.accountId &&
+    one.workspaceId === other.workspaceId
+  );
+}
+
 /**
  * Whether a copy that opens again is still current without a check.
  *
@@ -144,9 +154,7 @@ export function keepsProof(
 ): boolean {
   return (
     proof !== null &&
-    proof.copy.store === copy.store &&
-    proof.copy.accountId === copy.accountId &&
-    proof.copy.workspaceId === copy.workspaceId &&
+    isSameCopy(proof.copy, copy) &&
     !resumeStartsCheck(now - proof.servedAt)
   );
 }

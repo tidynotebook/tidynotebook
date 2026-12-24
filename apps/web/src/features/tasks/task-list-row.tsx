@@ -48,6 +48,26 @@ export type RowActions = {
   trash(task: Task, opener: Element | null): Promise<void>;
 };
 
+/** Does what a key asks for. Answers whether the row used the key. */
+function pressRow(
+  intent: Exclude<TaskRowKeyIntent, 'complete'>,
+  row: HTMLElement,
+  task: Task,
+  run: RowActions,
+  { editable, readOnly }: { editable: boolean; readOnly: boolean },
+) {
+  if (intent === 'next' || intent === 'previous')
+    run.focusTarget(row, intent === 'next' ? 1 : -1)?.focus();
+  else if (intent === 'open' && !editable) run.select(task, row);
+  else if (intent === 'trash' && !readOnly) void run.trash(task, row);
+  else if (!editable || intent === 'trash') return false;
+  else if (intent === 'reschedule') run.reschedule(task, row);
+  else if (typeof intent === 'object')
+    void run.prioritize(task, intent.priority);
+  else run.edit(task);
+  return true;
+}
+
 export const TaskListRow = memo(function TaskListRow({
   task,
   completion,
@@ -94,21 +114,6 @@ export const TaskListRow = memo(function TaskListRow({
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
-  /** Answers whether the row used the key. */
-  function press(intent: TaskRowKeyIntent, row: HTMLElement) {
-    const run = actions.current;
-    if (intent === 'next' || intent === 'previous')
-      run.focusTarget(row, intent === 'next' ? 1 : -1)?.focus();
-    else if (intent === 'complete') change(row);
-    else if (intent === 'open' && !editable) run.select(task, row);
-    else if (intent === 'trash' && !readOnly) void run.trash(task, row);
-    else if (!editable || intent === 'trash') return false;
-    else if (intent === 'reschedule') run.reschedule(task, row);
-    else if (typeof intent === 'object')
-      void run.prioritize(task, intent.priority);
-    else run.edit(task);
-    return true;
-  }
 
   return (
     <Inline
@@ -139,8 +144,14 @@ export const TaskListRow = memo(function TaskListRow({
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         const intent = taskRowKeyIntent(event);
-        if (intent && press(intent, event.currentTarget))
-          event.preventDefault();
+        const row = event.currentTarget;
+        if (intent === 'complete') change(row);
+        else if (
+          !intent ||
+          !pressRow(intent, row, task, actions.current, { editable, readOnly })
+        )
+          return;
+        event.preventDefault();
       }}
       onClick={(event) => {
         const target = event.target instanceof Element ? event.target : null;

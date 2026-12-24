@@ -24,6 +24,9 @@ export const SyncSessionContext = createContext<SyncSession | null>(null);
 /** The notices of this tab and its account, or `null` before both exist. */
 export const NoticesContext = createContext<TabNotices | null>(null);
 
+/** Whether the code that makes the notices does not load. */
+export const SyncLoadFailedContext = createContext(false);
+
 export const SyncContext = createContext<SyncValue | null>(null);
 
 /**

@@ -9,16 +9,13 @@ import type { OlderCompletions } from './older-completions.tsx';
 import { TaskGroups } from './task-groups.tsx';
 import { TaskListEmpty } from './task-list-empty.tsx';
 import { TaskListHeader } from './task-list-header.tsx';
+import { TaskListNotices } from './task-list-notices.tsx';
 import { TaskListRow } from './task-list-row.tsx';
 import { TaskScheduling } from './task-scheduling.tsx';
 import { rowMotion, taskRowKey } from './task-list-rows.ts';
 import type { TaskListInput } from './use-task-list-data.ts';
 import { useTaskList, type TaskListModel } from './use-task-list.ts';
 
-// Most lists have nothing to state, so the notices load with the first one.
-const TaskListNotices = lazy(async () => ({
-  default: (await import('./task-list-notices.tsx')).TaskListNotices,
-}));
 const TaskAddLine = lazy(async () => ({
   default: (await import('./task-list-editors.tsx')).TaskAddLine,
 }));
@@ -29,21 +26,6 @@ const FirstNoteInvitation = lazy(async () => ({
   default: (await import('../notes/first-note-invitation.tsx'))
     .FirstNoteInvitation,
 }));
-
-function ListNotices({ page }: { page: TaskListModel }) {
-  const shown =
-    page.change.notice ||
-    page.failure ||
-    page.linkMessage ||
-    page.open.refused ||
-    page.sort.failed ||
-    page.scope.refusals.length > 0;
-  return shown ? (
-    <Suspense fallback={null}>
-      <TaskListNotices page={page} />
-    </Suspense>
-  ) : null;
-}
 
 function EmptyList({ page }: { page: TaskListModel }) {
   const { workspaceId, accountId, view, list } = page;
@@ -143,7 +125,7 @@ export function TaskListContent({
           <TaskAddLine page={page} />
         </Suspense>
       )}
-      <ListNotices page={page} />
+      <TaskListNotices page={page} />
       {view.unreached && !completedList ? (
         <Notice message="The server did not answer. Your tasks show when it does." />
       ) : (

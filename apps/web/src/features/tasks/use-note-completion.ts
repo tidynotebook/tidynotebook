@@ -64,7 +64,13 @@ export function useNoteCompletion(
       const phase = rowMotion(feedback.attempts, task);
       return phase === 'checked' || phase === 'leaving';
     },
-    change: (task: Task) => complete(task, completionOf(task)),
+    async change(task: Task) {
+      const completion = completionOf(task);
+      const { notice } = feedback;
+      const reopened = await complete(task, completion);
+      if (reopened && notice && notice.completionId === completion?.id)
+        feedback.dismiss(notice);
+    },
   };
 }
 
