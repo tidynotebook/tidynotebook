@@ -805,13 +805,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 47
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 383
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
@@ -1237,7 +1237,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/field-popover.tsx",
       "match": "function `FieldPopover`",
-      "size": 174
+      "size": 166
     },
     {
       "rule": "complexity",

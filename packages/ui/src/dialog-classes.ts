@@ -54,6 +54,8 @@ export function dialogRootClassName(
   if (width === 'screen') return 'bg-scrim/80';
   if (width === 'settings')
     return 'bg-scrim/40 items-stretch lg:items-center lg:p-6';
+  // The palette holds its top edge while the number of its rows changes.
+  if (width === 'command') return 'bg-scrim/40 px-6 pt-16 pb-6 items-start';
   return 'bg-scrim/40 px-6 py-6 items-center';
 }
 
@@ -66,8 +68,18 @@ export function dialogPanelClassName(
   phone = false,
   fillSheet = false,
 ): string {
-  if (phone && width !== 'screen')
-    return `${width === 'settings' ? '' : 'state-overlay'} phone-sheet not-data-sheet-ready:opacity-0 relative flex max-h-sheet w-full flex-col overflow-hidden rounded-t-xl border-y border-edge-subtle bg-card text-strong shadow-modal outline-none ${width === 'settings' ? 'h-full max-h-full' : fillSheet ? 'phone-sheet-fill content-tree:max-h-none' : ''}`;
+  if (phone && width !== 'screen') {
+    const height =
+      width === 'settings'
+        ? 'h-full max-h-full'
+        : width === 'command'
+          ? // The list changes with each key, and the field must not move with it.
+            'h-sheet'
+          : fillSheet
+            ? 'phone-sheet-fill content-tree:max-h-none'
+            : '';
+    return `${width === 'settings' ? '' : 'state-overlay'} phone-sheet not-data-sheet-ready:opacity-0 relative flex max-h-sheet w-full flex-col overflow-hidden rounded-t-xl border-y border-edge-subtle bg-card text-strong shadow-modal outline-none ${height}`;
+  }
   if (width === 'screen')
     return 'relative h-full w-full text-strong outline-none';
   if (width === 'settings')
