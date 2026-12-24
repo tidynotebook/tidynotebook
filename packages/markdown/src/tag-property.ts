@@ -6,22 +6,41 @@
  * item on each line, each with plain or quoted words and with comments. Any
  * other form, such as an escape in quotes, an alias or a list in a list, is
  * `unread`: it gives no value, so a rename never writes in it and can report
- * its place.
+ * its place. When two properties have this name, such as `Tags` and `tags`, the
+ * first gives the values and each word of the other is `unread`.
  */
 import type { SourceRange } from './links.ts';
 
 export type TagProperty = {
   /** The words that can be a tag, without their quotes, in source order. */
   readonly values: readonly SourceRange[];
+  /** The other places, in no order. Some can overlap. */
   readonly unread: readonly SourceRange[];
 };
 
 /** The property `tags` at the first level of the front matter. */
-const property = /^(?:tags|"tags"|'tags')[ \t]*:(?=[ \t\r\n]|$)/im;
+const property = /^(?:tags|"tags"|'tags')[ \t]*:(?=[ \t\r\n]|$)/gim;
+
+/** Front matter in braces, or with a space before its first property. */
+const otherRoot =
+  /^\uFEFF?---[ \t]*\r?\n(?:[ \t]*(?:#[^\n]*|[&!]\S*[ \t]*)?\r?\n)*(?=[ \t]*\{|[ \t]+[^\s#])/;
+/** A property with a mark before its name, such as `? tags`. */
+const markedName = /^[?&!][^\n]*\btags\b/im;
+
+/** The offset of front matter that can name the property in another form. */
+function otherProperty(front: string): number {
+  const root = otherRoot.exec(front)?.[0].length;
+  return root !== undefined && /\btags\b/i.test(front.slice(root))
+    ? root
+    : front.search(markedName);
+}
 
 /** Whether a text can hold the property. */
 export function namesTagProperty(source: string): boolean {
-  return /^\uFEFF?---/.test(source) && property.test(source);
+  return (
+    /^\uFEFF?---/.test(source) &&
+    (source.search(property) !== -1 || otherProperty(source) !== -1)
+  );
 }
 
 type Token = SourceRange & { readonly kind: 'mark' | 'word' | 'quoted' };
@@ -71,11 +90,28 @@ function tokenAt(
   return { kind: 'word', from, to: Math.min(from + size, to) };
 }
 
+/** The property of the front matter, which starts at `start`. */
 export function tagProperty(front: string, start: number): TagProperty {
-  const found = property.exec(front.slice(start));
+  const [first, ...others] = Array.from(
+    front.slice(start).matchAll(property),
+    (found) => readValue(front, start + found.index + found[0].length),
+  );
+  const other =
+    first === undefined ? otherProperty(front) : front.search(markedName);
+  return {
+    values: first?.values ?? [],
+    unread: [
+      ...(first?.unread ?? []),
+      ...others.flatMap(({ values, unread }) => [...values, ...unread]),
+      ...(other === -1 ? [] : [{ from: other, to: front.length }]),
+    ],
+  };
+}
+
+/** The value after the colon of the property. */
+function readValue(front: string, after: number): TagProperty {
   const values: SourceRange[] = [];
   const unread: SourceRange[] = [];
-  if (found === null) return { values, unread };
   const textOf = ({ from, to }: SourceRange): string => front.slice(from, to);
 
   /** Whether some tokens of one value have a form that this module reads. */
@@ -96,6 +132,12 @@ export function tagProperty(front: string, start: number): TagProperty {
       values.push({ from: first.from + 1, to: first.to - 1 });
     else if (first === last && !nothing.test(textOf(first)))
       values.push({ from: first.from, to: first.to });
+  };
+
+  /** The end of the lines that belong to the value. */
+  const valueEnd = (from: number): number => {
+    const next = /\n(?=[^\s#-]|-\S)/.exec(front.slice(from));
+    return next === null ? front.length : from + next.index;
   };
 
   const readBrackets = (open: number): void => {
@@ -146,7 +188,10 @@ export function tagProperty(front: string, start: number): TagProperty {
         item = [];
         depth = indent;
         from += 1;
-      } else if (indent <= depth) break;
+      } else if (indent <= depth) {
+        if (words.startsWith('-')) unread.push({ from, to: valueEnd(from) });
+        break;
+      }
       for (;;) {
         const token = tokenAt(front, from, end, false);
         if (token === null) break;
@@ -159,8 +204,7 @@ export function tagProperty(front: string, start: number): TagProperty {
 
   /** One value that holds the tags, with a comma or a space between them. */
   const readWords = (first: number): void => {
-    const next = /\n(?=[^\s#])/.exec(front.slice(first));
-    const end = next === null ? front.length : first + next.index;
+    const end = valueEnd(first);
     const tokens: Token[] = [];
     for (let at = first; ;) {
       const token = tokenAt(front, at, end, false);
@@ -174,7 +218,8 @@ export function tagProperty(front: string, start: number): TagProperty {
       (token) => token.kind === 'word' && textOf(token).endsWith(':'),
     );
     if (pair || !plain(tokens)) {
-      unread.push({ from: only.from, to: tokens.at(-1)?.to ?? only.to });
+      // A `#` in a block of text starts no comment, so the range has it all.
+      unread.push({ from: only.from, to: end });
       return;
     }
     if (tokens.length === 1 && nothing.test(textOf(only))) return;
@@ -191,7 +236,6 @@ export function tagProperty(front: string, start: number): TagProperty {
     }
   };
 
-  const after = start + found.index + found[0].length;
   const first = tokenAt(front, after, front.length, false)?.from;
   if (first === undefined) return { values, unread };
   const lineStart = front.lastIndexOf('\n', first) + 1;

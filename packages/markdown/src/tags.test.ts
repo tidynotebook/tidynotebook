@@ -106,6 +106,8 @@ const cases: ReadonlyArray<
   ['heading', 'Setext #one\n===', ['one']],
   ['heading', '## Name {#identifier}', []],
   ['heading', '## Name { #identifier }', []],
+  ['heading', '## Name {: #identifier } #a', ['a']],
+  ['heading', '## Name {: .wide #identifier } {.b #c}', []],
   // Blocks.
   ['block', '- #a\n- [ ] #b\n1. #c\n> #d\n> - #e', ['a', 'b', 'c', 'd', 'e']],
   ['block', '| #a | b |\n| --- | --- |\n| c | #d |', ['a', 'd']],
@@ -143,6 +145,17 @@ const cases: ReadonlyArray<
   ['link', '"www.a.example/x_#work" #a', ['a']],
   ['link', '*[see https://a.example/_#b* and #c', ['c']],
   ['link', '[x](a.md)#a [x](a.md) #b', ['b']],
+  [
+    'link',
+    '#john@acme.example #work/bob@acme.example #a.b+c@d.example #x\\@y',
+    [],
+  ],
+  ['link', '#www.a.example #https://a.example/x #a.md', []],
+  ['link', '[ask #work@acme.example #a', ['a']],
+  ['link', 'ftp://a.example/x,#work #a', ['a']],
+  ['link', '"www.a.example/<",#work #a', ['a']],
+  ['link', '[x](ftp://a.example) #a | <ftp://a.example>#b', ['a', 'b']],
+  ['link', '#a. #b: #c.. #d.2 #e:x', ['a', 'b', 'c', 'd', 'e']],
   // HTML.
   ['html', '<!-- #a --> <a href="#b">c</a>', []],
   ['html', 'x <b>#a</b> <!-- #b -->', ['a']],
@@ -201,6 +214,10 @@ const cases: ReadonlyArray<
   ['matter', '---\ntitle: "#a"\n---', []],
   ['matter', 'text\n\n---\ntags: [a]\n---', []],
   ['matter', '---\ntags: [a]\n', []],
+  ['matter', '---\nTags: x\ntags: [a]\n---', ['x']],
+  ['matter', '---\ntags: &a\n- b\n---', []],
+  ['matter', '---\n{tags: [a]}\n---', []],
+  ['matter', '---\ntags: a\n-b: c\n---', ['a']],
 ];
 
 await test('each case has its tags', () => {
@@ -297,6 +314,11 @@ await test('a very long list of tags is read', () => {
   assert.equal(names(`---\ntags:\n${list}---`).length, 150_000);
 });
 
+await test('many open lists of tags cost linear time', () => {
+  const source = `---\n${'tags: [a\n'.repeat(40_000)}---\n`;
+  assert.equal(rename(source, 'a', 'b').unread.length, 1);
+});
+
 await test('two spellings of a tag are one tag', () => {
   assert.equal(tagKey('❤️'), tagKey('❤'));
   assert.equal(tagKey('CAFE\u0301'), tagKey('café'));
@@ -353,6 +375,8 @@ await test('the tag at the caret is found while a person types it', () => {
     '[[Note|#la',
     '[x](#he',
     '{ #id',
+    '{: #id',
+    '{.wide #id',
   ])
     assert.equal(tagBeingTyped(before), null, before);
 });
@@ -428,6 +452,16 @@ await test('a rename that would not read back changes nothing', () => {
   });
 });
 
+await test('a rename that would change an address changes nothing', () => {
+  const source = '#work and #work&#64;a.example';
+  assert.deepEqual(rename(source, 'work', 'job'), {
+    text: source,
+    count: 0,
+    problem: 'unclear',
+    unread: [],
+  });
+});
+
 await test('a rename leaves a value that it cannot read and reports it', () => {
   const source =
     '---\ntags: [caf\u00e9, "caf\\u00e9", &x other, &y caf\u00e9, *y] # caf\u00e9\n---';
@@ -447,4 +481,43 @@ await test('a rename changes no comment and no address', () => {
     rename(source, 'work', 'job').text,
     '---\ntags: [\n  job,\n  home # old, work\n]\n---\n[see https://a.example/x_#work] #job',
   );
+});
+
+await test('a rename reports a property in a form that it cannot read', () => {
+  for (const [front, places] of [
+    ['Tags: x\ntags: [work, "work/a"]', ['work', 'work/a']],
+    ['tags: &a\n- work', ['&a\n- work\n']],
+    ['tags: !!seq\n- work', ['!!seq\n- work\n']],
+    ['{tags: [work]}', ['{tags: [work]}\n']],
+    ['# note\n{ a: b, "tags": work }', ['{ a: b, "tags": work }\n']],
+    ['  tags: [work]', ['  tags: [work]\n']],
+    ['tags: |\n  # work\na: b', ['|\n  # work']],
+    ['tags:\n  -\n- work', ['- work\n']],
+    ['tags: a\n&b Tags: work', ['&b Tags: work\n']],
+    ['&a\n  tags: work', ['  tags: work\n']],
+    ['? tags\n: [work]', ['? tags\n: [work]\n']],
+    ['meta:\n  tags: [work]', []],
+    ['{hashtags: [work]}', []],
+  ] as const) {
+    const source = `---\n${front}\n---\n`;
+    const { text, count, unread } = rename(source, 'work', 'job');
+    assert.equal(text, source);
+    assert.equal(count, 0);
+    assert.deepEqual(
+      unread.map(({ from, to }) => source.slice(from, to)),
+      places,
+      front,
+    );
+  }
+});
+
+await test('a rename over the limits of the parser changes nothing', () => {
+  const stays = { count: 0, problem: 'unclear', unread: [] };
+  const marks = '#work '.repeat(70);
+  assert.deepEqual(rename(marks, 'work', 'my_big_work'), {
+    text: marks,
+    ...stays,
+  });
+  const long = `#work ${'x'.repeat(markdownLimits.maxInputBytes)}`;
+  assert.deepEqual(rename(long, 'work', 'job'), { text: long, ...stays });
 });

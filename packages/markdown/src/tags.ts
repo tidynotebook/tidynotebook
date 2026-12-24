@@ -15,6 +15,8 @@
  *   between two levels. It holds one letter or emoji at least, so `#12` is no
  *   tag. A `_` or `-` at its end belongs to the text around it. A word with an
  *   escape in it, such as `#read\_later`, is no tag;
+ * - is no part of an address: `#sam@a.example`, `#www.a.example` and a word
+ *   that `@`, a dot with a letter, or `:/` follows hold no tag;
  * - is no hex colour, see `isHexColour`. A front matter list can still name
  *   such a word, because a colour has no place there;
  * - stands in a paragraph, a heading or a cell. Code, math, HTML, a link with
@@ -27,6 +29,7 @@
 import type { Nodes, Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 import type { SourceRange } from './links.ts';
+import { MarkdownLimitError } from './limits.ts';
 import { parseMarkdown } from './parse.ts';
 import { namesTagProperty, tagProperty } from './tag-property.ts';
 
@@ -125,14 +128,20 @@ export function readTag(input: string): Tag | null {
     : null;
 }
 
+/** The start of the attributes `{#id}`, `{: #id }` or `{.name #id}`. */
+const attributes = String.raw`\{:?[ \t]*(?:\.[\w-]+[ \t]+)*`;
+
 /**
- * A wiki link, the start of an identifier `{ #id }`, or the word after a `#`.
- * The backslash finds a word that goes on after an escape.
+ * A wiki link, an address after its scheme, the start of an identifier, or the
+ * word after a `#`. The backslash finds a word that goes on after an escape.
  */
 const candidate = new RegExp(
-  String.raw`(\[\[(?:[^[\]\n]|\[(?!\[)|\](?!\]))+\]\])|\{[ \t]*#|#(${body})(\\[-_/])?`,
+  String.raw`(\[\[(?:[^[\]\n]|\[(?!\[)|\](?!\]))+\]\])|:\/\/[^\s<>()[\]"|]*|${attributes}#|#(${body})(\\[-_/])?`,
   'gu',
 );
+
+/** The text after a word that makes it a part of an address. */
+const addressTail = /[-+.\w\\]*@|\\?\.\p{L}|\\?:\\?\//uy;
 
 /** One mark, with the wiki link around it when there is one. */
 type Candidate = TagMark & { readonly link: SourceRange | null };
@@ -156,6 +165,8 @@ function candidates(text: string): readonly Candidate[] {
     let name = match[2];
     if (name === undefined || match[3] !== undefined) continue;
     if (from > 0 && !opensTag.test(text.charAt(from - 1))) continue;
+    addressTail.lastIndex = candidate.lastIndex;
+    if (addressTail.test(text)) continue;
     while (endsNoTag.test(name)) name = name.slice(0, -1);
     if (!validName(name) || isHexColour(name)) continue;
     marks.push({
@@ -182,6 +193,7 @@ export function scanTags(text: string): readonly TagMark[] {
 }
 
 const openTag = new RegExp(`#((?:[${start}][${inner}/]*)?)$`, 'u');
+const openAttributes = new RegExp(`${attributes}$`, 'u');
 
 /** The most characters that one character of a composed name can have. */
 const longestSpelling = 4;
@@ -202,7 +214,7 @@ export function tagBeingTyped(
   if (query.normalize('NFC').length > tagMaxLength) return null;
   const lead = before.slice(0, from);
   if (lead !== '' && !opensTag.test(lead.slice(-1))) return null;
-  if (lead.endsWith('](') || /\{[ \t]*$/.test(lead)) return null;
+  if (lead.endsWith('](') || openAttributes.test(lead)) return null;
   return lead.lastIndexOf('[[') > lead.lastIndexOf(']]')
     ? null
     : { from, query };
@@ -231,19 +243,23 @@ function nodeRange(node: Nodes, shift: number): SourceRange | null {
     : { from: from + shift, to: to + shift };
 }
 
-/** An address in the text, up to the characters that end each address. */
-const address = /(?:https?:\/\/|www\.)[^\s<]*/gi;
+/** An address in the text, up to the space that ends each address. */
+const address = /(?:https?:\/\/|www\.)\S*/gi;
 
-/** Whether one of the ranges, which are in source order, holds the offset. */
-function inRanges(ranges: readonly SourceRange[], at: number): boolean {
+/** Whether one of the ranges, which are in source order, meets the given one. */
+function inRanges(
+  ranges: readonly SourceRange[],
+  from: number,
+  to = from + 1,
+): boolean {
   let low = 0;
   let high = ranges.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if ((ranges[middle]?.to ?? 0) <= at) low = middle + 1;
+    if ((ranges[middle]?.to ?? 0) <= from) low = middle + 1;
     else high = middle;
   }
-  return (ranges[low]?.from ?? Infinity) <= at;
+  return (ranges[low]?.from ?? Infinity) < to;
 }
 
 /** Joins ranges that meet, so that they are in source order. */
@@ -265,9 +281,11 @@ type NoteTags = {
   readonly tags: readonly NoteTag[];
   /** The values of the front matter that this module does not read. */
   readonly unread: readonly SourceRange[];
+  /** The addresses of a note with marks. A rename must keep each of them. */
+  readonly addresses: readonly string[];
 };
 
-const noTags: NoteTags = { tags: [], unread: [] };
+const noTags: NoteTags = { tags: [], unread: [], addresses: [] };
 
 function readTree(tree: Root, source: string): NoteTags {
   // The parser removes a leading byte order mark before it counts offsets.
@@ -292,13 +310,15 @@ function readTree(tree: Root, source: string): NoteTags {
         place: 'front-matter',
       });
   }
-  const unread = property?.unread ?? [];
+  const unread = joined([...(property?.unread ?? [])]);
   const marks = candidates(source);
-  if (marks.length === 0) return { tags, unread };
+  if (marks.length === 0) return { tags, unread, addresses: [] };
   const blocks: SourceRange[] = [];
   const found: SourceRange[] = [];
   const unplaced = new Set<SourceRange>();
+  const addresses: string[] = [];
   visit(tree, (node) => {
+    if ('url' in node) addresses.push(node.url);
     const literal = literalNodes.has(node.type);
     if (!literal && !textBlocks.has(node.type)) return;
     const range = nodeRange(node, shift);
@@ -320,7 +340,7 @@ function readTree(tree: Root, source: string): NoteTags {
     }
   const literals = joined(found);
   for (const { from, to, name, key, link } of marks) {
-    if (!inRanges(blocks, from) || inRanges(literals, from)) continue;
+    if (!inRanges(blocks, from) || inRanges(literals, from, to)) continue;
     // Two brackets in code open no wiki link, and two in code close none.
     if (
       link !== null &&
@@ -330,13 +350,23 @@ function readTree(tree: Root, source: string): NoteTags {
       continue;
     tags.push({ name, key, range: { from: from + 1, to }, place: 'text' });
   }
-  return { tags, unread };
+  return { tags, unread, addresses };
 }
 
 function readTags(source: string): NoteTags {
   return namesTagProperty(source) || candidates(source).length > 0
     ? readTree(parseMarkdown(source), source)
     : noTags;
+}
+
+/** The tags of a note, or `null` when it is over the limits of the parser. */
+function readInLimits(source: string): NoteTags | null {
+  try {
+    return readTags(source);
+  } catch (error) {
+    if (error instanceof MarkdownLimitError) return null;
+    throw error;
+  }
 }
 
 /** The tags of a parsed tree of `source`, in source order. */
@@ -368,7 +398,8 @@ export type TagRename = {
   readonly count: number;
   /**
    * Why the note stays as it is: a tag below the renamed one gets too long, or
-   * the new text would not read as the new tags.
+   * the new text would not read as the new tags or an address would change. A
+   * note over the limits of the parser, before or after, is `unclear` too.
    */
   readonly problem: 'too-long' | 'unclear' | null;
   /**
@@ -384,7 +415,10 @@ export type TagRename = {
  * places or not at all, and no other text changes.
  */
 export function renameTag(source: string, from: Tag, to: Tag): TagRename {
-  const { tags, unread: values } = readTags(source);
+  const read = readInLimits(source);
+  if (read === null)
+    return { text: source, count: 0, problem: 'unclear', unread: [] };
+  const { tags, unread: values, addresses } = read;
   // An escape or an alias can name each tag.
   const unread = values.filter((range) => {
     const value = source.slice(range.from, range.to);
@@ -415,9 +449,11 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   }
   if (count === 0) return stays(null);
   text += source.slice(at);
-  const now = extractTags(text);
-  return now.length === keys.length &&
-    now.every((tag, index) => tag.key === keys[index])
+  const now = readInLimits(text);
+  return now?.tags.length === keys.length &&
+    now.tags.every((tag, index) => tag.key === keys[index]) &&
+    now.addresses.length === addresses.length &&
+    now.addresses.every((address, index) => address === addresses[index])
     ? { text, count, problem: null, unread }
     : stays('unclear');
 }
