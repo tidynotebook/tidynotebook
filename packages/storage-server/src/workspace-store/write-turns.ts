@@ -33,7 +33,7 @@ function endTurn(workspaceId: string): void {
  */
 export async function writeTurn(
   workspaceId: string,
-  waitMs = longestWaitMs,
+  waitMs: number = longestWaitMs,
 ): Promise<() => void> {
   const end = () => {
     endTurn(workspaceId);
