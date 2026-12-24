@@ -1257,11 +1257,12 @@ export type LocalStore = {
    * What the note list of one workspace needs, from one read: the answers of
    * `listLocalFiles` and `listHeldPaths`, and whether this device holds a sync
    * cursor of the present protocol, so the files are all files of its last
-   * sync.
+   * sync. With `fileId`, the files and the paths are those of that file only.
    */
   readWorkspaceFiles(
     accountId: string,
     workspaceId: string,
+    fileId?: string,
   ): Promise<LocalWorkspaceFiles>;
 
   /** Replaces the dates that this device keeps from the list of the server. */

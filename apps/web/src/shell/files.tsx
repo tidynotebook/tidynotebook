@@ -19,11 +19,9 @@ import {
   type ReactNode,
 } from 'react';
 import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
-import type { LocalStore, LocalWorkspaceFiles } from '@tidynotebook/sync';
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { useLocalQuery } from '../local-state.ts';
 import {
   pruneEmptyFolders,
   removeEmptyFolders as removeEmptyFoldersPure,
@@ -38,12 +36,14 @@ import {
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
+import { useSameItems } from '../lib/same-items.ts';
 import {
   type FilesValue,
   FilesContext,
   LocalLinkNotes,
 } from './files-context.ts';
 import { useListedNotes, type ListedArea } from './use-listed-notes.ts';
+import { useWorkspaceFiles } from './use-workspace-files.ts';
 
 /**
  * The live notes of the area, in the order of the folder tree, up to the
@@ -79,22 +79,6 @@ const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
   reachedLimit: false,
 };
 
-/** The files of this device, with the store and the area that they came from. */
-type LocalFiles = LocalWorkspaceFiles & {
-  readonly store: LocalStore | null;
-  readonly accountId: string | null;
-  readonly workspaceId: string;
-};
-
-const noLocalFiles: LocalFiles = {
-  store: null,
-  accountId: null,
-  workspaceId: '',
-  files: [],
-  heldPaths: [],
-  synced: false,
-};
-
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
   workspaceId,
@@ -117,29 +101,7 @@ export function FilesProvider({
   const lastReadAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
-  const localFiles = useLocalQuery(
-    store.store,
-    accountId,
-    workspaceId,
-    async (
-      activeStore: LocalStore,
-      accountId: string,
-      activeWorkspace: string,
-    ): Promise<LocalFiles> => ({
-      ...(await activeStore.readWorkspaceFiles(accountId, activeWorkspace)),
-      store: activeStore,
-      accountId,
-      workspaceId: activeWorkspace,
-    }),
-    noLocalFiles,
-    (change) =>
-      change.kind === 'draft' ||
-      change.kind === 'queue' ||
-      change.kind === 'file' ||
-      change.kind === 'conflict' ||
-      change.kind === 'purge' ||
-      change.kind === 'reset',
-  );
+  const local = useWorkspaceFiles(store.store, accountId, workspaceId);
 
   /** Reads the accepted server list again. */
   const reload = useCallback(() => {
@@ -240,7 +202,6 @@ export function FilesProvider({
   }, [workspaceId, generation]);
 
   const listed = serverFiles ?? noServerFiles;
-  const local = localFiles.value;
   const { notes, paths, folders, holdsDates } = useListedNotes(
     store.store,
     accountId,
@@ -248,18 +209,15 @@ export function FilesProvider({
     serverFiles,
     local.files,
   );
-  const isLocalCurrent =
-    local.accountId === accountId &&
-    local.workspaceId === workspaceId &&
-    local.store === store.store;
-  const linkNotes = useMemo(
-    () =>
-      isLocalCurrent
-        ? local.files.flatMap((file) =>
-            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
-          )
-        : [],
-    [local, isLocalCurrent],
+  const linkNotes = useSameItems(
+    useMemo(
+      () =>
+        local.files.flatMap((file) =>
+          file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+        ),
+      [local.files],
+    ),
+    (one, other) => one.path === other.path,
   );
 
   // The notice counts the server rows only. A note that this device holds and
@@ -275,7 +233,7 @@ export function FilesProvider({
   const loading = !answered;
   const shown = isListShown({
     answered,
-    holdsWorkspace: isLocalCurrent && local.synced,
+    holdsWorkspace: local.synced,
     holdsDates,
     notes: notes.length,
   });
