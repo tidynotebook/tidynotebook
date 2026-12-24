@@ -1620,6 +1620,7 @@ export const accountPreferences = pgTable(
     themeFamily: text('theme_family').notNull().default('default'),
     spellCheck: boolean('spell_check').notNull().default(true),
     startView: text('start_view'),
+    display: jsonb('display').notNull().default({}),
     usageAnalytics: boolean('usage_analytics').notNull().default(true),
     /**
      * When the account last turned analytics on, or null when it allowed it

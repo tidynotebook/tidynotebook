@@ -117,6 +117,7 @@ function preferencesBody(
     usageAnalytics: preferences.usageAnalytics,
     usageAnalyticsPeriod: preferences.usageAnalyticsPeriod,
     startView: preferences.startView,
+    display: preferences.display,
     tasks: preferences.tasks,
     themes: preferences.themes.map((theme) => ({
       themeId: theme.themeId,

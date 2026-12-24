@@ -1,0 +1,28 @@
+type: object
+description: >-
+  Display settings to store. A member that the body leaves out keeps its
+  stored value.
+additionalProperties: false
+minProperties: 1
+properties:
+  textSize:
+    type: integer
+    minimum: 14
+    maximum: 24
+    description: The size of the text of a note, in CSS pixels.
+  lineWidth:
+    type: string
+    enum:
+      - narrow
+      - standard
+      - wide
+      - full
+    description: The longest line of a note. A full line uses all the space.
+  writingFont:
+    type: string
+    enum:
+      - sans
+      - serif
+      - legible
+      - mono
+    description: The typeface of the text of a note.

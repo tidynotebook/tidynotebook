@@ -405,6 +405,18 @@ export type {
 } from './workspaces/ports.ts';
 export { startViews } from './workspaces/ports.ts';
 export {
+  defaultDisplayPreferences,
+  displayPreferencesOf,
+  lineWidths,
+  textSizeMaximum,
+  textSizeMinimum,
+  writingFonts,
+  type DisplayPreferences,
+  type DisplayPreferencesChange,
+  type LineWidth,
+  type WritingFont,
+} from './workspaces/display-preferences.ts';
+export {
   readAccountOverview,
   readOwnStanding,
   appearanceChoices,

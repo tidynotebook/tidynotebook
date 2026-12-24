@@ -1,0 +1,1 @@
+ALTER TABLE "account_preferences" ADD COLUMN "display" jsonb DEFAULT '{}'::jsonb NOT NULL;
