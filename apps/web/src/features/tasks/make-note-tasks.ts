@@ -17,8 +17,8 @@ import { noteAddress } from '../../lib/copy-link.ts';
 import { deadlineLabel } from './date-labels.ts';
 import { writableRepeat } from './input.ts';
 import { sourceNote } from './note-source.ts';
+import { currentTasks } from './current-tasks.ts';
 import { localDateOrder } from './parser.ts';
-import { tasksWithPending } from './pending.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { taskPath } from './task-path.ts';
 
@@ -227,22 +227,6 @@ export function madeMessage(
   return existing === 1
     ? `${added} 1 line is a task already.`
     : `${added} ${String(existing)} lines are tasks already.`;
-}
-
-async function currentTasks(input: NoteTaskInput): Promise<readonly Task[]> {
-  const { store, accountId, workspaceId, role, zoneOf } = input;
-  const view = await store.tasks.readView(accountId, workspaceId);
-  const { tasks } = await tasksWithPending(
-    view.tasks,
-    view.completions,
-    view.queue,
-    accountId,
-    workspaceId,
-    role,
-    zoneOf,
-    Date.now(),
-  );
-  return tasks;
 }
 
 export async function makeNoteTasks(

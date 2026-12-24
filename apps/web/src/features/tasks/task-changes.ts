@@ -3,9 +3,11 @@
  * their message, their undo and the place of the focus after them. The page
  * loads this module with the first change.
  */
-import type { Task } from '@tidynotebook/core';
+import { generateUUID, type Role, type Task } from '@tidynotebook/core';
+import type { LocalStore } from '@tidynotebook/sync';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
+import { currentTasks } from './current-tasks.ts';
 import { deadlineLabel } from './date-labels.ts';
 import { focusOrHeading, pageHeading, rowFocusTarget } from './row-focus.ts';
 import { dueOn } from './schedule.ts';
@@ -15,14 +17,16 @@ import {
   editsToToday,
   saveEdits,
   undoEdits,
+  type SavedEdit,
   type TaskEdit,
 } from './task-edits.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
 
 export type TaskChangePorts = {
   readonly commands: TaskCommands;
-  /** The tasks of the list with the last write. */
-  readonly newest: { readonly current: ReadonlyMap<string, Task> };
+  readonly store: Pick<LocalStore, 'tasks'> | null;
+  readonly accountId: string;
+  readonly roles: ReadonlyMap<string, Role>;
   /** Settles when the list has the newest write of this device. */
   readonly lastRead: { readonly current: Promise<void> | undefined };
   readonly zoneOf: (task: Task) => string;
@@ -35,8 +39,45 @@ export type TaskChangePorts = {
 
 const undoFailure = 'The change could not be undone. Try again.';
 
-export function createTaskChanges(ports: TaskChangePorts) {
-  const { commands, newest, zoneOf, show, fail } = ports;
+/** Runs a change after the ones before it, so that each one sees the last. */
+export type InTurn = <T>(work: () => Promise<T>) => Promise<T>;
+
+/**
+ * The tasks as this device holds them now. The page can be some frames
+ * behind, for example when a person presses two keys at once.
+ */
+async function tasksNow(
+  { store, accountId, roles, zoneOf }: TaskChangePorts,
+  tasks: readonly Task[],
+) {
+  const found = new Map<string, Task>();
+  if (!store) return found;
+  for (const workspaceId of new Set(tasks.map((task) => task.workspaceId))) {
+    const role = roles.get(workspaceId);
+    if (!role) continue;
+    for (const task of await currentTasks({
+      store,
+      accountId,
+      workspaceId,
+      role,
+      zoneOf,
+    }))
+      found.set(taskKey(task), task);
+  }
+  return found;
+}
+
+/** The open tasks of these, with their last values. */
+async function openTasksNow(ports: TaskChangePorts, tasks: readonly Task[]) {
+  const found = await tasksNow(ports, tasks);
+  return tasks.flatMap((task) => {
+    const now = found.get(taskKey(task));
+    return now?.state === 'open' && !now.trashedAt ? [now] : [];
+  });
+}
+
+export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
+  const { commands, zoneOf, show, fail } = ports;
 
   /** Waits until the page shows the last write. */
   async function shown() {
@@ -70,31 +111,38 @@ export function createTaskChanges(ports: TaskChangePorts) {
   }
 
   const undoOf = (
-    saved: readonly TaskEdit[],
+    saved: readonly SavedEdit[],
     label: string,
     task?: Task,
   ): ChangeUndo => ({
     label,
     task,
-    async run() {
-      const { undone, failed } = await undoEdits(
-        commands,
-        saved,
-        newest.current,
-      );
-      if (failed) {
+    run: () =>
+      inTurn(async () => {
+        const { undone, failed } = await undoEdits(
+          commands,
+          saved,
+          await tasksNow(
+            ports,
+            saved.map((edit) => edit.task),
+          ),
+        );
+        if (failed) {
+          fail(undoFailure);
+          return false;
+        }
+        if (undone < saved.length)
+          show(
+            saved.length === 1
+              ? 'The task changed again, so it keeps its new values.'
+              : `Undid ${undone} of ${saved.length} changes. The other tasks changed again.`,
+          );
+        await shown();
+        return true;
+      }).catch(() => {
         fail(undoFailure);
         return false;
-      }
-      if (undone < saved.length)
-        show(
-          saved.length === 1
-            ? 'The task changed again, so it keeps its new values.'
-            : `Undid ${undone} of ${saved.length} changes. The other tasks changed again.`,
-        );
-      await shown();
-      return true;
-    },
+      }),
   });
 
   async function edit(task: Task, fields: TaskEdit['fields'], text: string) {
@@ -113,22 +161,30 @@ export function createTaskChanges(ports: TaskChangePorts) {
   }
 
   return {
-    async reschedule(task: Task, date: string | null) {
+    async reschedule(pressed: Task, date: string | null) {
+      const [task] = await openTasksNow(ports, [pressed]);
+      if (!task) return;
       const due = dueOn(task, date);
       if (due?.date === task.due?.date) return;
       const day =
         due && deadlineLabel({ date: due.date }, Date.now(), zoneOf(task));
       await edit(task, { due }, day ? `Moved to ${day}` : 'Removed the date');
     },
-    async prioritize(task: Task, priority: Task['priority']) {
-      if (priority !== task.priority)
+    async prioritize(pressed: Task, priority: Task['priority']) {
+      const [task] = await openTasksNow(ports, [pressed]);
+      if (task && priority !== task.priority)
         await edit(task, { priority }, `Set to priority ${priority}`);
     },
     async moveToToday(tasks: readonly Task[]) {
       const instant = Date.now();
       const { saved, failed } = await saveEdits(
         commands,
-        editsToToday(commands, tasks, instant, zoneOf),
+        editsToToday(
+          commands,
+          await openTasksNow(ports, tasks),
+          instant,
+          zoneOf,
+        ),
       );
       if (failed) fail();
       if (!saved.length) {
@@ -148,10 +204,13 @@ export function createTaskChanges(ports: TaskChangePorts) {
       if (document.activeElement === document.body)
         focusOrHeading(null, document.querySelector('main h1'));
     },
-    async trash(task: Task, row: HTMLElement | null, closed: () => void) {
+    async trash(pressed: Task, row: HTMLElement | null, closed: () => void) {
+      const task = (await tasksNow(ports, [pressed])).get(taskKey(pressed));
+      if (!task || task.trashedAt) return;
       const keepFocus = focusKeeper(row, task, true);
+      const mutationId = generateUUID();
       try {
-        await commands.trash(task);
+        await commands.trash(task, mutationId);
       } catch {
         return fail();
       }
@@ -159,17 +218,16 @@ export function createTaskChanges(ports: TaskChangePorts) {
       show(`Moved to Trash: "${task.title}"`, {
         label: `Restore ${task.title}`,
         task,
-        async run() {
-          const revision = newest.current.get(taskKey(task))?.revision ?? 0;
-          try {
-            await commands.restore(task, Math.max(revision, task.revision + 1));
-          } catch {
+        run: () =>
+          inTurn(async () => {
+            const now = (await tasksNow(ports, [task])).get(taskKey(task));
+            if (now?.trashedAt) await commands.restore(task, mutationId);
+            await shown();
+            return true;
+          }).catch(() => {
             fail(undoFailure);
             return false;
-          }
-          await shown();
-          return true;
-        },
+          }),
       });
       await keepFocus();
     },

@@ -14,6 +14,8 @@ export type TaskEdit = {
   readonly task: Task;
   readonly fields: EditFields;
 };
+/** A change in the queue of this device. */
+export type SavedEdit = TaskEdit & { readonly mutationId: string };
 type Commands = Pick<TaskCommands, 'readOnly' | 'update'>;
 
 /** Whether the task still has the values that the change gave it. */
@@ -31,16 +33,25 @@ export async function saveEdits(
   edits: readonly TaskEdit[],
 ) {
   const results = await Promise.allSettled(
-    edits.map(({ task, fields }) =>
-      commands.update(task, {
-        kind: 'edit',
-        fields,
-        ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
-      }),
-    ),
+    edits.map(async ({ task, fields }): Promise<SavedEdit> => {
+      const mutationId = generateUUID();
+      await commands.update(
+        task,
+        {
+          kind: 'edit',
+          fields,
+          ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
+        },
+        task.revision,
+        { mutationId },
+      );
+      return { task, fields, mutationId };
+    }),
   );
   return {
-    saved: edits.filter((_, index) => results[index]?.status === 'fulfilled'),
+    saved: results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    ),
     failed: results.some(({ status }) => status === 'rejected'),
   };
 }
@@ -76,20 +87,23 @@ export function dueToday(
  * Puts the earlier values back. A task that changed again in the meantime
  * keeps its newer values. The first occurrence id also comes back, because
  * the reminders of a repeating task belong to it.
+ *
+ * Each undo follows its change in the queue, so it goes to the server only
+ * after the server applied that change, and with the revision of that answer.
  */
 export async function undoEdits(
   commands: Commands,
-  edits: readonly TaskEdit[],
-  newest: ReadonlyMap<string, Task>,
+  edits: readonly SavedEdit[],
+  current: ReadonlyMap<string, Task>,
 ) {
   const results = await Promise.allSettled(
-    edits.map(async ({ task, fields }) => {
-      const current = newest.get(taskKey(task)) ?? task;
-      const seen = current.revision > task.revision;
+    edits.map(async ({ task, fields, mutationId }) => {
+      const now = current.get(taskKey(task));
       if (
-        current.trashedAt ||
-        current.state !== task.state ||
-        (seen && !holds(current, fields))
+        !now ||
+        now.trashedAt ||
+        now.state !== task.state ||
+        !holds(now, fields)
       )
         return false;
       await commands.update(
@@ -104,7 +118,8 @@ export async function undoEdits(
             nextOccurrenceId: task.occurrenceId,
           }),
         },
-        Math.max(current.revision, task.revision + 1),
+        task.revision,
+        { follows: mutationId },
       );
       return true;
     }),

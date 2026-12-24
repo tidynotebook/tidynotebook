@@ -56,8 +56,7 @@ export function useTaskList(input: TaskListInput) {
     deviceId: store?.deviceId ?? '',
     roles: scope.roles,
     enqueue:
-      store &&
-      ((target, command) => store.tasks.enqueue(accountId, target, command)),
+      store && ((...queued) => store.tasks.enqueue(accountId, ...queued)),
   });
   const viewedWorkspace = scope.all ? null : workspaceId;
   const destinationOf = (task: Task) =>
@@ -95,7 +94,9 @@ export function useTaskList(input: TaskListInput) {
   const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({
     commands,
-    newest: newestTasks,
+    store,
+    accountId,
+    roles: scope.roles,
     lastRead: view.lastRead,
     zoneOf: view.zoneOf,
     leaves: (task) => destinationOf(task) !== undefined,

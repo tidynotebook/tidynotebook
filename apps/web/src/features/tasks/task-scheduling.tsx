@@ -1,13 +1,23 @@
-import { lazy, Suspense, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react';
 import { taskKey } from './completion-feedback.ts';
+import type { TaskRowSwipe } from './task-row-swipe.tsx';
 import type { TaskListModel } from './use-task-list.ts';
 
-const TaskDatePicker = lazy(async () => ({
-  default: (await import('./task-date-picker.tsx')).TaskDatePicker,
-}));
-const TaskRowSwipe = lazy(async () => ({
-  default: (await import('./task-row-swipe.tsx')).TaskRowSwipe,
-}));
+type Swipe = ComponentType<ComponentProps<typeof TaskRowSwipe>>;
+
+// The menu and the keys do the same, so the list works without the swipe.
+const RowSwipe = lazy(() =>
+  import('./task-row-swipe.tsx').then(
+    ({ TaskRowSwipe }): { default: Swipe } => ({ default: TaskRowSwipe }),
+    (): { default: Swipe } => ({ default: () => null }),
+  ),
+);
 
 /** The day picker of a row, and the swipe that opens it on a touch screen. */
 export function TaskScheduling({ page }: { page: TaskListModel }) {
@@ -20,7 +30,7 @@ export function TaskScheduling({ page }: { page: TaskListModel }) {
     <>
       {touch && (
         <Suspense fallback={null}>
-          <TaskRowSwipe
+          <RowSwipe
             open={(key, row) => {
               const task = newestTasks.current.get(key);
               if (task) changes.askDate(task, row);
@@ -29,15 +39,13 @@ export function TaskScheduling({ page }: { page: TaskListModel }) {
         </Suspense>
       )}
       {asked && (
-        <Suspense fallback={null}>
-          <TaskDatePicker
-            key={taskKey(asked.task)}
-            request={asked}
-            zone={view.zoneOf(asked.task)}
-            close={changes.closeDate}
-            choose={(date) => void changes.reschedule(asked.task, date)}
-          />
-        </Suspense>
+        <asked.Picker
+          key={taskKey(asked.task)}
+          request={asked}
+          zone={view.zoneOf(asked.task)}
+          close={changes.closeDate}
+          choose={(date) => void changes.reschedule(asked.task, date)}
+        />
       )}
     </>
   );

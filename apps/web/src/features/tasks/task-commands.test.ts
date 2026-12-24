@@ -26,12 +26,16 @@ const task: Task = {
 };
 
 function commandsOf(role: Role) {
-  const queue: { workspaceId: string; command: QueuedTaskCommand }[] = [];
+  const queue: {
+    workspaceId: string;
+    command: QueuedTaskCommand;
+    follows: string | undefined;
+  }[] = [];
   const commands = createTaskCommands({
     deviceId: 'device',
     roles: new Map([['workspace', role]]),
-    enqueue: async (workspaceId, command) => {
-      queue.push({ workspaceId, command });
+    enqueue: async (workspaceId, command, follows) => {
+      queue.push({ workspaceId, command, follows });
     },
   });
   return { commands, queue };
@@ -49,13 +53,16 @@ await test('a viewer and an unknown workspace write nothing', async () => {
   assert.equal(editor.commands.readOnly(task), false);
 });
 
-await test('a restore names the revision that the trash gave', async () => {
+await test('a restore follows the move to Trash that it takes back', async () => {
   const { commands, queue } = commandsOf('editor');
-  await commands.restore(task, 4);
-  const command = queue[0]?.command;
-  assert.equal(command?.operation, 'restoreTask');
-  assert.equal(
-    command?.operation === 'restoreTask' && command.body.seenRevision,
-    4,
+  await commands.trash(task, 'moved-to-trash');
+  await commands.restore(task, 'moved-to-trash');
+  assert.deepEqual(
+    queue.map(({ command, follows }) => [command.operation, follows]),
+    [
+      ['trashTask', undefined],
+      ['restoreTask', 'moved-to-trash'],
+    ],
   );
+  assert.equal(queue[0]?.command.body.mutationId, 'moved-to-trash');
 });

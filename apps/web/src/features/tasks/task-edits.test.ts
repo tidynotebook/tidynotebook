@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyTaskCommand, type Task } from '@tidynotebook/core';
-import type { UpdateTaskInput } from '@tidynotebook/api-client';
 import {
-  dueToday,
-  editsToToday,
-  saveEdits,
-  undoEdits,
-  type TaskEdit,
-} from './task-edits.ts';
+  applyTaskCommand,
+  type Task,
+  type TaskCommand,
+  type TaskEditField,
+} from '@tidynotebook/core';
+import { openLocalStore } from '@tidynotebook/storage-browser';
+import type { QueuedTaskCommand, TaskAnswer } from '@tidynotebook/sync';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { currentTasks } from './current-tasks.ts';
+import { createTaskCommands } from './task-commands.ts';
+import { dueToday, editsToToday, saveEdits, undoEdits } from './task-edits.ts';
 
 const task: Task = {
   id: 'task',
@@ -32,132 +35,324 @@ const task: Task = {
 };
 const instant = Date.parse('2026-12-03T10:00:00Z');
 const utc = () => 'UTC';
+const moved = { due: { date: '2026-12-04' } };
 
-/** A list that applies each saved change with the rule of the server. */
-function deviceOf(tasks: readonly Task[], failFor?: string) {
-  const newest = new Map(
-    tasks.map((item) => [item.workspaceId + item.id, item]),
-  );
-  const revisions: number[] = [];
-  const commands = {
-    readOnly: (item: Task) => item.workspaceId === 'shared',
-    async update(
-      item: Task,
-      command: UpdateTaskInput['command'],
-      seenRevision = item.revision,
-    ) {
-      if (item.id === failFor) throw new Error('The disk is full.');
-      assert.equal(command.kind, 'edit');
-      if (command.kind !== 'edit') throw new Error('Not an edit.');
-      revisions.push(seenRevision);
-      const key = item.workspaceId + item.id;
-      const outcome = applyTaskCommand(
-        newest.get(key) ?? item,
-        { ...command, seenRevision },
-        {
-          role: 'owner',
-          at: '',
-          automaticId: null,
-          member: () => true,
-          fieldRevisions: {},
-        },
+/** One task on a server that keeps the revision of each field. */
+function serverOf(first: Task) {
+  let current = first;
+  const fieldRevisions: Partial<Record<TaskEditField, number>> = {};
+  return {
+    get task() {
+      return current;
+    },
+    write(command: TaskCommand): TaskAnswer {
+      const outcome = applyTaskCommand(current, command, {
+        role: 'owner',
+        at: '2026-12-03T10:00:00Z',
+        automaticId: null,
+        member: () => true,
+        fieldRevisions,
+      });
+      if (outcome.kind === 'purged') throw new Error('Not in this test.');
+      if (outcome.kind === 'unchanged') return { ...outcome, task: current };
+      if (outcome.kind === 'refused') {
+        assert.notEqual(outcome.reason, 'permission');
+        return { kind: 'refused', reason: 'invalid' };
+      }
+      current = outcome.task;
+      Object.assign(
+        fieldRevisions,
+        Object.fromEntries(
+          outcome.changed.map((field) => [field, current.revision]),
+        ),
       );
-      if (outcome.kind !== 'applied') throw new Error(outcome.kind);
-      newest.set(key, outcome.task);
-      return 'owner' as const;
+      return outcome;
     },
   };
-  return { commands, newest, revisions };
 }
 
-await test('an undo gives back the deadline, the priority and the occurrence', async () => {
-  const repeating: Task = {
-    ...task,
-    due: { date: '2026-12-01', time: '09:00' },
-    repeat: {
-      pattern: { frequency: 'daily' },
-      anchor: '2026-12-01',
-      interval: 7,
-    },
-    reminders: [
-      {
-        kind: 'absolute',
-        id: 'reminder',
-        occurrenceId: task.occurrenceId,
-        date: '2026-12-01',
-        time: '08:00',
-        spent: false,
-      },
-    ],
-  };
-  const { commands, newest, revisions } = deviceOf([repeating]);
-  const edits: TaskEdit[] = [
-    {
-      task: repeating,
-      fields: { due: { date: '2026-12-04', time: '09:00' }, priority: 1 },
-    },
-  ];
-  const { saved, failed } = await saveEdits(commands, edits);
-  assert.equal(failed, false);
-  const moved = newest.get('workspacetask');
-  assert.deepEqual(moved?.due, { date: '2026-12-04', time: '09:00' });
-  assert.notEqual(moved?.occurrenceId, task.occurrenceId);
-  assert.deepEqual(await undoEdits(commands, saved, newest), {
-    undone: 1,
-    failed: false,
+function commandOf(command: QueuedTaskCommand): TaskCommand {
+  switch (command.operation) {
+    case 'updateTask': {
+      const edit = command.body.command;
+      if (edit.kind !== 'edit') break;
+      return { ...edit, seenRevision: command.body.seenRevision };
+    }
+    case 'trashTask':
+      return { kind: 'trash', trashToken: command.body.trashToken };
+    case 'restoreTask':
+      return { kind: 'restore' };
+  }
+  throw new Error('Not in this test.');
+}
+
+/** This device with its real queue, and the server that it sends to. */
+async function setUp(first: Task = task) {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
   });
-  assert.deepEqual(newest.get('workspacetask'), { ...repeating, revision: 5 });
-  assert.deepEqual(revisions, [3, 4]);
+  await store.tasks.cacheOpenTasks('me', 'workspace', [first]);
+  const server = serverOf(first);
+  const commands = createTaskCommands({
+    deviceId: 'device',
+    roles: new Map([['workspace', 'owner']]),
+    enqueue: (workspaceId, command, follows) =>
+      store.tasks.enqueue('me', workspaceId, command, follows),
+  });
+  const sent: number[] = [];
+  const list = () => store.tasks.list('me', 'workspace');
+  const read = async () =>
+    new Map(
+      (
+        await currentTasks({
+          store,
+          accountId: 'me',
+          workspaceId: 'workspace',
+          role: 'owner',
+          zoneOf: utc,
+        })
+      ).map((item) => [item.workspaceId + item.id, item]),
+    );
+  return {
+    store,
+    server,
+    commands,
+    sent,
+    list,
+    read,
+    seen: async () => (await read()).get('workspacetask'),
+    /** Sends the queue. With `limit`, the connection then stops. */
+    push: async (limit = Infinity) => {
+      for (const listed of await list()) {
+        if (listed.refusal !== null || listed.accepted) continue;
+        if (limit <= 0) return;
+        const entry = await store.tasks.release('me', 'workspace', listed);
+        if (!entry) continue;
+        limit -= 1;
+        if (entry.command.operation === 'updateTask')
+          sent.push(entry.command.body.seenRevision ?? 0);
+        await store.tasks.settle(
+          'me',
+          'workspace',
+          entry,
+          server.write(commandOf(entry.command)),
+        );
+      }
+    },
+    /** The feed brings the task of the server to this device. */
+    feed: () =>
+      store.applyRemoteChanges(
+        'me',
+        'workspace',
+        [
+          {
+            file: null,
+            purgedFileId: null,
+            taskRecord: { kind: 'task', task: server.task },
+          },
+        ],
+        '1',
+        null,
+        2,
+      ),
+  };
+}
+
+const other = (fields: Partial<Pick<Task, 'title' | 'due' | 'priority'>>) => ({
+  kind: 'edit' as const,
+  fields,
+});
+
+/** When the server answers the change: before the undo, or with it. */
+const online = [true, false];
+
+for (const answered of online) {
+  const when = answered ? 'online' : 'offline';
+
+  await test(`an undo gives back the deadline, the priority and the occurrence (${when})`, async () => {
+    const repeating: Task = {
+      ...task,
+      due: { date: '2026-12-01', time: '09:00' },
+      repeat: {
+        pattern: { frequency: 'daily' },
+        anchor: '2026-12-01',
+        interval: 7,
+      },
+      reminders: [
+        {
+          kind: 'absolute',
+          id: 'reminder',
+          occurrenceId: task.occurrenceId,
+          date: '2026-12-01',
+          time: '08:00',
+          spent: false,
+        },
+      ],
+    };
+    const { commands, server, sent, push, read, seen } = await setUp(repeating);
+    const { saved, failed } = await saveEdits(commands, [
+      {
+        task: repeating,
+        fields: { due: { date: '2026-12-04', time: '09:00' }, priority: 1 },
+      },
+    ]);
+    assert.equal(failed, false);
+    assert.deepEqual((await seen())?.due, {
+      date: '2026-12-04',
+      time: '09:00',
+    });
+    assert.notEqual((await seen())?.occurrenceId, task.occurrenceId);
+    if (answered) await push();
+    assert.deepEqual(await undoEdits(commands, saved, await read()), {
+      undone: 1,
+      failed: false,
+    });
+    assert.deepEqual(await seen(), { ...repeating, revision: 5 });
+    await push();
+    assert.deepEqual(server.task, { ...repeating, revision: 5 });
+    assert.deepEqual(sent, [3, 4]);
+  });
+
+  await test(`an undo keeps a day that this device did not know (${when})`, async () => {
+    const { commands, server, sent, push, read, seen, list } = await setUp();
+    server.write(other({ due: { date: '2026-12-24' } }));
+    const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+    if (answered) await push();
+    await undoEdits(commands, saved, await read());
+    await push();
+    assert.deepEqual(server.task.due, { date: '2026-12-24' });
+    assert.deepEqual(sent, [3]);
+    assert.deepEqual(
+      (await list()).map(({ refusal }) => refusal),
+      ['field_conflict'],
+    );
+    assert.notDeepEqual((await seen())?.due, moved.due);
+  });
+
+  await test(`an undo sends nothing after a change that the server had already (${when})`, async () => {
+    const { commands, server, sent, push, read, feed } = await setUp();
+    server.write(other(moved));
+    const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+    if (answered) {
+      await push();
+      await feed();
+    }
+    await undoEdits(commands, saved, await read());
+    await push();
+    assert.deepEqual(server.task.due, moved.due);
+    assert.deepEqual(sent, [3]);
+  });
+
+  await test(`a change of another field does not stop an undo (${when})`, async () => {
+    const { commands, server, sent, push, read, list } = await setUp();
+    server.write(other({ title: 'Send all drawings' }));
+    const { saved } = await saveEdits(commands, [
+      { task, fields: { priority: 1 } },
+    ]);
+    if (answered) await push();
+    assert.equal((await undoEdits(commands, saved, await read())).undone, 1);
+    await push();
+    assert.equal(server.task.priority, 4);
+    assert.equal(server.task.title, 'Send all drawings');
+    assert.deepEqual(sent, [3, 5]);
+    assert.ok((await list()).every(({ refusal }) => refusal === null));
+  });
+
+  await test(`a restore takes back only the move to Trash of this device (${when})`, async () => {
+    for (const trashedByOther of [false, true]) {
+      const { commands, server, push, read } = await setUp();
+      if (trashedByOther) server.write({ kind: 'trash', trashToken: 'other' });
+      await commands.trash(task, 'first');
+      if (answered) await push();
+      assert.ok((await read()).get('workspacetask')?.trashedAt);
+      await commands.restore(task, 'first');
+      await push();
+      assert.equal(server.task.trashedAt !== null, trashedByOther);
+    }
+  });
+}
+
+await test('an undo waits until the server answered the change', async () => {
+  const { commands, server, push, read, list, store } = await setUp();
+  const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+  await undoEdits(commands, saved, await read());
+  const undo = (await list())[1];
+  assert.ok(undo);
+  assert.equal(await store.tasks.release('me', 'workspace', undo), null);
+  assert.equal((await list()).length, 2);
+  await push();
+  assert.deepEqual(server.task.due, task.due);
+});
+
+await test('an undo has the revision of its change after the feed confirmed it', async () => {
+  const { commands, server, sent, push, read, list, feed } = await setUp();
+  const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+  await undoEdits(commands, saved, await read());
+  await push(1);
+  server.write(other({ title: 'Send all drawings' }));
+  await feed();
+  assert.equal((await list()).length, 1);
+  await push();
+  assert.deepEqual(server.task.due, task.due);
+  assert.equal(server.task.title, 'Send all drawings');
+  assert.deepEqual(sent, [3, 4]);
+});
+
+await test('an undo does not write over a day that came after its change', async () => {
+  const { commands, server, push, read, list } = await setUp();
+  const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+  await push();
+  server.write(other({ due: { date: '2026-12-24' } }));
+  await undoEdits(commands, saved, await read());
+  await push();
+  assert.deepEqual(server.task.due, { date: '2026-12-24' });
+  assert.equal((await list()).at(-1)?.refusal, 'field_conflict');
 });
 
 await test('an undo puts a removed date back', async () => {
-  const { commands, newest } = deviceOf([task]);
+  const { commands, server, push, read, seen } = await setUp();
   const { saved } = await saveEdits(commands, [
     { task, fields: { due: null } },
   ]);
-  assert.equal(newest.get('workspacetask')?.due, null);
-  await undoEdits(commands, saved, newest);
-  assert.deepEqual(newest.get('workspacetask')?.due, task.due);
+  assert.equal((await seen())?.due, null);
+  await undoEdits(commands, saved, await read());
+  await push();
+  assert.deepEqual(server.task.due, task.due);
 });
 
-await test('an undo leaves a task that changed again', async () => {
+await test('a second change starts from the first one', async () => {
+  const { commands, server, sent, push, seen } = await setUp();
+  for (const priority of [1, 2] as const) {
+    const now = await seen();
+    assert.ok(now);
+    await saveEdits(commands, [{ task: now, fields: { priority } }]);
+  }
+  await push();
+  assert.equal(server.task.priority, 2);
+  assert.deepEqual(sent, [3, 4]);
+});
+
+await test('an undo leaves a task that is known to have changed again', async () => {
+  const { commands, list } = await setUp();
+  const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
   const changes: Partial<Task>[] = [
     { due: { date: '2026-12-24' } },
     { state: 'completed' },
     { trashedAt: '2026-12-03T10:00:00Z' },
   ];
-  for (const change of changes) {
-    const { commands, newest } = deviceOf([task]);
-    const { saved } = await saveEdits(commands, [
-      { task, fields: { due: { date: '2026-12-04' } } },
-    ]);
-    const current = newest.get('workspacetask');
-    assert.ok(current);
-    const again = { ...current, revision: current.revision + 1, ...change };
-    newest.set('workspacetask', again);
-    assert.deepEqual(await undoEdits(commands, saved, newest), {
-      undone: 0,
-      failed: false,
-    });
-    assert.equal(newest.get('workspacetask'), again);
-  }
-});
-
-await test('a change of another field does not stop an undo', async () => {
-  const { commands, newest } = deviceOf([task]);
-  const { saved } = await saveEdits(commands, [
-    { task, fields: { priority: 1 } },
-  ]);
-  const current = newest.get('workspacetask');
-  assert.ok(current);
-  newest.set('workspacetask', {
-    ...current,
-    revision: 9,
-    title: 'Send all drawings',
-  });
-  assert.equal((await undoEdits(commands, saved, newest)).undone, 1);
-  assert.equal(newest.get('workspacetask')?.priority, 4);
-  assert.equal(newest.get('workspacetask')?.title, 'Send all drawings');
+  for (const change of changes)
+    assert.deepEqual(
+      await undoEdits(
+        commands,
+        saved,
+        new Map([
+          ['workspacetask', { ...task, ...moved, revision: 5, ...change }],
+        ]),
+      ),
+      { undone: 0, failed: false },
+    );
+  assert.equal((await list()).length, 1);
 });
 
 await test('a move to today skips what it cannot move and counts what is due today', async () => {
@@ -169,7 +364,13 @@ await test('a move to today skips what it cannot move and counts what is due tod
     { ...task, id: 'reader', workspaceId: 'shared' },
     { ...task, id: 'not-saved' },
   ];
-  const { commands, newest } = deviceOf(tasks, 'not-saved');
+  const commands = {
+    readOnly: (item: Task) => item.workspaceId === 'shared',
+    update: (item: Task) =>
+      item.id === 'not-saved'
+        ? Promise.reject(new Error('The disk is full.'))
+        : Promise.resolve('owner' as const),
+  };
   const edits = editsToToday(commands, tasks, instant, utc);
   assert.deepEqual(
     edits.map(({ task: { id } }) => id),
@@ -179,16 +380,23 @@ await test('a move to today skips what it cannot move and counts what is due tod
   assert.equal(failed, true);
   assert.equal(saved.length, 2);
   assert.equal(dueToday(saved, instant, utc), 1);
-  assert.deepEqual(newest.get('workspacetime-passed')?.due, {
+  assert.deepEqual(saved[1]?.fields.due, {
     date: '2026-12-03',
     time: '09:00',
   });
 });
 
 await test('a failed undo is not hidden', async () => {
-  const { commands, newest } = deviceOf([task], 'task');
+  const commands = {
+    readOnly: () => false,
+    update: () => Promise.reject(new Error('The disk is full.')),
+  };
   assert.deepEqual(
-    await undoEdits(commands, [{ task, fields: { due: null } }], newest),
+    await undoEdits(
+      commands,
+      [{ task, fields: moved, mutationId: 'first' }],
+      new Map([['workspacetask', { ...task, ...moved }]]),
+    ),
     { undone: 0, failed: true },
   );
 });

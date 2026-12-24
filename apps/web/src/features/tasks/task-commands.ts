@@ -17,8 +17,18 @@ export type TaskCommandPorts = {
   readonly roles: ReadonlyMap<string, Role>;
   /** Writes to the queue, or `null` while no store is open. */
   readonly enqueue:
-    | ((workspaceId: string, command: QueuedTaskCommand) => Promise<unknown>)
+    | ((
+        workspaceId: string,
+        command: QueuedTaskCommand,
+        follows?: string,
+      ) => Promise<unknown>)
     | null;
+};
+
+type CommandLink = {
+  readonly mutationId?: string;
+  /** The mutation ID of the change that this one takes back. */
+  readonly follows?: string;
 };
 
 export type TaskCommands = ReturnType<typeof createTaskCommands>;
@@ -36,10 +46,14 @@ export function createTaskCommands({
     return !role || role === 'viewer' ? null : role;
   }
 
-  async function write(workspaceId: string, command: QueuedTaskCommand) {
+  async function write(
+    workspaceId: string,
+    command: QueuedTaskCommand,
+    follows?: string,
+  ) {
     const role = writerRole(workspaceId);
     if (!enqueue || !role) throw new Error('This workspace is read only.');
-    await enqueue(workspaceId, command);
+    await enqueue(workspaceId, command, follows);
     return role;
   }
 
@@ -47,12 +61,17 @@ export function createTaskCommands({
     task: Task,
     command: UpdateTaskInput['command'],
     seenRevision = task.revision,
+    { mutationId, follows }: CommandLink = {},
   ) {
-    return write(task.workspaceId, {
-      operation: 'updateTask',
-      taskId: task.id,
-      body: { ...ids(), seenRevision, command },
-    });
+    return write(
+      task.workspaceId,
+      {
+        operation: 'updateTask',
+        taskId: task.id,
+        body: { ...ids(mutationId), seenRevision, command },
+      },
+      follows,
+    );
   }
 
   return {
@@ -78,21 +97,26 @@ export function createTaskCommands({
         taskId: task.id,
         body: { ...ids(mutationId), seenRevision: task.revision, completionId },
       }),
-    trash: (task: Task) =>
+    trash: (task: Task, mutationId?: string) =>
       write(task.workspaceId, {
         operation: 'trashTask',
         taskId: task.id,
         body: {
-          ...ids(),
+          ...ids(mutationId),
           seenRevision: task.revision,
           trashToken: generateUUID(),
         },
       }),
-    restore: (task: Task, seenRevision: number) =>
-      write(task.workspaceId, {
-        operation: 'restoreTask',
-        taskId: task.id,
-        body: { ...ids(), seenRevision },
-      }),
+    /** Takes back the move to Trash with the mutation ID `follows`. */
+    restore: (task: Task, follows: string) =>
+      write(
+        task.workspaceId,
+        {
+          operation: 'restoreTask',
+          taskId: task.id,
+          body: { ...ids(), seenRevision: task.revision },
+        },
+        follows,
+      ),
   };
 }

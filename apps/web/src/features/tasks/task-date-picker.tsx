@@ -77,6 +77,11 @@ export function TaskDatePicker({
             />
           )}
         </Stack>
+        {task.repeat && (
+          <p className="text-secondary text-muted">
+            Only this occurrence moves.
+          </p>
+        )}
         <TaskCalendar
           now={now}
           zone={zone}

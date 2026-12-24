@@ -1,11 +1,17 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
-import type { createTaskChanges, TaskChangePorts } from './task-changes.ts';
+import type {
+  createTaskChanges,
+  InTurn,
+  TaskChangePorts,
+} from './task-changes.ts';
+import type { TaskDatePicker } from './task-date-picker.tsx';
 
 /** The task that waits for its new day, and the control that asked for it. */
 export type DateRequest = {
   readonly task: Task;
   readonly opener: HTMLElement | null;
+  readonly Picker: typeof TaskDatePicker;
 };
 
 export type TaskChangeActions = ReturnType<typeof useTaskChanges>;
@@ -14,24 +20,45 @@ export type TaskChangeActions = ReturnType<typeof useTaskChanges>;
 export function useTaskChanges(ports: TaskChangePorts) {
   const [asked, setAsked] = useState<DateRequest | null>(null);
 
-  async function run(
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+
+  const inTurn: InTurn = (work) => {
+    const result = last.current.then(work);
+    last.current = result.catch(() => undefined);
+    return result;
+  };
+
+  const run = (
     change: (changes: ReturnType<typeof createTaskChanges>) => Promise<void>,
-  ) {
-    try {
-      const { createTaskChanges } = await import('./task-changes.ts');
-      await change(createTaskChanges(ports));
-    } catch {
-      ports.fail();
-    }
-  }
+  ) =>
+    inTurn(async () => {
+      try {
+        // The message must be there when the change is saved.
+        const [{ createTaskChanges }] = await Promise.all([
+          import('./task-changes.ts'),
+          import('./change-toast.tsx'),
+        ]);
+        await change(createTaskChanges(ports, inTurn));
+      } catch {
+        ports.fail();
+      }
+    });
 
   return {
     asked,
     askDate: (task: Task, opener: Element | null) => {
-      setAsked({
-        task,
-        opener: opener instanceof HTMLElement ? opener : null,
-      });
+      import('./task-date-picker.tsx').then(
+        ({ TaskDatePicker }) =>
+          setAsked({
+            task,
+            opener: opener instanceof HTMLElement ? opener : null,
+            Picker: TaskDatePicker,
+          }),
+        () =>
+          ports.fail(
+            'The dates could not load. Check the connection and try again.',
+          ),
+      );
     },
     closeDate: () => setAsked(null),
     reschedule: (task: Task, date: string | null) =>
