@@ -153,7 +153,7 @@ function setupHandlers(
     errorReports: config.browserErrors !== null,
     setupCode: config.setupCode,
     open: {
-      mail: access.strangerMail,
+      mail: access.signUpMail,
       origin: config.origin,
       pendingHours: config.accounts.pendingHours,
       tokens: createVerificationTokens(config.authSecret),

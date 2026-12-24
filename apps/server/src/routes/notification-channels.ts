@@ -11,11 +11,8 @@ import {
 import { requireSessionActor } from '../auth/actor.ts';
 import type { Seal } from '../auth/seal.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import {
-  AccountPlanError,
-  ForbiddenError,
-  NotFoundError,
-} from '../plugins/problem.ts';
+import { AccountPlanError } from '../plugins/database-refusal.ts';
+import { ForbiddenError, NotFoundError } from '../plugins/problem.ts';
 import { serviceSettings } from '../notifications/service.ts';
 import { readProperty } from '../values.ts';
 import { readText } from './files.ts';

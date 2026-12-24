@@ -2,13 +2,19 @@ import { presenceColorSlot } from '@tidynotebook/core';
 import { liveBounds } from '../live-bounds.ts';
 import type { LiveConnection, LiveState } from './state.ts';
 
-/** Sends the open notes of a workspace to each connection that watches it. */
+/**
+ * Sends the open notes of a workspace to each connection that watches it, or
+ * only to `target`.
+ */
 export async function sendPresence(
   state: LiveState,
   workspaceId: string,
+  target?: LiveConnection,
 ): Promise<void> {
-  for (const [connection, watch] of state.watches) {
-    if (!watch.workspaceIds.has(workspaceId)) continue;
+  const connections = target ? [target] : [...state.watches.keys()];
+  for (const connection of connections) {
+    const watch = state.watches.get(connection);
+    if (!watch?.workspaceIds.has(workspaceId)) continue;
     const allowed = await state.input.noticeAccess(
       connection.sessionId,
       connection.accountId,
@@ -76,17 +82,25 @@ export async function watchPresence(
     connection.accountId,
   );
   if (state.ended.has(connection)) return;
-  const ids = new Set(
-    workspaceIds.filter(
-      (id: unknown): id is string =>
-        typeof id === 'string' && allowed?.includes(id) === true,
-    ),
+  const requestedIds = new Set(
+    workspaceIds.filter((id: unknown): id is string => typeof id === 'string'),
   );
-  watches.set(connection, { generation, workspaceIds: ids });
-  for (const id of ids) await sendPresence(state, id);
+  const ids = readableIds(requestedIds, allowed);
+  watches.set(connection, { generation, requestedIds, workspaceIds: ids });
+  for (const id of ids) await sendPresence(state, id, connection);
 }
 
-/** Removes the workspaces that a connection can no longer read. */
+function readableIds(
+  requestedIds: ReadonlySet<string>,
+  allowed: readonly string[] | null,
+): ReadonlySet<string> {
+  return new Set([...requestedIds].filter((id) => allowed?.includes(id)));
+}
+
+/**
+ * Removes the workspaces that a connection can no longer read, and restores
+ * the ones that it can read again.
+ */
 export async function recheckWatch(
   state: LiveState,
   connection: LiveConnection,
@@ -99,6 +113,8 @@ export async function recheckWatch(
     connection.accountId,
   );
   if (watches.get(connection) !== watch) return;
+  const before = watch.workspaceIds;
+  watch.workspaceIds = readableIds(watch.requestedIds, allowed);
   for (const id of watch.workspaceIds)
-    if (!allowed?.includes(id)) watch.workspaceIds.delete(id);
+    if (!before.has(id)) await sendPresence(state, id, connection);
 }

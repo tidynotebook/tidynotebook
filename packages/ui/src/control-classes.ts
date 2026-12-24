@@ -46,6 +46,10 @@ const propertyTarget =
 const forcedSelection =
   'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
 
+/** Forced colours remove a fill, so an edge shows where the button is. */
+const forcedFill =
+  'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2';
+
 const forcedFieldFocus =
   'forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-solid';
 
@@ -95,10 +99,8 @@ const buttonColours: Readonly<
   Record<'button' | 'group', Readonly<Record<ButtonColour, string>>>
 > = {
   button: {
-    primary:
-      'bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted',
-    danger:
-      'bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted',
+    primary: `bg-accent-fill text-on-accent hover:bg-accent-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger hover:bg-danger-fill-hover disabled:bg-hover disabled:hover:bg-hover disabled:text-muted ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised hover:bg-hover disabled:bg-card disabled:hover:bg-card disabled:text-muted',
     'secondary-danger':
@@ -110,10 +112,8 @@ const buttonColours: Readonly<
       'bg-transparent text-danger hover:bg-danger-surface disabled:bg-transparent disabled:hover:bg-transparent disabled:text-muted',
   },
   group: {
-    primary:
-      'bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted',
-    danger:
-      'bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted',
+    primary: `bg-accent-fill text-on-accent group-hover:bg-accent-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
+    danger: `bg-danger-fill text-on-danger group-hover:bg-danger-fill-hover group-disabled:bg-hover group-disabled:group-hover:bg-hover group-disabled:text-muted ${forcedFill}`,
     secondary:
       'border border-edge-line bg-card text-strong shadow-raised group-hover:bg-hover group-disabled:bg-card group-disabled:group-hover:bg-card group-disabled:text-muted',
     'secondary-danger':
@@ -572,13 +572,13 @@ export function taskRowActionsClassName(): string {
 
 /**
  * A mark in a task row that shows one of its fields in the side panel, as
- * classes. It reads as the metadata text beside it. On coarse pointers a
- * pseudo-element grows its target to the touch target, and the mark keeps the
+ * classes. It reads as the metadata text beside it. A pseudo-element grows its
+ * target to 24 px, and to the touch target on coarse pointers, and the mark keeps the
  * height of the text, so the facts of a row that wrap to a second line stay
  * one text line apart.
  */
 export function taskMarkClassName(): string {
-  return 'relative inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:focus-outline coarse:before:absolute coarse:before:inset-x-0 coarse:before:top-1/2 coarse:before:h-touch-target coarse:before:-translate-y-1/2';
+  return 'relative inline-flex min-w-0 items-center gap-1 rounded-sm fine-hover:hover:text-strong focus-visible:focus-outline before:absolute before:top-1/2 before:left-1/2 before:h-6 before:w-full before:min-w-6 before:-translate-1/2 coarse:before:h-touch-target';
 }
 
 /**
