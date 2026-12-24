@@ -112,7 +112,7 @@ function answerOf<T>(ask: Promise<T>): { value: T | undefined } {
 
 /** Counts the tries to take the lease from now on. */
 function countTakes(store: FakeStore): { count: number } {
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   const takes = { count: 0 };
   store.acquireLease = (...input) => {
     takes.count += 1;
@@ -206,7 +206,7 @@ await test('a page that comes back between the look and the take keeps the lease
   const { browser, first, second } = await twoTabs();
   browser.end(first.page);
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   // The page comes back just before the store runs the take.
   store.acquireLease = (ownerId, expiresAt, options) => {
     if (options?.from !== undefined)
@@ -215,7 +215,7 @@ await test('a page that comes back between the look and the take keeps the lease
         expiresAt: store.nowMs + ttlMs,
         provable: true,
       };
-    return acquireLease.call(store, ownerId, expiresAt, options);
+    return acquireLease(ownerId, expiresAt, options);
   };
   second.keeper.look();
   await browser.advance(goneOwnerWaitMs + 500);
@@ -443,7 +443,7 @@ for (const [name, answer] of [
 await test('a late answer of an old check gives no right to send', async () => {
   const { browser, first, second } = await twoTabs();
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   const old = later<boolean>();
   store.acquireLease = (ownerId, expiresAt, options) =>
     ownerId === 'first'
@@ -471,7 +471,7 @@ await test('a pause during a check costs the tab one second', async () => {
   const { keeper, page } = browser.open('first');
   await browser.advance(0);
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   const slow = later<boolean>();
   store.acquireLease = () => slow.answer;
   await browser.advance(checkMs);
@@ -540,7 +540,7 @@ await test('a listener that throws does not stop the renewal or the other listen
   });
   keeper.onChange((held) => heard.push(held));
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   store.acquireLease = () => Promise.reject(new Error('The store is closed.'));
   await assert.rejects(browser.advance(checkMs), /The listener failed/);
   store.acquireLease = acquireLease;
@@ -555,7 +555,7 @@ await test('a stop does not wait for a check that never answers', async () => {
   const { keeper } = browser.open('first');
   await browser.advance(0);
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   store.acquireLease = silence;
   await browser.advance(checkMs);
   store.acquireLease = acquireLease;
@@ -573,11 +573,11 @@ await test('a stop does not wait for a check that never answers', async () => {
 await test('a lease that the last check takes during a stop is given back', async () => {
   const browser = new Browser();
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   const slow = later<undefined>();
   store.acquireLease = async (ownerId, expiresAt, options) => {
     await slow.answer;
-    return acquireLease.call(store, ownerId, expiresAt, options);
+    return acquireLease(ownerId, expiresAt, options);
   };
   const { keeper } = browser.open('first');
   await browser.advance(0);
@@ -655,7 +655,7 @@ await test('a page must be gone at two checks that follow each other', async () 
   second.keeper.look();
   await browser.advance(400);
   const { store } = browser;
-  const { acquireLease } = store;
+  const acquireLease = store.acquireLease.bind(store);
   store.acquireLease = silence;
   await browser.advance(goneOwnerWaitMs);
   store.acquireLease = acquireLease;

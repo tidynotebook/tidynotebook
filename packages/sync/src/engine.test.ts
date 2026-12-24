@@ -2747,7 +2747,7 @@ await test('an engine sends again as soon as the keeper has its lease back', asy
   const controller = new AbortController();
   const running = engine.run(controller.signal);
   await waitFor(() => reads.length === 1);
-  const { readLeaseState } = store;
+  const readLeaseState = store.readLeaseState.bind(store);
   store.readLeaseState = () => new Promise(() => {});
   store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
   engine.requestSync();
