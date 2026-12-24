@@ -195,7 +195,11 @@ function PreviewStep({
             </p>
           </FieldGroup>
         )}
-        <LeftFiles left={plan.left} />
+        {plan.left.length === 0 && !nothing ? (
+          <p className="text-secondary text-muted">No file stays out.</p>
+        ) : (
+          <LeftFiles left={plan.left} />
+        )}
       </DialogBody>
       <DialogFooter preserveSecondary>
         <Button variant="secondary" onClick={onOther}>
