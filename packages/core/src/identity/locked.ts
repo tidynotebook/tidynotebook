@@ -31,7 +31,8 @@ export const lockedAccountOperations = [
   // The read of its own account, controls and usage, and of its workspaces.
   'getAccount',
   'listWorkspaces',
-  // The export of a workspace, and the check that comes before it.
+  // The export of a workspace that the account owns, and the check that comes
+  // before it. `sessionGrants` keeps the other workspaces out.
   'inspectWorkspaceExport',
   'exportWorkspace',
   // The portal that unlocks the account.

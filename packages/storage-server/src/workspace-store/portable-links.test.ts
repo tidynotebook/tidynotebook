@@ -105,6 +105,45 @@ await test('the index of many small notes lets other work run', async () => {
   assert.ok(turns > 1);
 });
 
+await test('the search rows of long notes go in several inserts', async () => {
+  const client = connection();
+  const inserts: string[][] = [];
+  Object.assign(client, {
+    query: (input: { readonly text: string }, values: unknown[] = []) => {
+      if (input.text.startsWith('insert into "search_index"'))
+        inserts.push(
+          values.flatMap((value) =>
+            typeof value === 'string' && /^\d+ long/.test(value) ? [value] : [],
+          ),
+        );
+      return Promise.resolve({ rows: [] });
+    },
+  });
+  const lengths = [1, 2, 1, 5, 1, 1].map((size) => size * 128 * 1024);
+  const bodies = lengths.map((length, index) =>
+    `${String(index)} long `.padEnd(length, 'x'),
+  );
+  const notes = revisions.slice(0, bodies.length);
+  await updateAcceptedIndexes(
+    drizzle({ client }),
+    client,
+    workspaceId,
+    new Map(notes.map((revision) => [revision.fileId, revision])),
+    {
+      rewrite: () => null,
+      indexed: (_digest, path) => ({
+        body: bodies[notes.findIndex((note) => note.path === path)] ?? '',
+        targets: new Set(),
+      }),
+    },
+  );
+  assert.deepEqual(
+    inserts.map((part) => part.map((body) => body.length)),
+    [lengths.slice(0, 3), [lengths[3]], lengths.slice(4)],
+  );
+  assert.ok(inserts.flat().every((body, index) => body === bodies[index]));
+});
+
 const service = createDocumentService();
 const plan = '00000000-0000-4000-8000-00000000000a';
 const other = '00000000-0000-4000-8000-00000000000b';

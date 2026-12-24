@@ -63,6 +63,7 @@ export {
   type WorkspaceStoreHandle,
   type WorkspaceStoreOptions,
 } from './workspace-store/index.ts';
+export type { NotePreparation } from './workspace-store/prepared-notes.ts';
 export { readOnlyTransactionCode } from './workspace-store/publication-transaction.ts';
 export { markdownLimitCode } from './markdown-limits.ts';
 export {
@@ -161,7 +162,10 @@ export {
   type IdentityStoreHandle,
   type IdentityStoreOptions,
 } from './identity-store.ts';
-export type { SessionStanding } from './identity-store/actor-access.ts';
+export type {
+  AccountAccess,
+  SessionStanding,
+} from './identity-store/actor-access.ts';
 export {
   accountAuditEvents,
   accountIdentities,
