@@ -14,6 +14,7 @@ import {
   IconButton,
   Inline,
   Inset,
+  isComposingKey,
   LoadingState,
   Notice,
   SearchIcon,
@@ -64,7 +65,7 @@ export function PaletteField({
   const { back } = keys;
   const onKeyDown = (event: React.KeyboardEvent): void => {
     // Enter and the arrows choose a word while an input method is open.
-    if (event.nativeEvent.isComposing) return;
+    if (isComposingKey(event.nativeEvent)) return;
     const modified =
       event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
     const empty = query === '';

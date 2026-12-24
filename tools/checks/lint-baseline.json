@@ -143,13 +143,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1067
+      "size": 1042
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "function `classifyError`",
-      "size": 337
+      "size": 331
     },
     {
       "rule": "complexity",
@@ -497,7 +497,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/theme-settings.tsx",
       "match": "function `ThemeSettings`",
-      "size": 302
+      "size": 301
     },
     {
       "rule": "complexity",
@@ -540,12 +540,6 @@
       "file": "apps/web/src/features/daily-notes/calendar.tsx",
       "match": "function `SidebarCalendar`",
       "size": 167
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/daily-notes/daily-notes.tsx",
-      "match": "function `DailyNotesProvider`",
-      "size": 173
     },
     {
       "rule": "complexity",
@@ -811,7 +805,7 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 47
+      "size": 42
     },
     {
       "rule": "max-lines-per-function",
@@ -829,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 184
+      "size": 183
     },
     {
       "rule": "max-lines-per-function",
@@ -895,7 +889,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 572
+      "size": 555
     },
     {
       "rule": "max-lines",

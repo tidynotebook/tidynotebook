@@ -17,7 +17,10 @@ import {
   type AuthOptions,
 } from '../auth/better-auth.ts';
 import { openConsentWatch } from '../auth/consent-watch.ts';
-import { createStrangerMail } from '../auth/mail-budgets.ts';
+import {
+  createStrangerMail,
+  type StrangerMailPurpose,
+} from '../auth/mail-budgets.ts';
 import { oauthAccessHeld } from '../auth/oauth-provider-return.ts';
 import { providerSignIn } from '../auth/provider-sign-in.ts';
 import { sessionAllowedBy } from '../auth/registration.ts';
@@ -39,13 +42,15 @@ export async function openAuthentication(
   // The Sentry adapter starts before the database, so it counts alone until
   // here. From now on every replica counts the errors in one budget.
   shareErrorBudget(attempts);
-  const strangerMail = createStrangerMail({
-    mail: settings.mailer,
-    attempts,
-    giveBack: (key) => coordination.giveBackAttempt(key),
-    limit: config.rateLimit.routes.addressMail,
-    logger: log,
-  });
+  const strangerMail = (purpose: StrangerMailPurpose) =>
+    createStrangerMail({
+      purpose,
+      mail: settings.mailer,
+      attempts,
+      giveBack: (key) => coordination.giveBackAttempt(key),
+      limit: config.rateLimit.routes.addressMail,
+      logger: log,
+    });
   const authPool = createAuthPool(config);
   opened.push(() => authPool.end());
   // A test passes its own recorder to read the events of the composition.
@@ -77,7 +82,7 @@ export async function openAuthentication(
   // it. The session hook asks the account store before every new session, so
   // only an enabled account gets one.
   const authOptions: AuthOptions = {
-    mail: strangerMail,
+    mail: strangerMail('password-reset'),
     allowSignUp: true,
     sessionAllowed: sessionAllowedBy(identity),
     oauthAccessHeld: oauthAccessHeld(identity, consent),
@@ -108,7 +113,7 @@ export async function openAuthentication(
   opened.push(() => auth.close());
   return {
     attempts,
-    strangerMail,
+    signUpMail: strangerMail('sign-up'),
     authPool,
     analytics,
     consent,

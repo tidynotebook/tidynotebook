@@ -213,6 +213,7 @@ function noteActions(
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,
       keywords: 'delete trash remove',
+      careful: true,
       icon: noteTrashRow.icon,
     }),
   ];

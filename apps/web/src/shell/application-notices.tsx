@@ -24,6 +24,10 @@ const TrialNotice = lazy(async () => ({
   default: (await import('../features/accounts/trial-notice.tsx')).TrialNotice,
 }));
 
+const SharedItemNotice = lazy(async () => ({
+  default: (await import('./shared-item-notice.tsx')).SharedItemNotice,
+}));
+
 /** Whether this session already created one version of any note. */
 function useSavedOnce(): boolean {
   const saved = useNoteSaveFact((report) => report?.lastSavedAt != null);
@@ -126,6 +130,9 @@ export function ApplicationNotices({
           run={() => window.location.reload()}
         />
       )}
+      <Suspense fallback={null}>
+        <SharedItemNotice frame={frame} />
+      </Suspense>
       {session.error !== null && <Notice tone="info" message={session.error} />}
       {theme.syncError !== null && (
         <Notice tone="info" message={theme.syncError} />

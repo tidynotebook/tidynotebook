@@ -53,6 +53,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { countBucket } from '@tidynotebook/core';
@@ -61,16 +62,12 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
 import { PaletteField, PaletteStatus, StepState } from './palette-parts.tsx';
 import { PaletteRow, type Row } from './palette-row.tsx';
-import {
-  activeRowIndex,
-  pickAnnouncement,
-  type PaletteNote,
-} from '../lib/palette-items.ts';
+import { pickAnnouncement, type PaletteNote } from '../lib/palette-items.ts';
 
 import { track } from '../lib/product-analytics.ts';
 import { closeLoadedDeviceSearch } from './use-palette-search.ts';
-import { usePaletteNote } from './use-palette-note.ts';
-import { groupLabel } from './use-palette-rows.ts';
+import { noteStepAnnouncement, usePaletteNote } from './use-palette-note.ts';
+import { groupLabel, markOf } from './use-palette-rows.ts';
 import { usePaletteList } from './use-palette-list.ts';
 
 /** What the palette passes to the body of its open dialog. */
@@ -209,15 +206,29 @@ function useSearchReport(
   );
 }
 
-/** The mark of a list: the row a person chose, or the first good row. */
-function markOf(list: readonly Row[], chosen: string | null): number {
-  // A suggested task needs a selection before Enter can open it, so the mark
-  // starts on the first row that is not a suggestion.
-  return activeRowIndex(
-    list.findIndex((row) => row.id === chosen),
-    list.length,
-    list.findIndex((row) => row.kind !== 'action' || row.suggested !== true),
-  );
+/**
+ * A step that starts with a name, such as Rename, selects it, so the first
+ * key replaces it.
+ */
+function useSelectedName(
+  inputRef: RefObject<HTMLInputElement | null>,
+  names: boolean,
+): void {
+  useEffect(() => {
+    if (names) inputRef.current?.select();
+  }, [inputRef, names]);
+}
+
+function useMarkInView(
+  listRef: RefObject<HTMLUListElement | null>,
+  selected: string | null,
+  rows: readonly Row[],
+): void {
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [listRef, selected, rows]);
 }
 
 /** The open palette: its field, its one list and its keys. */
@@ -288,23 +299,14 @@ function PaletteDialog({
     setSelected(null);
   }, [listQuery, stepLabel]);
 
-  // A step that starts with a name, such as Rename, selects it, so the first
-  // key replaces it.
-  useEffect(() => {
-    if (note.step?.names === true) inputRef.current?.select();
-  }, [note.step?.names]);
-
   // An action that leaves while its step is open, such as the actions of a
   // note that closed, takes the palette back to the list of actions.
   useEffect(() => {
     if (stepId !== null && step === null) setStepId(null);
   }, [stepId, step]);
 
-  useEffect(() => {
-    listRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [selected, rows]);
+  useSelectedName(inputRef, note.step?.names === true);
+  useMarkInView(listRef, selected, rows);
 
   const fill = (text: string, nextStep: string | null = null): void => {
     setStepId(nextStep);
@@ -390,7 +392,7 @@ function PaletteDialog({
     inStep || searching ? '' : emptyResults(typed, rows, filterHint);
   const announcement =
     step === null || stepAction === null || stepChoices === null
-      ? (note.step?.label ?? '')
+      ? noteStepAnnouncement(note.step, rows.length)
       : pickAnnouncement(stepAction.label, step, stepChoices, rows.length);
   const placeholder =
     step?.placeholder ??

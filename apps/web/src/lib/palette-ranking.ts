@@ -44,13 +44,18 @@ export function recentNotes(
 type Words = {
   readonly label: NameWords;
   readonly keywords: NameWords;
+  readonly careful: boolean;
 };
 
 /** How well the words of an action answer one word, or `null`. */
-function wordScore(word: string, { label, keywords }: Words): number | null {
+function wordScore(
+  word: string,
+  { label, keywords, careful }: Words,
+): number | null {
   if (label.terms.includes(word)) return 4;
   if (label.terms.some((term) => term.startsWith(word))) return 3;
   if (keywords.terms.includes(word)) return 2;
+  if (careful) return null;
   if (keywords.terms.some((term) => term.startsWith(word))) return 1.5;
   const inside = label.text.includes(word) || keywords.text.includes(word);
   return inside && (word.length > 2 || /[^a-z]/.test(word)) ? 1 : null;
@@ -78,7 +83,8 @@ export type RankedActions = {
   readonly actions: readonly PaletteAction[];
   /**
    * False when the actions are a guess: their initials, or a word with a
-   * typing error. A guess must not come before a note.
+   * typing error. A guess must not come before a note, and Enter must not
+   * run one that a person did not mark.
    */
   readonly sure: boolean;
 };
@@ -105,6 +111,7 @@ export function rankActions(
     words: {
       label: nameWords(action.label),
       keywords: nameWords(action.keywords ?? ''),
+      careful: action.careful === true,
     },
   }));
   const typed = parts.join(' ');
@@ -126,7 +133,8 @@ export function rankActions(
   });
   if (sure.length > 0) return { actions: sure, sure: true };
   const initials = /^[a-z]{2,4}$/.test(typed)
-    ? best(({ label }) =>
+    ? best(({ label, careful }) =>
+        !careful &&
         label.terms
           .map((term) => term[0])
           .join('')
@@ -138,7 +146,7 @@ export function rankActions(
   if (initials.length > 0) return { actions: initials, sure: false };
   return {
     actions: best((words) =>
-      sumOf(parts.map((part) => nearScore(part, words))),
+      words.careful ? null : sumOf(parts.map((part) => nearScore(part, words))),
     ),
     sure: false,
   };

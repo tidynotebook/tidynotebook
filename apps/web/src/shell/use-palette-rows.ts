@@ -4,6 +4,7 @@ import { deadlineLabel } from '../features/tasks/date-labels.ts';
 import { taskDeadlineList } from '../features/tasks/lists.ts';
 import type { useTasks } from '../features/tasks/use-tasks.ts';
 import {
+  activeRowIndex,
   rankChoices,
   rankNotes,
   rankTasks,
@@ -13,7 +14,11 @@ import {
   type PaletteHit,
   type PaletteNote,
 } from '../lib/palette-items.ts';
-import { rankActions, recentNotes } from '../lib/palette-ranking.ts';
+import {
+  rankActions,
+  recentNotes,
+  type RankedActions,
+} from '../lib/palette-ranking.ts';
 import { filterChoices } from '../lib/palette-filters.ts';
 import { readFilters, type NoteSignals } from '@tidynotebook/core';
 import type { TagNotes } from '@tidynotebook/sync';
@@ -57,6 +62,29 @@ export function groupLabel(
         ? 'Tags'
         : 'Filters';
   return stepLabel ?? null;
+}
+
+/** The rows of the actions that answer a query. */
+export const actionRowsOf = ({
+  actions,
+  sure,
+}: RankedActions): readonly Row[] =>
+  actions.map((action) => ({
+    kind: 'action',
+    id: `palette-action-${action.id}`,
+    action,
+    ...(sure && action.careful !== true ? {} : { suggested: true }),
+  }));
+
+/** The mark of a list: the row a person chose, or the first good row. */
+export function markOf(list: readonly Row[], chosen: string | null): number {
+  // A suggestion needs a selection before Enter can run it, so the mark starts
+  // on the first row that is not one.
+  return activeRowIndex(
+    list.findIndex((row) => row.id === chosen),
+    list.length,
+    list.findIndex((row) => row.kind !== 'action' || row.suggested !== true),
+  );
 }
 
 export function usePaletteRows({
@@ -151,7 +179,7 @@ export function usePaletteRows({
           ? [...noteRows, ...filterRows]
           : [...filterRows, ...noteRows];
       const ranked = rankActions(words, actions);
-      const actionRows = ranked.actions.map(actionRow);
+      const actionRows = actionRowsOf(ranked);
       const addTask = actions.find((action) => action.id === 'add-task');
       const suggestion: readonly Row[] =
         addTask === undefined || ranked.actions.includes(addTask)

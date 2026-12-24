@@ -35,6 +35,7 @@ export type Row =
       readonly kind: 'action';
       readonly id: string;
       readonly action: PaletteAction;
+      /** Enter runs this row only after a person marked it. */
       readonly suggested?: true;
     }
   | {

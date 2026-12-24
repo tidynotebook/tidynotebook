@@ -33,7 +33,6 @@ import {
   type CalendarDate,
   type DailyNoteSettings,
 } from '@tidynotebook/core';
-import { isLocalStorageError } from '@tidynotebook/sync';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
@@ -60,9 +59,11 @@ import {
 } from '../../lib/member-settings.ts';
 import { today } from './account-day.ts';
 import {
+  type DailyNoteListener,
   type DailyNotesValue,
   DailyNotesContext,
 } from './daily-notes-context.ts';
+import { usePendingOpen } from './pending-open.ts';
 
 /** The settings that one answer of the server states. */
 function settingsOfAnswer(answer: DailyNoteSettings): DailyNoteSettings {
@@ -99,6 +100,9 @@ const dailyNoteSettingsSource: MemberSettingsSource<DailyNoteSettings> = {
   refusal: (status, error) => settingsProblem(status, problemMessage(error)),
 };
 
+/** How long an open waits for settings that do not arrive. */
+const settingsWaitMs = 5000;
+
 /** Holds the daily notes of the open workspace for every screen of the frame. */
 export function DailyNotesProvider({
   workspaceId,
@@ -123,124 +127,98 @@ export function DailyNotesProvider({
   );
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const opening = useRef(false);
-  // An open that came while the settings were loading, which runs as soon as
-  // they arrive.
-  const pendingOpen = useRef<{
-    readonly date: CalendarDate;
-    readonly replace: boolean;
-  } | null>(null);
+  // An open that came while the settings or the notes were loading runs as
+  // soon as they arrive.
+  const { hold, take, cancel } = usePendingOpen();
 
   // What a lookup and a new note read, kept current for the async open.
   const live = useRef({ store, accountId, workspaceId, settings, files });
   live.current = { store, accountId, workspaceId, settings, files };
 
   const openDate = useCallback(
-    (date: CalendarDate, replace: boolean): void => {
-      if (opening.current) return;
-      const current = live.current;
-      const activeStore = current.store;
-      const activeAccount = current.accountId;
-      if (activeStore === null || activeAccount === null) {
+    async (
+      date: CalendarDate,
+      replace: boolean,
+      heard?: DailyNoteListener,
+    ): Promise<boolean> => {
+      if (opening.current) return false;
+      const { store, accountId, workspaceId, settings, files } = live.current;
+      if (store === null || accountId === null) {
         setOpenProblem(dailyNoteProblems.storage);
-        return;
+        return false;
       }
       // The path of a date comes from the layout of the member, so an open
       // waits for the settings, and it cannot happen without them.
-      if (current.settings.status === 'loading') {
-        pendingOpen.current = { date, replace };
-        return;
-      }
-      if (current.settings.status === 'unavailable') {
+      if (settings.status === 'loading')
+        return hold(
+          { date, replace, heard },
+          {
+            after: settingsWaitMs,
+            run: () => setOpenProblem(dailyNoteProblems.settings),
+          },
+        );
+      if (settings.status === 'unavailable') {
         setOpenProblem(dailyNoteProblems.settings);
-        return;
+        return false;
       }
-      const settings = current.settings.settings;
+      const layout = settings.settings;
+      const listed = dailyNoteOf(files.notes, date, layout);
+      // The note of the date or its template can be in a list that did not
+      // arrive yet, and a second note of the date is a conflict.
+      if (listed === null && !files.complete)
+        return hold({ date, replace, heard });
+      const path = dailyNotePath(date, layout);
+      const templateId = effectiveTemplateId(layout, files.notes);
+      const state = { noteMadeAt: Date.now() };
       opening.current = true;
       setOpenProblem(null);
-      const workspace = current.workspaceId;
-      void (async (): Promise<void> => {
-        try {
-          let fileId = dailyNoteOf(current.files.notes, date, settings);
-          if (fileId === null) {
-            // The list of the frame is bounded, and a note of this device
-            // that no list has read yet is still the note of its date.
-            const local = await activeStore
-              .listLocalFiles(activeAccount, workspace)
-              .catch(() => []);
-            fileId = dailyNoteOf(
-              local.filter((file) => file.kind === 'note' && !file.deleted),
-              date,
-              settings,
-            );
-          }
-          if (fileId !== null) {
-            openedDaily(fileId, replace);
-            await navigate(`/w/${workspace}/notes/${fileId}`, { replace });
-            return;
-          }
-          const templateId = effectiveTemplateId(settings, current.files.notes);
-          const text =
-            templateId === null
-              ? ''
-              : await import('../../shell/note-text.ts')
-                  .then(({ readNoteText }) =>
-                    readNoteText(
-                      activeStore,
-                      activeAccount,
-                      workspace,
-                      templateId,
-                    ),
-                  )
-                  .catch(() => null);
-          if (text === null) {
-            setOpenProblem(dailyNoteProblems.template);
-            return;
-          }
-          const state = { noteMadeAt: Date.now() };
-          // The placeholders of the template take the date and the name of
-          // this note and the time of now, once, and the note stores the
-          // result.
-          try {
-            const { writeNewNote } =
-              await import('../notes/create-workspace-note.ts');
-            fileId = await writeNewNote(
-              activeStore,
-              activeAccount,
-              workspace,
-              dailyNotePath(date, settings),
-              text,
-              date,
-            );
-          } catch (failure: unknown) {
-            setOpenProblem(
-              isLocalStorageError(failure) && failure.kind === 'quota'
-                ? dailyNoteProblems.quota
-                : dailyNoteProblems.write,
-            );
-            return;
-          }
-          if (templateId !== null && !replace) track('template.applied', {});
-          openedDaily(fileId, replace);
-          await navigate(`/w/${workspace}/notes/${fileId}`, { replace, state });
-        } finally {
-          opening.current = false;
+      try {
+        const note =
+          listed === null
+            ? await import('./make-daily-note.ts').then(
+                ({ localDailyNote }) =>
+                  localDailyNote(
+                    { store, accountId, workspaceId },
+                    date,
+                    layout,
+                    path,
+                    templateId,
+                  ),
+                () => ({ problem: dailyNoteProblems.write }),
+              )
+            : { fileId: listed, made: false };
+        if ('problem' in note) {
+          setOpenProblem(note.problem);
+          return false;
         }
-      })();
+        const { fileId, made } = note;
+        if (made && templateId !== null && !replace)
+          track('template.applied', {});
+        openedDaily(fileId, replace);
+        heard?.(fileId, path);
+        await navigate(
+          `/w/${workspaceId}/notes/${fileId}`,
+          made ? { replace, state } : { replace },
+        );
+        return true;
+      } finally {
+        opening.current = false;
+      }
     },
-    [navigate],
+    [navigate, hold],
   );
 
   useEffect(() => {
     if (settings.status === 'loading') return;
-    const pending = pendingOpen.current;
-    pendingOpen.current = null;
-    if (pending !== null) openDate(pending.date, pending.replace);
-  }, [settings.status, openDate]);
+    const pending = take();
+    if (pending !== null)
+      void openDate(pending.date, pending.replace, pending.heard).then(
+        pending.ended,
+      );
+  }, [settings.status, files.complete, openDate, take]);
 
-  const open = useCallback(
-    (date: CalendarDate): void => {
-      openDate(date, false);
-    },
+  const open = useCallback<DailyNotesValue['open']>(
+    (date, heard) => openDate(date, false, heard),
     [openDate],
   );
 
@@ -259,7 +237,8 @@ export function DailyNotesProvider({
     }),
     decided: false,
   });
-  const waiting = files.loading || store === null;
+  // The start asks nobody, so it waits for the server without a limit.
+  const waiting = files.loading || !files.complete || store === null;
   useEffect(() => {
     const first = start.current;
     if (first.decided) return;
@@ -280,12 +259,12 @@ export function DailyNotesProvider({
         stillOnStart,
       })
     )
-      openDate(today(zone), true);
+      void openDate(today(zone), true);
   }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(
-    () => ({ settings, save, saveProblem, open, waiting, openProblem }),
-    [settings, save, saveProblem, open, waiting, openProblem],
+    () => ({ settings, save, saveProblem, open, cancel, waiting, openProblem }),
+    [settings, save, saveProblem, open, cancel, waiting, openProblem],
   );
   return (
     <DailyNotesContext.Provider value={value}>

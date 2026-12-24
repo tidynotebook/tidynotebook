@@ -58,7 +58,7 @@ export function SidebarCalendarView({
               : dailyNoteDate(frame.openNotePath, layout)
           }
           daysWithNotes={markedDays}
-          onOpen={daily.open}
+          onOpen={(date) => void daily.open(date)}
         />
       </Suspense>
       {daily.openProblem === null ? null : (

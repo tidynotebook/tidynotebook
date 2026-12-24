@@ -64,6 +64,33 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Asks the server after a pause. A refusal is an answer with no hit. */
+async function askServer(
+  workspaceId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<readonly PaletteHit[]> {
+  await pause(serverDelayMs, signal);
+  const { data, error } = await searchRemote({
+    path: { workspaceId },
+    query: { query, limit: 50 },
+    signal,
+  });
+  return error !== undefined || data === undefined ? [] : data.hits;
+}
+
+/** What a query asks of the device and of the server, which knows no filter. */
+function sourcesOf(query: string) {
+  const { text, filters, open } = readFilters(query);
+  const deviceOnly = needsDevice(filters);
+  return {
+    asked: text !== '' || filters.length > 0,
+    words: filters.length + open.length === 0 ? query.trim() : text,
+    deviceOnly,
+    forServer: text !== '' && !deviceOnly,
+  };
+}
+
 /** Reads the content matches of one query from this device and the server. */
 export function useContentHits(
   query: string,
@@ -83,17 +110,10 @@ export function useContentHits(
     [notes],
   );
 
-  const { asked, words, deviceOnly, forServer } = useMemo(() => {
-    const { text, filters, open } = readFilters(query);
-    const deviceOnly = needsDevice(filters);
-    return {
-      asked: text !== '' || filters.length > 0,
-      // The server knows no filter. Without one it reads the query as typed.
-      words: filters.length + open.length === 0 ? query.trim() : text,
-      deviceOnly,
-      forServer: text !== '' && !deviceOnly,
-    };
-  }, [query]);
+  const { asked, words, deviceOnly, forServer } = useMemo(
+    () => sourcesOf(query),
+    [query],
+  );
   const request = useMemo(
     () => ({ query, store, accountId, workspaceId }),
     [query, store, accountId, workspaceId],
@@ -198,16 +218,11 @@ export function useContentHits(
           },
           asksServer
             ? async () => {
-                await pause(serverDelayMs, controller.signal);
-                const result = await searchRemote({
-                  path: { workspaceId },
-                  query: { query: words, limit: 50 },
-                  signal: controller.signal,
-                });
-                const hits =
-                  result.error !== undefined || result.data === undefined
-                    ? []
-                    : result.data.hits;
+                const hits = await askServer(
+                  workspaceId,
+                  words,
+                  controller.signal,
+                );
                 if (!controller.signal.aborted) setRemote({ request, hits });
                 return hits;
               }

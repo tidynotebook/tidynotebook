@@ -32,7 +32,7 @@ import { filterTest, noContents } from './note-filters.ts';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { excerptOf } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
-import { createTermLists } from './term-lists.ts';
+import { createTermLists, type TermLists } from './term-lists.ts';
 
 /** One accepted or draft note that is safe to search in the active partition. */
 export type LocalSearchFile = {
@@ -156,6 +156,76 @@ function tagsIn(entries: readonly (Entry | undefined)[]): readonly TagNotes[] {
         : [{ fileId: entry.fileId, tags: entry.body.tags }],
     ),
   );
+}
+
+/** The notes that pass, the last changed first. */
+function lastChanged(
+  entries: readonly (Entry | undefined)[],
+  passes: (entry: Entry) => boolean,
+  changedAt: (entry: Entry) => number | null,
+): readonly Entry[] {
+  return entries
+    .flatMap((entry) =>
+      entry !== undefined && passes(entry)
+        ? [{ entry, changed: changedAt(entry) ?? 0 }]
+        : [],
+    )
+    .sort(
+      (left, right) =>
+        right.changed - left.changed ||
+        (left.entry.path < right.entry.path ? -1 : 1),
+    )
+    .map(({ entry }) => entry);
+}
+
+const sizeOf = (notes: number, bodies: number, words: number) => ({
+  notes,
+  averageLength: Math.max(1, words / Math.max(1, bodies)),
+});
+
+function searchEntries(
+  query: string,
+  limit: number,
+  source: {
+    readonly lists: TermLists;
+    readonly entries: readonly (Entry | undefined)[];
+    readonly signals: ReadonlyMap<string, NoteSignals>;
+    readonly now: number;
+    /** The size of the index after `readFor`. */
+    readonly size: () => ReturnType<typeof sizeOf>;
+    /** Parses waiting notes that can hold the words and can pass. */
+    readonly readFor: (
+      parts: readonly QueryPart[],
+      canPass: (entry: Entry) => boolean,
+    ) => void;
+  },
+): readonly SearchHit[] {
+  const { lists, entries, signals, now } = source;
+  const { text, filters } = readFilters(query, now);
+  const parts = queryParts(text);
+  if (parts.length === 0 && filters.length === 0) return [];
+  const changedAt = ({ fileId }: Entry): number | null =>
+    signals.get(fileId)?.changedAt ?? null;
+  // These filters need no text of a note.
+  const known = filters.filter(
+    ({ kind }) => kind === 'in' || kind === 'changed',
+  );
+  if (parts.length > 0 || known.length < filters.length) {
+    const canPass = filterTest(known);
+    source.readFor(parts, (entry) => canPass(entry, changedAt(entry)));
+  }
+  const holds = filterTest(filters);
+  const passes = (entry: Entry): boolean => holds(entry, changedAt(entry));
+  const found =
+    parts.length === 0
+      ? lastChanged(entries, passes, changedAt).slice(0, limit)
+      : rankMatches(
+          text,
+          parts,
+          { lists, notes: entries, size: source.size(), signals, now, passes },
+          limit,
+        );
+  return found.map((entry) => hitOf(entry, parts));
 }
 
 /** A new index with no note. */
@@ -308,49 +378,15 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       signals = known;
     },
     parses: () => parses,
-    search: (query, limit = defaultSearchLimit) => {
-      const { text, filters } = readFilters(query, now());
-      const parts = queryParts(text);
-      if (parts.length === 0 && filters.length === 0) return [];
-      const changedAt = ({ fileId }: Entry): number | null =>
-        signals.get(fileId)?.changedAt ?? null;
-      const outside = filters.filter(
-        ({ kind }) => kind === 'in' || kind === 'changed',
-      );
-      if (
-        waiting.size > 0 &&
-        (parts.length > 0 || outside.length < filters.length)
-      ) {
-        const canPass = filterTest(outside);
-        readFor(parts, (entry) => canPass(entry, changedAt(entry)));
-      }
-      const holds = filterTest(filters);
-      const passes = (entry: Entry) => holds(entry, changedAt(entry));
-      if (parts.length === 0)
-        return entries
-          .flatMap((entry) =>
-            entry !== undefined && passes(entry)
-              ? [{ entry, changed: changedAt(entry) ?? 0 }]
-              : [],
-          )
-          .sort(
-            (left, right) =>
-              right.changed - left.changed ||
-              (left.entry.path < right.entry.path ? -1 : 1),
-          )
-          .slice(0, limit)
-          .map(({ entry }) => hitOf(entry, parts));
-      const size = {
-        notes: places.size,
-        averageLength: Math.max(1, bodyWords / Math.max(1, bodies)),
-      };
-      return rankMatches(
-        text,
-        parts,
-        { lists, notes: entries, size, signals, now: now(), passes },
-        limit,
-      ).map((entry) => hitOf(entry, parts));
-    },
+    search: (query, limit = defaultSearchLimit) =>
+      searchEntries(query, limit, {
+        lists,
+        entries,
+        signals,
+        now: now(),
+        size: () => sizeOf(places.size, bodies, bodyWords),
+        readFor: waiting.size === 0 ? () => {} : readFor,
+      }),
     tags: () => tagsIn(entries),
   };
 }
