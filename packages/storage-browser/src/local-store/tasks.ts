@@ -10,6 +10,17 @@ import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { appliedRevision, releaseFollowing } from './task-follow.ts';
+import {
+  closeGap,
+  dropUndo,
+  holdsChange,
+  followAnswer,
+  moveUndo,
+  pausedTo,
+  pauseUndo,
+  resumeUndo,
+  type TaskKey,
+} from './task-gaps.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
@@ -21,6 +32,13 @@ function queuedTasks(tables: Tables, partition: TaskPartition) {
     .where(partitionIndex)
     .equals([serverOrigin, accountId, workspaceId]);
 }
+
+/** The command at the end of the queue of one partition. */
+const lastCommand = (tables: Tables, key: readonly string[]) =>
+  tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between([...key, 0], [...key, Number.MAX_SAFE_INTEGER], true, true)
+    .last();
 
 export async function confirmTaskAnswers(
   tables: Tables,
@@ -100,10 +118,16 @@ async function insertCommand(
       );
     return;
   }
-  const previous = await tables.taskQueue
-    .where('[serverOrigin+accountId+workspaceId+sequence]')
-    .between([...key, 0], [...key, Number.MAX_SAFE_INTEGER], true, true)
-    .last();
+  const previous = await lastCommand(tables, key);
+  const taken =
+    follows === undefined
+      ? undefined
+      : await tables.taskQueue.get([
+          serverOrigin,
+          accountId,
+          workspaceId,
+          follows,
+        ]);
   await tables.taskQueue.add({
     serverOrigin,
     accountId,
@@ -118,66 +142,11 @@ async function insertCommand(
     refusal: null,
     conflicts: [],
     ...(follows !== undefined && { follows }),
+    ...(taken?.refusal && { uncountedTo: pausedTo }),
   });
 }
 
-type TaskKey = [string, string, string, string];
-
-/**
- * Moves the later commands of a task over a discarded one.
- *
- * Each command names the revision that the ones before it lead to. The server
- * never took the discarded one, so it refuses the revision that counts it.
- * None of the later commands was sent, because each waited for this one. An
- * undo of the discarded command has nothing to take back, so it goes too.
- */
-async function closeGap(
-  { tables }: LocalStoreContext,
-  {
-    serverOrigin,
-    accountId,
-    workspaceId,
-    mutationId,
-    sequence,
-    command,
-  }: TaskQueueEntry & TaskPartition,
-): Promise<void> {
-  if (!('seenRevision' in command.body) || !('taskId' in command)) return;
-  const seen = command.body.seenRevision ?? 0;
-  const later = await queuedTasks(tables, {
-    serverOrigin,
-    accountId,
-    workspaceId,
-  })
-    .filter((row) => row.sequence > sequence && row.refusal === null)
-    .sortBy('sequence');
-  let gap = 1;
-  for (const row of later) {
-    if (row.follows === mutationId) {
-      gap += 1;
-      await tables.taskQueue.delete([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        row.mutationId,
-      ]);
-      continue;
-    }
-    const next = structuredClone(row.command);
-    if (
-      !('taskId' in next) ||
-      next.taskId !== command.taskId ||
-      next.body.seenRevision === undefined ||
-      next.body.seenRevision <= seen
-    )
-      continue;
-    next.body.seenRevision -= gap;
-    const digest = await Dexie.waitFor(taskCommandDigest(workspaceId, next));
-    await tables.taskQueue.put({ ...row, command: next, digest });
-  }
-}
-
-/** Repeats a refused command, replaces it in its place, or drops it. */
+/** Repeats a refused command, replaces it, or drops it. */
 async function resolveRefused(
   ctx: LocalStoreContext,
   key: TaskKey,
@@ -185,9 +154,11 @@ async function resolveRefused(
   digest: string | null,
 ): Promise<void> {
   const { tables } = ctx;
-  const [, accountId, workspaceId, mutationId] = key;
+  const [serverOrigin, accountId, workspaceId, mutationId] = key;
   const row = await tables.taskQueue.get(key);
   if (!row || row.refusal === null) return;
+  const { sequence: last = row.sequence } =
+    (await lastCommand(tables, [serverOrigin, accountId, workspaceId])) ?? {};
   if (replacement?.body.mutationId === mutationId) {
     if (row.failed === undefined || row.digest !== digest)
       throw new LocalStorageError(
@@ -196,16 +167,46 @@ async function resolveRefused(
       );
     const { failed: _tries, ...fresh } = row;
     await tables.taskReceipts.delete(key);
-    await tables.taskQueue.put({ ...fresh, refusal: null });
+    await tables.taskQueue.put({ ...fresh, refusal: null, uncountedTo: last });
+    await resumeUndo(tables, row, last);
     return;
   }
   await tables.taskQueue.delete(key);
-  // The later commands of the task build on this one.
-  if (replacement && digest)
+  if (replacement && digest) {
     await insertCommand(ctx, accountId, workspaceId, replacement, digest, {
-      place: row.sequence,
+      // The later commands of a task wait for its creation.
+      ...(row.command.operation === 'createTask' && { place: row.sequence }),
     });
-  else if (row.failed !== undefined) await closeGap(ctx, row);
+    await moveUndo(tables, row, replacement.body.mutationId, last + 1);
+    return;
+  }
+  const taskId = 'taskId' in row.command ? row.command.taskId : null;
+  const mirror =
+    row.failed === undefined || taskId === null
+      ? undefined
+      : await tables.tasks.get([serverOrigin, accountId, workspaceId, taskId]);
+  if (mirror === undefined || !holdsChange(mirror.task, row.command)) {
+    await dropUndo(tables, row);
+    return;
+  }
+  const { revision } = mirror.task;
+  await tables.taskReceipts.put({
+    serverOrigin,
+    accountId,
+    workspaceId,
+    mutationId,
+    digest: row.digest,
+    result: 'applied',
+    revision,
+  });
+  // No later command counted this one while it waited in Needs attention.
+  const uncounted = { ...row, uncountedTo: pausedTo };
+  // The task can also hold a newer change of another device.
+  const isChanged =
+    'seenRevision' in row.command.body &&
+    revision === (row.command.body.seenRevision ?? 0) + 1;
+  await followAnswer(tables, uncounted, { revision, isChanged });
+  await resumeUndo(tables, row, last);
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
@@ -485,13 +486,26 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               result: 'kind' in answer ? answer.kind : 'emptied',
               ...(revision !== undefined && { revision }),
             });
-            if (refusal !== null)
+            const { failed: _tries, ...answered } = row;
+            if (refusal !== null) {
               await tables.taskQueue.put({
-                ...row,
+                ...answered,
                 refusal,
                 conflicts: 'conflicts' in answer ? answer.conflicts : [],
+                ...('failed' in answer &&
+                  answer.failed && { failed: answer.failed }),
               });
-            else if (accepted) await tables.taskQueue.put({ ...row, accepted });
+            } else if (accepted)
+              await tables.taskQueue.put({ ...answered, accepted });
+            if (refusal !== null) await pauseUndo(tables, row);
+            const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+            if (refusal !== null && !isChanged) await closeGap(tables, row);
+            else if ('task' in answer)
+              await followAnswer(tables, row, {
+                revision: answer.task.revision,
+                isChanged,
+                conflicts: 'conflicts' in answer ? answer.conflicts : [],
+              });
           },
         ),
       );
@@ -517,8 +531,10 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         replacement && (await taskCommandDigest(workspaceId, replacement));
       const key: TaskKey = [serverOrigin, accountId, workspaceId, mutationId];
       await guard('resolving a refused task command', () =>
-        db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          resolveRefused(ctx, key, replacement, digest),
+        db.transaction(
+          'rw',
+          [tables.taskQueue, tables.taskReceipts, tables.tasks],
+          async () => resolveRefused(ctx, key, replacement, digest),
         ),
       );
       changed(accountId, workspaceId);

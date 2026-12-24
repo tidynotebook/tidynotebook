@@ -11,8 +11,11 @@ import type { Problem } from './queue.ts';
 
 /** How often the server failed to process one command, and when it last did. */
 export type FailedTries = {
+  /** The place in the list of waits. */
   readonly count: number;
   readonly at: string;
+  /** The failures that belong to the command. Only these use up the tries. */
+  readonly proved?: number;
   /**
    * Whether nothing shows that the last failure belongs to the command: the
    * server accepted no other command in that pass, so it can be down.
@@ -41,11 +44,12 @@ export function afterFailure(
   { status, isProved }: Failure,
   now: number,
 ): FailedTries {
-  const before = failed?.count ?? 0;
+  const { count: before, proved = 0 } = failed ?? { count: 0 };
   const at = new Date(now).toISOString();
-  if (isProved) return { count: before + 1, at };
-  const count = status === 500 ? Math.min(before + 1, waitsMs.length) : before;
-  return { count, at, unproved: true };
+  const count =
+    isProved || status === 500 ? Math.min(before + 1, waitsMs.length) : before;
+  if (isProved) return { count, at, proved: proved + 1 };
+  return { count, at, ...(proved > 0 && { proved }), unproved: true };
 }
 
 /**
@@ -67,7 +71,7 @@ export function isDue(
 
 /** Whether a command had all its tries, so the person must decide. */
 export function isSpent(failed: FailedTries): boolean {
-  return failed.count > waitsMs.length;
+  return (failed.proved ?? 0) > waitsMs.length;
 }
 
 /** Whether the server answered that it failed, and not the connection. */

@@ -571,6 +571,7 @@ async function spentEdit(t: TestContext, undoOf?: string) {
   await tasks.settle(accountId, workspaceId, first, {
     kind: 'refused',
     reason: 'internal_error',
+    failed: { count: 5, proved: 6, at: '2026-12-25T01:00:00.000Z' },
   });
   return tasks;
 }
@@ -650,6 +651,43 @@ await test('the undo of a task change goes after Apply again, with the answered 
   assert.equal(released.command.body.seenRevision, 8);
 });
 
+await test('an undo that goes because of a refusal leaves the count of the later changes', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  await tasks.enqueue(accountId, workspaceId, titleOf('three', 6));
+  const [first, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(first && undo);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [, last] = await tasks.list(accountId, workspaceId);
+  assert.equal(last?.mutationId, 'three');
+  assert.ok('seenRevision' in last.command.body);
+  assert.equal(last.command.body.seenRevision, 4);
+});
+
+await test('the undo of a refused change follows the new request of it', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  const [first] = await tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'field_conflict',
+  });
+  await tasks.resolve(accountId, workspaceId, 'one', titleOf('again', 7));
+  const undo = (await tasks.list(accountId, workspaceId)).find(
+    ({ mutationId }) => mutationId === 'two',
+  );
+  assert.equal(undo?.follows, 'again');
+});
+
 await test('a task change that the server can hold goes again as the same request', async (t) => {
   const tasks = await spentEdit(t);
   const [before] = await tasks.list(accountId, workspaceId);
@@ -660,7 +698,7 @@ await test('a task change that the server can hold goes again as the same reques
   await tasks.resolve(accountId, workspaceId, 'one', before.command);
   const [again] = await tasks.list(accountId, workspaceId);
   const { failed: _tries, ...fresh } = before;
-  assert.deepEqual(again, { ...fresh, refusal: null });
+  assert.deepEqual(again, { ...fresh, refusal: null, uncountedTo: 4 });
   await tasks.settle(accountId, workspaceId, again, {
     kind: 'refused',
     reason: 'invalid',

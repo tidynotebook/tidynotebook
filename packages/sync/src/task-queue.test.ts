@@ -329,17 +329,41 @@ await test('a 503 counts against a command only when the server accepts another 
   const failed = () => queue.rows.get('create-slow')?.failed;
   assert.equal(await queue.pass(), 'held');
   assert.equal(queue.rows.has('create-good'), false);
-  assert.deepEqual(failed(), { count: 1, at: new Date(0).toISOString() });
+  assert.deepEqual(failed(), {
+    count: 1,
+    proved: 1,
+    at: new Date(0).toISOString(),
+  });
   queue.now += minute;
   await queue.pass();
-  assert.equal(failed()?.count, 1);
+  assert.equal(failed()?.proved, 1);
   // The command that failed goes last, and the proof came before it.
   queue.now += minute;
   queue.add(createOf('fine'));
   await queue.pass();
   assert.deepEqual(queue.sent, ['create-fine', 'create-slow']);
-  assert.equal(failed()?.count, 2);
+  assert.equal(failed()?.proved, 2);
 });
+
+for (const status of [500, 503])
+  await test(`a long time with only ${String(status)} uses no try of a command`, async () => {
+    let isDown = true;
+    const queue = taskQueueOf([createOf('slow'), createOf('good')], (id) =>
+      isDown || id === 'create-slow'
+        ? failedWith(status, 'storage_unavailable')
+        : accepted,
+    );
+    for (; queue.now < 180 * minute; queue.now += minute) await queue.pass();
+    assert.equal(queue.rows.get('create-slow')?.failed?.proved, undefined);
+    isDown = false;
+    await queue.pass();
+    queue.now += 60 * minute;
+    await queue.pass();
+    const slow = queue.rows.get('create-slow');
+    assert.equal(queue.rows.has('create-good'), false);
+    assert.equal(slow?.refusal, null);
+    assert.ok((slow.failed?.proved ?? 0) <= 2);
+  });
 
 await test('commands that always get 503 do not block the others', async () => {
   const slow = ['a', 'b', 'c', 'd', 'e'];

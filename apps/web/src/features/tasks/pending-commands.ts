@@ -30,8 +30,16 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  for (const { command, refusal, accepted, createdAt, sequence } of entries) {
+  const refused = new Set(
+    entries.flatMap(({ mutationId, refusal }) =>
+      refusal === null ? [] : [mutationId],
+    ),
+  );
+  for (const entry of entries) {
+    const { command, refusal, accepted, createdAt, sequence, follows } = entry;
     if (refusal !== null) continue;
+    // A change that waits in Needs attention has nothing to undo.
+    if (follows !== undefined && refused.has(follows)) continue;
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;
@@ -112,12 +120,8 @@ export function applyPendingTasks(
                     id: command.body.mutationId,
                     replaceId: command.body.command.id,
                     reminder: command.body.command.reminder,
-                    seenRevision: command.body.seenRevision,
                   }
-                : {
-                    ...command.body.command,
-                    seenRevision: command.body.seenRevision,
-                  }
+                : command.body.command
               : command.operation === 'trashTask'
                 ? {
                     kind: 'trash' as const,
@@ -126,6 +130,8 @@ export function applyPendingTasks(
                 : command.operation === 'restoreTask'
                   ? { kind: 'restore' as const }
                   : { kind: 'purge' as const };
+          // This edit names no revision, so the words stay on the screen when
+          // the queue knows a newer revision than the feed brought.
           return applyTaskCommand(task, edit, {
             role,
             at,
@@ -138,7 +144,12 @@ export function applyPendingTasks(
       }
     };
     const result = resolve();
-    if ('task' in result) byId.set(task.id, result.task);
+    // The next change counts each waiting one. The queue corrects the count
+    // when the server answers that a change did nothing.
+    byId.set(task.id, {
+      ...('task' in result ? result.task : task),
+      revision: task.revision + 1,
+    });
     if (
       result.kind === 'applied' &&
       (task.due?.date !== result.task.due?.date ||

@@ -1,10 +1,4 @@
 import { useChannelAttention } from '../../pwa/channel-attention.ts';
-import { generateUUID } from '@tidynotebook/core';
-import type {
-  LocalStore,
-  QueuedTaskCommand,
-  TaskQueueEntry,
-} from '@tidynotebook/sync';
 import {
   PreviewBlock,
   Inline,
@@ -62,6 +56,7 @@ import {
   retryParked,
   type ParkedPlace,
 } from './parked-actions.ts';
+import { commandAgain } from './command-again.ts';
 import { taskChangeWords } from './task-change-words.ts';
 import { useNow } from '../../shell/now.ts';
 
@@ -238,27 +233,6 @@ export function ParkedSaveRow({
 }
 
 /** The routed Needs attention screen of one workspace. */
-/**
- * The command that "Apply again" sends. A command that the server failed to
- * process keeps its identity, because the server can hold it already.
- */
-async function commandAgain(
-  store: LocalStore,
-  accountId: string,
-  workspaceId: string,
-  entry: TaskQueueEntry,
-): Promise<QueuedTaskCommand> {
-  const copy = structuredClone(entry.command);
-  if (entry.failed !== undefined) return copy;
-  copy.body.mutationId = generateUUID();
-  if ('taskId' in copy) {
-    const mirror = await store.tasks.read(accountId, workspaceId);
-    const current = mirror.tasks.find((task) => task.id === copy.taskId);
-    if (current) copy.body.seenRevision = current.revision;
-  }
-  return copy;
-}
-
 export function AttentionRoute(): ReactNode {
   const params = useParams();
   const workspaceId =
@@ -406,6 +380,7 @@ export function AttentionRoute(): ReactNode {
                     store,
                     accountId,
                     workspaceId,
+                    role ?? 'viewer',
                     entry,
                   );
                   await store.tasks.resolve(
