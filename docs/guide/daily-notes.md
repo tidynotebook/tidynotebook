@@ -17,6 +17,10 @@ the app makes one. A dot marks each day that has a note.
 To see today's note each time you open the app, open **Settings**, then
 **General**. Set **Open first** to **Today's daily note**.
 
+The panel on the right shows the to-dos that are due on the day of the note. In
+the note of today, it also shows the to-dos that are late. See
+[Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+
 ## Reuse text with a template
 
 A template is a normal note in the folder **Templates**.

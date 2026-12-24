@@ -6,8 +6,10 @@
  * account may read every workspace of it. Before each outbound batch, the
  * server reads which workspaces the session may still read, drops every other
  * workspace from the set, and sends a notice for the changed workspaces that
- * remain. A notice asks for a feed read and carries nothing else, so these
- * rules decide only who hears of a change.
+ * remain. A dropped workspace returns to the set when the session may read it
+ * again, for example after the unlock of an account. A notice asks for a feed
+ * read and carries nothing else, so these rules decide only who hears of a
+ * change.
  */
 
 /** The subscription set of one stream. */
@@ -15,12 +17,15 @@ export type NoticeSubscription = {
   /** The generation of the set, or 0 before the first set. */
   readonly generation: number;
   readonly workspaceIds: ReadonlySet<string>;
+  /** The workspaces of the accepted set that the session may not read now. */
+  readonly lostIds: ReadonlySet<string>;
 };
 
 /** A stream before its first set, which hears of nothing. */
 export const emptySubscription: NoticeSubscription = {
   generation: 0,
   workspaceIds: new Set(),
+  lostIds: new Set(),
 };
 
 /** Why a new set is refused. The set before it stays in force. */
@@ -54,6 +59,7 @@ export function replaceSubscription(
     subscription: {
       generation: request.generation,
       workspaceIds: new Set(request.workspaceIds),
+      lostIds: new Set(),
     },
   };
 }
@@ -65,6 +71,9 @@ export function replaceSubscription(
  * `readable` every workspace that the session may read now. A workspace of the
  * set that is no longer readable leaves the set, and no notice names it. The
  * notices go to the changed workspaces that stay in the set, in a stable order.
+ *
+ * `restored` tells that a lost workspace is readable again. No notice named
+ * its changes in between, so the client must read its set again.
  */
 export function noticeBatch(
   subscription: NoticeSubscription,
@@ -73,15 +82,25 @@ export function noticeBatch(
 ): {
   readonly subscription: NoticeSubscription;
   readonly notify: readonly string[];
+  readonly restored: boolean;
 } {
+  const { generation, workspaceIds, lostIds } = subscription;
   const allowed = new Set(readable);
-  const kept = [...subscription.workspaceIds].filter((id) => allowed.has(id));
+  const requested = [...workspaceIds, ...lostIds];
+  const kept = requested.filter((id) => allowed.has(id));
+  const lost = requested.filter((id) => !allowed.has(id));
+  const restored = kept.some((id) => lostIds.has(id));
   const next: NoticeSubscription =
-    kept.length === subscription.workspaceIds.size
+    !restored && lost.length === lostIds.size
       ? subscription
-      : { generation: subscription.generation, workspaceIds: new Set(kept) };
+      : {
+          generation,
+          workspaceIds: new Set(kept),
+          lostIds: new Set(lost),
+        };
   return {
     subscription: next,
     notify: kept.filter((id) => changed.has(id)).sort(),
+    restored,
   };
 }

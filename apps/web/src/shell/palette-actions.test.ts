@@ -51,6 +51,7 @@ const note: NoteScreenActions = {
   deleteAndLeave: null,
   moveToFolder: null,
   duplicate: null,
+  makeTask: null,
   attachImage: null,
   exportMarkdown: null,
   printNote: () => {},

@@ -20,7 +20,7 @@ import {
   RequestContractError,
   unwrapDomain,
 } from '../plugins/problem.ts';
-import { readProperty } from '../values.ts';
+import { readProperty, storableText } from '../values.ts';
 import { readOptionalText, readText, replayMark } from './files.ts';
 
 type TaskWriteOperation =
@@ -59,7 +59,20 @@ function editBody(
 ): body is { seenRevision?: number; command: UpdateCommand } {
   return requestValidator('updateTask', 'body')?.(body) === true;
 }
-function commandOf(operation: TaskWriteOperation, body: unknown): TaskWrite {
+
+/**
+ * The command of a task request.
+ *
+ * A device keeps a write in its queue until the server takes it, and sends no
+ * later change before. So a character that the database refuses is replaced
+ * here, and the write is not refused for it. The digest of the request stays
+ * the digest of the body that the device sent.
+ */
+export function taskCommandOf(
+  operation: TaskWriteOperation,
+  request: unknown,
+): TaskWrite {
+  const body = storableText(request);
   switch (operation) {
     case 'createTask':
       if (createBody(body)) return { kind: 'create', task: body };
@@ -182,7 +195,7 @@ export function createTaskHandlers(store: WorkspaceStore): HandlerMap {
     operation: TaskWriteOperation,
     body: unknown,
   ) {
-    const command = commandOf(operation, body);
+    const command = taskCommandOf(operation, body);
     const id = command.kind === 'create' ? command.task.id : taskId;
     if (id === null)
       throw new RequestContractError('body', [
