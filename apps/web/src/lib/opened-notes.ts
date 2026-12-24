@@ -39,7 +39,8 @@ export function parseOpenedNotes(stored: string | null): OpenedNotes {
   return new Map(
     rows.flatMap((row): [string, OpenedNote][] => {
       if (!Array.isArray(row)) return [];
-      const [fileId, openedAt, opens]: readonly unknown[] = row;
+      const fields: readonly unknown[] = row;
+      const [fileId, openedAt, opens] = fields;
       return typeof fileId === 'string' &&
         typeof openedAt === 'number' &&
         typeof opens === 'number'

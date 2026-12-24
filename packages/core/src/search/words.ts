@@ -109,7 +109,7 @@ export function indexTerms(word: TextWord): readonly string[] {
     return word.text.includes("'")
       ? [word.text.replaceAll("'", ''), ...word.text.split("'")]
       : [word.text];
-  const letters = [...word.text];
+  const letters = Array.from(word.text);
   return letters.map((letter, at) => letter + (letters[at + 1] ?? ''));
 }
 
@@ -132,7 +132,7 @@ function wordPart(word: TextWord): QueryPart {
     const text = word.text.replaceAll("'", '');
     return { text, terms: [text], exact: false };
   }
-  const letters = [...word.text];
+  const letters = Array.from(word.text);
   return {
     text: word.text,
     terms:
