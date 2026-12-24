@@ -1,8 +1,8 @@
-import type { SearchHit } from '@tidynotebook/core';
+import type { NoteSignals, SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
-  ReadableCache,
+  NoteIndex,
 } from '@tidynotebook/sync';
 import {
   staleness,
@@ -44,11 +44,19 @@ type Held = {
   all: boolean;
   /** The notes that changed since the worker took them. */
   changed: Set<string>;
-  /** The parsed texts of the page search with no worker, of this account. */
-  pageCache: ReadableCache | null;
+  /** The index of the page search with no worker, of this account. */
+  pageIndex: NoteIndex | null;
+  /** True while the page parses the notes of its index. */
+  pageReads: boolean;
+  /**
+   * The version of each note that the search read, so it can answer for these
+   * alone.
+   */
+  readonly notes: Map<string, string>;
 };
 
 let held: Held | null = null;
+let signals: ReadonlyMap<string, NoteSignals> = new Map();
 let worker: Worker | null = null;
 /** A worker that failed once stays off for the session. */
 let workerFailed = false;
@@ -59,7 +67,7 @@ let nextId = 0;
 type Queued = {
   readonly query: string;
   readonly signal: AbortSignal;
-  readonly resolve: (answer: DeviceAnswer) => void;
+  readonly resolve: (answer: FoundHits) => void;
   readonly reject: (error: unknown) => void;
 };
 
@@ -73,18 +81,29 @@ let queued: Queued | null = null;
 /** A query that a later query replaced before it reached the worker. */
 class Superseded extends Error {}
 
+/** A query that the worker could not answer. The next one can work. */
+class QueryFailed extends Error {}
+
 const waiting = new Map<
   number,
   {
-    readonly resolve: (answer: DeviceAnswer) => void;
+    readonly resolve: (answer: FoundHits) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
 /** The hits of one query, and false in `complete` when a hit can lack. */
-export type DeviceAnswer = {
+type FoundHits = {
   readonly hits: readonly SearchHit[];
   readonly complete: boolean;
+};
+
+export type DeviceAnswer = FoundHits & {
+  /**
+   * The version of each note that the search holds. A complete answer decides
+   * alone whether this version matches, also for words that no save sent.
+   */
+  readonly holds: ReadonlyMap<string, string>;
 };
 
 const staleListeners = new Set<() => void>();
@@ -174,6 +193,10 @@ function post(message: DeviceSearchMessage): boolean {
         return;
       }
       const entry = waiting.get(event.data.id);
+      if (event.data.type === 'failed') {
+        entry?.reject(new QueryFailed());
+        return;
+      }
       entry?.resolve({
         hits: event.data.hits,
         complete: event.data.complete,
@@ -208,6 +231,7 @@ function forget(): void {
 export function closeDeviceSearch(): void {
   generation += 1;
   forget();
+  signals = new Map();
   ready = Promise.resolve();
 }
 
@@ -225,7 +249,9 @@ function follow(source: DeviceNotes): Held {
     unsubscribe: () => {},
     all: true,
     changed: new Set(),
-    pageCache: null,
+    pageIndex: null,
+    pageReads: false,
+    notes: new Map(),
   };
   let refresh: ReturnType<typeof setTimeout> | null = null;
   state.unsubscribe = source.subscribe((change) => {
@@ -288,18 +314,22 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
       if (all) {
         const upserts = await source.read();
         if (held !== state) return;
+        state.notes.clear();
+        for (const file of upserts)
+          state.notes.set(file.fileId, file.revisionId);
         post({ type: 'sync', reset: true, upserts, removes: [] });
         return;
       }
       const files = await source.read(changed);
       if (held !== state) return;
-      const found = new Set(files.map((file) => file.fileId));
+      for (const fileId of changed) state.notes.delete(fileId);
+      for (const file of files) state.notes.set(file.fileId, file.revisionId);
       if (
         !post({
           type: 'sync',
           reset: false,
           upserts: files,
-          removes: changed.filter((fileId) => !found.has(fileId)),
+          removes: changed.filter((fileId) => !state.notes.has(fileId)),
         })
       )
         state.all = true;
@@ -314,6 +344,20 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
   return step;
 }
 
+/**
+ * Gives the search what the device knows of the use of the notes, so a note
+ * that a person changed or opened lately comes before one that matches alike.
+ */
+export function rankDeviceSearchBy(
+  known: ReadonlyMap<string, NoteSignals>,
+): void {
+  signals = known;
+  void ready.then(() => {
+    if (signals === known && worker !== null)
+      post({ type: 'use', signals: [...known] });
+  });
+}
+
 /** Searches the notes that the last `prepareDeviceSearch` gave. */
 export async function searchDevice(
   query: string,
@@ -322,10 +366,11 @@ export async function searchDevice(
   await ready;
   signal.throwIfAborted();
   const state = held;
-  if (state === null) return { hits: [], complete: true };
+  if (state === null) return { hits: [], complete: true, holds: new Map() };
+  const holds = state.notes;
   if (!workerFailed)
     try {
-      return await new Promise<DeviceAnswer>((resolve, reject) => {
+      const found = await new Promise<FoundHits>((resolve, reject) => {
         const entry: Queued = { query, signal, resolve, reject };
         if (!inFlight) {
           send(entry);
@@ -343,19 +388,48 @@ export async function searchDevice(
           { once: true },
         );
       });
+      return { ...found, holds };
     } catch (failure) {
-      if (failure instanceof Superseded) throw failure;
+      if (failure instanceof Superseded || failure instanceof QueryFailed)
+        throw failure;
       signal.throwIfAborted();
     }
-  // With no worker the page searches as it did before the worker: it reads
-  // the notes for the query and parses a bounded number of them, into a
-  // cache of this account that a close drops.
-  const [{ createReadableCache, searchLocal }, files] = await Promise.all([
+  // With no worker the page searches on its own thread: it reads the notes
+  // for the query and parses a bounded number of them, into an index of this
+  // account that a close drops.
+  const [{ createNoteIndex }, files] = await Promise.all([
     import('./device-search-local.ts'),
     state.source.read(),
   ]);
   signal.throwIfAborted();
-  if (held !== state) return { hits: [], complete: true };
-  state.pageCache ??= createReadableCache();
-  return { hits: searchLocal(query, files, state.pageCache), complete: true };
+  if (held !== state) return { hits: [], complete: true, holds };
+  state.pageIndex ??= createNoteIndex();
+  state.pageIndex.replace(files);
+  state.pageIndex.use(signals);
+  const hits = state.pageIndex.search(query);
+  const complete = state.pageIndex.complete();
+  if (!complete) readOnPage(state, state.pageIndex);
+  return { hits, complete, holds };
+}
+
+/** How long one step on the thread of the page can take, and its rest. */
+const pageStepMs = 8;
+const pageRestMs = 24;
+
+/** Parses the notes that wait, in short steps that keep the page quick. */
+function readOnPage(state: Held, index: NoteIndex): void {
+  if (state.pageReads) return;
+  state.pageReads = true;
+  const step = (): void => {
+    if (held !== state) return;
+    const end = performance.now() + pageStepMs;
+    while (index.readNext())
+      if (performance.now() >= end) {
+        setTimeout(step, pageRestMs);
+        return;
+      }
+    state.pageReads = false;
+    announceStale();
+  };
+  setTimeout(step, pageRestMs);
 }

@@ -110,6 +110,12 @@ function requireActiveDelegation(delegation: ToolDelegation): void {
     throw new UnauthenticatedError('This tool call has ended.');
 }
 
+function activeGrantId(delegation?: ToolDelegation): string | undefined {
+  if (delegation === undefined) return undefined;
+  requireActiveDelegation(delegation);
+  return delegation.grant.grantId;
+}
+
 function allowsDelegatedOperation(
   operation: OperationEntry,
   scopes: readonly string[],
@@ -461,9 +467,9 @@ export function createIdentityAdapter(
     const { memberships, consent } = await dependencies.identity.accountAccess(
       input.accountId,
     );
-    if (delegation !== undefined) requireActiveDelegation(delegation);
+    const appGrantId = activeGrantId(delegation);
     const grants = sessionGrants(memberships, input.standing);
-    const verified = verifyActor(input.accountId, grants);
+    const verified = verifyActor(input.accountId, grants, appGrantId);
     if (!verified.ok) return null;
     const personal = memberships.find(waitsForWelcomeNote);
     return {
