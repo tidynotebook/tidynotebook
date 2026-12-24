@@ -255,7 +255,7 @@ export function createNoteSession<Token>({
       readText = read;
       documentWork.schedule(read);
       if (remoteChangeWritesDraft(note.sequence.current))
-        void versions.saveDraft();
+        versions.saveReceived();
     },
     /**
      * Keeps the typed name. Answers whether the note has the name that the

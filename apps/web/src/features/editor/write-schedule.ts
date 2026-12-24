@@ -18,6 +18,8 @@
 export type WriteSchedule = {
   /** States that the editor holds a change that no draft holds yet. */
   readonly touch: () => void;
+  /** Runs the write now, or after the version that runs. */
+  readonly write: () => void;
   /** Runs the write that waits now. Answers whether one waited. */
   readonly flush: () => boolean;
   /** Drops the write that waits, for a version that writes the draft. */
@@ -69,12 +71,18 @@ export function createWriteSchedule<Token>(
     }, delayMs);
   };
 
+  const touch = (): void => {
+    const now = options.now();
+    heldSince ??= now;
+    const latest = heldSince + options.maxWaitMs - now;
+    waitFor(Math.max(0, Math.min(options.pauseMs, latest)));
+  };
+
   return {
-    touch: () => {
-      const now = options.now();
-      heldSince ??= now;
-      const latest = heldSince + options.maxWaitMs - now;
-      waitFor(Math.max(0, Math.min(options.pauseMs, latest)));
+    touch,
+    write: () => {
+      if (options.versionRuns()) touch();
+      else run();
     },
     flush: () => {
       if (heldSince === null) return false;

@@ -372,6 +372,31 @@ await test('typing with no pause gets no version in Trash or without the right t
   assert.deepEqual(trashed.versions, []);
 });
 
+await test('work of another person during a version writes the draft after its end', async () => {
+  const { promise: stored, resolve: store } = Promise.withResolvers<void>();
+  const { session, type, clock, log } = openNote({
+    store: {
+      checkpoint: async ({ text }) => {
+        await stored;
+        log.push(`version ${text}`);
+        return null;
+      },
+    },
+  });
+  type('Text a');
+  await clock.pass(2500);
+  log.length = 0;
+  session.received(() => 'Live Text a');
+  await clock.pass(3000);
+  assert.deepEqual(log, []);
+  store();
+  await clock.pass(1000);
+  assert.deepEqual(log, ['version Text a', 'draft Live Text a']);
+  session.received(() => 'More Live Text a');
+  await settle();
+  assert.equal(log.at(-1), 'draft More Live Text a');
+});
+
 await test('a save on demand ends after the version of the last keys', async () => {
   const { promise: stored, resolve: store } = Promise.withResolvers<void>();
   const texts: string[] = [];

@@ -79,6 +79,11 @@ export type NoteVersions = {
   readonly resume: () => void;
   /** Writes the draft now. Answers whether the store holds every change. */
   readonly saveDraft: () => Promise<boolean>;
+  /**
+   * Writes a draft with work of another device: now, or after the version that
+   * runs, because the store refuses a version that is older than the draft.
+   */
+  readonly saveReceived: () => void;
   /** Runs the draft write that waits now. */
   readonly flushDraft: () => void;
   /** Drops the draft write and the version that wait. */
@@ -271,6 +276,7 @@ export function createNoteVersions<Token>({
       if (!readOnly() && note.sequence.current > held) touch();
     },
     saveDraft,
+    saveReceived: drafts.write,
     flushDraft: () => {
       drafts.flush();
     },
