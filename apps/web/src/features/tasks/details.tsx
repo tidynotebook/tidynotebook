@@ -315,7 +315,7 @@ export function TaskDetails({
             )}
             <div id={taskPanelFieldId('source')}>
               <TaskSource
-                url={task.source?.url ?? null}
+                task={task}
                 readOnly={readOnly}
                 editRequest={0}
                 save={(url) => edit({ source: { url } })}
