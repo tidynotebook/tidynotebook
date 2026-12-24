@@ -1,7 +1,7 @@
 /** The list of the open palette, with the searches that fill it. */
 import { useMemo } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { filterChoices } from '../lib/palette-filters.ts';
+import { emptyFilterHint, filterChoices } from '../lib/palette-filters.ts';
 import { usePaletteRows } from './use-palette-rows.ts';
 import {
   useContentHits,
@@ -31,7 +31,7 @@ export function usePaletteList({
     signals,
   });
   const filterHint = useMemo(
-    () => filterChoices(query, notes, tags)?.hint ?? null,
+    () => emptyFilterHint(query, filterChoices(query, notes, tags)),
     [query, notes, tags],
   );
   return { rows, build, content, filterHint };

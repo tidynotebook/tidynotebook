@@ -8,6 +8,7 @@ import {
   filterBeingTyped,
   filterValues,
   foldText,
+  readFilters,
   type FilterName,
   type NoteFilter,
 } from '@tidynotebook/core';
@@ -27,8 +28,6 @@ export type FilterChoices = {
   readonly choices: readonly FilterChoice[];
   /** True when the typed value is one of the values already. */
   readonly exact: boolean;
-  /** What a list with no row says. */
-  readonly hint: string;
 };
 
 type Value = { readonly value: string; readonly detail: string };
@@ -163,8 +162,23 @@ export function filterChoices(
         detail,
         query: before + (/\s/.test(value) ? `"${value}" ` : `${value} `),
       })),
-    hint: hints[name],
   };
+}
+
+/** What a list with no row says about the filters, or `null` for none. */
+export function emptyFilterHint(
+  query: string,
+  choices: FilterChoices | null,
+): string | null {
+  const { filters, open } = readFilters(query);
+  const typing = filterBeingTyped(query);
+  const unknown =
+    typing !== null &&
+    (typing.name === 'in' || typing.name === 'tag'
+      ? choices?.exact === false && choices.choices.length === 0
+      : open.at(-1)?.name === typing.name);
+  if (unknown) return hints[typing.name];
+  return filters.length > 0 ? 'No notes match.' : null;
 }
 
 /** Whether filters need the text of the notes, which only the device has. */

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterChoices, needsDevice } from './palette-filters.ts';
+import {
+  emptyFilterHint,
+  filterChoices,
+  needsDevice,
+} from './palette-filters.ts';
 import { rankNotes, type PaletteNote } from './palette-items.ts';
 
 const notes = [
@@ -80,4 +84,15 @@ await test('only the hits answer a filter on what a note holds', () => {
     needsDevice([{ kind: 'has', content: 'link', not: false }]),
     true,
   );
+});
+
+await test('an empty list says what is wrong with the filter', () => {
+  const hint = (query: string) => emptyFilterHint(query, offer(query));
+  assert.equal(hint('tag:none'), 'No tag matches.');
+  assert.equal(hint('in:none'), 'No folder matches.');
+  assert.match(hint('before:20-1') ?? '', /^Type a day/);
+  assert.match(hint('has:x') ?? '', /^Type has:task/);
+  for (const query of ['before:2020', 'has:tasks', 'in:home', 'tag:idea x'])
+    assert.equal(hint(query), 'No notes match.', query);
+  assert.equal(hint('budget'), null);
 });
