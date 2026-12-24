@@ -111,7 +111,9 @@ export function useTaskList(input: TaskListInput) {
     fail,
   });
   const picks = useTaskPicks(editor.groups, commands.readOnly);
-  const drag = useTaskDrag(changes.reschedule);
+  const drag = useTaskDrag((tasks, date) =>
+    changes.reschedule(picks.still(tasks), date),
+  );
   const actions = useRowActions({
     commands,
     picks,
