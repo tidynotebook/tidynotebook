@@ -13,6 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The dialog **Sign out every other device?** now says that connected apps stay connected, and where to disconnect one. The guide says that a new password disconnects all of them. ([PR 1204](https://github.com/tidynotebook/tidynotebook/pull/1204))
 - Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` is no longer in the tool list, because an AI app cannot set a password. An AI app that still calls it gets a message to publish in the app. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - The page that asks for the password of a published link now says that it is the password of the shared page and not of an account. It has the link **Report this page**. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - When you open **Publish** for a note or a folder that has an earlier link without a password, the app now tells you that the link is closed. Publish again and send the new link. ([PR 1198](https://github.com/tidynotebook/tidynotebook/pull/1198))
@@ -65,6 +66,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Operator changes
 
+- A sign-out in the browser no longer writes the log events `database.query_failed` and `auth.failed` when an AI app is connected. As before, the app stays connected. ([PR 1204](https://github.com/tidynotebook/tidynotebook/pull/1204))
 - A link to the sign-up page can have a channel tag, such as `/signup?ref=hn`. The usage event `account.signed_up` has the new property `ref` with the tag, or `none`, for a sign-up by email and with Google. A link without `ref` counts for its `utm_source`. A server with analytics off still records and sends nothing. See [Product analytics](docs/guide/analytics.md#see-which-link-brings-sign-ups). ([PR 1164](https://github.com/tidynotebook/tidynotebook/pull/1164))
 - The container image is about 19 % smaller, 119 MB in place of 148 MB. An upgrade with the same Node release, base image and dependencies downloads about 17 MB in place of 62 MB. The image holds the Node program only, without npm. ([PR 1104](https://github.com/tidynotebook/tidynotebook/pull/1104))
 - The container command `/app/entrypoint.sh features` turns a feature off without a restart: open sign-up, the Turnstile check of a sign-up, product analytics, the archive intake or the archive cleanup. Each server process obeys a change in about 5 seconds. See [Operations](docs/guide/operations.md#turn-a-feature-off-without-a-restart). ([PR 1107](https://github.com/tidynotebook/tidynotebook/pull/1107))
