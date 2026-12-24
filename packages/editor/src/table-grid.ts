@@ -49,6 +49,7 @@ import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
+import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -189,7 +190,7 @@ function tableFromNode(state: EditorState, table: SyntaxNode): TableBox {
   return { from: table.from, to: table.to, rows };
 }
 
-/** The table that holds `pos`, or null. */
+/** The table that holds `pos`, or null. A draft is text and no grid. */
 export function tableAt(state: EditorState, pos: number): TableBox | null {
   const tree = treeOf(state, pos);
   for (const side of [1, -1] as const)
@@ -198,7 +199,10 @@ export function tableAt(state: EditorState, pos: number): TableBox | null {
       node !== null;
       node = node.parent
     )
-      if (node.name === 'Table') return tableFromNode(state, node);
+      if (node.name === 'Table')
+        return isTableDraft(state, node.from, node.to)
+          ? null
+          : tableFromNode(state, node);
   return null;
 }
 
@@ -244,7 +248,7 @@ function tableTree(state: EditorState, from: number, to: number): Tree {
   }
 }
 
-/** Every table that meets the range from `from` to `to`. */
+/** Every table that meets the range from `from` to `to`, without a draft. */
 export function tablesIn(
   state: EditorState,
   from: number,
@@ -257,7 +261,8 @@ export function tablesIn(
     to,
     enter: (node) => {
       if (node.name !== 'Table') return true;
-      tables.push(tableFromNode(state, node.node));
+      if (!isTableDraft(state, node.from, node.to))
+        tables.push(tableFromNode(state, node.node));
       return false;
     },
   });
@@ -2318,6 +2323,9 @@ const gridView = ViewPlugin.fromClass(
         }
         this.layouts = layouts;
       }
+      const draftMoved =
+        update.startState.field(tableDraft, false) !==
+        update.state.field(tableDraft, false);
       let measured = false;
       for (const effect of update.transactions.flatMap(
         (transaction) => transaction.effects,
@@ -2330,7 +2338,8 @@ const gridView = ViewPlugin.fromClass(
         measured ||
         update.docChanged ||
         update.viewportChanged ||
-        syntaxTree(update.startState) !== syntaxTree(update.state)
+        syntaxTree(update.startState) !== syntaxTree(update.state) ||
+        draftMoved
       )
         this.parts = gridParts(
           update.state,
@@ -2345,6 +2354,7 @@ const gridView = ViewPlugin.fromClass(
           update.viewportChanged ||
           update.geometryChanged ||
           syntaxTree(update.startState) !== syntaxTree(update.state) ||
+          draftMoved ||
           openedMoved)
       )
         this.schedule();
@@ -2526,6 +2536,7 @@ export function tableGridView(): Extension {
 /** How a table is edited: the caret, the protected text, and the input. */
 export function tableGridEditing(): Extension {
   return [
+    tableDraft,
     EditorState.transactionFilter.of(caretFilter),
     EditorState.transactionFilter.of(tableEditFilter),
   ];

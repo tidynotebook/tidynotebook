@@ -26,6 +26,7 @@ import {
   EditorSelection,
   EditorState,
   type ChangeSpec,
+  type Line,
   type TransactionSpec,
 } from '@codemirror/state';
 import { moveLineDown, moveLineUp } from '@codemirror/commands';
@@ -62,6 +63,7 @@ import {
 import type { FormatContext } from './format-context.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
+import { writtenMarker } from './typed-markers.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
@@ -754,6 +756,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     return {
       changes: { from: range.head, insert },
       selection: { anchor: range.head + insert.length },
+      effects: writtenMarker.of(range.head + insert.length),
     };
   }
 
@@ -764,6 +767,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     return {
       changes: { from: range.head, insert },
       selection: { anchor: range.head + insert.length },
+      effects: writtenMarker.of(range.head + insert.length),
     };
   }
   return null;
@@ -900,6 +904,42 @@ export function leaveTableBelowSpec(
   return {
     changes: { from: table.to, insert: '\n\n' },
     selection: EditorSelection.cursor(table.to + 2),
+  };
+}
+
+/**
+ * Leaves a table with Enter on an empty last row, as an empty item ends a
+ * list.
+ *
+ * The empty row goes, and the caret stands on a line of its own under the
+ * table, with a blank line on each side so that no text joins the table. The
+ * only body row of a table stays, because the table is new and still empty.
+ */
+export function leaveTableSpec(state: EditorState): TransactionSpec | null {
+  const range = state.selection.main;
+  if (state.selection.ranges.length !== 1 || !range.empty) return null;
+  const table = tableAt(state, range.head);
+  const row = table?.rows.at(-1);
+  if (table === null || row?.kind !== 'body') return null;
+  if (range.head < row.lineFrom) return null;
+  if (row.cells.some((cell) => cell.textTo > cell.textFrom)) return null;
+  const only = table.rows.filter(({ kind }) => kind === 'body').length === 1;
+  const from = only ? table.to : row.lineFrom - 1;
+  const lead = state.doc.sliceString(row.lineFrom, row.from);
+  const start = `\n${lead.trimEnd()}\n${lead}`;
+  const last = state.doc.lineAt(table.to).number;
+  const lineBelow = (count: number): Line | null =>
+    last + count <= state.doc.lines ? state.doc.line(last + count) : null;
+  const blank = lead === '' ? lineBelow(1) : null;
+  const next = lineBelow(2);
+  // The caret takes the place of the blank lines that stand there already.
+  const takes = blank?.text.trim() === '';
+  const to = !takes ? table.to : next?.text.trim() === '' ? next.to : blank.to;
+  const after = takes && next !== null && next.text.trim() !== '' ? '\n' : '';
+  return {
+    changes: { from, to, insert: `${start}${after}` },
+    selection: EditorSelection.cursor(from + start.length),
+    filter: false,
   };
 }
 
@@ -1069,6 +1109,9 @@ export const tableCellAbove = tableCommand(cellAboveEdit);
 
 /** Opens a line under a table that ends the note. */
 export const leaveTableBelow = dispatching(leaveTableBelowSpec);
+
+/** Leaves the table from its empty last row. */
+export const leaveTable = dispatching(leaveTableSpec);
 
 /** Runs the first command that applies. */
 function either(first: Command, second: Command): Command {
@@ -1532,7 +1575,10 @@ export const formattingKeymap: readonly KeyBinding[] = [
     run: either(nextTableCell, indentListItem),
     shift: either(previousTableCell, outdentListItem),
   },
-  { key: 'Enter', run: either(tableCellBelow, enterBlock) },
+  {
+    key: 'Enter',
+    run: either(leaveTable, either(tableCellBelow, enterBlock)),
+  },
   { key: 'Shift-Enter', run: either(tableCellAbove, insertLineBreak) },
   { key: 'ArrowDown', run: leaveTableBelow },
 ];
@@ -1598,6 +1644,7 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Enter',
     description: 'Move to the cell below in a table, or add a row',
   },
+  { keys: 'Enter', description: 'Leave a table from its empty last row' },
   { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
   { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
 ];
