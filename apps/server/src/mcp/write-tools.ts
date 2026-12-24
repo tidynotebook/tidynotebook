@@ -251,7 +251,7 @@ export function exactMatch(
     );
   }
   if (source.indexOf(wanted, at + 1) >= 0) {
-    const lines = linesWith(source, wanted).slice(0, 5);
+    const lines = linesWith(source, wanted, 5);
     throw new ToolFailure(
       `The ${field} occurs more than once. Use longer text that occurs once.${lines.length === 0 ? '' : ` It is in lines such as ${hintList(lines)}.`}`,
     );

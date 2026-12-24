@@ -59,19 +59,19 @@ function visit(node: MarkdownNode, read: (node: MarkdownNode) => void): void {
   for (const child of node.children ?? []) visit(child, read);
 }
 
-function section(
+type Heading = {
+  readonly start: number;
+  readonly end: number;
+  readonly depth: number;
+  readonly line: string;
+};
+
+function headingsOf(
   source: string,
   root: MarkdownNode,
-  heading: string,
-  occurrence?: number,
-  includeNested = false,
-) {
-  const headings: {
-    start: number;
-    end: number;
-    depth: number;
-    line: string;
-  }[] = [];
+  includeNested: boolean,
+): readonly Heading[] {
+  const headings: Heading[] = [];
   // Markdown offsets exclude one leading BOM. Document ranges include it.
   const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
   function addHeading(node: MarkdownNode) {
@@ -93,32 +93,64 @@ function section(
   }
   if (includeNested) visit(root, addHeading);
   else root.children?.forEach(addHeading);
-  const exact = headings.filter((item) => item.line === heading);
-  // A name without markers can stand for a heading of each level.
-  const matches =
-    exact.length > 0 || /^\s{0,3}#/.test(heading)
-      ? exact
-      : headings.filter(
-          (item) => headingName(item.line) === headingName(heading),
-        );
-  if (!matches.length)
-    throw new NoteStateFailure(
-      headings.length === 0
-        ? 'The note has no headings. Leave out heading.'
-        : `No heading of the note matches. Use one of its headings: ${hintList(headings.map(({ line }) => line.split(/[\r\n]/, 1)[0] ?? ''))}.`,
-    );
-  const match = matches[(occurrence ?? 1) - 1];
-  if (match === undefined || (occurrence === undefined && matches.length !== 1))
-    throw new NoteStateFailure(
-      `The heading must occur once unless you give headingOccurrence. Use a number from 1 to ${matches.length} in note order.`,
-    );
-  return {
-    start: match.start,
-    headingEnd: match.end,
-    end:
-      headings.find(
-        (item) => item.start > match.start && item.depth <= match.depth,
-      )?.start ?? source.length,
+  return headings;
+}
+
+function headingLines(headings: readonly Heading[]): string {
+  return hintList(headings.map(({ line }) => line.split(/[\r\n]/, 1)[0] ?? ''));
+}
+
+function sectionFinder(
+  source: string,
+  root: MarkdownNode,
+  includeNested = false,
+) {
+  const headings = headingsOf(source, root, includeNested);
+  let byName: Map<string, Heading[]> | undefined;
+  function named(heading: string): readonly Heading[] {
+    const name = /^\s{0,3}#/.test(heading) ? null : headingName(heading);
+    if (name === null) return [];
+    if (byName === undefined) {
+      byName = new Map();
+      for (const item of headings) {
+        const key = headingName(item.line);
+        if (key === null) continue;
+        const same = byName.get(key);
+        if (same === undefined) byName.set(key, [item]);
+        else same.push(item);
+      }
+    }
+    return byName.get(name) ?? [];
+  }
+  return (heading: string, occurrence?: number) => {
+    const exact = headings.filter((item) => item.line === heading);
+    const matches = exact.length > 0 ? exact : named(heading);
+    if (matches.length === 0)
+      throw new NoteStateFailure(
+        headings.length === 0
+          ? 'The note has no headings. Leave out heading.'
+          : `No heading of the note matches. Use one of its headings: ${headingLines(headings)}.`,
+      );
+    if (exact.length === 0 && matches.length > 1)
+      throw new NoteStateFailure(
+        `More than one heading has this name: ${headingLines(matches)}. Give one complete heading line. If that line occurs more than once, give headingOccurrence too.`,
+      );
+    const match = matches[(occurrence ?? 1) - 1];
+    if (
+      match === undefined ||
+      (occurrence === undefined && matches.length !== 1)
+    )
+      throw new NoteStateFailure(
+        `The heading must occur once unless you give headingOccurrence. Use a number from 1 to ${matches.length} in note order.`,
+      );
+    return {
+      start: match.start,
+      headingEnd: match.end,
+      end:
+        headings.find(
+          (item) => item.start > match.start && item.depth <= match.depth,
+        )?.start ?? source.length,
+    };
   };
 }
 
@@ -128,44 +160,52 @@ export function noteSection(
   occurrence?: number,
   includeNested = false,
 ) {
-  return section(source, markdown(source), heading, occurrence, includeNested);
+  return sectionFinder(
+    source,
+    markdown(source),
+    includeNested,
+  )(heading, occurrence);
 }
 
-function selectTableRow(
-  source: string,
-  root: MarkdownNode,
-  firstCell: string,
-  heading?: string,
-  occurrence?: number,
-) {
-  const target =
-    heading === undefined
-      ? { start: 0, end: source.length }
-      : section(source, root, heading, occurrence);
+type Row = {
+  readonly start: number;
+  readonly end: number;
+  readonly firstCell: string;
+};
+
+function rowsOf(source: string, root: MarkdownNode): readonly Row[] {
   const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
-  const matches: { start: number; end: number }[] = [];
-  const firstCells: string[] = [];
+  const rows: Row[] = [];
   visit(root, (node) => {
     if (node.type !== 'table') return;
     for (const row of node.children?.slice(1) ?? []) {
-      const position = bounds(row, bomUnits);
-      if (position.start < target.start || position.end > target.end) continue;
       const cell = row.children?.[0];
       if (cell === undefined) continue;
       const { start, end } = bounds(cell, bomUnits);
       const raw = source.slice(start, end).trim();
       // The cell position can include its opening pipe.
-      const text = raw.startsWith('|') ? raw.slice(1).trim() : raw;
-      firstCells.push(text);
-      if (text === firstCell) matches.push(position);
+      const firstCell = raw.startsWith('|') ? raw.slice(1).trim() : raw;
+      rows.push({ ...bounds(row, bomUnits), firstCell });
     }
   });
+  return rows;
+}
+
+function selectTableRow(
+  all: readonly Row[],
+  firstCell: string,
+  target: { readonly start: number; readonly end: number },
+) {
+  const rows = all.filter(
+    ({ start, end }) => start >= target.start && end <= target.end,
+  );
+  const matches = rows.filter((row) => row.firstCell === firstCell);
   const match = matches[0];
   if (match === undefined)
     throw new NoteStateFailure(
-      firstCells.length === 0
+      rows.length === 0
         ? 'There is no table with data rows here. Use another operation, or another heading.'
-        : `No row has this first cell. The first cells are ${hintList(firstCells)}.`,
+        : `No row has this first cell. The first cells are ${hintList(rows.map((row) => row.firstCell))}.`,
     );
   if (matches.length !== 1)
     throw new NoteStateFailure(
@@ -174,13 +214,23 @@ function selectTableRow(
   return match;
 }
 
+/** Reads the note once for all changes of one call. */
 export function noteSelections(source: string) {
   let root: MarkdownNode | undefined;
+  let find: ReturnType<typeof sectionFinder> | undefined;
+  let tableRows: readonly Row[] | undefined;
   const parsed = () => (root ??= markdown(source));
+  const section = (heading: string, occurrence?: number) =>
+    (find ??= sectionFinder(source, parsed()))(heading, occurrence);
   return {
-    section: (heading: string, occurrence?: number) =>
-      section(source, parsed(), heading, occurrence),
+    section,
     tableRow: (firstCell: string, heading?: string, occurrence?: number) =>
-      selectTableRow(source, parsed(), firstCell, heading, occurrence),
+      selectTableRow(
+        (tableRows ??= rowsOf(source, parsed())),
+        firstCell,
+        heading === undefined
+          ? { start: 0, end: source.length }
+          : section(heading, occurrence),
+      ),
   };
 }
