@@ -37,6 +37,7 @@ Put the cursor on a line of the note and press <kbd>Ctrl + Shift + Enter</kbd>
 (<kbd>Cmd + Shift + Enter</kbd> on a Mac). Or open **Search** and select **Make
 a task from this line**. The app reads the date from the line, as it does when
 you type a to-do. To make a to-do from each of some lines, select them first.
+If words come after the date, the description of the to-do keeps the full line.
 
 The text of the note does not change. If the line has a check box, the check box
 and the to-do are separate: when you finish one, the other stays as it is.

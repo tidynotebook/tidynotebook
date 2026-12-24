@@ -554,7 +554,7 @@ export default defineConfig(({ command }) => ({
           groups: [
             {
               name: 'task-commands',
-              test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model)\.js$/,
+              test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model|repeat)\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -565,6 +565,13 @@ export default defineConfig(({ command }) => ({
             {
               name: 'notice-coordinator',
               test: /\/packages\/sync\/dist\/notice-coordinator\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            // The task lists and the tasks beside a note share these modules.
+            // One chunk compresses better than one for each small module.
+            {
+              name: 'task-rows',
+              test: /\/apps\/web\/src\/(?:features\/tasks\/(?:completion-feedback|completion-toast|date-labels|lists|repeat-label|row-focus|scope|source-link|task-commands|task-facts|task-list-rows|use-task-completion)|lib\/task-completion-selection)\.tsx?$/,
               includeDependenciesRecursively: false,
             },
             { name: 'editor', test: editorEngine },
