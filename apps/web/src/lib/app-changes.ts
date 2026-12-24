@@ -115,21 +115,30 @@ export function goesOn(run: AppRun, list: AppChangeList): boolean {
   return !dayIsRead(changeDays()(run.oldest), list);
 }
 
+/** A note that an app changes for years must not bring all of its versions. */
+const mostForStates = 1000;
+
 /**
  * Whether the list can tell the state of each row. A note that went back to a
- * version of the next page is undone, or somebody put it at another version.
+ * version of an older page is undone, or somebody put it at another version.
  */
 export function statesAreKnown(list: AppChangeList): boolean {
+  if (list.nextCursor === null || list.changes.length >= mostForStates)
+    return true;
   const runs = appRuns(list.changes);
   const states = runStates(runs, list.carried);
-  return !runs.some((run) => {
-    const { file, revisionId } = run.newest;
-    return (
-      (file.restoredFrom !== null || file.deleted) &&
-      states.get(revisionId) === 'changed' &&
-      goesOn(run, list)
-    );
-  });
+  const byNewest = new Map(runs.map((run) => [run.newest.revisionId, run]));
+  function reachesOlderPage({ before }: ConnectedAppChange): boolean {
+    if (before?.sameApp !== true) return false;
+    const earlier = byNewest.get(before.revisionId);
+    return earlier === undefined || reachesOlderPage(earlier.oldest);
+  }
+  return !runs.some(
+    ({ newest, oldest }) =>
+      (newest.file.restoredFrom !== null || newest.file.deleted) &&
+      states.get(newest.revisionId) === 'changed' &&
+      reachesOlderPage(oldest),
+  );
 }
 
 /** Whether the page read each change of a day. */

@@ -158,17 +158,25 @@ export function mapRelativeReferences(
   );
 }
 
-/** Rewrites links when their source or target path moves. */
+/**
+ * Rewrites links when their source or target path moves.
+ *
+ * The source goes to `nextSourcePath`, or else to where `movedPaths` sends its
+ * path. An older version needs its own destination, because another note can
+ * have its path now.
+ */
 export function rewriteRelativeReferences(
   source: string,
   sourcePath: string,
   movedPaths: ReadonlyMap<string, string>,
+  nextSourcePath?: string,
 ): ReferenceRewrite {
   return moveReferences(
     source,
     sourcePath,
     relativeReferences(source, sourcePath),
     movedPaths,
+    nextSourcePath,
   );
 }
 
@@ -178,8 +186,8 @@ export function moveReferences(
   sourcePath: string,
   references: readonly RelativeReference[],
   movedPaths: ReadonlyMap<string, string>,
+  nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath,
 ): ReferenceRewrite {
-  const nextSourcePath = movedPaths.get(sourcePath) ?? sourcePath;
   return replaceReferences(source, references, (path, fragment) => {
     const nextTargetPath = movedPaths.get(path) ?? path;
     if (nextSourcePath === sourcePath && nextTargetPath === path) return null;

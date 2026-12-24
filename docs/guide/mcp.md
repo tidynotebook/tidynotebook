@@ -129,7 +129,8 @@ To see all the notes that one agent changed:
 2. Find the agent below **Connected apps** and select **Changes**.
 3. Select a note to see its text before and after.
 
-The list has your notes in all your workspaces, but not your tasks.
+The list has your notes in all your workspaces, but not your tasks. A change from
+before Tidy Notebook kept a mark for the agent is not in the list.
 
 - **Undo** puts the note back as it was before the agent changed it. A note that
   the agent created goes to Trash.

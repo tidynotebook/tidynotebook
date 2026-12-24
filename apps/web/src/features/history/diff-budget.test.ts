@@ -25,10 +25,10 @@ class TestWorker {
 }
 
 Object.assign(globalThis, { window: globalThis, Worker: TestWorker });
-function start(t: TestContext) {
+function start(t: TestContext, count = 1) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const result = compareInWorker(
-    [{ before: 'One\n', after: 'Two\n' }],
+    Array.from({ length: count }, () => ({ before: 'One\n', after: 'Two\n' })),
     () => new Worker(''),
   );
   const worker = TestWorker.last;
@@ -64,4 +64,20 @@ await test('a worker that never loads leaves the comparison to this thread', asy
   const [outcome] = await result;
   assert.ok(outcome?.kind === 'complete' && outcome.hunks.length === 1);
   assert.equal(worker.terminated, true);
+});
+
+await test('the comparison on this thread pauses between pairs and ends with the budget', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { result, pass } = start(t, 3);
+  pass(10 * diffWorkerTimeoutMs);
+  now = 3 * diffWorkerTimeoutMs;
+  for (let index = 0; index < 3; index += 1) {
+    await Promise.resolve();
+    pass(1);
+  }
+  assert.deepEqual(
+    (await result).map(({ kind }) => kind),
+    ['complete', 'limit', 'limit'],
+  );
 });

@@ -47,12 +47,15 @@ import { useAppChanges } from './use-app-changes.ts';
 const headingId = (day: HistoryDay): string => `app-changes-${day.key}`;
 
 export function AppChangesView(): ReactNode {
-  useDocumentTitle(appChangesTitle);
   const { grantId = '' } = useParams();
+  return <ChangesOfApp grantId={grantId} key={grantId} />;
+}
+
+function ChangesOfApp({ grantId }: { readonly grantId: string }): ReactNode {
+  useDocumentTitle(appChangesTitle);
   const changes = useAppChanges(grantId);
   const { list, gone, failure, reading } = changes;
-  if (list !== null && !gone)
-    return <AppChangeList {...changes} list={list} key={grantId} />;
+  if (list !== null && !gone) return <AppChangeList {...changes} list={list} />;
   return (
     <Page>
       <PageHeader title={appChangesTitle} />

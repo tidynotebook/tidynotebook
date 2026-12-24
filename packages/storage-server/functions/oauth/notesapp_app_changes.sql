@@ -11,11 +11,9 @@ AS $function$
     EXISTS (
       SELECT 1 FROM public.app_changes s
       WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id AND s.source_id = a.source_id),
-    b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted AND EXISTS (
-      SELECT 1 FROM public.revisions o
-      JOIN public.revision_parents op ON op.workspace_id = o.workspace_id AND op.child_id = o.id
-      JOIN public.revisions ob ON ob.workspace_id = op.workspace_id AND ob.id = op.parent_id
-      WHERE o.workspace_id = r.workspace_id AND o.changeset_id = r.changeset_id AND ob.path <> o.path),
+    b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted
+      -- The message that expandMovedReferences gives to the notes that link to a moved note.
+      AND r.message IS NOT DISTINCT FROM 'Keep links after move.',
     f.head_revision_id, f.path, f.deleted, h.restored_from
   FROM (
     -- The page comes from the index first. One more change than the page fills

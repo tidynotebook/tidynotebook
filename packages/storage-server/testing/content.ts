@@ -87,6 +87,49 @@ export function changeNote(
   return commitChangeset(store, actor, input, input.mutationId);
 }
 
+/** Saves a change of several notes in one changeset. */
+export function changeNotes(
+  store: WorkspaceStore,
+  actor: Actor,
+  workspaceId: string,
+  changes: readonly {
+    readonly note: Note;
+    readonly text: string;
+    readonly path: string;
+    readonly restoredFrom?: string;
+  }[],
+) {
+  const ids = submission();
+  const inputs = changes.map(({ note, text, path, restoredFrom = null }) => {
+    const input = updateFileChangeset({
+      workspaceId,
+      fileId: note.fileId,
+      revisionId: randomUUID(),
+      expectedHead: note.head,
+      path,
+      content: workspaceText(text, 1),
+      deleted: false,
+      message: null,
+      ids,
+    });
+    return {
+      ...input,
+      revisions: input.revisions.map((one) => ({ ...one, restoredFrom })),
+    };
+  });
+  const [first] = inputs;
+  if (first === undefined) throw new Error('Give one change or more.');
+  const input = {
+    ...first,
+    expectedHeads: Object.assign(
+      {},
+      ...inputs.map(({ expectedHeads }) => expectedHeads),
+    ),
+    revisions: inputs.flatMap(({ revisions }) => revisions),
+  };
+  return commitChangeset(store, actor, input, input.mutationId);
+}
+
 export function writeTask(
   store: WorkspaceStore,
   actor: Actor,

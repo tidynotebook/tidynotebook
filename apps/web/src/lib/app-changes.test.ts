@@ -323,6 +323,25 @@ await test('an undone row that goes on on the next page asks for that page', () 
   assert.deepEqual(statesOf(full), ['undone']);
 });
 
+await test('an undo of an earlier day asks for the page of that day', () => {
+  const undone = { head: 'back', restoredFrom: 'mine' };
+  const late = change('a2', 'a1', { ...today, sameApp: true, ...undone });
+  const other = change('b1', 'b0', { ...yesterday, fileId: 'other' });
+  const list = listOf([late, other], 'more');
+  assert.equal(statesAreKnown(list), false);
+  const full = withOlder(list, {
+    changes: [change('a1', 'mine', { ...yesterday, ...undone })],
+    nextCursor: 'more',
+  });
+  assert.equal(statesAreKnown(full), true);
+  assert.deepEqual(statesOf(full), ['undone', 'ready', 'undone']);
+
+  const long = Array.from({ length: 1000 }, (_, index) =>
+    change(`c${String(index)}`, 'c', { fileId: `file ${String(index)}` }),
+  );
+  assert.equal(statesAreKnown(listOf([late, ...long], 'more')), true);
+});
+
 await test('an older page brings the present state of a note that is already in the list', () => {
   const list = listOf([change('a2', 'mine2')], 'more');
   const next = withOlder(list, {

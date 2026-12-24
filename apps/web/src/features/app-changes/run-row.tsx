@@ -106,7 +106,7 @@ export function RunRow({
       </ListRow>
       {open ? (
         <Inset padX={2} padY={1} as="li" id={panelId}>
-          <RunChanges run={run} />
+          <RunChanges run={run} key={run.oldest.revisionId} />
         </Inset>
       ) : null}
     </>

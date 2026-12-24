@@ -168,11 +168,13 @@ function preparedRewrite(
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
+  nextPath?: string,
 ) {
   if (prepared === null) return null;
   return prepared.rewrite(
     { text, digest: markdownDigest(text), path },
     movedPaths,
+    nextPath,
   );
 }
 
@@ -196,6 +198,9 @@ async function restoredPaths(
   return new Map(rows.map(({ id, path }) => [id, path]));
 }
 
+/** The list of the changes of an app knows such a version by this message. */
+const linkUpdateMessage = 'Keep links after move.';
+
 /** Where the links of a version start, and the moves that they follow. */
 function linkOrigin(
   revision: StoredRevisionInput,
@@ -204,12 +209,16 @@ function linkOrigin(
   movedPaths: ReadonlyMap<string, string>,
 ): { sourcePath: string; moves: ReadonlyMap<string, string> } {
   const written = pathOfVersion.get(revision.restoredFrom ?? '');
-  if (written === undefined || written === revision.path)
+  if (
+    written === undefined ||
+    written === revision.path ||
+    movedPaths.has(written)
+  )
     return {
       sourcePath: written ?? currentPath ?? revision.path,
       moves: movedPaths,
     };
-  // A version can come back at a third path, so its own move counts too.
+  // A version can come back at a third path with a link to itself.
   return {
     sourcePath: written,
     moves: new Map([...movedPaths, [written, revision.path]]),
@@ -281,8 +290,8 @@ export async function expandMovedReferences(
     );
     const { text } = revision.content;
     const changed =
-      preparedRewrite(prepared, text, sourcePath, moves) ??
-      (await rewriteMovedReferences(text, sourcePath, moves));
+      preparedRewrite(prepared, text, sourcePath, moves, revision.path) ??
+      (await rewriteMovedReferences(text, sourcePath, moves, revision.path));
     // A folder that moves as a whole keeps the links between its notes.
     if (changed.text === text) {
       rewritten.push(revision);
@@ -358,7 +367,7 @@ export async function expandMovedReferences(
         text: changed.text,
       },
       clientTime: new Date().toISOString(),
-      message: 'Keep links after move.',
+      message: linkUpdateMessage,
       restoredFrom: null,
     });
   }

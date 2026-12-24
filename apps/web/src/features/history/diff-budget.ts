@@ -21,7 +21,9 @@
  *   version selection instead of hunk reading.
  * - A worker that fails to start, or is not ready within
  *   {@link diffWorkerStartMs}, or an environment without workers, falls
- *   back to the same bounded comparison on the calling thread.
+ *   back to the same bounded comparison on the calling thread. After a slow
+ *   start the budget also holds there, with a pause between two pairs, and the
+ *   pairs that are left resolve to a limit.
  */
 import { compareLines, type DiffResult } from '@tidynotebook/editor';
 
@@ -77,6 +79,23 @@ function compareOnThisThread(pair: DiffPair): DiffResult {
   }
 }
 
+/** Compares on the calling thread until the budget ends. */
+async function compareWithin(
+  pairs: readonly DiffPair[],
+  budget: number,
+  stopped: () => boolean,
+): Promise<readonly DiffResult[]> {
+  const end = performance.now() + budget;
+  const results: DiffResult[] = [];
+  for (const pair of pairs) {
+    if (results.length > 0)
+      await new Promise((resolve) => window.setTimeout(resolve));
+    const late = stopped() || performance.now() >= end;
+    results.push(late ? limitOf(pair) : compareOnThisThread(pair));
+  }
+  return results;
+}
+
 /** The combined size of every pair, in UTF-8 bytes. */
 function seriesBytes(pairs: readonly DiffPair[]): number {
   let bytes = 0;
@@ -127,7 +146,7 @@ export function compareInWorker(
       return;
     }
     let timer = window.setTimeout(() => {
-      finish(pairs.map(compareOnThisThread));
+      void compareWithin(pairs, budget, () => settled).then(finish);
     }, diffWorkerStartMs);
     worker.onmessage = (
       event: MessageEvent<DiffWorkerReady | DiffWorkerResponse>,

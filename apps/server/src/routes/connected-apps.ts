@@ -4,7 +4,7 @@ import {
   revokeConnectedApp,
   type WorkspaceAdminStore,
 } from '@tidynotebook/core';
-import { requireActor } from '../auth/actor.ts';
+import { requireActor, requireSessionActor } from '../auth/actor.ts';
 import { NotFoundError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { readProperty } from '../values.ts';
@@ -41,7 +41,7 @@ export function createConnectedAppHandlers(
         body: unwrapDomain(
           await listAppChanges(
             store,
-            requireActor(request).actor,
+            requireSessionActor(request).actor,
             readText(request.params, 'grantId'),
             {
               cursor: typeof cursor === 'string' ? cursor : null,

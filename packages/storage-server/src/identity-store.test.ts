@@ -25,6 +25,7 @@ import {
 } from '../testing/accounts.ts';
 import {
   changeNote,
+  changeNotes,
   newNote,
   refusalOf,
   rowsOf,
@@ -634,4 +635,71 @@ void test('a version that comes back at its old path keeps its links', async () 
     path: 'Old/Plan.md',
     text: '[X](../X.md) and [me](Plan.md)',
   });
+});
+
+void test('two notes that change places keep the links of the version that comes back', async () => {
+  const person = await signUp(database, 'place-keeper');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  await writeNote(store, actor, workspaceId, 'X.md', 'X');
+  const text = '[X](X.md)';
+  const plan = await writeNote(store, actor, workspaceId, 'Plan.md', text);
+  const headOf = (saved: Awaited<ReturnType<typeof changeNote>>, id: string) =>
+    valueOf(saved).revisions.find(({ fileId }) => fileId === id)?.revisionId ??
+    assert.fail();
+  const drafted = headOf(
+    await changeNote(store, actor, workspaceId, plan, {
+      text,
+      path: 'Draft.md',
+    }),
+    plan.fileId,
+  );
+  const other = await writeNote(store, actor, workspaceId, 'Plan.md', 'Other');
+  valueOf(
+    await changeNotes(store, actor, workspaceId, [
+      { note: other, text: 'Other', path: 'Archive/Other.md' },
+      {
+        note: { ...plan, head: drafted },
+        text,
+        path: 'Plan.md',
+        restoredFrom: plan.head,
+      },
+    ]),
+  );
+  const { rows } = await database.admin.query<{ path: string; text: string }>(
+    `select f.path, c.markdown as text from files f
+       join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+       join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+      where f.id = $1`,
+    [plan.fileId],
+  );
+  assert.deepEqual(rows, [{ path: 'Plan.md', text }]);
+});
+
+void test('an edit in the same changeset as a move is not an update of links', async () => {
+  const person = await signUp(database, 'app-editor');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const one = await writeNote(store, actor, workspaceId, 'one.md', 'One');
+  const two = await writeNote(store, actor, workspaceId, 'two.md', 'Two');
+  await writeNote(store, actor, workspaceId, 'index.md', '[One](one.md)');
+  valueOf(
+    await changeNotes(store, { ...actor, appGrantId: grantId }, workspaceId, [
+      { note: one, text: 'One', path: 'Work/one.md' },
+      { note: two, text: 'Two by the app', path: 'two.md' },
+    ]),
+  );
+  const { changes } = valueOf(
+    await listAppChanges(identities, actor, grantId, {
+      cursor: null,
+      limit: null,
+    }),
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      changes.map(({ path, linkUpdate }) => [path, linkUpdate]),
+    ),
+    { 'Work/one.md': false, 'two.md': false, 'index.md': true },
+  );
 });

@@ -34,12 +34,16 @@ async function compare(
 export function RunChanges({ run }: { readonly run: AppRun }): ReactNode {
   const { workspaceId, fileId, kind, deleted, revisionId, file } = run.newest;
   const beforeId = run.oldest.before?.revisionId ?? null;
-  const text = kind === 'note' && !deleted;
+  // A deleted version has no text, so the one before it shows the changes.
+  const afterId = deleted
+    ? (run.newest.before?.revisionId ?? null)
+    : revisionId;
+  const text = kind === 'note' && afterId !== null && afterId !== beforeId;
   const [comparison, setComparison] = useState<Comparison>({ kind: 'loading' });
   useEffect(() => {
     if (!text) return;
     let cancelled = false;
-    void compare(workspaceId, beforeId, revisionId)
+    void compare(workspaceId, beforeId, afterId)
       .catch(() => ({ kind: 'failed' as const }))
       .then((result) => {
         if (!cancelled) setComparison(result);
@@ -47,7 +51,7 @@ export function RunChanges({ run }: { readonly run: AppRun }): ReactNode {
     return () => {
       cancelled = true;
     };
-  }, [text, workspaceId, beforeId, revisionId]);
+  }, [text, workspaceId, beforeId, afterId]);
   const note = `/w/${workspaceId}/notes/${fileId}`;
   const link = `text-secondary text-accent underline ${focusOutline}`;
   return (

@@ -51,6 +51,7 @@ export type PreparedNotes = {
       readonly path: string;
     },
     movedPaths: ReadonlyMap<string, string>,
+    nextPath?: string,
   ) => ReferenceRewrite | null;
   readonly indexed: (digest: string, path: string) => IndexedNote | null;
 };
@@ -141,11 +142,11 @@ function emptyResults(): Results {
     references,
     notes,
     bytes: 0,
-    rewrite({ text, digest, path }, movedPaths) {
+    rewrite({ text, digest, path }, movedPaths, nextPath) {
       const found = references.get(keyOf(digest, path));
       return found === undefined
         ? null
-        : moveReferences(text, path, found, movedPaths);
+        : moveReferences(text, path, found, movedPaths, nextPath);
     },
     indexed: (digest, path) => notes.get(keyOf(digest, path)) ?? null,
   };

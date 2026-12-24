@@ -106,10 +106,6 @@ export const listConnectedAppChanges = <ThrowOnError extends boolean = false>(op
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/account/connected-apps/{grantId}/changes',
     ...options
