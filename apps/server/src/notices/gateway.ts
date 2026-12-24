@@ -375,10 +375,11 @@ export function createNoticeGateway(options: {
       stream.accountChanged = false;
       const readable = await access(stream);
       if (readable === null) return;
-      // The account still reads the stream, so the client reads the account
-      // again and sees a lock or an unlock at once.
-      if (accountChanged) send(stream, { kind: 'account' });
       const batch = noticeBatch(stream.subscription, changed, readable);
+      // The account still reads the stream, so the client reads the account
+      // again and sees a lock or an unlock at once. A restored workspace also
+      // tells an unlock, because its hint can be lost in a listener gap.
+      if (accountChanged || batch.restored) send(stream, { kind: 'account' });
       setSubscription(stream, batch.subscription);
       for (const message of batchMessages(batch)) send(stream, message);
     });

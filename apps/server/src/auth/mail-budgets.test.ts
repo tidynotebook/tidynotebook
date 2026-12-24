@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createLogger, createMemorySink } from '@tidynotebook/logging';
 import { AttemptCounters } from '../plugins/attempt-store.ts';
-import { createStrangerMail } from './mail-budgets.ts';
+import {
+  createStrangerMail,
+  type StrangerMailPurpose,
+} from './mail-budgets.ts';
 
 const windowSeconds = 3600;
 
 /** The mailer of a person with no session, with one message for a mailbox. */
-function installation() {
+function installation(
+  purpose: StrangerMailPurpose = 'sign-up',
+  attempts = new AttemptCounters(),
+) {
   const { sink, records } = createMemorySink();
   const state: { send: () => Promise<void> } = {
     send: () => Promise.resolve(),
@@ -15,12 +21,13 @@ function installation() {
   const send = () => state.send();
   const returned: string[] = [];
   const mailer = createStrangerMail({
+    purpose,
     mail: {
       available: () => Promise.resolve(true),
       current: () => Promise.resolve({ send }),
       send,
     },
-    attempts: new AttemptCounters(),
+    attempts,
     giveBack: (key) => {
       returned.push(key);
       return Promise.resolve();
@@ -45,6 +52,19 @@ await test('every spelling of one mailbox shares one budget', async () => {
   assert.equal(setup.dropped(), 1);
   await setup.send('another@gmail.com');
   assert.equal(setup.dropped(), 1);
+});
+
+await test('a password reset arrives after the sign-up messages of a mailbox', async () => {
+  const attempts = new AttemptCounters();
+  const signUp = installation('sign-up', attempts);
+  const reset = installation('password-reset', attempts);
+  await signUp.send('a.person@gmail.com');
+  await signUp.send('a.person@gmail.com');
+  assert.equal(signUp.dropped(), 1);
+  await reset.send('a.person@gmail.com');
+  assert.equal(reset.dropped(), 0);
+  await reset.send('aperson@gmail.com');
+  assert.equal(reset.dropped(), 1);
 });
 
 await test('a refused message goes back to its own window only', async (t) => {

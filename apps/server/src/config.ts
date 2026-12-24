@@ -1252,8 +1252,8 @@ export type RouteLimits = {
   /** A request for a password reset message, by client address. */
   readonly passwordReset: RouteLimit;
   /**
-   * The messages that a person with no session causes to one address: a
-   * verification link, a repeated sign-up and a password reset.
+   * The messages that a person with no session causes to one address. The
+   * messages of a sign-up and of a password reset have separate counts.
    */
   readonly addressMail: RouteLimit;
 };
