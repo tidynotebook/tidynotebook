@@ -745,7 +745,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 166
+      "size": 163
     },
     {
       "rule": "complexity",
@@ -805,13 +805,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 47
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 383
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
@@ -1027,7 +1027,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 351
+      "size": 320
     },
     {
       "rule": "complexity",

@@ -33,6 +33,14 @@ await test('Shift changes the backslash key to the side panel on each layout', (
     );
 });
 
+await test('Alt and N make a note, and AltGr still types its letter', () => {
+  const alt = { ...press, altKey: true, code: 'KeyN' };
+  assert.equal(frameKeyCommand({ ...alt, key: 'n' }), 'newNote');
+  assert.equal(frameKeyCommand({ ...alt, key: 'ń' }), null);
+  const mac = { ...alt, ctrlKey: false, metaKey: true };
+  assert.equal(frameKeyCommand({ ...mac, key: 'Dead' }), 'newNote');
+});
+
 await test('text input keeps the slash key', () => {
   assert.equal(isShortcutsKey({ ...press, key: '/' }), true);
   assert.equal(isShortcutsKey({ ...press, key: '/', ctrlKey: false }), false);

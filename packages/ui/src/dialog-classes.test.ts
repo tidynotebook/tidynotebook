@@ -123,3 +123,12 @@ await test('a phone folder tree uses its sheet bounds instead of a second height
     !dialogPanelClassName('small', false, true).includes('phone-sheet'),
   );
 });
+
+await test('the command sheet of a phone keeps one height while its list changes', () => {
+  assert.ok(
+    dialogPanelClassName('command', true).split(' ').includes('h-sheet'),
+  );
+  assert.ok(
+    !dialogPanelClassName('small', true).split(' ').includes('h-sheet'),
+  );
+});

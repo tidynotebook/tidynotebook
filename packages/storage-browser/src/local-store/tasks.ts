@@ -9,6 +9,7 @@ import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
@@ -63,59 +64,68 @@ export async function confirmTaskFeed(
     .delete();
 }
 
+/**
+ * Adds one command to the end of the queue. The caller opens the transaction.
+ */
+async function insertCommand(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  command: QueuedTaskCommand,
+  digest: string,
+  follows?: string,
+) {
+  const { serverOrigin, tables } = ctx;
+  const key = [serverOrigin, accountId, workspaceId];
+  const mutationId = command.body.mutationId;
+  const existing =
+    (await tables.taskQueue.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      mutationId,
+    ])) ??
+    (await tables.taskReceipts.get([
+      serverOrigin,
+      accountId,
+      workspaceId,
+      mutationId,
+    ]));
+  if (existing) {
+    if (existing.digest !== digest)
+      throw new LocalStorageError(
+        'aborted',
+        'The mutation ID belongs to another command.',
+      );
+    return;
+  }
+  const previous = await tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between([...key, 0], [...key, Number.MAX_SAFE_INTEGER], true, true)
+    .last();
+  await tables.taskQueue.add({
+    serverOrigin,
+    accountId,
+    workspaceId,
+    sequence: (previous?.sequence ?? 0) + 1,
+    mutationId,
+    command,
+    ...(command.operation === 'createTask' && {
+      createdAt: new Date(ctx.clock()).toISOString(),
+    }),
+    digest,
+    refusal: null,
+    conflicts: [],
+    ...(follows !== undefined && { follows }),
+  });
+}
+
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const { serverOrigin, db, tables } = ctx;
   const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
   const changed = (accountId: string, workspaceId: string) =>
     ctx.publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
-  async function insert(
-    accountId: string,
-    workspaceId: string,
-    command: QueuedTaskCommand,
-    digest: string,
-  ) {
-    const key = [serverOrigin, accountId, workspaceId];
-    const mutationId = command.body.mutationId;
-    const existing =
-      (await tables.taskQueue.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        mutationId,
-      ])) ??
-      (await tables.taskReceipts.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        mutationId,
-      ]));
-    if (existing) {
-      if (existing.digest !== digest)
-        throw new LocalStorageError(
-          'aborted',
-          'The mutation ID belongs to another command.',
-        );
-      return;
-    }
-    const previous = await tables.taskQueue
-      .where('[serverOrigin+accountId+workspaceId+sequence]')
-      .between([...key, 0], [...key, Number.MAX_SAFE_INTEGER], true, true)
-      .last();
-    await tables.taskQueue.add({
-      serverOrigin,
-      accountId,
-      workspaceId,
-      sequence: (previous?.sequence ?? 0) + 1,
-      mutationId,
-      command,
-      ...(command.operation === 'createTask' && {
-        createdAt: new Date(ctx.clock()).toISOString(),
-      }),
-      digest,
-      refusal: null,
-      conflicts: [],
-    });
-  }
+  const insert = insertCommand.bind(null, ctx);
   async function readList(
     accountId: string,
     workspaceId: string,
@@ -325,15 +335,25 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       }
       return view;
     },
-    async enqueue(accountId, workspaceId, input) {
+    async enqueue(accountId, workspaceId, input, follows) {
       const command = structuredClone(input);
       const digest = await taskCommandDigest(workspaceId, command);
       await guard('storing task commands', () =>
         db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          insert(accountId, workspaceId, command, digest),
+          insert(accountId, workspaceId, command, digest, follows),
         ),
       );
       changed(accountId, workspaceId);
+    },
+    async release(accountId, workspaceId, entry) {
+      const released = await releaseFollowing(
+        ctx,
+        accountId,
+        workspaceId,
+        entry,
+      );
+      if (released.removed) changed(accountId, workspaceId);
+      return released.entry;
     },
     async settle(accountId, workspaceId, entry, answer) {
       const key: [string, string, string, string] = [
@@ -362,6 +382,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 : 'conflicts' in answer && answer.conflicts.length > 0
                   ? 'field_conflict'
                   : null;
+            const accepted =
+              refusal !== null ||
+              ('kind' in answer && answer.kind === 'refused')
+                ? undefined
+                : answer;
+            const revision = appliedRevision(accepted);
             await tables.taskReceipts.put({
               serverOrigin,
               accountId,
@@ -369,6 +395,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               mutationId: entry.mutationId,
               digest: entry.digest,
               result: 'kind' in answer ? answer.kind : 'emptied',
+              ...(revision !== undefined && { revision }),
             });
             if (refusal !== null)
               await tables.taskQueue.put({
@@ -376,8 +403,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 refusal,
                 conflicts: 'conflicts' in answer ? answer.conflicts : [],
               });
-            else if (!('kind' in answer) || answer.kind !== 'refused')
-              await tables.taskQueue.put({ ...row, accepted: answer });
+            else if (accepted) await tables.taskQueue.put({ ...row, accepted });
           },
         ),
       );

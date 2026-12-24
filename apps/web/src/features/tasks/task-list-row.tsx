@@ -9,6 +9,10 @@ import {
   taskRowEndClassName,
 } from '@tidynotebook/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
+import {
+  taskRowKeyIntent,
+  type TaskRowKeyIntent,
+} from '../../lib/task-row-keys.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
@@ -38,8 +42,31 @@ export type RowActions = {
   /** Keeps the tab stop of the list on the row that last had the focus. */
   focused(key: string): void;
   copy(task: Task, opener: Element | null): Promise<void>;
+  /** Asks for the new day of the task, beside its row. */
+  reschedule(task: Task, opener: Element | null): void;
+  prioritize(task: Task, priority: Task['priority']): Promise<void>;
   trash(task: Task, opener: Element | null): Promise<void>;
 };
+
+/** Does what a key asks for. Answers whether the row used the key. */
+function pressRow(
+  intent: Exclude<TaskRowKeyIntent, 'complete'>,
+  row: HTMLElement,
+  task: Task,
+  run: RowActions,
+  { editable, readOnly }: { editable: boolean; readOnly: boolean },
+) {
+  if (intent === 'next' || intent === 'previous')
+    run.focusTarget(row, intent === 'next' ? 1 : -1)?.focus();
+  else if (intent === 'open' && !editable) run.select(task, row);
+  else if (intent === 'trash' && !readOnly) void run.trash(task, row);
+  else if (!editable || intent === 'trash') return false;
+  else if (intent === 'reschedule') run.reschedule(task, row);
+  else if (typeof intent === 'object')
+    void run.prioritize(task, intent.priority);
+  else run.edit(task);
+  return true;
+}
 
 export const TaskListRow = memo(function TaskListRow({
   task,
@@ -93,12 +120,13 @@ export const TaskListRow = memo(function TaskListRow({
       role="listitem"
       data-task-row={key}
       data-task-list-row=""
+      data-task-swipe={editable ? key : undefined}
       id={completion && `task-completion-${completion.id}`}
       aria-current={selected || undefined}
       tabIndex={tabStop ? 0 : -1}
       gap={3}
       className={
-        'group/item cursor-default touch-manipulation focus-visible:focus-outline-inset ' +
+        'group/item cursor-default touch-pan-y touch-pinch-zoom focus-visible:focus-outline-inset ' +
         rowClassName({
           density: 'task',
           contentEdge: true,
@@ -115,24 +143,15 @@ export const TaskListRow = memo(function TaskListRow({
       }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          actions.current
-            .focusTarget(
-              event.currentTarget,
-              event.key === 'ArrowDown' ? 1 : -1,
-            )
-            ?.focus();
-        } else if (event.key === ' ' && !event.repeat) {
-          event.preventDefault();
-          change(event.currentTarget);
-        } else if ((event.key === 'F2' || event.key === 'Enter') && editable) {
-          event.preventDefault();
-          actions.current.edit(task);
-        } else if (event.key === 'Enter') {
-          event.preventDefault();
-          actions.current.select(task, event.currentTarget);
-        }
+        const intent = taskRowKeyIntent(event);
+        const row = event.currentTarget;
+        if (intent === 'complete') change(row);
+        else if (
+          !intent ||
+          !pressRow(intent, row, task, actions.current, { editable, readOnly })
+        )
+          return;
+        event.preventDefault();
       }}
       onClick={(event) => {
         const target = event.target instanceof Element ? event.target : null;
@@ -203,6 +222,11 @@ export const TaskListRow = memo(function TaskListRow({
           copy={() => void actions.current.copy(task, document.activeElement)}
           trash={() => void actions.current.trash(task, document.activeElement)}
           edit={editable ? () => actions.current.edit(task) : undefined}
+          reschedule={
+            editable
+              ? () => actions.current.reschedule(task, document.activeElement)
+              : undefined
+          }
           reportLink={reportLink}
         />
       </span>

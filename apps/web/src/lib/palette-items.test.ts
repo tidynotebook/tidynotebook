@@ -6,7 +6,6 @@ import {
   formatPaletteActions,
   mergeHits,
   paletteNoteLabel,
-  rankActions,
   activeRowIndex,
   pickAnnouncement,
   rankChoices,
@@ -202,22 +201,6 @@ const actions: readonly PaletteAction[] = [
   { id: 'trash', label: 'Go to Trash', icon: 'trash', run: () => {} },
 ];
 
-await test('an empty query keeps every action', () => {
-  assert.equal(rankActions('', actions).length, 3);
-});
-
-await test('an action is found by its label and by its keywords', () => {
-  assert.deepEqual(
-    rankActions('dark', actions).map((action) => action.id),
-    ['theme'],
-  );
-  assert.deepEqual(
-    rankActions('trash', actions).map((action) => action.id),
-    ['trash'],
-  );
-  assert.deepEqual(rankActions('nothing here', actions), []);
-});
-
 await test('every action names one glyph of the one list', () => {
   // The type holds this for the application, and this holds it for the list
   // itself: a name that no action can write is a glyph nobody draws, and a
@@ -230,14 +213,6 @@ await test('every action names one glyph of the one list', () => {
   assert.equal(new Set(actionIconNames).size, actionIconNames.length);
   for (const name of actionIconNames)
     assert.match(name, /^[a-z]+(?:-[a-z]+)*$/);
-});
-
-await test('a ranked action keeps the glyph it named', () => {
-  const ranked = rankActions('dark', actions);
-  assert.deepEqual(
-    ranked.map((action) => action.icon),
-    ['theme-light'],
-  );
 });
 
 const choices: readonly PaletteChoice[] = [
@@ -291,10 +266,6 @@ await test('an action that opens a step names its choices and no run', () => {
     },
   };
   assert.equal(pick.run, undefined);
-  assert.deepEqual(
-    rankActions('template', [...actions, pick]).map((action) => action.id),
-    ['insert-template'],
-  );
 });
 
 await test('a step announces its name and what it lists now', () => {
