@@ -65,6 +65,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - After you sign in with a second account, an app tab now syncs while another tab still shows a page with no notes from the first account. Before, the changes of the second account stayed on the device until the other tab closed. ([PR 1201](https://github.com/tidynotebook/tidynotebook/pull/1201))
 - A note that you move or rename in the sidebar directly after you type now stays there. Before, the automatic save of the text could put the note back in its old folder or give it its old name. ([PR 1205](https://github.com/tidynotebook/tidynotebook/pull/1205))
 - When the browser refuses one write to its storage, for example because the storage is full, words that you type later now stay in more cases. Before, when you opened the note again, typed on and the page ended at once, the next open could remove these words. Words can still be lost in rare cases, for example when more writes fail or when the note is open in two tabs. When the storage is slow, a note that you just left can open up to 2 seconds later. ([PR 1206](https://github.com/tidynotebook/tidynotebook/pull/1206))
+- **Discard** in **Needs attention** now says that the note keeps its text, and the app sends that text again when you next open the note. Before, when another device had renamed the note, the note could show words that were only on this device until you typed again. ([PR 1207](https://github.com/tidynotebook/tidynotebook/pull/1207))
 
 ### Operator changes
 

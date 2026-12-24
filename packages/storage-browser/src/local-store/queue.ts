@@ -30,6 +30,7 @@ import {
   validateCheckpoint,
   validateQueueRow,
 } from '../migrations.ts';
+import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
@@ -45,7 +46,6 @@ import {
 import { recordMergeReview } from './reviews.ts';
 import {
   dropDeletedDrafts,
-  forgetMutationWork,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
@@ -488,26 +488,14 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             tables.checkpoints,
             tables.acceptedFiles,
             tables.drafts,
+            tables.documents,
+            tables.documentUpdates,
           ],
           async () => {
             const entry = await queueEntryOf(accountId, mutationId);
             if (entry === null) return;
-            const workspaceId = entry.workspaceId;
-            await tables.queue.delete([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              entry.mutationId,
-            ]);
             changes.push(
-              ...(await forgetMutationWork(
-                ctx,
-                accountId,
-                workspaceId,
-                entry.mutationId,
-                entry.input.revisions,
-                name === 'drop' ? 'drop name' : 'follow',
-              )),
+              ...(await discardSave(ctx, entry, name)),
               queueChange(entry),
             );
           },

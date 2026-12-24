@@ -1001,8 +1001,10 @@ export type LocalStore = {
    * ancestor, so the next save names a revision that the server holds.
    *
    * With `drop`, a draft that has the path of the mutation goes back to the
-   * accepted path too, for a person who gives the change up. By default it
-   * keeps the path, for a caller that sends the change again.
+   * accepted path too, for a person who gives the change up. The document of
+   * the note keeps its words, and the next open sends each word that no other
+   * save holds. By default the draft keeps the path, for a caller that sends
+   * the change again.
    *
    * Discarding an unknown mutation does nothing.
    */
