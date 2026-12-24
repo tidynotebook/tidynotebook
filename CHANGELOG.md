@@ -74,6 +74,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - When another person or device deletes a note for good and your device has text of it that was not sent, that text is now in **Needs attention** until you save it as a new note or discard it. Before, it was removed without a message. When you delete the note for good yourself on this device, nothing of it stays there. ([PR 1211](https://github.com/tidynotebook/tidynotebook/pull/1211))
 - Markdown that you type by hand now stays as you type it. A table with `|` marks stays text until you leave it, and then shows as a table. Before, the cursor jumped into the first row in the middle of the second line. A list mark, a quote mark or a closing code fence that you type after the app wrote the same mark no longer doubles it. A closing brace in a code block goes back to its indentation. ([PR 1217](https://github.com/tidynotebook/tidynotebook/pull/1217))
 - **Enter** in an empty last row now leaves a table, as it ends a list. Before, it added a row each time. ([PR 1217](https://github.com/tidynotebook/tidynotebook/pull/1217))
+- A move of many long notes now writes its search index in small parts, so it does not end with an error because one step takes too long. ([PR 1218](https://github.com/tidynotebook/tidynotebook/pull/1218))
 
 ### Operator changes
 
@@ -91,6 +92,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The field `problemCode` of the log record `http.request.completed` now also has the standard OAuth error code when an OAuth route answers a request with an error status, such as `invalid_grant` from the token endpoint. A code that is not standard shows as `oauth_error_other`. A refusal that the authorization endpoint sends as a redirect, or as an address in an answer with status 200, has no code.
+- A save of a note now works while the server moves a very large folder in the same workspace. Before, a move of 1,000 notes could make each such save fail until the move ended. ([PR 1212](https://github.com/tidynotebook/tidynotebook/pull/1212))
 
 ## 0.38.40 - 2026-12-22
 
