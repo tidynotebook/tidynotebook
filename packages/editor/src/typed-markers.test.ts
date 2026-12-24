@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { EditorState, type TransactionSpec } from '@codemirror/state';
+import { leaveTableSpec } from './table-insert.ts';
 import { typedCloserSpec } from './fence-close.ts';
-import { continueBlockSpec, leaveTableSpec } from './keymaps.ts';
+import { continueBlockSpec } from './keymaps.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { tableAt, tableGridEditing } from './table-grid.ts';
