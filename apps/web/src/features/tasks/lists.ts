@@ -18,6 +18,9 @@ export const taskLists = [
 export type TaskListId = (typeof taskLists)[number]['id'];
 export type TaskRow = { task: Task; completion?: TaskCompletion };
 
+export const counted = (count: number) =>
+  count === 1 ? '1 task' : `${count} tasks`;
+
 export function taskDeadlineList(task: Task, now: number, zone: string) {
   const state = taskDueState(task, now, zone);
   return state === 'overdue' ? 'today' : state;

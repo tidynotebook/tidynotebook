@@ -963,6 +963,23 @@ export function calendarDayClassName(options: {
 }
 
 /**
+ * One day of a week strip, as classes: the weekday, the number of the day and
+ * a count, one below the other. `over` marks the day under dragged items.
+ */
+export function weekDayClassName(options: {
+  readonly today: boolean;
+  readonly over: boolean;
+}): string {
+  return [
+    `flex h-16 w-full cursor-pointer flex-col items-center justify-center rounded-md border p-0 tabular-nums aria-disabled:cursor-default ${transitionSurface} ${focusOutlineInset}`,
+    options.over
+      ? `border-focus bg-active ${forcedSelection}`
+      : `${options.today ? 'border-edge-line' : 'border-transparent'} hover:bg-hover`,
+    options.today ? 'text-label text-strong' : 'text-body text-ink',
+  ].join(' ');
+}
+
+/**
  * The mark under the number of a day that holds a note, as classes.
  *
  * A dot in the muted text colour, which the contrast test holds on every

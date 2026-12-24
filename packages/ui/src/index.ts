@@ -87,6 +87,7 @@ export {
   bareFieldClassName,
   buttonClassName,
   calendarDayClassName,
+  weekDayClassName,
   calendarNoteMarkClassName,
   checkboxClassNames,
   compactButtonVisualClassName,
