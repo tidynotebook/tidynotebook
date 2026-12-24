@@ -34,6 +34,12 @@ import { linkStyle } from './link-theme.ts';
 import { tableCellRules } from './table-cell-style.ts';
 import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
 
+/** A mark of the notation, such as a marker of Markdown or an HTML tag. */
+const quietMark = {
+  color: 'var(--notes-text-muted)',
+  opacity: 'var(--opacity-note-mark)',
+};
+
 /**
  * Every custom property the adapter reads from the built stylesheet.
  *
@@ -70,6 +76,7 @@ export const editorThemeVariables: readonly string[] = [
   '--container-note',
   '--spacing-note-block',
   '--text-note-mono',
+  '--opacity-note-mark',
   '--container-table-cell',
   '--container-table-cell-min',
   '--text-note-script',
@@ -440,7 +447,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       textDecoration: 'line-through',
       color: 'var(--notes-text-muted)',
     },
-    '.cm-np-marker': { color: 'var(--notes-text-muted)', opacity: '0.6' },
+    '.cm-np-marker': quietMark,
 
     // A code span is a word inside a sentence, so it takes the quietest tint
     // of the palette, the small radius of a keyboard hint, and just enough
@@ -997,7 +1004,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // marker of the note, and never in the colours of code: the grammar
     // parses a tag as HTML, and the highlighter of `language.ts` would paint
     // its name and its brackets.
-    '.cm-np-html': { color: 'var(--notes-text-muted)', opacity: '0.6' },
+    '.cm-np-html': quietMark,
     '.cm-np-html *': { color: 'inherit', fontStyle: 'inherit' },
     ...inlineHtmlRules(),
 

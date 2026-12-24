@@ -54,7 +54,7 @@ import { TableScrollRecords } from './table-scroll.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
 import { pageFonts, textMoved } from './text-metrics.ts';
-import { isEditOfAPerson } from './commands.ts';
+import { canBreakTable } from './commands.ts';
 import { contentText } from './heading-text.ts';
 import {
   delimiterRowParts,
@@ -1436,7 +1436,7 @@ function blankLinesKept(
 function tableEditFilter(
   transaction: Transaction,
 ): TransactionSpec | readonly TransactionSpec[] {
-  if (!isEditOfAPerson(transaction) || transaction.changes.empty)
+  if (!canBreakTable(transaction) || transaction.changes.empty)
     return transaction;
   const start = transaction.startState;
   const all: EditChange[] = [];
