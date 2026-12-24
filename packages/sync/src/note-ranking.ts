@@ -173,15 +173,17 @@ export function rankMatches<Note extends RankedNote>(
     readonly size: { readonly notes: number; readonly averageLength: number };
     readonly signals: ReadonlyMap<string, NoteSignals>;
     readonly now: number;
+    /** Whether a note passes the filters of the query. */
+    readonly passes: (note: Note) => boolean;
   },
   limit: number,
 ): readonly Note[] {
-  const { lists, notes, size, signals, now } = source;
+  const { lists, notes, size, signals, now, passes } = source;
   const phrases = parts.filter((part) => part.exact);
   const matching: Found<Note>[] = [];
   for (const [place, score] of candidates(parts, lists, notes, size)) {
     const note = notes[place];
-    if (note === undefined) continue;
+    if (note === undefined || !passes(note)) continue;
     if (!phrases.every(({ text }) => holdsText(note, text))) continue;
     const name = nameScore(parts, note.name);
     matching.push({

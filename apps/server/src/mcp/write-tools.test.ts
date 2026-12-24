@@ -352,7 +352,7 @@ await test('an attachment or a malformed contract result never starts a note wri
 });
 
 const grantId = 'unit-grant';
-function noteHead(sourceText: string, revisionId = version) {
+function noteHead(sourceText: string, revisionId: string = version) {
   const bytes = documents.start(sourceText);
   return {
     ...head,
@@ -380,6 +380,7 @@ async function incremental(
         calls.push(id);
         if (id === 'getMutationReceipt')
           return { status: 200, body: { status: 'absent' } };
+        if (id === 'getRevision') return { status: 404, body: {} };
         if (id === 'getFile') return { status: 200, body: current };
         assert.equal(id, 'commitChangeset');
         assert.deepEqual(request?.params, { workspaceId });
@@ -744,6 +745,185 @@ await test('identity and probe depend only on canonical input and grant, never o
     },
   });
   assert.deepEqual(query, { digest: probe });
+});
+/** One note that keeps its receipts and versions, as the server does. */
+function savingNote(sourceText: string) {
+  const receipts = new Set<unknown>();
+  const versions = new Map<unknown, string>();
+  let clock = 0;
+  let current = noteHead(sourceText);
+  const save = (sourceTextNow: string, revisionId: string) => {
+    clock += 1;
+    versions.set(revisionId, new Date(clock * 1000).toISOString());
+    current = noteHead(sourceTextNow, revisionId);
+  };
+  save(sourceText, version);
+  const call: ContractCall = async (id, request) => {
+    const params = request?.params ?? {};
+    if (id === 'getMutationReceipt') {
+      const known = receipts.has(params.mutationId);
+      return {
+        status: 200,
+        body: { status: known ? 'other_request' : 'absent' },
+      };
+    }
+    if (id === 'getRevision') {
+      const serverTime = versions.get(params.revisionId);
+      return serverTime === undefined
+        ? { status: 404, body: {} }
+        : { status: 200, body: { serverTime } };
+    }
+    if (id === 'getFile') return { status: 200, body: current };
+    assert.equal(id, 'commitChangeset');
+    const { mutationId, revisions } = record(request?.body);
+    assert.ok(Array.isArray(revisions));
+    const revision = record(revisions[0]);
+    const revisionId = textField(revision, 'revisionId');
+    assert.ok(!versions.has(revisionId), 'a revision ID is used only once');
+    const applied = documents.apply(
+      Buffer.from(current.head.document, 'base64'),
+      Buffer.from(
+        textField(record(record(revision.content).document), 'update'),
+        'base64',
+      ),
+    );
+    assert.ok(applied.ok);
+    receipts.add(mutationId);
+    save(applied.value.text, revisionId);
+    return {
+      status: 200,
+      body: { revisions: [{ ...revision, merged: false }], superseded: [] },
+    };
+  };
+  return {
+    text: () => current.head.text,
+    head: () => current.head.revisionId,
+    /** A person changes the note between two calls. */
+    write: (sourceTextNow: string) => {
+      save(sourceTextNow, randomUUID());
+    },
+    async send(name: string, input: Record<string, unknown>) {
+      const answer = await tool(name).run(
+        { workspaceId, fileId, ...input },
+        { grantId, call },
+      );
+      assert.equal(answer.isError, undefined, JSON.stringify(answer));
+      return record(answer.structuredContent).changed;
+    },
+  };
+}
+const sameChange = [
+  ['append_to_note', { text: '- milk' }],
+  [
+    'patch_note',
+    { changes: [{ operation: 'insert_at_end', text: '\n- milk' }] },
+  ],
+] as const;
+await test('a retry saves once when only one of the two calls has a version', async () => {
+  for (const [name, change] of sameChange)
+    for (const [first, second] of [
+      [{ version }, {}],
+      [{}, { version }],
+      [{ version }, { version }],
+    ]) {
+      const requestId = randomUUID();
+      const note = savingNote('List');
+      assert.equal(
+        await note.send(name, { ...change, requestId, ...first }),
+        true,
+      );
+      assert.equal(
+        await note.send(name, { ...change, requestId, ...second }),
+        false,
+      );
+      assert.equal(note.text(), 'List\n- milk');
+    }
+});
+await test('the same change with a newer version and the same request ID is saved again', async () => {
+  for (const [name, change] of sameChange)
+    for (const first of [{ version }, {}]) {
+      const requestId = randomUUID();
+      const note = savingNote('List');
+      assert.equal(
+        await note.send(name, { ...change, requestId, ...first }),
+        true,
+      );
+      note.write('List without it');
+      const again = { ...change, requestId, version: note.head() };
+      assert.equal(await note.send(name, again), true);
+      assert.equal(note.text(), 'List without it\n- milk');
+      assert.equal(await note.send(name, again), false);
+      assert.equal(await note.send(name, { ...change, requestId }), false);
+      const last = { ...again, version: note.head() };
+      assert.equal(await note.send(name, last), true);
+      assert.equal(note.text(), 'List without it\n- milk\n- milk');
+    }
+});
+await test('another change with the same request ID and a version is saved', async () => {
+  const requestId = randomUUID();
+  const note = savingNote('List');
+  await note.send('append_to_note', { version, requestId, text: 'one' });
+  const next = { version: note.head(), requestId, text: 'two' };
+  assert.equal(await note.send('append_to_note', next), true);
+  assert.equal(note.text(), 'List\none\ntwo');
+});
+await test('patch and append save when the model gives a version and a request ID', async () => {
+  const requestId = randomUUID();
+  const patched = await incremental(
+    'patch_note',
+    {
+      requestId,
+      changes: [{ operation: 'replace', anchor: 'old', text: 'new' }],
+    },
+    'old text',
+  );
+  assert.equal(patched.saved, 'new text', JSON.stringify(patched.answer));
+  const appended = await incremental(
+    'append_to_note',
+    { requestId, text: 'more' },
+    'old text',
+  );
+  assert.equal(appended.saved, 'old text\nmore');
+});
+await test('one note moves to a folder and keeps its name', async () => {
+  const current = noteHead('Text');
+  const moves: unknown[] = [];
+  const run = (input: Record<string, unknown>) =>
+    tool('move_note').run(
+      { ...existing, ...input },
+      {
+        grantId,
+        call: async (id, request) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          if (id === 'getFile') return { status: 200, body: current };
+          assert.equal(id, 'commitChangeset');
+          const { revisions } = record(request?.body);
+          assert.ok(Array.isArray(revisions));
+          moves.push(...revisions.map((one) => record(one).path));
+          return { status: 200, body: { revisions } };
+        },
+      },
+    );
+  const answer = await run({ folder: 'Archive' });
+  assert.equal(answer.isError, undefined, JSON.stringify(answer));
+  assert.deepEqual(moves, ['Archive/Note.md']);
+  for (const [input, problem] of [
+    [{ folder: 'Archive', path: 'Other.md' }, /folder/],
+    [{ folder: 'Archive/Note.md' }, /complete new path of the note as path/],
+    [{ folder: 'Archive/' }, /folder without a slash at the start or the end/],
+    [{ folder: '/Archive' }, /folder without a slash at the start or the end/],
+    [{ folder: '' }, /Give path in place of folder/],
+    [{ folder: 'Archive', version: undefined }, /^Give version\./],
+  ] as const) {
+    const refused = await run(input);
+    assert.equal(refused.isError, true);
+    const [content] = refused.content;
+    assert.ok(content?.type === 'text');
+    assert.match(content.text, problem);
+    assert.doesNotMatch(content.text, /items/);
+  }
+  assert.equal(moves.length, 1);
 });
 await test('concurrent receipt wins over note-state refusal but never authorization or lock refusal', async () => {
   for (const status of [404, 410, 401, 403, 423]) {

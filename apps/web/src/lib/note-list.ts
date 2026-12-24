@@ -13,6 +13,7 @@ import {
   compareNames,
   compareNotes,
   defaultNoteOrder,
+  orderedTime,
   type NoteOrder,
 } from './note-order.ts';
 
@@ -214,6 +215,23 @@ export type TreeNode =
       readonly fullPath: string;
       readonly children: readonly TreeNode[];
     };
+
+/**
+ * Whether a note gives the same row at the same place of the tree. Each save
+ * changes the update time, and also the creation time of a note that the list
+ * of the server does not have yet.
+ */
+export function showsSameInTree(
+  order: NoteOrder,
+): (one: NoteSummary, other: NoteSummary) => boolean {
+  const time = orderedTime(order);
+  return (one, other) =>
+    one.fileId === other.fileId &&
+    one.path === other.path &&
+    one.localOnly === other.localOnly &&
+    one.unsent === other.unsent &&
+    (time === null || one[time] === other[time]);
+}
 
 /**
  * Groups flat note paths into a folder tree, folders before notes.

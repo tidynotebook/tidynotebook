@@ -220,6 +220,18 @@ export function tagBeingTyped(
     : { from, query };
 }
 
+const tagRest = new RegExp(`^[${inner}/]*`, 'u');
+
+/**
+ * The rest of a tag at the start of `after`, the text that follows the caret.
+ * A mark that cannot end a tag stays out of it.
+ */
+export function restOfTag(after: string): string {
+  let rest = tagRest.exec(after)?.[0] ?? '';
+  while (endsNoTag.test(rest)) rest = rest.slice(0, -1);
+  return rest;
+}
+
 /** The nodes whose words can hold a tag. */
 const textBlocks = new Set<string>(['paragraph', 'heading', 'tableCell']);
 
