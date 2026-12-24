@@ -16,17 +16,42 @@ import {
   workspaceChoiceKey,
   workspaceListKey,
 } from '../lib/workspace-choice.ts';
+import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 import { problemMessage } from './problem-message.ts';
 import { readStored, writeStored } from './stored-value.ts';
-import type { SessionStatus } from './session-context.ts';
+import type { SessionValue } from './session-context.ts';
 import type { WorkspaceState, WorkspaceValue } from './workspace-context.ts';
-import { type EarlyWorkspaces, readWorkspaceList } from './workspace-list.ts';
+import {
+  type EarlyWorkspaces,
+  type WorkspaceRead,
+  askWorkspaceList,
+} from './workspace-list.ts';
+
+/** What the loader reads from the session. */
+type LoaderSession = Pick<
+  SessionValue,
+  'status' | 'account' | 'confirmed' | 'recheck'
+>;
 
 type WorkspaceSnapshot = {
   readonly accountId: string | null;
   readonly revision: number;
   readonly state: WorkspaceState;
 };
+
+/** A new request keeps the list on the screen and clears the last failure. */
+function askedAgain(
+  current: WorkspaceSnapshot,
+  accountId: string,
+): WorkspaceSnapshot {
+  if (current.accountId !== accountId)
+    return { accountId, revision: 0, state: { status: 'loading' } };
+  if (current.state.status !== 'ready')
+    return { ...current, state: { status: 'loading' } };
+  return current.state.failure === null
+    ? current
+    : { ...current, state: { ...current.state, failure: null } };
+}
 
 /** Refreshes and local membership changes use the same choice and revision. */
 function settleWorkspaceList(
@@ -69,6 +94,85 @@ function settleWorkspaceList(
   };
 }
 
+/** The list that this device keeps for one account. */
+function keptWorkspaces(accountId: string): readonly Workspace[] {
+  return parseCachedWorkspaces(readStored(workspaceListKey(accountId)));
+}
+
+/** The status of an answer, or 0 when none arrived. */
+const statusOf = (response: Response | undefined): number =>
+  response?.status ?? 0;
+
+/** Whether a failed read says nothing about the workspaces of the account. */
+const keepsList = (responseStatus: number): boolean =>
+  responseStatus === 0 || responseStatus >= 500;
+
+/** The workspaces that the account lost, or can only read now. */
+function lostAccess(
+  previous: readonly Workspace[],
+  workspaces: readonly Workspace[],
+): readonly Workspace[] {
+  return previous.filter((old) => {
+    const current = workspaces.find(
+      (entry) => entry.workspaceId === old.workspaceId,
+    );
+    return (
+      current === undefined ||
+      (current.role === 'viewer' && old.role !== 'viewer')
+    );
+  });
+}
+
+/** Keeps the work of each workspace that the account lost. */
+function recoverAccess(
+  recovery: typeof import('../lib/workspace-recovery.ts') | null,
+  store: LocalStore | null,
+  accountId: string,
+  lost: readonly Workspace[],
+  available: readonly Workspace[] | null,
+): readonly Promise<WorkspaceRecoveryNotice | null>[] {
+  if (recovery === null || store === null || available === null) return [];
+  return lost.map((old) =>
+    recovery.recoverWorkspaceAccess(
+      store,
+      accountId,
+      old,
+      available,
+      !isMemberOf(available, old.workspaceId),
+    ),
+  );
+}
+
+type Update = (
+  change: (current: WorkspaceSnapshot) => WorkspaceSnapshot,
+) => void;
+
+/** Opens the list of this device, when it holds one. */
+function openKept(accountId: string, update: Update): void {
+  const kept = keptWorkspaces(accountId);
+  if (kept.length === 0) return;
+  update((current) =>
+    current.accountId === accountId && current.state.status !== 'ready'
+      ? settleWorkspaceList(current, accountId, kept, null, 'fallback')
+      : current,
+  );
+}
+
+/**
+ * Opens the list of this device when the first answer of the server is late.
+ * The answer still settles the list when it arrives.
+ */
+function openWhenLate(
+  read: WorkspaceRead,
+  accountId: string,
+  update: Update,
+): void {
+  const left = read.askedAt + startWaitMs - performance.now();
+  void settlesWithin(read.result, Math.max(0, left)).then((inTime) => {
+    if (!inTime) openKept(accountId, update);
+  });
+}
+
 /**
  * Loads the workspaces of the signed-in account and the one to open.
  *
@@ -78,14 +182,21 @@ function settleWorkspaceList(
  * the offline notes reachable after a reload. An empty answer from a server
  * that did answer is a failed read and not an empty account, because an account
  * always keeps one workspace.
+ *
+ * Until the server confirms the account, the page shows the account that the
+ * device kept, and the cookie can belong to another one. A list that arrives
+ * before that can be the list of the other account. It would remove the notes
+ * of this account from the device, so the list of the device stays. The page asks
+ * again after the confirmation, because the account can join a workspace while an
+ * old list waits, and that list would remove the notes of the new workspace.
  */
 export function useWorkspaceLoader(
-  status: SessionStatus,
-  accountId: string | null,
+  { status, account, confirmed, recheck }: LoaderSession,
   generation: number,
   store: LocalStore | null,
   earlyList: RefObject<EarlyWorkspaces | null>,
 ): Omit<WorkspaceValue, 'reload'> {
+  const accountId = account?.accountId ?? null;
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     accountId: null,
     revision: 0,
@@ -109,8 +220,10 @@ export function useWorkspaceLoader(
     readonly mutation: typeof mutation.current;
     readonly generation: number;
     readonly retryGeneration: number;
-    readonly result: ReturnType<typeof readWorkspaceList>;
+    readonly asked: WorkspaceRead;
     published: boolean;
+    /** The answer came before the server confirmed the account. */
+    isEarly: boolean;
   } | null>(null);
   const state: WorkspaceState =
     status === 'signed-in' && snapshot.accountId === accountId
@@ -145,35 +258,20 @@ export function useWorkspaceLoader(
       read === null ||
       read.mutation !== requestedMutation ||
       read.generation !== generation ||
-      read.retryGeneration !== retryGeneration
+      read.retryGeneration !== retryGeneration ||
+      (confirmed && read.isEarly)
     ) {
       read = {
         mutation: requestedMutation,
         generation,
         retryGeneration,
-        result:
-          earlyFor(earlyList.current, activeAccount) ?? readWorkspaceList(),
+        asked: earlyFor(earlyList.current, activeAccount) ?? askWorkspaceList(),
         published: false,
+        isEarly: false,
       };
       earlyList.current = null;
       listRead.current = read;
-      setSnapshot((current) =>
-        current.accountId === activeAccount
-          ? current.state.status === 'ready' && current.state.failure === null
-            ? current
-            : {
-                ...current,
-                state:
-                  current.state.status === 'ready'
-                    ? { ...current.state, failure: null }
-                    : { status: 'loading' },
-              }
-          : {
-              accountId: activeAccount,
-              revision: 0,
-              state: { status: 'loading' },
-            },
-      );
+      setSnapshot((current) => askedAgain(current, activeAccount));
     }
 
     // Opening the local store can enable recovery from this answer. Only a
@@ -181,7 +279,7 @@ export function useWorkspaceLoader(
     async function load(
       request: NonNullable<typeof listRead.current>,
     ): Promise<void> {
-      const result = await request.result;
+      const result = await request.asked.result;
       if (cancelled) return;
       if (mutation.current !== requestedMutation) {
         // An adopt or forget completed after this read started. Ask again
@@ -189,17 +287,21 @@ export function useWorkspaceLoader(
         setRetryGeneration((current) => current + 1);
         return;
       }
+      request.isEarly = !confirmed;
+      if (!confirmed && result.data !== undefined) {
+        openKept(activeAccount, setSnapshot);
+        recheck();
+        return;
+      }
       let workspaces: readonly Workspace[] | null;
-      let changes: Workspace[] = [];
+      let changes: readonly Workspace[] = [];
       let failure: string | null = null;
       let allowPrevious = false;
       if (result.error !== undefined || result.data === undefined) {
-        const cached = parseCachedWorkspaces(
-          readStored(workspaceListKey(activeAccount)),
-        );
-        const responseStatus = result.response?.status ?? 0;
-        allowPrevious = responseStatus === 0 || responseStatus >= 500;
-        workspaces = allowPrevious && cached.length > 0 ? cached : null;
+        const responseStatus = statusOf(result.response);
+        allowPrevious = !confirmed || keepsList(responseStatus);
+        if (responseStatus === 401 && !request.published) recheck();
+        workspaces = allowPrevious ? keptWorkspaces(activeAccount) : null;
         failure = problemMessage(result.error);
       } else {
         workspaces = result.data.workspaces;
@@ -207,18 +309,8 @@ export function useWorkspaceLoader(
         const previous =
           recoveryBaseline.current?.accountId === activeAccount
             ? recoveryBaseline.current.workspaces
-            : parseCachedWorkspaces(
-                readStored(workspaceListKey(activeAccount)),
-              );
-        changes = previous.filter((old) => {
-          const current = result.data?.workspaces.find(
-            (entry) => entry.workspaceId === old.workspaceId,
-          );
-          return (
-            current === undefined ||
-            (current.role === 'viewer' && old.role !== 'viewer')
-          );
-        });
+            : keptWorkspaces(activeAccount);
+        changes = lostAccess(previous, workspaces);
         if (changes.length === 0) rememberAccess(workspaces);
       }
       const needsRecovery =
@@ -228,20 +320,13 @@ export function useWorkspaceLoader(
         : null;
       if (cancelled) return;
       const available = workspaces;
-      const recovery =
-        store === null || available === null || recoveryModule === null
-          ? []
-          : changes.map((old) =>
-              recoveryModule.recoverWorkspaceAccess(
-                store,
-                activeAccount,
-                old,
-                available,
-                !available.some(
-                  (space) => space.workspaceId === old.workspaceId,
-                ),
-              ),
-            );
+      const recovery = recoverAccess(
+        recoveryModule,
+        store,
+        activeAccount,
+        changes,
+        available,
+      );
       // Keep completion numbers across loading, failures and repeated reads.
       if (!request.published) {
         request.published = true;
@@ -283,11 +368,21 @@ export function useWorkspaceLoader(
           rememberAccess(available);
       }
     }
+    openWhenLate(read.asked, activeAccount, setSnapshot);
     void load(read);
     return () => {
       cancelled = true;
     };
-  }, [status, accountId, earlyList, generation, retryGeneration, store]);
+  }, [
+    status,
+    accountId,
+    confirmed,
+    recheck,
+    earlyList,
+    generation,
+    retryGeneration,
+    store,
+  ]);
 
   const remember = useCallback(
     (workspaceId: string): void => {

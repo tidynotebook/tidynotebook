@@ -28,9 +28,6 @@ function isNotices(value: unknown): value is TabNotices {
   return typeof value === 'object';
 }
 
-const settle = (): Promise<void> =>
-  new Promise((resolve) => setImmediate(resolve));
-
 /** The job of one tab. `asked` counts the notes that it tries to save. */
 async function openTab(
   t: TestContext,
@@ -39,6 +36,7 @@ async function openTab(
   let { holds } = first;
   let asked = 0;
   let announced = 0;
+  const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
   // The lock of an open note is not free, so the job stops at each note.
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
@@ -50,6 +48,11 @@ async function openTab(
   });
   const fake: unknown = {
     waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
+    // The last step of the job.
+    unlistedNotes: async () => {
+      endJob();
+      return [];
+    },
   };
   let whileHeld = (): void => {};
   const hold = async (): Promise<boolean> => {
@@ -113,7 +116,7 @@ async function openTab(
     },
     current: async () => {
       announce({ kind: 'current' });
-      await settle();
+      await jobEnded;
     },
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
