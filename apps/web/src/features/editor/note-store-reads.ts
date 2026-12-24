@@ -12,7 +12,12 @@ import { headToAdopt, storedDocumentStep } from './head-replaced.ts';
 import type { NoteNameState } from './note-name-state.ts';
 import type { NoteSaveFacts } from './note-save-facts.ts';
 import { readAfterChange, type NoteWork } from './note-work.ts';
-import type { NoteSource, OpenNote } from './open-note.ts';
+import {
+  concernsNote,
+  noteLeft,
+  type NoteSource,
+  type OpenNote,
+} from './open-note.ts';
 
 export type NoteStoreReadsPorts = {
   readonly note: OpenNote;
@@ -148,15 +153,10 @@ export function createNoteStoreReads({
 
   const hear = (change: LocalChange): void => {
     const current = source();
-    if (
-      change.accountId !== current.accountId ||
-      change.workspaceId !== current.workspaceId ||
-      (change.fileId !== null && change.fileId !== current.fileId)
-    )
-      return;
+    if (!concernsNote(change, current)) return;
     // The note left this device, so no write may bring it back. After a reset
     // the loader opens the note again when the person still has it.
-    if (change.kind === 'reset' || change.kind === 'purge') work.freeze();
+    if (noteLeft(change)) work.freeze();
     if (change.kind === 'purge') note.deleted = true;
     const wanted = readAfterChange(change, current.workingCopyId);
     if (wanted !== 'none') ask(wanted === 'join');
