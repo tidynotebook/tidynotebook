@@ -13,6 +13,7 @@ import { waitsForConsent } from '../lib/legal.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
+import { sharePath } from '../pwa/app-entries.ts';
 import { cachedAccount, rememberAccount } from './kept-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
@@ -75,6 +76,12 @@ export function useSessionLoader(
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
         if (responseStatus === 401) {
+          // The sign-in page replaces this address while the module loads.
+          const { pathname, search } = window.location;
+          if (generation === 0 && pathname === sharePath)
+            import('../pwa/shared-item-arrival.ts')
+              .then(({ disownArrival }) => disownArrival(search))
+              .catch(() => {});
           rememberAccount(null);
           setAccount(null);
           setStatus('signed-out');
