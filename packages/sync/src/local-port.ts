@@ -22,7 +22,7 @@ import type {
   FrozenTaskItem,
   TaskFeedRecord,
 } from '@tidynotebook/core';
-import type { LocalSearchFile } from './local-search.ts';
+import type { LocalSearchFile } from './note-index.ts';
 
 /**
  * The partition of one set of private local records.

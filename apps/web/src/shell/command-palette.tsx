@@ -72,8 +72,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { searchFiles as searchRemote } from '@tidynotebook/api-client';
-import { countBucket } from '@tidynotebook/core';
+import { countBucket, maxQueryLength } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { actionIcon, emptyStateIcon } from './action-icons.tsx';
@@ -81,14 +80,12 @@ import { KeyHint } from './key-hint.tsx';
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
 import {
   activeRowIndex,
-  searchContent,
   paletteNoteLabel,
   pickAnnouncement,
   rankActions,
   rankChoices,
   rankNotes,
   rankTasks,
-  shownHits,
   type NoteMatch,
   type PaletteAction,
   type PaletteChoice,
@@ -96,51 +93,18 @@ import {
   type PaletteNote,
 } from '../lib/palette-items.ts';
 
-import {
-  currentContentSearch,
-  startContentSearch,
-  type ContentSearchAnswer,
-} from '../lib/content-search-state.ts';
 import { track } from '../lib/product-analytics.ts';
-
-/**
- * The search of the device reads the plain text of each note through the
- * Markdown parser, which the first screen does not need, so it loads with
- * the first open of the palette.
- */
-let deviceSearch: Promise<typeof import('./device-search.ts')> | null = null;
-function loadDeviceSearch(): Promise<typeof import('./device-search.ts')> {
-  deviceSearch ??= import('./device-search.ts');
-  return deviceSearch;
-}
+import {
+  closeLoadedDeviceSearch,
+  useContentHits,
+  useDeviceNotes,
+} from './use-palette-search.ts';
 
 /** How many notes the list can hold at once. */
 const noteLimit = 12;
 
 /** How many actions an empty query lists above the recent notes. */
 const emptyActionLimit = 6;
-
-/**
- * How long the palette waits after a keystroke before it asks the server.
- * The device answers at once; the pause only spares the server a request
- * for each key of a word.
- */
-const serverDelayMs = 150;
-
-/** Resolves after `ms`, or rejects when the signal aborts first. */
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(resolve, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        window.clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
-}
 
 /** One row of the rendered list. */
 type Row =
@@ -164,164 +128,6 @@ type Row =
       readonly id: string;
       readonly choice: PaletteChoice;
     };
-
-/** Reads the content matches of one query from this device and the server. */
-function useContentHits(
-  query: string,
-  store: LocalStore | null,
-  accountId: string | null,
-  workspaceId: string,
-  notes: readonly PaletteNote[],
-): {
-  readonly hits: readonly PaletteHit[];
-  readonly offline: boolean;
-  readonly pending: boolean;
-} {
-  const known = useMemo(
-    () => new Set(notes.map((note) => note.fileId)),
-    [notes],
-  );
-
-  const request = useMemo(
-    () => ({ query, store, accountId, workspaceId }),
-    [query, store, accountId, workspaceId],
-  );
-  const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
-  /**
-   * The last device answer of a request: false in `complete` when it can
-   * lack a note, and the count of stale answers before it was asked.
-   */
-  const [device, setDevice] = useState<{
-    readonly request: typeof request;
-    readonly staleBefore: number;
-    readonly complete: boolean;
-  } | null>(null);
-  /** The device hits of a request that a search after a stale answer found. */
-  const [fresh, setFresh] = useState<{
-    readonly request: typeof request;
-    readonly hits: readonly PaletteHit[];
-  } | null>(null);
-  /** The server hits of a request. */
-  const [remote, setRemote] = useState<{
-    readonly request: typeof request;
-    readonly hits: readonly PaletteHit[];
-  } | null>(null);
-
-  // While the palette is open, a change of a note reaches the worker at once,
-  // also before the first key.
-  useEffect(() => {
-    if (store === null || accountId === null) return;
-    let stop: (() => void) | null = null;
-    let closed = false;
-    void loadDeviceSearch().then((loaded) => {
-      if (!closed) stop = loaded.onDeviceSearchStale(() => {});
-    });
-    return () => {
-      closed = true;
-      stop?.();
-    };
-  }, [store, accountId]);
-
-  // When a device answer goes out of date, after the warm up or a change of
-  // a note while the palette is open, only the device is asked again: the
-  // server answer of the same request stays as it is.
-  useEffect(() => {
-    if (device?.request !== request) return;
-    const controller = new AbortController();
-    let stop: (() => void) | null = null;
-    void loadDeviceSearch().then((loaded) => {
-      if (controller.signal.aborted) return;
-      const again = (): void => {
-        stop?.();
-        stop = null;
-        const staleBefore = loaded.deviceSearchStaleCount();
-        loaded.searchDevice(request.query.trim(), controller.signal).then(
-          (answer) => {
-            setFresh({ request, hits: answer.hits });
-            setDevice({ request, staleBefore, complete: answer.complete });
-          },
-          () => {
-            // A search that failed brings no newer answer, so the palette
-            // stops waiting for one and listens for the next change.
-            if (!controller.signal.aborted)
-              setDevice({ request, staleBefore, complete: true });
-          },
-        );
-      };
-      if (loaded.deviceSearchStaleCount() !== device.staleBefore) again();
-      else stop = loaded.onDeviceSearchStale(again);
-    });
-    return () => {
-      controller.abort();
-      stop?.();
-    };
-  }, [request, device]);
-
-  useEffect(() => {
-    const needle = query.trim();
-    if (needle === '') return;
-    const controller = new AbortController();
-    const search = startContentSearch(
-      request,
-      (showEarly) =>
-        searchContent(
-          async () => {
-            if (store === null || accountId === null) return [];
-            const { searchDevice, deviceSearchStaleCount } =
-              await loadDeviceSearch();
-            const staleBefore = deviceSearchStaleCount();
-            const answer = await searchDevice(needle, controller.signal);
-            setDevice({ request, staleBefore, complete: answer.complete });
-            return answer.hits;
-          },
-          navigator.onLine
-            ? async () => {
-                await pause(serverDelayMs, controller.signal);
-                const result = await searchRemote({
-                  path: { workspaceId },
-                  query: { query: needle, limit: 50 },
-                  signal: controller.signal,
-                });
-                const hits =
-                  result.error !== undefined || result.data === undefined
-                    ? []
-                    : result.data.hits;
-                if (!controller.signal.aborted) setRemote({ request, hits });
-                return hits;
-              }
-            : null,
-          showEarly,
-        ),
-      setAnswer,
-    );
-    void search.done;
-    return () => {
-      search.cancel();
-      controller.abort();
-    };
-  }, [query, store, accountId, workspaceId, request]);
-
-  const current = currentContentSearch(request, answer);
-  const hits = useMemo(
-    () =>
-      shownHits(
-        current?.hits ?? [],
-        fresh?.request === request ? fresh.hits : null,
-        remote?.request === request ? remote.hits : [],
-        known,
-      ),
-    [current, fresh, remote, request, known],
-  );
-  return {
-    hits,
-    offline: current?.offline ?? false,
-    pending:
-      query.trim() !== '' &&
-      (current === null ||
-        answer?.pending === true ||
-        (device?.request === request && !device.complete)),
-  };
-}
 
 /** What the palette passes to the body of its open dialog. */
 type PaletteProps = {
@@ -370,7 +176,7 @@ export function CommandPalette({
   const { accountId } = props;
   useEffect(
     () => () => {
-      void deviceSearch?.then((loaded) => loaded.closeDeviceSearch());
+      closeLoadedDeviceSearch();
     },
     [accountId],
   );
@@ -573,10 +379,7 @@ function PaletteDialog({
   // step reads the newest choices of that action at every render: the list
   // can still be loading when the step opens.
   const [stepId, setStepId] = useState<string | null>(null);
-  const stepAction =
-    stepId === null
-      ? null
-      : (actions.find((action) => action.id === stepId) ?? null);
+  const stepAction = actions.find((action) => action.id === stepId) ?? null;
   const step = stepAction?.pick ?? null;
   // The choices are built once for each step that opens, and again only when
   // the action gives new ones.
@@ -589,22 +392,7 @@ function PaletteDialog({
     notes,
   );
 
-  // The worker takes the notes that the changes of the device touched when
-  // the palette opens, so a query copies no note and reads nothing from
-  // storage.
-  useEffect(() => {
-    if (store === null || accountId === null) return;
-    void loadDeviceSearch().then(({ prepareDeviceSearch }) =>
-      prepareDeviceSearch({
-        key: `${accountId}\u0000${workspaceId}`,
-        accountId,
-        workspaceId,
-        subscribe: (listener) => store.subscribe(listener),
-        read: (fileIds) =>
-          store.listSearchFiles(accountId, workspaceId, false, fileIds),
-      }).catch(() => {}),
-    );
-  }, [store, accountId, workspaceId]);
+  const signals = useDeviceNotes(notes, store, accountId, workspaceId);
 
   const buildRows = useCallback(
     (text: string, hits: readonly PaletteHit[]): readonly Row[] => {
@@ -638,7 +426,7 @@ function PaletteDialog({
           suggested: true,
         });
       }
-      const noteRows = rankNotes(text, notes, hits, noteLimit).map(
+      const noteRows = rankNotes(text, notes, hits, noteLimit, signals).map(
         (match): Row => ({
           kind: 'note',
           id: `palette-note-${match.fileId}`,
@@ -670,6 +458,7 @@ function PaletteDialog({
     [
       stepChoices,
       notes,
+      signals,
       actions,
       workspaceId,
       taskView.role,
@@ -822,6 +611,7 @@ function PaletteDialog({
           type="text"
           className={`${bareFieldClassName()} ${commandLayoutClasses.field}`}
           value={query}
+          maxLength={maxQueryLength}
           placeholder={step === null && sheet ? 'Search' : placeholder}
           aria-label={placeholder}
           role="combobox"
