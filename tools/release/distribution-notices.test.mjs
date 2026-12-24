@@ -103,10 +103,9 @@ await test('an installed graph retains notices and refuses a missing required pa
 
 await test('each production dependency of the server has a notice', async () => {
   // The image build makes the same notices, but it runs only after a merge.
-  assert.notEqual(
-    (await dependencyNotices(join(root, 'apps/server'))).length,
-    0,
-  );
+  const packages = await dependencyNotices(join(root, 'apps/server'));
+  const library = packages.find(({ name }) => name === '@img/sharp-wasm32');
+  assert.ok(library?.notices.some(({ text }) => /libvips .*LGPLv3/.test(text)));
 });
 
 await test('the Sharp binary inventory matches the installed WebAssembly build', async () => {
