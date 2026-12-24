@@ -32,6 +32,7 @@ export const framePages = [
   'accounts',
   'app-changes',
   'attention',
+  'share',
   'settings',
   'not-found',
 ] as const;
@@ -112,6 +113,7 @@ export const pageParents: Readonly<Record<FramePage, FramePage | null>> = {
   accounts: 'settings',
   'app-changes': 'settings',
   attention: 'notes',
+  share: 'notes',
   settings: 'notes',
   'not-found': 'notes',
 };

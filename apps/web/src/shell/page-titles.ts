@@ -3,6 +3,7 @@ import { accountsTitle } from '../lib/accounts.ts';
 import { appChangesTitle } from '../lib/connected-apps.ts';
 import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
+import { shareTitle } from '../pwa/app-entries.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
 import { notFoundTitle } from './not-found-title.ts';
 
@@ -23,6 +24,7 @@ export const pageTitles: PageTitles = {
   accounts: accountsTitle,
   'app-changes': appChangesTitle,
   attention: attentionTitle,
+  share: shareTitle,
   settings: settingsTitle,
   'not-found': notFoundTitle,
 };

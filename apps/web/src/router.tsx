@@ -92,6 +92,9 @@ const AppChangesView = lazy(async () => ({
   default: (await import('./features/app-changes/app-changes.tsx'))
     .AppChangesView,
 }));
+const SharePage = lazy(async () => ({
+  default: (await import('./features/share/share-page.tsx')).SharePage,
+}));
 const AccountsView = lazy(async () => ({
   default: (await import('./features/accounts/administration-redirect.tsx'))
     .AdministrationRedirect,
@@ -275,6 +278,11 @@ const routes: RouteObject[] = [
                   path: 'attention',
                   element: deferred(<AttentionRoute />),
                   handle: page('attention'),
+                },
+                {
+                  path: 'share',
+                  element: deferred(<SharePage />),
+                  handle: page('share'),
                 },
                 {
                   // Settings is a modal over any page. The old addresses

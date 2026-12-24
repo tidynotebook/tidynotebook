@@ -24,7 +24,7 @@ export function sideScreenOf(
 
 export function sidePanelTitle(page: FramePage | null) {
   if (page === 'tasks') return 'Task details';
-  return page === 'note' ? 'Outline' : 'On this page';
+  return page === 'note' ? 'Note details' : 'On this page';
 }
 
 export function sidePanelState({
