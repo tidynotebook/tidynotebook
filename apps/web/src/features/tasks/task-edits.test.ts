@@ -48,7 +48,10 @@ function serverOf(first: Task) {
       return current;
     },
     write(command: TaskCommand, expectedRevision?: number): TaskAnswer {
-      if (expectedRevision !== undefined && expectedRevision !== current.revision)
+      if (
+        expectedRevision !== undefined &&
+        expectedRevision !== current.revision
+      )
         return { kind: 'refused', reason: 'stale_revision' };
       const outcome = applyTaskCommand(current, command, {
         role: 'owner',
@@ -336,9 +339,10 @@ async function forgetRevisions(indexedDB: IDBFactory) {
       const receipts = database
         .transaction('taskReceipts', 'readwrite')
         .objectStore('taskReceipts');
-      const rows: { revision?: number }[] = await settled(receipts.getAll());
-      for (const { revision: _revision, ...row } of rows) {
-        await settled(receipts.put(row));
+      const rows: unknown[] = await settled(receipts.getAll());
+      for (const row of rows) {
+        assert.ok(typeof row === 'object');
+        await settled(receipts.put({ ...row, revision: undefined }));
         changed += 1;
       }
     }

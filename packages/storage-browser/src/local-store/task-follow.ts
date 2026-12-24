@@ -50,22 +50,26 @@ export async function releaseFollowing(
     workspaceId,
     mutationId,
   ];
-  const { waits, applied, revision } = await guard('reading an earlier command', () =>
-    db.transaction('r', tables.taskQueue, tables.taskReceipts, async () => {
-      const first = await tables.taskQueue.get(keyOf(follows));
-      const receipt = await tables.taskReceipts.get(keyOf(follows));
-      return {
-        waits: !!first && first.refusal === null && !first.accepted,
-        applied: !first?.refusal && receipt?.result === 'applied',
-        revision: receipt?.revision ?? appliedRevision(first?.accepted),
-      };
-    }),
+  const { waits, applied, revision } = await guard(
+    'reading an earlier command',
+    () =>
+      db.transaction('r', tables.taskQueue, tables.taskReceipts, async () => {
+        const first = await tables.taskQueue.get(keyOf(follows));
+        const receipt = await tables.taskReceipts.get(keyOf(follows));
+        return {
+          waits: !!first && first.refusal === null && !first.accepted,
+          applied: !first?.refusal && receipt?.result === 'applied',
+          revision: receipt?.revision ?? appliedRevision(first?.accepted),
+        };
+      }),
   );
   if (waits) return { entry: null, removed: false };
   // An earlier version of the app writes no revision to the receipt. The server
   // then refuses the command, and the person sees it in Needs attention.
   const sent =
-    revision === undefined ? entry.command : atRevision(entry.command, revision);
+    revision === undefined
+      ? entry.command
+      : atRevision(entry.command, revision);
   const command = applied ? sent : null;
   const digest = command && (await taskCommandDigest(workspaceId, command));
   return guard('releasing a task command', () =>

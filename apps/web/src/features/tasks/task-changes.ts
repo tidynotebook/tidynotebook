@@ -223,8 +223,7 @@ export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
         run: () =>
           inTurn(async () => {
             const now = (await tasksNow(ports, [task])).get(taskKey(task));
-            if (!now || now.trashedAt)
-              await commands.restore(task, mutationId);
+            if (!now || now.trashedAt) await commands.restore(task, mutationId);
             await shown();
             return true;
           }).catch(() => {
