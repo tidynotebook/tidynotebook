@@ -18,6 +18,7 @@ import {
   taskBoxClassName,
   type EditorView,
   type FormatContext,
+  type LinkPreviewRequest,
   type LinkTarget,
   type RichWidgetResolvers,
   type SlashMenu,
@@ -25,6 +26,7 @@ import {
 } from '@tidynotebook/editor';
 import { useSpellCheck } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
+import { namesNote } from '../../lib/note-link.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteSession } from './note-session.ts';
@@ -75,6 +77,9 @@ export function useEditorView({
   const activeNote = useActiveNoteControl();
   const [formatContext, setFormatContext] =
     useState<FormatContext>(plainTextContext);
+  const [linkPreview, setLinkPreview] = useState<LinkPreviewRequest | null>(
+    null,
+  );
   const [tableMenu, setTableMenu] = useState<TableMenuRequest | null>(null);
   // The resolvers that the view holds, so the view never takes the ones that
   // it was made with again.
@@ -101,6 +106,11 @@ export function useEditorView({
       },
       {
         navigation: { onOpenLink },
+        onLinkPreview: (request) => {
+          const hasCard = namesNote(request.target, session.name.path.current);
+          if (hasCard) setLinkPreview(request);
+          return hasCard;
+        },
         onSave: session.versions.flush,
         theme,
         spellCheck,
@@ -177,6 +187,8 @@ export function useEditorView({
     containerRef,
     marginRef,
     formatContext,
+    linkPreview,
+    closeLinkPreview: useCallback(() => setLinkPreview(null), []),
     tableMenu,
     closeTableMenu: useCallback(() => setTableMenu(null), []),
   };

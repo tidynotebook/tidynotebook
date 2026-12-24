@@ -2,6 +2,7 @@ import type { ClipboardEvent, DragEvent, ReactNode } from 'react';
 import { Inset, noteEditorHostClassName } from '@tidynotebook/ui';
 import { noteFrameClassName } from '../../lib/note-column.ts';
 import { FormatToolbar } from './format-toolbar.tsx';
+import { LinkPreview } from './link-preview.tsx';
 import { ImageViewer } from './image-viewer.tsx';
 import { UpdatingNotice, ViewerNotice } from './live-note.tsx';
 import { NoteNotices } from './note-notices.tsx';
@@ -18,7 +19,7 @@ export function NoteFrame({
   readonly linkNotice: ReactNode;
 }): ReactNode {
   const { surface, history, upload, image } = note;
-  const { tableMenu } = surface;
+  const { linkPreview, tableMenu } = surface;
 
   function takeImages(
     event: ClipboardEvent | DragEvent,
@@ -60,6 +61,18 @@ export function NoteFrame({
           request={tableMenu}
           view={note.view}
           onClose={surface.closeTableMenu}
+        />
+      )}
+      {linkPreview === null ? null : (
+        <LinkPreview
+          source={note.source}
+          request={linkPreview}
+          sourcePath={note.path()}
+          onOpen={note.openLink}
+          onClose={(returnFocus) => {
+            surface.closeLinkPreview();
+            if (returnFocus) note.focusNote();
+          }}
         />
       )}
       <Inset
