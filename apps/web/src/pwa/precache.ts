@@ -26,15 +26,13 @@ import { relative, resolve, sep } from 'node:path';
 import { build, defaultClientConditions, type Plugin } from 'vite';
 import { isAssetPath } from './asset-kinds.ts';
 import { socialCard, isRootIcon } from './icons.ts';
+import { appCachePrefix } from './page-store.ts';
 
 /** The served name of the worker. The server and the page both know it. */
 export const workerFileName = 'service-worker.js';
 
 /** The source that the worker is compiled from. */
 const workerEntry = 'src/pwa/service-worker.ts';
-
-/** The name of the cache that holds the precache, before its stamp. */
-export const appCachePrefix = 'notesapp-app-';
 
 /**
  * The address prefix of the diagram frame.

@@ -1,6 +1,7 @@
 /** The files of an import, from chosen files, a folder, a drop or an archive. */
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
+import { fromOtherApps } from './other-apps.ts';
 import {
   readZip,
   readZipEntry,
@@ -19,15 +20,18 @@ export type ImportInput = {
 };
 
 export type SourceFile = {
+  /** The path in the source, which the links of its notes use. */
   readonly path: string;
+  /** The path to store, when the other app gave the file a different one. */
+  readonly name?: string;
   readonly size: number;
   /**
    * The archive that holds the file, or 0 for a file of the disk. A link opens
    * a file of its own origin.
    */
   readonly origin: number;
-  /** Whether this is a ZIP file that did not open. */
-  readonly refused?: true;
+  /** A ZIP file that did not open, or a note in the trash of its app. */
+  readonly refused?: 'zip' | 'trash';
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   /** The file of the disk, which can go on without a copy in memory. */
   readonly file?: File;
@@ -48,6 +52,16 @@ function ofFile(file: File, path: string): SourceFile {
     origin: 0,
     file,
     read: async () => new Uint8Array(await file.arrayBuffer()),
+  };
+}
+
+function ofEntry(entry: ZipEntry, origin: number): SourceFile {
+  return {
+    path: entry.path,
+    size: entry.size,
+    origin,
+    read: () => readZipEntry(entry),
+    entry,
   };
 }
 
@@ -92,38 +106,99 @@ async function filesOfFolder(
   return files;
 }
 
-/** Reads the list of the files. The content of each one is read later. */
-export async function readSource(input: ImportInput): Promise<ImportSource> {
-  const files: SourceFile[] = [];
-  for (const folder of input.folders ?? [])
-    files.push(...(await filesOfFolder(folder)));
-  let origin = 0;
-  for (const file of input.files) {
-    // A ZIP file inside a chosen folder is a file of that folder.
-    if (
-      file.webkitRelativePath !== '' ||
-      !file.name.toLowerCase().endsWith('.zip')
-    ) {
-      files.push(ofFile(file, file.webkitRelativePath || file.name));
-      continue;
-    }
-    origin += 1;
-    try {
-      for (const entry of await readZip(file))
-        files.push({
-          path: entry.path,
-          size: entry.size,
-          origin,
-          read: () => readZipEntry(entry),
-          entry,
-        });
-    } catch (error) {
-      const alone = input.files.length === 1 && files.length === 0;
-      if (alone || !(error instanceof ZipRefusedError)) throw error;
-      files.push({ ...ofFile(file, file.name), refused: true });
+/** The files of an import. It stops at the limit, before a list gets long. */
+class SourceList {
+  readonly files: SourceFile[] = [];
+
+  add(files: Iterable<SourceFile>): void {
+    for (const file of files) {
+      if (this.files.length === maxArchiveEntries)
+        throw new ZipRefusedError(tooManyFiles);
+      this.files.push(file);
     }
   }
-  if (files.length > maxArchiveEntries) throw new ZipRefusedError(tooManyFiles);
+}
+
+/** The name of an export in parts. Its files link to each other. */
+const exportInParts = /^(?:(.+)-Part-\d+|(takeout-.+)-\d{3})\.zip$/i;
+
+class Origins {
+  private last = 0;
+  private readonly exports = new Map<string, number>();
+
+  /** A number for the archive, or the one of the first part of its export. */
+  of(path: string): number {
+    const [, notion, takeout] =
+      exportInParts.exec(path.slice(path.lastIndexOf('/') + 1)) ?? [];
+    const name = (notion ?? takeout)?.toLowerCase();
+    const known = name === undefined ? undefined : this.exports.get(name);
+    if (known !== undefined) return known;
+    this.last += 1;
+    if (name !== undefined) this.exports.set(name, this.last);
+    return this.last;
+  }
+}
+
+const isZip = (path: string) => path.toLowerCase().endsWith('.zip');
+
+/**
+ * Adds the files of an archive. Notion puts its export into ZIP files inside
+ * one ZIP file, so an archive of only ZIP files opens too.
+ */
+async function addZip(
+  zip: Blob,
+  name: string,
+  list: SourceList,
+  origins: Origins,
+): Promise<void> {
+  const entries = await readZip(zip);
+  const inner = entries.filter(({ path }) => !toolEntry(path));
+  if (inner.length === 0 || !inner.every(({ path }) => isZip(path))) {
+    const origin = origins.of(name);
+    list.add(entries.map((entry) => ofEntry(entry, origin)));
+    return;
+  }
+  for (const entry of inner) {
+    const origin = origins.of(entry.path);
+    let opened: readonly ZipEntry[];
+    try {
+      opened = await readZip(
+        entry.method === 0
+          ? entry.packed
+          : new Blob([await readZipEntry(entry)]),
+      );
+    } catch (error) {
+      if (inner.length === 1 || !(error instanceof ZipRefusedError))
+        throw error;
+      list.add([{ ...ofEntry(entry, origin), refused: 'zip' }]);
+      continue;
+    }
+    list.add(opened.map((file) => ofEntry(file, origin)));
+  }
+}
+
+/** Reads the list of the files. The content of each one is read later. */
+export async function readSource(input: ImportInput): Promise<ImportSource> {
+  const list = new SourceList();
+  const origins = new Origins();
+  for (const folder of input.folders ?? [])
+    list.add(await filesOfFolder(folder));
+  for (const file of input.files) {
+    // A ZIP file inside a chosen folder is a file of that folder.
+    if (file.webkitRelativePath !== '' || !isZip(file.name)) {
+      list.add([ofFile(file, file.webkitRelativePath || file.name)]);
+      continue;
+    }
+    const before = list.files.length;
+    try {
+      await addZip(file, file.name, list, origins);
+    } catch (error) {
+      const alone = input.files.length === 1 && before === 0;
+      const full = list.files.length === maxArchiveEntries;
+      if (alone || full || !(error instanceof ZipRefusedError)) throw error;
+      list.add([{ ...ofFile(file, file.name), refused: 'zip' }]);
+    }
+  }
   const first =
     input.folders?.[0]?.name ??
     input.files[0]?.webkitRelativePath.split('/')[0] ??
@@ -134,6 +209,6 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
       (input.files.length === 1
         ? (input.files[0]?.name.replace(/\.[^.]+$/, '') ?? '')
         : ''),
-    files,
+    files: await fromOtherApps(list.files),
   };
 }

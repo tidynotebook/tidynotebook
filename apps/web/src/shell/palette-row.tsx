@@ -1,6 +1,10 @@
 import { memo, type ReactNode } from 'react';
 import {
+  CalendarDayIcon,
   FileTextIcon,
+  FilterIcon,
+  FolderIcon,
+  HashIcon,
   IconButton,
   MoreIcon,
   rowClassName,
@@ -12,6 +16,7 @@ import {
   type PaletteAction,
   type PaletteChoice,
 } from '../lib/palette-items.ts';
+import type { FilterChoice } from '../lib/palette-filters.ts';
 import { actionIcon } from './action-icons.tsx';
 import { KeyHint } from './key-hint.tsx';
 
@@ -34,10 +39,32 @@ export type Row =
       readonly suggested?: true;
     }
   | {
+      readonly kind: 'filter';
+      readonly id: string;
+      readonly choice: FilterChoice;
+    }
+  | {
       readonly kind: 'choice';
       readonly id: string;
       readonly choice: PaletteChoice;
     };
+
+const filterIcons = {
+  in: FolderIcon,
+  tag: HashIcon,
+  has: FilterIcon,
+  is: TaskListIcon,
+  before: CalendarDayIcon,
+  after: CalendarDayIcon,
+} as const;
+
+function RowGlyph({ row }: { readonly row: Row }): ReactNode {
+  if (row.kind === 'action') return actionIcon(row.action.icon);
+  if (row.kind === 'task') return <TaskListIcon />;
+  if (row.kind !== 'filter') return <FileTextIcon />;
+  const Icon = filterIcons[row.choice.name];
+  return <Icon />;
+}
 
 function NoteResult({ match, sheet }: { match: NoteMatch; sheet: boolean }) {
   const { name, folder } = paletteNoteLabel(match.path);
@@ -119,13 +146,7 @@ export const PaletteRow = memo(function PaletteRow({
         className="inline-flex shrink-0 items-center text-muted"
         aria-hidden="true"
       >
-        {row.kind === 'action' ? (
-          actionIcon(row.action.icon)
-        ) : row.kind === 'task' ? (
-          <TaskListIcon />
-        ) : (
-          <FileTextIcon />
-        )}
+        <RowGlyph row={row} />
       </span>
       {row.kind === 'task' ? (
         <>
@@ -143,7 +164,7 @@ export const PaletteRow = memo(function PaletteRow({
             </span>
           )}
         </>
-      ) : row.kind === 'choice' ? (
+      ) : row.kind === 'choice' || row.kind === 'filter' ? (
         <>
           <span className="min-w-0 flex-1 truncate">{row.choice.label}</span>
           {row.choice.detail === null ? null : (

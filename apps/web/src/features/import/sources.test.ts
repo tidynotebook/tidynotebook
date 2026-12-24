@@ -42,7 +42,7 @@ await test('a damaged ZIP file is named and the others come in', async () => {
   assert.deepEqual(
     files.map(({ path, refused }) => [path, refused]),
     [
-      ['bad.zip', true],
+      ['bad.zip', 'zip'],
       ['n.md', undefined],
     ],
   );
