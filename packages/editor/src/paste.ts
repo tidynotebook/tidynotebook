@@ -247,6 +247,18 @@ function prefixLines(value: string, first: string, rest: string): string {
     .join('\n');
 }
 
+/** The Markdown marker on the two sides of the text of an inline tag. */
+const inlineMarkers: ReadonlyMap<string, string> = new Map([
+  ['strong', '**'],
+  ['b', '**'],
+  ['em', '*'],
+  ['i', '*'],
+  ['del', '~~'],
+  ['s', '~~'],
+  ['strike', '~~'],
+  ['mark', '=='],
+]);
+
 /** Renders the inline content of one element. */
 function renderInline(nodes: readonly HtmlNode[]): string {
   let out = '';
@@ -256,22 +268,15 @@ function renderInline(nodes: readonly HtmlNode[]): string {
       continue;
     }
     const inner = renderInline(node.children);
+    const marker = inlineMarkers.get(node.tag);
+    if (marker !== undefined) {
+      const text = inner.trim();
+      out += text === '' ? inner : `${marker}${text}${marker}`;
+      continue;
+    }
     switch (node.tag) {
       case 'br':
         out += '  \n';
-        break;
-      case 'strong':
-      case 'b':
-        out += inner.trim() === '' ? inner : `**${inner.trim()}**`;
-        break;
-      case 'em':
-      case 'i':
-        out += inner.trim() === '' ? inner : `*${inner.trim()}*`;
-        break;
-      case 'del':
-      case 's':
-      case 'strike':
-        out += inner.trim() === '' ? inner : `~~${inner.trim()}~~`;
         break;
       case 'code':
       case 'kbd':

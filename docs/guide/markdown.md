@@ -16,6 +16,7 @@ If you like to type the marks, these are the most common ones:
 - `# Title` makes a heading. `##` and `###` make smaller headings.
 - `**bold**` makes **bold** text, and `*italic*` makes _italic_ text.
 - `~~wrong~~` puts a line through the text.
+- `==important==` puts a colour behind the text, like a marker pen.
 - `- milk` makes a list.
 - `1. first step` makes a numbered list.
 - `- [ ] buy milk` makes a check box.

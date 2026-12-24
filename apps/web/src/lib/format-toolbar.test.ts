@@ -47,7 +47,7 @@ await test('the row holds the tools of issues 153 and 172, in five groups', () =
     formatToolbar.map((group) => group.map((tool) => tool.id)),
     [
       ['heading-1', 'heading-2', 'heading-3'],
-      ['bold', 'italic', 'strikethrough', 'inline-code', 'link'],
+      ['bold', 'italic', 'strikethrough', 'highlight', 'inline-code', 'link'],
       ['bullet-list', 'ordered-list', 'task-list', 'quote'],
       ['table'],
       ['move-item-up', 'move-item-down'],

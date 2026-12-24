@@ -50,12 +50,12 @@ import {
   linkSpec,
   outdentListSpec,
   shortcutKeys,
-  shortcuts,
   toggleInlineSpec,
   toggleListSpec,
   toggleQuoteSpec,
   type FormatActionId,
 } from './keymaps.ts';
+import { shortcuts } from './shortcuts.ts';
 
 /** Builds a parsed state from text that marks its selection. */
 function stateOf(source: string): EditorState {
@@ -672,6 +672,11 @@ const formatCases: Readonly<
     spec: (state) => toggleInlineSpec(state, '~~'),
     empty: ['say ‸', 'say ~~‸~~'],
     filled: ['say «hi»', 'say ~~«hi»~~'],
+  },
+  highlight: {
+    spec: (state) => toggleInlineSpec(state, '=='),
+    empty: ['say ‸', 'say ==‸=='],
+    filled: ['say «hi»', 'say ==«hi»=='],
   },
   'inline-code': {
     spec: (state) => toggleInlineSpec(state, '`'),

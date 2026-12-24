@@ -248,10 +248,8 @@ export function inlineHtmlRules(): Record<string, Record<string, string>> {
       borderRadius: 'var(--radius-sm)',
       paddingInline: 'var(--spacing)',
     },
-    // A mark is the tone surface of the accent with the strong text on it,
-    // the one fill of the palette that states a tone without the accent ink.
     '.cm-np-html-mark': {
-      backgroundColor: 'var(--notes-accent-surface)',
+      backgroundColor: 'var(--notes-mark-surface)',
       color: 'var(--notes-text-strong)',
       borderRadius: 'var(--radius-sm)',
       paddingInline: 'calc(var(--spacing) * 0.5)',

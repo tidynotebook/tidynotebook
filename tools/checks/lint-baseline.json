@@ -919,7 +919,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 996
+      "size": 944
     },
     {
       "rule": "max-lines-per-function",

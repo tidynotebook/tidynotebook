@@ -73,6 +73,7 @@ export {
   relativeReferences,
   rewriteRelativeReferences,
 } from './rewrite.ts';
+export { highlightRun } from './highlight-syntax.ts';
 export type { DisplayMathFence, InlineMathDelimiter } from './math-syntax.ts';
 export {
   closesDollarMath,

@@ -223,6 +223,7 @@ await test('a mark is a character that can open or close an inline construct', (
   // An escaped character is no mark, and the pairs of inline math are one.
   assert.equal(inlineMarks('\\* \\[ \\_'), 0);
   assert.equal(inlineMarks('\\(x\\)'), 2);
+  assert.equal(inlineMarks('==a== and a == b, a==b, a = b, ===='), 2);
   assert.equal(inlineMarks(paragraphOfMarks(128)), 128);
 });
 
@@ -255,6 +256,7 @@ await test('the shapes that grew with the square of their marks are refused', as
     '$a '.repeat(3000),
     `a ${'<!-- '.repeat(3000)}`,
     `${'~~a '.repeat(3000)}x${' b~~'.repeat(3000)}`,
+    `${'==a '.repeat(3000)}x${' b=='.repeat(3000)}`,
   ];
   for (const source of shapes) {
     const error = await refusal(parseMarkdown, source);

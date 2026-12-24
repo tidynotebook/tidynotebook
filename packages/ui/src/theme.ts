@@ -293,6 +293,15 @@ export const fillHoverShift = 0.12;
 export const toneSurfaceBlend = 0.08;
 
 /**
+ * How much of the accent the fill of a highlighted word takes.
+ *
+ * A highlight is there to be seen in a page of text, so it takes more than a
+ * tone surface. `textStrong` keeps 4.5 to 1 on it in every palette of the
+ * registry. The accent text does not, so a link in a highlight takes the ink.
+ */
+export const markSurfaceBlend = 0.22;
+
+/**
  * Moves one colour away from a background, by a share of what is left.
  *
  * A background that is lighter than the colour darkens it, and a background
@@ -341,6 +350,7 @@ export const derivedPropertyNames = [
   'accentSurface',
   'successSurface',
   'dangerSurface',
+  'markSurface',
 ] as const;
 
 /** One of the derived names of {@link derivedPropertyNames}. */
@@ -413,6 +423,7 @@ const derivedProperties: Readonly<Record<DerivedPropertyName, string>> = {
   accentSurface: '--notes-accent-surface',
   successSurface: '--notes-success-surface',
   dangerSurface: '--notes-danger-surface',
+  markSurface: '--notes-mark-surface',
 };
 
 /**
@@ -500,6 +511,9 @@ const derivedValues: Readonly<
     tokens.background,
   dangerSurface: (tokens) =>
     mixHexColors(tokens.dangerText, tokens.background, toneSurfaceBlend) ??
+    tokens.background,
+  markSurface: (tokens) =>
+    mixHexColors(tokens.accentText, tokens.background, markSurfaceBlend) ??
     tokens.background,
 };
 
