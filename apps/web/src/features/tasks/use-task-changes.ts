@@ -62,6 +62,14 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.reschedule(tasks, date)),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
       run((changes) => changes.prioritize(tasks, priority)),
+    /** Changes the description. Answers false after a failure. */
+    async describe(task: Task, change: (description: string) => string) {
+      let saved = false;
+      await run(async (changes) => {
+        saved = await changes.describe(task, change);
+      });
+      return saved;
+    },
     complete: (
       tasks: readonly Task[],
       closed: (tasks: readonly Task[]) => void,

@@ -69,6 +69,19 @@ clear the selection.
 If you finish a to-do by mistake, open **Completed** and select its check box
 again.
 
+## Divide a to-do into steps
+
+1. Select the to-do. Its details open at the side.
+2. Select **Add a step**, type the step and press <kbd>Enter</kbd>. Then type the
+   next one. If you paste a list, each line becomes a step.
+3. Select the check box of a step when it is done.
+
+To change a step, select its words and type. To remove it, delete all its words.
+The list shows how many steps are done, for example `2/5`.
+
+The app keeps the steps in the description as Markdown check boxes, such as
+`- [ ] Book the hall`. You can also write them there yourself.
+
 ## Make a to-do from a note
 
 Put the cursor on a line of the note and press <kbd>Ctrl + Shift + Enter</kbd>

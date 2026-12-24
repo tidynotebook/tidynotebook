@@ -42,6 +42,7 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
       close={page.selection.close}
       members={page.directory.get(selected.workspaceId) ?? []}
       readOnly={readOnly}
+      describe={(change) => page.changes.describe(selected, change)}
       edit={
         editable
           ? () => {

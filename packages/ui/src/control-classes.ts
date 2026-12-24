@@ -626,14 +626,16 @@ export function inlineFieldClassName(): string {
  * slant tells the empty field from a written one.
  */
 export function inlineTextAreaClassName(
-  part: 'title' | 'description' | 'detail-title',
+  part: 'title' | 'description' | 'detail-title' | 'step',
 ): string {
   const text =
     part === 'title'
       ? 'relative wrap-anywhere text-body placeholder:text-body text-transparent'
       : part === 'detail-title'
         ? 'text-title-header text-strong'
-        : 'text-secondary placeholder:text-secondary text-muted placeholder:italic';
+        : part === 'step'
+          ? 'wrap-anywhere text-secondary placeholder:text-secondary text-strong'
+          : 'text-secondary placeholder:text-secondary text-muted placeholder:italic';
   return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
 }
 

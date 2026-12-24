@@ -4,6 +4,7 @@ import type { Task } from '@tidynotebook/core';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { Window } from 'happy-dom';
+import { setStepDone } from '../../lib/task-steps.ts';
 import { createTaskChanges } from './task-changes.ts';
 import { createTaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
@@ -258,4 +259,32 @@ await test('a second try of an undo sends only the changes that are left', async
     );
     assert.equal(device.shown.length, 1);
   }
+});
+
+await test('quick changes of the steps each keep the one before', async () => {
+  const described = { ...task, description: '- [ ] One\n- [ ] Two' };
+  const device = await setUp([described]);
+  const tick = (line: number, text: string) =>
+    device.changes.describe(described, (description) =>
+      setStepDone(description, { line, text, done: false }, true),
+    );
+  assert.equal(await tick(0, 'One'), true);
+  assert.equal(await tick(1, 'Two'), true);
+  // A step that is gone leaves nothing to save.
+  assert.equal(await tick(1, 'Three'), true);
+  assert.deepEqual(
+    (await device.queue()).map(
+      ({ command }) =>
+        command.operation === 'updateTask' &&
+        command.body.command.kind === 'edit' &&
+        command.body.command.fields.description,
+    ),
+    ['- [x] One\n- [ ] Two', '- [x] One\n- [x] Two'],
+  );
+  assert.equal(
+    await device.changes.describe(described, () => 'a'.repeat(10_001)),
+    false,
+  );
+  assert.equal((await device.queue()).length, 2);
+  assert.equal(device.failures.length, 1);
 });

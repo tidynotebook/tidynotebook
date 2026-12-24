@@ -3,7 +3,6 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   type RefObject,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -15,14 +14,12 @@ import {
   type TaskMember,
 } from '@tidynotebook/core';
 import type { UpdateTaskInput } from '@tidynotebook/api-client';
-import { linkedTextParts } from '@tidynotebook/markdown';
 import {
   Button,
   Inline,
   Inset,
   Stack,
   WorkspaceIcon,
-  focusOutline,
   taskRowEndClassName,
 } from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
@@ -30,6 +27,7 @@ import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { TaskSource } from './source.tsx';
+import { TaskDescription, type ChangeDescription } from './task-steps.tsx';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
 import { SetupHint } from '../setup-hints/setup-hint.tsx';
 import { reminderChannelsGuide } from '../setup-hints/reminder-channels-guide.ts';
@@ -68,8 +66,8 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
         <Stack gap={1}>
           <p className="text-body text-strong">No task is selected</p>
           <p>
-            Select a task to see its description, repeat rule, reminders and
-            source link.
+            Select a task to see its description, steps, repeat rule, reminders
+            and source link.
           </p>
         </Stack>
         <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
@@ -78,35 +76,34 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
   );
 }
 
-/** The description as plain text, with its web and mail addresses as links. */
-function TaskDescription({ text }: { text: string }) {
-  const parts = useMemo(() => linkedTextParts(text), [text]);
+function TaskName({
+  title,
+  edit,
+}: {
+  title: string;
+  edit: (() => void) | undefined;
+}) {
   return (
-    <p className="min-w-0 whitespace-pre-wrap wrap-anywhere text-secondary text-muted">
-      {parts.map((part, index) => {
-        if (part.href === null) return part.text;
-        const page = /^https?:/i.test(part.href);
-        return (
-          <a
-            key={index}
-            href={part.href}
-            target={page ? '_blank' : undefined}
-            rel="noopener noreferrer"
-            aria-label={page ? part.text + ', opens in a new tab' : undefined}
-            className={`rounded-sm text-accent underline ${focusOutline}`}
-          >
-            {part.text}
-          </a>
-        );
-      })}
-    </p>
+    <Inline gap={3} align="start">
+      <span className="min-w-0 flex-1 wrap-anywhere text-body text-strong">
+        {title}
+      </span>
+      {edit && (
+        <span className={taskRowEndClassName()}>
+          <Button variant="link" textEdge="end" onClick={edit}>
+            Edit
+          </Button>
+        </span>
+      )}
+    </Inline>
   );
 }
 
 /**
  * The full description of a task, and the fields that a person does not always
  * need. The row cuts the description to one line. The editor of the row keeps
- * the common fields and is the one place to change the description.
+ * the common fields and changes the words of the description. The steps in it
+ * change here.
  */
 export function TaskDetails({
   task,
@@ -116,6 +113,7 @@ export function TaskDetails({
   list,
   members,
   write,
+  describe,
   readOnly,
   zone,
   workspaceName,
@@ -136,6 +134,7 @@ export function TaskDetails({
     command: UpdateTaskInput['command'],
     revision?: number,
   ) => Promise<boolean>;
+  describe: ChangeDescription;
   readOnly: boolean;
   zone: string;
   workspaceName: string;
@@ -268,19 +267,11 @@ export function TaskDetails({
     <Stack gap={0} className="overflow-x-clip">
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
-        <Inline gap={3} align="start">
-          <span className="min-w-0 flex-1 wrap-anywhere text-body text-strong">
-            {task.title}
-          </span>
-          {openEditor && (
-            <span className={taskRowEndClassName()}>
-              <Button variant="link" textEdge="end" onClick={openEditor}>
-                Edit
-              </Button>
-            </span>
-          )}
-        </Inline>
-        {task.description && <TaskDescription text={task.description} />}
+        <TaskName title={task.title} edit={openEditor} />
+        <TaskDescription
+          text={task.description}
+          change={readOnly ? undefined : describe}
+        />
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>

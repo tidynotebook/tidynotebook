@@ -22,6 +22,7 @@ import {
   type TaskPickStep,
   type TaskRowKeyIntent,
 } from '../../lib/task-row-keys.ts';
+import { descriptionWords } from '../../lib/task-steps.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
@@ -202,6 +203,7 @@ export const TaskListRow = memo(function TaskListRow({
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
+  const words = descriptionWords(task.description);
   const presses = useRowPresses(task, actions, { editable, picking, list });
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
@@ -256,10 +258,8 @@ export const TaskListRow = memo(function TaskListRow({
           {task.title}
           {picked && <span className="sr-only">, selected</span>}
         </span>
-        {task.description && (
-          <span className="truncate text-secondary text-muted">
-            {task.description}
-          </span>
+        {words && (
+          <span className="truncate text-secondary text-muted">{words}</span>
         )}
         <TaskFacts
           task={task}
