@@ -287,6 +287,8 @@ export function historyRepository(
         size: string;
         markdown: string | null;
         objectId: string | null;
+        byApp: boolean;
+        appName: string | null;
       }>({
         text: historyVersions,
         values: [workspaceId, fileId, cursor, limit + 1],
@@ -361,6 +363,7 @@ export function historyRepository(
                 : { colorSlot: person.color_slot }),
             }),
           ),
+          ...(row.byApp ? { app: { name: row.appName } } : {}),
           clientTime: row.clientTime.toISOString(),
           serverTime: row.serverTime.toISOString(),
           message: row.message,

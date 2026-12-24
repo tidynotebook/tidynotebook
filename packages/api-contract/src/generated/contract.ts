@@ -17531,6 +17531,23 @@ export const operations: readonly OperationEntry[] = [
                         }
                       }
                     }
+                  },
+                  "app": {
+                    "type": "object",
+                    "description": "The connected app that made this revision for an account. Absent when a person made it in the application or with an API key.",
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The name that the app claims, or null when it gave no name."
+                      }
+                    }
                   }
                 }
               }

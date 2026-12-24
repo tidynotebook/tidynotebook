@@ -654,6 +654,13 @@ async function writeChangeset(
     requestDigest: digest,
     cursor,
   });
+  if (actor.appGrantId !== undefined)
+    await client.query(
+      `insert into app_changes (workspace_id, changeset_id, account_id, grant_id, app_name)
+       select $1, $2, $3, $4,
+              (select client_name from notesapp_account_connected_apps() where grant_id = $4)`,
+      [workspaceId, changesetId, actor.accountId, actor.appGrantId],
+    );
 
   // The acceptance time is assigned by the database, so it is read back here:
   // the answer to a write is built from the accepted rows, never from a later

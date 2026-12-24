@@ -78,13 +78,19 @@ export const historyVersions = `SELECT r.id, r.file_id AS "fileId", r.path, r.de
        r.content_digest AS "contentDigest", r.actor_account_id AS "actorAccountId",
        r.client_time AS "clientTime", r.server_time AS "serverTime", r.message,
        r.restored_from AS "restoredFrom", r.merged, c.size, c.markdown,
-       c.object_id AS "objectId"
+       c.object_id AS "objectId", app.changeset_id IS NOT NULL AS "byApp",
+       app.app_name AS "appName"
   FROM revisions r
   CROSS JOIN LATERAL (
     SELECT c.size, c.markdown, c.object_id FROM contents c
     WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest
     LIMIT 1
   ) c
+  LEFT JOIN LATERAL (
+    SELECT a.changeset_id, a.app_name FROM app_changes a
+    WHERE a.workspace_id = r.workspace_id AND a.changeset_id = r.changeset_id
+    LIMIT 1
+  ) app ON true
   WHERE r.workspace_id = $1 AND r.file_id = $2
     AND ($3::uuid IS NULL OR (r.server_time, r.id) < (
       SELECT r_cur.server_time, r_cur.id FROM revisions r_cur

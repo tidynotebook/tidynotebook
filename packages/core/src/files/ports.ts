@@ -530,6 +530,8 @@ export type HistoryRevision = {
     readonly formerMember: boolean;
     readonly colorSlot?: number | undefined;
   }[];
+  /** The connected app that wrote this revision, with the name it claims. */
+  readonly app?: { readonly name: string | null };
 
   readonly clientTime: string;
   readonly serverTime: string;

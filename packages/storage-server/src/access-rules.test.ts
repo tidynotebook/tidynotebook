@@ -59,6 +59,13 @@ const rules: Readonly<Record<string, Access>> = {
   account_themes: personal('read insert delete'),
   accounts: { owner: 'read' },
   api_keys: closed,
+  // The app belongs to the account that made the changeset.
+  app_changes: {
+    owner: 'read insert',
+    admin: 'read',
+    editor: 'read',
+    viewer: 'read',
+  },
   archive_delete_claims: closed,
   archive_import_activity_retries: closed,
   archive_import_deletes: memberOwned('insert'),

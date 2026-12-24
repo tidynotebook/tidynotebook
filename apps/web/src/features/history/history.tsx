@@ -76,6 +76,7 @@ import {
   loadAttachmentBinary,
   type LoadedAttachment,
 } from '../../lib/attachment-content.ts';
+import { connectedAppName } from '../../lib/connected-apps.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import {
@@ -720,6 +721,9 @@ function HistoryDetail({
                                     />
                                   </>
                                 ) : null}
+                                {item.app === undefined ? null : (
+                                  <RevisionApp name={item.app.name} />
+                                )}
                               </Inline>
                             </span>
                           </button>
@@ -830,6 +834,22 @@ function RevisionContributors({
         );
       })}
     </Inline>
+  );
+}
+
+/** The connected app that wrote a version for the person beside it. */
+function RevisionApp({ name }: { readonly name: string | null }): ReactNode {
+  const app = connectedAppName({ clientName: name });
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span
+        className="truncate"
+        data-tooltip={`The connected app ${app} made this version`}
+      >
+        through {app}
+      </span>
+    </>
   );
 }
 

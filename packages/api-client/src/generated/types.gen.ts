@@ -1564,6 +1564,15 @@ export type HistoryRevisionItem = {
      * The contributors to this revision, resolved against current membership.
      */
     contributors?: Array<RevisionContributor>;
+    /**
+     * The connected app that made this revision for an account. Absent when a person made it in the application or with an API key.
+     */
+    app?: {
+        /**
+         * The name that the app claims, or null when it gave no name.
+         */
+        name: string | null;
+    };
 };
 
 /**

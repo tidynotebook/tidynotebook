@@ -61,6 +61,7 @@ export function createHistoryHandlers(store: WorkspaceStore): HandlerMap {
             size: r.size,
             actorAccountId: r.actorAccountId,
             contributors: r.contributors ?? [],
+            ...(r.app === undefined ? {} : { app: r.app }),
             clientTime: r.clientTime,
             serverTime: r.serverTime,
             message: r.message ?? null,

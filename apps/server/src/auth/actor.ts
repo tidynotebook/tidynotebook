@@ -450,7 +450,11 @@ export function createIdentityAdapter(
       input.accountId,
     );
     if (delegation !== undefined) requireActiveDelegation(delegation);
-    const verified = verifyActor(input.accountId, sessionGrants(memberships));
+    const verified = verifyActor(
+      input.accountId,
+      sessionGrants(memberships),
+      delegation?.grant.grantId,
+    );
     if (!verified.ok) return null;
     const personal = memberships.find(
       (entry) =>

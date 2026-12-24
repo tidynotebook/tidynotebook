@@ -3,7 +3,9 @@ import type { ConnectedApp } from '@tidynotebook/api-client';
 import { oauthAreas, oauthClientIdentity } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 
-export function connectedAppName(app: ConnectedApp): string {
+export function connectedAppName(
+  app: Pick<ConnectedApp, 'clientName'>,
+): string {
   return app.clientName?.trim() || 'Unnamed app';
 }
 
