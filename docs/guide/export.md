@@ -52,6 +52,9 @@ Your notes keep their folders. The app also does this for you:
 An import needs a connection. If the connection stops, select **Retry the
 import** to continue, or **Cancel the import**.
 
+If a note is not plain UTF-8 text, the import stops before it saves a note, and
+tells you the name of that note. Save the note as UTF-8 and import again.
+
 ## Export one note
 
 Open the note, select **Note actions**, and then select **Export as Markdown**.

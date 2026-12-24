@@ -730,6 +730,12 @@ await test('a refused note of an import shows the note and the cause that the se
     importRefusalMessage({ code: 'unrenderable_note', detail }),
     detail,
   );
+  const notText =
+    'The note "Old plan" in the zip file is not plain UTF-8 text. Save it as UTF-8, then import again.';
+  assert.equal(
+    importRefusalMessage({ code: 'invalid_content', detail: notText }),
+    notText,
+  );
   // An answer with no detail still names the cause and the next step.
   assert.equal(
     importRefusalMessage({ code: 'unrenderable_note' }),
