@@ -161,19 +161,19 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/register.ts",
       "match": "File",
-      "size": 883
+      "size": 881
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/register.ts",
       "match": "function `registerOperations`",
-      "size": 258
+      "size": 256
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 269
+      "size": 241
     },
     {
       "rule": "max-lines-per-function",
@@ -889,7 +889,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 883
+      "size": 879
     },
     {
       "rule": "complexity",
