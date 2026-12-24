@@ -614,8 +614,7 @@ const revisionOf = (answer?: TaskAnswer): number =>
 
 await test('random work with failures loses and replaces no words', async (t) => {
   const seeds = Number(process.env['SEEDS'] ?? 20);
+  // Each day closes its store, so the memory does not grow with the days.
   for (let seed = 1; seed <= seeds; seed += 1)
-    await randomDay(t, seed).catch((error: unknown) => {
-      throw new Error(`Seed ${String(seed)} failed.`, { cause: error });
-    });
+    await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
 });
