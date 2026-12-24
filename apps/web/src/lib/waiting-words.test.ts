@@ -229,10 +229,7 @@ await test('words that a Discard left do not go out at a start', async (t) => {
   await store.discardQueueEntry('me', mutationId, 'drop');
   await run();
   assert.deepEqual(await saves(), []);
-  assert.equal(
-    await findWaitingWork(store, place, true, noOpenNote, 50),
-    'unsent',
-  );
+  assert.equal(await findWaitingWork(store, place, true, noOpenNote), 'unsent');
 });
 
 await test('a note that got its version in the meantime gets no other', async (t) => {
