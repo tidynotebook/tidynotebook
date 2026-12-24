@@ -7,6 +7,7 @@ import {
   decodeTagKnowledge,
   encodeTagKnowledge,
 } from '../lib/tag-knowledge.ts';
+import { whenIdle } from '../lib/when-idle.ts';
 import { staleness } from './device-search-protocol.ts';
 
 const listeners = new Set<() => void>();
@@ -36,8 +37,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** The first look at every note waits until the start is over. */
-const firstLookMs = 3_000;
 /** A change waits for the changes of the same burst, such as a download. */
 const changeLookMs = 800;
 
@@ -58,6 +57,7 @@ function lookForTags(
   const look = async (): Promise<void> => {
     const every = all;
     const fileIds = [...changed];
+    if (!every && fileIds.length === 0) return;
     all = false;
     changed.clear();
     try {
@@ -76,13 +76,13 @@ function lookForTags(
       for (const fileId of fileIds) changed.add(fileId);
     }
   };
-  const plan = (delay: number): void => {
+  const plan = (): void => {
     timer ??= setTimeout(() => {
       timer = null;
       void look();
-    }, delay);
+    }, changeLookMs);
   };
-  if (all) plan(firstLookMs);
+  const cancelFirstLook = all ? whenIdle(() => void look()) : null;
   const unsubscribe = store.subscribe((change) => {
     if (
       change.accountId !== accountId ||
@@ -93,10 +93,11 @@ function lookForTags(
     if (made === 'none') return;
     if (made === 'all') all = true;
     else if (change.fileId !== null) changed.add(change.fileId);
-    plan(changeLookMs);
+    plan();
   });
   return () => {
     ended = true;
+    cancelFirstLook?.();
     unsubscribe();
     if (timer !== null) clearTimeout(timer);
   };

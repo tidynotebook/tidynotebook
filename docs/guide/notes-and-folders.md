@@ -35,6 +35,26 @@ the button with three dots, and then select **Move to folder**.
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
 
+## Group notes with tags
+
+Write `#` and a word anywhere in a note, for example `#recipe`. Notes in
+different folders can have the same tag, and a note can have many tags.
+
+When a note has a tag, **Tags** shows in the sidebar below **All notes**.
+Select it to see each tag with the number of its notes, and select a tag to see
+the notes.
+
+- **Make a tag below another tag:** put `/` between the words, for example
+  `#recipe/dinner`. The tag `#recipe` then also shows the notes of
+  `#recipe/dinner`.
+- **Keep tags out of the text:** put them in a list at the start of the note,
+  between two lines of `---`, for example `tags: [recipe, family]`.
+- **Remove a tag:** delete it from the notes. A tag with no notes goes away.
+
+Capital letters do not make a different tag. A number such as `#12`, a colour
+such as `#ff8800`, and text in code are not tags. The list of tags also works
+offline, with the notes that are on your device.
+
 ## Link to another note
 
 Type `[[` and choose a note from the list. A link to that note appears in your
