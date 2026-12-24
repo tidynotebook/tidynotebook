@@ -120,7 +120,12 @@ await test('the high contrast family is far above the minimum, with each accent'
   const family = findThemeFamily('contrast');
   assert.equal(family?.variants.length, 2);
   for (const plain of family?.variants ?? [])
-    for (const accent of [themeAccent, ...accents.map(({ id }) => id)]) {
+    for (const accent of [
+      themeAccent,
+      ...accents.map(({ id }) => id),
+      '#ffff33',
+      '#0000ff',
+    ]) {
       const { tokens, syntax } = withAccent(plain, accent);
       const at = `${plain.id} with ${accent}`;
       for (const surface of [
@@ -147,7 +152,58 @@ await test('the high contrast family is far above the minimum, with each accent'
       assert.ok(contrastRatio(tokens.onDanger, tokens.dangerFill) >= 7, at);
       for (const page of ['background', 'surface'] as const)
         assert.ok(contrastRatio(tokens.borderSubtle, tokens[page]) >= 3, at);
+      const overlay = derivedValue(tokens, 'surfaceOverlay');
+      const edge = derivedValue(tokens, 'borderOverlay');
+      assert.ok(contrastRatio(edge, overlay) >= 3, at);
+      const notice = derivedValue(tokens, 'accentSurface');
+      for (const text of [tokens.accentText, tokens.textMuted])
+        assert.ok(contrastRatio(text, notice) >= 7, `the notice of ${at}`);
+      const properties = new Map(themeProperties(withAccent(plain, accent)));
+      for (const name of [
+        'overlayHover',
+        'overlaySelected',
+        'cardRaisedHover',
+        'cardRaisedSelected',
+      ] as const) {
+        const fill = derivedValue(tokens, name);
+        assert.ok(contrastRatio(tokens.accentText, fill) >= 7, at);
+        for (const tone of ['muted', 'accent', 'success', 'danger']) {
+          const text = properties.get(
+            `${derivedPropertyName(name)}-text-${tone}`,
+          );
+          assert.ok(contrastRatio(text ?? '', fill) >= 7, `${tone} of ${at}`);
+        }
+      }
+      for (const page of ['background', 'surface', 'surfaceHover'] as const)
+        for (const share of [0.22, 0.4]) {
+          const tint = mixHexColors(tokens.focus, tokens[page], share) ?? '';
+          assert.ok(contrastRatio(tokens.text, tint) >= 7, at);
+          for (const code of Object.values(syntax))
+            assert.ok(contrastRatio(code, tint) >= 4.5, `${code} in ${at}`);
+        }
     }
+});
+
+await test('an accent shows on a theme whose quiet text is just above 7', () => {
+  const plain = findTheme('contrast-light');
+  assert.ok(plain !== null);
+  const surface = '#fdfdfd';
+  const tokens = {
+    ...plain.tokens,
+    surface,
+    surfaceHover: surface,
+    surfaceActive: surface,
+    textMuted: '#545454',
+  };
+  for (const accentText of ['#0b3d91', '#5a5a00']) {
+    const theme = { ...plain, tokens: { ...tokens, accentText } };
+    for (const { id } of accents) {
+      const shown = withAccent(theme, id).tokens;
+      assert.notEqual(shown.accentText, accentText, id);
+      const notice = derivedValue(shown, 'accentSurface');
+      assert.ok(contrastRatio(shown.textMuted, notice) >= 4.5, id);
+    }
+  }
 });
 
 await test('day and night keep the values of the design table', () => {

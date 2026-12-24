@@ -15,6 +15,8 @@ import {
   shiftAwayFrom,
   fillHoverShift,
   textContrastMinimum,
+  textMinimum,
+  textSurfaceNames,
   uiContrastMinimum,
   type Theme,
   type ThemeTokens,
@@ -52,14 +54,6 @@ export const accents: readonly AccentSeed[] = [
 const black = '#000000';
 const white = '#ffffff';
 
-const surfaceNames = [
-  'background',
-  'surface',
-  'surfaceCard',
-  'surfaceHover',
-  'surfaceActive',
-] as const;
-
 /**
  * The nearest shade of a colour that passes, or `null`.
  *
@@ -79,51 +73,57 @@ function nearestPassing(
   return null;
 }
 
-/** The contrast of text on a theme made for more than the minimum. */
-const highContrastMinimum = 7;
-
-/** The contrast that the text of an accent must have on this theme. */
-function textMinimum(tokens: ThemeTokens): number {
-  return surfaceNames.every(
-    (name) =>
-      contrastRatio(tokens.textMuted, tokens[name]) >= highContrastMinimum,
-  )
-    ? highContrastMinimum
-    : textContrastMinimum;
-}
-
-/** True when the accent text and its notice are readable on the theme. */
-function readableText(tokens: ThemeTokens, accentText: string): boolean {
-  const minimum = textMinimum(tokens);
-  const next = { ...tokens, accentText };
-  const notice = derivedValue(next, 'accentSurface');
-  return (
-    surfaceNames.every(
-      (name) => contrastRatio(accentText, tokens[name]) >= minimum,
-    ) &&
-    [accentText, tokens.textStrong, tokens.textMuted].every(
-      (text) => contrastRatio(text, notice) >= minimum,
-    )
-  );
-}
-
-const focusFills = [
+const stateFills = [
   'overlayHover',
   'overlaySelected',
   'cardRaisedHover',
   'cardRaisedSelected',
 ] as const;
 
+/** True when the accent text and its notice are readable on the theme. */
+function readableText(tokens: ThemeTokens, accentText: string): boolean {
+  const minimum = textMinimum(tokens);
+  const notice = derivedValue({ ...tokens, accentText }, 'accentSurface');
+  return (
+    textSurfaceNames.every(
+      (name) => contrastRatio(accentText, tokens[name]) >= minimum,
+    ) &&
+    (minimum === textContrastMinimum ||
+      stateFills.every(
+        (name) =>
+          contrastRatio(accentText, derivedValue(tokens, name)) >= minimum,
+      )) &&
+    [accentText, tokens.textStrong].every(
+      (text) => contrastRatio(text, notice) >= minimum,
+    ) &&
+    // Quiet text that is near 7 on the page is below it on every notice.
+    contrastRatio(tokens.textMuted, notice) >= textContrastMinimum
+  );
+}
+
 /** How much of the focus colour a selection and the match in use take. */
 const focusTints = [0.22, 0.4];
 
-/** The contrast of the text on each tint of the focus colour. */
-function tintContrasts(tokens: ThemeTokens, focus: string): readonly number[] {
+/**
+ * The contrast of the text on each tint of the focus colour.
+ *
+ * Code counts on a high contrast theme only. Most borrowed palettes have code
+ * colours below the minimum on a tint, with their own focus colour too.
+ */
+function tintContrasts(
+  { tokens, syntax }: Theme,
+  focus: string,
+): readonly number[] {
+  const texts =
+    textMinimum(tokens) === textContrastMinimum
+      ? [tokens.text]
+      : [tokens.text, ...Object.values(syntax)];
   return [tokens.background, tokens.surface, tokens.surfaceHover].flatMap(
     (page) =>
-      focusTints.map((share) =>
-        contrastRatio(tokens.text, mixHexColors(focus, page, share) ?? page),
-      ),
+      focusTints.flatMap((share) => {
+        const tint = mixHexColors(focus, page, share) ?? page;
+        return texts.map((text) => contrastRatio(text, tint));
+      }),
   );
 }
 
@@ -133,22 +133,23 @@ function tintContrasts(tokens: ThemeTokens, focus: string): readonly number[] {
  * Some themes miss a minimum on a tint or on a derived fill with their own
  * focus colour. An accent must then be as good as the theme.
  */
-function readableFocus(tokens: ThemeTokens, ring: string): boolean {
-  const own = tintContrasts(tokens, tokens.focus);
+function readableFocus(theme: Theme, ring: string): boolean {
+  const { tokens } = theme;
+  const own = tintContrasts(theme, tokens.focus);
+  const minimum = textMinimum(tokens);
   return (
-    surfaceNames.every(
+    textSurfaceNames.every(
       (name) => contrastRatio(ring, tokens[name]) >= uiContrastMinimum,
     ) &&
-    focusFills.every((name) => {
+    stateFills.every((name) => {
       const fill = derivedValue(tokens, name);
       return (
         contrastRatio(ring, fill) >=
         Math.min(uiContrastMinimum, contrastRatio(tokens.focus, fill))
       );
     }) &&
-    tintContrasts(tokens, ring).every(
-      (contrast, index) =>
-        contrast >= Math.min(textContrastMinimum, own[index] ?? 0),
+    tintContrasts(theme, ring).every(
+      (contrast, index) => contrast >= Math.min(minimum, own[index] ?? 0),
     )
   );
 }
@@ -193,7 +194,7 @@ export function withAccent(theme: Theme, accent: string): Theme {
     nearestPassing(seed, poles, (text) => readableText(tokens, text)) ??
     tokens.accentText;
   const focus =
-    nearestPassing(seed, poles, (ring) => readableFocus(tokens, ring)) ??
+    nearestPassing(seed, poles, (ring) => readableFocus(theme, ring)) ??
     tokens.focus;
   const wanted = named?.quietFill ? tokens.textStrong : seed;
   // A dark label keeps a little of the hue, so it does not look like a hole.

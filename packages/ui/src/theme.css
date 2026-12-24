@@ -590,6 +590,15 @@
   --color-system-highlight-text: HighlightText;
 }
 
+@theme static {
+  --opacity-note-mark: 0.6;
+}
+
+/* A person who selects High contrast must read the notation too. */
+[data-theme-id^='contrast-'] {
+  --opacity-note-mark: 1;
+}
+
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
   --color-priority-two: #e8a06a;

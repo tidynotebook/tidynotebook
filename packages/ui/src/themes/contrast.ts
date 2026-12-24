@@ -3,7 +3,8 @@
  *
  * Data only. Every text and every code colour meets 7 to 1 on every surface,
  * where the other families meet 4.5. A divider meets 3 to 1 on the page and on
- * the sidebar. `theme.test.ts` holds this family to both.
+ * the sidebar. On selected text, code meets 4.5. `theme.test.ts` holds this
+ * family to all three.
  */
 import type { Theme, ThemeFamily, ThemeSource } from '../theme.ts';
 
@@ -38,7 +39,7 @@ const variants: readonly Theme[] = [
       onDanger: '#ffffff',
       border: '#000000',
       borderSubtle: '#8a8a8a',
-      focus: '#0043b8',
+      focus: '#1558d6',
       scrim: '#000000',
     },
     syntax: {
@@ -77,7 +78,7 @@ const variants: readonly Theme[] = [
       onDanger: '#000000',
       border: '#ffffff',
       borderSubtle: '#6e6e6e',
-      focus: '#7ab8ff',
+      focus: '#4f96f0',
       scrim: '#000000',
     },
     syntax: {
