@@ -227,7 +227,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/files.ts",
       "match": "function `createFileHandlers`",
-      "size": 375
+      "size": 373
     },
     {
       "rule": "complexity",
@@ -1132,12 +1132,6 @@
       "size": 183
     },
     {
-      "rule": "complexity",
-      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
-      "match": "async function `expandMovedReferences`",
-      "size": 26
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/publications-owner.ts",
       "match": "function `publicationsOwnerRepository`",
@@ -1153,13 +1147,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 403
+      "size": 402
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 175
+      "size": 174
     },
     {
       "rule": "complexity",
