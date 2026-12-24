@@ -179,6 +179,8 @@ export {
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
+  transitionSheet,
+  transitionSheetScrim,
   transitionSurface,
 } from './motion.ts';
 export {
@@ -246,6 +248,7 @@ export {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
+  DisclosureIcon,
   CloseIcon,
   CodeIcon,
   CollapseAllIcon,
