@@ -8,9 +8,10 @@ import {
   Inline,
   Menu,
   PriorityMark,
-  TrashIcon,
 } from '@tidynotebook/ui';
+import { noteTrashRow } from '../../lib/note-menu.ts';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
+import { actionIcon } from '../../shell/action-icons.tsx';
 import { pickedDateId } from './task-panel-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -72,9 +73,9 @@ export function TaskPickActions({ page }: { page: TaskListModel }) {
         }))}
       />
       <IconButton
-        glyph={<TrashIcon />}
+        glyph={actionIcon(noteTrashRow.icon)}
         label="Move the selected tasks to Trash"
-        tooltip="Move to Trash"
+        tooltip={noteTrashRow.label}
         onClick={() =>
           act((task, opener) => actions.current.trash(task, opener))
         }
