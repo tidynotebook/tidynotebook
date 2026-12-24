@@ -44,6 +44,8 @@ export type PaletteHit = {
   readonly fileId: string;
   readonly path: string;
   readonly excerpt: readonly ExcerptPart[];
+  /** The version of the note that matched. */
+  readonly revisionId?: string | undefined;
 };
 
 /** One ranked row of the note part of the list. */
@@ -152,17 +154,21 @@ export function shownHits(
  *
  * A device that read all its notes knows better than the server which of them
  * match: it has the words that no save sent yet, and it reads quotes. The
- * server then answers only for the notes that the device does not hold.
+ * server then answers only for the notes that the device does not hold, or
+ * holds in another version, such as before the change of another device
+ * arrives.
  */
 export function serverHits(
   server: readonly PaletteHit[],
   device: {
     readonly complete: boolean;
-    readonly holds: ReadonlySet<string>;
+    readonly holds: ReadonlyMap<string, string>;
   } | null,
 ): readonly PaletteHit[] {
   if (device === null || !device.complete) return server;
-  return server.filter((hit) => !device.holds.has(hit.fileId));
+  return server.filter(
+    (hit) => device.holds.get(hit.fileId) !== hit.revisionId,
+  );
 }
 
 /** The content matches of one query, and whether the server answered. */

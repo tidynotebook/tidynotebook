@@ -157,15 +157,21 @@ await test('the later answer of the server moves no row of the device', () => {
 });
 
 await test('the server adds only the notes that a complete device lacks', () => {
-  const server = [
-    { fileId: 'held', path: 'held.md', excerpt: [] },
-    { fileId: 'away', path: 'away.md', excerpt: [] },
-  ];
-  const holds = new Set(['held']);
+  const hit = (fileId: string, revisionId: string) => ({
+    fileId,
+    path: `${fileId}.md`,
+    excerpt: [],
+    revisionId,
+  });
+  const server = [hit('held', 'r1'), hit('newer', 'r2'), hit('away', 'r1')];
+  const holds = new Map([
+    ['held', 'r1'],
+    ['newer', 'r1'],
+  ]);
   const ids = (complete: boolean) =>
-    serverHits(server, { complete, holds }).map((hit) => hit.fileId);
-  assert.deepEqual(ids(true), ['away']);
-  assert.deepEqual(ids(false), ['held', 'away']);
+    serverHits(server, { complete, holds }).map(({ fileId }) => fileId);
+  assert.deepEqual(ids(true), ['newer', 'away']);
+  assert.deepEqual(ids(false), ['held', 'newer', 'away']);
   assert.equal(serverHits(server, null), server);
 });
 

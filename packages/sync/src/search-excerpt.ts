@@ -41,7 +41,11 @@ function placesOf(
     // The `c` of `c++` marks nothing by itself when the note holds `c++`.
     if (terms.length > 0 && asTyped.some((typed) => typed.text.includes(text)))
       continue;
-    const found = placesOfText(folded, text, part);
+    const found = placesOfText(
+      folded,
+      terms.length === 1 && folded.includes("'") ? withApostrophe(text) : text,
+      part,
+    );
     places.push(...found);
     if (found.length > 0 || terms.length === 0) continue;
     const words = new Set(wordsOf(folded).map((word) => word.text));
@@ -51,17 +55,27 @@ function placesOf(
   return places.sort((left, right) => left.from - right.from);
 }
 
+/** Finds a word such as `its` also in a text that has `it's`. */
+const withApostrophe = (word: string): RegExp =>
+  new RegExp(Array.from(word).join("'?"), 'gu');
+
 function placesOfText(
   folded: string,
-  text: string,
+  text: string | RegExp,
   part: number,
 ): readonly Place[] {
   const places: Place[] = [];
-  let at = folded.indexOf(text);
-  while (at >= 0 && places.length < mostPlaces) {
-    places.push({ from: at, to: at + text.length, part });
-    at = folded.indexOf(text, at + text.length);
-  }
+  if (typeof text === 'string') {
+    let at = folded.indexOf(text);
+    while (at >= 0 && places.length < mostPlaces) {
+      places.push({ from: at, to: at + text.length, part });
+      at = folded.indexOf(text, at + text.length);
+    }
+  } else
+    for (const { index, 0: found } of folded.matchAll(text)) {
+      if (places.length === mostPlaces) break;
+      places.push({ from: index, to: index + found.length, part });
+    }
   // A place at the start of a word is what the person typed. A place inside
   // another word counts only when no word starts so.
   const starts = places.filter(

@@ -493,12 +493,6 @@ export {
   syncRetentionDays,
 } from './files/snapshot.ts';
 export * from './search/index.ts';
-export {
-  defaultSearchLimit,
-  maxSearchLimit,
-  searchFiles,
-  searchLimit,
-} from './search/service.ts';
 export type {
   PublicationScope,
   PublishedAttachmentReference,

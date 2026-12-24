@@ -18,6 +18,7 @@ export type Meaning = {
 };
 
 const insideWeight = 0.45;
+const twoLettersWeight = 0.02;
 const oneErrorWeight = 0.2;
 const twoErrorsWeight = 0.12;
 
@@ -25,15 +26,16 @@ const twoErrorsWeight = 0.12;
 const enoughNotes = 3;
 
 /**
- * How short a word can be to be searched inside other words too.
+ * What a word counts inside another word, or 0 when it is too short.
  *
- * Two Latin letters are inside a large part of all words, so they count at
- * the start of a word only, until no word starts so. One Hangul syllable
+ * Two Latin letters are inside a large part of all words, so such a note
+ * comes after the notes with a word that starts so. One Hangul syllable
  * already has a meaning, and Korean joins words with no space.
  */
-function insideLength(term: string): number {
-  if (/\p{Script=Hangul}/u.test(term)) return 1;
-  return /^[a-z]+$/.test(term) ? 3 : 2;
+function insideWeightOf(term: string): number {
+  if (/\p{Script=Hangul}/u.test(term)) return insideWeight;
+  if (term.length < 2) return 0;
+  return /^[a-z]{2}$/.test(term) ? twoLettersWeight : insideWeight;
 }
 
 /**
@@ -58,8 +60,10 @@ export type TermLists = {
    * itself.
    */
   readonly meanings: (term: string, whole: boolean) => readonly Meaning[];
-  /** Removes one place from the lists of its terms. */
-  readonly remove: (place: number, terms: ReadonlySet<string>) => void;
+  /** Removes the name of one place from the lists of its terms. */
+  readonly removeName: (place: number, terms: Iterable<string>) => void;
+  /** Removes the text of one place from the lists of its terms. */
+  readonly removeBody: (place: number, terms: Iterable<string>) => void;
 };
 
 const noPostings = (): Postings => ({
@@ -120,8 +124,7 @@ export function createTermLists(): TermLists {
       const same = terms.get(term);
       if (same !== undefined) found.push({ postings: same, weight: 1 });
       if (whole) return found;
-      const isLong = term.length >= insideLength(term);
-      const inside: Meaning[] = [];
+      const inside = insideWeightOf(term);
       for (const [word, postings] of terms) {
         if (word.length <= term.length) continue;
         if (word.startsWith(term))
@@ -129,11 +132,9 @@ export function createTermLists(): TermLists {
             postings,
             weight: 0.6 + (0.3 * term.length) / word.length,
           });
-        else if ((isLong || found.length === 0) && word.includes(term))
-          inside.push({ postings, weight: insideWeight });
+        else if (inside > 0 && word.includes(term))
+          found.push({ postings, weight: inside });
       }
-      if (isLong || found.length === 0)
-        for (const meaning of inside) found.push(meaning);
       let notes = 0;
       for (const { postings } of found) notes += notesOf(postings);
       if (notes >= enoughNotes) return found;
@@ -148,11 +149,19 @@ export function createTermLists(): TermLists {
       return found;
     },
 
-    remove: (place, known) => {
+    removeName: (place, known) => {
       for (const term of known) {
         const postings = terms.get(term);
         if (postings === undefined) continue;
         removeFrom(postings.names, postings.inTitle, place);
+        if (notesOf(postings) === 0) terms.delete(term);
+      }
+    },
+
+    removeBody: (place, known) => {
+      for (const term of known) {
+        const postings = terms.get(term);
+        if (postings === undefined) continue;
         removeFrom(postings.bodies, postings.counts, place);
         if (notesOf(postings) === 0) terms.delete(term);
       }

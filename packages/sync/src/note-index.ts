@@ -59,9 +59,12 @@ export type NoteIndex = {
   readonly remove: (fileId: string) => void;
   /** Keeps only these notes, and keeps the parsed text of each same note. */
   readonly replace: (files: readonly LocalSearchFile[]) => void;
-  /** Parses the next waiting note, or answers false when none waits. */
+  /**
+   * Parses the next waiting note, or clears the words of a note that is gone.
+   * It answers false when nothing waits.
+   */
   readonly readNext: () => boolean;
-  /** True when no note waits. An earlier answer can lack a note. */
+  /** True when nothing waits. An earlier answer can lack a note. */
   readonly complete: () => boolean;
   /** Takes what the device knows of the use of the notes. */
   readonly use: (signals: ReadonlyMap<string, NoteSignals>) => void;
@@ -81,6 +84,16 @@ const termsIn = (text: string): readonly string[] =>
 
 const folderTerms = (path: string): readonly string[] =>
   termsIn(path.slice(0, path.lastIndexOf('/') + 1));
+
+const nameTerms = (entry: Entry): ReadonlySet<string> =>
+  new Set([...entry.name.terms, ...folderTerms(entry.path)]);
+
+function bodyTerms(folded: string): ReadonlySet<string> {
+  const terms = new Set<string>();
+  for (const word of wordsOf(folded))
+    for (const term of indexTerms(word)) terms.add(term);
+  return terms;
+}
 
 /** The readable text of a note with its headings. */
 function readableOf(file: LocalSearchFile): {
@@ -113,6 +126,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
   const freePlaces: number[] = [];
   const waiting = new Set<number>();
   const waitingLong = new Set<number>();
+  /** The notes that are gone and still have a place in the lists. */
+  const leaving: { readonly place: number; readonly entry: Entry }[] = [];
   let parses = 0;
   let bodies = 0;
   let bodyWords = 0;
@@ -126,21 +141,38 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     waitingLong.delete(place);
     const entry = entries[place];
     if (entry === undefined) return;
-    const terms = new Set([...entry.name.terms, ...folderTerms(entry.path)]);
-    if (entry.body !== null) {
-      bodies -= 1;
-      bodyWords -= entry.body.length;
-      for (const word of wordsOf(entry.body.folded))
-        for (const term of indexTerms(word)) terms.add(term);
-    }
-    lists.remove(place, terms);
     entries[place] = undefined;
+    leaving.push({ place, entry });
+    if (entry.body === null) return;
+    bodies -= 1;
+    bodyWords -= entry.body.length;
+  };
+
+  /** Takes a note that is gone out of the lists, so its place is free. */
+  const clear = (place: number, entry: Entry): void => {
+    lists.removeName(place, nameTerms(entry));
+    if (entry.body !== null) {
+      lists.removeBody(place, bodyTerms(entry.body.folded));
+    }
     freePlaces.push(place);
   };
 
   const put = (file: LocalSearchFile): void => {
-    const known = entries[places.get(file.fileId) ?? -1];
+    const at = places.get(file.fileId) ?? -1;
+    const known = entries[at];
     if (known !== undefined && sameFile(known.file, file)) return;
+    if (
+      known !== undefined &&
+      known.file.text === file.text &&
+      noteTitle(known.path) === noteTitle(file.path)
+    ) {
+      lists.removeName(at, nameTerms(known));
+      const { path } = file;
+      const moved = { ...known, file, path, foldedPath: foldText(path) };
+      entries[at] = moved;
+      lists.addName(at, new Set(moved.name.terms), new Set(folderTerms(path)));
+      return;
+    }
     remove(file.fileId);
     const name = nameWords(noteTitle(file.path));
     const place = freePlaces.pop() ?? entries.length;
@@ -148,6 +180,7 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       file,
       fileId: file.fileId,
       path: file.path,
+      foldedPath: foldText(file.path),
       name,
       body: null,
     };
@@ -193,7 +226,7 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       if (entry === undefined) continue;
       const folded = foldText(entry.file.text);
       const holds = needed.every(
-        ({ text }) => folded.includes(text) || entry.name.text.includes(text),
+        ({ text }) => folded.includes(text) || entry.foldedPath.includes(text),
       );
       if (!holds) continue;
       read(place);
@@ -211,12 +244,18 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       for (const file of files) put(file);
     },
     readNext: () => {
+      const gone = leaving.pop();
+      if (gone !== undefined) {
+        clear(gone.place, gone.entry);
+        return true;
+      }
       const [next] = waiting.size > 0 ? waiting : waitingLong;
       if (next === undefined) return false;
       read(next);
       return true;
     },
-    complete: () => waiting.size === 0 && waitingLong.size === 0,
+    complete: () =>
+      leaving.length === 0 && waiting.size === 0 && waitingLong.size === 0,
     use: (known) => {
       signals = known;
     },

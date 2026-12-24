@@ -298,9 +298,64 @@ await test('a symbol and a part of a word find the notes that hold them', () => 
   );
 });
 
-await test('two letters inside a word find it when no word starts so', () => {
-  const file = { fileId: 'a', path: 'A.md', revisionId: 'r', text: 'H2O' };
-  assert.equal(searchLocal('2o', [file]).length, 1);
+await test('two letters inside a word find it below the words that start so', () => {
+  const file = { revisionId: 'r', text: 'Notes.' };
+  const index = indexOf([
+    { ...file, fileId: 'gui', path: 'a/GUI.md' },
+    { ...file, fileId: 'text', path: 'b/Design.md', text: 'The ui kit.' },
+  ]);
+  assert.deepEqual(
+    index.search('ui').map((hit) => hit.fileId),
+    ['text', 'gui'],
+  );
+});
+
+await test('a symbol and a suffix in the path of a note find it', () => {
+  const index = indexOf([
+    { fileId: 'a', path: '🏠 Home/Costs.md', revisionId: 'r', text: 'rent' },
+    { fileId: 'b', path: 'R&D/Costs.md', revisionId: 'r', text: 'budget' },
+    { fileId: 'c', path: 'c/Plan.md', revisionId: 'r', text: 'rent, not R&D' },
+  ]);
+  const found = (query: string) => index.search(query).map((hit) => hit.fileId);
+  assert.deepEqual(found('🏠 rent'), ['a']);
+  assert.deepEqual(found('r&d budget'), ['b']);
+  assert.deepEqual(found('plan.md rent'), ['c']);
+});
+
+await test('a word with an apostrophe has a mark in the excerpt', () => {
+  const file = {
+    fileId: 'a',
+    path: 'A.md',
+    revisionId: 'r',
+    text: "So it's on",
+  };
+  for (const query of ["it's", 'its'])
+    assert.deepEqual(
+      searchLocal(query, [file])[0]?.excerpt.filter((part) => part.marked),
+      [{ text: "it's", marked: true }],
+      query,
+    );
+});
+
+await test('a removed note is gone at once and its words go in later steps', () => {
+  const files = workspace(50);
+  const index = indexOf(files);
+  for (const file of files.slice(1)) index.remove(file.fileId);
+  assert.equal(index.search('line').length, 1);
+  assert.equal(index.complete(), false);
+  while (index.readNext());
+  assert.equal(index.complete(), true);
+  assert.equal(index.search('line').length, 1);
+});
+
+await test('a note that moves to another folder needs no new parse', () => {
+  const file = { fileId: 'a', path: 'Old/A.md', revisionId: 'r', text: 'kelp' };
+  const index = indexOf([file]);
+  index.put({ ...file, path: 'New/A.md' });
+  assert.equal(index.complete(), true);
+  assert.equal(index.parses(), 1);
+  assert.equal(index.search('old').length, 0);
+  assert.equal(index.search('new kelp')[0]?.path, 'New/A.md');
 });
 
 await test('the earlier versions of a note do not count as notes', () => {

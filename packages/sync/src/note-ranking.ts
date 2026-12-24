@@ -22,6 +22,8 @@ import type { Meaning, TermLists } from './term-lists.ts';
 export type RankedNote = {
   readonly fileId: string;
   readonly path: string;
+  /** The folded path, for a text that no word list holds. */
+  readonly foldedPath: string;
   readonly name: NameWords;
   /** The folded text and its count of words, after the parse of the note. */
   readonly body: { readonly folded: string; readonly length: number } | null;
@@ -105,13 +107,13 @@ function scoresOf(
     );
     let holding = 0;
     for (let place = 0; place < values.length; place += 1)
-      if ((values[place] ?? 0) > 0) holding += 1;
+      if ((values[place] ?? 0) > 0 && notes[place] !== undefined) holding += 1;
     const rarity = Math.log(1 + size.notes / Math.max(1, holding));
     const next = new Map<number, number>();
     const places: Iterable<number> = scores?.keys() ?? notes.keys();
     for (const place of places) {
       const value = values[place] ?? 0;
-      if (value > 0)
+      if (value > 0 && notes[place] !== undefined)
         next.set(place, (scores?.get(place) ?? 0) + rarity * value);
     }
     scores = next;
@@ -159,7 +161,7 @@ function candidates(
 }
 
 const holdsText = (note: RankedNote, text: string): boolean =>
-  note.name.text.includes(text) || note.body?.folded.includes(text) === true;
+  note.foldedPath.includes(text) || note.body?.folded.includes(text) === true;
 
 /** The best `limit` notes for a query, in order. */
 export function rankMatches<Note extends RankedNote>(

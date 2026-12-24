@@ -48,8 +48,11 @@ type Held = {
   pageIndex: NoteIndex | null;
   /** True while the page parses the notes of its index. */
   pageReads: boolean;
-  /** The notes that the search read, so it can answer for them alone. */
-  readonly notes: Set<string>;
+  /**
+   * The version of each note that the search read, so it can answer for these
+   * alone.
+   */
+  readonly notes: Map<string, string>;
 };
 
 let held: Held | null = null;
@@ -97,10 +100,10 @@ type FoundHits = {
 
 export type DeviceAnswer = FoundHits & {
   /**
-   * The notes that the search holds. A complete answer decides alone whether
-   * one of them matches, also for words that no save sent.
+   * The version of each note that the search holds. A complete answer decides
+   * alone whether this version matches, also for words that no save sent.
    */
-  readonly holds: ReadonlySet<string>;
+  readonly holds: ReadonlyMap<string, string>;
 };
 
 const staleListeners = new Set<() => void>();
@@ -248,7 +251,7 @@ function follow(source: DeviceNotes): Held {
     changed: new Set(),
     pageIndex: null,
     pageReads: false,
-    notes: new Set(),
+    notes: new Map(),
   };
   let refresh: ReturnType<typeof setTimeout> | null = null;
   state.unsubscribe = source.subscribe((change) => {
@@ -312,21 +315,21 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
         const upserts = await source.read();
         if (held !== state) return;
         state.notes.clear();
-        for (const file of upserts) state.notes.add(file.fileId);
+        for (const file of upserts)
+          state.notes.set(file.fileId, file.revisionId);
         post({ type: 'sync', reset: true, upserts, removes: [] });
         return;
       }
       const files = await source.read(changed);
       if (held !== state) return;
-      const found = new Set(files.map((file) => file.fileId));
       for (const fileId of changed) state.notes.delete(fileId);
-      for (const fileId of found) state.notes.add(fileId);
+      for (const file of files) state.notes.set(file.fileId, file.revisionId);
       if (
         !post({
           type: 'sync',
           reset: false,
           upserts: files,
-          removes: changed.filter((fileId) => !found.has(fileId)),
+          removes: changed.filter((fileId) => !state.notes.has(fileId)),
         })
       )
         state.all = true;
@@ -363,7 +366,7 @@ export async function searchDevice(
   await ready;
   signal.throwIfAborted();
   const state = held;
-  if (state === null) return { hits: [], complete: true, holds: new Set() };
+  if (state === null) return { hits: [], complete: true, holds: new Map() };
   const holds = state.notes;
   if (!workerFailed)
     try {
