@@ -68,7 +68,7 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
         named(moved, 'Moved to Trash', (count) => `Moved ${count} to Trash`),
         undoOf(
           moved,
-          (what) => `Restore ${what}`,
+          (what) => `Undo the move of ${what} to Trash`,
           async () => {
             const now = await tasksNow(ports, moved);
             const undone = await saveEach(saved, async (one) => {

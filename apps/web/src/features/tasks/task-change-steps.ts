@@ -146,7 +146,7 @@ export const named = (
 export function createUndo(ports: TaskChangePorts, inTurn: InTurn) {
   return (
     tasks: readonly Task[],
-    label: (what: string) => string,
+    label: (what: string) => ChangeUndo['label'],
     takeBack: () => Promise<boolean>,
   ): ChangeUndo => ({
     label: label(

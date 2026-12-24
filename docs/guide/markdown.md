@@ -31,6 +31,14 @@ If you like to type the marks, these are the most common ones:
 The app hides the marks when you move to another line. To see them again, put
 the cursor on that line.
 
+To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
+<kbd>Alt + Down</kbd>. You can also use the arrow buttons above the note.
+
+- On a heading, the full section moves, with all that is under it. It changes
+  places with the section beside it.
+- In a paragraph or in code, the line moves.
+- A quote, a picture or a selection of more blocks moves as one piece.
+
 ## Work with lists
 
 - Press <kbd>Enter</kbd> for a new item. Press it again on the empty item to end
@@ -59,6 +67,8 @@ to see it larger.
 4. Press <kbd>Enter</kbd> in an empty last row to leave the table.
 
 To add, move or delete a row or a column, select the small handle beside it.
+<kbd>Alt + Up</kbd> and <kbd>Alt + Down</kbd> also move the row, and from the
+first row they move the table.
 You can also copy cells from a spreadsheet and paste them into a table.
 
 If you know Markdown, you can type the table with its `|` marks. The marks stay

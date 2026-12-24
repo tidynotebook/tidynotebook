@@ -28,6 +28,7 @@ import {
   type TaskEdit,
 } from './task-edits.ts';
 import { createTaskRemovals } from './task-removals.ts';
+import type { ChangeUndo } from './use-change-notice.ts';
 
 function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, zoneOf, show, fail } = ports;
@@ -36,7 +37,7 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
 
   const undoOfEdits = (
     saved: readonly SavedEdit[],
-    label: (what: string) => string,
+    label: (what: string) => ChangeUndo['label'],
   ) => {
     const tasks = saved.map((edit) => edit.task);
     return undoOf(tasks, label, async () => {
