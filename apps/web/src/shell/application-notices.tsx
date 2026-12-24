@@ -119,6 +119,13 @@ export function ApplicationNotices({
         onFlushDrafts={flushNoteDraft}
         onStopQueue={syncSession.stop}
       />
+      {sync.state.kind === 'not-loaded' && (
+        <FailureNotice
+          message="Sync did not load. Your work is on this device. Reload to send it."
+          action="Reload"
+          run={() => window.location.reload()}
+        />
+      )}
       {session.error !== null && <Notice tone="info" message={session.error} />}
       {theme.syncError !== null && (
         <Notice tone="info" message={theme.syncError} />

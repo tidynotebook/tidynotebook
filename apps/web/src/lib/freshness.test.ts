@@ -73,6 +73,7 @@ await test('a check that cannot run says when the copy was current', () => {
     { kind: 'waiting' },
     { kind: 'signed-out' },
     { kind: 'stopped' },
+    { kind: 'not-loaded' },
     { kind: 'update-required' },
   ] as const)
     assert.equal(

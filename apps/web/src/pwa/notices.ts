@@ -21,6 +21,7 @@ import {
   createInterestTable,
   createLeaseKeeper,
   createOfferRetry,
+  createSyncEngine,
   engineInterval,
   interestHeartbeatMs,
   maxSubscribedWorkspaces,
@@ -74,6 +75,11 @@ export type TabNoticeDependencies = {
 
 /** The notices of one tab, which its engines read. */
 export type TabNotices = {
+  /**
+   * Creates an engine of the tab. The notices carry it, so the sender of the
+   * saves loads with them and not with the first screen.
+   */
+  readonly createEngine: typeof createSyncEngine;
   /** The lease gate of every engine of the tab. */
   readonly gate: LeaseGate;
   /** The rest of every engine of the tab between two passes. */
@@ -355,6 +361,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   beat();
 
   return {
+    createEngine: createSyncEngine,
     gate: keeper.gate,
     sendLive: (message) => {
       if (stopped) return;
@@ -369,8 +376,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       ),
     register: (workspaceId, wake) => {
       const set = wakes.get(workspaceId) ?? new Set<() => void>();
-      set.add(wake);
-      wakes.set(workspaceId, set);
+      wakes.set(workspaceId, set.add(wake));
       return () => {
         set.delete(wake);
         if (set.size === 0) wakes.delete(workspaceId);
