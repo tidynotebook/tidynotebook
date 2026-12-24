@@ -594,41 +594,47 @@ await test('a theme family that is not a slug is rejected', async () => {
   assert.ok(isThemeFamilyId('one'));
 });
 
-await test('session grants follow the current role', () => {
+const everyRole = [
+  { workspaceId: 'owner', role: 'owner' },
+  { workspaceId: 'admin', role: 'admin' },
+  { workspaceId: 'editor', role: 'editor' },
+  { workspaceId: 'viewer', role: 'viewer' },
+] as const;
+
+await test('a locked account keeps only the workspaces that it owns', () => {
   assert.deepEqual(
-    sessionGrants([
-      { workspaceId: 'owner', role: 'owner' },
-      { workspaceId: 'admin', role: 'admin' },
-      { workspaceId: 'editor', role: 'editor' },
-      { workspaceId: 'viewer', role: 'viewer' },
-    ]),
-    [
-      {
-        workspaceId: 'owner',
-        actions: [
-          'read',
-          'history',
-          'write',
-          'purge',
-          'publish',
-          'manage_members',
-        ],
-      },
-      {
-        workspaceId: 'admin',
-        actions: [
-          'read',
-          'history',
-          'write',
-          'purge',
-          'publish',
-          'manage_members',
-        ],
-      },
-      { workspaceId: 'editor', actions: ['read', 'history', 'write'] },
-      { workspaceId: 'viewer', actions: ['read', 'history'] },
-    ],
+    sessionGrants(everyRole, 'locked'),
+    sessionGrants(everyRole.slice(0, 1), 'active'),
   );
+});
+
+await test('session grants follow the current role', () => {
+  assert.deepEqual(sessionGrants(everyRole, 'active'), [
+    {
+      workspaceId: 'owner',
+      actions: [
+        'read',
+        'history',
+        'write',
+        'purge',
+        'publish',
+        'manage_members',
+      ],
+    },
+    {
+      workspaceId: 'admin',
+      actions: [
+        'read',
+        'history',
+        'write',
+        'purge',
+        'publish',
+        'manage_members',
+      ],
+    },
+    { workspaceId: 'editor', actions: ['read', 'history', 'write'] },
+    { workspaceId: 'viewer', actions: ['read', 'history'] },
+  ]);
 });
 
 await test('consent names the current versions and is stored with its time', async () => {

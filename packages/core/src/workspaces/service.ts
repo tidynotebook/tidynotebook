@@ -14,6 +14,7 @@
 import { changedTaskPreferences } from '../tasks/preferences.ts';
 import type { Action, Actor, Role } from '../identity/actor.ts';
 import { actionsForRole, authorize } from '../identity/actor.ts';
+import type { ControlStanding } from '../identity/controls.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
 import { changedDisplayPreferences } from './display-preferences.ts';
@@ -337,12 +338,19 @@ export function updatePreferences(
  *
  * A cookie session carries the full role, so the grants are exactly the
  * actions of the current role in every workspace the account belongs to.
+ *
+ * A locked account keeps only the workspaces that it owns, for the export of
+ * its own notes. The notes of a team belong to the owner of that workspace, so
+ * a lock ends the access of a member to them.
  */
 export function sessionGrants(
   memberships: readonly { workspaceId: string; role: Role }[],
+  standing: ControlStanding,
 ): readonly { workspaceId: string; actions: readonly Action[] }[] {
-  return memberships.map((entry) => ({
-    workspaceId: entry.workspaceId,
-    actions: actionsForRole(entry.role),
-  }));
+  return memberships
+    .filter(({ role }) => standing === 'active' || role === 'owner')
+    .map((entry) => ({
+      workspaceId: entry.workspaceId,
+      actions: actionsForRole(entry.role),
+    }));
 }
