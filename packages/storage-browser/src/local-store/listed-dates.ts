@@ -22,7 +22,8 @@ function readDates(stored: string): readonly ListedDates[] | null {
   const dates: ListedDates[] = [];
   for (const row of rows) {
     if (!Array.isArray(row)) return null;
-    const [fileId, headRevisionId, createdAt, updatedAt]: unknown[] = row;
+    const cells: unknown[] = row;
+    const [fileId, headRevisionId, createdAt, updatedAt] = cells;
     if (
       typeof fileId !== 'string' ||
       (headRevisionId !== null && typeof headRevisionId !== 'string') ||
