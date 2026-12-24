@@ -105,16 +105,27 @@ browser work on every plan. See [Account and plans](account.md#plans).
 
 ## More words that you can type
 
-- **Dates:** `today`, `tomorrow`, `next week`, `Monday`, `24 Dec`, `in 3 days`.
+- **Dates:** `today`, `tomorrow`, `by Friday`, `Monday next week`, `this
+weekend`, `24 Dec`, `on the 1st`, `in 2 weeks`, `end of the month`.
 - **Times:** `at 5pm`, `14:30`, `noon`, `in 2 hours`.
-- **Repeats:** `every day`, `every weekday`, `every Monday and Thursday`, `every
-2 weeks`, `every month on the last day`, `every year on 5 March`.
-- **An end date:** `every week until 30 June`.
+- **Parts of the day:** `tomorrow morning` is 09:00, `afternoon` is 15:00,
+  `evening` is 19:00 and `night` is 21:00. `tonight at 8` is 20:00.
+- **Repeats:** `daily`, `every weekday`, `every Mon, Wed and Fri`, `every other
+Friday`, `every 15th`, `every last day of the month`, `every year on 5 March`.
+- **An end date:** `every week until 30 June`, `every day for 2 weeks`.
 - **A person:** `+` and the name of a member, in a
   [shared workspace](workspaces.md).
 
 ## Good to know
 
+- The app marks the words that it reads as a date, a time or a repeat. To keep
+  such words in the name, press <kbd>Backspace</kbd> directly after them. The
+  mark goes away and the words stay. Words in quotation marks always stay.
+- When words can also be a part of the name, the app keeps them in the name. An
+  hour such as `at 5` is a time only when you also type a day, as in
+  `tomorrow at 5`.
+- `at 1` to `at 6` are in the afternoon. For the early morning, type `05:00` or
+  `5am`.
 - To add a description, press <kbd>Tab</kbd> after you type the to-do.
 - To change the order of a list, select **Sort tasks**.
 - A to-do belongs to the workspace where you make it. To see the to-dos of all

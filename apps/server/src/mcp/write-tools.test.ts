@@ -103,7 +103,11 @@ await test('edit validates its mode and version before contract work', async () 
 });
 
 await test('exact edit refuses zero and several matches without a write', async () => {
-  for (const oldText of ['missing', 'e']) {
+  for (const [oldText, advice] of [
+    ['missing', /copy the text exactly/],
+    ['keep  old text', /closest lines are .+Keep old text\./],
+    ['e', /more than once.+Keep old text\./],
+  ] as const) {
     const calls: string[] = [];
     const result = await tool('edit_note').run(
       { ...existing, oldText, newText: 'new' },
@@ -116,7 +120,7 @@ await test('exact edit refuses zero and several matches without a write', async 
     );
     assert.equal(result.isError, true);
     assert.deepEqual(calls, ['getFile']);
-    assert.match(JSON.stringify(result.content), /Read the note again/);
+    assert.match(JSON.stringify(result.content), advice);
   }
 });
 
@@ -563,8 +567,18 @@ await test('patch selects a section body and an escaped table key in its origina
     source,
   );
   assert.equal(ambiguous.answer.isError, true);
-  assert.match(JSON.stringify(ambiguous.answer.content), /match one data row/);
+  assert.match(JSON.stringify(ambiguous.answer.content), /is in 2 rows/);
   assert.ok(!ambiguous.calls.includes('commitChangeset'));
+  const missing = await incremental(
+    'patch_note',
+    { changes: [{ ...change, firstCell: 'A' }] },
+    source,
+  );
+  assert.ok(
+    JSON.stringify(record(missing.answer.content[0]).text).includes(
+      'first cells are',
+    ),
+  );
   const result = await incremental(
     'patch_note',
     {
