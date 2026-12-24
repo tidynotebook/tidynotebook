@@ -55,6 +55,14 @@ await test('a refused call names the wrong field and the value that it takes', (
     ],
   ] as const)
     assert.equal(problem(name, input), expected);
+  assert.equal(
+    problem('patch_note', {
+      ...note,
+      version: id,
+      changes: Array.from({ length: 100 }, () => ({ operation: 'replace' })),
+    }),
+    'Add changes[0].anchor, changes[0].text, changes[1].anchor, changes[1].text, changes[2].anchor and 195 more.',
+  );
   assert.match(
     problem('patch_note', {
       ...note,
@@ -71,6 +79,34 @@ await test('a refused call names the wrong field and the value that it takes', (
     problem('list_tasks', { list: 'overdue' }),
     /^The value of list must be .*"inbox"/,
   );
+});
+
+await test('a call that chose no variant gets each set of fields', () => {
+  for (const [name, input, expected] of [
+    [
+      'read_note',
+      {},
+      'Add one of these sets of fields: workspaceId and fileId; workspaceId and path; cursor.',
+    ],
+    ['read_note', { workspaceId: id }, 'Add fileId or path.'],
+    [
+      'create_note',
+      { workspaceId: id },
+      'Add one of these sets of fields: path and text; path and templateFileId; path and copyFromFileId; daily; items and requestId.',
+    ],
+    [
+      'edit_note',
+      note,
+      'Add version. Add one of these sets of fields: restoreVersion; restoreFromTrash; text; oldText and newText.',
+    ],
+    ['edit_note', { ...note, version: id, oldText: 'a' }, 'Add newText.'],
+    [
+      'append_to_note',
+      { workspaceId: id, text: 'x' },
+      'Add one of these sets of fields: fileId and version or requestId; daily and requestId.',
+    ],
+  ] as const)
+    assert.equal(problem(name, input), expected);
 });
 
 await test('a refusal repeats no value of the input and stays short', () => {

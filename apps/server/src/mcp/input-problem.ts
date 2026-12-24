@@ -10,6 +10,7 @@ type Problem =
     };
 
 const maxProblems = 4;
+const maxNames = 5;
 
 function fieldsOf(value: unknown): Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -25,6 +26,13 @@ function words(items: readonly string[], last: 'and' | 'or'): string {
   return items.length < 2
     ? items.join('')
     : `${items.slice(0, -1).join(', ')} ${last} ${items.at(-1) ?? ''}`;
+}
+
+function firstNames(names: readonly string[]): string {
+  const rest = names.length - maxNames;
+  return rest > 0
+    ? `${names.slice(0, maxNames).join(', ')} and ${String(rest)} more`
+    : words(names, 'and');
 }
 
 function typeOf(value: unknown): string {
@@ -83,6 +91,50 @@ function selectorOf(variants: readonly Fields[]): string | undefined {
     );
 }
 
+type Variant = {
+  readonly required: readonly string[];
+  readonly problems: readonly Problem[];
+};
+
+/** What completes the variants that have the most of the given fields. */
+function missingOf(
+  variants: readonly Variant[],
+  value: Fields,
+): readonly Problem[] {
+  const given = variants.map(
+    ({ required }) =>
+      required.filter((name) => Object.hasOwn(value, name)).length,
+  );
+  const most = Math.max(...given);
+  const started = variants.filter((_, index) => given[index] === most);
+  const [only] = started;
+  if (only !== undefined && started.length === 1) return only.problems;
+  const names = started.map(({ problems }) => problems.map(textOf));
+  const common = (names[0] ?? []).filter((name) =>
+    names.every((set) => set.includes(name)),
+  );
+  const rest = names.map((set) => set.filter((name) => !common.includes(name)));
+  const sets = [...new Set(rest.map(firstNames))];
+  const all = common.map((text): Problem => ({ kind: 'missing', text }));
+  if (rest.some((set) => set.length === 0)) return all;
+  return rest.every((set) => set.length === 1)
+    ? [...all, { kind: 'missing', text: words(sets, 'or') }]
+    : [...all, other(`Add one of these sets of fields: ${sets.join('; ')}.`)];
+}
+
+/** A variant that is only a choice stands for the variants inside it. */
+function variantsOf(schema: Fields): readonly Fields[] {
+  return [...listOf(schema.oneOf), ...listOf(schema.anyOf)]
+    .map(fieldsOf)
+    .flatMap((variant) => {
+      const inner =
+        variant.properties === undefined && variant.required === undefined
+          ? variantsOf(variant)
+          : [];
+      return inner.length === 0 ? [variant] : inner;
+    });
+}
+
 function variantProblems(
   variants: readonly Fields[],
   value: unknown,
@@ -112,7 +164,7 @@ function variantProblems(
         ),
       ];
   }
-  const each = variants.map((variant) => ({
+  const each = variants.map((variant): Variant => ({
     required: listOf(variant.required).map(String),
     problems: problemsOf(variant, value, path),
   }));
@@ -124,12 +176,13 @@ function variantProblems(
       ? []
       : [other(`Give only one of ${words(names, 'or')}.`)];
   }
+  const incomplete = each.filter(({ problems }) =>
+    problems.every(({ kind }) => kind === 'missing'),
+  );
+  if (incomplete.length > 0) return missingOf(incomplete, fieldsOf(value));
   const least = Math.min(...each.map(({ problems }) => problems.length));
   const best = each.filter(({ problems }) => problems.length === least);
   const closest = best.flatMap(({ problems }) => problems);
-  const missing = closest.filter(({ kind }) => kind === 'missing').map(textOf);
-  if (least === 1 && missing.length === best.length)
-    return [{ kind: 'missing', text: words([...new Set(missing)], 'or') }];
   const [nearest] = closest;
   if (least === 1 && nearest?.kind === 'value') {
     const same = closest.flatMap((problem) =>
@@ -174,11 +227,8 @@ function objectProblems(
       ? []
       : [
           other(
-            `Remove ${words(
-              unknown
-                .slice(0, 5)
-                .map((name) => nameIn(path, name.slice(0, 40))),
-              'and',
+            `Remove ${firstNames(
+              unknown.map((name) => nameIn(path, name.slice(0, 40))),
             )}. The fields are ${words(Object.keys(properties), 'and')}.`,
           ),
         ]),
@@ -257,9 +307,7 @@ function problemsOf(
         ];
   const wrong = valueProblem(schema, value);
   if (wrong !== null) return [{ kind: 'value', path, wanted: [wrong] }];
-  const variants = [...listOf(schema.oneOf), ...listOf(schema.anyOf)].map(
-    fieldsOf,
-  );
+  const variants = variantsOf(schema);
   return [
     ...(typeOf(value) === 'object' &&
     (schema.properties !== undefined || schema.required !== undefined)
@@ -288,7 +336,7 @@ export function inputProblem(schema: Fields, input: unknown): string {
   return [
     ...(missing.length === 0
       ? []
-      : [`Add ${words([...new Set(missing)], 'and')}.`]),
+      : [`Add ${firstNames([...new Set(missing)])}.`]),
     ...new Set(others),
   ]
     .slice(0, maxProblems)
