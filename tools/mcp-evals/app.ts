@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -42,7 +43,7 @@ import {
   serverOf,
 } from '../local/dev/postgres.ts';
 import { account } from '../local/dev/settings.ts';
-import { originOf } from '../local/dev/worktree.ts';
+import { originOf, stateOf } from '../local/dev/worktree.ts';
 import { documentOf, emptyDocument, saveOf } from '../performance/documents.ts';
 import { record } from '../workspace.mjs';
 import type { Seed, SeedTask, State, TaskState } from './tasks.ts';
@@ -102,32 +103,54 @@ const save = () => ({
   deviceId,
 });
 
-/** Starts `pnpm dev`, unless it runs already in this worktree. */
+function runDev(command: readonly string[]) {
+  return spawn(
+    process.execPath,
+    ['--conditions=source', join(worktree, 'tools/local/dev.mjs'), ...command],
+    { cwd: worktree, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+}
+
+/**
+ * Starts `pnpm dev`, unless it runs already in this worktree. The end of the
+ * run removes the database and the files only when this start made them.
+ */
 async function startApplication(): Promise<() => Promise<void>> {
   const client = await connect(serverOf(process.env), 'dev');
   const running = await runningCopy(client, worktree);
+  const isNew =
+    (await registrationOf(client, worktree)) === null &&
+    !existsSync(stateOf(worktree));
   await client.end();
   if (running?.command === 'preview')
     throw new Error('Stop "pnpm preview" first. The tasks run on "pnpm dev".');
   if (running !== null) return () => Promise.resolve();
-  const child = spawn(
-    process.execPath,
-    ['--conditions=source', join(worktree, 'tools/local/dev.mjs'), 'dev'],
-    { cwd: worktree, stdio: ['ignore', 'pipe', 'inherit'] },
-  );
+  const child = runDev(['dev']);
   const exited = once(child, 'exit');
-  const lines = createInterface({ input: child.stdout });
-  await new Promise<void>((ready, fail) => {
-    lines.on('line', (line) => {
-      if (line.startsWith('Tidy Notebook is ready')) ready();
-      if (line.startsWith('The server did not start')) fail(new Error(line));
-    });
-    child.once('exit', () => fail(new Error('"pnpm dev" stopped.')));
-  });
-  return async () => {
+  async function stop(): Promise<void> {
     child.kill('SIGTERM');
     await exited;
-  };
+    if (!isNew) return;
+    const reset = runDev(['dev', 'reset']);
+    reset.stdout.resume();
+    await once(reset, 'exit');
+    if (reset.exitCode !== 0)
+      throw new Error('The local database stays. Run "pnpm dev reset".');
+  }
+  const lines = createInterface({ input: child.stdout });
+  try {
+    await new Promise<void>((ready, fail) => {
+      lines.on('line', (line) => {
+        if (line.startsWith('Tidy Notebook is ready')) ready();
+        if (line.startsWith('The server did not start')) fail(new Error(line));
+      });
+      child.once('exit', () => fail(new Error('"pnpm dev" stopped.')));
+    });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return stop;
 }
 
 async function originOfApplication(): Promise<string> {

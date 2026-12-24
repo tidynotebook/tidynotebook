@@ -315,7 +315,7 @@ export function createHandlers(
   const accountHandlers = createAccountHandlers(
     store,
     async (stored) => (await settings.legal(stored)).documents,
-    config.accountPortal,
+    { accountPortal: config.accountPortal, supportUrl: config.mailSupportUrl },
     usage,
     config.mcpOrigin !== null,
     config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
