@@ -132,6 +132,7 @@ export function importRefusalMessage(error: unknown): string {
     (code === 'import_incomplete' ||
       code === 'import_commit_unknown' ||
       code === 'unrenderable_note' ||
+      code === 'invalid_content' ||
       (code === 'storage_unavailable' && retained)) &&
     problemDetail(error) !== ''
   )
