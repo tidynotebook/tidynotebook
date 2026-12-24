@@ -214,10 +214,7 @@ export function ThemeSettings(): ReactNode {
             {appearanceChoices.map((choice) => {
               const chosen = theme.choice === choice.value;
               return (
-                <label
-                  className={tileClassName(chosen)}
-                  key={choice.value}
-                >
+                <label className={tileClassName(chosen)} key={choice.value}>
                   <input
                     className="sr-only"
                     type="radio"

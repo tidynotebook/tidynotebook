@@ -254,18 +254,18 @@
   --font-mono:
     'Geist Mono', ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo,
     Consolas, monospace;
-  --typeface-serif:
+  --font-writing-serif:
     'Literata', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
-  --typeface-legible: 'Atkinson Hyperlegible Next', Verdana, sans-serif;
-  --typeface-specimen-serif: 'Literata Specimen', Georgia, serif;
-  --typeface-specimen-legible:
+  --font-writing-legible: 'Atkinson Hyperlegible Next', Verdana, sans-serif;
+  --font-specimen-serif: 'Literata Specimen', Georgia, serif;
+  --font-specimen-legible:
     'Atkinson Hyperlegible Next Specimen', Verdana, sans-serif;
   /*
    * The typeface, the size and the measure of a note are the three values that
    * a person can set (`apps/web/src/lib/display-settings.ts`). Every other
    * length of the text follows them, so none of these names a fixed size.
    */
-  --typeface-note: var(--font-sans);
+  --font-note: var(--font-sans);
 
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
@@ -288,7 +288,7 @@
   --spacing-note-list-marker-offset: calc(
     (1lh - var(--spacing-note-list-marker)) / 2
   );
-  --leading-note-list: 1.4;
+  --leading-note-list: 1.55;
   /* Center the checklist mark, one body size tall, on the letters beside it. */
   --alignment-note-task: calc(0.5cap - 0.5 * var(--text-note));
   --spacing-touch-header: calc(
@@ -716,19 +716,6 @@
  * surface, one pixel outside the control so it never covers the label. The
  * inset ring sits on the inner edge, for a control in a box that clips.
  */
-@utility typeface-note {
-  font-family: var(--typeface-note);
-}
-@utility typeface-note-heading {
-  font-family: var(--typeface-note);
-  font-weight: var(--font-weight-note-heading);
-}
-@utility typeface-specimen-serif {
-  font-family: var(--typeface-specimen-serif);
-}
-@utility typeface-specimen-legible {
-  font-family: var(--typeface-specimen-legible);
-}
 @utility focus-outline {
   outline: 1.5px solid var(--color-focus);
   outline-offset: 1px;

@@ -1,23 +1,7 @@
-/** One picture of a group of choices, such as a theme or a typeface. */
 import type { ReactNode } from 'react';
+import { tileClassName } from './choice-tile-classes.ts';
 import { CheckIcon } from './icons.tsx';
-import { transitionSurface } from './motion.ts';
 import { Inline } from './primitives.tsx';
-
-/**
- * The classes of a tile, chosen or not.
- *
- * The chosen tile takes the strong edge and a ring of the same colour and
- * never the accent fill. The label carries the focus outline, because the radio
- * is visually hidden.
- */
-export function tileClassName(chosen: boolean): string {
-  return `flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-body text-strong ${transitionSurface} has-focus-visible:focus-outline-inset ${
-    chosen
-      ? 'border-strong ring-1 ring-strong'
-      : 'border-edge-line hover:bg-hover'
-  }`;
-}
 
 /** A tile that shows a few letters of a typeface over its name. */
 export function TypefaceTile({

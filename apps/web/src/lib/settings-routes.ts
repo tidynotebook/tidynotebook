@@ -214,7 +214,10 @@ export function settingsPageForAnchor(hash: string): SettingsPagePath | null {
  */
 export function hiddenSectionTitles(
   page:
-    | { readonly path: string; readonly sections: readonly SettingsSectionKey[] }
+    | {
+        readonly path: string;
+        readonly sections: readonly SettingsSectionKey[];
+      }
     | undefined,
 ): readonly string[] {
   if (page === undefined) return [];

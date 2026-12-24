@@ -37,11 +37,11 @@ const typefaces: readonly {
   readonly className: string;
 }[] = [
   { value: 'sans', name: 'Sans', className: 'font-sans' },
-  { value: 'serif', name: 'Serif', className: 'typeface-specimen-serif' },
+  { value: 'serif', name: 'Serif', className: 'font-specimen-serif' },
   {
     value: 'legible',
     name: 'Easy to read',
-    className: 'typeface-specimen-legible',
+    className: 'font-specimen-legible',
   },
   { value: 'mono', name: 'Mono', className: 'font-mono' },
 ];
@@ -92,9 +92,9 @@ export function NoteTextSettings(): ReactNode {
         <Stack
           gap={2}
           pad={4}
-          className="rounded-md border border-edge-subtle bg-app typeface-note text-note text-strong"
+          className="rounded-md border border-edge-subtle bg-app font-note text-note text-strong"
         >
-          <p className="text-note-h2 typeface-note-heading">Sunday at the coast</p>
+          <p className="text-note-h2 font-note-heading">Sunday at the coast</p>
           <p>
             We left before seven and had the path to ourselves. The tide was
             out, so we <em>walked across</em> to the island and back.

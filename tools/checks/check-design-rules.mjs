@@ -557,7 +557,7 @@ function isDialogElement(node) {
 }
 
 const rawType =
-  /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
+  /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|note|note-heading|specimen-serif|specimen-legible|writing-serif|writing-legible|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
 const rawTypeSpacing =
   /(?<![\w-])(?:(?:word|letter)-spacing\s*:|(?:word-spacing|letter-spacing|tracking)-[[(]|(?:wordSpacing|letterSpacing)\s*[:=])/;
 /** @param {string} path @param {string} source @param {Set<string>} [typeNames] @param {import('./design-tree.mjs').DesignTree} [tree] */

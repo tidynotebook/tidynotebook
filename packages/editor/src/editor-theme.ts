@@ -30,6 +30,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { menuSurfaceStyle } from '@tidynotebook/ui';
 import { linkStyle } from './link-theme.ts';
+import { tableCellRules } from './table-cell-style.ts';
 
 /**
  * Every custom property the adapter reads from the built stylesheet.
@@ -39,7 +40,7 @@ import { linkStyle } from './link-theme.ts';
  */
 export const editorThemeVariables: readonly string[] = [
   '--font-sans',
-  '--typeface-note',
+  '--font-note',
   '--font-mono',
   '--spacing',
   '--radius-sm',
@@ -429,7 +430,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the scroller.
     '.cm-scroller': {
       overflow: 'auto',
-      fontFamily: 'var(--typeface-note)',
+      fontFamily: 'var(--font-note)',
       lineHeight: 'var(--text-note--line-height)',
       alignItems: 'stretch',
     },
@@ -502,13 +503,14 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     //
     // The blank line that the person wrote above the heading already carries
     // one line height of space, so the padding here is the step that makes
-    // the space above larger than the space below and nothing more. A
-    // heading with no blank line under it keeps the smaller step, so the
-    // title never sits on the first word of its own text.
+    // the space above larger than the space below and nothing more. The space
+    // below is the blank line alone.
     '.cm-np-heading': {
-      paddingTop: 'calc(var(--spacing) * 3)',
-      paddingBottom: 'calc(var(--spacing) * 1)',
+      paddingTop: 'calc(var(--spacing) * 4)',
+      paddingBottom: '0',
     },
+    // A chapter of the note starts after a longer pause than its parts.
+    '.cm-np-h1, .cm-np-h2': { paddingTop: 'calc(var(--spacing) * 6)' },
     // The first line of a note has no block above it to separate from, and
     // `.cm-content` already holds the space under the note name. A heading
     // that opens a note therefore starts at the top of the text, which is
@@ -846,47 +848,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       fontSize: 'var(--text-note-mono)',
       paddingBlock: '0',
     },
-    // Fixed tracks keep rows aligned while text wraps at word boundaries.
-    '.cm-np-table-cell': {
-      display: 'block',
-      boxSizing: 'border-box',
-      minWidth: 'var(--container-table-cell-min)',
-      maxWidth: 'calc(var(--container-table-cell) + var(--spacing) * 6 + 2px)',
-      minHeight: 'calc(1lh + var(--spacing) * 4 + 2px)',
-      paddingInline: 'calc(var(--spacing) * 3)',
-      paddingBlock: 'calc(var(--spacing) * 2)',
-      verticalAlign: 'top',
-      border: '1px solid var(--notes-border-line)',
-      whiteSpace: 'pre-wrap',
-      overflowWrap: 'anywhere',
-      wordBreak: 'normal',
-    },
-    // The header row takes the hover fill and the heading weight, so the head
-    // of the table differs by fill before it differs by a line.
-    '.cm-np-table-head': {
-      display: 'block',
-      boxSizing: 'border-box',
-      minWidth: 'var(--container-table-cell-min)',
-      maxWidth: 'calc(var(--container-table-cell) + var(--spacing) * 6 + 2px)',
-      minHeight: 'calc(1lh + var(--spacing) * 4 + 2px)',
-      paddingInline: 'calc(var(--spacing) * 3)',
-      paddingBlock: 'calc(var(--spacing) * 2)',
-      verticalAlign: 'top',
-      border: '1px solid var(--notes-border-line)',
-      backgroundColor: 'var(--notes-surface-hover)',
-      fontWeight: 'var(--font-weight-note-heading)',
-      color: 'var(--notes-text-strong)',
-      whiteSpace: 'pre-wrap',
-      overflowWrap: 'anywhere',
-      wordBreak: 'normal',
-    },
+    ...tableCellRules,
     // What stands between the start of a line and the start of its row: the
     // indentation of a list item and the marks of a quote. A row is a
     // `display: table-row` box and takes no padding, so this cell is where the
     // inset of a nested table lives. `live-preview/tables.ts` marks the range.
-    // The hidden separator between two cells: a real cell that draws
-    // nothing and takes no width (`live-preview/tables.ts`).
-    '.cm-np-table-gap': { display: 'none' },
     '.cm-np-table-lead': {
       display: 'block',
       gridColumn: '1',
@@ -898,7 +864,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       content: 'var(--notes-table-tail-content, none)',
       gridColumn: 'var(--notes-table-tail, 1) / -1',
       gridRow: '1',
-      border: '1px solid var(--notes-border-line)',
+      border: '1px solid transparent',
+      borderBlockEndColor: 'var(--notes-border-subtle)',
       display: 'block',
     },
     '.cm-np-table-quoted-1': {

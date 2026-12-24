@@ -19,7 +19,7 @@ await test('a larger text keeps the count of characters in a line', () => {
   assert.deepEqual(displayProperties(defaultDisplayPreferences), {
     '--text-note': '1rem',
     '--container-note': '40rem',
-    '--typeface-note': 'var(--font-sans)',
+    '--font-note': 'var(--font-sans)',
   });
   const large = displayProperties(sized(20));
   assert.equal(large['--text-note'], '1.25rem');

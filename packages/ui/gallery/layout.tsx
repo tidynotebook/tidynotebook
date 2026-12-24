@@ -327,7 +327,7 @@ export const layout: readonly Story[] = [
             <ui.Grid gap={2} className="grid-cols-2">
               {[
                 ['font-sans', 'Sans'],
-                ['typeface-specimen-serif', 'Serif'],
+                ['font-specimen-serif', 'Serif'],
               ].map(([className = '', name = '']) => (
                 <ui.TypefaceTile
                   key={className}

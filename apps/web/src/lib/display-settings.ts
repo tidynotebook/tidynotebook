@@ -30,8 +30,8 @@ const measures: Readonly<Record<LineWidth, number | null>> = {
 
 const families: Readonly<Record<WritingFont, string>> = {
   sans: 'var(--font-sans)',
-  serif: 'var(--typeface-serif)',
-  legible: 'var(--typeface-legible)',
+  serif: 'var(--font-writing-serif)',
+  legible: 'var(--font-writing-legible)',
   mono: 'var(--font-mono)',
 };
 
@@ -49,7 +49,7 @@ export function displayProperties(
     '--text-note': `${String(scale)}rem`,
     '--container-note':
       measure === null ? '100%' : `${String(measure * scale)}rem`,
-    '--typeface-note': families[display.writingFont],
+    '--font-note': families[display.writingFont],
   };
 }
 
