@@ -42,12 +42,8 @@ export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
-export type {
-  FormatAction,
-  FormatActionId,
-  FormatScope,
-  TableActionId,
-} from './keymaps.ts';
+export type { FormatAction, FormatActionId, FormatScope } from './keymaps.ts';
+export type { TableActionId } from './table-actions.ts';
 export {
   formatActionApplies,
   formatActionOf,

@@ -886,12 +886,6 @@
       "size": 555
     },
     {
-      "rule": "max-lines",
-      "file": "packages/editor/src/keymaps.ts",
-      "match": "File",
-      "size": 888
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/search-panel.ts",
       "match": "constructor `constructor`",
