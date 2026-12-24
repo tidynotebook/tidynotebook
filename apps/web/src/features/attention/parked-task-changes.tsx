@@ -1,0 +1,130 @@
+/** The task changes of Needs attention, with the words of each one. */
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Role } from '@tidynotebook/core';
+import type { LocalStore, TaskQueueEntry } from '@tidynotebook/sync';
+import {
+  Button,
+  Inline,
+  pageGroupLabelClassName,
+  pageListClassName,
+  Stack,
+} from '@tidynotebook/ui';
+import { currentTasks } from '../tasks/current-tasks.ts';
+import { applyTaskAgain } from './apply-task-again.ts';
+import { taskChangeWords, waitingChanges } from './task-change-words.ts';
+
+type Around = {
+  /** The name of each task on this device, by its ID. */
+  readonly names: ReadonlyMap<string, string>;
+  readonly queue: readonly TaskQueueEntry[];
+};
+
+export function ParkedTaskChanges({
+  store,
+  accountId,
+  workspaceId,
+  role,
+  tasks,
+  now,
+  act,
+}: {
+  readonly store: LocalStore;
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly role: Role | undefined;
+  readonly tasks: readonly TaskQueueEntry[];
+  readonly now: Date;
+  readonly act: (run: () => Promise<string>, action: string) => void;
+}): ReactNode {
+  const [around, setAround] = useState<Around | null>(null);
+  useEffect(() => {
+    let isOpen = true;
+    void Promise.all([
+      currentTasks({
+        store,
+        accountId,
+        workspaceId,
+        role: role ?? 'viewer',
+        zoneOf: () => 'UTC',
+      }),
+      store.tasks.list(accountId, workspaceId),
+    ]).then(
+      ([known, queue]) => {
+        if (!isOpen) return;
+        setAround({
+          names: new Map(known.map(({ id, title }) => [id, title])),
+          queue,
+        });
+      },
+      () => {},
+    );
+    return () => {
+      isOpen = false;
+    };
+  }, [store, accountId, workspaceId, role, tasks]);
+
+  return (
+    <section aria-label="Task changes">
+      <h2 className={pageGroupLabelClassName()}>Task changes</h2>
+      <ul className={pageListClassName()}>
+        {tasks.map((entry) => {
+          const { command, mutationId } = entry;
+          const words = taskChangeWords(
+            entry,
+            'taskId' in command ? around?.names.get(command.taskId) : undefined,
+            waitingChanges(entry, around?.queue ?? []),
+            now.getTime(),
+          );
+          return (
+            <li key={mutationId}>
+              <Stack gap={2}>
+                <strong>{words.title}</strong>
+                {words.lines.map((line, index) => (
+                  <p key={index} className="whitespace-pre-wrap">
+                    {line}
+                  </p>
+                ))}
+                <p>{words.cause}</p>
+                <Inline gap={2}>
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      act(async () => {
+                        await applyTaskAgain(
+                          store,
+                          accountId,
+                          workspaceId,
+                          role,
+                          entry,
+                        );
+                        return 'The task change is ready to send.';
+                      }, 'Apply again')
+                    }
+                  >
+                    Apply again
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      act(async () => {
+                        await store.tasks.resolve(
+                          accountId,
+                          workspaceId,
+                          mutationId,
+                          null,
+                        );
+                        return 'The task change was discarded.';
+                      }, 'Discard')
+                    }
+                  >
+                    Discard
+                  </Button>
+                </Inline>
+              </Stack>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

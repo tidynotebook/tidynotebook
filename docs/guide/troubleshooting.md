@@ -58,7 +58,8 @@ than an hour. Your other changes continue to go to the server in that time.
    - **Discard** removes the refused save. You cannot undo this. The note keeps
      its text, and the app sends that text again when you next open the note.
 
-For a change to a task, select **Apply again** or **Discard**.
+For a change to a task, the list shows the name of the task and what you changed.
+Select **Apply again** or **Discard**.
 
 If the note is too large, make it into two notes and save again.
 

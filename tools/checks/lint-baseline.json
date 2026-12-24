@@ -531,12 +531,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/attention/attention.tsx",
-      "match": "function `AttentionRoute`",
-      "size": 187
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/web/src/features/daily-notes/calendar.tsx",
       "match": "function `SidebarCalendar`",
       "size": 167
