@@ -18,9 +18,17 @@ import {
   type EditorState,
   type Extension,
 } from '@codemirror/state';
+import { highlightRun } from '@tidynotebook/markdown';
 import { insideCodeFence } from './fenced-block.ts';
 import { withNoteLinks } from './completion.ts';
 import { insideLiteral } from './literal-context.ts';
+
+// The edges of a `<mark>` until the text around it is known. Unicode keeps these
+// two for the use inside a program, so no text of a page needs them.
+const markStart = '\uFDD0';
+const markEnd = '\uFDD1';
+const markEdges = /[\uFDD0\uFDD1]/g;
+const markedText = /(\uFDD0[^\uFDD1]*\uFDD1)/;
 
 /** Elements that never hold content. */
 const voidTags = new Set([
@@ -81,9 +89,8 @@ const namedEntities = new Map<string, string>([
 
 /** Replaces HTML entities with their characters. */
 export function decodeEntities(value: string): string {
-  return value.replace(
-    /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g,
-    (whole, body: string) => {
+  return value
+    .replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (whole, body: string) => {
       if (body.startsWith('#x') || body.startsWith('#X')) {
         const code = Number.parseInt(body.slice(2), 16);
         return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
@@ -93,8 +100,8 @@ export function decodeEntities(value: string): string {
         return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
       }
       return namedEntities.get(body.toLowerCase()) ?? whole;
-    },
-  );
+    })
+    .replace(markEdges, '');
 }
 
 /** Reads the attributes of one start tag. */
@@ -247,31 +254,84 @@ function prefixLines(value: string, first: string, rest: string): string {
     .join('\n');
 }
 
+/** The Markdown marker on the two sides of the text of an inline tag. */
+const inlineMarkers: ReadonlyMap<string, string> = new Map([
+  ['strong', '**'],
+  ['b', '**'],
+  ['em', '*'],
+  ['i', '*'],
+  ['del', '~~'],
+  ['s', '~~'],
+  ['strike', '~~'],
+]);
+
+/**
+ * Writes the highlights of a text with marked edges.
+ *
+ * A page can mark a part of a word, where the signs would show as text. Only
+ * the word goes in there.
+ */
+function writeHighlights(text: string): string {
+  if (!text.includes(markStart)) return text;
+  return text
+    .replaceAll(`${markEnd}${markStart}`, '')
+    .split(markedText)
+    .map((part, index, parts) => {
+      if (index % 2 === 0) return part;
+      const inner = part.slice(1, -1);
+      const before = parts[index - 1]?.at(-1) ?? '';
+      const after = parts[index + 1]?.charAt(0) ?? '';
+      const first = inner.charAt(0);
+      const last = inner.at(-1) ?? '';
+      return ![before, first, last, after].includes('=') &&
+        highlightRun(before, first).open &&
+        highlightRun(last, after).close
+        ? `==${inner}==`
+        : inner;
+    })
+    .join('');
+}
+
 /** Renders the inline content of one element. */
 function renderInline(nodes: readonly HtmlNode[]): string {
+  return writeHighlights(inlineText(nodes));
+}
+
+/** A marked text with its outer spaces outside. A mark in a mark is one mark. */
+function withMarkEdges(inner: string): string {
+  const text = inner.trim();
+  if (text === '') return inner;
+  const start = inner.indexOf(text);
+  return [
+    inner.slice(0, start),
+    markStart,
+    text.replace(markEdges, ''),
+    markEnd,
+    inner.slice(start + text.length),
+  ].join('');
+}
+
+/** The inline content of one element, with the edges of its marks. */
+function inlineText(nodes: readonly HtmlNode[]): string {
   let out = '';
   for (const node of nodes) {
     if (node.kind === 'text') {
       out += escapeMarkdown(collapse(decodeEntities(node.value)));
       continue;
     }
-    const inner = renderInline(node.children);
+    const inner = inlineText(node.children);
+    const marker = inlineMarkers.get(node.tag);
+    if (marker !== undefined) {
+      const text = inner.trim();
+      out += text === '' ? inner : `${marker}${text}${marker}`;
+      continue;
+    }
     switch (node.tag) {
+      case 'mark':
+        out += withMarkEdges(inner);
+        break;
       case 'br':
         out += '  \n';
-        break;
-      case 'strong':
-      case 'b':
-        out += inner.trim() === '' ? inner : `**${inner.trim()}**`;
-        break;
-      case 'em':
-      case 'i':
-        out += inner.trim() === '' ? inner : `*${inner.trim()}*`;
-        break;
-      case 'del':
-      case 's':
-      case 'strike':
-        out += inner.trim() === '' ? inner : `~~${inner.trim()}~~`;
         break;
       case 'code':
       case 'kbd':
@@ -422,17 +482,13 @@ function renderBlocks(nodes: readonly HtmlNode[], depth: number): string {
   const blocks: string[] = [];
   let inline = '';
   const flush = (): void => {
-    const trimmed = inline.replace(/[ \t]+$/, '').trim();
+    const trimmed = writeHighlights(inline).trim();
     inline = '';
     if (trimmed !== '') blocks.push(trimmed);
   };
   for (const node of nodes) {
-    if (node.kind === 'text') {
-      inline += escapeMarkdown(collapse(decodeEntities(node.value)));
-      continue;
-    }
-    if (!blockTags.has(node.tag)) {
-      inline += renderInline([node]);
+    if (node.kind === 'text' || !blockTags.has(node.tag)) {
+      inline += inlineText([node]);
       continue;
     }
     flush();

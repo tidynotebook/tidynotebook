@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 996
+      "size": 895
     },
     {
       "rule": "max-lines-per-function",
