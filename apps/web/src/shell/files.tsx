@@ -38,7 +38,6 @@ import {
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
-import { folderPaths } from '../lib/note-name.ts';
 import {
   type FilesValue,
   FilesContext,
@@ -242,16 +241,12 @@ export function FilesProvider({
 
   const listed = serverFiles ?? noServerFiles;
   const local = localFiles.value;
-  const { notes, holdsDates } = useListedNotes(
+  const { notes, paths, folders, holdsDates } = useListedNotes(
     store.store,
     accountId,
     workspaceId,
     serverFiles,
     local.files,
-  );
-  const names = useMemo(
-    () => namesInUse(notes, local.heldPaths),
-    [notes, local.heldPaths],
   );
   const isLocalCurrent =
     local.accountId === accountId &&
@@ -275,10 +270,7 @@ export function FilesProvider({
     [listed],
   );
 
-  const empty = useEmptyFolders(
-    workspaceId,
-    useMemo(() => notes.map((note) => note.path), [notes]),
-  );
+  const empty = useEmptyFolders(workspaceId, paths);
 
   const loading = !answered;
   const shown = isListShown({
@@ -289,23 +281,35 @@ export function FilesProvider({
   });
   const listUnavailable = answered && serverFiles === null;
 
-  const value = useMemo<FilesValue>(
-    () => ({
+  const value = useMemo<FilesValue>(() => {
+    // Only a new name asks for the names, and every save makes a new value.
+    let names: FilesValue['namesInUse'] | null = null;
+    return {
       notes,
-      namesInUse: names,
+      get namesInUse() {
+        return (names ??= namesInUse(notes, local.heldPaths));
+      },
+      paths,
       loading,
       shown,
       listUnavailable,
-      folders: folderPaths(notes.map((note) => note.path)),
-      emptyFolders: empty.emptyFolders,
-      addEmptyFolder: empty.addEmptyFolder,
-      moveEmptyFolders: empty.moveEmptyFolders,
-      removeEmptyFolders: empty.removeEmptyFolders,
+      folders,
+      ...empty,
       limitNotice,
       reload,
-    }),
-    [notes, names, loading, shown, listUnavailable, empty, limitNotice, reload],
-  );
+    };
+  }, [
+    notes,
+    local.heldPaths,
+    paths,
+    folders,
+    loading,
+    shown,
+    listUnavailable,
+    empty,
+    limitNotice,
+    reload,
+  ]);
 
   return (
     <FilesContext.Provider value={value}>

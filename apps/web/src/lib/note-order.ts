@@ -103,6 +103,11 @@ export function noteOrderLabel(order: NoteOrder): {
   return { label, hint, group: field };
 }
 
+/** Whether the time of the last change orders the notes. */
+export function ordersByUpdate(order: NoteOrder): boolean {
+  return noteOrderRules[order].field === 'updated';
+}
+
 /** Tells whether a value is one of the orders. */
 function isNoteOrder(value: unknown): value is NoteOrder {
   return noteOrders.some((order) => order === value);

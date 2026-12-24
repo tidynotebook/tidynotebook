@@ -11,6 +11,8 @@ export type FilesValue = {
    * reads this list, never `notes` alone.
    */
   readonly namesInUse: readonly NameInUse[];
+  /** The path of each note: the same array until a path changes. */
+  readonly paths: readonly string[];
   /** The server has not answered yet, so a note can be missing from `notes`. */
   readonly loading: boolean;
   /**
@@ -50,6 +52,7 @@ export type FilesValue = {
 export const FilesContext = createContext<FilesValue>({
   notes: [],
   namesInUse: [],
+  paths: [],
   loading: true,
   shown: false,
   listUnavailable: false,

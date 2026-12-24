@@ -13,6 +13,7 @@ import {
   compareNames,
   compareNotes,
   defaultNoteOrder,
+  ordersByUpdate,
   type NoteOrder,
 } from './note-order.ts';
 
@@ -186,6 +187,20 @@ export type TreeNode =
       readonly fullPath: string;
       readonly children: readonly TreeNode[];
     };
+
+/** Whether a note gives the same row at the same place of the tree. */
+export function showsSameInTree(
+  order: NoteOrder,
+): (one: NoteSummary, other: NoteSummary) => boolean {
+  const byUpdate = ordersByUpdate(order);
+  return (one, other) =>
+    one.fileId === other.fileId &&
+    one.path === other.path &&
+    one.createdAt === other.createdAt &&
+    one.localOnly === other.localOnly &&
+    one.unsent === other.unsent &&
+    (!byUpdate || one.updatedAt === other.updatedAt);
+}
 
 /**
  * Groups flat note paths into a folder tree, folders before notes.

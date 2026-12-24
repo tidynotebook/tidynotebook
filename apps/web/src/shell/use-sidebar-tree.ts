@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { buildNoteTree } from '../lib/note-list.ts';
+import { buildNoteTree, showsSameInTree } from '../lib/note-list.ts';
+import { useSameItems } from '../lib/same-items.ts';
 import { useTreeDrag } from './tree-drag.ts';
 import { useFollowedNote } from './use-followed-note.ts';
 import { useNoteOrder } from './use-note-order.ts';
@@ -18,7 +19,8 @@ export function useSidebarTree({
   folders,
 }: ShellFrameModel) {
   const noteOrder = useNoteOrder();
-  const { notes, emptyFolders, moveEmptyFolders } = files;
+  const { emptyFolders, moveEmptyFolders } = files;
+  const notes = useSameItems(files.notes, showsSameInTree(noteOrder.order));
   const drag = useTreeDrag({
     store,
     accountId,

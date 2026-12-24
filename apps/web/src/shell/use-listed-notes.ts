@@ -10,6 +10,8 @@ import {
   mergeNotes,
   type NoteSummary,
 } from '../lib/note-list.ts';
+import { folderPaths } from '../lib/note-name.ts';
+import { useSameItems } from '../lib/same-items.ts';
 import { whenIdle } from '../lib/when-idle.ts';
 
 /** The list of the server, with the area that it describes. */
@@ -103,11 +105,21 @@ export function useListedNotes(
   workspaceId: string,
   listed: ListedArea | null,
   local: readonly LocalFileSummary[],
-): { readonly notes: readonly NoteSummary[]; readonly holdsDates: boolean } {
+): {
+  readonly notes: readonly NoteSummary[];
+  readonly paths: readonly string[];
+  readonly folders: readonly string[];
+  readonly holdsDates: boolean;
+} {
   const dates = useListedDates(store, accountId, workspaceId, listed);
   const notes = useMemo(
     () => mergeNotes(listed?.files ?? listFromDevice(dates, local), local),
     [listed, dates, local],
   );
-  return { notes, holdsDates: dates !== null };
+  const paths = useSameItems(
+    useMemo(() => notes.map((note) => note.path), [notes]),
+    Object.is,
+  );
+  const folders = useMemo(() => folderPaths(paths), [paths]);
+  return { notes, paths, folders, holdsDates: dates !== null };
 }
