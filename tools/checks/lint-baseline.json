@@ -1006,12 +1006,6 @@
       "size": 360
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/preferences.ts",
-      "match": "function `createPreferencesSlice`",
-      "size": 175
-    },
-    {
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "async function",
@@ -1204,16 +1198,10 @@
       "size": 55
     },
     {
-      "rule": "max-lines",
-      "file": "packages/sync/src/engine.ts",
-      "match": "File",
-      "size": 826
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 196
+      "size": 191
     },
     {
       "rule": "max-lines-per-function",
@@ -1225,7 +1213,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 376
+      "size": 342
     },
     {
       "rule": "max-lines-per-function",

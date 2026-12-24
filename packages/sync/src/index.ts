@@ -18,6 +18,7 @@ export type {
   Draft,
   FileMove,
   HeldPath,
+  LeaseState,
   LocalAcceptedFile,
   LocalCachedNote,
   LocalConflict,
