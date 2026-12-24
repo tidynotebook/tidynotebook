@@ -89,6 +89,8 @@ export type NoteVersions = {
   readonly checkpoint: () => Promise<boolean>;
   /** Creates a version now, best effort, in place of the one that waits. */
   readonly flush: () => void;
+  /** Settles after the last write of an editor that closed. */
+  readonly ended: () => Promise<void>;
   /** Writes the work that this device holds before the note stops saving. */
   readonly saveForAccess: () => Promise<void>;
 };
@@ -121,7 +123,7 @@ export function createNoteVersions<Token>({
 
   const drafted = (draft: Draft): void => {
     facts.written(draft.sequence);
-    name.stored(draft.path);
+    name.stored(draft);
     facts.show();
   };
 
@@ -261,6 +263,11 @@ export function createNoteVersions<Token>({
       if (note.deleted || noteWasReplaced(note, source())) return;
       cancelPause();
       void checkpoint();
+    },
+    ended: async () => {
+      // The end of one version can start the version that waited for it.
+      while (running !== null) await running.catch(() => false);
+      await work.settled();
     },
     saveForAccess: async () => {
       const draft = await work.saveForAccess(note.deleted, running);

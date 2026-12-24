@@ -127,6 +127,10 @@ export function useBackgroundSync(
         // can be the only one that sends, so the account is read again.
         announce: (notice) => {
           if (noticeNeedsConsent(notice)) recheckAccount();
+          // Another tab can have the session of another account, and it waits
+          // for the lease. With a shell, its engine tells the person first.
+          else if (notice.kind === 'paused' && notices.opened() === null)
+            void notices.suspend();
         },
         ownerId: syncSession.ownerId,
         lease: notices.gate,

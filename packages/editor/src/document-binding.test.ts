@@ -345,6 +345,16 @@ await test('a stored document holds the work of a vector only with every inserti
   note.release();
 });
 
+await test('a released note still answers its whole work', () => {
+  const note = openBoundNote(startDocument('one\n'), 'one\n');
+  const other = replaceDocumentText(note.work(), 'one\ntwo\n');
+  assert.ok(other.ok);
+  note.join(other.value.document);
+  const work = note.work();
+  note.release();
+  assert.deepEqual(note.work(), work);
+});
+
 await test('a released note opens again with every change and no start work', () => {
   // React mounts the effects of the note screen twice in development. The
   // first clean up released the note, and the second mount bound its view

@@ -66,10 +66,14 @@ async function queueVersion(
   await store.dropDraft(accountId, workspaceId, draft.workingCopyId);
 }
 
-/** Drops the parked queue entry of one kept text. */
-async function dropParked(place: ParkedPlace, save: ParkedSave): Promise<void> {
+/** Drops the parked queue entry of one kept text, and its name on `drop`. */
+async function dropParked(
+  place: ParkedPlace,
+  save: ParkedSave,
+  name: 'keep' | 'drop',
+): Promise<void> {
   if (save.mutationId === null) return;
-  await place.store.discardQueueEntry(place.accountId, save.mutationId);
+  await place.store.discardQueueEntry(place.accountId, save.mutationId, name);
 }
 
 /** Removes the kept copy of one text. */
@@ -105,7 +109,7 @@ export async function retryParked(
           save.mutationId,
           save.fileId,
         );
-  await dropParked(place, save);
+  await dropParked(place, save, 'keep');
   await queueVersion(
     place,
     save.fileId,
@@ -134,7 +138,7 @@ export async function keepParkedAsNote(
     save.name,
     held.map((entry) => entry.path),
   );
-  await dropParked(place, save);
+  await dropParked(place, save, 'drop');
   // A new note has no document yet, so the kept text becomes its work.
   await queueVersion(
     place,
@@ -147,11 +151,34 @@ export async function keepParkedAsNote(
   return name;
 }
 
-/** Discard: the kept text leaves the device. */
+/**
+ * Whether the note of a refused save stays live when the save goes.
+ *
+ * A note that this device or the server moved to Trash does not, and neither
+ * does one that the server never held or deleted for good.
+ */
+export async function noteStays(
+  { store, accountId, workspaceId }: ParkedPlace,
+  { fileId, mutationId }: ParkedSave,
+): Promise<boolean> {
+  if (mutationId === null) return false;
+  const files = await store.listAcceptedFiles(accountId, workspaceId);
+  const file = files.find((candidate) => candidate.fileId === fileId);
+  return file !== undefined && !file.deleted && file.acceptedPath !== null;
+}
+
+/**
+ * Discard: the refused save and its kept text go. The note keeps its text. The
+ * answer states what the person reads.
+ */
 export async function discardParked(
   place: ParkedPlace,
   save: ParkedSave,
-): Promise<void> {
-  await dropParked(place, save);
+): Promise<string> {
+  const stays = await noteStays(place, save);
+  await dropParked(place, save, 'drop');
   await removeKept(place, save);
+  return stays
+    ? `The refused save of ${save.name} is discarded. The note keeps its text.`
+    : `The kept text of ${save.name} is discarded.`;
 }

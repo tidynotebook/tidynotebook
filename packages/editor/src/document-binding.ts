@@ -318,7 +318,8 @@ export type BoundNote = {
   takeLocalWork(): Uint8Array | null;
   /**
    * Releases the binding and ends the note. Every later call throws, except
-   * `reopen`. The screen takes the local work that waits before it.
+   * `reopen` and `work`, which answers the document at the release. The screen
+   * takes the local work that waits before it.
    */
   release(): void;
   /**
@@ -366,7 +367,7 @@ export function openBoundNote(
         : encodeDocumentDelta(opened, documentStateVector(bytes)),
     extension: binding.extension,
     text: () => session.text(),
-    work: () => session.encode(),
+    work: () => released ?? session.encode(),
     stateVector: () => session.stateVector(),
     clientId,
     liveDelta: (vector) => session.encodeSince(vector),

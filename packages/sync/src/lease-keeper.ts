@@ -61,6 +61,7 @@ export function createLeaseKeeper(
   let running = false;
   let cancel: (() => void) | null = null;
   let ticking: Promise<void> = Promise.resolve();
+  let stopping: Promise<void> = Promise.resolve();
   // The first check of a start. Until it ends, `held` only states that the
   // tab did not ask yet, and not that another tab holds the lease.
   let checked: Promise<void> = Promise.resolve();
@@ -87,6 +88,7 @@ export function createLeaseKeeper(
     }
     if (!running) return;
     set(taken);
+    cancel?.();
     cancel = schedule(everyMs, () => {
       ticking = tick();
     });
@@ -96,7 +98,8 @@ export function createLeaseKeeper(
     start: () => {
       if (running) return;
       running = true;
-      ticking = tick();
+      // A release that still runs would remove the lease of this start.
+      ticking = stopping.catch(() => {}).then(tick);
       checked = ticking;
     },
     held: () => held,
@@ -116,14 +119,20 @@ export function createLeaseKeeper(
         listeners.delete(listener);
       };
     },
-    stop: async () => {
+    stop: () => {
       running = false;
       cancel?.();
       cancel = null;
-      await ticking;
-      const had = held;
-      set(false);
-      if (had) await releaseWorkerLease(local, options.ownerId);
+      const last = ticking;
+      stopping = stopping
+        .catch(() => {})
+        .then(async () => {
+          await last;
+          const had = held;
+          set(false);
+          if (had) await releaseWorkerLease(local, options.ownerId);
+        });
+      return stopping;
     },
   };
 }

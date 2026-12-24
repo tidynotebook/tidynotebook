@@ -4,10 +4,13 @@
  * The ordered feed and the activation of a snapshot both ask these questions
  * before they move an accepted head.
  */
+import { Dexie } from 'dexie';
+import { contentDigest } from '@tidynotebook/core';
 import { validateCursor } from '../migrations.ts';
 import type { DraftRow, FileRow } from '../database.ts';
 import {
   bodyOfDigest,
+  byteLength,
   draftsOfFile,
   type HeadState,
   type LocalStoreContext,
@@ -20,6 +23,40 @@ import {
 export function workspaceChangeFile(fileIds: readonly string[]): string | null {
   const unique = new Set(fileIds);
   return unique.size === 1 ? (fileIds[0] ?? null) : null;
+}
+
+/**
+ * Stores the text of a version that the feed brought, and answers the text
+ * that the device holds for it.
+ *
+ * The feed brings the work of a version, so its text comes from the document of
+ * this device, which can also hold later words. A text that the device holds for
+ * this version already stays, unless the new one is exactly the version.
+ */
+export async function storeServedText(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  digest: string,
+  text: string,
+): Promise<string> {
+  const held = await bodyOfDigest(ctx, accountId, workspaceId, digest);
+  if (
+    held !== null &&
+    held !== text &&
+    (await Dexie.waitFor(contentDigest(text))) !== digest
+  )
+    return held;
+  await ctx.tables.contents.put({
+    serverOrigin: ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    digest,
+    text,
+    bytes: null,
+    size: byteLength(text),
+  });
+  return text;
 }
 
 export function createRemoteHeads(ctx: LocalStoreContext) {

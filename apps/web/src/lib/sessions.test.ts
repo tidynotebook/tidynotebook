@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { AccountSession } from '@tidynotebook/api-client';
 import {
   deviceName,
+  endOtherSessionsText,
   otherSessionsEndedText,
   sessionFacts,
 } from './sessions.ts';
@@ -74,6 +75,17 @@ await test('the current session says this device and the others their last use',
     'Active 2 hours ago',
     'Signed in 7 days ago',
   ]);
+});
+
+await test('the end of the other sessions says that connected apps stay, where apps can connect', () => {
+  assert.equal(
+    endOtherSessionsText(true),
+    'Every other device must sign in again. Connected apps stay connected. To disconnect one, open API keys and apps.',
+  );
+  assert.equal(
+    endOtherSessionsText(false),
+    'Every other device must sign in again.',
+  );
 });
 
 await test('the notice after the other sessions end counts with a whole phrase', () => {

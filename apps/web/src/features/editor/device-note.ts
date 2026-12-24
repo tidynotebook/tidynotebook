@@ -29,6 +29,7 @@ import {
   type NoteLoadIdentity,
   type NoteLoadStatus,
 } from '../../lib/note-load-state.ts';
+import { closedNotesEnd } from './closing-notes.ts';
 import { openedGeneration } from './head-replaced.ts';
 
 /** The reads of the local store that open one note. */
@@ -47,6 +48,7 @@ export async function readDeviceNote(
 ): Promise<DeviceRead> {
   const { accountId, workspaceId, fileId } = identity;
   try {
+    await closedNotesEnd(store, identity);
     const cached = await store.readCachedNote(accountId, workspaceId, fileId);
     if (cached === null) return 'missing';
     if (cached.deleted) return { kind: 'deleted', path: cached.path };

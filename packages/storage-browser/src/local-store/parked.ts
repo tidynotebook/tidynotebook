@@ -20,14 +20,13 @@ import {
 } from '../migrations.ts';
 import { forgetReviews } from './reviews.ts';
 import {
-  expectedHeadOfParent,
   forgetMutationWork,
   parentOfNextSave,
   type LocalStoreContext,
 } from './shared.ts';
 
 /** Every queue row of one partition, in submission order. */
-async function queueRowsOf(
+export async function queueRowsOf(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
@@ -44,8 +43,9 @@ async function queueRowsOf(
  * Moves each unsent save off the revisions of one parked save.
  *
  * A save that waits with no frozen digest and names a parked revision as a
- * parent takes the nearest revision of its chain that is not parked, and its
- * precondition follows from that parent. Its checkpoint names the same parent,
+ * parent takes the nearest revision of its chain that is not parked, and the
+ * head that the parked save named, which can be older than that parent (see
+ * `advanceFollowers` in `queue.ts`). Its checkpoint names the same parent,
  * so the local record states the request. A save whose digest is frozen keeps
  * its body. The caller has already marked the save parked, and runs inside a
  * transaction that covers the queue and the checkpoints.
@@ -80,12 +80,8 @@ export async function moveChildrenOffParked(
       const moved = await parentOfNextSave(ctx, accountId, workspaceId, parent);
       const parents = moved === null ? [] : [moved];
       revisions.push({ ...revision, parents });
-      expectedHeads[revision.fileId] = await expectedHeadOfParent(
-        ctx,
-        accountId,
-        workspaceId,
-        moved,
-      );
+      expectedHeads[revision.fileId] =
+        parked.input.expectedHeads[revision.fileId] ?? null;
       const stored: unknown = await tables.checkpoints.get([
         serverOrigin,
         accountId,

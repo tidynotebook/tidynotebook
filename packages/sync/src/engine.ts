@@ -69,7 +69,7 @@ import {
 import {
   isPausedSession,
   sessionCheckOf,
-  sessionNotice,
+  createSessionNews,
   type SessionCheck,
   type SessionNetwork,
   type SessionState,
@@ -493,18 +493,8 @@ export function createSyncEngine(
       if (!(await rest(Math.min(interval(), leaseTtlMs), signal))) return;
     }
     try {
-      let lastSession: SessionState = 'ok';
-      const noteSession = (state: SessionState): void => {
-        if (state === lastSession && state !== 'consent') return;
-        lastSession = state;
-        // A session that serves this engine again is news too. The person
-        // read that sync waits, and nothing else may announce for a while.
-        if (state === 'ok') {
-          announce({ kind: 'resumed' });
-          return;
-        }
-        announce(sessionNotice(state));
-      };
+      const sessionNews = createSessionNews(announce);
+      const noteSession = sessionNews.note;
       let lastFit: ProtocolFit = 'compatible';
       const noteFit = (fit: ProtocolFit): void => {
         if (fit === lastFit) return;
@@ -526,6 +516,7 @@ export function createSyncEngine(
         if (!renewed) {
           if (!lost) announce({ kind: 'lease-lost' });
           lost = true;
+          sessionNews.leaseLost();
           // Another tab took a lease that this engine took itself, so the run
           // ends as it always did. The keeper of a gate can take the lease
           // back for the tab, so an engine on a gate waits for it.
