@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claimSyncTab } from './sync-tab.ts';
+import { claimSyncTab, openTabCheck } from './sync-tab.ts';
 
 await test('tabs with the same stored identity claim distinct IDs', async () => {
   const held = new Set<string>();
@@ -45,4 +45,20 @@ await test('without a lock, a copied ID is ignored and a cached document keeps i
     () => 'unused',
   );
   assert.equal(restored.id, original.id);
+});
+
+await test('a tab is open while the browser holds its lock', async () => {
+  const names = ['notesapp-sync-tab:open', 'another-lock:gone'];
+  const isOpen = openTabCheck({
+    query: () =>
+      Promise.resolve({
+        held: names.map((name) => ({ name })),
+        pending: [{ name: 'notesapp-sync-tab:waiting' }],
+      }),
+  });
+  assert.ok(isOpen);
+  assert.equal(await isOpen('open'), true);
+  assert.equal(await isOpen('gone'), false);
+  assert.equal(await isOpen('waiting'), false);
+  assert.equal(openTabCheck(undefined), undefined);
 });

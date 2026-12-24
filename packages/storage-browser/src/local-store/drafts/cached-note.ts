@@ -153,7 +153,7 @@ function readNoteSnapshot(
         tables.documentUpdates,
         tables.drafts,
       ],
-      () =>
+      async () =>
         Dexie.Promise.all([
           draftsOfFile(ctx, accountId, workspaceId, fileId),
           tables.acceptedFiles.get([

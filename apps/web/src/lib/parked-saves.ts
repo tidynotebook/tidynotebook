@@ -71,7 +71,8 @@ export function noteRefusalSentence(refusal: NoteRefusal): string {
 
 /** One sentence for each reason a text reached the recovery area. */
 const reasonSentences: Readonly<Record<RecoveryReason, string>> = {
-  purged: 'The note was permanently deleted.',
+  purged:
+    'Another person or device deleted this note for good. This device has text that was not sent.',
   sign_out: 'You signed out while this save waited.',
   save_refused: 'The server refused this save.',
   stale_draft:
@@ -114,6 +115,8 @@ export type ParkedSave = {
   readonly path: string;
   readonly reason: string;
   readonly managedQuota: boolean;
+  /** Whether the note is deleted for good, so no save can reach it. */
+  readonly noteIsGone: boolean;
   readonly text: string;
   readonly createdAt: string;
 };
@@ -131,6 +134,7 @@ export function parkedSaves(
       path: record.path,
       reason: parkedSaveReason(record.reason, record.code, record.noteRefusal),
       managedQuota: record.code === 'managed_quota_exceeded',
+      noteIsGone: record.reason === 'purged',
       text: record.text,
       createdAt: record.createdAt,
     }))
@@ -177,7 +181,11 @@ export type ParkedSaveLines = {
  */
 export function parkedSaveLines(save: ParkedSave, now: Date): ParkedSaveLines {
   return {
-    cause: `${save.reason} The text stays on this device.`,
+    cause: `${save.reason} ${
+      save.noteIsGone
+        ? 'The text is only here until you save it or discard it.'
+        : 'The text stays on this device.'
+    }`,
     kept: `Kept ${parkedSaveTime(save.createdAt, now)}.`,
   };
 }

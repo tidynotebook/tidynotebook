@@ -18,6 +18,7 @@ export type {
   Draft,
   FileMove,
   HeldPath,
+  LeaseState,
   LocalAcceptedFile,
   LocalCachedNote,
   LocalConflict,
@@ -46,6 +47,7 @@ export type {
   HeldFile,
   SnapshotFile,
   StagedSnapshot,
+  WaitingWords,
 } from './local-port.ts';
 export {
   accountWide,

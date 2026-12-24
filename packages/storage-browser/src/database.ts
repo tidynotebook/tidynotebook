@@ -140,6 +140,8 @@ export type LeaseRow = {
   readonly key: 'worker';
   readonly ownerId: string;
   readonly expiresAt: number;
+  /** Absent on a row of an earlier release, which other tabs cannot check. */
+  readonly provable?: boolean | undefined;
 };
 
 /** The stored form of one consumed change position. */
@@ -201,6 +203,11 @@ export type DocumentRow = {
    * not say that the document differs from the head. A version clears it.
    */
   readonly unversioned?: boolean | undefined;
+  /**
+   * Whether all of that work is what a Discard left. The person gave up its
+   * save, so only an open of the note sends it. A new key ends this.
+   */
+  readonly discarded?: boolean | undefined;
 };
 
 /**

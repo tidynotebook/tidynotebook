@@ -79,6 +79,10 @@ The app asks what to do with changes that are not on the server yet:
 - **Sign out and keep them** keeps them on this device until you sign in again.
 - **Remove and sign out** deletes them. Use this on a computer that is not yours.
 
+When your device did not store the last words, for example because it is full,
+the app tells you in the window where you sign out. Close the question and copy
+the words to a safe place, because a sign-out can remove them.
+
 ## When there is a new version of the app
 
 The app shows a message. Select **Update now** when you are ready.

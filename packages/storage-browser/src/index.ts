@@ -57,4 +57,8 @@ export {
 export type { LocalStoreOptions } from './local-store/index.ts';
 export { openLocalStore } from './local-store/index.ts';
 
-export { observeDocument, startDocument } from '@tidynotebook/note-document';
+export {
+  observeDocument,
+  readDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';

@@ -32,6 +32,10 @@ import { useInputHold } from './input-hold.ts';
 import { SessionContext } from './session-context.ts';
 import { type SyncValue, NoticesContext } from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
+import { useWaitingWords } from './waiting-words.ts';
+
+const isOnline = (): boolean =>
+  typeof navigator === 'undefined' || navigator.onLine;
 
 /**
  * What the engine of one workspace reported.
@@ -67,11 +71,10 @@ export function useWorkspaceSync(
   workspaceId: string | null,
 ): SyncValue {
   const { state, setState, noteName, setNoteName } = useSyncReport(workspaceId);
-  const [online, setOnline] = useState(
-    () => typeof navigator === 'undefined' || navigator.onLine,
-  );
+  const [online, setOnline] = useState(isOnline);
   const { check, freshness } = useCopyCheck(online, state);
   const hold = useInputHold(store, accountId, workspaceId, online, state);
+  const savingWords = useWaitingWords(store, accountId, workspaceId);
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
   const { recheck: recheckAccount, error: accountProblem } =
@@ -136,7 +139,7 @@ export function useWorkspaceSync(
       if (notice.kind === 'current') check.read();
     };
     const engine = createSyncEngine(store, accountId, workspaceId, {
-      announce: onNotice,
+      announce: savingWords(onNotice, controller.signal),
       ownerId: syncSession.ownerId,
       lease: notices.gate,
       interval: notices.interval,
@@ -160,7 +163,7 @@ export function useWorkspaceSync(
      * reached the server.
      */
     const readQueue = (): void => {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (!isOnline()) {
         setState({ kind: 'waiting' });
         return;
       }
@@ -255,6 +258,7 @@ export function useWorkspaceSync(
     recheckAccount,
     check,
     hold,
+    savingWords,
     setState,
     setNoteName,
   ]);

@@ -809,14 +809,12 @@ export const bodyOfDigest = (
     );
 
 /**
- * Removes every local trace of one file.
+ * Removes the rows of one file, so that nothing shows it or sends it again.
  *
- * A permanently deleted file leaves no row on the server, so a client that
- * still holds any record of it would keep the note in the tree or revive it on
- * the next re-send, snapshot, or read. This deletes the accepted row, the
- * drafts, the checkpoints, the queued mutations, and the recovery copies of the
- * file. It never deletes a content body, because content is addressed by digest
- * and one body can back several files. The Reviews of the file go as well,
+ * This deletes the accepted row, the drafts, the checkpoints, the queued
+ * mutations, and the recovery copies of the file. `deleted-words.ts` keeps the
+ * words that only this device holds before it calls this. A content body stays,
+ * because one body can back several files. The Reviews of the file go as well,
  * because they name its checkpoints and its kept text. The caller opens the
  * transaction and must cover the accepted files, the drafts, the checkpoints,
  * the queue, the recovery, and the Review tables.

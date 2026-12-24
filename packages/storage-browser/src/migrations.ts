@@ -324,6 +324,7 @@ export function validateLease(value: unknown): LeaseRow {
     key: 'worker',
     ownerId: text(row, 'ownerId', 'lease'),
     expiresAt: count(row, 'expiresAt', 'lease'),
+    provable: row['provable'] === true,
   };
 }
 
@@ -365,6 +366,7 @@ export function validateDocument(value: unknown): DocumentRow {
     // A row from before this field knows no acknowledged work.
     acknowledgedVector: addedBytes(row, 'acknowledgedVector', 'document'),
     unversioned: row['unversioned'] === true,
+    discarded: row['discarded'] === true,
   };
 }
 

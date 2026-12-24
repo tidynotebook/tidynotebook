@@ -51,7 +51,9 @@ to the open note, look at **Links to this note** in the panel on the right.
   note goes back to its folder.
 - **Delete it permanently:** in **Trash**, open the menu of the note and select
   **Delete for good**. This also deletes the older versions, and you cannot
-  undo it.
+  undo it. If another device has text of this note that it did not send, that
+  text stays on that device, in **Needs attention**, until someone saves or
+  discards it there.
 
 Notes stay in Trash until you delete them. To delete everything in Trash,
 select **Empty Trash** in its menu. You need a connection for this.

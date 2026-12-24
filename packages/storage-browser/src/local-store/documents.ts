@@ -183,7 +183,11 @@ export function foldDocumentRow(
     // A note that this device starts has sent nothing yet.
     appliedVector: documentStateVector(startDocument('')),
   };
-  return { ...base, bytes: foldUpdates(base.bytes, pending) };
+  return {
+    ...base,
+    bytes: foldUpdates(base.bytes, pending),
+    discarded: pending.length === 0 && base.discarded === true,
+  };
 }
 
 /**
@@ -249,6 +253,7 @@ export async function writeDocumentRow(
     ...row,
     bytes: foldUpdates(row.bytes, joining),
     unversioned: !versioned && holdsUnversionedWork(row, joining),
+    discarded: !versioned && joining.length === 0 && row.discarded === true,
   };
   await tables.documents.put(written);
   if (pending.length > 0)
@@ -352,6 +357,7 @@ export async function writeSnapshotDocuments(
           bytes: foldUpdates(bytes, joining),
           unversioned:
             joining.length > 0 || sameGeneration?.unversioned === true,
+          discarded: joining.length === 0 && sameGeneration?.discarded === true,
         },
         sameGeneration?.acknowledgedVector,
       );
@@ -702,6 +708,7 @@ export async function applyServerWork(
         work.update,
       ),
       unversioned: joined?.unversioned,
+      discarded: joined?.discarded,
     },
     joined?.acknowledgedVector,
   );

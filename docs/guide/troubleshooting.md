@@ -57,6 +57,10 @@ device.
 
 If the note is too large, make it into two notes and save again.
 
+If another person or device deleted the note for good, this device keeps the text
+that it did not send. There is no **Retry**, because the note is gone. The text is
+only on this device until you select **Save as new note** or **Discard**.
+
 ## "This note has changes from another device"
 
 You or another person changed the same note in two places, and the app put the
