@@ -367,6 +367,26 @@ for (const [name, behind] of [
     },
   ],
   [
+    'the person removed the own words after a version of another person',
+    async (d: Device) => {
+      await wordsThenVersion(d);
+      await d.type('New Text');
+    },
+  ],
+  [
+    'the server got the own words after a version of another person',
+    async (d: Device) => {
+      await wordsThenVersion(d);
+      const held = await d.store.readNoteDocument(...note);
+      assert.ok(held);
+      const work = encodeDocumentDelta(
+        held.bytes,
+        documentStateVector(d.served),
+      );
+      await d.feed('head-3', 'New Text mine', work);
+    },
+  ],
+  [
     'the only draft is blank',
     async (d: Device) => {
       await d.store.saveDraft(d.draft(' \n'));
@@ -387,6 +407,43 @@ await test('a record has the live words of another device too, when this device 
   await d.type('Text live mine');
   await d.deleted();
   assert.deepEqual(await d.kept(), keptAs('Text live mine'));
+});
+
+/** Own words that wait, and then a version that another person saved. */
+async function wordsThenVersion(d: Device): Promise<Uint8Array> {
+  const { work } = changed(d.served, 'New Text');
+  await d.type('Text mine');
+  await d.feed('head-2', 'New Text', work);
+  return work;
+}
+
+await test('a version of another person after the own words does not hide them', async (t) => {
+  const d = await device(t);
+  await wordsThenVersion(d);
+  await d.deleted();
+  assert.deepEqual(await d.kept(), keptAs('New Text mine'));
+});
+
+await test('own words stay after a version of another person, a full snapshot and the deletion', async (t) => {
+  const d = await device(t);
+  await wordsThenVersion(d);
+  await d.leaveOut();
+  await d.deleted();
+  assert.deepEqual(
+    (await d.kept()).map(({ reason, text }) => [reason, text]),
+    [['purged', 'New Text mine']],
+  );
+});
+
+await test('own words wait for the server after a version of another person, a full snapshot and a restore', async (t) => {
+  const d = await device(t);
+  const work = await wordsThenVersion(d);
+  await d.leaveOut();
+  await d.feed('back', 'New Text', work);
+  const held = await d.store.readNoteDocument(...note);
+  assert.equal(readDocumentText(held?.bytes ?? d.served), 'New Text mine');
+  const [words] = await d.store.waitingWords(...place);
+  assert.deepEqual(words, { fileId: 'note', sendsAtStart: true });
 });
 
 for (const [name, order] of [

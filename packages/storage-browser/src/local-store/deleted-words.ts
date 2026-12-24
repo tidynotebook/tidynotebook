@@ -6,6 +6,8 @@
  * not leave without a message. A person who deletes the note for good on this
  * device gives those words up too.
  */
+import { Dexie } from 'dexie';
+import { contentDigest } from '@tidynotebook/core';
 import {
   documentStateVector,
   observeDocument,
@@ -235,13 +237,23 @@ async function draftTextsOutside(
   return texts;
 }
 
+/**
+ * Whether `text` is the text of the accepted head. The stored text of that head
+ * is no proof, because it can include words that only this device holds.
+ */
+const isAcceptedText = async (
+  text: string,
+  digest: string | null,
+): Promise<boolean> =>
+  digest !== null && (await Dexie.waitFor(contentDigest(text))) === digest;
+
 type UnsentWords = {
   /** The texts with words of this device that the server does not hold. */
   readonly texts: readonly string[];
   /** Those of the drafts that no document holds. */
   readonly draftTexts: readonly string[];
-  /** The text of the accepted head, when this device holds it. */
-  readonly accepted: string | null;
+  /** The digest of the accepted head, when this device knows one. */
+  readonly digest: string | null;
   readonly path: string;
 };
 
@@ -275,17 +287,13 @@ async function unsentWords(
   ];
 
   const digest = file?.acceptedHeadDigest ?? null;
-  const accepted =
-    digest === null
-      ? null
-      : await bodyOfDigest(ctx, accountId, workspaceId, digest);
   const texts: string[] = [];
   for (const text of found) {
     if (
       text === null ||
-      text === accepted ||
       text.trim() === '' ||
-      texts.some((other) => other.includes(text))
+      texts.some((other) => other.includes(text)) ||
+      (await isAcceptedText(text, digest))
     )
       continue;
     texts.push(text);
@@ -293,7 +301,7 @@ async function unsentWords(
   return {
     texts,
     draftTexts: draftTexts.filter((text) => texts.includes(text)),
-    accepted,
+    digest,
     path: file?.path ?? drafts[0]?.path ?? copies[0]?.path ?? unknownPath,
   };
 }
@@ -468,7 +476,7 @@ export async function forgetUnlisted(
 ): Promise<void> {
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
-  const { draftTexts, accepted, path } = await unsentWords(ctx, key);
+  const { draftTexts, digest, path } = await unsentWords(ctx, key);
   const copies = await keptCopies(tables, key);
   await forgetFileRows(ctx, accountId, workspaceId, fileId);
   await tables.recovery.bulkPut(copies);
@@ -484,7 +492,11 @@ export async function forgetUnlisted(
   // work of this device changes nothing. Work that only removes text stays
   // marked, so that it goes to the server after a restore.
   const row = await readDocumentRow(tables, key);
-  if (row !== null && readDocumentText(row.bytes) === accepted)
+  if (
+    row !== null &&
+    holdsUnversionedWork(row, await pendingDocumentUpdates(tables, key)) &&
+    (await isAcceptedText(readDocumentText(row.bytes), digest))
+  )
     await writeDocumentRow(tables, row, true);
 }
 
