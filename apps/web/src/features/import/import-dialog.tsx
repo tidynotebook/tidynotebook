@@ -260,6 +260,97 @@ function RunningStep({
   );
 }
 
+function ChooseStep({
+  problem,
+  onRead,
+}: {
+  readonly problem: string;
+  readonly onRead: (input: ImportInput) => void;
+}): ReactNode {
+  const filesInput = useRef<HTMLInputElement | null>(null);
+  const folderInput = useRef<HTMLInputElement | null>(null);
+  const chosen = (list: FileList | null): void => {
+    if (list !== null && list.length > 0) onRead({ files: [...list] });
+  };
+  return (
+    <>
+      <input
+        ref={filesInput}
+        className="hidden"
+        type="file"
+        multiple
+        aria-label="Files to import"
+        onChange={(event) => {
+          chosen(event.target.files);
+          event.target.value = '';
+        }}
+      />
+      <input
+        ref={folderInput}
+        className="hidden"
+        type="file"
+        webkitdirectory=""
+        aria-label="Folder to import"
+        onChange={(event) => {
+          chosen(event.target.files);
+          event.target.value = '';
+        }}
+      />
+      <DialogBody>
+        {problem === '' ? null : <Notice tone="problem" message={problem} />}
+        <p className="text-body text-strong">
+          Choose Markdown files, text files and images, or a ZIP file of them. A
+          folder of Obsidian and the Markdown export of an app work too.
+        </p>
+        <p className="text-secondary text-muted">
+          You see what comes in before anything changes.
+          <span className="coarse:hidden">
+            {' '}
+            You can also drop files here or on a folder of the sidebar.
+          </span>
+        </p>
+      </DialogBody>
+      <DialogFooter preserveSecondary>
+        {'webkitdirectory' in HTMLInputElement.prototype ? (
+          <Button
+            variant="secondary"
+            onClick={() => folderInput.current?.click()}
+          >
+            Choose a folder
+          </Button>
+        ) : null}
+        <Button onClick={() => filesInput.current?.click()}>
+          Choose files
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function FailedStep({
+  state,
+}: {
+  readonly state: Extract<ImportState, { step: 'failed' }>;
+}): ReactNode {
+  return (
+    <>
+      <DialogBody>
+        <Notice tone="problem" message={state.problem} />
+      </DialogBody>
+      <DialogFooter preserveSecondary>
+        {state.retry === 'cancel' ? null : (
+          <Button variant="secondary" onClick={state.cancel}>
+            Cancel the import
+          </Button>
+        )}
+        <Button onClick={state.run}>
+          {state.retry === 'cancel' ? 'Retry cancellation' : 'Retry the import'}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
 export function ImportDialog({
   open,
   onClose,
@@ -294,8 +385,6 @@ export function ImportDialog({
   );
   const [choices, setChoices] = useState<Choices>(noChoices);
   const [over, setOver] = useState(false);
-  const filesInput = useRef<HTMLInputElement | null>(null);
-  const folderInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open || folder === undefined) return;
@@ -327,9 +416,6 @@ export function ImportDialog({
     leave();
     onClose();
   };
-  const chosen = (list: FileList | null): void => {
-    if (list !== null && list.length > 0) read({ files: [...list] });
-  };
   const choosing = state.step === 'choose' || state.step === 'preview';
   return (
     <Dialog
@@ -340,7 +426,7 @@ export function ImportDialog({
       width="small"
     >
       <div
-        className={`flex min-h-0 flex-1 flex-col ${over ? 'bg-hover' : ''}`}
+        className={`flex flex-1 flex-col overflow-hidden ${over ? 'bg-hover' : ''}`}
         onDragOver={(event) => {
           if (!choosing || !bringsFiles(event)) return;
           event.preventDefault();
@@ -356,61 +442,8 @@ export function ImportDialog({
           if (dropped !== null) read(dropped);
         }}
       >
-        <input
-          ref={filesInput}
-          className="hidden"
-          type="file"
-          multiple
-          aria-label="Files to import"
-          onChange={(event) => {
-            chosen(event.target.files);
-            event.target.value = '';
-          }}
-        />
-        <input
-          ref={folderInput}
-          className="hidden"
-          type="file"
-          webkitdirectory=""
-          aria-label="Folder to import"
-          onChange={(event) => {
-            chosen(event.target.files);
-            event.target.value = '';
-          }}
-        />
         {state.step === 'choose' ? (
-          <>
-            <DialogBody>
-              {state.problem === '' ? null : (
-                <Notice tone="problem" message={state.problem} />
-              )}
-              <p className="text-body text-strong">
-                Choose Markdown files, text files and images, or a ZIP file of
-                them. A folder of Obsidian and the Markdown export of an app
-                work too.
-              </p>
-              <p className="text-secondary text-muted">
-                You see what comes in before anything changes.
-                <span className="coarse:hidden">
-                  {' '}
-                  You can also drop files here or on a folder of the sidebar.
-                </span>
-              </p>
-            </DialogBody>
-            <DialogFooter preserveSecondary>
-              {'webkitdirectory' in HTMLInputElement.prototype ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => folderInput.current?.click()}
-                >
-                  Choose a folder
-                </Button>
-              ) : null}
-              <Button onClick={() => filesInput.current?.click()}>
-                Choose files
-              </Button>
-            </DialogFooter>
-          </>
+          <ChooseStep problem={state.problem} onRead={read} />
         ) : state.step === 'reading' ? (
           <DialogBody>
             <LoadingState shape="list" rows={3} label="Reading the files" />
@@ -433,23 +466,7 @@ export function ImportDialog({
         ) : state.step === 'running' ? (
           <RunningStep state={state} onStop={stop} />
         ) : state.step === 'failed' ? (
-          <>
-            <DialogBody>
-              <Notice tone="problem" message={state.problem} />
-            </DialogBody>
-            <DialogFooter preserveSecondary>
-              {state.retry === 'cancel' ? null : (
-                <Button variant="secondary" onClick={state.cancel}>
-                  Cancel the import
-                </Button>
-              )}
-              <Button onClick={state.run}>
-                {state.retry === 'cancel'
-                  ? 'Retry cancellation'
-                  : 'Retry the import'}
-              </Button>
-            </DialogFooter>
-          </>
+          <FailedStep state={state} />
         ) : (
           <>
             <DialogBody>
