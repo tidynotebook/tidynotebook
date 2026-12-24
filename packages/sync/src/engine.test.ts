@@ -24,7 +24,6 @@ import { createLeaseKeeper } from './lease-keeper.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import {
   backoffDelay,
-  downloadLimitCode,
   pushQueue,
   SyncFailedError,
   type CommitResult,
@@ -34,6 +33,7 @@ import {
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
+import { downloadLimitCode } from './failure-codes.ts';
 import {
   applyBatches,
   nextReadSize,
@@ -1115,6 +1115,81 @@ await test('accepted work that does not fit the document reads a snapshot', asyn
     [{ kind: 'snapshot-restart', reason: 'document-gap' }],
   );
 });
+
+for (const [name, fits] of [
+  ['the page applies without the states', true],
+  ['work that does not fit names the limit', false],
+] as const)
+  await test(`a gap past the download limit of the month: ${name}`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '3');
+    const apply = store.applyRemoteChanges.bind(store);
+    store.applyRemoteChanges = (account, workspace, changes, ...rest) =>
+      !fits || changes.some(({ file }) => file?.document?.stateVector != null)
+        ? Promise.reject(new LocalStorageError('stale', 'a gap'))
+        : apply(account, workspace, changes, ...rest);
+    const change = (fileId: string) => ({
+      file: {
+        fileId,
+        revisionId: `rev-${fileId}`,
+        path: `${fileId}.md`,
+        fileKind: 'note' as const,
+        deleted: false,
+        digest: 'digest',
+        text: null,
+        document: {
+          kind: 'update' as const,
+          bytes: new Uint8Array([1]),
+          epoch: 1,
+          stateVector: new Uint8Array([2]),
+        },
+      },
+      purgedFileId: null,
+    });
+    let starts = 0;
+    const ops = stubOperations({
+      changes: (cursor) =>
+        Promise.resolve({
+          ok: true as const,
+          value:
+            cursor === '3'
+              ? { changes: [change('gap'), change('other')], nextCursor: '4' }
+              : { changes: [], nextCursor: cursor },
+        }),
+      start: () => {
+        starts += 1;
+        return Promise.resolve({
+          ok: false as const,
+          problem: { status: 429, code: downloadLimitCode, fileIds: [] },
+        });
+      },
+    });
+    const pull = pullNew(
+      store,
+      accountId,
+      workspaceId,
+      ops,
+      testContext([], []),
+    );
+    if (fits) assert.equal(await pull, 'done');
+    else
+      await assert.rejects(
+        pull,
+        (error: unknown) =>
+          error instanceof SyncFailedError && error.code === downloadLimitCode,
+      );
+    assert.equal(starts, 1);
+    assert.equal(
+      await store.readCursor(accountId, workspaceId),
+      fits ? '4' : '3',
+    );
+    assert.deepEqual(
+      store.applied.flatMap(({ changes }) =>
+        changes.map(({ file }) => file?.fileId),
+      ),
+      fits ? ['gap', 'other'] : [],
+    );
+  });
 
 await test('a second gap in one pass rests and does not end the run', async () => {
   const store = new FakeStore();

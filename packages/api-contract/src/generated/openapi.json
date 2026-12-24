@@ -15733,6 +15733,78 @@
           }
         }
       },
+      "DisplayPreferences": {
+        "type": "object",
+        "description": "How the account reads and writes a note. A client that does not know a member ignores it.",
+        "additionalProperties": false,
+        "required": [
+          "textSize",
+          "lineWidth",
+          "writingFont"
+        ],
+        "properties": {
+          "textSize": {
+            "type": "integer",
+            "minimum": 14,
+            "maximum": 24,
+            "description": "The size of the text of a note, in CSS pixels."
+          },
+          "lineWidth": {
+            "type": "string",
+            "enum": [
+              "narrow",
+              "standard",
+              "wide",
+              "full"
+            ],
+            "description": "The longest line of a note. A full line uses all the space."
+          },
+          "writingFont": {
+            "type": "string",
+            "enum": [
+              "sans",
+              "serif",
+              "legible",
+              "mono"
+            ],
+            "description": "The typeface of the text of a note."
+          }
+        }
+      },
+      "DisplayPreferencesChange": {
+        "type": "object",
+        "description": "Display settings to store. A member that the body leaves out keeps its stored value.",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "textSize": {
+            "type": "integer",
+            "minimum": 14,
+            "maximum": 24,
+            "description": "The size of the text of a note, in CSS pixels."
+          },
+          "lineWidth": {
+            "type": "string",
+            "enum": [
+              "narrow",
+              "standard",
+              "wide",
+              "full"
+            ],
+            "description": "The longest line of a note. A full line uses all the space."
+          },
+          "writingFont": {
+            "type": "string",
+            "enum": [
+              "sans",
+              "serif",
+              "legible",
+              "mono"
+            ],
+            "description": "The typeface of the text of a note."
+          }
+        }
+      },
       "DocumentEpoch": {
         "type": "integer",
         "description": "The generation of the document of one note. Identities of one epoch say nothing about another, so two states are compared inside one epoch only. Routine compaction keeps the epoch; a migration or an explicit repair starts a new one.",
@@ -19347,6 +19419,15 @@
             "readOnly": true,
             "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
           },
+          "display": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayPreferences"
+              }
+            ],
+            "readOnly": true,
+            "description": "The display settings. A server that stores them supplies them."
+          },
           "tasks": {
             "allOf": [
               {
@@ -19395,6 +19476,14 @@
               }
             ],
             "description": "The start view to store."
+          },
+          "display": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayPreferencesChange"
+              }
+            ],
+            "description": "Display settings to change."
           },
           "tasks": {
             "oneOf": [

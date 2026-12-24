@@ -1,5 +1,5 @@
 {
-  "id": "d6c2f3db-66f3-4618-8299-4cf8838ff244",
+  "id": "0a7bf4bd-cb9b-4b85-9e71-7d4899a255c7",
   "prevId": "8fcde12d-59cd-4e86-a91b-3d9ad667bfc5",
   "version": "7",
   "dialect": "postgresql",
@@ -421,6 +421,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "display": {
+          "name": "display",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "usage_analytics": {
           "name": "usage_analytics",
@@ -7540,64 +7547,6 @@
         "workspaces_icon_color_check": {
           "name": "workspaces_icon_color_check",
           "value": "\"workspaces\".\"icon_color\" IS NULL OR \"workspaces\".\"icon_color\" IN ('neutral', 'violet', 'blue', 'amber', 'rose', 'green', 'indigo')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.workspace_favorites": {
-      "name": "workspace_favorites",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "workspace_favorites_membership_fk": {
-          "name": "workspace_favorites_membership_fk",
-          "tableFrom": "workspace_favorites",
-          "tableTo": "memberships",
-          "columnsFrom": ["workspace_id", "account_id"],
-          "columnsTo": ["workspace_id", "account_id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "workspace_favorites_workspace_id_account_id_pk": {
-          "name": "workspace_favorites_workspace_id_account_id_pk",
-          "columns": ["workspace_id", "account_id"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "workspace_favorites_items_check": {
-          "name": "workspace_favorites_items_check",
-          "value": "jsonb_typeof(\"workspace_favorites\".\"items\") = 'array' and jsonb_array_length(\"workspace_favorites\".\"items\") <= 200"
         }
       },
       "isRLSEnabled": false

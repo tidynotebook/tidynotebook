@@ -50,7 +50,11 @@
  * **One message budget for each address.** The transport of this module is
  * the budgeted transport of `mail.ts`, so a message counts against a limit of
  * the target address and a sign-up cannot flood the mailbox of another
- * person. Over the limit the sign-up still answers the same and sends nothing.
+ * person. The sign-up takes its message from the budget before it reads or
+ * changes anything about the address. Over the limit it still answers the
+ * same, sends nothing and changes nothing, so the link of an earlier message
+ * keeps its use and no pending user without a message stops a sign-in with
+ * Google.
  *
  * **A sign-up says when its message cannot go.** The answer waits for the
  * mail service. When the mail quota has no room, or the mail service does not
@@ -83,7 +87,7 @@ import {
 } from '@tidynotebook/core';
 import { rethrowAuthError } from './storage-failure.ts';
 import type { MailMessage } from '@tidynotebook/mail';
-import type { Mailer } from './mail.ts';
+import type { BudgetedMailer, Mailer, ReservedMessage } from './mail.ts';
 import { signUpAttemptMessage, verificationMessage } from './messages.ts';
 import {
   registrationKey,
@@ -238,7 +242,7 @@ export type OpenRegistrationDependencies = {
    * budgeted mailer of `mail.ts`, so a sign-up cannot flood the mailbox of
    * another person.
    */
-  readonly mail: Mailer;
+  readonly mail: BudgetedMailer;
   /** The application origin, which every link of a message names. */
   readonly origin: string;
   /** How long a pending sign-up waits for its verification. */
@@ -295,6 +299,8 @@ export function verificationLink(
 /** The one message of a sign-up. */
 export type SignUpLetter = {
   readonly message: MailMessage;
+  /** Sends the message, which the budget of its mailbox already counts. */
+  readonly send: ReservedMessage['send'];
   /** The pending user that the message proves, or `null` for a notice. */
   readonly pending: { readonly id: string; readonly email: string } | null;
 };
@@ -304,8 +310,8 @@ export type SignUpLetter = {
  * a refusal only for a closed policy, a Turnstile token that fails or a used
  * proof of work.
  *
- * The success holds the one message of the sign-up, or `null`. The caller
- * sends it with `sendSignUpMessage` before the answer.
+ * The success holds the one message of the sign-up, or `null` when none goes.
+ * The caller sends it with `sendSignUpMessage` before the answer.
  */
 export async function signUpOpen(
   dependencies: OpenRegistrationDependencies,
@@ -324,9 +330,28 @@ export async function signUpOpen(
     dependencies.useChallenge,
   );
   if (refusal !== null) return fail('proof_invalid');
-  const { users, identity } = dependencies;
   const email = signUpEmail(input.email);
   if (email === null) return ok(null);
+  // A notice goes to another spelling of the same mailbox, and every spelling
+  // of a mailbox shares one budget. So the budget is known before the lookup.
+  const reserved = await dependencies.mail.reserve(email);
+  if (reserved === null) return ok(null);
+  try {
+    const letter = await writeSignUp(dependencies, email, input);
+    return ok({ ...letter, send: reserved.send });
+  } catch (error) {
+    await reserved.giveBack();
+    throw error;
+  }
+}
+
+/** Makes the pending user of a sign-up when it needs one, and its message. */
+async function writeSignUp(
+  dependencies: OpenRegistrationDependencies,
+  email: string,
+  input: Pick<SignUpInput, 'name' | 'ref'>,
+): Promise<Omit<SignUpLetter, 'send'>> {
+  const { users, identity } = dependencies;
   // The lookup, the replacement and the new identity user run under the lock
   // of the address. A verification of a pending identity user waits, so it
   // cannot link one that this sign-up replaces.
@@ -354,20 +379,20 @@ export async function signUpOpen(
     },
   );
   if (outcome.kind === 'notify')
-    return ok({
+    return {
       message: signUpAttemptMessage({
         to: outcome.to,
         origin: dependencies.origin,
         supportUrl: dependencies.mail.supportUrl ?? null,
       }),
       pending: null,
-    });
+    };
   const authUserId = outcome.id;
   const expiresAt = new Date(
     dependencies.clock().getTime() + dependencies.pendingHours * 3_600_000,
   );
   const token = dependencies.tokens.issue(authUserId, expiresAt, input.ref);
-  return ok({
+  return {
     message: verificationMessage({
       supportUrl: dependencies.mail.supportUrl ?? null,
       to: email,
@@ -376,7 +401,7 @@ export async function signUpOpen(
       lifetimeHours: dependencies.pendingHours,
     }),
     pending: { id: authUserId, email },
-  });
+  };
 }
 
 /** How long the answer of a sign-up waits for the mail service. */
@@ -384,8 +409,7 @@ const signUpMailWaitMs = 10_000;
 
 /** Whether the mail service takes a message within `waitMs`. */
 async function takenInTime(
-  mail: Mailer,
-  message: MailMessage,
+  { send, message }: Pick<SignUpLetter, 'send' | 'message'>,
   waitMs: number,
 ): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -394,7 +418,7 @@ async function takenInTime(
       resolve(false);
     }, waitMs);
   });
-  const sent = mail.send(message).then(
+  const sent = send(message).then(
     () => true,
     () => false,
   );
@@ -414,13 +438,10 @@ async function takenInTime(
  * link then opens nothing, as the link of a replaced sign-up.
  */
 export async function sendSignUpMessage(
-  dependencies: Pick<
-    OpenRegistrationDependencies,
-    'mail' | 'users' | 'serialize'
-  > & {
+  dependencies: Pick<OpenRegistrationDependencies, 'users' | 'serialize'> & {
     readonly identity: Pick<RegistrationIdentity, 'accountOf'>;
   },
-  { message, pending }: SignUpLetter,
+  letter: SignUpLetter,
   report: {
     /** The message did not go in time. */
     readonly mailFailed: () => void;
@@ -429,8 +450,9 @@ export async function sendSignUpMessage(
   },
   waitMs = signUpMailWaitMs,
 ): Promise<Result<null>> {
-  if (await takenInTime(dependencies.mail, message, waitMs)) return ok(null);
+  if (await takenInTime(letter, waitMs)) return ok(null);
   report.mailFailed();
+  const { pending } = letter;
   // The lock of the address keeps a verification out, so a user that gets its
   // account at this moment stays.
   if (pending !== null)

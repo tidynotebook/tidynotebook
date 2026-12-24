@@ -52,6 +52,7 @@ import {
   type FormatContext,
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
+import { textMetrics } from './text-metrics.ts';
 import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { spellCheck } from './spell-check.ts';
@@ -248,6 +249,7 @@ export function createEditor(
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
       placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
+      textMetrics(),
       saveKeymap,
       editorCommands(),
       slashCommands(options.slashCommands ?? []),
