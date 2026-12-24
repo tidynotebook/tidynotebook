@@ -381,10 +381,11 @@ await test('the list of the device shows the dates of the server and not the tim
   const files = [
     local('same', 'r1'),
     local('changed', 'r2'),
+    { ...local('behind', 'r2'), updatedAt: '2025-01-15T00:00:00Z' },
     local('trashed', 'r1', true),
     local('new', 'r1'),
   ];
-  const dates = ['same', 'changed', 'trashed', 'erased'].map(dated);
+  const dates = ['same', 'changed', 'behind', 'trashed', 'erased'].map(dated);
   const notes = mergeNotes(listFromDevice(dates, files), files);
   assert.deepEqual(
     notes.map(({ fileId, createdAt, updatedAt }) => [
@@ -393,6 +394,7 @@ await test('the list of the device shows the dates of the server and not the tim
       updatedAt.slice(0, 7),
     ]),
     [
+      ['behind', '2025-01', '2025-01'],
       ['changed', '2025-01', '2026-06'],
       ['new', '2026-06', '2026-06'],
       ['same', '2025-01', '2025-02'],

@@ -242,21 +242,22 @@ export function FilesProvider({
 
   const listed = serverFiles ?? noServerFiles;
   const local = localFiles.value;
+  const isLocalCurrent =
+    local.accountId === accountId &&
+    local.workspaceId === workspaceId &&
+    local.store === store.store;
   const { notes, holdsDates } = useListedNotes(
     store.store,
     accountId,
     workspaceId,
     serverFiles,
     local.files,
+    isLocalCurrent && local.synced,
   );
   const names = useMemo(
     () => namesInUse(notes, local.heldPaths),
     [notes, local.heldPaths],
   );
-  const isLocalCurrent =
-    local.accountId === accountId &&
-    local.workspaceId === workspaceId &&
-    local.store === store.store;
   const linkNotes = useMemo(
     () =>
       isLocalCurrent

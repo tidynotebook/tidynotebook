@@ -1264,7 +1264,11 @@ export type LocalStore = {
     workspaceId: string,
   ): Promise<LocalWorkspaceFiles>;
 
-  /** Replaces the dates that this device keeps from the list of the server. */
+  /**
+   * Replaces the dates that this device keeps from the list of the server. It
+   * keeps nothing for a workspace with no sync cursor, such as after a
+   * sign-out.
+   */
   keepListedDates(
     accountId: string,
     workspaceId: string,

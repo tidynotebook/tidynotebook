@@ -71,9 +71,19 @@ export function listFromDevice(
   const localById = new Map(local.map((file) => [file.fileId, file]));
   return dates.flatMap((date) => {
     const file = localById.get(date.fileId);
-    return file === undefined
-      ? []
-      : [{ ...date, path: file.path, kind: file.kind }];
+    if (file === undefined) return [];
+    // The kept time belongs to another revision than the one of this device.
+    // The clocks of the server and the device can differ, so the two times
+    // cannot be compared.
+    const isSameHead = file.acceptedHeadRevisionId === date.headRevisionId;
+    return [
+      {
+        ...date,
+        path: file.path,
+        kind: file.kind,
+        updatedAt: isSameHead ? date.updatedAt : file.updatedAt,
+      },
+    ];
   });
 }
 
