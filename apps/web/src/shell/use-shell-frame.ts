@@ -18,6 +18,7 @@ import { taskOfAddress } from '../features/tasks/task-path.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
+import { recordOpenedNote } from '../lib/opened-notes.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import { settingsValueOf } from '../lib/settings-address.ts';
 import { nextThemeChoice } from '../lib/theme-choice.ts';
@@ -139,6 +140,10 @@ export function useShellFrame(workspaceId: string) {
     () => files.notes.find((note) => note.fileId === fileId)?.path ?? null,
     [fileId, files.notes],
   );
+  useEffect(() => {
+    if (accountId !== null && fileId !== null && page === 'note')
+      recordOpenedNote(accountId, workspaceId, fileId);
+  }, [accountId, workspaceId, fileId, page]);
   const folders = useFolderTree(workspaceId, openNotePath);
   const revealOwner = useMemo(
     () => ({

@@ -91,6 +91,7 @@ export {
   blockSeparator,
   readableText,
   markdownWordCount,
+  readableNote,
 } from './plain-text.ts';
 export type { CodeLanguage } from './code-languages.ts';
 export {

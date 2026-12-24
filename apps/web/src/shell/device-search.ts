@@ -1,8 +1,8 @@
-import type { SearchHit } from '@tidynotebook/core';
+import type { NoteSignals, SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
-  ReadableCache,
+  NoteIndex,
 } from '@tidynotebook/sync';
 import {
   staleness,
@@ -44,11 +44,12 @@ type Held = {
   all: boolean;
   /** The notes that changed since the worker took them. */
   changed: Set<string>;
-  /** The parsed texts of the page search with no worker, of this account. */
-  pageCache: ReadableCache | null;
+  /** The index of the page search with no worker, of this account. */
+  pageIndex: NoteIndex | null;
 };
 
 let held: Held | null = null;
+let signals: ReadonlyMap<string, NoteSignals> = new Map();
 let worker: Worker | null = null;
 /** A worker that failed once stays off for the session. */
 let workerFailed = false;
@@ -208,6 +209,7 @@ function forget(): void {
 export function closeDeviceSearch(): void {
   generation += 1;
   forget();
+  signals = new Map();
   ready = Promise.resolve();
 }
 
@@ -225,7 +227,7 @@ function follow(source: DeviceNotes): Held {
     unsubscribe: () => {},
     all: true,
     changed: new Set(),
-    pageCache: null,
+    pageIndex: null,
   };
   let refresh: ReturnType<typeof setTimeout> | null = null;
   state.unsubscribe = source.subscribe((change) => {
@@ -314,6 +316,20 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
   return step;
 }
 
+/**
+ * Gives the search what the device knows of the use of the notes, so a note
+ * that a person changed or opened lately comes before one that matches alike.
+ */
+export function rankDeviceSearchBy(
+  known: ReadonlyMap<string, NoteSignals>,
+): void {
+  signals = known;
+  void ready.then(() => {
+    if (signals === known && worker !== null)
+      post({ type: 'use', signals: [...known] });
+  });
+}
+
 /** Searches the notes that the last `prepareDeviceSearch` gave. */
 export async function searchDevice(
   query: string,
@@ -347,15 +363,17 @@ export async function searchDevice(
       if (failure instanceof Superseded) throw failure;
       signal.throwIfAborted();
     }
-  // With no worker the page searches as it did before the worker: it reads
-  // the notes for the query and parses a bounded number of them, into a
-  // cache of this account that a close drops.
-  const [{ createReadableCache, searchLocal }, files] = await Promise.all([
+  // With no worker the page searches on its own thread: it reads the notes
+  // for the query and parses a bounded number of them, into an index of this
+  // account that a close drops.
+  const [{ createNoteIndex }, files] = await Promise.all([
     import('./device-search-local.ts'),
     state.source.read(),
   ]);
   signal.throwIfAborted();
   if (held !== state) return { hits: [], complete: true };
-  state.pageCache ??= createReadableCache();
-  return { hits: searchLocal(query, files, state.pageCache), complete: true };
+  state.pageIndex ??= createNoteIndex();
+  state.pageIndex.replace(files);
+  state.pageIndex.use(signals);
+  return { hits: state.pageIndex.search(query), complete: true };
 }

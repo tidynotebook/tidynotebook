@@ -492,7 +492,7 @@ export {
   syncProtocolVersion,
   syncRetentionDays,
 } from './files/snapshot.ts';
-export type { ExcerptPart, SearchHit } from './search/service.ts';
+export * from './search/index.ts';
 export {
   defaultSearchLimit,
   maxSearchLimit,

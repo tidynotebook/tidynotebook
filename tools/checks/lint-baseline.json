@@ -826,16 +826,10 @@
       "size": 48
     },
     {
-      "rule": "max-lines",
-      "file": "apps/web/src/shell/command-palette.tsx",
-      "match": "File",
-      "size": 825
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 396
+      "size": 385
     },
     {
       "rule": "max-lines-per-function",

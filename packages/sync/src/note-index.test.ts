@@ -1,12 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultSearchLimit, type SearchHit } from '@tidynotebook/core';
+import { rankedQueries, searchCorpus } from '../test-data/search-corpus.ts';
 import {
-  createReadableCache,
-  localSearchLimit,
+  createNoteIndex,
   maxParsesPerQuery,
-  searchLocal,
   type LocalSearchFile,
-} from './local-search.ts';
+  type NoteIndex,
+} from './note-index.ts';
+
+/** An index of these notes with every text parsed. */
+function indexOf(files: readonly LocalSearchFile[]): NoteIndex {
+  const index = createNoteIndex();
+  for (const file of files) index.put(file);
+  while (index.readNext());
+  return index;
+}
+
+function searchLocal(
+  query: string,
+  files: readonly LocalSearchFile[],
+): readonly SearchHit[] {
+  return indexOf(files).search(query);
+}
 
 /** The excerpt as one string, for a readable assertion. */
 function excerptText(excerpt: readonly { readonly text: string }[]): string {
@@ -184,19 +200,11 @@ await test('a word that the Markdown writes in parts is found as a reader reads 
       text: 'It was un**believ**able.\n',
     },
   ];
-  const cache = createReadableCache();
-  assert.deepEqual(
-    searchLocal('at&t', files, cache).map((hit) => hit.fileId),
-    ['one'],
-  );
-  assert.deepEqual(
-    searchLocal('foo_bar', files, cache).map((hit) => hit.fileId),
-    ['two'],
-  );
-  assert.deepEqual(
-    searchLocal('unbelievable', files, cache).map((hit) => hit.fileId),
-    ['three'],
-  );
+  const index = indexOf(files);
+  const found = (query: string) => index.search(query).map((hit) => hit.fileId);
+  assert.deepEqual(found('at&t'), ['one']);
+  assert.deepEqual(found('foo_bar'), ['two']);
+  assert.deepEqual(found('unbelievable'), ['three']);
 });
 
 /** A workspace of `count` short notes that no query word below matches. */
@@ -209,45 +217,106 @@ function workspace(count: number): readonly LocalSearchFile[] {
   }));
 }
 
-await test('a query parses a bounded number of notes and each revision once', () => {
-  // Each key parsed every note that passed the filter, on the main thread, with
-  // no bound: 5000 parses for a query over 5000 notes, and as many again for
-  // the next key.
-  const files = workspace(5000);
-  const cache = createReadableCache();
-  assert.deepEqual(searchLocal('zebra', files, cache), []);
-  assert.equal(cache.parses(), maxParsesPerQuery);
-  // The next keys read the next notes and none of the notes already read.
-  for (let key = 1; key * maxParsesPerQuery < 5000; key += 1)
-    searchLocal('zebra', files, cache);
-  assert.equal(cache.parses(), 5000);
-  // Once every revision is read, a query parses nothing.
-  searchLocal('line', files, cache);
-  searchLocal('zebra', files, cache);
-  assert.equal(cache.parses(), 5000);
+await test('a query before the warm up parses the notes that hold its words', () => {
+  const index = createNoteIndex();
+  for (const file of workspace(5000)) index.put(file);
+  index.put({
+    fileId: 'late',
+    path: 'zz/Late.md',
+    revisionId: 'r',
+    text: 'The zebra sleeps.',
+  });
+  assert.deepEqual(
+    index.search('zebra').map((hit) => hit.fileId),
+    ['late'],
+  );
+  assert.equal(index.parses(), 1);
+  assert.equal(index.search('line').length, defaultSearchLimit);
+  assert.equal(index.parses(), 1 + maxParsesPerQuery);
+  assert.equal(index.complete(), false);
+  while (index.readNext());
+  assert.equal(index.complete(), true);
+  assert.equal(index.parses(), 5001);
 });
 
-await test('a query that matches every note stops at the limit of its answer', () => {
-  const files = workspace(5000);
-  const cache = createReadableCache();
-  assert.equal(searchLocal('line', files, cache).length, localSearchLimit);
-  assert.equal(cache.parses(), localSearchLimit);
+await test('a changed, a moved and a removed note leave no old words', () => {
+  const file = { fileId: 'a', path: 'Boat.md', revisionId: 'r', text: 'alpha' };
+  const index = indexOf([file]);
+  const found = (query: string) => index.search(query).map((hit) => hit.path);
+  index.put({ ...file, text: 'beta' });
+  while (index.readNext());
+  assert.deepEqual(found('alpha'), []);
+  assert.deepEqual(found('beta'), ['Boat.md']);
+  index.put({ ...file, path: 'Ship.md', text: 'beta' });
+  while (index.readNext());
+  assert.deepEqual(found('boat'), []);
+  assert.deepEqual(found('ship'), ['Ship.md']);
+  index.replace([]);
+  assert.deepEqual(found('beta'), []);
 });
 
-await test('a changed draft is read again and a hit keeps its entry', () => {
-  const cache = createReadableCache(2);
-  const first = { fileId: 'a', path: 'A.md', revisionId: 'r', text: 'alpha' };
-  const second = { fileId: 'b', path: 'B.md', revisionId: 'r', text: 'beta' };
-  const third = { fileId: 'c', path: 'C.md', revisionId: 'r', text: 'gamma' };
-  searchLocal('x', [first, second], cache);
-  assert.equal(cache.parses(), 2);
-  // A hit on the first moves it to the end, so the second goes for the third.
-  assert.equal(cache.cached(first), 'alpha');
-  cache.read(third);
-  assert.equal(cache.cached(first), 'alpha');
-  assert.equal(cache.cached(second), null);
-  // A draft keeps its revision and changes its text, so it is read again.
-  assert.equal(cache.cached({ ...first, text: 'alpha two' }), null);
+await test('many changes keep the answers right when the index is made again', () => {
+  const files = workspace(100);
+  const index = indexOf(files);
+  for (let round = 0; round < 40; round += 1)
+    for (const file of files)
+      index.put({ ...file, text: `round${String(round)} text` });
+  while (index.readNext());
+  assert.equal(index.search('round38').length, 0);
+  assert.equal(index.search('round39', 200).length, 100);
+});
+
+await test('each query of the ranking set finds its note first', () => {
+  const files = searchCorpus(1200);
+  const now = Date.parse('2026-12-20T09:00:00Z');
+  const index = createNoteIndex(() => now);
+  index.replace(files);
+  index.use(
+    new Map(
+      files.map((file) => [
+        file.fileId,
+        { changedAt: Date.parse(file.updatedAt), openedAt: null, opens: 0 },
+      ]),
+    ),
+  );
+  while (index.readNext());
+  for (const { query, first, about } of rankedQueries)
+    assert.equal(index.search(query)[0]?.path ?? '', first, about);
+});
+
+await test('a note that a person opens often comes before its twin', () => {
+  const now = Date.parse('2026-12-20T09:00:00Z');
+  const index = createNoteIndex(() => now);
+  const twin = { path: 'a/Roadmap.md', revisionId: 'r', text: 'Goals.' };
+  index.put({ ...twin, fileId: 'first' });
+  index.put({ ...twin, fileId: 'opened', path: 'b/Roadmap.md' });
+  index.use(
+    new Map([
+      ['opened', { changedAt: null, openedAt: now - 3_600_000, opens: 9 }],
+    ]),
+  );
+  assert.deepEqual(
+    index.search('roadmap').map((hit) => hit.fileId),
+    ['opened', 'first'],
+  );
+});
+
+await test('the excerpt keeps its marks right in a text that a fold makes longer', () => {
+  const [hit] = searchLocal('strasse bridge', [
+    {
+      fileId: 'one',
+      path: 'One.md',
+      revisionId: 'r',
+      text: `${'ß'.repeat(20)} Große Straße and a bridge.`,
+    },
+  ]);
+  assert.deepEqual(
+    (hit?.excerpt ?? []).filter((part) => part.marked),
+    [
+      { text: 'Straße', marked: true },
+      { text: 'bridge', marked: true },
+    ],
+  );
 });
 
 await test('a note whose HTML nests too deep is found by its source and fails no search', () => {

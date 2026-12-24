@@ -1,4 +1,4 @@
-import type { SearchHit } from '@tidynotebook/core';
+import type { NoteSignals, SearchHit } from '@tidynotebook/core';
 import type { LocalChange, LocalSearchFile } from '@tidynotebook/sync';
 
 /** A change to the notes that the worker holds. */
@@ -18,7 +18,14 @@ export type DeviceSearchQuery = {
   readonly query: string;
 };
 
-export type DeviceSearchMessage = DeviceSearchSync | DeviceSearchQuery;
+/** What the device knows of the use of each note. */
+export type DeviceSearchUse = {
+  readonly type: 'use';
+  readonly signals: readonly (readonly [string, NoteSignals])[];
+};
+
+export type DeviceSearchMessage =
+  DeviceSearchSync | DeviceSearchQuery | DeviceSearchUse;
 
 export type DeviceSearchReply = {
   readonly type: 'hits';

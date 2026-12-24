@@ -106,7 +106,7 @@ await test('a name match comes before a content match', () => {
   const ranked = rankNotes('roadmap', notes, hits, 10);
   assert.deepEqual(
     ranked.map((match) => match.fileId),
-    ['b', 'a', 'c'],
+    ['a', 'b', 'c'],
   );
   assert.equal(ranked[0]?.excerpt, null);
   assert.equal(ranked[1]?.excerpt, null);
@@ -137,6 +137,36 @@ await test('a content match keeps the rank of the search that gave it', () => {
   assert.deepEqual(
     ranked.map((match) => match.fileId),
     ['c', 'a'],
+  );
+});
+
+await test('the later answer of the server moves no row of the device', () => {
+  const device = [
+    { fileId: 'x', path: 'x.md', excerpt: [] },
+    { fileId: 'y', path: 'y.md', excerpt: [] },
+  ];
+  const server = [
+    { fileId: 'z', path: 'z.md', excerpt: [] },
+    { fileId: 'y', path: 'y.md', excerpt: [] },
+  ];
+  assert.deepEqual(
+    mergeHits(server, device).map((hit) => hit.fileId),
+    ['x', 'y', 'z'],
+  );
+});
+
+await test('the words of a name match in any order and without accents', () => {
+  const list = [
+    { fileId: 'a', path: 'Trip to Málaga.md', updatedAt: '2026-01-01' },
+    { fileId: 'b', path: 'Malaga.md', updatedAt: '2026-01-01' },
+  ];
+  assert.deepEqual(
+    rankNotes('malaga trip', list, [], 5).map((match) => match.fileId),
+    ['a'],
+  );
+  assert.deepEqual(
+    rankNotes('malaga', list, [], 5).map((match) => match.fileId),
+    ['b', 'a'],
   );
 });
 
@@ -405,7 +435,7 @@ await test('a newer device answer replaces the early device hits before the serv
   const full = [hit('best'), hit('early-0')];
   assert.deepEqual(
     shownHits(first, full, server, known).map((match) => match.fileId),
-    ['server', 'best', 'early-0'],
+    ['best', 'early-0', 'server'],
   );
 });
 

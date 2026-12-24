@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readableCacheSize, type LocalSearchFile } from '@tidynotebook/sync';
+import type { LocalSearchFile } from '@tidynotebook/sync';
 import type { DeviceSearchOutput } from './device-search-protocol.ts';
 
 const posted: DeviceSearchOutput[] = [];
@@ -58,30 +58,4 @@ await test('a change of one note after the warm up keeps the answer complete', (
     ['n5'],
   );
   assert.deepEqual(posted, []);
-});
-
-await test('a workspace larger than the cache keeps every note after the warm up', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  posted.length = 0;
-  // More notes than the cache held at first: a cache that kept its size
-  // dropped the first notes, and a query past its parse bound missed them.
-  const count = readableCacheSize + 400;
-  handle({
-    type: 'sync',
-    reset: true,
-    upserts: notes(count, (index) => (index === 399 ? 'cobalt' : 'plain')),
-    removes: [],
-  });
-  assert.equal(
-    handle({ type: 'query', id: 4, query: 'cobalt' })?.complete,
-    false,
-  );
-  t.mock.timers.runAll();
-  assert.deepEqual(posted, [{ type: 'warmed' }]);
-  const answer = handle({ type: 'query', id: 5, query: 'cobalt' });
-  assert.equal(answer?.complete, true);
-  assert.deepEqual(
-    answer?.hits.map((hit) => hit.fileId),
-    ['n399'],
-  );
 });
