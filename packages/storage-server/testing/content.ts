@@ -180,9 +180,8 @@ export function changeNotes(
   if (first === undefined) throw new Error('Give one change or more.');
   const input = {
     ...first,
-    expectedHeads: Object.assign(
-      {},
-      ...inputs.map(({ expectedHeads }) => expectedHeads),
+    expectedHeads: Object.fromEntries(
+      inputs.flatMap(({ expectedHeads }) => Object.entries(expectedHeads)),
     ),
     revisions: inputs.flatMap(({ revisions }) => revisions),
   };
