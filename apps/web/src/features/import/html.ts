@@ -9,8 +9,7 @@ import type { SourceFile } from './sources.ts';
 import { ZipRefusedError } from './zip-reader.ts';
 
 const page = /\.html?$/i;
-const imageInText =
-  /(["'])data:image\/([a-z]+)[^"',]*;base64,((?:[a-z\d+/=\s]|&#(?:xA|xD|10|13);)+)\1/gi;
+const imageInText = /(["'])data:image\/([a-z]+)[^"',]*;base64,/gi;
 
 /** A larger page has its images in its text, and goes through one time. */
 const maxPageBytes = 64 * 1024 * 1024;
@@ -68,25 +67,52 @@ function placeOf({ path, name = path, origin }: Facts) {
   };
 }
 
+type ImageInText = {
+  readonly type: string;
+  /** Where the address starts and ends, and where its data starts. */
+  readonly from: number;
+  readonly data: number;
+  readonly to: number;
+};
+
+/**
+ * The images in a text. A regular expression that reads the data of a large
+ * image fills the stack, so this looks for the end of the data.
+ */
+function* imagesIn(html: string): Generator<ImageInText> {
+  let to = 0;
+  for (const { 0: start, 1: quote = '', 2: type = '', index } of html.matchAll(
+    imageInText,
+  )) {
+    if (index < to) continue;
+    const data = index + start.length;
+    to = html.indexOf(quote, data);
+    if (to < 0) return;
+    yield { type, from: index + 1, data, to };
+  }
+}
+
 /** The images that stand in the text of a note. */
 export function picturesIn(html: string, note: Facts): readonly SourceFile[] {
   const place = placeOf(note);
-  return Array.from(
-    html.matchAll(imageInText),
-    ([, , type = '', data = ''], index) =>
-      pictureOf(bytesOfBase64(data), place(index + 1, type)),
+  return Array.from(imagesIn(html), ({ type, data, to }, index) =>
+    pictureOf(bytesOfBase64(html.slice(data, to)), place(index + 1, type)),
   );
 }
 
 /** The text with the address of each image that `picturesIn` gives. */
 export function withPictures(html: string, note: Facts): string {
   const place = placeOf(note);
+  const parts: string[] = [];
   let number = 0;
-  return html.replace(imageInText, (_, quote: string, type: string) => {
+  let end = 0;
+  for (const { type, from, to } of imagesIn(html)) {
     number += 1;
     const { path } = place(number, type);
-    return `${quote}${portableRelativePath(note.path, path)}${quote}`;
-  });
+    parts.push(html.slice(end, from), portableRelativePath(note.path, path));
+    end = to;
+  }
+  return parts.join('') + html.slice(end);
 }
 
 /** The files with a Markdown note for each page, and its images beside it. */

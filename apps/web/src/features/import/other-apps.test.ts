@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { picturesIn, withPictures } from './html.ts';
 import { fromKeep } from './keep.ts';
 import { localDay } from './note-properties.ts';
 import { md5 } from './md5.ts';
@@ -365,6 +366,19 @@ await test('a page in HTML becomes a note, with the images in its text', async (
     'attachments/site/a/image 1.png': '',
   });
   assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'damaged' }]);
+});
+
+await test('a large image in the text of a page comes in', () => {
+  const html = `<img src="data:image/png;base64,${'QUJD'.repeat(3_000_000)}" alt="a">`;
+  const note = { path: 'a.html', name: 'a.md', origin: 0 };
+  assert.deepEqual(
+    picturesIn(html, note).map(({ path, size }) => [path, size]),
+    [['a.html/image 1.png', 9_000_000]],
+  );
+  assert.equal(
+    withPictures(html, note),
+    '<img src="a.html/image%201.png" alt="a">',
+  );
 });
 
 await test('MD5 gives the values of its standard', () => {
