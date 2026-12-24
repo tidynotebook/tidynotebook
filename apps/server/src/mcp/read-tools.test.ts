@@ -304,6 +304,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
               colorSlot: 2,
             },
           ],
+          app: { name: 'Connected app' },
         },
       ],
       nextCursor: null,

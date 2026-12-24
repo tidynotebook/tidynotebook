@@ -279,6 +279,22 @@ export function readableText(
   return readableTextOf(parseMarkdown(source), options);
 }
 
+/** The readable text of one note, with the text of its headings apart. */
+export function readableNote(
+  source: string,
+  options: ReadableTextOptions = {},
+): { readonly text: string; readonly headings: readonly string[] } {
+  const tree = parseMarkdown(source);
+  return { text: readableTextOf(tree, options), headings: headingsOf(tree) };
+}
+
+/** The text of each heading of a parsed tree, in order. */
+export function headingsOf(tree: Root): readonly string[] {
+  return tree.children.flatMap((node) =>
+    node.type === 'heading' ? [toString(node)] : [],
+  );
+}
+
 /** Count content words without counting generated block separators or syntax. */
 export function markdownWordCount(source: string): number {
   const text = textOf(parseMarkdown(source), null, ' ');
