@@ -277,6 +277,7 @@ export {
   OrderedListIcon,
   PanelLeftIcon,
   PencilIcon,
+  MinusIcon,
   PlusIcon,
   QuoteIcon,
   SearchIcon,
@@ -415,6 +416,9 @@ export { FieldPopover as Popover } from './field-popover.tsx';
 export { Viewport, CanvasImage } from './primitives.tsx';
 export { FieldButton } from './controls.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
+export { tileClassName } from './choice-tile-classes.ts';
+export { TypefaceTile } from './choice-tile.tsx';
+export { Stepper } from './stepper.tsx';
 export { FieldGroup } from './controls.tsx';
 export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';

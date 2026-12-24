@@ -1176,8 +1176,8 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
     row: { account_id: string; };
   };
-  "update account_preferences set theme=$2, theme_family=$3, spell_check=$4,\n            time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,\n            task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,\n            start_view=$11, usage_analytics=$12, updated_at=now() where account_id=$1": {
-    values: readonly [string | null, string | null, string | null, boolean | null, string | null, boolean | null, number | null, boolean | null, boolean | null, unknown, string | null, boolean | null];
+  "update account_preferences set theme=$2, theme_family=$3, spell_check=$4,\n            time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,\n            task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,\n            start_view=$11, usage_analytics=$12, display=display || $13::jsonb,\n            updated_at=now() where account_id=$1": {
+    values: readonly [string | null, string | null, string | null, boolean | null, string | null, boolean | null, number | null, boolean | null, boolean | null, unknown, string | null, boolean | null, unknown];
     row: {  };
   };
   "update account_preferences set theme_family = default, updated_at = now()\n             where account_id = $1 and theme_family = $2": {

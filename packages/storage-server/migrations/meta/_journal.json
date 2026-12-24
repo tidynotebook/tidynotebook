@@ -635,8 +635,15 @@
     {
       "idx": 90,
       "version": "7",
-      "when": 1798141530657,
-      "tag": "0090_app_changes",
+      "when": 1798139125142,
+      "tag": "0090_display_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1798141778285,
+      "tag": "0091_app_changes",
       "breakpoints": true
     }
   ]
