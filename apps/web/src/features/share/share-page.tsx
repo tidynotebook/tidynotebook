@@ -5,7 +5,7 @@
  * changes its name or its words, and chooses where it goes.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   Button,
   EmptyState,
@@ -18,20 +18,52 @@ import {
   TextAreaField,
   TextField,
 } from '@tidynotebook/ui';
+import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { queryValue } from '../../lib/address-query.ts';
 import { shareTitle } from '../../pwa/app-entries.ts';
+import { finishSharedItem } from '../../pwa/shared-item-saved.ts';
+import {
+  arrivalOf,
+  maxSharedBytes,
+  maxSharedFiles,
+  updateSharedItem,
+  type SharedItem,
+} from '../../pwa/shared-items.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
-import { holdTextFor } from '../editor/held-text.ts';
+import { dropHeldText } from '../editor/held-text.ts';
 import { draftOf, type SharedDraft } from './shared-draft.ts';
 import { useSaveShared } from './use-save-shared.ts';
 import { useSharedItem } from './use-shared-item.ts';
 
-const receiveProblems: Readonly<Record<string, string>> = {
-  worker:
-    'The shared item did not arrive, because this app was not up to date. It is up to date now. Share the item again.',
-  '1': 'The shared item could not be kept on this device. Free space and share it again.',
-};
+/** Why an item did not arrive, by the reason that the address names. */
+const arrivalProblems: ReadonlyMap<string, string> = new Map([
+  [
+    'worker',
+    'The shared item did not arrive, because this app is not up to date. Update the app, then share the item again.',
+  ],
+  [
+    'text',
+    'The shared text is too long for one note, so the app did not keep it. Share it in smaller parts.',
+  ],
+  [
+    'files',
+    `The app takes ${String(maxSharedFiles)} files at a time, so it did not keep these. Share fewer files.`,
+  ],
+  [
+    'size',
+    `The app takes ${String(maxSharedBytes / 1024 / 1024)} MB at a time, so it did not keep this item. Share fewer files.`,
+  ],
+  [
+    'full',
+    'Too many shared items wait on this device, so the app did not keep the new one. Save or discard the items that wait, then share it again.',
+  ],
+  ['read', 'This device could not read the shared items. Load the page again.'],
+  [
+    '1',
+    'The shared item could not be kept on this device. Free space and share it again.',
+  ],
+]);
 
 /** The pictures of an item, small, so the person knows what arrived. */
 function ImageStrip({ files }: { readonly files: readonly File[] }) {
@@ -62,14 +94,19 @@ function SaveForm({
   draft,
   count,
   workspaceId,
-  onDone,
+  onGone,
+  onStopped,
 }: {
   readonly draft: SharedDraft;
   readonly count: number;
   readonly workspaceId: string;
-  readonly onDone: () => void;
+  readonly onGone: () => void;
+  readonly onStopped: (saved: number, problem: string) => void;
 }): ReactNode {
-  const form = useSaveShared(draft, workspaceId);
+  const form = useSaveShared(draft, workspaceId, {
+    gone: onGone,
+    stopped: onStopped,
+  });
   const { name, text, busy, waitsForNetwork } = form;
   const { images, others } = draft;
   return (
@@ -82,7 +119,7 @@ function SaveForm({
         error={form.noteName === null ? 'Type a name.' : undefined}
       />
       {images.length > 0 && <ImageStrip files={images} />}
-      {text === '' && images.length > 0 ? null : (
+      {draft.first.text === '' && images.length > 0 ? null : (
         <TextAreaField
           id="shared-text"
           label="Text"
@@ -130,11 +167,7 @@ function SaveForm({
             New to-do
           </Button>
         )}
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() => void form.discard().then(onDone)}
-        >
+        <Button variant="ghost" disabled={busy} onClick={form.discard}>
           Discard
         </Button>
       </Inline>
@@ -149,53 +182,126 @@ function SaveForm({
   );
 }
 
+/** Asks before it shows an item that came while nobody was signed in. */
+function OwnerQuestion({
+  item,
+  onAnswer,
+}: {
+  readonly item: SharedItem;
+  readonly onAnswer: (mine: boolean) => void;
+}): ReactNode {
+  const arrival = new Date(arrivalOf(item)).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  return (
+    <Stack gap={4}>
+      <Notice
+        message={`An item arrived on this device while nobody was signed in: ${arrival}. Open it only if you shared it.`}
+      />
+      <Inline gap={2} wrap>
+        <Button onClick={() => onAnswer(true)}>I shared it</Button>
+        <Button variant="ghost" onClick={() => onAnswer(false)}>
+          Discard
+        </Button>
+      </Inline>
+    </Stack>
+  );
+}
+
+/** What a save left behind when it stopped after some notes of an item. */
+type StoppedSave = {
+  readonly id: string;
+  readonly saved: number;
+  readonly problem: string;
+};
+
+/** The draft of the item that this account can open. */
+function useDraft(
+  item: SharedItem | null,
+  stopped: StoppedSave | null,
+): SharedDraft | null {
+  const [draft, setDraft] = useState<SharedDraft | null>(null);
+  const saved = stopped?.id === item?.id ? (stopped?.saved ?? 0) : 0;
+  useEffect(() => {
+    if (item === null || item.owner === null) return;
+    let current = true;
+    void draftOf({ ...item, saved: Math.max(item.saved, saved) }).then(
+      (next) => {
+        if (current) setDraft(next);
+      },
+    );
+    return () => {
+      current = false;
+      setDraft(null);
+    };
+  }, [item, saved]);
+  return draft;
+}
+
 export function SharePage(): ReactNode {
   useDocumentTitle(shareTitle);
   const { workspaceId = '' } = useParams();
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  const accountId = useSession().account?.accountId ?? null;
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
-  const { waiting, readAgain } = useSharedItem();
-  const [draft, setDraft] = useState<SharedDraft | null>(null);
+  const { waiting, failure, readAgain } = useSharedItem(accountId);
+  const [stopped, setStopped] = useState<StoppedSave | null>(null);
   // The person came back, so an earlier choice of today's note is over.
-  useEffect(() => holdTextFor(null), []);
+  useEffect(dropHeldText, []);
   const item = waiting.kind === 'item' ? waiting.item : null;
-  useEffect(() => {
+  const draft = useDraft(item, stopped);
+  const problem =
+    arrivalProblems.get(failure ?? queryValue(search, 'failed') ?? '') ??
+    (stopped?.id === item?.id ? stopped?.problem : undefined);
+  const next = (): void => {
+    if (search !== '') void navigate(pathname, { replace: true });
+    readAgain();
+  };
+  const discard = (id: string): void => void finishSharedItem(id).then(next);
+  const answerOwner = (mine: boolean): void => {
     if (item === null) return;
-    let current = true;
-    void draftOf(item).then((next) => {
-      if (current) setDraft(next);
-    });
-    return () => {
-      current = false;
-    };
-  }, [item]);
-  const failure =
-    waiting.kind === 'failed'
-      ? receiveProblems['1']
-      : receiveProblems[queryValue(search, 'failed') ?? ''];
+    if (!mine) discard(item.id);
+    else
+      void updateSharedItem(window.caches, item.id, { owner: accountId }).then(
+        readAgain,
+      );
+  };
 
-  if (waiting.kind === 'item' && draft?.item === waiting.item)
-    return (
-      <Page>
-        <PageHeader title={shareTitle} />
-        {failure !== undefined && <Notice tone="problem" message={failure} />}
-        {readOnly ? (
-          <Notice message="You can only view this workspace. Open a workspace where you can write, then save the item there." />
-        ) : (
-          <SaveForm
-            key={draft.item.id}
-            draft={draft}
-            count={waiting.count}
-            workspaceId={workspaceId}
-            onDone={readAgain}
-          />
-        )}
-      </Page>
+  let body: ReactNode = null;
+  if (item !== null && item.owner === null)
+    body = <OwnerQuestion item={item} onAnswer={answerOwner} />;
+  else if (item !== null && readOnly)
+    body = (
+      <Stack gap={4}>
+        <Notice message="You can only view this workspace. Open a workspace where you can write, then save the item there." />
+        <Inline>
+          <Button variant="ghost" onClick={() => discard(item.id)}>
+            Discard
+          </Button>
+        </Inline>
+      </Stack>
     );
+  else if (waiting.kind === 'item' && draft !== null)
+    body = (
+      <SaveForm
+        key={`${draft.item.id}:${String(draft.item.saved)}`}
+        draft={draft}
+        count={waiting.count}
+        workspaceId={workspaceId}
+        onGone={next}
+        onStopped={(saved, reason) =>
+          setStopped({ id: draft.item.id, saved, problem: reason })
+        }
+      />
+    );
+  else if (waiting.kind !== 'none')
+    body = <LoadingState label="Loading the shared item" />;
   return (
     <Page
       emptyState={
-        failure === undefined && waiting.kind === 'none' ? (
+        problem === undefined && waiting.kind === 'none' ? (
           <EmptyState
             title="Nothing waits here"
             description="Share text, a link, an image or a text file from another app, and it shows here."
@@ -204,11 +310,8 @@ export function SharePage(): ReactNode {
       }
     >
       <PageHeader title={shareTitle} />
-      {failure !== undefined ? (
-        <Notice tone="problem" message={failure} />
-      ) : waiting.kind === 'none' ? null : (
-        <LoadingState label="Loading the shared item" />
-      )}
+      {problem !== undefined && <Notice tone="problem" message={problem} />}
+      {body}
     </Page>
   );
 }

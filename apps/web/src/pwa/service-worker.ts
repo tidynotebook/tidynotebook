@@ -36,8 +36,13 @@ import {
   type PushScope,
 } from './push-message.ts';
 import { createReminderDisplays } from './reminder-displays.ts';
-import { sharedCacheName, sharePath } from './app-entries.ts';
-import { keepSharedItem, sharedItemOfForm } from './shared-items.ts';
+import { accountCacheName, sharedCacheName, sharePath } from './app-entries.ts';
+import {
+  accountOfDevice,
+  arrivalFailure,
+  keepSharedItem,
+  sharedItemOfForm,
+} from './shared-items.ts';
 import {
   forEachBounded,
   isCacheableAsset,
@@ -290,11 +295,12 @@ async function receiveShare(request: Request): Promise<Response> {
       await keepSharedItem(
         self.caches,
         item,
+        await accountOfDevice(self.caches),
         Date.now(),
         self.crypto.randomUUID(),
       );
-  } catch {
-    address = `${sharePath}?failed=1`;
+  } catch (error) {
+    address = `${sharePath}?failed=${arrivalFailure(error)}`;
   }
   return Response.redirect(address, 303);
 }
@@ -355,7 +361,8 @@ self.addEventListener('activate', (event) => {
             if (
               name !== appCacheName &&
               name !== pinnedCacheName &&
-              name !== sharedCacheName
+              name !== sharedCacheName &&
+              name !== accountCacheName
             )
               await self.caches.delete(name);
           }),

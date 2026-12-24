@@ -16,9 +16,13 @@ export type DailyNotesValue = {
   readonly saveProblem: string | null;
   /**
    * Opens the note of a date, and makes it first when there is none.
-   * `opening` hears which note it is and its path, before the note opens.
+   * `opening` hears which note it is and its path, before the note opens. The
+   * answer says whether the note opened.
    */
-  readonly open: (date: CalendarDate, opening?: DailyNoteListener) => void;
+  readonly open: (
+    date: CalendarDate,
+    opening?: DailyNoteListener,
+  ) => Promise<boolean>;
   /** True while the note list that a lookup needs is still loading. */
   readonly waiting: boolean;
   /** Why the last open did not happen. */
@@ -29,7 +33,7 @@ export const DailyNotesContext = createContext<DailyNotesValue>({
   settings: { status: 'loading' },
   save: () => {},
   saveProblem: null,
-  open: () => {},
+  open: () => Promise.resolve(false),
   waiting: true,
   openProblem: null,
 });

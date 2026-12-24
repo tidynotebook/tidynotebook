@@ -53,8 +53,13 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         { save: saveOpenNotes, unwritten: hasUnwrittenWords },
       );
-      if (found === 'none') await session.signOut();
-      else setWaiting(found);
+      if (found !== 'none') {
+        setWaiting(found);
+        return;
+      }
+      const { sharedItemWaits } = await import('../pwa/shared-items.ts');
+      if (await sharedItemWaits(accountId)) setWaiting('shared');
+      else await session.signOut();
     };
     void signOut().finally(() => {
       checking.current = false;

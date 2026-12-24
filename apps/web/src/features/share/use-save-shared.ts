@@ -4,11 +4,12 @@ import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { storableName } from '../../lib/shared-text.ts';
-import { sharedItemGone } from '../../pwa/app-entries.ts';
-import { removeSharedItem } from '../../pwa/shared-items.ts';
+import { sharedItemsChanged } from '../../pwa/app-entries.ts';
+import { finishSharedItem } from '../../pwa/shared-item-saved.ts';
+import { savingSharedItem, updateSharedItem } from '../../pwa/shared-items.ts';
 import { today } from '../daily-notes/account-day.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
-import { holdTextFor } from '../editor/held-text.ts';
+import { dropHeldText, holdTextFor } from '../editor/held-text.ts';
 import { uploadImage, type UploadedImage } from '../editor/upload-image.ts';
 import { useOnline } from '../editor/use-online.ts';
 import type { NewTaskWords } from '../tasks/use-add-task.ts';
@@ -22,9 +23,18 @@ import type { SharedDraft } from './shared-draft.ts';
 
 /**
  * The name and the words of a shared item, and the places it can go. The item
- * leaves the device storage only after its note or its to-do holds the words.
+ * leaves the device storage only after this device stored its note or its to-do.
  */
-export function useSaveShared(draft: SharedDraft, workspaceId: string) {
+export function useSaveShared(
+  draft: SharedDraft,
+  workspaceId: string,
+  heard: {
+    /** The item is in no storage now. */
+    readonly gone: () => void;
+    /** A save stopped after this many notes of the item. */
+    readonly stopped: (saved: number, problem: string) => void;
+  },
+) {
   const navigate = useNavigate();
   const session = useSession();
   const { store } = useLocalStore();
@@ -40,10 +50,6 @@ export function useSaveShared(draft: SharedDraft, workspaceId: string) {
   const { item, images, others } = draft;
   const noteName = storableName(name);
   const waitsForNetwork = images.length > 0 && !online;
-  const taken = async (): Promise<void> => {
-    await removeSharedItem(window.caches, item.id);
-    window.dispatchEvent(new Event(sharedItemGone));
-  };
 
   /** The pictures in the workspace. A second try sends only what is missing. */
   async function sendImages(
@@ -76,15 +82,24 @@ export function useSaveShared(draft: SharedDraft, workspaceId: string) {
       setProblem('Local storage is unavailable, so the item was not saved.');
       return;
     }
-    if (![text, ...others.map((note) => note.text)].every(fitsNote)) {
+    if (!fitsNote(text)) {
       setProblem('The text is too long for one note. Make it shorter.');
       return;
     }
     setBusy(true);
     setProblem('');
     try {
-      const sent = await sendImages(store);
-      if (sent !== null) await write(store, accountId, sent);
+      const answer = await savingSharedItem(
+        window.caches,
+        item.id,
+        async () => {
+          const sent = await sendImages(store);
+          if (sent !== null) await write(store, accountId, sent);
+        },
+      );
+      if (answer === 'busy')
+        setProblem('Another window of this app saves this item now.');
+      if (answer === 'gone') heard.gone();
     } catch (failure) {
       setProblem(saveProblem(failure));
     } finally {
@@ -94,32 +109,47 @@ export function useSaveShared(draft: SharedDraft, workspaceId: string) {
 
   const saveNote = () =>
     save(async (open, account, sent) => {
+      const notes = [{ name: noteName ?? draft.first.name, text }, ...others];
+      let saved = 0;
       const made = await createSharedNotes(
         { store: open, accountId: account, workspaceId },
-        [{ name: noteName ?? draft.first.name, text }, ...others],
+        notes,
         sent,
-      );
-      await taken();
+        async (count) => {
+          saved = count;
+          if (count === notes.length) return;
+          // A full device can refuse this. The page then still knows it.
+          await updateSharedItem(window.caches, item.id, {
+            saved: item.saved + count,
+          }).catch(() => {});
+        },
+      ).catch((failure: unknown) => {
+        if (saved === 0) throw failure;
+        heard.stopped(item.saved + saved, saveProblem(failure, saved));
+        return null;
+      });
+      if (made === null) return;
+      await finishSharedItem(item.id);
       const [fileId = ''] = made;
       const single = made.length === 1;
-      if (single) holdTextFor({ fileId, text: '' });
+      if (single) void holdTextFor(fileId, '');
       await navigate(`/w/${workspaceId}${single ? `/notes/${fileId}` : ''}`, {
         replace: true,
       });
     });
 
   const saveToday = () =>
-    save((_open, _account, sent) => {
-      daily.open(
+    save(async (_open, _account, sent) => {
+      let stored = Promise.resolve(false);
+      const opened = await daily.open(
         today(session.account?.preferences.tasks?.timeZone),
-        (fileId, path) =>
-          holdTextFor({
-            fileId,
-            text: withImages(text, path, sent),
-            taken: () => void taken(),
-          }),
+        (fileId, path) => {
+          stored = holdTextFor(fileId, withImages(text, path, sent));
+        },
       );
-      return Promise.resolve();
+      if (!opened) dropHeldText();
+      if (await stored) await finishSharedItem(item.id);
+      else window.dispatchEvent(new Event(sharedItemsChanged));
     });
 
   const saveTask = () =>
@@ -127,8 +157,8 @@ export function useSaveShared(draft: SharedDraft, workspaceId: string) {
       const newTask: NewTaskWords = {
         title: name.trim(),
         description: text.trim() === name.trim() ? '' : text.trim(),
+        sharedItem: item.id,
       };
-      await taken();
       await navigate(`/w/${workspaceId}/tasks/inbox?add=1`, {
         replace: true,
         state: { newTask },
@@ -147,6 +177,6 @@ export function useSaveShared(draft: SharedDraft, workspaceId: string) {
     saveNote: () => void saveNote(),
     saveToday: () => void saveToday(),
     saveTask: () => void saveTask(),
-    discard: taken,
+    discard: () => void finishSharedItem(item.id).then(heard.gone),
   };
 }

@@ -176,7 +176,8 @@ export function useShellFrame(workspaceId: string) {
     go: (path) => void navigate(path),
     newNote: newNote.create,
     newFolder,
-    openToday: () => daily.open(today(account?.preferences.tasks?.timeZone)),
+    openToday: () =>
+      void daily.open(today(account?.preferences.tasks?.timeZone)),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
@@ -196,7 +197,7 @@ export function useShellFrame(workspaceId: string) {
 
   const readOnly = openWorkspace?.role === 'viewer';
   useStartAction(store === null ? undefined : openWorkspace?.role, {
-    'new-note': newNote.create,
+    'new-note': () => openDialog({ kind: 'start-note' }),
     today: commands.openToday,
     search: palette.request,
   });

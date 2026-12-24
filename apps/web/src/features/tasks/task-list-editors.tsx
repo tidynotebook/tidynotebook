@@ -41,7 +41,7 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
             )
           : []
       }
-      created={() => add.send({ type: 'added' })}
+      created={add.created}
       {...base}
       initialDate={
         page.list.id === 'today' ? floatingTimeAt(page.now, view.zone).date : ''

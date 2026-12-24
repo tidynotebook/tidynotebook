@@ -30,7 +30,10 @@ export function fitsNote(text: string): boolean {
   return new TextEncoder().encode(text).length <= markdownLimits.maxInputBytes;
 }
 
-/** Makes one note for each entry at a free name, and answers their files. */
+/**
+ * Makes one note for each entry at a free name, and answers their files.
+ * `onMade` hears how many exist after each one.
+ */
 export async function createSharedNotes(
   place: {
     readonly store: LocalStore;
@@ -39,6 +42,7 @@ export async function createSharedNotes(
   },
   notes: readonly SharedNote[],
   images: readonly UploadedImage[],
+  onMade: (made: number) => Promise<void>,
 ): Promise<readonly string[]> {
   const { store, accountId, workspaceId } = place;
   const taken = (await store.listHeldPaths(accountId, workspaceId)).map(
@@ -60,12 +64,18 @@ export async function createSharedNotes(
     );
     taken.push(path);
     made.push(fileId);
+    await onMade(made.length);
   }
   return made;
 }
 
-export function saveProblem(failure: unknown): string {
+/** Why a save failed, after `saved` notes of the item were made. */
+export function saveProblem(failure: unknown, saved = 0): string {
+  const made =
+    saved === 0
+      ? 'The item was not saved.'
+      : `${saved === 1 ? '1 note is' : `${String(saved)} notes are`} saved. The rest still waits here.`;
   return isLocalStorageError(failure) && failure.kind === 'quota'
-    ? 'This device is full, so the item was not saved. Free space and try again.'
-    : 'The item could not be saved on this device. Try again.';
+    ? `${made} This device is full. Free space and try again.`
+    : `${made} Try again.`;
 }

@@ -11,8 +11,8 @@ export const sharePath = '/share';
 /** The title of that page. */
 export const shareTitle = 'Save shared item';
 
-/** The event of the window after an item was saved or discarded. */
-export const sharedItemGone = 'notesapp:shared-item-gone';
+/** The event of the window after an item was saved, discarded or left. */
+export const sharedItemsChanged = 'notesapp:shared-items-changed';
 
 /** The names of the form fields of a share. */
 export const shareFields = {
@@ -27,6 +27,13 @@ export const shareFields = {
  * worker keeps it, and it exists only while an item waits.
  */
 export const sharedCacheName = 'notesapp-shared-v1';
+
+/**
+ * The cache with the account that is signed in. The worker reads no other
+ * storage of the page, and an item that arrives belongs to this account.
+ */
+export const accountCacheName = 'notesapp-account-v1';
+export const accountRecord = '/shared-account';
 
 /** What a shortcut starts in the frame, as the query of its address names it. */
 export const startActions = ['new-note', 'today', 'search'] as const;

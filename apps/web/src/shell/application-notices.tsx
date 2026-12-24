@@ -16,14 +16,16 @@ import {
 import { useOnline } from '../features/editor/use-online.ts';
 import { planActionPath } from '../lib/hosted-plan.ts';
 import { syncStateIsQuiet } from '../lib/sync-state.ts';
-import { sharePath } from '../pwa/app-entries.ts';
 import { UpdateNotice } from './pwa-notices.tsx';
-import { useSharedItemWaits } from './use-shared-item-waits.ts';
 import { usePersistentStorage } from './use-persistent-storage.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 
 const TrialNotice = lazy(async () => ({
   default: (await import('../features/accounts/trial-notice.tsx')).TrialNotice,
+}));
+
+const SharedItemNotice = lazy(async () => ({
+  default: (await import('./shared-item-notice.tsx')).SharedItemNotice,
 }));
 
 /** Whether this session already created one version of any note. */
@@ -100,7 +102,6 @@ export function ApplicationNotices({
   const flushNoteDraft = useFlushNoteDraft();
   const noteOpen = useNoteActions() !== null;
   const trial = session.account?.controls.trialState ?? 'none';
-  const sharedItemWaits = useSharedItemWaits(frame.page);
   return (
     <FrameNotices note={frame.page === 'note' && noteOpen}>
       {trial !== 'none' && (
@@ -122,17 +123,9 @@ export function ApplicationNotices({
         onFlushDrafts={flushNoteDraft}
         onStopQueue={syncSession.stop}
       />
-      {sharedItemWaits && (
-        <Notice message="A shared item waits on this device.">
-          <Button
-            variant="secondary"
-            size="compact"
-            onClick={() => frame.go(`/w/${frame.workspaceId}${sharePath}`)}
-          >
-            Open
-          </Button>
-        </Notice>
-      )}
+      <Suspense fallback={null}>
+        <SharedItemNotice frame={frame} />
+      </Suspense>
       {session.error !== null && <Notice tone="info" message={session.error} />}
       {theme.syncError !== null && (
         <Notice tone="info" message={theme.syncError} />

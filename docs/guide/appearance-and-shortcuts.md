@@ -32,7 +32,7 @@ window.
 
 With the app installed from Chrome or Edge, hold its icon on a phone, or
 right-click it on a computer. The menu has **New note**, **New to-do**,
-**Today's note** and **Search**.
+**Today's note** and **Search**. **New note** asks before it makes the note.
 
 ### Send something to the app
 
@@ -48,8 +48,15 @@ what arrived. Change the name or the text, then select one of these:
 
 Nothing is saved before you select one. The item waits on this device, also when
 you are offline, and a message in the app reminds you of it. Images need a
-connection when you save them. When you sign out, the app deletes the items that
-wait.
+connection when you save them. One item can have 50 files, and the items that
+wait can have 100 MB together. If an item is larger, the app tells you and keeps
+the items that wait already.
+
+An item belongs to the account that was signed in when it arrived. No other
+account on the device can see it. When you sign out while an item waits, the app
+asks if it must keep the item for your next sign-in or remove it. If an item
+arrives while nobody is signed in, the app asks the next person if the item is
+theirs before it shows the item.
 
 On a computer, you can also open a `.md` or `.txt` file from your disk with the
 installed app. The app makes a copy as a note and does not change the file.

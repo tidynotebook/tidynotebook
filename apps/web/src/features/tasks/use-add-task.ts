@@ -13,6 +13,8 @@ import { changeNoticeMs } from './use-change-notice.ts';
 export type NewTaskWords = {
   readonly title: string;
   readonly description: string;
+  /** The shared item that the words came from. It waits until the save. */
+  readonly sharedItem?: string;
 };
 
 const noTaskWords: NewTaskWords = { title: '', description: '' };
@@ -28,7 +30,13 @@ function wordsOfState(state: unknown): NewTaskWords {
     typeof words.title === 'string' &&
     'description' in words &&
     typeof words.description === 'string'
-    ? { title: words.title, description: words.description }
+    ? {
+        title: words.title,
+        description: words.description,
+        ...('sharedItem' in words && typeof words.sharedItem === 'string'
+          ? { sharedItem: words.sharedItem }
+          : {}),
+      }
     : noTaskWords;
 }
 
@@ -76,6 +84,17 @@ export function useAddTask(
         ? { ...words, title: query.get('title') ?? words.title }
         : noTaskWords,
     send,
+    created: () => {
+      const { sharedItem } = words;
+      if (added === 0 && sharedItem !== undefined) {
+        void import('../../pwa/shared-item-saved.ts').then(
+          ({ finishSharedItem }) => finishSharedItem(sharedItem),
+        );
+        // A reload must not offer the same words again.
+        setQuery(query, { replace: true });
+      }
+      send({ type: 'added' });
+    },
     close: (focusButton: boolean) => {
       restoreFocus.current = focusButton;
       send({ type: 'close' });
