@@ -52,6 +52,7 @@ import { useTasks } from '../tasks/use-tasks.ts';
 import { generateUUID, type Task } from '@tidynotebook/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
+import { deleteForGood } from '../../lib/delete-for-good.ts';
 import { deleteTrashLabel, trashPageGlyph } from '../../lib/delete-label.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
@@ -71,9 +72,6 @@ import { restoreNote } from './restore-note.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );
-
-/** The largest file set the purge operation accepts in one request. */
-const purgeBatchSize = 1000;
 
 /** The permanent deletion that waits for confirmation. */
 type TrashConfirmation =
@@ -290,34 +288,20 @@ function TrashList({
     const targetIds = targets.map((item) => item.fileId);
     setRemovedFileIds((current) => new Set([...current, ...targetIds]));
     void (async (): Promise<void> => {
-      const purgedIds: string[] = [];
-      let purgeFailure: string | null = null;
-      for (let index = 0; index < targetIds.length; index += purgeBatchSize) {
-        const batch = targetIds.slice(index, index + purgeBatchSize);
-        const purged = await purgeFiles({
-          path: { workspaceId },
-          body: { mutationId: generateUUID(), fileIds: batch },
-        });
-        if (purged.error !== undefined || purged.data === undefined) {
-          purgeFailure = problemMessage(purged.error);
-          break;
-        }
-        purgedIds.push(...purged.data.purgedFileIds);
-      }
-      const purgedSet = new Set(purgedIds);
+      const {
+        deletedIds: purgedSet,
+        refusal,
+        localFailure,
+      } = await deleteForGood(
+        { store, accountId, workspaceId },
+        targetIds,
+        (body) => purgeFiles({ path: { workspaceId }, body }),
+      );
+      const purgeFailure =
+        refusal === null ? null : problemMessage(refusal.error);
       setRemote((current) =>
         current.filter((file) => !purgedSet.has(file.fileId)),
       );
-      let localFailure = false;
-      if (purgedIds.length > 0) {
-        try {
-          if (store === null)
-            throw new Error('The local store is not available.');
-          await store.forgetPurgedFiles(accountId, workspaceId, purgedIds);
-        } catch {
-          localFailure = true;
-        }
-      }
       // A target that the server did not purge returns to the list. A purged
       // target stays hidden for this mount, even if an older read finishes
       // after this operation and still contains it.
@@ -329,12 +313,12 @@ function TrashList({
       });
       if (localFailure)
         setFailure(
-          purgedIds.length === 1
+          purgedSet.size === 1
             ? 'The server deleted the note. Reload this page to update this device.'
             : 'The server deleted the notes. Reload this page to update this device.',
         );
       else if (purgeFailure !== null) setFailure(purgeFailure);
-      else if (purgedIds.length !== targetIds.length)
+      else if (purgedSet.size !== targetIds.length)
         setFailure(
           'Some notes are not ready to delete. Wait for sync and try again.',
         );

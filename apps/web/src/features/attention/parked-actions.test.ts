@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import { LocalStorageError, type LocalAcceptedFile } from '@tidynotebook/sync';
-import type { ParkedSave } from '../../lib/parked-saves.ts';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { parkedSaves, type ParkedSave } from '../../lib/parked-saves.ts';
 import {
   discardParked,
   keepParkedAsNote,
@@ -18,6 +20,7 @@ const save: ParkedSave = {
   path: 'Plan.md',
   reason: 'The server refused this save.',
   managedQuota: false,
+  noteIsGone: false,
   text: 'kept text',
   createdAt: '2026-12-23T18:00:00.000Z',
 };
@@ -131,3 +134,37 @@ for (const [name, files, parked, words] of [
     assert.equal(await noteStays(place, parked), words === kept);
     assert.equal(await discardParked(place, parked), words);
   });
+
+await test('the kept text of a deleted note becomes a new note and leaves the list', async (t) => {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  const area = ['me', 'area'] as const;
+  await store.saveDraft({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'closed page',
+    fileId: 'gone',
+    baseRevisionId: null,
+    text: 'Only here',
+    path: 'Plan.md',
+    deleted: false,
+    sequence: 1,
+  });
+  await store.forgetPurgedFiles(...area, ['gone']);
+  const [kept] = parkedSaves(await store.recover(...area));
+  assert.ok(kept?.noteIsGone);
+
+  const place = { store, accountId: 'me', workspaceId: 'area' };
+  assert.equal(await noteStays(place, kept), false);
+  assert.equal(await keepParkedAsNote(place, kept), 'Plan (recovered)');
+  assert.deepEqual(await store.recover(...area), []);
+  const [entry, ...others] = await store.pending(...area);
+  assert.deepEqual(others, []);
+  const [revision] = entry?.input.revisions ?? [];
+  assert.ok(revision);
+  assert.notEqual(revision.fileId, 'gone');
+  assert.equal(await store.readRevisionText(...area, revision.id), 'Only here');
+});

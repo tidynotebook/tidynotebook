@@ -1618,18 +1618,30 @@ export type LocalStore = {
   ): Promise<boolean>;
 
   /**
-   * Forgets every local trace of files that the server purged.
+   * Forgets files that the server deleted for good.
    *
-   * A permanently deleted file leaves no row on the server, so a client that
-   * still holds its accepted metadata, its drafts, its checkpoints, its queued
-   * mutations, or its recovery copies would keep the note in the tree or revive
-   * it on the next re-send. This removes all of them for the named files in one
-   * transaction. Content bodies stay, because one body can back several files.
+   * Such a file leaves no row on the server, so any local record of it would
+   * keep the note in the tree or send it again. Words that only this device
+   * holds go to the recovery area with the reason `purged`, one text for each
+   * file, unless `setDeletedHere` names the file.
    */
   forgetPurgedFiles(
     accountId: string,
     workspaceId: string,
     fileIds: readonly string[],
+  ): Promise<void>;
+
+  /**
+   * Notes that the person deletes these files for good on this device, or that
+   * the server refused it. The words of such a file are not kept. The note
+   * comes before the request, because the feed can bring the deletion before
+   * the answer, and another tab can read that feed.
+   */
+  setDeletedHere(
+    accountId: string,
+    workspaceId: string,
+    fileIds: readonly string[],
+    isDeleted: boolean,
   ): Promise<void>;
 
   /** Closes the database connection. A schema upgrade needs every tab to. */

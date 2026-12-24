@@ -10,6 +10,11 @@
 import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord } from './task-mirror.ts';
 import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
+import {
+  createDeletedFiles,
+  deletedFileTables,
+  endChoicesOfLiveNotes,
+} from './deleted-words.ts';
 import { applyServerWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
@@ -22,7 +27,6 @@ import {
 import {
   bodyOfDigest,
   byteLength,
-  forgetFileRows,
   storedCursor,
   type HeadState,
   type LocalStoreContext,
@@ -55,26 +59,6 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       (await import('./snapshot-download.ts')).createSnapshotDownload(ctx),
     );
 
-  /**
-   * Forgets every local trace of one permanently deleted file.
-   *
-   * The listing of the server can only say which files exist, so a cache entry
-   * that the server dropped stays until something removes it. A purge marker in
-   * the ordered change feed, and a full snapshot that leaves the file out, are
-   * the two signals. The forget covers the accepted row, the drafts, the
-   * checkpoints, the queued mutations, and the recovery copies, so no read,
-   * re-send, or later snapshot can revive the note.
-   *
-   * The call runs inside the transaction of its caller, which must cover the
-   * accepted files, the drafts, the checkpoints, the queue, and the recovery
-   * tables.
-   */
-  const forgetFile = (
-    accountId: string,
-    workspaceId: string,
-    fileId: string,
-  ): Promise<void> => forgetFileRows(ctx, accountId, workspaceId, fileId);
-
   return {
     async stageSnapshot(...args) {
       return (await download()).stageSnapshot(...args);
@@ -102,8 +86,12 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.contents,
             tables.documents,
             tables.documentUpdates,
+            tables.preferences,
           ],
           async (): Promise<boolean> => {
+            const place = { serverOrigin, accountId, workspaceId };
+            const served = [{ fileId: note.fileId, deleted: false }];
+            await endChoicesOfLiveNotes(tables, place, served);
             const known: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               accountId,
@@ -216,11 +204,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       readStartedAt?: string,
     ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
+      const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
-      const hasFiles = changes.some(
-        (change) => change.file !== null || change.purgedFileId !== null,
-      );
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -230,19 +216,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.cursors,
             ...(hasTasks ? [tables.tasks, tables.completions] : []),
             ...(hasTasks || taskAnswers.length > 0 ? [tables.taskQueue] : []),
-            ...(hasFiles
-              ? [
-                  tables.contents,
-                  tables.acceptedFiles,
-                  tables.drafts,
-                  tables.queue,
-                  tables.checkpoints,
-                  tables.recovery,
-                  tables.documents,
-                  tables.documentUpdates,
-                  tables.reviews,
-                ]
-              : []),
+            ...deleted.tablesFor(changes),
           ],
           async () => {
             // Without a start cursor, a cursor of any version is a later state.
@@ -253,6 +227,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               fromCursor === null ? undefined : syncVersion,
             );
             if (stored !== fromCursor) return null;
+            const served = changes.flatMap((change) => change.file ?? []);
+            if (served.length > 0)
+              await endChoicesOfLiveNotes(tables, partition, served);
             for (const change of changes) {
               if (change.taskRecord) {
                 await applyTaskRecord(tables, partition, change.taskRecord);
@@ -261,13 +238,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               }
               const file = change.file;
               if (file === null) {
-                // A permanent deletion leaves nothing to restore, so the
-                // cached metadata and the cached working copy of that file go
-                // with it. Without this the note would stay in the file tree
-                // for as long as the cache lives, because the listing of the
-                // server can only say which files exist, not which vanished.
-                if (change.purgedFileId !== null)
-                  await forgetFile(accountId, workspaceId, change.purgedFileId);
+                // No listing of the server names a file that is gone.
+                await deleted.forget(change.purgedFileId);
                 continue;
               }
               // The accepted work of a note applies to the document that this
@@ -374,6 +346,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 });
               }
             }
+            await deleted.finish();
             const matched = await confirmTaskFeed(
               tables,
               partition,
@@ -401,18 +374,10 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
         ),
       );
       if (taskAnswersRemoved === null) return false;
-      // A purge is announced for its file, because a screen of that file
-      // closes on it. The files that took work are one change, of the file
-      // when the page names one and of the workspace when it names more. A
-      // record of neither kind only moved the cursor.
-      for (const change of changes)
-        if (change.purgedFileId !== null)
-          publish({
-            accountId,
-            workspaceId,
-            fileId: change.purgedFileId,
-            kind: 'purge',
-          });
+      // A deletion is announced for its file. The files that took work are one
+      // change, of the file when the page names one and of the workspace when
+      // it names more. A record of neither kind only moved the cursor.
+      deleted.announce();
       if (taskRecords.length > 0)
         publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       if (taskAnswersRemoved > 0)
@@ -442,25 +407,14 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       fileIds: readonly string[],
     ): Promise<void> {
       if (fileIds.length === 0) return;
+      const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       await guard('forgetting purged files', () =>
-        db.transaction(
-          'rw',
-          [
-            tables.acceptedFiles,
-            tables.drafts,
-            tables.checkpoints,
-            tables.queue,
-            tables.recovery,
-            tables.reviews,
-          ],
-          async () => {
-            for (const fileId of fileIds)
-              await forgetFile(accountId, workspaceId, fileId);
-          },
-        ),
+        db.transaction('rw', deletedFileTables(tables), async () => {
+          for (const fileId of fileIds) await deleted.forget(fileId);
+          await deleted.finish();
+        }),
       );
-      for (const fileId of fileIds)
-        publish({ accountId, workspaceId, fileId, kind: 'purge' });
+      deleted.announce();
     },
   };
 }

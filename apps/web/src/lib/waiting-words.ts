@@ -95,7 +95,8 @@ async function readWaitingWork(
 ): Promise<WaitingWork> {
   const notes = await store.waitingWords(accountId, workspaceId);
   const saves = await store.pending(accountId, workspaceId);
-  return notes.length > 0 || saves.length > 0 ? 'unsent' : 'none';
+  const kept = await store.recover(accountId, workspaceId);
+  return notes.length + saves.length + kept.length > 0 ? 'unsent' : 'none';
 }
 
 /**

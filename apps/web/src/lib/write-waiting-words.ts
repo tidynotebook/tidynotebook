@@ -21,6 +21,7 @@ export type WordsStore = Pick<
   | 'listHeldPaths'
   | 'pending'
   | 'readCachedNote'
+  | 'recover'
   | 'subscribe'
   | 'waitingWords'
 >;

@@ -70,6 +70,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A write to this device now stays complete when the app reads its data at the same moment. Before, in rare cases, the end of the write came later, and the app did not show the change at once. ([PR 1209](https://github.com/tidynotebook/tidynotebook/pull/1209))
 - Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection, for 20 notes at most at each start. Before, they stayed on this device until you opened the same note again. This needs a current browser. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
 - **Sign out** now also sends the words that you typed last, and it asks you what to do when some of them are not on the server after 2 seconds. When your device did not store the last words, for example because it is full, the app tells you this before it signs out, in the window where you sign out. Before, it could sign out and not tell you in these cases. ([PR 1210](https://github.com/tidynotebook/tidynotebook/pull/1210))
+- When another person or device deletes a note for good and your device has text of it that was not sent, that text is now in **Needs attention** until you save it as a new note or discard it. Before, it was removed without a message. When you delete the note for good yourself on this device, nothing of it stays there. ([PR 1211](https://github.com/tidynotebook/tidynotebook/pull/1211))
 
 ### Operator changes
 

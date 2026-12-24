@@ -20,11 +20,11 @@ import {
   validateSnapshot,
   validateSnapshotItem,
 } from '../migrations.ts';
+import { endChoicesOfLiveNotes, forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   bodyOfDigest,
-  forgetFileRows,
   storedCursor,
   type HeadState,
   type LocalStoreContext,
@@ -85,6 +85,7 @@ export function createSnapshotDownload(
             tables.legacySaves,
             tables.reviews,
             tables.receipts,
+            tables.preferences,
           ],
           async () => {
             const plans = (await tables.stagedSnapshots.toArray()).map(
@@ -179,11 +180,9 @@ export function createSnapshotDownload(
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
-            await writeSnapshotDocuments(
-              tables,
-              { serverOrigin, accountId, workspaceId },
-              byFile.values(),
-            );
+            const partition = { serverOrigin, accountId, workspaceId };
+            await endChoicesOfLiveNotes(tables, partition, byFile.values());
+            await writeSnapshotDocuments(tables, partition, byFile.values());
             const draftKeys = await tables.drafts
               .where('[serverOrigin+accountId+workspaceId+fileId]')
               .between(range.lower, range.upper, true, true)
@@ -356,12 +355,11 @@ export function createSnapshotDownload(
                   file.fileId,
                 ]);
               } else
-                await forgetFileRows(ctx, accountId, workspaceId, file.fileId);
+                await forgetUnlisted(ctx, accountId, workspaceId, file.fileId);
               forgotten.push(file.fileId);
             }
             let taskAnswersRemoved = 0;
             if (plan.syncVersion === 2) {
-              const partition = { serverOrigin, accountId, workspaceId };
               await replaceTaskMirror(
                 tables,
                 partition,
