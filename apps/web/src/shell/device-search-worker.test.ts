@@ -81,3 +81,28 @@ await test('a change of one note after the warm up keeps the answer complete', (
   );
   assert.deepEqual(posted, []);
 });
+
+await test('the tags before the end of the warm up are partial and the warm up says so', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  posted.length = 0;
+  handle({
+    type: 'sync',
+    reset: true,
+    upserts: notes(3, (index) => (index === 2 ? '#plan' : 'plain')),
+    removes: [],
+  });
+  assert.deepEqual(handle({ type: 'tags', id: 20 }), {
+    type: 'tags',
+    id: 20,
+    tags: [],
+    complete: false,
+  });
+  t.mock.timers.runAll();
+  assert.deepEqual(posted, [{ type: 'warmed' }]);
+  assert.deepEqual(handle({ type: 'tags', id: 21 }), {
+    type: 'tags',
+    id: 21,
+    tags: [{ key: 'plan', name: 'plan', fileIds: ['n2'] }],
+    complete: true,
+  });
+});

@@ -32,7 +32,12 @@ export {
   withinParseLimits,
 } from './parse.ts';
 export type { AttachmentRef, NoteLink, SourceRange } from './links.ts';
-export { extractAttachmentRefs, extractLinks, indexNote } from './links.ts';
+export {
+  extractAttachmentRefs,
+  extractLinks,
+  indexNote,
+  searchableNote,
+} from './links.ts';
 export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';
 export {
   distinctTags,
