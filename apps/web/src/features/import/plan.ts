@@ -194,7 +194,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   settings: 'settings of an app',
   kind: 'files that a note cannot hold',
   tasks: 'the to-dos of an export, which the app cannot import',
-  size: 'too large: a note can have 1 MB and an image 20 MB',
+  size: 'larger than 1 MB for a note or 20 MB for an image',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',
   damaged: 'damaged files',

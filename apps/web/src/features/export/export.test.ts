@@ -654,15 +654,15 @@ await test('each refusal of an import names its cause and the next step', () => 
   // content failure, and the person read a general sentence.
   assert.equal(
     importRefusalMessage({ code: 'archive_too_many_files' }),
-    'The zip file has more than 65534 files. Put the files in smaller zip files and import each one.',
+    'One import can have 65534 files. Import one folder at a time.',
   );
   assert.equal(
     importRefusalMessage({ code: 'archive_too_large' }),
-    `A file in the zip file is larger than Tidy Notebook can take, or all the files together are. Remove the large files or put the files in smaller zip files, then import again.`,
+    `A file is larger than Tidy Notebook can take, or all the files together are. Leave out the large files or import one folder at a time.`,
   );
   assert.equal(
     importRefusalMessage({ code: 'archive_invalid' }),
-    `This file is not a zip file that Tidy Notebook can read. Make the zip file again and import it.`,
+    `Tidy Notebook cannot read these files. Import them again.`,
   );
   const messages = [
     'path_conflict',
@@ -707,16 +707,16 @@ await test('a retained storage failure reports the saved-file count', () => {
   );
 });
 
-await test('a part that stops and a lost import ask for the zip file again', () => {
+await test('a part that stops and a lost import ask for the files again', () => {
   // The zip file goes up in parts, so a part can stop on its way and the server
   // can lose an import that waited for a day.
   assert.equal(
     importRefusalMessage({ code: 'request_timeout' }),
-    'The zip file stopped on its way to the server. Check the connection, then import again.',
+    'The files stopped on their way to the server. Check the connection, then import again.',
   );
   assert.equal(
     importRefusalMessage({ code: 'not_found' }),
-    'The server no longer holds this import. Import the zip file again.',
+    'The server no longer holds this import. Import the files again.',
   );
 });
 
@@ -733,18 +733,18 @@ await test('a refused note of an import shows the note and the cause that the se
   // An answer with no detail still names the cause and the next step.
   assert.equal(
     importRefusalMessage({ code: 'unrenderable_note' }),
-    'A note in the zip file cannot be read as Markdown. Change the note, then import again.',
+    'A note of this import cannot be read as Markdown. Change the note, then import again.',
   );
 });
 
 await test('an unknown refusal of an import gets the general sentence', () => {
   assert.equal(
     importRefusalMessage({ code: 'internal_error' }),
-    'The import did not finish. Check the zip file and try again.',
+    'The import did not finish. Check the files and try again.',
   );
   assert.equal(
     importRefusalMessage(null),
-    'The import did not finish. Check the zip file and try again.',
+    'The import did not finish. Check the files and try again.',
   );
 });
 
@@ -755,7 +755,7 @@ await test('a screen shows the sentence of a refused transfer', () => {
     transferFailureMessage(
       new Error(importRefusalMessage({ code: 'archive_invalid' })),
     ),
-    `This file is not a zip file that Tidy Notebook can read. Make the zip file again and import it.`,
+    `Tidy Notebook cannot read these files. Import them again.`,
   );
   assert.equal(
     transferFailureMessage({ code: 'internal_error' }),
@@ -787,7 +787,7 @@ await test('an archive job that waits says when to try again', () => {
   );
   assert.equal(
     importRefusalMessage({ code: 'storage_full' }),
-    'The server has no room for this zip file now. Try again later, or ask the administrator for more room.',
+    'The server has no room for these files now. Try again later, or ask the administrator for more room.',
   );
   // Only the server knows how many files of a stopped import came in.
   assert.equal(

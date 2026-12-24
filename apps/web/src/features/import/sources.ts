@@ -88,7 +88,10 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
   for (const folder of input.folders ?? [])
     files.push(...(await filesOfFolder(folder)));
   for (const file of input.files) {
-    if (file.name.toLowerCase().endsWith('.zip') && (await isZip(file)))
+    if (
+      file.name.toLowerCase().endsWith('.zip') &&
+      (input.files.length === 1 || (await isZip(file)))
+    )
       for (const entry of await readZip(file))
         files.push({
           path: entry.path,

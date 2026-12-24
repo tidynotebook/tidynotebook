@@ -25,7 +25,7 @@ import {
   WrapText,
 } from '@tidynotebook/ui';
 import type { LocalStore } from '@tidynotebook/sync';
-import { counted } from '../../lib/import-result.ts';
+import { notesAndImages } from '../../lib/import-result.ts';
 import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
 import {
@@ -138,7 +138,7 @@ function PreviewStep({
         <p className="text-body text-strong" role="status">
           {nothing
             ? 'No note and no image comes in from these files.'
-            : `${counted(notes, 'note', 'notes')} and ${counted(pictures, 'image', 'images')} come in.`}
+            : `${notesAndImages(notes, pictures)} ${plan.files.length === 1 ? 'comes' : 'come'} in.`}
         </p>
         <FolderField
           id="import-target"
@@ -425,8 +425,10 @@ export function ImportDialog({
       titleId={titleId}
       width="small"
     >
-      <div
-        className={`flex flex-1 flex-col overflow-hidden ${over ? 'bg-hover' : ''}`}
+      <Stack
+        fill
+        gap={4}
+        className={over ? 'bg-hover' : ''}
         onDragOver={(event) => {
           if (!choosing || !bringsFiles(event)) return;
           event.preventDefault();
@@ -480,7 +482,7 @@ export function ImportDialog({
             </DialogFooter>
           </>
         )}
-      </div>
+      </Stack>
     </Dialog>
   );
 }
