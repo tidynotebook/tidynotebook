@@ -10,7 +10,12 @@ import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
   dialect: 'postgresql',
-  schema: ['./src/schema.ts', './src/mail-schema.ts'],
+  schema: [
+    './src/schema.ts',
+    './src/favorites-schema.ts',
+    './src/mail-schema.ts',
+    './src/app-changes-schema.ts',
+  ],
   out: './migrations',
   strict: true,
   verbose: true,

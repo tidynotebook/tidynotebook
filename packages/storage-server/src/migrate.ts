@@ -61,7 +61,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 92;
+export const requiredSchemaVersion = 95;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
@@ -134,6 +134,22 @@ async function setRolePassword(
   }
 }
 
+/**
+ * The sentence of a migration that refuses the database with
+ * `RAISE EXCEPTION`, or `null` for another failure. The message of the
+ * migration library holds only the SQL text, which tells an operator nothing.
+ */
+export function migrationRefusal(error: unknown): string | null {
+  if (postgresFailure(error)?.code !== 'P0001') return null;
+  const raised =
+    error instanceof Error && error.cause instanceof Error
+      ? error.cause
+      : error;
+  return raised instanceof Error
+    ? raised.message.replace(/^notesapp: /, 'Tidy Notebook: ')
+    : null;
+}
+
 async function migrateSchema(
   client: pg.PoolClient,
   folder: string,
@@ -150,6 +166,8 @@ async function migrateSchema(
       await migrate(database, { migrationsFolder: folder });
       break;
     } catch (error: unknown) {
+      const refusal = migrationRefusal(error);
+      if (refusal !== null) throw new Error(refusal, { cause: error });
       const code = postgresFailure(error)?.code;
       if (code !== '55P03' && code !== '40P01') throw error;
       if (attempt === schemaMigrationAttempts)

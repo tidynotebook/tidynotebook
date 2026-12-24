@@ -72,10 +72,38 @@ export function listFromDevice(
   const localById = new Map(local.map((file) => [file.fileId, file]));
   return dates.flatMap((date) => {
     const file = localById.get(date.fileId);
-    return file === undefined
-      ? []
-      : [{ ...date, path: file.path, kind: file.kind }];
+    if (file === undefined) return [];
+    // The kept time belongs to another revision than the one of this device.
+    // The clocks of the server and the device can differ, so the two times
+    // cannot be compared.
+    const isSameHead = file.acceptedHeadRevisionId === date.headRevisionId;
+    return [
+      {
+        ...date,
+        path: file.path,
+        kind: file.kind,
+        updatedAt: isSameHead ? date.updatedAt : file.updatedAt,
+      },
+    ];
   });
+}
+
+/**
+ * Whether the kept dates describe the notes of this device. A note with no
+ * kept date shows the time of its download, so the dates do not help when most
+ * of the downloaded notes have none.
+ */
+export function describesNotes(
+  dates: readonly ListedDates[] | null,
+  local: readonly LocalFileSummary[],
+): boolean {
+  if (dates === null) return false;
+  const dated = new Set(dates.map((date) => date.fileId));
+  const downloaded = local.filter(
+    (file) => file.kind === 'note' && !file.deleted && !file.localOnly,
+  );
+  const undated = downloaded.filter((file) => !dated.has(file.fileId));
+  return undated.length * 2 <= downloaded.length;
 }
 
 /**

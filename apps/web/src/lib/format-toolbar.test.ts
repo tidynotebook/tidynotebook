@@ -47,7 +47,7 @@ await test('the row holds the tools of issues 153 and 172, in five groups', () =
     formatToolbar.map((group) => group.map((tool) => tool.id)),
     [
       ['heading-1', 'heading-2', 'heading-3'],
-      ['bold', 'italic', 'strikethrough', 'inline-code', 'link'],
+      ['bold', 'italic', 'strikethrough', 'highlight', 'inline-code', 'link'],
       ['bullet-list', 'ordered-list', 'task-list', 'quote'],
       ['table'],
       ['move-item-up', 'move-item-down'],
@@ -258,12 +258,19 @@ await test('the slash menu offers every block tool of the row, in its order', ()
       'task-list',
       'quote',
       'table',
+      'heading-4',
+      'heading-5',
+      'heading-6',
     ],
+  );
+  assert.deepEqual(
+    commands.filter((command) => command.quiet).map((command) => command.id),
+    ['heading-4', 'heading-5', 'heading-6'],
   );
   assert.ok(commands[0]?.keywords.includes('h1'));
   assert.equal(commands[0]?.hint, 'keys of Cmd or Ctrl + 1');
   // The table has no key, so its row states none.
-  assert.equal(commands.at(-1)?.hint, null);
+  assert.equal(commands.find((command) => command.id === 'table')?.hint, null);
 });
 
 await test('key caps join as the keyboard of the device writes them', () => {

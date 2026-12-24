@@ -33,6 +33,7 @@ import type { ActionIconName } from './palette-items.ts';
 export type NoteMenuAction =
   | 'open'
   | 'history'
+  | 'favourite'
   | 'publish'
   | 'rename'
   | 'move'
@@ -68,6 +69,8 @@ export type NoteMenuOffer = {
   readonly canMove: boolean;
   /** False when the screen holds no Publish dialog. */
   readonly canPublish: boolean;
+  /** True when the note is a favourite, so the row removes it. */
+  readonly favourite?: boolean | undefined;
   /** The menu the rows are for. The header is the default. */
   readonly surface?: NoteMenuSurface | undefined;
 };
@@ -87,6 +90,13 @@ const allRows: readonly (NoteMenuRow & {
     id: 'history',
     label: 'Version history',
     icon: 'history',
+    group: 'view',
+    surfaces: ['header', 'tree'],
+  },
+  {
+    id: 'favourite',
+    label: 'Add to favourites',
+    icon: 'favourite',
     group: 'view',
     surfaces: ['header', 'tree'],
   },
@@ -155,6 +165,11 @@ const allRows: readonly (NoteMenuRow & {
   },
 ];
 
+/** The name of the action that adds or removes a favourite. */
+export function favouriteLabel(favourite: boolean): string {
+  return favourite ? 'Remove from favourites' : 'Add to favourites';
+}
+
 /** The one name of the action that moves a note or a folder to Trash. */
 export const moveToTrashLabel = 'Move to Trash';
 
@@ -183,5 +198,11 @@ export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
         (row.id !== 'move' || offer.canMove) &&
         (row.id !== 'publish' || offer.canPublish),
     )
-    .map(({ id, label, icon, group }) => ({ id, label, icon, group }));
+    .map(({ id, label, icon, group }) => ({
+      id,
+      label:
+        id === 'favourite' ? favouriteLabel(offer.favourite === true) : label,
+      icon,
+      group,
+    }));
 }

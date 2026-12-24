@@ -53,6 +53,9 @@ export class FakeStore implements LocalStore {
     enqueue: () => {
       throw new Error('Unexpected task command');
     },
+    release: () => {
+      throw new Error('Unexpected task undo');
+    },
     settle: () => {
       throw new Error('Unexpected task answer');
     },

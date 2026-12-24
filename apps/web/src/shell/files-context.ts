@@ -20,6 +20,12 @@ export type FilesValue = {
    * workspace. Code that needs the complete list reads `loading`.
    */
   readonly shown: boolean;
+  /**
+   * The server answered, failed or took more than 5 seconds, and the notes of
+   * this device are read. A name that is not in the list before that can still
+   * be in use.
+   */
+  readonly complete: boolean;
   readonly listUnavailable: boolean;
   /** Every folder that the note paths imply, sorted by path. */
   readonly folders: readonly string[];
@@ -55,6 +61,7 @@ export const FilesContext = createContext<FilesValue>({
   paths: [],
   loading: true,
   shown: false,
+  complete: false,
   listUnavailable: false,
   folders: [],
   emptyFolders: [],

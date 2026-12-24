@@ -38,6 +38,7 @@ function readDates(stored: string): readonly ListedDates[] | null {
 
 export function createListedDatesSlice({
   serverOrigin,
+  db,
   tables,
 }: LocalStoreContext): Pick<LocalStore, 'keepListedDates' | 'readListedDates'> {
   return {
@@ -46,22 +47,33 @@ export function createListedDatesSlice({
       workspaceId: string,
       dates: readonly ListedDates[],
     ): Promise<void> {
-      return guard('keeping the dates of the notes', async () => {
-        await tables.preferences.put({
-          serverOrigin,
-          accountId,
-          workspaceId,
-          name: recordName,
-          value: JSON.stringify(
-            dates.map((date) => [
-              date.fileId,
-              date.headRevisionId,
-              date.createdAt,
-              date.updatedAt,
-            ]),
-          ),
-        });
-      });
+      const value = JSON.stringify(
+        dates.map((date) => [
+          date.fileId,
+          date.headRevisionId,
+          date.createdAt,
+          date.updatedAt,
+        ]),
+      );
+      return guard('keeping the dates of the notes', () =>
+        db.transaction('rw', tables.preferences, tables.cursors, async () => {
+          // A sign-out removes the cursor, so a write that comes after it
+          // leaves nothing on the device.
+          const cursor: unknown = await tables.cursors.get([
+            serverOrigin,
+            accountId,
+            workspaceId,
+          ]);
+          if (cursor === undefined) return;
+          await tables.preferences.put({
+            serverOrigin,
+            accountId,
+            workspaceId,
+            name: recordName,
+            value,
+          });
+        }),
+      );
     },
 
     readListedDates(

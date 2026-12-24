@@ -37,6 +37,7 @@ import {
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
 import { useSameItems } from './use-same-items.ts';
+import { useFavourites } from './favourites-context.ts';
 import {
   type FilesValue,
   FilesContext,
@@ -78,6 +79,21 @@ const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
   files: [],
   reachedLimit: false,
 };
+
+/** How long work that needs the complete list waits for the server. */
+const listWaitMs = 5000;
+
+/** Whether the server answered, or took so long that nothing waits for it. */
+function useAnsweredInTime(answered: boolean, workspaceId: string): boolean {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (answered) return;
+    const timer = window.setTimeout(() => setLate(true), listWaitMs);
+    return () => window.clearTimeout(timer);
+  }, [answered, workspaceId]);
+  return answered || late;
+}
 
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
@@ -208,6 +224,7 @@ export function FilesProvider({
     workspaceId,
     serverFiles,
     local.files,
+    local.synced,
   );
   const linkNotes = useSameItems(
     useMemo(
@@ -237,6 +254,7 @@ export function FilesProvider({
     holdsDates,
     notes: notes.length,
   });
+  const complete = useAnsweredInTime(answered, workspaceId) && local.isRead;
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(() => {
@@ -250,6 +268,7 @@ export function FilesProvider({
       paths,
       loading,
       shown,
+      complete,
       listUnavailable,
       folders,
       ...empty,
@@ -263,6 +282,7 @@ export function FilesProvider({
     folders,
     loading,
     shown,
+    complete,
     listUnavailable,
     empty,
     limitNotice,
@@ -312,6 +332,7 @@ function useEmptyFolders(
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
   readonly removeEmptyFolders: (folder: string) => void;
 } {
+  const { followFolder } = useFavourites();
   const [remembered, setRemembered] = useState<readonly string[]>(() =>
     readEmptyFolders(workspaceId),
   );
@@ -358,8 +379,9 @@ function useEmptyFolders(
         remember(next);
         return next;
       });
+      followFolder(fromFolder, toFolder);
     },
-    [remember],
+    [remember, followFolder],
   );
 
   const removeEmptyFolders = useCallback(

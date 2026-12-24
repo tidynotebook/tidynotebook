@@ -375,10 +375,11 @@ export function createNoticeGateway(options: {
       stream.accountChanged = false;
       const readable = await access(stream);
       if (readable === null) return;
-      // The account still reads the stream, so the client reads the account
-      // again and sees a lock or an unlock at once.
-      if (accountChanged) send(stream, { kind: 'account' });
       const batch = noticeBatch(stream.subscription, changed, readable);
+      // The account still reads the stream, so the client reads the account
+      // again and sees a lock or an unlock at once. A restored workspace also
+      // tells an unlock, because its hint can be lost in a listener gap.
+      if (accountChanged || batch.restored) send(stream, { kind: 'account' });
       setSubscription(stream, batch.subscription);
       for (const message of batchMessages(batch)) send(stream, message);
     });
@@ -527,13 +528,16 @@ export function createNoticeGateway(options: {
     });
   };
 
+  /** Checks the open notes of a stream, and then its workspaces. */
+  const recheck = (stream: Stream): void => {
+    enqueue(stream, async () => {
+      await options.live?.recheck(stream.live);
+    });
+    queueBatch(stream);
+  };
+
   const recheckAll = (): void => {
-    for (const stream of streams) {
-      queueBatch(stream);
-      enqueue(stream, async () => {
-        await options.live?.recheck(stream.live);
-      });
-    }
+    for (const stream of streams) recheck(stream);
   };
 
   const accountsChanged = (): void => {
@@ -554,19 +558,13 @@ export function createNoticeGateway(options: {
     // access again with no changed workspace.
     for (const stream of streams)
       if (hint.kind === 'session' && stream.sessionId === hint.sessionId) {
-        enqueue(stream, async () => {
-          await options.live?.recheck(stream.live);
-        });
-        queueBatch(stream);
+        recheck(stream);
       } else if (
         hint.kind === 'account' &&
         stream.accountId === hint.accountId
       ) {
         stream.accountChanged = true;
-        enqueue(stream, async () => {
-          await options.live?.recheck(stream.live);
-        });
-        queueBatch(stream);
+        recheck(stream);
       }
   };
 
@@ -592,11 +590,13 @@ export function createNoticeGateway(options: {
     });
     if (graceTimer !== null) clearTimeout(graceTimer);
     graceTimer = null;
-    // Hints could be missed in the gap, so every stream with a set reads
-    // every workspace of it.
+    // Hints could be missed in the gap. So a stream with a set reads every
+    // workspace of it, and each stream reads its account, because one that
+    // opened under a lock has no set.
     for (const stream of streams)
       if (stream.subscription.generation > 0)
         send(stream, reconcile(stream.subscription));
+    accountsChanged();
   };
 
   const drain = async (): Promise<void> => {

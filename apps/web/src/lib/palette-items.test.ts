@@ -6,13 +6,13 @@ import {
   formatPaletteActions,
   mergeHits,
   paletteNoteLabel,
-  rankActions,
   activeRowIndex,
   pickAnnouncement,
   rankChoices,
   rankNotes,
   rankTasks,
   searchContent,
+  serverHits,
   shownHits,
   type PaletteAction,
   type PaletteChoice,
@@ -106,7 +106,7 @@ await test('a name match comes before a content match', () => {
   const ranked = rankNotes('roadmap', notes, hits, 10);
   assert.deepEqual(
     ranked.map((match) => match.fileId),
-    ['b', 'a', 'c'],
+    ['a', 'b', 'c'],
   );
   assert.equal(ranked[0]?.excerpt, null);
   assert.equal(ranked[1]?.excerpt, null);
@@ -140,6 +140,55 @@ await test('a content match keeps the rank of the search that gave it', () => {
   );
 });
 
+await test('the later answer of the server moves no row of the device', () => {
+  const device = [
+    { fileId: 'x', path: 'x.md', excerpt: [] },
+    { fileId: 'y', path: 'y.md', excerpt: [] },
+  ];
+  const server = [
+    { fileId: 'z', path: 'z.md', excerpt: [] },
+    { fileId: 'y', path: 'y.md', excerpt: [] },
+  ];
+  assert.deepEqual(
+    mergeHits(server, device).map((hit) => hit.fileId),
+    ['x', 'y', 'z'],
+  );
+});
+
+await test('the server adds only the notes that a complete device lacks', () => {
+  const hit = (fileId: string, revisionId: string) => ({
+    fileId,
+    path: `${fileId}.md`,
+    excerpt: [],
+    revisionId,
+  });
+  const server = [hit('held', 'r1'), hit('newer', 'r2'), hit('away', 'r1')];
+  const holds = new Map([
+    ['held', 'r1'],
+    ['newer', 'r1'],
+  ]);
+  const ids = (complete: boolean) =>
+    serverHits(server, { complete, holds }).map(({ fileId }) => fileId);
+  assert.deepEqual(ids(true), ['newer', 'away']);
+  assert.deepEqual(ids(false), ['held', 'newer', 'away']);
+  assert.equal(serverHits(server, null), server);
+});
+
+await test('the words of a name match in any order and without accents', () => {
+  const list = [
+    { fileId: 'a', path: 'Trip to Málaga.md', updatedAt: '2026-01-01' },
+    { fileId: 'b', path: 'Malaga.md', updatedAt: '2026-01-01' },
+  ];
+  assert.deepEqual(
+    rankNotes('malaga trip', list, [], 5).map((match) => match.fileId),
+    ['a'],
+  );
+  assert.deepEqual(
+    rankNotes('malaga', list, [], 5).map((match) => match.fileId),
+    ['b', 'a'],
+  );
+});
+
 const actions: readonly PaletteAction[] = [
   { id: 'new', label: 'New note', icon: 'new-note', run: () => {} },
   {
@@ -151,22 +200,6 @@ const actions: readonly PaletteAction[] = [
   },
   { id: 'trash', label: 'Go to Trash', icon: 'trash', run: () => {} },
 ];
-
-await test('an empty query keeps every action', () => {
-  assert.equal(rankActions('', actions).length, 3);
-});
-
-await test('an action is found by its label and by its keywords', () => {
-  assert.deepEqual(
-    rankActions('dark', actions).map((action) => action.id),
-    ['theme'],
-  );
-  assert.deepEqual(
-    rankActions('trash', actions).map((action) => action.id),
-    ['trash'],
-  );
-  assert.deepEqual(rankActions('nothing here', actions), []);
-});
 
 await test('every action names one glyph of the one list', () => {
   // The type holds this for the application, and this holds it for the list
@@ -180,14 +213,6 @@ await test('every action names one glyph of the one list', () => {
   assert.equal(new Set(actionIconNames).size, actionIconNames.length);
   for (const name of actionIconNames)
     assert.match(name, /^[a-z]+(?:-[a-z]+)*$/);
-});
-
-await test('a ranked action keeps the glyph it named', () => {
-  const ranked = rankActions('dark', actions);
-  assert.deepEqual(
-    ranked.map((action) => action.icon),
-    ['theme-light'],
-  );
 });
 
 const choices: readonly PaletteChoice[] = [
@@ -241,10 +266,6 @@ await test('an action that opens a step names its choices and no run', () => {
     },
   };
   assert.equal(pick.run, undefined);
-  assert.deepEqual(
-    rankActions('template', [...actions, pick]).map((action) => action.id),
-    ['insert-template'],
-  );
 });
 
 await test('a step announces its name and what it lists now', () => {
@@ -405,7 +426,7 @@ await test('a newer device answer replaces the early device hits before the serv
   const full = [hit('best'), hit('early-0')];
   assert.deepEqual(
     shownHits(first, full, server, known).map((match) => match.fileId),
-    ['server', 'best', 'early-0'],
+    ['best', 'early-0', 'server'],
   );
 });
 

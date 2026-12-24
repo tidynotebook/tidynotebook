@@ -25,11 +25,38 @@ date, and **Upcoming** shows later dates.
   date.
 - **Change:** open the menu of the to-do and select **Edit**. Type a new date,
   such as `tomorrow 5pm`, and select **Save**.
+- **Move to another day:** select **Reschedule** in the same menu and choose a
+  day. On a phone, you can also swipe the to-do to the left. The time of the
+  to-do stays. If it repeats, only this occurrence moves.
 - **Remove:** select **Move to Trash** in the same menu. You can restore it from
   **Trash**.
 
+In **Today**, select **Move to today** to move all the late to-dos at once. After
+each of these changes, select **Undo** in the message to take the change back.
+
+With the keyboard, use the arrow keys to go to a to-do. Then press <kbd>T</kbd>
+to reschedule it, <kbd>1</kbd> to <kbd>4</kbd> to set its priority, or
+<kbd>Delete</kbd> to move it to Trash.
+
 If you finish a to-do by mistake, open **Completed** and select its check box
 again.
+
+## Make a to-do from a note
+
+Put the cursor on a line of the note and press <kbd>Ctrl + Shift + Enter</kbd>
+(<kbd>Cmd + Shift + Enter</kbd> on a Mac). Or open **Search** and select **Make
+a task from this line**. The app reads the date from the line, as it does when
+you type a to-do. To make a to-do from each of some lines, select them first.
+If words come after the date, the description of the to-do keeps the full line.
+
+The text of the note does not change. If the line has a check box, the check box
+and the to-do are separate: when you finish one, the other stays as it is.
+
+The panel on the right of the note has the part **Tasks**. It shows the to-dos
+that come from this note. You can finish them there, or add one. In your lists,
+the name of the note below a to-do opens the note.
+
+In a [daily note](daily-notes.md), the panel also shows the to-dos of that day.
 
 ## Get a reminder
 

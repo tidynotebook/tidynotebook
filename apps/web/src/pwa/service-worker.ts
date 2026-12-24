@@ -37,8 +37,21 @@ import {
 } from './push-message.ts';
 import { createReminderDisplays } from './reminder-displays.ts';
 import {
+  accountCacheName,
+  sharedCacheName,
+  sharedItemMember,
+  sharePath,
+} from './app-entries.ts';
+import {
+  accountOfDevice,
+  arrivalFailure,
+  keepSharedItem,
+  sharedItemOfForm,
+} from './shared-items.ts';
+import {
   forEachBounded,
   isCacheableAsset,
+  isShare,
   notificationAddress,
   preloadedResponse,
   servedByWorker,
@@ -60,6 +73,7 @@ type WorkerScope = {
   readonly location: { readonly origin: string };
   readonly indexedDB: IDBFactory;
   readonly caches: CacheStorage;
+  readonly crypto: Crypto;
   readonly clients: NotificationClients;
   readonly navigator: PushScope['navigator'];
   addEventListener(
@@ -273,9 +287,35 @@ async function servePinned(request: Request): Promise<Response | undefined> {
   }
 }
 
+/**
+ * Keeps what another app shared on this device and opens the page that saves
+ * it. The redirect turns the form into a normal navigation, so a reload of the
+ * page sends no form again.
+ */
+async function receiveShare(request: Request): Promise<Response> {
+  let address = sharePath;
+  try {
+    const item = sharedItemOfForm(await request.formData());
+    if (item !== null) {
+      const id = await keepSharedItem(
+        self.caches,
+        item,
+        await accountOfDevice(self.caches),
+        Date.now(),
+        self.crypto.randomUUID(),
+      );
+      address = `${sharePath}?${sharedItemMember}=${id}`;
+    }
+  } catch (error) {
+    address = `${sharePath}?failed=${arrivalFailure(error)}`;
+  }
+  return Response.redirect(address, 303);
+}
+
 /** Serves one fetch without ever storing a private response. */
 async function handleFetch(event: FetchEvent): Promise<Response> {
   const request = event.request;
+  if (isShare(request, self.location.origin)) return receiveShare(request);
   if (request.mode === 'navigate') {
     try {
       // The browser started this request while it started the worker, so the
@@ -325,7 +365,12 @@ self.addEventListener('activate', (event) => {
         const names = await self.caches.keys();
         await Promise.all(
           names.map(async (name) => {
-            if (name !== appCacheName && name !== pinnedCacheName)
+            if (
+              name !== appCacheName &&
+              name !== pinnedCacheName &&
+              name !== sharedCacheName &&
+              name !== accountCacheName
+            )
               await self.caches.delete(name);
           }),
         );

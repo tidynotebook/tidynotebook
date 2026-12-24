@@ -136,10 +136,6 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
-  "delete from search_index where workspace_id = $1 and file_id = $2": {
-    values: readonly [string | null, string | null];
-    row: {  };
-  };
   "delete from snapshots where token_hash = any($1)": {
     values: readonly [readonly (string | null)[] | null];
     row: {  };
@@ -224,8 +220,8 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
-  "insert into search_index\n           (workspace_id, file_id, revision_id, path, title, body, text_rule)\n         values ($1, $2, $3, $4, $5, $6, $7)\n         on conflict (workspace_id, file_id) do update\n           set revision_id = excluded.revision_id, path = excluded.path,\n               title = excluded.title, body = excluded.body,\n               text_rule = excluded.text_rule": {
-    values: readonly [string | null, string | null, string | null, string | null, string | null, string | null, number | null];
+  "insert into search_index\n       (workspace_id, file_id, revision_id, path, title, body, text_rule)\n     select f.workspace_id, f.id, f.head_revision_id, f.path, $4, $5, $6\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and f.head_revision_id = $3 and not f.deleted\n     for share\n     on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id, path = excluded.path,\n           title = excluded.title, body = excluded.body,\n           text_rule = excluded.text_rule": {
+    values: readonly [string | null, string | null, string | null, string | null, string | null, number | null];
     row: {  };
   };
   "insert into snapshots\n        (token_hash, workspace_id, account_id, cursor, item_count, page_size, expires_at, protocol_version, includes_notes, includes_tasks)\n      values ($1, $2, $3, $4::bigint, $5, $6, $7::timestamptz,$8,$9,$10)": {
@@ -299,6 +295,10 @@ export type Queries = {
   "select * from notesapp_oauth_token_identity($1,$2) /* not null: account_id, auth_user_id, standing, grant_id, scopes, scopes[] */": {
     values: readonly [string | null, string | null];
     row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; grant_id: string; scopes: (string)[]; };
+  };
+  "select * from notesapp_revision_apps($1, $2) /* not null: revision_id */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { revision_id: string; app_name: string | null; };
   };
   "select * from notesapp_revision_contributors($1, $2) /* not null: revision_id, former_member */": {
     values: readonly [string | null, readonly (string | null)[] | null];
@@ -400,7 +400,7 @@ export type Queries = {
     values: readonly [string | null, string | number | bigint | null, "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge" | null, string | null, Date | string | null, boolean | null, boolean | null, string | number | bigint | null];
     row: { cursor: string; kind: "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge"; id: string; at: Date; version: string | null; file_kind: "note" | "attachment" | null; path: string | null; deleted: boolean; task_id: string | null; title: string | null; revision: number | null; state: string | null; completion_id: string | null; occurrence_id: string | null; };
   };
-  "select c.markdown\n         from revisions r\n         join contents c\n           on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n         where r.workspace_id = $1 and r.id = $2": {
+  "select c.markdown\n     from revisions r\n     join contents c\n       on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n     where r.workspace_id = $1 and r.id = $2": {
     values: readonly [string | null, string | null];
     row: { markdown: string | null; };
   };
@@ -472,6 +472,10 @@ export type Queries = {
     values: readonly [Date | string | null];
     row: { client_id: string; user_id: string; };
   };
+  "select distinct substring(path from '^(.*)/') as folder\n         from live_paths\n         where workspace_id = $1 and strpos(path, '/') > 0": {
+    values: readonly [string | null];
+    row: { folder: string | null; };
+  };
   "select distinct t.user_id, notesapp_oauth_account(t.user_id) as account_id\n      from (select client_id, user_id from auth_oauth_access_token union select client_id, user_id from auth_oauth_refresh_token\n        union select client_id, user_id from auth_oauth_consent) t where client_id = any($1::text[]) order by account_id": {
     values: readonly [readonly (string | null)[] | null];
     row: { user_id: string | null; account_id: string | null; };
@@ -502,6 +506,10 @@ export type Queries = {
   };
   "select f.workspace_id, f.id as file_id,\n              f.head_revision_id as revision_id, f.path\n       from files f\n       left join search_index s\n         on s.workspace_id = f.workspace_id and s.file_id = f.id\n       where f.kind = 'note' and not f.deleted\n         and f.head_revision_id is not null\n         and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)\n         and (s.file_id is null or s.text_rule < $1\n              or s.revision_id <> f.head_revision_id)\n       order by f.workspace_id, f.id\n       limit $4 /* not null: workspace_id, file_id, revision_id, path */": {
     values: readonly [number | null, string | null, string | null, string | number | bigint | null];
+    row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
+  };
+  "select f.workspace_id, f.id as file_id,\n            f.head_revision_id as revision_id, f.path\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and not f.deleted and f.head_revision_id is not null\n     /* not null: workspace_id, file_id, revision_id, path */": {
+    values: readonly [string | null, string | null];
     row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
   };
   "select feature, reason, disabled_at as at from notesapp_disabled_features() /* not null: feature, reason, at */": {
@@ -679,6 +687,10 @@ export type Queries = {
   "select notesapp_lock_installation()": {
     values: readonly [];
     row: { notesapp_lock_installation: string | null; };
+  };
+  "select notesapp_mark_app_change($1, $2, $3)": {
+    values: readonly [string | null, string | null, string | null];
+    row: { notesapp_mark_app_change: string | null; };
   };
   "select notesapp_mark_removal_notice($1, $2, $3) as marked": {
     values: readonly [string | null, number | null, Date | string | null];
@@ -1235,6 +1247,10 @@ export type Queries = {
   "with closed as (\n         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and (not $5 or committed_files = 0) returning session_id\n       ), queued as (\n         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)\n         select $1, $2, $4, action, case when action = 'session' then session_id end,\n           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action\n         on conflict do nothing\n       )\n       select exists (select 1 from closed) as closed": {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
+  };
+  "with head as (\n         select f.workspace_id, f.id from files f\n         where f.workspace_id = $1 and f.id = $2\n           and f.head_revision_id = $3 and not f.deleted\n         for share\n       ), gone as (\n         delete from search_index s using head\n         where s.workspace_id = head.workspace_id and s.file_id = head.id\n       )\n       select 1 from head": {
+    values: readonly [string | null, string | null, string | null];
+    row: { "?column?": number | null; };
   };
   "with history as (\n       select revision, command,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))\n     ) select coalesce(max(revision) filter (where command='edit'),0) >\n              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited\n       from history": {
     values: readonly [string | null, string | null];

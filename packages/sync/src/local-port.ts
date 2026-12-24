@@ -22,7 +22,7 @@ import type {
   FrozenTaskItem,
   TaskFeedRecord,
 } from '@tidynotebook/core';
-import type { LocalSearchFile } from './local-search.ts';
+import type { LocalSearchFile } from './note-index.ts';
 
 /**
  * The partition of one set of private local records.
@@ -433,8 +433,8 @@ export type WaitingWords = {
   readonly fileId: string;
   /**
    * Whether the next start of the app sends them. Words that a Discard left
-   * wait for an open of the note, and so does a note that another device moved
-   * to Trash.
+   * wait for an open of the note, and so do words of an earlier release that
+   * did not mark them, and a note that another device moved to Trash.
    */
   readonly sendsAtStart: boolean;
 };
@@ -1265,7 +1265,11 @@ export type LocalStore = {
     fileId?: string,
   ): Promise<LocalWorkspaceFiles>;
 
-  /** Replaces the dates that this device keeps from the list of the server. */
+  /**
+   * Replaces the dates that this device keeps from the list of the server. It
+   * keeps nothing for a workspace with no sync cursor, such as after a
+   * sign-out.
+   */
   keepListedDates(
     accountId: string,
     workspaceId: string,

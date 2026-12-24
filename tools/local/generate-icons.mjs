@@ -98,8 +98,9 @@ export async function generateIcons(check = false) {
   );
   const light = strong[0];
   const dark = strong[1];
-  const fill = /accentFill: '([^']+)'/.exec(theme)?.[1];
-  assert.ok(light && dark && fill);
+  // The mark is fixed, so no accent of a theme can change it.
+  const fill = '#1a1917';
+  assert.ok(light && dark);
   const geometry = paths(canonical);
   /** @param {string} stroke */
   const group = (stroke) =>

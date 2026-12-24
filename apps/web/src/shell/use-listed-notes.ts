@@ -6,6 +6,7 @@ import type {
   LocalStore,
 } from '@tidynotebook/sync';
 import {
+  describesNotes,
   listFromDevice,
   mergeNotes,
   type NoteSummary,
@@ -47,6 +48,7 @@ function useListedDates(
   accountId: string | null,
   workspaceId: string,
   listed: ListedArea | null,
+  synced: boolean,
 ): readonly ListedDates[] | null {
   const [read, setRead] = useState<{
     readonly store: LocalStore;
@@ -75,7 +77,7 @@ function useListedDates(
   }, [store, accountId, workspaceId]);
 
   useEffect(() => {
-    if (store === null || accountId === null) return;
+    if (store === null || accountId === null || !synced) return;
     if (listed === null || listed.workspaceId !== workspaceId) return;
     return whenIdle(() => {
       const { files } = listed;
@@ -86,7 +88,7 @@ function useListedDates(
         held.current = null;
       });
     });
-  }, [store, accountId, workspaceId, listed]);
+  }, [store, accountId, workspaceId, listed, synced]);
 
   return read !== null &&
     read.store === store &&
@@ -105,13 +107,14 @@ export function useListedNotes(
   workspaceId: string,
   listed: ListedArea | null,
   local: readonly LocalFileSummary[],
+  synced: boolean,
 ): {
   readonly notes: readonly NoteSummary[];
   readonly paths: readonly string[];
   readonly folders: readonly string[];
   readonly holdsDates: boolean;
 } {
-  const dates = useListedDates(store, accountId, workspaceId, listed);
+  const dates = useListedDates(store, accountId, workspaceId, listed, synced);
   const notes = useMemo(
     () => mergeNotes(listed?.files ?? listFromDevice(dates, local), local),
     [listed, dates, local],
@@ -121,5 +124,9 @@ export function useListedNotes(
     Object.is,
   );
   const folders = useMemo(() => folderPaths(paths), [paths]);
-  return { notes, paths, folders, holdsDates: dates !== null };
+  const holdsDates = useMemo(
+    () => describesNotes(dates, local),
+    [dates, local],
+  );
+  return { notes, paths, folders, holdsDates };
 }

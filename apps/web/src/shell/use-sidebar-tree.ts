@@ -26,6 +26,7 @@ export function useSidebarTree({
     accountId,
     workspaceId,
     area: files,
+    complete: files.complete,
     emptyFolders,
     moveEmptyFolders,
     openFolder: folders.openFolder,

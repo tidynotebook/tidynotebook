@@ -12,10 +12,14 @@ import {
 /** The longest time that a visible page trusts the changes it heard. */
 const fullReadMs = 30_000;
 
-const noFiles: LocalWorkspaceFiles = {
+/** The files, and whether the device answered for this workspace. */
+type ShownFiles = LocalWorkspaceFiles & { readonly isRead: boolean };
+
+const noFiles: ShownFiles = {
   files: [],
   heldPaths: [],
   synced: false,
+  isRead: false,
 };
 
 /**
@@ -28,19 +32,28 @@ export function useWorkspaceFiles(
   store: LocalStore | null,
   accountId: string | null,
   workspaceId: string,
-): LocalWorkspaceFiles {
+): ShownFiles {
   const [state, setState] = useState<{
     readonly store: LocalStore;
     readonly accountId: string;
     readonly workspaceId: string;
-    readonly all: LocalWorkspaceFiles;
+    readonly all: ShownFiles;
   } | null>(null);
 
   useEffect(() => {
     if (store === null || accountId === null) return;
     let stopped = false;
     let changed: ChangedFiles = 'all';
-    let all = noFiles;
+    let all: LocalWorkspaceFiles = noFiles;
+    const show = (): void => {
+      if (stopped) return;
+      setState({
+        store,
+        accountId,
+        workspaceId,
+        all: { ...all, isRead: true },
+      });
+    };
     const read = createCoalescedRead(async () => {
       const taken = changed;
       changed = new Set();
@@ -57,9 +70,8 @@ export function useWorkspaceFiles(
       } catch {
         // The files on the screen stay, and the next read takes all of them.
         changed = 'all';
-        return;
       }
-      if (!stopped) setState({ store, accountId, workspaceId, all });
+      show();
     });
     const readAll = (): void => {
       changed = 'all';

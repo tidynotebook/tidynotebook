@@ -36,12 +36,13 @@ export type {
   LinkTarget,
   TaskBox,
 } from './commands.ts';
+export type { LinkPreviewRequest } from './link-preview.ts';
 export type { NoteChoice, NoteLinkSource } from './completion.ts';
-export type { SlashCommand } from './slash-menu.ts';
+export type { SlashCommand, SlashMenu } from './slash-menu.ts';
+export { codeCommands, insertCommands } from './insert-block.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
 export type {
-  EditorShortcut,
   FormatAction,
   FormatActionId,
   FormatScope,
@@ -53,7 +54,6 @@ export {
   formatActions,
   runFormatAction,
   runTableAction,
-  shortcuts,
 } from './keymaps.ts';
 export type {
   ScreenRect,
@@ -104,6 +104,7 @@ export {
 } from './live-preview/delimiter-row.ts';
 export type { PreviewNode } from './live-preview/structure.ts';
 export { contentText, headingLevel } from './heading-text.ts';
+export { taskLines } from './task-lines.ts';
 export type {
   DiagramHandle,
   ImageOpenRequest,
@@ -148,3 +149,5 @@ export {
   mergeDocumentUpdates,
   updateActors,
 } from '@tidynotebook/note-document';
+export type { EditorShortcut } from './shortcuts.ts';
+export { shortcuts } from './shortcuts.ts';

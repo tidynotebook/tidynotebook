@@ -12,8 +12,13 @@ import type { NoteScreenActions } from '../features/editor/note-actions-context.
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/accounts.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
+import type { DragItem } from '../lib/folder-moves.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';
-import { moveNoteToTrashPaletteLabel, noteTrashRow } from '../lib/note-menu.ts';
+import {
+  favouriteLabel,
+  moveNoteToTrashPaletteLabel,
+  noteTrashRow,
+} from '../lib/note-menu.ts';
 import {
   formatPaletteActions,
   type ActionIconName,
@@ -23,7 +28,8 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
-import { shortcutsKeys } from './frame-keys.ts';
+import { makeTaskShortcut } from '../lib/make-task-key.ts';
+import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
@@ -36,11 +42,14 @@ export type PaletteCommands = {
   readonly newNote: (folder: string) => void;
   readonly newFolder: (parent: string) => void;
   readonly openToday: () => void;
+  readonly toggleFavourite: (fileId: string) => void;
   readonly toggleSidePanel: () => void;
   readonly toggleSidebar: () => void;
   readonly cycleTheme: () => void;
   readonly openShortcuts: () => void;
   readonly openSettings: () => void;
+  /** Asks for the folder that takes a note. */
+  readonly moveNote: (note: DragItem) => void;
 };
 
 /** What the frame shows while the palette is open. */
@@ -57,6 +66,8 @@ export type PaletteFrame = {
   readonly sidePanel: boolean;
   readonly themeIcon: ActionIconName;
   readonly note: NoteScreenActions | null;
+  /** The open note is a favourite of the person. */
+  readonly favourite: boolean;
   readonly otherWorkspaces: readonly Workspace[];
   readonly templates: MemberSettingsState<TemplateSettings>;
   readonly notes: TemplateNoteList;
@@ -88,6 +99,7 @@ function createActions({
       label: 'New note' + place,
       keywords: 'create add',
       icon: 'new-note',
+      keys: newNoteKeys,
       run: () => commands.current.newNote(folder),
     },
     {
@@ -117,7 +129,7 @@ function offered(
 
 function noteActions(
   note: NoteScreenActions,
-  { workspaceId, templates, notes, commands }: PaletteFrame,
+  { workspaceId, favourite, templates, notes, commands }: PaletteFrame,
 ): readonly PaletteAction[] {
   return [
     {
@@ -128,7 +140,21 @@ function noteActions(
       run: () =>
         commands.current.go(`/w/${workspaceId}/notes/${note.fileId}/history`),
     },
+    {
+      id: 'favourite-note',
+      label: favouriteLabel(favourite),
+      keywords: 'favorite star pin bookmark sidebar top',
+      icon: 'favourite',
+      run: () => commands.current.toggleFavourite(note.fileId),
+    },
     note.headingLinkAction,
+    ...offered(note.makeTask, {
+      id: 'make-task',
+      label: 'Make a task from this line',
+      keywords: 'to-do todo reminder selection selected lines check box',
+      icon: 'task-list',
+      keys: makeTaskShortcut.keys,
+    }),
     ...offered(note.moveToFolder, {
       id: 'move-note',
       label: 'Move this note to a folder',
@@ -200,6 +226,7 @@ function noteActions(
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,
       keywords: 'delete trash remove',
+      careful: true,
       icon: noteTrashRow.icon,
     }),
   ];
@@ -300,6 +327,7 @@ function pageActions({
       label: 'Open Settings',
       keywords: 'account theme appearance preferences',
       icon: 'settings',
+      keys: settingsKeys,
       run: () => commands.current.openSettings(),
     },
   ];

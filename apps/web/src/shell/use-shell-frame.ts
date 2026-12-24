@@ -21,6 +21,7 @@ import { createModuleLoad } from '../lib/module-load.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import { settingsValueOf } from '../lib/settings-address.ts';
 import { nextThemeChoice } from '../lib/theme-choice.ts';
+import { useToggleFavouriteNote } from './favourites-context.ts';
 import { useFiles } from './files-context.ts';
 import type { FrameDialog } from './frame-dialogs.tsx';
 import { useOpenSettings } from './open-settings.ts';
@@ -33,10 +34,12 @@ import { useFrameKeys } from './use-frame-keys.ts';
 import { useFrameSize } from './use-frame-size.ts';
 import { useOnDemandView } from './use-on-demand-view.ts';
 import { useOpenFolders } from './use-open-folders.ts';
+import { useOpenedNoteRecord } from './use-opened-note-record.ts';
 import { usePaletteFrame } from './use-palette-frame.ts';
 import { useSelectedFolder } from './use-selected-folder.ts';
 import { useSidebar } from './use-sidebar.ts';
 import { useSidePanel } from './use-side-panel.ts';
+import { useStartAction } from './use-start-action.ts';
 
 /**
  * The list of shortcuts comes from the editor package, which loads the
@@ -52,6 +55,10 @@ const loadShortcutsDialog = createModuleLoad(
 );
 
 const noWorkspaces: readonly Workspace[] = [];
+
+/** The role is not known while the list of workspaces loads. */
+const mayMake = (workspace: Workspace | null): boolean =>
+  workspace !== null && workspace.role !== 'viewer';
 
 export type ShellFrameModel = ReturnType<typeof useShellFrame>;
 
@@ -135,6 +142,7 @@ export function useShellFrame(workspaceId: string) {
     () => files.notes.find((note) => note.fileId === fileId)?.path ?? null,
     [fileId, files.notes],
   );
+  useOpenedNoteRecord(accountId, workspaceId, page === 'note' ? fileId : null);
   const folders = useFolderTree(workspaceId, openNotePath);
   const revealOwner = useMemo(
     () => ({
@@ -171,25 +179,32 @@ export function useShellFrame(workspaceId: string) {
     go: (path) => void navigate(path),
     newNote: newNote.create,
     newFolder,
-    openToday: () => daily.open(today(account?.preferences.tasks?.timeZone)),
+    openToday: () =>
+      void daily.open(today(account?.preferences.tasks?.timeZone)),
+    toggleFavourite: useToggleFavouriteNote(),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),
     openShortcuts: shortcuts.request,
     openSettings: () => openSettings(),
+    moveNote: (note) => openDialog({ kind: 'move', items: [note] }),
   };
+  const readOnly = openWorkspace?.role === 'viewer';
   useFrameKeys({
     loadPalette: () => void loadCommandPalette(),
     openPalette: palette.request,
-    toggleSidePanel: () => {
-      if (side.available) side.toggle();
-    },
+    newNote: () => mayMake(openWorkspace) && newNote.create(folders.selected),
+    toggleSidePanel: () => side.available && side.toggle(),
     toggleSidebar: sidebar.toggle,
     openSettings: () => openSettings(),
     openShortcuts: shortcuts.request,
   });
 
-  const readOnly = openWorkspace?.role === 'viewer';
+  useStartAction(store === null ? undefined : openWorkspace?.role, {
+    'new-note': () => openDialog({ kind: 'start-note' }),
+    today: commands.openToday,
+    search: palette.request,
+  });
   const paletteFrame = usePaletteFrame(
     {
       workspaceId,

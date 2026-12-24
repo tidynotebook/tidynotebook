@@ -1,13 +1,13 @@
 /**
  * Ranking of the command palette.
  *
- * One list answers one query. A note whose name matches comes first,
- * because a person who types a name wants that note. A note that only
+ * One list answers one query. A note whose name holds every word of the query
+ * comes first, because a person who types a name wants that note. A note that
  * matches in its text follows, with the part of the note that matched. A note
  * is never listed twice, whatever the source of the match was. Actions match
  * on their own words and sit under the notes.
  *
- * The content matches arrive already ranked, the server first and this device
+ * The content matches arrive already ranked, this device first and the server
  * after it, so this module keeps the order it was given.
  *
  * Every action names its glyph here, and the palette, the sidebar and the
@@ -17,7 +17,17 @@
  * in the same palette, with the same search field and the same keys, such as
  * the templates of Insert from template.
  */
-import type { ExcerptPart, Task } from '@tidynotebook/core';
+import {
+  foldText,
+  nameScore,
+  nameWords,
+  queryParts,
+  signalBoost,
+  type ExcerptPart,
+  type NameWords,
+  type NoteSignals,
+  type Task,
+} from '@tidynotebook/core';
 import type { FormatActionId } from '@tidynotebook/editor';
 import type { FormatPaletteRow } from './format-toolbar.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
@@ -34,6 +44,8 @@ export type PaletteHit = {
   readonly fileId: string;
   readonly path: string;
   readonly excerpt: readonly ExcerptPart[];
+  /** The version of the note that matched. */
+  readonly revisionId?: string | undefined;
 };
 
 /** One ranked row of the note part of the list. */
@@ -95,14 +107,19 @@ export function rankTasks(
   return [...names, ...descriptions].slice(0, limit);
 }
 
-/** Joins server and local content hits, keeping one row per note. */
+/**
+ * Joins server and local content hits, keeping one row per note.
+ *
+ * The hits of the device keep their order and the server adds only the notes
+ * that the device did not find, after them. The device answers in a few
+ * milliseconds, so the later answer of the server moves no row.
+ */
 export function mergeHits(
   remote: readonly PaletteHit[],
   local: readonly PaletteHit[],
 ): readonly PaletteHit[] {
-  const byFile = new Map(remote.map((hit) => [hit.fileId, hit]));
-  for (const hit of local) byFile.set(hit.fileId, hit);
-  return [...byFile.values()];
+  const found = new Set(local.map((hit) => hit.fileId));
+  return [...local, ...remote.filter((hit) => !found.has(hit.fileId))];
 }
 
 /**
@@ -129,6 +146,28 @@ export function shownHits(
   const fromServer = new Set(server.map((hit) => hit.fileId));
   return shown.filter(
     (hit) => known.has(hit.fileId) || fromServer.has(hit.fileId),
+  );
+}
+
+/**
+ * The server hits that add to an answer of the device.
+ *
+ * A device that read all its notes knows better than the server which of them
+ * match: it has the words that no save sent yet, and it reads quotes. The
+ * server then answers only for the notes that the device does not hold, or
+ * holds in another version, such as before the change of another device
+ * arrives.
+ */
+export function serverHits(
+  server: readonly PaletteHit[],
+  device: {
+    readonly complete: boolean;
+    readonly holds: ReadonlyMap<string, string>;
+  } | null,
+): readonly PaletteHit[] {
+  if (device === null || !device.complete) return server;
+  return server.filter(
+    (hit) => device.holds.get(hit.fileId) !== hit.revisionId,
   );
 }
 
@@ -183,56 +222,70 @@ export async function searchContent(
  * Ranks the notes for one query.
  *
  * An empty query answers the most recently changed notes, which is what a
- * person wants when they open the palette to move somewhere.
+ * person wants when they open the palette to move somewhere. A note whose
+ * path holds the query as it is typed, but that no search found, comes last:
+ * such a note can wait for its text on this device.
  */
 export function rankNotes(
   query: string,
   notes: readonly PaletteNote[],
   hits: readonly PaletteHit[],
   limit: number,
+  signals: ReadonlyMap<string, NoteSignals> = new Map(),
+  now: number = Date.now(),
 ): readonly NoteMatch[] {
   const index = noteIndex(notes);
-  const needle = query.trim().toLowerCase();
-  if (needle === '')
-    return index.recent
-      .slice(0, limit)
-      .map((note) => ({ fileId: note.fileId, path: note.path, excerpt: null }));
+  if (query.trim() === '') return index.recent.slice(0, limit).map(nameMatch);
 
-  const found: { readonly note: PaletteNote; readonly at: number }[] = [];
-  for (const [position, path] of index.paths.entries()) {
-    const at = path.indexOf(needle);
-    const note = notes[position];
-    if (at >= 0 && note !== undefined) found.push({ note, at });
+  const parts = queryParts(query);
+  const byName: { readonly note: PaletteNote; readonly score: number }[] = [];
+  for (const { note, name } of index.names) {
+    const score = nameScore(parts, name);
+    if (score !== null)
+      byName.push({
+        note,
+        score: score * signalBoost(signals.get(note.fileId), now),
+      });
   }
-  const byName = found
-    .sort((left, right) =>
-      left.at !== right.at
-        ? left.at - right.at
-        : left.note.path < right.note.path
-          ? -1
-          : 1,
-    )
-    .map((entry): NoteMatch => ({
-      fileId: entry.note.fileId,
-      path: entry.note.path,
-      excerpt: null,
-    }));
+  byName.sort(
+    (left, right) =>
+      right.score - left.score || (left.note.path < right.note.path ? -1 : 1),
+  );
 
-  const named = new Set(byName.map((match) => match.fileId));
-  const byContent = hits
-    .filter((hit) => !named.has(hit.fileId))
-    .map((hit): NoteMatch => ({
+  const listed = new Set(byName.map(({ note }) => note.fileId));
+  const byContent: NoteMatch[] = [];
+  for (const hit of hits) {
+    if (listed.has(hit.fileId)) continue;
+    listed.add(hit.fileId);
+    byContent.push({
       fileId: hit.fileId,
       path: hit.path,
       excerpt: hit.excerpt,
-    }));
-
-  return [...byName, ...byContent].slice(0, limit);
+    });
+  }
+  const ranked = [...byName.map(({ note }) => nameMatch(note)), ...byContent];
+  if (ranked.length >= limit) return ranked.slice(0, limit);
+  const needle = foldText(query).trim();
+  const byPath = index.names.filter(
+    ({ note, path }) => !listed.has(note.fileId) && path.includes(needle),
+  );
+  return [...ranked, ...byPath.map(({ note }) => nameMatch(note))].slice(
+    0,
+    limit,
+  );
 }
 
-/** The folded paths and the recent order of one list of notes. */
+function nameMatch(note: PaletteNote): NoteMatch {
+  return { fileId: note.fileId, path: note.path, excerpt: null };
+}
+
+/** The folded names and the recent order of one list of notes. */
 type NoteIndex = {
-  readonly paths: readonly string[];
+  readonly names: readonly {
+    readonly note: PaletteNote;
+    readonly name: NameWords;
+    readonly path: string;
+  }[];
   readonly recent: readonly PaletteNote[];
 };
 
@@ -240,7 +293,7 @@ const noteIndexes = new WeakMap<readonly PaletteNote[], NoteIndex>();
 
 /**
  * The index of one list of notes, built once for the list and not for each
- * key: a keystroke then reads folded paths, and an empty query reads the
+ * key: a keystroke then reads folded names, and an empty query reads the
  * recent order, with no case fold or date parse of every note.
  */
 function noteIndex(notes: readonly PaletteNote[]): NoteIndex {
@@ -251,11 +304,39 @@ function noteIndex(notes: readonly PaletteNote[]): NoteIndex {
     .sort((left, right) => right.time - left.time)
     .map((entry) => entry.note);
   const index = {
-    paths: notes.map((note) => note.path.toLowerCase()),
+    names: notes.map((note) => ({
+      note,
+      name: nameWords(displayNoteName(baseNameOf(note.path))),
+      path: foldText(note.path),
+    })),
     recent,
   };
   noteIndexes.set(notes, index);
   return index;
+}
+
+/** What the device knows of the use of each note, for the ranking. */
+export function noteSignals(
+  notes: readonly PaletteNote[],
+  opened: ReadonlyMap<
+    string,
+    { readonly openedAt: number; readonly opens: number }
+  >,
+): ReadonlyMap<string, NoteSignals> {
+  return new Map(
+    notes.map((note) => {
+      const open = opened.get(note.fileId);
+      const changedAt = Date.parse(note.updatedAt);
+      return [
+        note.fileId,
+        {
+          changedAt: Number.isNaN(changedAt) ? null : changedAt,
+          openedAt: open?.openedAt ?? null,
+          opens: open?.opens ?? 0,
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -284,7 +365,9 @@ export const actionIconNames = [
   'heading-one',
   'heading-three',
   'heading-two',
+  'highlight',
   'history',
+  'favourite',
   'image',
   'inline-code',
   'insert-link',
@@ -383,6 +466,12 @@ type PaletteActionBase = {
   readonly label: string;
   /** Extra words that also find this action, such as "palette" or "dark". */
   readonly keywords?: string | undefined;
+  /**
+   * True for an action that takes something away. Its keywords count only as
+   * whole words, no guess offers it, and Enter runs it only after a person
+   * marked it.
+   */
+  readonly careful?: true | undefined;
   /** The glyph of this action, which every other surface shows as well. */
   readonly icon: ActionIconName;
   /** The key line of this action, when a key runs it as well. */
@@ -419,18 +508,6 @@ export function formatPaletteActions(
   }));
 }
 
-/** The actions whose words contain the query. */
-export function rankActions(
-  query: string,
-  actions: readonly PaletteAction[],
-): readonly PaletteAction[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') return actions;
-  return actions.filter((action) =>
-    `${action.label} ${action.keywords ?? ''}`.toLowerCase().includes(needle),
-  );
-}
-
 /**
  * The choices of a step that match the query.
  *
@@ -464,7 +541,7 @@ export function rankChoices(
 }
 
 /** A count of results as a whole phrase, for example `1 result`. */
-function resultCount(count: number): string {
+export function resultCount(count: number): string {
   return count === 1 ? '1 result' : `${String(count)} results`;
 }
 

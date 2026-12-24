@@ -32,6 +32,7 @@ export function useSignOut(workspaceId: string): {
   const session = useSession();
   const store = useLocalStore();
   const [waiting, setWaiting] = useState<WaitingWork>('none');
+  const [sharedToo, setSharedToo] = useState(false);
   const checking = useRef(false);
   const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
@@ -53,8 +54,13 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         { save: saveOpenNotes, unwritten: hasUnwrittenWords },
       );
-      if (found === 'none') await session.signOut();
-      else setWaiting(found);
+      const shared = await import('../pwa/shared-items.ts')
+        .then((items) => items.sharedItemWaits(accountId))
+        .catch(() => false);
+      setSharedToo(shared);
+      if (found !== 'none') setWaiting(found);
+      else if (shared) setWaiting('shared');
+      else await session.signOut();
     };
     void signOut().finally(() => {
       checking.current = false;
@@ -68,6 +74,7 @@ export function useSignOut(workspaceId: string): {
         <SignOutDialog
           workspaceId={workspaceId}
           waiting={waiting}
+          sharedToo={sharedToo}
           onClose={() => {
             setWaiting('none');
           }}

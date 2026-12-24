@@ -107,7 +107,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 447
+      "size": 443
     },
     {
       "rule": "max-lines-per-function",
@@ -143,13 +143,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1067
+      "size": 1042
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "function `classifyError`",
-      "size": 337
+      "size": 331
     },
     {
       "rule": "complexity",
@@ -197,13 +197,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "async function `uploadAttachment`",
-      "size": 208
+      "size": 196
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "function `createAttachmentHandlers`",
-      "size": 375
+      "size": 363
     },
     {
       "rule": "max-lines-per-function",
@@ -227,19 +227,13 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 43
+      "size": 39
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
       "size": 175
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/routes/history.ts",
-      "match": "function `createHistoryHandlers`",
-      "size": 166
     },
     {
       "rule": "max-lines-per-function",
@@ -503,7 +497,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/theme-settings.tsx",
       "match": "function `ThemeSettings`",
-      "size": 302
+      "size": 299
     },
     {
       "rule": "complexity",
@@ -546,12 +540,6 @@
       "file": "apps/web/src/features/daily-notes/calendar.tsx",
       "match": "function `SidebarCalendar`",
       "size": 167
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/daily-notes/daily-notes.tsx",
-      "match": "function `DailyNotesProvider`",
-      "size": 173
     },
     {
       "rule": "complexity",
@@ -638,19 +626,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/folders/folder-tree-view.tsx",
       "match": "function `FolderTreeView`",
-      "size": 462
+      "size": 458
     },
     {
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 934
+      "size": 879
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 524
+      "size": 515
     },
     {
       "rule": "max-lines-per-function",
@@ -692,7 +680,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 31
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
@@ -751,13 +739,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/source.tsx",
       "match": "function `TaskSource`",
-      "size": 192
+      "size": 177
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 166
+      "size": 163
     },
     {
       "rule": "complexity",
@@ -817,19 +805,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 48
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/web/src/shell/command-palette.tsx",
-      "match": "File",
-      "size": 825
+      "size": 45
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 396
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
@@ -841,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 154
+      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -895,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 883
+      "size": 876
     },
     {
       "rule": "complexity",
@@ -904,22 +886,16 @@
       "size": 50
     },
     {
-      "rule": "max-lines",
-      "file": "packages/editor/src/editor-theme.ts",
-      "match": "File",
-      "size": 830
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 572
+      "size": 555
     },
     {
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 996
+      "size": 895
     },
     {
       "rule": "max-lines-per-function",
@@ -991,7 +967,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 308
+      "size": 312
     },
     {
       "rule": "complexity",
@@ -1051,7 +1027,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 351
+      "size": 320
     },
     {
       "rule": "complexity",
@@ -1063,7 +1039,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 254
+      "size": 244
     },
     {
       "rule": "max-lines-per-function",
@@ -1081,7 +1057,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 434
+      "size": 424
     },
     {
       "rule": "max-lines-per-function",
@@ -1111,7 +1087,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 323
+      "size": 318
     },
     {
       "rule": "max-lines-per-function",
@@ -1141,7 +1117,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 402
+      "size": 399
     },
     {
       "rule": "max-lines-per-function",
@@ -1261,7 +1237,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/field-popover.tsx",
       "match": "function `FieldPopover`",
-      "size": 174
+      "size": 166
     },
     {
       "rule": "complexity",

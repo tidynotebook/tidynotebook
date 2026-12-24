@@ -491,13 +491,7 @@ export {
   syncProtocolVersion,
   syncRetentionDays,
 } from './files/snapshot.ts';
-export type { ExcerptPart, SearchHit } from './search/service.ts';
-export {
-  defaultSearchLimit,
-  maxSearchLimit,
-  searchFiles,
-  searchLimit,
-} from './search/service.ts';
+export * from './search/index.ts';
 export type {
   PublicationScope,
   PublishedAttachmentReference,
@@ -600,10 +594,9 @@ export {
   isTemplatePath,
   templateFolderProblem,
 } from './templates/model.ts';
-export {
-  readTemplateSettings,
-  updateTemplateSettings,
-} from './templates/settings.ts';
+export * from './templates/settings.ts';
+export * from './favorites/model.ts';
+export * from './favorites/service.ts';
 export type {
   DailyNoteLayout,
   DailyNoteLayoutProblem,

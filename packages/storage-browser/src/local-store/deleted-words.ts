@@ -48,6 +48,7 @@ import {
   draftHoldsWork,
   draftsOfFile,
   forgetFileRows,
+  unknownPath,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
@@ -58,9 +59,6 @@ const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 
 /** Separates the texts of one record. */
 const textBreak = '\n\n---\n\n';
-
-/** The name of a kept text when this device knows no name of its note. */
-const unknownPath = 'Deleted note.md';
 
 /** The tables that a change of a file reads and writes. */
 const changedFileTables = (tables: Tables) => [

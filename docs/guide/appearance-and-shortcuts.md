@@ -10,6 +10,10 @@ Open **Settings**, then **Appearance and editor**:
 - **Mode** is **Light**, **Dark** or **System**. **System** does the same as your
   device.
 - **Theme** is the set of colours. Select one to use it.
+- **Accent** is the colour of buttons, links and check marks. **Theme colour** is
+  the colour that comes with the theme. **Black and white** makes the buttons black
+  or white. To use a colour of your own, select **Your colour**. The app makes the
+  colour lighter or darker where it is hard to read.
 
 The change applies immediately. Your other devices follow it, until you change
 the colours on them.
@@ -49,16 +53,53 @@ window.
 - **On Android:** open the app in Chrome. Open the browser menu and select the
   option to install it or add it to the Home screen.
 
+### Start from the icon
+
+With the app installed from Chrome or Edge, hold its icon on a phone, or
+right-click it on a computer. The menu has **New note**, **New to-do**,
+**Today's note** and **Search**. **New note** asks before it makes the note.
+
+### Send something to the app
+
+The installed app is in the share menu of an Android phone. Share text, a link,
+images or a text file from another app, and select Tidy Notebook. The app shows
+what arrived. Change the name or the text, then select one of these:
+
+- **New note** makes a note.
+- **Add to today's note** puts the text at the end of your
+  [daily note](daily-notes.md).
+- **New to-do** opens a new to-do with the name and the text.
+- **Discard** deletes the item.
+
+Nothing is saved before you select one. The item waits on this device, also when
+you are offline, and a message in the app reminds you of it. Images need a
+connection when you save them. One item can have 50 files, and the items that
+wait can have 100 MB together. If an item is larger, the app tells you and keeps
+the items that wait already.
+
+An item belongs to the account that was signed in when it arrived. No other
+account on the device can see it. When you sign out while an item waits, the app
+asks if it must keep the item for your next sign-in or remove it. If an item
+arrives while nobody is signed in, the app asks the next person if the item is
+theirs before it shows the item.
+
+On a computer, you can also open a `.md` or `.txt` file from your disk with the
+installed app. The app makes a copy as a note and does not change the file.
+
+An iPhone, an iPad and Firefox do not give these functions to web apps.
+
 ## Use the keyboard
 
 On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
 
 - <kbd>Ctrl + P</kbd>: search for notes, to-dos and actions
+- <kbd>Ctrl + Alt + N</kbd>: make a new note
 - <kbd>Ctrl + F</kbd>: find words in the open note
 - <kbd>Ctrl + B</kbd> and <kbd>Ctrl + I</kbd>: bold and italic
 - <kbd>Ctrl + K</kbd>: add a link
 - <kbd>Ctrl + 1</kbd>, <kbd>Ctrl + 2</kbd> and <kbd>Ctrl + 3</kbd>: headings
 - <kbd>Ctrl + Enter</kbd>: set or clear a check box in a note
+- <kbd>Ctrl + Shift + Enter</kbd>: make a to-do from a line of a note
 - <kbd>Ctrl + &#92;</kbd>: show or hide the sidebar
 - <kbd>Ctrl + ,</kbd>: open Settings
 

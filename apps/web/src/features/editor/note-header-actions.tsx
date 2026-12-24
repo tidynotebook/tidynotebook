@@ -28,6 +28,7 @@ import {
 import { SaveProblemControl } from './save-problem.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
 import { actionIcon } from '../../shell/action-icons.tsx';
+import { useFavourites } from '../../shell/favourites-context.ts';
 import { HeaderActions } from '../../shell/header-slot.tsx';
 import {
   noteMenuRows,
@@ -94,11 +95,14 @@ export function NoteHeaderActions({
   onDelete,
 }: NoteHeaderActionsProps): ReactNode {
   const navigate = useNavigate();
+  const favourites = useFavourites();
+  const favourite = [{ kind: 'note', fileId }] as const;
 
   const run: Readonly<Partial<Record<NoteMenuAction, () => void>>> = {
     history: () => {
       void navigate(`/w/${workspaceId}/notes/${fileId}/history`);
     },
+    favourite: () => favourites.toggle(favourite),
     publish: () => onPublish?.(),
     rename: onRename,
     move: () => onMoveToFolder?.(),
@@ -114,10 +118,12 @@ export function NoteHeaderActions({
   const items: MenuItem[] = noteMenuRows({
     canMove: onMoveToFolder !== undefined,
     canPublish: onPublish !== undefined,
+    favourite: favourites.holds(favourite),
   }).flatMap((row) => {
     if (
       (readOnly || updating) &&
       row.id !== 'history' &&
+      row.id !== 'favourite' &&
       row.id !== 'export' &&
       row.id !== 'print' &&
       row.id !== 'copy-link' &&

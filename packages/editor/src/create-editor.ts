@@ -55,13 +55,16 @@ import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
 import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
+import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
 import { spellCheck } from './spell-check.ts';
-import { slashCommands, type SlashCommand } from './slash-menu.ts';
+import { slashMenu, type SlashMenu } from './slash-menu.ts';
 
 /** Optional behavior beyond the required creation signature. */
 export type CreateEditorOptions = {
   /** Opens link targets, for example through the application router. */
   readonly navigation?: EditorNavigation | undefined;
+  /** Shows what a link leads to, before a person opens it. */
+  readonly onLinkPreview?: LinkPreviewOpener | undefined;
   /** Runs the Save checkpoint, for example on Ctrl+S or Cmd+S. */
   readonly onSave?: (() => void) | undefined;
   /** Read-only rendering, for a preview that must not be edited. */
@@ -124,10 +127,10 @@ export type CreateEditorOptions = {
    */
   readonly onTableMenu?: TableMenuOpener | undefined;
   /**
-   * The blocks of the slash menu (issue 259), from the one list of the
-   * tools of the application. No slash menu opens when absent.
+   * The slash menu (issue 259), with the rows that the application gives.
+   * No slash menu opens when absent.
    */
-  readonly slashCommands?: readonly SlashCommand[] | undefined;
+  readonly slashMenu?: SlashMenu | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -250,9 +253,14 @@ export function createEditor(
       placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
       textMetrics(),
+      ...(options.onLinkPreview === undefined
+        ? []
+        : [linkPreview(options.onLinkPreview)]),
       saveKeymap,
       editorCommands(),
-      slashCommands(options.slashCommands ?? []),
+      ...(options.slashMenu === undefined
+        ? []
+        : [slashMenu(options.slashMenu)]),
       ...(options.onTableMenu === undefined
         ? []
         : [tableMenuOpener.of(options.onTableMenu)]),
