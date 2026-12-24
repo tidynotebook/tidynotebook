@@ -22,9 +22,8 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
       const keepFocus = focusKeeper(ports, null, tasks, true);
       const { saved, failed } = await saveEach(tasks, async (task) => {
         const completionId = generateUUID();
-        const { mutationId } = commands.ids();
-        await commands.complete(task, completionId, mutationId);
-        return { task, completionId, mutationId };
+        await commands.complete(task, completionId, generateUUID());
+        return { task, completionId };
       });
       if (failed) fail();
       if (!saved.length) return;
@@ -36,9 +35,7 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
           (what) => `Undo the completion of ${what}`,
           async () => {
             const undone = await saveEach(saved, (one) =>
-              commands.reopen(one.task, one.completionId, {
-                follows: one.mutationId,
-              }),
+              commands.reopen(one.task, one.completionId),
             );
             return !undone.failed;
           },

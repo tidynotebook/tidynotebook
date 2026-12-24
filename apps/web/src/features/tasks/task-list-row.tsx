@@ -81,6 +81,14 @@ function pressRow(
   return true;
 }
 
+/** Starts a selection. The menu gives the focus to its button, which hides. */
+function pickFromMenu(task: Task, run: RowActions) {
+  const row = taskRowElement(task);
+  if (!row) return;
+  run.pick(task, 'toggle', row);
+  requestAnimationFrame(() => row.focus({ preventScroll: true }));
+}
+
 /** What a click and a tap on the row do, outside its own controls. */
 function useRowPresses(
   task: Task,
@@ -177,11 +185,6 @@ export const TaskListRow = memo(function TaskListRow({
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
-  function pick() {
-    const row = taskRowElement(task);
-    if (row) actions.current.pick(task, 'toggle', row);
-  }
-
   return (
     <Inline
       role="listitem"
@@ -193,6 +196,8 @@ export const TaskListRow = memo(function TaskListRow({
       tabIndex={tabStop ? 0 : -1}
       gap={3}
       className={
+        // The header stays over the rows while the person picks.
+        (picking ? 'scroll-mt-20 ' : '') +
         'group/item cursor-default touch-pan-y touch-pinch-zoom focus-visible:focus-outline-inset ' +
         rowClassName({
           density: 'task',
@@ -277,7 +282,9 @@ export const TaskListRow = memo(function TaskListRow({
               ? () => actions.current.reschedule(task, document.activeElement)
               : undefined
           }
-          pick={editable ? pick : undefined}
+          pick={
+            editable ? () => pickFromMenu(task, actions.current) : undefined
+          }
           reportLink={reportLink}
         />
       </span>

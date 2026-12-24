@@ -62,8 +62,8 @@ export function useRowActions({
         if (!picks.count) return false;
         picks.clear();
       } else if (how === 'all') picks.all();
-      else if (how === 'toggle')
-        picks.toggle(task, selected && taskKey(selected));
+      else if (how === 'toggle') picks.toggle(task);
+      else if (how === 'add') picks.toggle(task, selected && taskKey(selected));
       else if (how === 'range') {
         const from = document.activeElement?.closest<HTMLElement>(
           'main [data-task-row]',
@@ -74,9 +74,7 @@ export function useRowActions({
         );
       } else if (target?.dataset.taskRow)
         picks.range(target.dataset.taskRow, key);
-      // The menu that starts a selection gives the focus back to its button,
-      // which is hidden from then on.
-      requestAnimationFrame(() => target?.focus({ preventScroll: true }));
+      if (how !== 'clear') target?.focus();
       return true;
     },
     complete(task, completion, trigger) {

@@ -34,7 +34,7 @@ export function TaskPickActions({ page }: { page: TaskListModel }) {
     <Inline
       role="group"
       aria-label="Selected tasks"
-      gap={1}
+      gap={{ fine: 1, coarse: 0 }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();

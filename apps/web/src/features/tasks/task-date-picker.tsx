@@ -35,11 +35,12 @@ export function TaskDatePicker({
   // The row is as wide as the page, so the picker opens at its actions, or at
   // the action for all picked rows.
   const anchor = useRef(
-    (tasks.length > 1 || !task
-      ? document.getElementById(pickedDateId)
-      : taskRowElement(task)?.querySelector<HTMLElement>(
+    (tasks.length > 1 ? document.getElementById(pickedDateId) : null) ??
+      (task &&
+        taskRowElement(task)?.querySelector<HTMLElement>(
           '[aria-haspopup="menu"]',
-        )) ?? opener,
+        )) ??
+      opener,
   );
   const shared = tasks.every((other) => other.due?.date === task?.due?.date)
     ? task?.due?.date

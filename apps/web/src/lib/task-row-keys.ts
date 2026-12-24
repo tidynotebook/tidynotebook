@@ -18,7 +18,14 @@ export type TaskRowKey = {
 
 /** One step of a selection of many rows, as in the sidebar tree. */
 export type TaskPickStep =
-  'toggle' | 'range' | 'next' | 'previous' | 'all' | 'clear';
+  | 'toggle'
+  /** The row, and with the first pick also the task whose details show. */
+  | 'add'
+  | 'range'
+  | 'next'
+  | 'previous'
+  | 'all'
+  | 'clear';
 
 export type TaskRowKeyIntent =
   | 'next'

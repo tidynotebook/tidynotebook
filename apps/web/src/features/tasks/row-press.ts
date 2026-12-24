@@ -26,9 +26,10 @@ export function rowPressOpens<T extends PressTarget>(
 export function rowClickPicks(
   keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
   picking: boolean,
-): 'range' | 'toggle' | null {
+): 'range' | 'add' | 'toggle' | null {
   if (keys.shiftKey) return 'range';
-  return keys.ctrlKey || keys.metaKey || picking ? 'toggle' : null;
+  if (keys.ctrlKey || keys.metaKey) return 'add';
+  return picking ? 'toggle' : null;
 }
 
 /** The longest time between two taps that still makes a double tap. */

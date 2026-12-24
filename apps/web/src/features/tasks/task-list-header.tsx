@@ -1,14 +1,29 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
 import { Button, PageHeader, PlusIcon } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import type { TaskListModel } from './use-task-list.ts';
 
-const loadPickActions = () => import('./task-pick-actions.tsx');
-const TaskPickActions = lazy(async () => ({
-  default: (await loadPickActions()).TaskPickActions,
-}));
+type PickActions = ComponentType<{ page: TaskListModel }>;
+
+// The keys do the same, so the list works without the buttons.
+const TaskPickActions = lazy(() =>
+  import('./task-pick-actions.tsx').then(
+    ({ TaskPickActions }): { default: PickActions } => ({
+      default: TaskPickActions,
+    }),
+    (): { default: PickActions } => ({ default: PickActionsMissing }),
+  ),
+);
+
+function PickActionsMissing() {
+  return (
+    <p className="text-secondary text-muted">
+      The buttons could not load. Connect, then reload the page.
+    </p>
+  );
+}
 
 export function TaskListHeader({ page }: { page: TaskListModel }) {
   const { list, sort, view, add, picks } = page;
@@ -21,7 +36,9 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
       title={picking ? `${picks.count} selected` : list.label}
       description={
         list.id === 'today'
-          ? dayLabel(floatingTimeAt(page.now, view.zone).date, true)
+          ? picking
+            ? list.label
+            : dayLabel(floatingTimeAt(page.now, view.zone).date, true)
           : undefined
       }
       actionAlignment="center"

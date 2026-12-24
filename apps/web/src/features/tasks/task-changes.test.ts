@@ -87,6 +87,25 @@ async function setUp(tasks: readonly Task[], refused?: string) {
 
 type Changes = Awaited<ReturnType<typeof setUp>>;
 
+/** Undoes the completions. A reopen names its completion and waits for nothing. */
+async function reopenEach({ shown, queue }: Changes) {
+  const completionOf = ({
+    command,
+  }: Awaited<ReturnType<typeof queue>>[number]) =>
+    'completionId' in command.body ? command.body.completionId : null;
+  const before = await queue();
+  assert.equal(await shown[0]?.undo?.run(), true);
+  const undone = (await queue()).slice(before.length);
+  assert.deepEqual(
+    undone.map((entry) => [
+      entry.operation,
+      completionOf(entry),
+      entry.follows,
+    ]),
+    before.map((entry) => ['reopenTask', completionOf(entry), undefined]),
+  );
+}
+
 /** Undoes the last change. Each undo must wait for its own change. */
 async function undoEach({ shown, queue }: Changes, operation: string) {
   const before = await queue();
@@ -136,7 +155,7 @@ await test('one undo takes back the completion of many tasks', async () => {
   const device = await setUp([task, second]);
   await device.changes.complete([task, second]);
   assert.equal(device.shown[0]?.text, 'Completed 2 tasks');
-  await undoEach(device, 'reopenTask');
+  await reopenEach(device);
 });
 
 await test('one undo restores many tasks from Trash', async () => {
@@ -155,5 +174,5 @@ await test('a task that cannot be saved is not counted, and the page says so', a
   await device.changes.complete([task, second, third]);
   assert.equal(device.shown[0]?.text, 'Completed 2 tasks');
   assert.equal(device.failures.length, 1);
-  await undoEach(device, 'reopenTask');
+  await reopenEach(device);
 });

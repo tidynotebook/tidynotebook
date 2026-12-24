@@ -62,7 +62,7 @@ await test('a click picks with a key, and with no key while rows are picked', ()
   const none = { shiftKey: false, ctrlKey: false, metaKey: false };
   assert.equal(rowClickPicks(none, false), null);
   assert.equal(rowClickPicks(none, true), 'toggle');
-  assert.equal(rowClickPicks({ ...none, ctrlKey: true }, false), 'toggle');
-  assert.equal(rowClickPicks({ ...none, metaKey: true }, false), 'toggle');
+  assert.equal(rowClickPicks({ ...none, ctrlKey: true }, false), 'add');
+  assert.equal(rowClickPicks({ ...none, metaKey: true }, false), 'add');
   assert.equal(rowClickPicks({ ...none, shiftKey: true }, true), 'range');
 });
