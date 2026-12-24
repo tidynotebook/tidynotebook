@@ -2,6 +2,7 @@ import {
   listNotificationChannels,
   updatePreferences,
 } from '@tidynotebook/api-client';
+import { floatingTimeAt } from '@tidynotebook/core';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
@@ -9,6 +10,7 @@ import { useWorkspace } from '../app/workspace.ts';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { onWindowReturn } from '../lib/page-return.ts';
+import { taskZone } from '../lib/task-zone.ts';
 import { useNow } from '../shell/now.ts';
 import {
   clearChannelAttention,
@@ -22,13 +24,11 @@ export default function TaskNotifications() {
   const { state } = useWorkspace(),
     { store } = useLocalStore();
   const id = account?.accountId,
-    preferences = account?.preferences.tasks;
+    preferences = account?.preferences.tasks,
+    zone = taskZone(preferences);
   const workspace = state.status === 'ready' ? state.workspaceId : null;
   const instant = useNow(60_000, true);
-  const date = new Intl.DateTimeFormat('en', {
-    timeZone: preferences?.timeZone ?? 'UTC',
-    dateStyle: 'short',
-  }).format(instant);
+  const { date } = floatingTimeAt(instant, zone);
   useEffect(() => {
     if (!id) return;
     let current = true;
@@ -132,7 +132,7 @@ export default function TaskNotifications() {
         workspaceId,
         currentWorkspaces(),
         store,
-        preferences?.timeZone ?? 'UTC',
+        zone,
       );
       if (current && count !== null)
         await (count
@@ -160,14 +160,6 @@ export default function TaskNotifications() {
       off?.();
       window.removeEventListener('online', read.ask);
     };
-  }, [
-    id,
-    status,
-    workspace,
-    membershipKey,
-    store,
-    date,
-    preferences?.timeZone,
-  ]);
+  }, [id, status, workspace, membershipKey, store, date, zone]);
   return null;
 }
