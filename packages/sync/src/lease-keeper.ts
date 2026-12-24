@@ -191,7 +191,7 @@ export function createLeaseKeeper(
       };
     },
     look: () => {
-      if (running && !held && abandoned === null) tickAfter(goodbyeWaitMs);
+      if (running && abandoned === null) tickAfter(goodbyeWaitMs);
     },
     stop: () => {
       running = false;

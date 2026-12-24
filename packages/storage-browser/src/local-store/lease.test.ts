@@ -40,4 +40,7 @@ await test('an owner that renewed its lease keeps it', async (t) => {
   const from = { ownerId: 'back', expiresAt: end, provable: true };
   await store.acquireLease('back', end + 1, { provable: true });
   assert.equal(await store.acquireLease('one', end + 2, { from }), false);
+  const other = { ownerId: 'other', expiresAt: end + 1, provable: true };
+  const taken = await store.acquireLease('one', end + 2, { from: other });
+  assert.equal(taken, false);
 });

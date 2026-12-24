@@ -144,6 +144,31 @@ await test('a reload keeps the lease', async () => {
   assert.equal(await second.keeper.gate.hold(), false);
 });
 
+await test('a second reload gets the whole wait again', async () => {
+  const { browser, first, second } = await twoTabs();
+  browser.end(first.page);
+  second.keeper.look();
+  await browser.advance(400);
+  const again = browser.open('first');
+  await browser.advance(goneOwnerWaitMs - 200);
+  browser.end(again.page);
+  await browser.advance(400);
+  const last = browser.open('first');
+  await browser.advance(ttlMs);
+  assert.equal(await last.keeper.gate.hold(), true);
+  assert.equal(await second.keeper.gate.hold(), false);
+});
+
+await test('a goodbye does not shorten the wait', async () => {
+  const { browser, first, second } = await twoTabs();
+  browser.end(first.page);
+  second.keeper.look();
+  await browser.advance(400);
+  second.keeper.look();
+  await browser.advance(goneOwnerWaitMs - 400);
+  assert.equal(second.keeper.held(), false);
+});
+
 await test('a page that comes back between the look and the take keeps the lease', async () => {
   const { browser, first, second } = await twoTabs();
   browser.end(first.page);
@@ -210,6 +235,8 @@ await test('a paused page that no other tab replaced sends again at once', async
   await browser.advance(ttlMs * 10);
   const answers = await Promise.all([keeper.gate.hold(), keeper.gate.hold()]);
   assert.deepEqual(answers, [true, true]);
+  // The lease runs again before the page sends, so no other tab can take it.
+  assert.equal(browser.store.lease?.expiresAt, browser.store.nowMs + ttlMs);
   assert.equal(browser.timers.length, 1);
 });
 
