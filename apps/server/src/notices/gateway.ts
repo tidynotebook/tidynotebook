@@ -593,13 +593,12 @@ export function createNoticeGateway(options: {
     });
     if (graceTimer !== null) clearTimeout(graceTimer);
     graceTimer = null;
-    // Hints could be missed in the gap, so every stream with a set reads
-    // every workspace of it.
+    // Hints could be missed in the gap. So a stream with a set reads every
+    // workspace of it, and each stream reads its account, because one that
+    // opened under a lock has no set.
     for (const stream of streams)
       if (stream.subscription.generation > 0)
         send(stream, reconcile(stream.subscription));
-    // A lock or an unlock could be missed too, also by a stream that opened
-    // while the account was locked and so has no set.
     accountsChanged();
   };
 
