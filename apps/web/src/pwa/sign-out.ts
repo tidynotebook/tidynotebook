@@ -2,6 +2,7 @@ import { signOut as signOutRequest } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { forgetIdleFavourites } from '../lib/forget-favourites.ts';
 import { forgetPushChannel } from './push.ts';
+import { removeSharedItemsOf } from './shared-items.ts';
 
 /** Why a sign-out cannot continue yet. */
 export class SignOutBlockedError extends Error {
@@ -23,6 +24,20 @@ export function revokeSessionViaClient(): Promise<void> {
       if (response?.status !== 401 && (error || !response?.ok))
         throw new Error('Sign-out failed.');
     });
+}
+
+/** Removes the private data of an account and the shared items it can see. */
+export async function clearAccount(
+  store: LocalStore | null,
+  accountId: string,
+): Promise<void> {
+  try {
+    await removeSharedItemsOf(globalThis.caches, accountId);
+  } catch {
+    // A page with no cache storage holds no item. An item that stays here
+    // belongs to its account, so no other person sees it.
+  }
+  await store?.clearPrivateData(accountId);
 }
 
 /** Counts the queued mutations of several workspaces. */
@@ -62,12 +77,12 @@ export async function signOut(
     );
   if (!online) {
     await forgetPushChannel().catch(() => undefined);
-    await store.clearPrivateData(accountId);
+    await clearAccount(store, accountId);
     await store.setSignOutMarker(accountId);
     return;
   }
   await revokeSession();
-  await store.clearPrivateData(accountId);
+  await clearAccount(store, accountId);
   await store.clearSignOutMarker(accountId);
 }
 
@@ -77,7 +92,8 @@ export async function signOut(
  * The session is revoked first. No account is signed in after that, so the
  * private data of every account of this origin that holds no work leaves the
  * device, and a partition with a queued save, kept text or unsaved draft text
- * stays for the next sign-in. A reset that fails leaves the data for the next
+ * stays for the next sign-in. So does a shared item, which only its account can
+ * see. A reset that fails leaves the data for the next
  * sign-in to delete, and the sign-out itself still counts.
  */
 export async function signOutKeepingWork(

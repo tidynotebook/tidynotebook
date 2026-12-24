@@ -3,5 +3,5 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 94; $function$;
+AS $function$ SELECT 95; $function$;
 GRANT EXECUTE ON FUNCTION public.notesapp_schema_version() TO notesapp_app;

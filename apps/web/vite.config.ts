@@ -22,8 +22,14 @@ import {
   type IconAddresses,
 } from './src/pwa/icons.ts';
 import { precacheWorker } from './src/pwa/precache.ts';
+import { appShortcuts, shareFields, sharePath } from './src/pwa/app-entries.ts';
+import { textFileTypes } from './src/pwa/text-files.ts';
 import { debugIds } from './src/debug-ids.ts';
-import { productName, productShortName } from '@tidynotebook/core';
+import {
+  allowedMediaTypes,
+  productName,
+  productShortName,
+} from '@tidynotebook/core';
 import { defaultThemeFor } from '@tidynotebook/ui';
 import { devicePaletteCss, themeRegistryData } from './src/lib/first-paint.ts';
 import { startFailureMarkup, startLoadingMarkup } from './src/start-failure.ts';
@@ -192,6 +198,28 @@ export type WebManifestDocument = {
   readonly background_color: string;
   readonly theme_color: string;
   readonly icons: readonly WebManifestIcon[];
+  readonly shortcuts: readonly {
+    readonly name: string;
+    readonly url: string;
+  }[];
+  readonly share_target: {
+    readonly action: string;
+    readonly method: string;
+    readonly enctype: string;
+    readonly params: {
+      readonly title: string;
+      readonly text: string;
+      readonly url: string;
+      readonly files: readonly {
+        readonly name: string;
+        readonly accept: readonly string[];
+      }[];
+    };
+  };
+  readonly file_handlers: readonly {
+    readonly action: string;
+    readonly accept: Readonly<Record<string, readonly string[]>>;
+  }[];
 };
 
 /**
@@ -226,6 +254,27 @@ export function webManifestDocument(
         type: icon.type,
         purpose: String(icon.purpose),
       })),
+    shortcuts: appShortcuts,
+    share_target: {
+      action: sharePath,
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: {
+        title: shareFields.title,
+        text: shareFields.text,
+        url: shareFields.url,
+        files: [
+          {
+            name: shareFields.files,
+            accept: [
+              ...allowedMediaTypes,
+              ...Object.entries(textFileTypes).flat(2),
+            ],
+          },
+        ],
+      },
+    },
+    file_handlers: [{ action: sharePath, accept: textFileTypes }],
   };
 }
 

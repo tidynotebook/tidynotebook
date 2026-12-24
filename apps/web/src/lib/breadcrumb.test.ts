@@ -162,6 +162,7 @@ const titles: PageTitles = {
   published: 'Published links',
   accounts: 'Accounts',
   attention: 'Needs attention',
+  share: 'Save shared item',
   settings: 'Settings',
   'not-found': 'Page not found',
 };
@@ -258,6 +259,7 @@ await test('a page under the note list adds no part of its own', () => {
     'trash',
     'published',
     'attention',
+    'share',
     'settings',
     'not-found',
   ] as const)

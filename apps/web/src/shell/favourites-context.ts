@@ -30,3 +30,9 @@ export const FavouritesContext = createContext(noFavouritesYet);
 export function useFavourites(): FavouritesValue {
   return useContext(FavouritesContext);
 }
+
+/** Adds a note to the favourites, or removes it. */
+export function useToggleFavouriteNote(): (fileId: string) => void {
+  const { toggle } = useFavourites();
+  return (fileId) => toggle([{ kind: 'note', fileId }]);
+}

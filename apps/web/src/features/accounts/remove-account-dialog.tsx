@@ -22,6 +22,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { problemMessage } from '../../app/problem-message.ts';
 import { forgetFavourites } from '../../lib/forget-favourites.ts';
 import { problemCode } from '../../lib/problem-text.ts';
+import { clearAccount } from '../../pwa/sign-out.ts';
 
 /**
  * The dialog that removes the account of the person.
@@ -64,7 +65,7 @@ export function RemoveOwnAccountDialog({
     // the account that this device cached.
     try {
       forgetFavourites(accountId);
-      await store?.clearPrivateData(accountId);
+      await clearAccount(store, accountId);
     } catch {
       // The account is gone on the server. What stays here is out of view
       // of every other account, and the next sign-in deletes it.

@@ -184,6 +184,16 @@ function answerFromBuild(
   });
 }
 
+/**
+ * The share target of the installed application, `sharePath` of
+ * `apps/web/src/pwa/app-entries.ts`.
+ *
+ * The installed worker answers a share on the device. A share comes here only
+ * when that worker is missing or older than the manifest. The server reads
+ * none of it, and the page says what to do.
+ */
+const sharePath = '/share';
+
 /** Answers every address that no operation serves. */
 export function answerOtherAddresses(
   app: FastifyInstance,
@@ -197,6 +207,12 @@ export function answerOtherAddresses(
       const answer = answerFromBuild(web, request, reply);
       if (answer !== null) return answer;
     }
+    if (
+      web !== null &&
+      request.method === 'POST' &&
+      request.url.split('?')[0] === sharePath
+    )
+      return reply.redirect(`${sharePath}?failed=worker`, 303);
     await sendProblem(request, reply, unknownAddress);
   });
 }

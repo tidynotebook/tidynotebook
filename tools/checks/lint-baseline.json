@@ -542,12 +542,6 @@
       "size": 167
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/daily-notes/daily-notes.tsx",
-      "match": "function `DailyNotesProvider`",
-      "size": 173
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/features/daily-notes/daily-template-picker.tsx",
       "match": "function `TemplateSelection`",
@@ -829,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 184
+      "size": 183
     },
     {
       "rule": "max-lines-per-function",
