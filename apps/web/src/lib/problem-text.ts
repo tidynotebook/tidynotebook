@@ -16,6 +16,8 @@ const sentences: Readonly<Record<string, string>> = {
   account_exists: 'An account already uses this address.',
   account_locked:
     'Your account is locked. Your notes are safe. Open the account page to see how to unlock it.',
+  account_unconfirmed:
+    'The change was not sent, because the server did not confirm your account yet. Try again in a moment.',
   account_unavailable:
     'This account cannot sign in. Ask an administrator of this installation.',
   provider_address_unverified:

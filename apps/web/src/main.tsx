@@ -8,11 +8,12 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { configureClient, getAccount } from '@tidynotebook/api-client';
+import { getAccount } from '@tidynotebook/api-client';
 import { installTooltips, trackFocusInput } from '@tidynotebook/ui';
 import { AppProviders } from './app.tsx';
 import { keptAccountId } from './app/kept-account.ts';
-import { readWorkspaceList } from './app/workspace-list.ts';
+import { startClient } from './app/shown-account.ts';
+import { askWorkspaceList } from './app/workspace-list.ts';
 import { AppRouter } from './router.tsx';
 import { loadSignIn } from './sign-in-module.ts';
 import { registerServiceWorker } from './pwa/lifecycle.ts';
@@ -26,10 +27,10 @@ import { scheduleErrorReports } from './lib/error-reports-start.ts';
 trackFocusInput(document);
 installTooltips();
 removeRetiredWritingTips();
-configureClient(window.location.origin, undefined);
+startClient(window.location.origin);
 const initialAccount = getAccount();
 const kept = keptAccountId();
-const initialWorkspaces = askEarly(kept, readWorkspaceList);
+const initialWorkspaces = askEarly(kept, () => askWorkspaceList(0));
 if (kept === null && startsAtSignIn(window.location.pathname)) {
   askSetupStatus();
   void loadSignIn().catch(() => undefined);

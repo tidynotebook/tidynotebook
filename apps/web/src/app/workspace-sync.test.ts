@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { LocalStore } from '@tidynotebook/sync';
+import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { createSyncSession } from '../pwa/sync-session.ts';
 import {
@@ -11,6 +11,7 @@ import {
   SyncSessionContext,
   type SyncValue,
 } from './sync-context.ts';
+import { SessionContext, type SessionValue } from './session-context.ts';
 import { useWorkspaceSync } from './workspace-sync.ts';
 
 const page = new Window();
@@ -55,26 +56,54 @@ function openTab(t: TestContext) {
     requestSync: () => {},
     stop: () => {},
   };
+  let announce: (notice: SyncNotice) => void = () => {};
   const notices: unknown = {
-    createEngine: () => engine,
+    createEngine: (
+      ...args: [unknown, unknown, unknown, { announce: typeof announce }]
+    ) => {
+      announce = args[3].announce;
+      return engine;
+    },
     gate: {},
     interval: () => 60_000,
     register: () => () => {},
     open: () => {},
     requestPull: () => {},
+    suspend: async () => {},
   };
   assert.ok(isStore(store) && isNotices(notices));
   const localStore = store;
   const session = createSyncSession('tab');
   let value: SyncValue | null = null;
+  let rechecks = 0;
   function Tab(): ReactNode {
     value = useWorkspaceSync(localStore, 'me', 'area');
     return null;
   }
+  const recheck = (): void => {
+    rechecks += 1;
+  };
+  const sessionOf = (confirmed: boolean): SessionValue => ({
+    status: 'signed-in',
+    account: null,
+    error: null,
+    confirmed,
+    refresh: () => {},
+    recheck,
+    signOut: () => Promise.resolve(),
+    adoptPreferences: () => {},
+    adoptProfileName: () => {},
+  });
   const root = createRoot(document.createElement('div'));
   t.after(() => act(async () => root.unmount()));
   return {
-    show: (tab: { engine: boolean; loadFailed: boolean }) =>
+    rechecks: () => rechecks,
+    announce: (notice: SyncNotice) => act(async () => announce(notice)),
+    show: (tab: {
+      engine: boolean;
+      loadFailed: boolean;
+      confirmed?: boolean;
+    }) =>
       act(async () =>
         root.render(
           createElement(
@@ -86,7 +115,11 @@ function openTab(t: TestContext) {
               createElement(
                 SyncLoadFailedContext.Provider,
                 { value: tab.loadFailed },
-                createElement(Tab),
+                createElement(
+                  SessionContext.Provider,
+                  { value: sessionOf(tab.confirmed ?? true) },
+                  createElement(Tab),
+                ),
               ),
             ),
           ),
@@ -157,4 +190,11 @@ await test('a connection that returns before the engine loads counts', async (t)
   });
   await tab.connection(true);
   assert.equal(tab.value().freshness.kind, 'checking');
+});
+
+await test('an ended session of a page that opened from the device reads the account again', async (t) => {
+  const tab = openTab(t);
+  await tab.show({ engine: true, loadFailed: false, confirmed: false });
+  await tab.announce({ kind: 'paused', reason: 'session' });
+  assert.equal(tab.rechecks(), 1);
 });
