@@ -13,12 +13,12 @@ import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import {
   closeGap,
   dropUndo,
-  holdsChange,
   followAnswer,
   moveUndo,
   pausedTo,
   pauseUndo,
   resumeUndo,
+  taskWithChange,
   type TaskKey,
 } from './task-gaps.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -180,23 +180,19 @@ async function resolveRefused(
     await moveUndo(tables, row, replacement.body.mutationId, last + 1);
     return;
   }
-  const taskId = 'taskId' in row.command ? row.command.taskId : null;
-  const mirror =
-    row.failed === undefined || taskId === null
-      ? undefined
-      : await tables.tasks.get([serverOrigin, accountId, workspaceId, taskId]);
-  if (mirror === undefined || !holdsChange(mirror.task, row.command)) {
+  const task = row.failed ? await taskWithChange(tables, row) : null;
+  if (task === null) {
     await dropUndo(tables, row);
     return;
   }
-  const { revision } = mirror.task;
+  const { revision } = task;
   await tables.taskReceipts.put({
     serverOrigin,
     accountId,
     workspaceId,
     mutationId,
     digest: row.digest,
-    result: 'applied',
+    result: row.command.operation === 'completeTask' ? 'completed' : 'applied',
     revision,
   });
   // No later command counted this one while it waited in Needs attention.
@@ -208,6 +204,20 @@ async function resolveRefused(
   await followAnswer(tables, uncounted, { revision, isChanged });
   await resumeUndo(tables, row, last);
 }
+
+const resolveInTurn = (
+  ctx: LocalStoreContext,
+  key: TaskKey,
+  replacement: QueuedTaskCommand | null,
+  digest: string | null,
+) => {
+  const { taskQueue, taskReceipts, tasks, completions } = ctx.tables;
+  return ctx.db.transaction(
+    'rw',
+    [taskQueue, taskReceipts, tasks, completions],
+    async () => resolveRefused(ctx, key, replacement, digest),
+  );
+};
 
 /** Stores the answer to one command, and corrects the ones behind it. */
 async function storeAnswer(
@@ -537,11 +547,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         replacement && (await taskCommandDigest(workspaceId, replacement));
       const key: TaskKey = [serverOrigin, accountId, workspaceId, mutationId];
       await guard('resolving a refused task command', () =>
-        db.transaction(
-          'rw',
-          [tables.taskQueue, tables.taskReceipts, tables.tasks],
-          async () => resolveRefused(ctx, key, replacement, digest),
-        ),
+        resolveInTurn(ctx, key, replacement, digest),
       );
       changed(accountId, workspaceId);
     },

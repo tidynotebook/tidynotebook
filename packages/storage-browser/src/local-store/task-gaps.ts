@@ -138,13 +138,26 @@ export async function moveUndo(
   }
 }
 
-/** Removes the undo of a command that the server did not apply. */
+/**
+ * Removes the undo of a command that the server did not apply. The undo of a
+ * completion is a reopen that names it, and it has no `follows`.
+ */
 export async function dropUndo(
   tables: Tables,
   row: TaskQueueRow,
 ): Promise<void> {
-  for (const undo of await undosOf(tables, row))
-    await tables.taskQueue.delete(keyOf(undo));
+  const { command } = row;
+  const completionId =
+    command.operation === 'completeTask' ? command.body.completionId : null;
+  for (const later of await waitingBehind(tables, row))
+    if (
+      later.follows === row.mutationId ||
+      (later.command.operation === 'reopenTask' &&
+        later.command.body.completionId === completionId)
+    ) {
+      await tables.taskQueue.delete(keyOf(later));
+      await closeGap(tables, later);
+    }
 }
 
 /** What an edit states about a task, by the fields that the server compares. */
@@ -203,10 +216,27 @@ export async function followAnswer(
 }
 
 /**
- * Whether the task that this device last read holds the change of a command.
- * The server can store a change and still answer that it failed.
+ * The task that this device last read, when it holds the change of a command
+ * that failed. The server can store a change and still answer that it failed.
  */
-export function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
+export async function taskWithChange(
+  tables: Tables,
+  { serverOrigin, accountId, workspaceId, command }: TaskQueueRow,
+): Promise<Task | null> {
+  if (!('taskId' in command)) return null;
+  const partition = [serverOrigin, accountId, workspaceId] as const;
+  const task = (await tables.tasks.get([...partition, command.taskId]))?.task;
+  if (task === undefined) return null;
+  if (command.operation === 'completeTask') {
+    const { completionId } = command.body;
+    return (await tables.completions.get([...partition, completionId]))
+      ? task
+      : null;
+  }
+  return holdsChange(task, command) ? task : null;
+}
+
+function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
   if (command.operation === 'trashTask')
     return task.trashToken === command.body.trashToken;
   if (

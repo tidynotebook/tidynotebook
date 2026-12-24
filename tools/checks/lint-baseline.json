@@ -1015,7 +1015,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 290
+      "size": 286
     },
     {
       "rule": "complexity",

@@ -707,3 +707,101 @@ await test('a task change that the server can hold goes again as the same reques
     tasks.resolve(accountId, workspaceId, 'one', before.command),
   );
 });
+
+for (const isStored of [false, true])
+  await test(`Discard of a completion ${isStored ? 'keeps' : 'removes'} the reopen of it when the server ${isStored ? 'stored' : 'did not store'} the completion`, async (t) => {
+    const { store } = await savedNote(t);
+    const { tasks } = store;
+    const commands: QueuedTaskCommand[] = [
+      {
+        operation: 'completeTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'complete',
+          seenRevision: 3,
+          completionId: 'done',
+          occurrenceId: task.occurrenceId,
+        },
+      },
+      {
+        operation: 'reopenTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'reopen',
+          seenRevision: 4,
+          completionId: 'done',
+        },
+      },
+      titleOf('later', 5),
+      {
+        operation: 'reopenTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'other-reopen',
+          seenRevision: 6,
+          completionId: 'other',
+        },
+      },
+    ];
+    for (const command of commands)
+      await tasks.enqueue(accountId, workspaceId, command);
+    const [complete] = await tasks.list(accountId, workspaceId);
+    assert.ok(complete);
+    await tasks.settle(accountId, workspaceId, complete, {
+      kind: 'refused',
+      reason: 'internal_error',
+      failed: { count: 5, proved: 6, at: '2026-12-25T01:00:00.000Z' },
+    });
+    await tasks.cacheOpenTasks(accountId, workspaceId, [
+      { ...task, workspaceId, revision: isStored ? 4 : 3 },
+    ]);
+    if (isStored)
+      await store.applyRemoteChanges(
+        accountId,
+        workspaceId,
+        [
+          {
+            file: null,
+            purgedFileId: null,
+            taskRecord: {
+              kind: 'task_completion',
+              completion: {
+                id: 'done',
+                workspaceId,
+                taskId: 'task',
+                occurrenceId: task.occurrenceId,
+                completedBy: accountId,
+                completedAt: '2026-12-25T01:00:00.000Z',
+                due: null,
+              },
+            },
+          },
+        ],
+        'after',
+        await store.readCursor(accountId, workspaceId),
+        2,
+      );
+    await tasks.resolve(accountId, workspaceId, 'complete', null);
+    const left = (await tasks.list(accountId, workspaceId)).map(
+      ({ mutationId, command }) => [
+        mutationId,
+        'seenRevision' in command.body && command.body.seenRevision,
+      ],
+    );
+    assert.deepEqual(
+      left,
+      isStored
+        ? [
+            ['reopen', 4],
+            ['later', 5],
+            ['other-reopen', 6],
+          ]
+        : [
+            ['later', 3],
+            ['other-reopen', 4],
+          ],
+    );
+  });
