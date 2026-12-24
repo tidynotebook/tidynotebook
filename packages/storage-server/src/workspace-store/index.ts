@@ -26,6 +26,7 @@ import type {
   PublicationStore,
   Result,
   WorkspaceStore,
+  TagFill,
   WorkspaceTransaction,
   WelcomeNoteStore,
   WelcomeNoteTransaction,
@@ -52,6 +53,7 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { createTagFill } from '../tag-fill.ts';
 import { tagsRepository } from './tags-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
@@ -174,7 +176,8 @@ export type PublishedLinkStore = {
 
 /** A workspace store and the calls that a process needs to manage its pool. */
 export type WorkspaceStoreHandle = WorkspaceStore &
-  NotePreparation & {
+  NotePreparation &
+  TagFill & {
     pendingWelcomeNote: WelcomeNoteStore['pendingWelcomeNote'];
     welcomeNote: WelcomeNoteStore['welcomeNote'];
     /**
@@ -429,8 +432,17 @@ export function openWorkspaceStore(
     }
   };
 
+  const content = preparingStore(
+    pool,
+    documents,
+    recordRevisionContributors,
+    options,
+  );
+  const tagFill = createTagFill(content, withClient);
+
   return {
-    ...preparingStore(pool, documents, recordRevisionContributors, options),
+    ...content,
+    fillTags: tagFill.fillTags,
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(
@@ -605,6 +617,7 @@ export function openWorkspaceStore(
     },
 
     async close(): Promise<void> {
+      await tagFill.stop();
       await Promise.all([pool.end(), readinessPool.end()]);
     },
   };

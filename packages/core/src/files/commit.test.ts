@@ -87,6 +87,8 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     backlinks: () => Promise.resolve([]),
     tags: () => Promise.resolve([]),
     taggedNotes: () => Promise.resolve([]),
+    notesToRead: () => Promise.resolve(0),
+    unreadNotes: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     role: () => Promise.resolve(state.roles.get(actor.accountId) ?? null),
     archiveImports: () => {

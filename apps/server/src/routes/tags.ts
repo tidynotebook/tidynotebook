@@ -3,7 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import {
   listTaggedNotes,
   listTags,
-  type WorkspaceStore,
+  type TagStore,
 } from '@tidynotebook/core';
 import { tagKey } from '@tidynotebook/markdown';
 import { requireActor } from '../auth/actor.ts';
@@ -37,14 +37,14 @@ function readTagCursor(prefix: string, cursor: string): string {
   return key;
 }
 
-export function createTagHandlers(store: WorkspaceStore): HandlerMap {
+export function createTagHandlers(store: TagStore): HandlerMap {
   return {
     listTags: async (request): Promise<HandlerResult> => {
       const { actor } = requireActor(request);
       const workspaceId = readText(request.params, 'workspaceId');
       const cursor = readOptionalText(request.query, 'cursor');
       const prefix = `${workspaceId}.`;
-      const { tags, next } = unwrapDomain(
+      const { tags, next, notesToRead } = unwrapDomain(
         await listTags(store, actor, workspaceId, {
           limit: limitOf(request),
           after: cursor === null ? undefined : readTagCursor(prefix, cursor),
@@ -56,6 +56,7 @@ export function createTagHandlers(store: WorkspaceStore): HandlerMap {
         body: {
           tags: tags.map(({ name, notes }) => ({ name, notes })),
           nextCursor: next === null ? null : prefix + encodeURIComponent(next),
+          notesToRead,
         },
       };
     },
@@ -66,7 +67,7 @@ export function createTagHandlers(store: WorkspaceStore): HandlerMap {
       const key = tagKey(readText(request.query, 'tag').replace(/^#/, ''));
       const cursor = readOptionalText(request.query, 'cursor');
       const prefix = `${workspaceId}.${encodeURIComponent(key)}.`;
-      const { notes, next } = unwrapDomain(
+      const { notes, next, notesToRead } = unwrapDomain(
         await listTaggedNotes(store, actor, workspaceId, key, {
           limit: limitOf(request),
           after:
@@ -85,6 +86,7 @@ export function createTagHandlers(store: WorkspaceStore): HandlerMap {
         body: {
           notes,
           nextCursor: next === null ? null : writePathCursor(prefix, next),
+          notesToRead,
         },
       };
     },

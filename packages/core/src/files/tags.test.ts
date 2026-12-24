@@ -24,10 +24,13 @@ const notes = ['a.md', 'b.md', 'c.md'].map((path) => ({
 }));
 
 /** A store with three tags and three notes that records the asked limits. */
-function open(role: Role | null) {
+function open(role: Role | null, unread = 0) {
   const limits: number[] = [];
+  const fills: string[] = [];
+  let left = unread;
   const reads: TagReads = {
     role: () => Promise.resolve(role),
+    notesToRead: () => Promise.resolve(left),
     tags: (limit, after = '') => {
       limits.push(limit);
       return Promise.resolve(
@@ -45,8 +48,13 @@ function open(role: Role | null) {
   };
   const store: TagStore = {
     transact: (_actor, _workspaceId, run) => run(reads),
+    fillTags: (_actor, id) => {
+      fills.push(id);
+      left = Math.max(0, left - 10);
+      return Promise.resolve();
+    },
   };
-  return { store, limits };
+  return { store, limits, fills };
 }
 
 await test('the pages of the tags and of the notes give each row one time', async () => {
@@ -54,25 +62,25 @@ await test('the pages of the tags and of the notes give each row one time', asyn
   const first = await listTags(store, actor, workspaceId, { limit: 2 });
   assert.deepEqual(first, {
     ok: true,
-    value: { tags: rows.slice(0, 2), next: 'b' },
+    value: { tags: rows.slice(0, 2), next: 'b', notesToRead: 0 },
   });
   assert.deepEqual(
     await listTags(store, actor, workspaceId, { limit: 2, after: 'b' }),
-    { ok: true, value: { tags: rows.slice(2), next: null } },
+    { ok: true, value: { tags: rows.slice(2), next: null, notesToRead: 0 } },
   );
   const page = await listTaggedNotes(store, actor, workspaceId, 'a', {
     limit: 2,
   });
   assert.deepEqual(page, {
     ok: true,
-    value: { notes: notes.slice(0, 2), next: notes[1] },
+    value: { notes: notes.slice(0, 2), next: notes[1], notesToRead: 0 },
   });
   assert.deepEqual(
     await listTaggedNotes(store, actor, workspaceId, 'a', {
       limit: 2,
       after: { path: 'b.md', fileId: 'b.md' },
     }),
-    { ok: true, value: { notes: notes.slice(2), next: null } },
+    { ok: true, value: { notes: notes.slice(2), next: null, notesToRead: 0 } },
   );
 });
 
@@ -84,11 +92,22 @@ await test('a page never holds more than its largest size', async () => {
 });
 
 await test('an account with no role reads no tag', async () => {
-  const { store, limits } = open(null);
+  const { store, limits, fills } = open(null, 5);
   for (const answer of [
     await listTags(store, actor, workspaceId),
     await listTaggedNotes(store, actor, workspaceId, 'a'),
   ])
     assert.equal(answer.ok ? null : answer.error.code, 'forbidden');
   assert.deepEqual(limits, []);
+  assert.deepEqual(fills, []);
+});
+
+await test('a read fills the tags that are not there, and tells what is left', async () => {
+  const { store, fills } = open('viewer', 15);
+  const first = await listTags(store, actor, workspaceId);
+  assert.equal(first.ok && first.value.notesToRead, 5);
+  const second = await listTaggedNotes(store, actor, workspaceId, 'a');
+  assert.equal(second.ok && second.value.notesToRead, 0);
+  await listTags(store, actor, workspaceId);
+  assert.deepEqual(fills, [workspaceId, workspaceId]);
 });

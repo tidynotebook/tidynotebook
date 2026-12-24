@@ -18,8 +18,9 @@ import { files, workspaces } from './schema.ts';
  * Each note also has one row with an empty key, so a note with no tag shows
  * that its tags were read. A server of an earlier release saves a note and
  * leaves these rows. A row therefore names the revision that it was read from,
- * and it counts only while that revision is the head of the note. The next
- * start reads the tags of a note whose row with the empty key is behind.
+ * and it counts only while that revision is the head of the note. The next read
+ * of the tags reads a note whose row with the empty key is behind, see
+ * `tag-fill.ts`.
  */
 export const noteTags = pgTable(
   'note_tags',

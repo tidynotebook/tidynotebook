@@ -26,6 +26,7 @@ import type {
   ReaderRefusalCause,
   UsageMeter,
   WorkspaceAdminStore,
+  TagFill,
   WorkspaceStore,
 } from '@tidynotebook/core';
 import { emptyInstallationSettings } from '@tidynotebook/core';
@@ -220,7 +221,7 @@ export type HandlerDependencies = {
   /** Tells the process that a legal document changed. */
   readonly legalChanged?: () => void;
   /** The workspace content store of the deployment. */
-  readonly content?: WorkspaceStore & Partial<NotePreparation>;
+  readonly content?: WorkspaceStore & Partial<NotePreparation & TagFill>;
   /** The attachment store of the deployment. */
   readonly attachments?: AttachmentStore;
   /**

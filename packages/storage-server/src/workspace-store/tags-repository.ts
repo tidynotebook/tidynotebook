@@ -7,15 +7,38 @@ import type {
   TagCount,
   TaggedNote,
   TaggedNoteBoundary,
+  UnreadNote,
   WorkspaceTransaction,
 } from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
 
 export function tagsRepository(
   context: RepositoryContext,
-): Pick<WorkspaceTransaction, 'tags' | 'taggedNotes'> {
+): Pick<WorkspaceTransaction, 'tags' | 'taggedNotes' | 'notesToRead' | 'unreadNotes'> {
   const { client, workspaceId } = context;
   return {
+    async notesToRead(): Promise<number> {
+      const { rows } = await client.query(
+        'select public.notesapp_notes_to_read($1) as notes /* not null: notes */',
+        [workspaceId],
+      );
+      return rows[0]?.notes ?? 0;
+    },
+
+    async unreadNotes(
+      after: string,
+      limit: number,
+      bytes: number,
+    ): Promise<readonly UnreadNote[]> {
+      const { rows } = await client.query(
+        `select file_id as "fileId", revision_id as "revisionId", markdown as text
+         from public.notesapp_unread_notes($1, $2, $3, $4)
+         /* not null: fileId, revisionId, text */`,
+        [workspaceId, after, limit, bytes],
+      );
+      return rows;
+    },
+
     async tags(limit: number, after?: string): Promise<readonly TagCount[]> {
       const { rows } = await client.query(
         'select key, name, notes from public.notesapp_tags($1, $2, $3) /* not null: key, name, notes */',

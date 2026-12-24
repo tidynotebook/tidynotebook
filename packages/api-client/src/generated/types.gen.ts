@@ -4013,6 +4013,10 @@ export type TagList = {
      * The position for the next page, or null at the end of the list.
      */
     readonly nextCursor: string | null;
+    /**
+     * How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete.
+     */
+    readonly notesToRead: number;
 };
 
 /**
@@ -4033,6 +4037,10 @@ export type TaggedNoteList = {
      * The position for the next page, or null at the end of the list.
      */
     readonly nextCursor: string | null;
+    /**
+     * How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete.
+     */
+    readonly notesToRead: number;
 };
 
 /**

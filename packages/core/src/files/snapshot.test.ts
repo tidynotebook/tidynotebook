@@ -84,6 +84,8 @@ function fakeStore(
     backlinks: () => Promise.resolve([]),
     tags: () => Promise.resolve([]),
     taggedNotes: () => Promise.resolve([]),
+    notesToRead: () => Promise.resolve(0),
+    unreadNotes: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     documents: () => Promise.resolve(new Map()),
     role: () => Promise.resolve(roles.get(actor.accountId) ?? null),

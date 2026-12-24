@@ -121,6 +121,64 @@ END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_fill_note_tags(p_workspace_id uuid, p_file_ids uuid[], p_revision_ids uuid[], p_tag_file_ids uuid[], p_keys text[], p_names text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  held uuid[];
+BEGIN
+  IF NOT public.notesapp_is_member(p_workspace_id) THEN
+    RETURN;
+  END IF;
+  SELECT array_agg(head.id) INTO held
+    FROM (
+      SELECT f.id
+        FROM unnest(p_file_ids, p_revision_ids) AS note(file_id, revision_id)
+        JOIN public.files f
+          ON f.workspace_id = p_workspace_id AND f.id = note.file_id
+         AND f.head_revision_id = note.revision_id AND NOT f.deleted
+       FOR NO KEY UPDATE OF f SKIP LOCKED
+    ) head;
+  DELETE FROM public.note_tags t
+   WHERE t.workspace_id = p_workspace_id AND t.file_id = ANY(held);
+  INSERT INTO public.note_tags (workspace_id, file_id, revision_id, key, name)
+  SELECT p_workspace_id, f.id, f.head_revision_id, tag.key, tag.name
+    FROM unnest(p_tag_file_ids, p_keys, p_names) AS tag(file_id, key, name)
+    JOIN public.files f
+      ON f.workspace_id = p_workspace_id AND f.id = tag.file_id
+   WHERE f.id = ANY(held);
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_fill_note_tags(uuid, uuid[], uuid[], uuid[], text[], text[]) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_fill_note_tags(uuid, uuid[], uuid[], uuid[], text[], text[]) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_notes_to_read(p_workspace_id uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+  SELECT count(*)::integer
+    FROM public.files f
+   WHERE public.notesapp_is_member(p_workspace_id)
+     AND f.workspace_id = p_workspace_id AND f.kind = 'note'
+     AND NOT f.deleted AND f.head_revision_id IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM public.note_tags t
+        WHERE t.workspace_id = f.workspace_id AND t.file_id = f.id
+          AND t.key = '' AND t.revision_id = f.head_revision_id
+     );
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_notes_to_read(uuid) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_notes_to_read(uuid) TO notesapp_app;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_tagged_notes(p_workspace_id uuid, p_key text, p_after_path text, p_after_file_id uuid, p_limit integer)
  RETURNS TABLE(file_id uuid, path text, revision_id uuid)
  LANGUAGE plpgsql
@@ -180,6 +238,54 @@ $function$;
 REVOKE ALL ON FUNCTION public.notesapp_tags(uuid, text, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_tags(uuid, text, integer) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_unread_notes(p_workspace_id uuid, p_after uuid, p_limit integer, p_bytes integer)
+ RETURNS TABLE(file_id uuid, revision_id uuid, markdown text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+BEGIN
+  IF NOT public.notesapp_is_member(p_workspace_id) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+    WITH unread AS (
+      SELECT f.id, f.head_revision_id
+        FROM public.files f
+       WHERE f.workspace_id = p_workspace_id AND f.id > p_after
+         AND f.kind = 'note' AND NOT f.deleted
+         AND f.head_revision_id IS NOT NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM public.note_tags t
+            WHERE t.workspace_id = f.workspace_id AND t.file_id = f.id
+              AND t.key = '' AND t.revision_id = f.head_revision_id
+         )
+       ORDER BY f.id
+       LIMIT least(greatest(p_limit, 1), 100)
+    ), sized AS (
+      SELECT unread.id, unread.head_revision_id, c.digest,
+             row_number() OVER ordered AS place,
+             sum(c.size) OVER ordered AS bytes
+        FROM unread
+        JOIN public.revisions r
+          ON r.workspace_id = p_workspace_id AND r.id = unread.head_revision_id
+        JOIN public.contents c
+          ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
+      WINDOW ordered AS (ORDER BY unread.id)
+    )
+    SELECT sized.id, sized.head_revision_id, coalesce(c.markdown, '')
+      FROM sized
+      JOIN public.contents c
+        ON c.workspace_id = p_workspace_id AND c.digest = sized.digest
+     WHERE sized.place = 1 OR sized.bytes <= p_bytes
+     ORDER BY sized.id;
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_unread_notes(uuid, uuid, integer, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_unread_notes(uuid, uuid, integer, integer) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  RETURNS integer

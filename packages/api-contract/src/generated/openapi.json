@@ -22252,7 +22252,8 @@
         "additionalProperties": false,
         "required": [
           "tags",
-          "nextCursor"
+          "nextCursor",
+          "notesToRead"
         ],
         "properties": {
           "tags": {
@@ -22271,6 +22272,12 @@
             "readOnly": true,
             "maxLength": 4096,
             "description": "The position for the next page, or null at the end of the list."
+          },
+          "notesToRead": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete."
           }
         }
       },
@@ -22316,7 +22323,8 @@
         "additionalProperties": false,
         "required": [
           "notes",
-          "nextCursor"
+          "nextCursor",
+          "notesToRead"
         ],
         "properties": {
           "notes": {
@@ -22335,6 +22343,12 @@
             "readOnly": true,
             "maxLength": 4096,
             "description": "The position for the next page, or null at the end of the list."
+          },
+          "notesToRead": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "How many live notes of the workspace are not in this answer yet, because the server still reads their tags. Send the request again later. 0 means that the answer is complete."
           }
         }
       },

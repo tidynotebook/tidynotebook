@@ -79,6 +79,8 @@ function fakeStore(): WorkspaceStore & {
     backlinks: unused,
     tags: unused,
     taggedNotes: unused,
+    notesToRead: unused,
+    unreadNotes: unused,
     isAcceptedRevision: unused,
     accept: unused,
     onFilesDeleted: unused,
