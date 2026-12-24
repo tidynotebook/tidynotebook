@@ -236,6 +236,7 @@ void test('the tags follow each save and the trash', async () => {
   valueOf(await changeNote(store, actor, workspaceId, one, 'delete'));
   assert.deepEqual(await notesOf('area'), ['c.md']);
   assert.deepEqual(await notesOf('area/one'), []);
+  assert.deepEqual(await notesOf(''), []);
 });
 
 void test('the tags of a save that an older server made do not count', async () => {

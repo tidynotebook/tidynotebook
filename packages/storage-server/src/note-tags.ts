@@ -8,6 +8,11 @@ import { tagKey, tagLevels, type Tag } from '@tidynotebook/markdown';
  */
 export const mostTagsPerNote = 1000;
 
+/** The rows of one note: the one with the empty key, and one for each tag. */
+export function tagRows(tags: readonly Tag[]): readonly Tag[] {
+  return [{ key: '', name: '' }, ...tags];
+}
+
 /** Each tag and each level above it one time, as the note first writes it. */
 export function indexedTags(tags: readonly Tag[]): readonly Tag[] {
   const found = new Map<string, Tag>();

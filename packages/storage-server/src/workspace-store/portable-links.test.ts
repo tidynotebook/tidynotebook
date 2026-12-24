@@ -44,9 +44,9 @@ const revisions = Array.from(
 
 /** A connection that answers at once, so only the code gives a turn away. */
 function connection(): pg.PoolClient {
-  const query = (input: { readonly text: string }) =>
+  const query = (input: string | { readonly text: string }) =>
     Promise.resolve({
-      rows: input.text.includes('from "files"')
+      rows: textOf(input).includes('from "files"')
         ? revisions.map(({ id, path }) => [
             id,
             path.replace('new/', 'old/'),
@@ -68,6 +68,11 @@ async function turnsDuring(work: () => Promise<unknown>): Promise<number> {
     clearInterval(timer);
   }
   return turns;
+}
+
+/** The text of a statement in both forms that the driver takes. */
+function textOf(input: string | { readonly text: string }): string {
+  return typeof input === 'string' ? input : input.text;
 }
 
 await test('the links after a move of many small notes let other work run', async () => {
@@ -109,8 +114,11 @@ await test('the search rows of long notes go in several inserts', async () => {
   const client = connection();
   const inserts: string[][] = [];
   Object.assign(client, {
-    query: (input: { readonly text: string }, values: unknown[] = []) => {
-      if (input.text.startsWith('insert into "search_index"'))
+    query: (
+      input: string | { readonly text: string },
+      values: unknown[] = [],
+    ) => {
+      if (textOf(input).startsWith('insert into "search_index"'))
         inserts.push(
           values.flatMap((value) =>
             typeof value === 'string' && /^\d+ long/.test(value) ? [value] : [],
@@ -206,7 +214,7 @@ function workspaceOf(
     input: string | { readonly text: string },
     given?: readonly unknown[],
   ) => {
-    const text = typeof input === 'string' ? input : input.text;
+    const text = textOf(input);
     if (text === portableLinkSources)
       return Promise.resolve({
         rows: notes.map(({ id, path, text: body }) => ({

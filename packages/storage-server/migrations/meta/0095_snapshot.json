@@ -6315,12 +6315,6 @@
           "notNull": true,
           "default": 0
         },
-        "tags_revision_id": {
-          "name": "tags_revision_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "document": {
           "name": "document",
           "type": "tsvector",

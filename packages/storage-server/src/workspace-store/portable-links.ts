@@ -20,6 +20,7 @@ import {
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
+import { tagRows } from '../note-tags.ts';
 import { noteTags } from '../note-tags-schema.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 import {
@@ -149,7 +150,6 @@ export async function updateAcceptedIndexes(
         title: noteTitle(tip.path),
         body,
         textRule: searchTextRule,
-        tagsRevisionId: tip.id,
       })),
     );
   await insertTags(client, workspaceId, linked);
@@ -184,7 +184,7 @@ async function insertTags(
   }[],
 ): Promise<void> {
   const rows = notes.flatMap(({ tip, tags }) =>
-    tags.map((tag) => ({ tip, tag })),
+    tagRows(tags).map((tag) => ({ tip, tag })),
   );
   for (let from = 0; from < rows.length; from += rowsPerInsert) {
     const part = rows.slice(from, from + rowsPerInsert);

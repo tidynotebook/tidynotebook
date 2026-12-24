@@ -1,7 +1,7 @@
 /**
  * Data migration that writes the search row of every live note that has none
- * or holds one of an earlier rule, and the tags of every note whose row does
- * not name its head in `tags_revision_id`.
+ * or holds one of an earlier rule, and the tags of every note whose row with
+ * the empty key in `note_tags` does not name its head.
  *
  * A row states in `text_rule` the version of the rule that made its body.
  * Migration 0027 empties the table, because its rows held raw Markdown, and
@@ -22,8 +22,9 @@
  * that it read, and a note with a newer head is read again, so no old text
  * replaces the row of a newer save.
  */
-import { MarkdownLimitError, type Tag } from '@tidynotebook/markdown';
+import { extractTags, MarkdownLimitError, type Tag } from '@tidynotebook/markdown';
 import type pg from 'pg';
+import { indexedTags, tagRows } from './note-tags.ts';
 import { noteTitle, searchableNote, searchTextRule } from './search-text.ts';
 
 /** What one run of the migration did. */
@@ -35,13 +36,19 @@ export type SearchIndexMigrationResult = {
 /** How many note keys one read of the run holds at a time. */
 const batchSize = 500;
 
-/** The text and the tags of one note, or `null` when the grammar refuses it. */
+/**
+ * The tags of one note, and its text when its row needs it, or `null` when the
+ * grammar refuses the note. A read of the tags alone parses no note that can
+ * hold no tag, so the first start of this release is short.
+ */
 function indexOf(
   markdown: string,
-  path: string,
-): { readonly body: string; readonly tags: readonly Tag[] } | null {
+  { path, has_text }: NoteKey,
+): { readonly body: string | null; readonly tags: readonly Tag[] } | null {
   try {
-    return searchableNote(markdown, path);
+    return has_text
+      ? { body: null, tags: indexedTags(extractTags(markdown)) }
+      : searchableNote(markdown, path);
   } catch (error) {
     if (error instanceof MarkdownLimitError) return null;
     throw error;
@@ -57,15 +64,13 @@ type NoteKey = {
   readonly has_text: boolean;
 };
 
-/**
- * Writes the tags of one head, and then names the head in its search row. The
- * three writes are one statement, so a stop leaves the note for the next run.
- */
+/** Writes the tags of one head in one statement. */
 async function writeTags(
   client: pg.PoolClient,
   key: NoteKey,
   tags: readonly Tag[],
 ): Promise<'written' | 'newer'> {
+  const rows = tagRows(tags);
   const written = await client.query(
     `with head as (
        select f.workspace_id, f.id, f.head_revision_id from files f
@@ -76,23 +81,19 @@ async function writeTags(
        delete from note_tags t using head
        where t.workspace_id = head.workspace_id and t.file_id = head.id
          and t.key <> all($4::text[])
-     ), kept as (
-       insert into note_tags (workspace_id, file_id, revision_id, key, name)
-       select head.workspace_id, head.id, head.head_revision_id,
-              tag.key, tag.name
-       from head cross join unnest($4::text[], $5::text[]) as tag(key, name)
-       on conflict (workspace_id, file_id, key) do update
-         set revision_id = excluded.revision_id, name = excluded.name
      )
-     update search_index s set tags_revision_id = head.head_revision_id
-     from head
-     where s.workspace_id = head.workspace_id and s.file_id = head.id`,
+     insert into note_tags (workspace_id, file_id, revision_id, key, name)
+     select head.workspace_id, head.id, head.head_revision_id,
+            tag.key, tag.name
+     from head cross join unnest($4::text[], $5::text[]) as tag(key, name)
+     on conflict (workspace_id, file_id, key) do update
+       set revision_id = excluded.revision_id, name = excluded.name`,
     [
       key.workspace_id,
       key.file_id,
       key.revision_id,
-      tags.map((tag) => tag.key),
-      tags.map((tag) => tag.name),
+      rows.map((tag) => tag.key),
+      rows.map((tag) => tag.name),
     ],
   );
   return (written.rowCount ?? 0) > 0 ? 'written' : 'newer';
@@ -114,7 +115,7 @@ async function writeRow(
      where r.workspace_id = $1 and r.id = $2`,
     [key.workspace_id, key.revision_id],
   );
-  const note = indexOf(content.rows[0]?.markdown ?? '', key.path);
+  const note = indexOf(content.rows[0]?.markdown ?? '', key);
   if (note === null) {
     const current = await client.query(
       `with head as (
@@ -134,7 +135,7 @@ async function writeRow(
     );
     return current.rows.length > 0 ? 'refused' : 'newer';
   }
-  if (key.has_text) return writeTags(client, key, note.tags);
+  if (note.body === null) return writeTags(client, key, note.tags);
   const written = await client.query(
     `insert into search_index
        (workspace_id, file_id, revision_id, path, title, body, text_rule)
@@ -186,9 +187,8 @@ export async function migrateSearchIndex(
   // A run that stops before the migration of the tags, as an upgrade test
   // does, has no place for them. The run after it writes them.
   const ruled = await client.query(
-    `select 1 from information_schema.columns
-     where table_schema = 'public' and table_name = 'search_index'
-       and column_name = 'tags_revision_id'`,
+    `select 1 from information_schema.tables
+     where table_schema = 'public' and table_name = 'note_tags'`,
   );
   if (ruled.rows.length === 0) return { writtenRows };
   let after: readonly [string, string] = [
@@ -204,12 +204,14 @@ export async function migrateSearchIndex(
        from files f
        left join search_index s
          on s.workspace_id = f.workspace_id and s.file_id = f.id
+       left join note_tags t
+         on t.workspace_id = f.workspace_id and t.file_id = f.id and t.key = ''
        where f.kind = 'note' and not f.deleted
          and f.head_revision_id is not null
          and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)
          and (s.file_id is null or s.text_rule < $1
               or s.revision_id <> f.head_revision_id
-              or s.tags_revision_id is distinct from f.head_revision_id)
+              or t.revision_id is distinct from f.head_revision_id)
        order by f.workspace_id, f.id
        limit $4
        /* not null: workspace_id, file_id, revision_id, path, has_text */`,
