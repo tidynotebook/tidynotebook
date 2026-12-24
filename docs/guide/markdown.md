@@ -10,7 +10,7 @@ above the note, such as **Bold** or **Bullet list**.
 
 You can also type `/` at the start of a line or after a space. A menu opens with
 all that you can insert: headings, lists, a table, an image, code, a note box, a
-formula, a diagram, a line, a footnote, a link to a note, and the date. Your last
+formula, a diagram, a divider, a footnote, a link to a note, and the date. Your last
 choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block

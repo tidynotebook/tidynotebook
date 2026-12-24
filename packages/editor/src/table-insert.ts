@@ -7,7 +7,7 @@ import {
   type Line,
   type TransactionSpec,
 } from '@codemirror/state';
-import { insideFencedBlock } from './fenced-block.ts';
+import { insideLiteral } from './literal-context.ts';
 import { tableAt, writeTable } from './table-grid.ts';
 
 /** The header cells of a new table, until the person names them. */
@@ -38,7 +38,7 @@ export function tableSpec(state: EditorState): TransactionSpec | null {
   const range = state.selection.main;
   const startLine = state.doc.lineAt(range.from);
   const endLine = state.doc.lineAt(range.to);
-  if (insideFencedBlock(state, startLine.number)) return null;
+  if (insideLiteral(state, range.from)) return null;
   if (tableAt(state, range.from) !== null || tableAt(state, range.to) !== null)
     return null;
   const selected = tableCellText(state.doc.sliceString(range.from, range.to));

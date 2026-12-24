@@ -8,9 +8,9 @@
 import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { codeLanguages, type AlertTone } from '@tidynotebook/markdown';
-import { insideFencedBlock } from './fenced-block.ts';
 import { continuationOf } from './keymaps.ts';
 import { parseListLine } from './list-line.ts';
+import { insideLiteral } from './literal-context.ts';
 import type { SlashCommand } from './slash-menu.ts';
 
 const caretMark = '‸';
@@ -23,21 +23,25 @@ export function insertBlockSpec(
   // A selection keeps its text, and the block goes after it.
   const at = state.selection.main.to;
   const line = state.doc.lineAt(at);
-  if (insideFencedBlock(state, line.number)) return null;
+  if (insideLiteral(state, at)) return null;
   const item = parseListLine(line.text);
-  // The text of an item starts after its bullet, and a task box is text.
+  // The text of an item starts after its bullet, and a task box is text. The
+  // white space of the item stays, because a tab is as wide as its place.
   const lead =
     item === null
       ? continuationOf(line.text)
-      : ' '.repeat(item.prefixLength - item.task.length);
+      : `${item.indent}${' '.repeat(item.bullet.length)}${item.gap}`;
   const blankLead = lead.trimEnd();
   const before = line.text.slice(lead.length, at - line.from).trimEnd();
-  const rest = line.text.slice(at - line.from).trim();
+  const after = line.text.slice(at - line.from);
+  const rest = after.trim();
   const above = line.number > 1 ? state.doc.line(line.number - 1).text : '';
   const below =
     line.number < state.doc.lines ? state.doc.line(line.number + 1).text : null;
 
-  const joins = before === '' && item === null && !/^[\s>]*$/.test(above);
+  // An empty line of a quote is blank only for a block in that quote.
+  const blank = lead.includes('>') ? /^[\s>]*$/ : /^\s*$/;
+  const joins = before === '' && item === null && !blank.test(above);
   const from = joins
     ? line.from
     : Math.min(at, line.from + lead.length + before.length);
@@ -49,16 +53,23 @@ export function insertBlockSpec(
         : '';
   const closing =
     rest !== ''
-      ? `\n${blankLead}\n${lead}${rest}`
+      ? `\n${blankLead}\n${lead}`
       : below === null
         ? `\n${blankLead}`
-        : /^[\s>]*$/.test(below)
+        : blank.test(below)
           ? ''
           : `\n${blankLead}`;
-  const text = `${opening}${block.join(`\n${lead}`)}${closing}`;
+  const lines = block
+    .map((text) => (text === '' ? blankLead : `${lead}${text}`))
+    .join('\n')
+    .slice(lead.length);
+  const text = `${opening}${lines}${closing}`;
   const caret = text.indexOf(caretMark);
+  // The text after the caret stays in place and is not written again, so it
+  // keeps the edits that another device makes in it.
+  const to = rest === '' ? line.to : line.to - after.trimStart().length;
   return {
-    changes: { from, to: line.to, insert: text.replace(caretMark, '') },
+    changes: { from, to, insert: text.replace(caretMark, '') },
     selection: { anchor: from + caret },
   };
 }
@@ -74,7 +85,8 @@ function insertInlineSpec(state: EditorState, text: string): TransactionSpec {
 
 /**
  * The change that writes the next footnote: its number at the caret, and its
- * text on the last line of the note, where the caret goes.
+ * text after the last text of the note, where the caret goes. It removes
+ * nothing, so a line that another device adds at the end stays a line.
  */
 export function insertFootnoteSpec(state: EditorState): TransactionSpec {
   const text = state.doc.toString();
@@ -92,7 +104,7 @@ export function insertFootnoteSpec(state: EditorState): TransactionSpec {
   return {
     changes: [
       { from: at, insert: label },
-      { from: place, to: state.doc.length, insert: definition },
+      { from: place, insert: definition },
     ],
     selection: { anchor: place + label.length + definition.length },
   };
@@ -150,8 +162,8 @@ export const insertCommands: readonly SlashCommand[] = [
   ]),
   {
     id: 'inline-formula',
-    label: 'Formula in the line',
-    keywords: 'math inline equation latex katex',
+    label: 'Inline formula',
+    keywords: 'math equation latex katex line',
     hint: null,
     group: 'Insert',
     quiet: true,
@@ -165,7 +177,8 @@ export const insertCommands: readonly SlashCommand[] = [
     '```',
   ]),
   block('divider', 'Divider', 'line rule separator hr break', [
-    '---',
+    // `- ---` is a line and no item, so a line in an empty item needs this mark.
+    '___',
     '',
     caretMark,
   ]),
