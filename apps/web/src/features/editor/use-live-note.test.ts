@@ -34,6 +34,7 @@ await test('a note that starts again does not keep the access that it lost befor
     open: () => {},
     requestPull: () => {},
     queued: () => {},
+    opened: () => null,
     served: () => [],
     onServed: () => () => {},
     suspend: async () => {},

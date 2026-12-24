@@ -11,9 +11,9 @@ import {
   type LocalStore,
   type SyncNotice,
 } from '@tidynotebook/sync';
-import { createFocusPass } from '../lib/focus-pass.ts';
+import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
-import { resumeStartsCheck } from '../lib/freshness.ts';
+import { watchPageAway } from '../lib/page-away.ts';
 import { displayNoteName } from '../lib/note-name.ts';
 import {
   noticeNeedsConsent,
@@ -28,9 +28,28 @@ import {
   type SyncState,
 } from '../lib/sync-state.ts';
 import { useCopyCheck } from './copy-check.ts';
+import { useInputHold } from './input-hold.ts';
 import { SessionContext } from './session-context.ts';
 import { type SyncValue, NoticesContext } from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
+
+/**
+ * What the engine of one workspace reported.
+ *
+ * Another workspace starts with no report in the same commit, because a request
+ * that failed for the one before says nothing about its copy.
+ */
+function useSyncReport(workspaceId: string | null) {
+  const [reported, setReported] = useState(workspaceId);
+  const [state, setState] = useState<SyncState>(startingSyncState);
+  const [noteName, setNoteName] = useState<string | null>(null);
+  if (reported !== workspaceId) {
+    setReported(workspaceId);
+    setState(startingSyncState);
+    setNoteName(null);
+  }
+  return { state, setState, noteName, setNoteName };
+}
 
 /**
  * Runs the foreground sync engine of the workspace the person is reading.
@@ -47,12 +66,12 @@ export function useWorkspaceSync(
   accountId: string | null,
   workspaceId: string | null,
 ): SyncValue {
-  const [state, setState] = useState<SyncState>(startingSyncState);
-  const [noteName, setNoteName] = useState<string | null>(null);
+  const { state, setState, noteName, setNoteName } = useSyncReport(workspaceId);
   const [online, setOnline] = useState(
     () => typeof navigator === 'undefined' || navigator.onLine,
   );
   const { check, freshness } = useCopyCheck(online, state);
+  const hold = useInputHold(store, accountId, workspaceId, online, state);
   const syncSession = useSyncSession();
   const notices = useContext(NoticesContext);
   const { recheck: recheckAccount, error: accountProblem } =
@@ -77,9 +96,7 @@ export function useWorkspaceSync(
     const activeAccount = accountId;
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
-    check.open({ store, accountId, workspaceId }, () =>
-      activeStore.readCurrentAt(activeAccount, activeWorkspace),
-    );
+    check.open({ store, accountId, workspaceId }, hold.read);
     // The tab that holds the lease reads the feed for this one, and it can
     // rest for minutes on a healthy stream, so the check asks it for a pass.
     notices.requestPull(activeWorkspace);
@@ -186,41 +203,23 @@ export function useWorkspaceSync(
       setOnline(false);
       setState({ kind: 'waiting' });
     };
-    // A tab that comes back to the screen asks for a pass. `focus` alone is
-    // not enough: a browser gives a tab that becomes visible again only the
-    // visibility event, so a person who returns to the tab would otherwise
-    // wait for the safety interval. One return often sends both events, and a
-    // person who moves between two windows returns again soon, so the bound in
-    // `lib/focus-pass.ts` holds the ask to one pass for each quiet period.
-    const focusPass = createFocusPass();
-    const onReturn = (): void => {
-      if (focusPass.ask(Date.now())) requestSync();
+    const back = createCopyReturn({
+      check,
+      hold,
+      requestSync,
+      requestPull: () => {
+        notices.requestPull(activeWorkspace);
+      },
+      now: Date.now,
+    });
+    const onVisibility = (): void => {
+      back.visibility(document.visibilityState === 'visible');
     };
-    let hiddenAt: number | null =
-      document.visibilityState === 'hidden' ? Date.now() : null;
-    const onVisible = (): void => {
-      if (document.visibilityState !== 'visible') {
-        hiddenAt ??= Date.now();
-        return;
-      }
-      const now = Date.now();
-      const away = hiddenAt === null ? 0 : now - hiddenAt;
-      hiddenAt = null;
-      if (!resumeStartsCheck(away)) {
-        onReturn();
-        return;
-      }
-      // A browser can freeze a hidden tab for days. The return checks the
-      // copy before it counts as current, whatever the focus bound says.
-      check.restart();
-      focusPass.ask(now);
-      requestSync();
-      notices.requestPull(activeWorkspace);
-    };
+    const away = watchPageAway(back.afterLong);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
-    window.addEventListener('focus', onReturn);
-    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', back.focused);
+    document.addEventListener('visibilitychange', onVisibility);
     readQueue();
     const running = engine.run(controller.signal);
     const unregister = syncSession.register({
@@ -240,12 +239,12 @@ export function useWorkspaceSync(
       unsubscribe();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      window.removeEventListener('focus', onReturn);
-      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', back.focused);
+      document.removeEventListener('visibilitychange', onVisibility);
       controller.abort();
       engine.stop();
       wake.current = () => {};
-      check.close(hiddenAt ?? Date.now());
+      check.close(away.end());
     };
   }, [
     store,
@@ -255,13 +254,16 @@ export function useWorkspaceSync(
     notices,
     recheckAccount,
     check,
+    hold,
+    setState,
+    setNoteName,
   ]);
 
   const requestSync = useCallback((): void => {
     wake.current();
   }, []);
   return useMemo(
-    () => ({ state, noteName, requestSync, freshness }),
-    [state, noteName, requestSync, freshness],
+    () => ({ state, noteName, requestSync, freshness, inputHold: hold }),
+    [state, noteName, requestSync, freshness, hold],
   );
 }

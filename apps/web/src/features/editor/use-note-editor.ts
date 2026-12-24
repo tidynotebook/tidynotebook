@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,15 +7,14 @@ import {
   type ReactNode,
 } from 'react';
 import { generateUUID } from '@tidynotebook/core';
-import {
-  setEditorReadOnly,
-  type EditorView,
-  type ImageOpenRequest,
-  type LinkTarget,
+import type {
+  EditorView,
+  ImageOpenRequest,
+  LinkTarget,
 } from '@tidynotebook/editor';
 import type { LocalStore, NoteDocument, QueueEntry } from '@tidynotebook/sync';
-import { useFreshness } from '../../app/sync.ts';
-import { noteCanBeBehind } from '../../lib/freshness.ts';
+import { useFreshness, useHeldInput } from '../../app/sync.ts';
+import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
@@ -95,7 +93,6 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   const document = props.initialDocument ?? null;
   const source = { store, accountId, workspaceId, fileId };
   const viewRef = useRef<EditorView | null>(null);
-  const checking = noteCanBeBehind(useFreshness(), props.madeAt ?? null);
   const access = useNoteAccess(props.readOnly ?? false);
   const { readOnly } = access;
   const workingCopyId = useMemo(
@@ -129,12 +126,15 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   );
   const { work } = session;
   const frozen = useSyncExternalStore(work.onFreeze, work.frozen);
-  const updating = checking || frozen;
-  const inputBlocked = blocksInput({ readOnly, updating: checking, frozen });
-  useLayoutEffect(() => {
-    if (viewRef.current !== null)
-      setEditorReadOnly(viewRef.current, inputBlocked);
-  }, [inputBlocked]);
+  const hold = useHeldInput();
+  const [isHeld] = useState(() =>
+    noteHold(hold, accepted.get, props.madeAt ?? null),
+  );
+  const held = useSyncExternalStore(hold.subscribe, isHeld);
+  const updating = held || frozen;
+  const inputBlocked = blocksInput({ readOnly, updating: held, frozen });
+  // The answer of the store ends most holds before a person sees them.
+  const showsUpdating = useFreshness().kind === 'checking' ? updating : frozen;
   const name = useSyncExternalStore(
     session.name.view.subscribe,
     session.name.view.get,
@@ -211,6 +211,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     readOnly,
     inputBlocked,
     updating,
+    showsUpdating,
     live,
     name,
     typeName: session.name.type,

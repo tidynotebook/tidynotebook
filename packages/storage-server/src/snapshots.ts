@@ -2,12 +2,13 @@
  * Snapshot capture, snapshot paging, incremental sync reads, and retention.
  *
  * The functions here run inside the workspace transaction that
- * `workspace-store/transaction.ts` opens, under the workspace advisory lock.
- * The capture runs under repeatable read (set by `runTransaction`), so the
- * captured file
- * metadata and its high-water cursor come from one stable view. Page reads run
- * in their own short transactions: no transaction stays open across network
- * pages.
+ * `workspace-store/transaction.ts` opens, except the retention, which covers
+ * all workspaces. The capture and the append of sync records run under the
+ * workspace advisory lock. The snapshot pages and the sync changes only read,
+ * and take no lock. The capture and these reads run under repeatable read, so
+ * the rows and the high-water cursor of one answer come from one stable view.
+ * Each page has its own short transaction: no transaction stays open across
+ * network pages.
  *
  * A snapshot token is a random opaque string. Only its SHA-256 hash is stored,
  * so a stolen database row cannot be replayed as a token.

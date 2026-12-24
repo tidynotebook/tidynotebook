@@ -46,6 +46,7 @@ import {
   SyncContext,
   SyncRequestContext,
   FreshnessContext,
+  InputHoldContext,
 } from './app/sync-context.ts';
 import { useAccountNotices } from './app/account-notices.ts';
 import { useTabNotices } from './app/tab-notices.ts';
@@ -67,7 +68,9 @@ export function SyncProvider({
     <SyncContext.Provider value={value}>
       <SyncRequestContext.Provider value={value.requestSync}>
         <FreshnessContext.Provider value={value.freshness}>
-          {children}
+          <InputHoldContext.Provider value={value.inputHold}>
+            {children}
+          </InputHoldContext.Provider>
         </FreshnessContext.Provider>
       </SyncRequestContext.Provider>
     </SyncContext.Provider>
@@ -162,7 +165,6 @@ export function AppProviders({
   useBackgroundSync(
     storeValue.store,
     syncAccountId,
-    workspaceState.status === 'ready' ? workspaceState.workspaceId : null,
     syncSession,
     notices,
     recheckAccount,

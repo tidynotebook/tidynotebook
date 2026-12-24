@@ -169,6 +169,14 @@ export async function generateIcons(check = false) {
       .png()
       .toBuffer(),
   );
+  // The Antigravity Marketplace asks for a transparent border of about 10%.
+  outputs.set(
+    'integrations/tidy-notebook/assets/notebook-tile.png',
+    await sharp(Buffer.from(tile(410)))
+      .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#0000' })
+      .png()
+      .toBuffer(),
+  );
   const frames = [];
   for (const side of [16, 32, 48])
     frames.push(
