@@ -131,7 +131,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/live-relay.ts",
       "match": "function `openLiveRelay`",
-      "size": 216
+      "size": 215
     },
     {
       "rule": "complexity",
@@ -310,14 +310,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
-      "match": "function",
-      "size": 152
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 186
+      "size": 177
     },
     {
       "rule": "max-lines-per-function",
@@ -680,7 +674,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 212
+      "size": 207
     },
     {
       "rule": "max-lines-per-function",
@@ -1166,12 +1160,6 @@
       "file": "packages/storage-server/src/workspace-store/portable-links.ts",
       "match": "async function `expandMovedReferences`",
       "size": 26
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
-      "match": "async function `expandMovedReferences`",
-      "size": 158
     },
     {
       "rule": "max-lines-per-function",

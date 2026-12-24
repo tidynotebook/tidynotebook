@@ -10,6 +10,7 @@ import {
 import {
   createEditor,
   plainTextContext,
+  setEditorReadOnly,
   setEditorRich,
   setEditorSpellCheck,
   setEditorTheme,
@@ -29,7 +30,7 @@ import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
 import { recordTiming } from './timing.ts';
 import { toolSlashCommands } from './tool-slash-commands.ts';
-import { waitForInput } from './waiting-caret.ts';
+import { textHasFocus, waitForInput } from './waiting-caret.ts';
 
 export type EditorViewInput = {
   readonly viewRef: RefObject<EditorView | null>;
@@ -76,6 +77,14 @@ export function useEditorView({
   // The resolvers that the view holds, so the view never takes the ones that
   // it was made with again.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
+
+  // A view that stops its input loses the focus, so this reads it first.
+  const hadFocusRef = useRef(false);
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    hadFocusRef.current = view !== null && textHasFocus(view);
+    if (view !== null) setEditorReadOnly(view, inputBlocked);
+  }, [viewRef, inputBlocked]);
 
   const openView = useEffectEvent((container: HTMLElement): (() => void) => {
     const { note, release } = screen.holdNote();
@@ -144,6 +153,7 @@ export function useEditorView({
       (pressed) =>
         pressed instanceof Element &&
         pressed.closest(`.${taskBoxClassName}`) !== null,
+      hadFocusRef.current,
     );
     return () => end(viewRef.current === view);
   }, [viewRef, workingCopyId, inputBlocked]);

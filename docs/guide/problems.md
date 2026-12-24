@@ -1,6 +1,7 @@
 # API errors
 
-Find out what an error from the API means, and what to do.
+Find out what an error from the API means, and what to do. Each error has a code
+that never changes, so that your program can use it.
 
 ## Read an error
 
