@@ -186,6 +186,23 @@ function readSubscribe(
     : null;
 }
 
+/** Tells a client to read every workspace of its set. */
+function reconcile({ generation }: NoticeSubscription) {
+  return { kind: 'reconcile', generation };
+}
+
+/** The messages of one batch. A restored set is read as a whole. */
+function batchMessages(batch: ReturnType<typeof noticeBatch>) {
+  const { generation } = batch.subscription;
+  return batch.restored
+    ? [reconcile(batch.subscription)]
+    : batch.notify.map((workspaceId) => ({
+        kind: 'changed',
+        generation,
+        workspaceId,
+      }));
+}
+
 /** Counts one live message of a stream, or refuses one above its bounds. */
 function takeLiveMessage(stream: Stream): boolean {
   const now = Date.now();
@@ -363,12 +380,7 @@ export function createNoticeGateway(options: {
       if (accountChanged) send(stream, { kind: 'account' });
       const batch = noticeBatch(stream.subscription, changed, readable);
       setSubscription(stream, batch.subscription);
-      for (const workspaceId of batch.notify)
-        send(stream, {
-          kind: 'changed',
-          generation: stream.subscription.generation,
-          workspaceId,
-        });
+      for (const message of batchMessages(batch)) send(stream, message);
     });
   };
 
@@ -584,10 +596,7 @@ export function createNoticeGateway(options: {
     // every workspace of it.
     for (const stream of streams)
       if (stream.subscription.generation > 0)
-        send(stream, {
-          kind: 'reconcile',
-          generation: stream.subscription.generation,
-        });
+        send(stream, reconcile(stream.subscription));
   };
 
   const drain = async (): Promise<void> => {

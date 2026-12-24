@@ -122,11 +122,11 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
       setFamilyState(parseFamilySetting(stored.themeFamily));
     const { display } = stored;
     if (
-      display !== undefined &&
-      (readSetting('notesapp.display') !== null || !isDefaultDisplay(display))
+      readSetting('notesapp.display') !== null ||
+      (display !== undefined && !isDefaultDisplay(display))
     )
-      void import('../lib/display-settings.ts').then(
-        ({ followAccountDisplay }) => followAccountDisplay(display),
+      void import('./display-sync.ts').then(
+        ({ syncDisplay }) => syncDisplay(display),
         // The next start of the app follows the account again.
         () => undefined,
       );

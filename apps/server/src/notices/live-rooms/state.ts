@@ -34,7 +34,13 @@ export type Room = {
   work: Promise<void>;
 };
 
-type Watch = { generation: number; workspaceIds: Set<string> };
+type Watch = {
+  readonly generation: number;
+  /** The workspaces that the client named, also the ones it cannot read now. */
+  readonly requestedIds: ReadonlySet<string>;
+  /** The requested workspaces that the connection may read. */
+  workspaceIds: ReadonlySet<string>;
+};
 export type OpenNotePresence = {
   workspaceId: string;
   fileId: string;
