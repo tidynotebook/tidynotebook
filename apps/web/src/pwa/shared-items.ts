@@ -30,7 +30,7 @@ export const maxSharedTextLength = 1_000_000;
 export const maxSharedBytes = 100 * 1024 * 1024;
 
 /** Why an item was not kept. The address of the page names it. */
-export type SharedItemRefusal = 'text' | 'files' | 'size' | 'full';
+export type SharedItemRefusal = 'text' | 'files' | 'size' | 'full' | 'space';
 
 export class SharedItemRefusedError extends Error {
   readonly reason: SharedItemRefusal;
@@ -165,18 +165,23 @@ function writeRecord(
   return cache.put(itemAddress(id), new Response(JSON.stringify(stored)));
 }
 
-/** The complete items, the newest first. */
-async function readRecords(
-  cache: ItemCache,
-): Promise<readonly (StoredItem & { readonly id: string })[]> {
+/** The items in the cache, the newest first. One can have no record. */
+async function storedIds(cache: ItemCache): Promise<readonly string[]> {
   const ids = new Set<string>();
   for (const request of await cache.keys()) {
     const at = request.url.indexOf(itemPrefix);
     const id = request.url.slice(at + itemPrefix.length).split('/')[0];
     if (at !== -1 && id) ids.add(id);
   }
+  return [...ids].sort().reverse();
+}
+
+/** The complete items, the newest first. */
+async function readRecords(
+  cache: ItemCache,
+): Promise<readonly (StoredItem & { readonly id: string })[]> {
   const records: (StoredItem & { readonly id: string })[] = [];
-  for (const id of [...ids].sort().reverse()) {
+  for (const id of await storedIds(cache)) {
     // The worker can still write the files of an item with no record.
     const stored = await readRecord(cache, id);
     if (stored !== null) records.push({ ...stored, id });
@@ -189,6 +194,15 @@ async function removeItem(cache: ItemCache, id: string): Promise<void> {
   for (const request of await cache.keys())
     if (request.url.endsWith(address) || request.url.includes(`${address}/`))
       await cache.delete(request);
+}
+
+/**
+ * Removes the files of an arrival that stopped before its record. It runs only
+ * inside `changing`, where no other arrival writes.
+ */
+async function removeRemains(cache: ItemCache): Promise<void> {
+  for (const id of await storedIds(cache))
+    if ((await readRecord(cache, id)) === null) await removeItem(cache, id);
 }
 
 /** The account that was signed in last on this device, for the worker. */
@@ -223,14 +237,16 @@ export async function keepSharedItem(
   if (bytes > maxSharedBytes) throw new SharedItemRefusedError('size');
   return changing(async () => {
     const cache = await caches.open(sharedCacheName);
+    await removeRemains(cache);
     const others = (await readRecords(cache)).filter(
       (other) => other.owner === owner,
     );
+    if (others.length >= maxSharedItems)
+      throw new SharedItemRefusedError('full');
     if (
-      others.length >= maxSharedItems ||
       others.reduce((sum, other) => sum + other.bytes, bytes) > maxSharedBytes
     )
-      throw new SharedItemRefusedError('full');
+      throw new SharedItemRefusedError('space');
     const id = `${String(now).padStart(15, '0')}-${unique}`;
     try {
       for (const [index, file] of item.files.entries())
@@ -252,14 +268,16 @@ export async function keepSharedItem(
   });
 }
 
-/** The records that an account can see: its own and the ones of nobody. */
+/** The records that an account can see: its own, then the ones of nobody. */
 async function recordsFor(
   caches: ItemCaches,
   accountId: string,
 ): Promise<Awaited<ReturnType<typeof readRecords>>> {
   if (!(await caches.has(sharedCacheName))) return [];
   const records = await readRecords(await caches.open(sharedCacheName));
-  return records.filter(({ owner }) => owner === accountId || owner === null);
+  return [accountId, null].flatMap((wanted) =>
+    records.filter(({ owner }) => owner === wanted),
+  );
 }
 
 /** How many items wait for an account, the ones of nobody among them. */
@@ -280,22 +298,22 @@ export async function sharedItemWaits(accountId: string): Promise<boolean> {
   }
 }
 
-/** The newest item that waits for an account, and how many wait. */
+/** The first item that waits for an account, and how many wait. */
 export async function readSharedItems(
   caches: ItemCaches,
   accountId: string,
 ): Promise<{ readonly item: SharedItem | null; readonly count: number }> {
   const records = await recordsFor(caches, accountId);
-  const [newest] = records;
-  if (newest === undefined) return { item: null, count: 0 };
+  const [first] = records;
+  if (first === undefined) return { item: null, count: 0 };
   const cache = await caches.open(sharedCacheName);
   const files: File[] = [];
-  for (const [position, { name, type }] of newest.files.entries()) {
-    const body = await cache.match(fileAddress(newest.id, position));
+  for (const [position, { name, type }] of first.files.entries()) {
+    const body = await cache.match(fileAddress(first.id, position));
     if (body !== undefined)
       files.push(new File([await body.blob()], name, { type }));
   }
-  return { item: { ...newest, files }, count: records.length };
+  return { item: { ...first, files }, count: records.length };
 }
 
 /** The time of the arrival of an item. */
@@ -326,6 +344,7 @@ async function removeItems(
     if (!(await caches.has(sharedCacheName))) return;
     const cache = await caches.open(sharedCacheName);
     for (const id of await ids(cache)) await removeItem(cache, id);
+    await removeRemains(cache);
     if ((await cache.keys()).length === 0) await caches.delete(sharedCacheName);
   });
 }

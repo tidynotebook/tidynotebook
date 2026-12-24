@@ -27,7 +27,8 @@ import type {
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { useLocalQuery } from '../local-state.ts';
+import { useLocalQuery, type LocalQueryState } from '../local-state.ts';
+import type { NoteChoice } from '@tidynotebook/editor';
 import {
   pruneEmptyFolders,
   removeEmptyFolders as removeEmptyFoldersPure,
@@ -83,6 +84,44 @@ const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
   reachedLimit: false,
 };
 
+type LocalFiles = {
+  readonly store: LocalStore | null;
+  readonly accountId: string | null;
+  readonly workspaceId: string;
+  readonly files: readonly LocalFileSummary[];
+};
+
+const emptyLocalFiles: LocalFiles = {
+  store: null,
+  accountId: null,
+  workspaceId: '',
+  files: [],
+};
+const noLinkNotes: readonly NoteChoice[] = [];
+
+/** Whether the notes of this device are read, and the notes that a link takes. */
+function useLocalRead(
+  { value, status }: LocalQueryState<LocalFiles>,
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+) {
+  const matches =
+    value.accountId === accountId &&
+    value.workspaceId === workspaceId &&
+    value.store === store;
+  const linkNotes = useMemo(
+    () =>
+      matches
+        ? value.files.flatMap((file) =>
+            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+          )
+        : noLinkNotes,
+    [value.files, matches],
+  );
+  return { localRead: matches || status === 'error', linkNotes };
+}
+
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
   workspaceId,
@@ -104,12 +143,6 @@ export function FilesProvider({
   const lastReadAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
-  const emptyLocalFiles = useMemo<{
-    store: LocalStore | null;
-    accountId: string | null;
-    workspaceId: string;
-    files: readonly LocalFileSummary[];
-  }>(() => ({ store: null, accountId: null, workspaceId: '', files: [] }), []);
   const localFiles = useLocalQuery(
     store.store,
     accountId,
@@ -257,18 +290,12 @@ export function FilesProvider({
     () => namesInUse(notes, heldPaths.value),
     [notes, heldPaths.value],
   );
-  const linkNotes = useMemo(() => {
-    const local = localFiles.value;
-    if (
-      local.accountId !== accountId ||
-      local.workspaceId !== workspaceId ||
-      local.store !== store.store
-    )
-      return [];
-    return local.files.flatMap((file) =>
-      file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
-    );
-  }, [localFiles.value, accountId, workspaceId, store.store]);
+  const { localRead, linkNotes } = useLocalRead(
+    localFiles,
+    store.store,
+    accountId,
+    workspaceId,
+  );
 
   // The notice counts the server rows only. A note that this device holds and
   // the server does not is in the list whatever the bound is, so it is not a
@@ -284,6 +311,7 @@ export function FilesProvider({
   );
 
   const loading = !answered;
+  const complete = answered && localRead;
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(
@@ -291,6 +319,7 @@ export function FilesProvider({
       notes,
       namesInUse: names,
       loading,
+      complete,
       listUnavailable,
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
@@ -300,7 +329,16 @@ export function FilesProvider({
       limitNotice,
       reload,
     }),
-    [notes, names, loading, listUnavailable, empty, limitNotice, reload],
+    [
+      notes,
+      names,
+      loading,
+      complete,
+      listUnavailable,
+      empty,
+      limitNotice,
+      reload,
+    ],
   );
 
   return (

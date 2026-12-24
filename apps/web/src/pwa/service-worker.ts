@@ -36,7 +36,12 @@ import {
   type PushScope,
 } from './push-message.ts';
 import { createReminderDisplays } from './reminder-displays.ts';
-import { accountCacheName, sharedCacheName, sharePath } from './app-entries.ts';
+import {
+  accountCacheName,
+  sharedCacheName,
+  sharedItemMember,
+  sharePath,
+} from './app-entries.ts';
 import {
   accountOfDevice,
   arrivalFailure,
@@ -291,14 +296,16 @@ async function receiveShare(request: Request): Promise<Response> {
   let address = sharePath;
   try {
     const item = sharedItemOfForm(await request.formData());
-    if (item !== null)
-      await keepSharedItem(
+    if (item !== null) {
+      const id = await keepSharedItem(
         self.caches,
         item,
         await accountOfDevice(self.caches),
         Date.now(),
         self.crypto.randomUUID(),
       );
+      address = `${sharePath}?${sharedItemMember}=${id}`;
+    }
   } catch (error) {
     address = `${sharePath}?failed=${arrivalFailure(error)}`;
   }

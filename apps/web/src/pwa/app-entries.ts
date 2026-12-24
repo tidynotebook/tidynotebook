@@ -8,6 +8,9 @@
 /** The address of the share target and of the page that saves an item. */
 export const sharePath = '/share';
 
+/** The query member that names the item that just arrived. */
+export const sharedItemMember = 'item';
+
 /** The title of that page. */
 export const shareTitle = 'Save shared item';
 

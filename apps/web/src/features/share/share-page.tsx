@@ -58,6 +58,10 @@ const arrivalProblems: ReadonlyMap<string, string> = new Map([
     'full',
     'Too many shared items wait on this device, so the app did not keep the new one. Save or discard the items that wait, then share it again.',
   ],
+  [
+    'space',
+    'The shared items that wait use all the space, so the app did not keep the new one. Save or discard the items that wait, then share it again.',
+  ],
   ['read', 'This device could not read the shared items. Load the page again.'],
   [
     '1',

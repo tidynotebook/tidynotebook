@@ -835,7 +835,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 184
+      "size": 183
     },
     {
       "rule": "max-lines-per-function",

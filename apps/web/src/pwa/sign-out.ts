@@ -26,17 +26,17 @@ export function revokeSessionViaClient(): Promise<void> {
 }
 
 /** Removes the private data of an account and the shared items it can see. */
-async function clearAccount(
-  store: LocalStore,
+export async function clearAccount(
+  store: LocalStore | null,
   accountId: string,
 ): Promise<void> {
-  await store.clearPrivateData(accountId);
   try {
     await removeSharedItemsOf(globalThis.caches, accountId);
   } catch {
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.
   }
+  await store?.clearPrivateData(accountId);
 }
 
 /** Counts the queued mutations of several workspaces. */

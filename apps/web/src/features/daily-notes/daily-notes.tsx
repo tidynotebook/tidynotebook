@@ -132,8 +132,8 @@ export function DailyNotesProvider({
   );
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const opening = useRef(false);
-  // An open that came while the settings were loading, which runs as soon as
-  // they arrive.
+  // An open that came while the settings or the notes were loading, which runs
+  // as soon as they arrive.
   const pendingOpen = useRef<DailyNoteOpening | null>(null);
 
   // What a lookup and a new note read, kept current for the async open.
@@ -152,26 +152,30 @@ export function DailyNotesProvider({
         setOpenProblem(dailyNoteProblems.storage);
         return false;
       }
-      // The path of a date comes from the layout of the member, so an open
-      // waits for the settings, and it cannot happen without them.
-      if (settings.status === 'loading') {
+      const wait = () => {
         pendingOpen.current?.ended(false);
-        return new Promise((ended) => {
+        return new Promise<boolean>((ended) => {
           pendingOpen.current = { date, replace, heard, ended };
         });
-      }
+      };
+      // The path of a date comes from the layout of the member, so an open
+      // waits for the settings, and it cannot happen without them.
+      if (settings.status === 'loading') return wait();
       if (settings.status === 'unavailable') {
         setOpenProblem(dailyNoteProblems.settings);
         return false;
       }
       const layout = settings.settings;
+      const listed = dailyNoteOf(files.notes, date, layout);
+      // The note of the date or its template can be in a list that did not
+      // arrive yet, and a second note of the date is a conflict.
+      if (listed === null && !files.complete) return wait();
       const path = dailyNotePath(date, layout);
       const templateId = effectiveTemplateId(layout, files.notes);
       const state = { noteMadeAt: Date.now() };
       opening.current = true;
       setOpenProblem(null);
       try {
-        const listed = dailyNoteOf(files.notes, date, layout);
         const note =
           listed === null
             ? await import('./make-daily-note.ts').then(
@@ -215,7 +219,7 @@ export function DailyNotesProvider({
       void openDate(pending.date, pending.replace, pending.heard).then(
         pending.ended,
       );
-  }, [settings.status, openDate]);
+  }, [settings.status, files.complete, openDate]);
   useEffect(() => () => pendingOpen.current?.ended(false), []);
 
   const open = useCallback<DailyNotesValue['open']>(
@@ -238,7 +242,7 @@ export function DailyNotesProvider({
     }),
     decided: false,
   });
-  const waiting = files.loading || store === null;
+  const waiting = !files.complete || store === null;
   useEffect(() => {
     const first = start.current;
     if (first.decided) return;

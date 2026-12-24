@@ -130,7 +130,7 @@ await test('an item over a limit is refused whole, with its reason', async () =>
   await keep({ ...words(''), files: [half] }, 4);
   await assert.rejects(
     keep({ ...words(''), files: [half] }, 5),
-    refusal('full'),
+    refusal('space'),
   );
   assert.equal(await countSharedItems(caches, 'ann'), 1);
 });
@@ -157,6 +157,30 @@ await test('an account sees its own items and the ones of nobody', async () => {
   await removeSharedItemsOf(caches, 'ann');
   assert.equal(await countSharedItems(caches, 'ann'), 0);
   assert.equal((await readSharedItems(caches, 'ben')).item?.title, 'loose');
+});
+
+await test('the own items of an account come before an item of nobody', async () => {
+  const caches = memoryCaches();
+  await keepSharedItem(caches, words('own'), 'ann', 1, 'a');
+  await keepSharedItem(caches, words('loose'), null, 2, 'b');
+  const { item, count } = await readSharedItems(caches, 'ann');
+  assert.equal(item?.title, 'own');
+  assert.equal(count, 2);
+});
+
+await test('the files of an arrival that stopped leave with the next change', async () => {
+  const caches = memoryCaches();
+  const stop = async () => {
+    const cache = await caches.open(sharedCacheName);
+    await cache.put('/shared-items/000000000000001-x/0', new Response('part'));
+  };
+  await stop();
+  const id = await keepSharedItem(caches, words('next'), 'ann', 2, 'a');
+  const cache = await caches.open(sharedCacheName);
+  assert.equal((await cache.keys()).length, 1);
+  await stop();
+  await removeSharedItem(caches, id);
+  assert.equal(await caches.has(sharedCacheName), false);
 });
 
 await test('the worker reads the account that the page keeps', async () => {

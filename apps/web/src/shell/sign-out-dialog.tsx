@@ -45,10 +45,13 @@ const signOutLabels: Record<Waiting, string> = {
 export function SignOutDialog({
   workspaceId,
   waiting,
+  sharedToo,
   onClose,
 }: {
   readonly workspaceId: string;
   readonly waiting: Waiting;
+  /** An item from another app waits besides the other work. */
+  readonly sharedToo: boolean;
   readonly onClose: () => void;
 }): ReactNode {
   const session = useSession();
@@ -98,6 +101,11 @@ export function SignOutDialog({
     >
       <DialogBody>
         <p className="m-0 text-body text-strong">{questions[waiting]}</p>
+        {waiting === 'unsent' && sharedToo ? (
+          <p className="m-0 text-body text-strong">
+            This is also for an item from another app that is not in a note yet.
+          </p>
+        ) : null}
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
       <DialogFooter>
