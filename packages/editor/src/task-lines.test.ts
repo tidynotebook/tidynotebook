@@ -60,6 +60,10 @@ await test('a completed check box between the items hides none of them', () => {
   ]);
 });
 
+await test('a bar outside a table keeps its text', () => {
+  assert.deepEqual(linesOf('Run `a \\| b`\n', 'Run'), ['Run a \\| b']);
+});
+
 await test('a table row gives the words of its cells, and the header nothing', () => {
   const doc =
     'Plan\n\n| What | When |\n| --- | --- |\n| Call **Bo** | Friday |\n| Pay \\| rent | |\n';

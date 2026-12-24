@@ -60,11 +60,16 @@ export function taskLines(
     const high = selected ? Math.max(start, to) : line.to;
     const text = wordRanges(state, line)
       .filter((range) => range.from < high && range.to > low)
-      .map((range) =>
-        contentText(state, Math.max(range.from, low), Math.min(range.to, high)),
-      )
-      .join(' ')
-      .replaceAll('\\|', '|');
+      .map((range) => {
+        const words = contentText(
+          state,
+          Math.max(range.from, low),
+          Math.min(range.to, high),
+        );
+        // Only a table cell writes a bar as an escape.
+        return range === line ? words : words.replaceAll('\\|', '|');
+      })
+      .join(' ');
     if (!/[\p{L}\p{N}]/u.test(text)) continue;
     const { list, box } = marks?.groups ?? {};
     if (box?.toLowerCase() === 'x') continue;

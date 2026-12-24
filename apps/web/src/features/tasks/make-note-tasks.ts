@@ -146,9 +146,10 @@ export function noteTaskFields(
     .trim();
   let parsed = parser.parseTaskInput(words, context);
   let read = partFields(parsed.parts, context, accountId);
-  // A note tells about past days. They stay words and are no deadline.
+  // A note tells about past days. They stay words and are no deadline. A
+  // repeating task keeps its rule, also when its time of today has passed.
   const past: TaskPart[] = [];
-  while (isPast(read.due, context.instant, read.zone)) {
+  while (!read.repeat && isPast(read.due, context.instant, read.zone)) {
     past.push(
       ...parsed.parts.filter(
         ({ kind }) => kind !== 'priority' && kind !== 'assignee',
