@@ -27,10 +27,7 @@ async function compare(
     beforeId === null ? '' : textOf(workspaceId, beforeId),
     textOf(workspaceId, afterId),
   ]);
-  // The time limit includes the first load of the worker, which a slow
-  // connection can miss. The second try has the worker from the cache.
-  const first = await requestDiff(before, after);
-  return first.kind === 'limit' ? requestDiff(before, after) : first;
+  return requestDiff(before, after);
 }
 
 /** The lines that an app changed in one note, and the ways to the note. */

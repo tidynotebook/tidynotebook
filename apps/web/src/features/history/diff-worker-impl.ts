@@ -12,7 +12,11 @@
  * to load without a document.
  */
 import { compareLines } from '@tidynotebook/editor';
-import type { DiffWorkerRequest, DiffWorkerResponse } from './diff-worker.ts';
+import type {
+  DiffWorkerReady,
+  DiffWorkerRequest,
+  DiffWorkerResponse,
+} from './diff-worker.ts';
 
 /** Compares one pair, inside the bound of the comparison. */
 function compareOne(pair: {
@@ -36,3 +40,6 @@ export default function handleDiffRequest(
 self.onmessage = (event: MessageEvent<DiffWorkerRequest>): void => {
   self.postMessage(handleDiffRequest(event.data));
 };
+
+const ready: DiffWorkerReady = { ready: true };
+self.postMessage(ready);

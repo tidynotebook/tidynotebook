@@ -18,13 +18,17 @@
  *
  * - Pairs larger than {@link maxWorkerDiffBytes} together resolve to a limit
  *   without spawning a worker.
+ * - The budget starts when the worker says that it is ready. Its first load can
+ *   take longer than a comparison on a slow device or connection, and that time
+ *   says nothing about the size of the texts.
  * - A worker that answers within its budget resolves to complete hunks or to
  *   its own limit. The budget is {@link diffWorkerTimeoutMs} for one pair and
  *   grows with the number of pairs up to {@link maxDiffSeriesTimeoutMs}.
  * - A worker that exceeds the budget is terminated and every unanswered pair
  *   resolves to a limit. The screen then shows a message and offers whole
  *   version selection instead of hunk reading.
- * - A worker that fails to start, or an environment without workers, falls
+ * - A worker that fails to start, or is not ready within
+ *   {@link diffWorkerStartMs}, or an environment without workers, falls
  *   back to the same bounded comparison on the calling thread.
  */
 import { compareLines, type DiffResult } from '@tidynotebook/editor';
@@ -32,6 +36,9 @@ import DiffWorker from './diff-worker-impl.ts?worker';
 
 /** The budget of one pair, in milliseconds. */
 export const diffWorkerTimeoutMs = 500;
+
+/** The time that a worker has to load, in milliseconds. */
+const diffWorkerStartMs = 5000;
 
 /** The largest budget of one series, in milliseconds. */
 export const maxDiffSeriesTimeoutMs = 5000;
@@ -50,6 +57,9 @@ export type DiffWorkerRequest = {
   readonly id: number;
   readonly pairs: readonly DiffPair[];
 };
+
+/** What the worker says when it is loaded, before its first answer. */
+export type DiffWorkerReady = { readonly ready: true };
 
 /** One comparison answer of the worker protocol, one outcome per pair. */
 export type DiffWorkerResponse = {
@@ -124,18 +134,23 @@ export function requestDiffSeries(
       resolve(pairs.map(compareOnThisThread));
       return;
     }
-    const timer = window.setTimeout(() => {
-      finish(pairs.map(limitOf));
-    }, budget);
-    worker.onmessage = (event: MessageEvent<DiffWorkerResponse>): void => {
+    let timer = window.setTimeout(() => {
+      finish(pairs.map(compareOnThisThread));
+    }, diffWorkerStartMs);
+    worker.onmessage = (
+      event: MessageEvent<DiffWorkerReady | DiffWorkerResponse>,
+    ): void => {
       const response = event.data;
-      if (
-        response === null ||
-        typeof response !== 'object' ||
-        response.id !== 1 ||
-        !Array.isArray(response.results)
-      )
+      if (response === null || typeof response !== 'object') return;
+      if ('ready' in response) {
+        window.clearTimeout(timer);
+        if (!settled)
+          timer = window.setTimeout(() => {
+            finish(pairs.map(limitOf));
+          }, budget);
         return;
+      }
+      if (response.id !== 1 || !Array.isArray(response.results)) return;
       finish(
         pairs.map((pair, index) => response.results[index] ?? limitOf(pair)),
       );
