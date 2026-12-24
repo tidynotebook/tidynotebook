@@ -1,5 +1,9 @@
 import type { NoteSignals, SearchHit } from '@tidynotebook/core';
-import type { LocalChange, LocalSearchFile } from '@tidynotebook/sync';
+import type {
+  LocalChange,
+  LocalSearchFile,
+  TagNotes,
+} from '@tidynotebook/sync';
 
 /** A change to the notes that the worker holds. */
 export type DeviceSearchSync = {
@@ -24,14 +28,25 @@ export type DeviceSearchUse = {
   readonly signals: readonly (readonly [string, NoteSignals])[];
 };
 
+/** Asks for the tags of the notes that the worker holds. */
+export type DeviceTagsQuery = { readonly type: 'tags'; readonly id: number };
+
 export type DeviceSearchMessage =
-  DeviceSearchSync | DeviceSearchQuery | DeviceSearchUse;
+  DeviceSearchSync | DeviceSearchQuery | DeviceSearchUse | DeviceTagsQuery;
 
 export type DeviceSearchReply = {
   readonly type: 'hits';
   readonly id: number;
   readonly hits: readonly SearchHit[];
   /** False when the warm up had not parsed every note, so a hit can lack. */
+  readonly complete: boolean;
+};
+
+export type DeviceTagsReply = {
+  readonly type: 'tags';
+  readonly id: number;
+  readonly tags: readonly TagNotes[];
+  /** False when the warm up had not parsed every note, so a tag can lack. */
   readonly complete: boolean;
 };
 
@@ -48,7 +63,7 @@ export type DeviceSearchFailed = {
 export type DeviceSearchWarmed = { readonly type: 'warmed' };
 
 export type DeviceSearchOutput =
-  DeviceSearchReply | DeviceSearchFailed | DeviceSearchWarmed;
+  DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | DeviceSearchWarmed;
 
 /**
  * What one committed change of the device makes stale in the worker.
