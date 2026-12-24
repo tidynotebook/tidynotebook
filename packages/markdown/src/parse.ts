@@ -4,7 +4,8 @@
  * One parser configuration serves the editor, the server, and the reading
  * surface, so all three agree on what a document means. The flavor is CommonMark
  * plus the GFM set (tables, task list items, strikethrough, autolinks, and
- * footnotes), YAML front matter, and inline and display math. A strike opens
+ * footnotes), YAML front matter, inline and display math, and the highlight
+ * `==text==` of `./highlight-syntax.ts`. A strike opens
  * on two tildes and never on one, which is what the Lezer grammar of the
  * editor does.
  *
@@ -42,6 +43,7 @@ import remarkParse from 'remark-parse';
 import { unified, type Processor } from 'unified';
 import { remarkLinearLiteralLinks } from './autolink-literals.ts';
 import { codeSpanExtension } from './code-span.ts';
+import { remarkHighlight } from './highlight.ts';
 import {
   assertAuthorHtmlDepth,
   assertBlockMarks,
@@ -74,6 +76,7 @@ export function createMarkdownProcessor() {
       // in the note. The editor is the stricter of the two, so remark follows
       // it and one grammar answers both surfaces.
       .use(remarkGfm, { singleTilde: false })
+      .use(remarkHighlight)
       // The literal links of GFM, found one text at a time, so a paragraph of
       // many texts costs its size and not its square.
       .use(remarkLinearLiteralLinks)
@@ -165,8 +168,9 @@ const inlineConstructs = [
   'protocolAutolink',
   'strikethrough',
   'wwwAutolink',
-  // The code span of this package.
+  // The code span and the highlight of this package.
   'codeSpan',
+  'highlight',
   // Math, with the two constructs of this package.
   'mathText',
   'mathTextDollar',

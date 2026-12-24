@@ -289,6 +289,7 @@ export {
   SignOutIcon,
   SortIcon,
   StrikethroughIcon,
+  HighlightIcon,
   SunIcon,
   TableColumnAddIcon,
   TableColumnRemoveIcon,
