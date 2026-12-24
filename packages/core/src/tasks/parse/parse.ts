@@ -10,11 +10,8 @@ import type { Priority } from '../model.ts';
 import {
   dateLead,
   dateWords,
-  dayParts,
   englishDate,
   englishWeekday,
-  monthWords,
-  weekdayWords,
   type DateOrder,
 } from './english-date.ts';
 import {
@@ -31,6 +28,7 @@ import {
 import {
   endedRepeat,
   englishRepeat,
+  nameWords,
   repeatEndWords,
   repeatWords,
 } from './english-repeat.ts';
@@ -87,6 +85,7 @@ const phrase = (grammar: string) =>
   whole(`(?<!#|[\\p{L}\\p{N}][-–/.@])(?:${grammar})(?![-–/.@][\\p{L}\\p{N}])`);
 const phrases = {
   quote: whole('"[^"]+"|“[^”]+”'),
+  name: new RegExp(nameWords, 'gu'),
   unknownMember: whole('\\+[\\p{L}\\p{M}\\p{N}_-]+'),
   repeat: phrase(repeatWords),
   repeatEnd: phrase(repeatEndWords),
@@ -146,36 +145,6 @@ function matches(
     at = block.end;
   }
   return found;
-}
-
-const nameWord = /^\p{Lu}\p{Ll}/u;
-const datedWord = new RegExp(
-  `^(?:${weekdayWords}|${monthWords}|by|on|for|from|at|due|starting|beginning)(?!\\p{L})`,
-  'iu',
-);
-const nextDayPart = new RegExp(`^ (?=\\p{L})(?:${dayParts})(?!\\p{L})`, 'iu');
-
-/** Whether the words are capitalized as in a name, such as "USA Today". */
-function inName(
-  line: string,
-  { start, end, text }: InputRange & { text: string },
-) {
-  if (/(?:^|[.!?:;,()–—-])\s*$/.test(line.slice(0, start))) return false;
-  const after = nextDayPart.exec(line.slice(end))?.[0].trim();
-  return (
-    (after !== undefined && nameWord.test(after)) ||
-    text.split(' ').some((word) => nameWord.test(word) && !datedWord.test(word))
-  );
-}
-
-/** "Read SQL in 10 minutes" names the work. "Call in 10 minutes" does not. */
-const workInTime =
-  /^\s*(?:read|learn|watch|study|teach|explain|master|run)\s+\S.*$/i;
-function namesDuration(
-  line: string,
-  { start, text }: InputRange & { text: string },
-) {
-  return /^in /i.test(text) && workInTime.test(line.slice(0, start));
 }
 
 const memberName = (text: string) =>
@@ -256,10 +225,7 @@ function createLine(text: string, literal: readonly InputRange[]) {
     issues,
     free,
     readable,
-    find: (grammar: RegExp) =>
-      matches(readable, grammar, occupied).filter(
-        (span) => !inName(text, span) && !namesDuration(text, span),
-      ),
+    find: (grammar: RegExp) => matches(readable, grammar, occupied),
     occupy: (...ranges: readonly InputRange[]) => occupied.push(...ranges),
     /** Adds a part with no check for a second part of its kind. */
     add(range: InputRange, part: ParsedValue) {
@@ -479,6 +445,7 @@ function titleOf({ text, parts }: Line): string {
 export function parseTaskInput(text: string, context: TaskParseContext) {
   const line = createLine(text, context.literal ?? []);
   line.occupy(...matches(line.readable, phrases.quote));
+  line.occupy(...line.find(phrases.name));
   const zone = readMembers(line, context);
   const local = floatingTimeAt(context.instant, zone);
   const today = parseCalendarDate(local.date);

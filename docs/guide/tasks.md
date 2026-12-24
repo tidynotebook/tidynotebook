@@ -91,7 +91,7 @@ browser work on every plan. See [Account and plans](account.md#plans).
 
 - **Dates:** `today`, `tomorrow`, `by Friday`, `Monday next week`, `this
 weekend`, `24 Dec`, `on the 1st`, `in 2 weeks`, `end of the month`.
-- **Times:** `at 5pm`, `14:30`, `noon`, `in 2 hours`, `in 30 minutes`.
+- **Times:** `at 5pm`, `14:30`, `noon`, `in 2 hours`.
 - **Parts of the day:** `tomorrow morning` is 09:00, `afternoon` is 15:00,
   `evening` is 19:00 and `night` is 21:00. `tonight at 8` is 20:00.
 - **Repeats:** `daily`, `every weekday`, `every Mon, Wed and Fri`, `every other

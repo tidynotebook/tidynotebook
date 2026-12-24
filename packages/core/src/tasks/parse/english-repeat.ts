@@ -30,7 +30,7 @@ import {
 const ordinalWords = 'first|1st|second|2nd|third|3rd|fourth|4th|last';
 const weekdayList = `(?:${weekdayWords})(?:(?:,? and |, ?| ?& ?| )(?:${weekdayWords})(?![\\p{L}\\p{N}_]))*`;
 const ofMonth = ' of (?:the|each|every) month';
-const monthlyDay = `on (?:the )?(?:[0-9]{1,2}(?:st|nd|rd|th)?|last day)${phraseEnd}`;
+const monthlyDay = 'on (?:the )?(?:[0-9]{1,2}(?:st|nd|rd|th)?|last day)';
 const adverbs = new Map([
   ['daily', 'day'],
   ['everyday', 'day'],
@@ -44,7 +44,9 @@ const adverbs = new Map([
 // "Send the weekly report", "Daily standup" and "twice weekly" are no rule.
 const beforeName =
   'the|an?|my|our|your|this|last|next|first|from|to|and|or|than|vs|per|of|is|more|less|twice|thrice|times';
-const adverbWords = `(?<!^\\s*|(?:${beforeName}) )(?:monthly ${monthlyDay}|(?:${[...adverbs.keys()].join('|')})${strictEnd})`;
+const adverbWords = `(?<!^\\s*|(?:${beforeName}) )(?:monthly ${monthlyDay}${phraseEnd}|(?:${[...adverbs.keys()].join('|')})(?:${strictEnd}|(?= with )))`;
+/** Capital words of a name, such as "Us Weekly" and "Watch This Morning". */
+export const nameWords = `(?<=[^\\s.!?:;,()–—-]\\s+)(?:This (?:Morning|Afternoon|Evening|Night)|(?:Daily|Everyday|Weekly|Fortnightly|Monthly|Quarterly|Yearly|Annually)(?! [Oo]n ))(?![\\p{L}\\p{N}_])`;
 const monthlyWords = `(?:(?:due )?on )?(?:the )?(?:${ordinalDay}|first|last day|(?:${ordinalWords}) (?:${weekdayWords})) of (?:every|each) (?:(?:${countWords}|other) )?months?`;
 const units = [
   `(?:${ordinalWords}) (?:${weekdayWords})(?:${ofMonth})?`,
@@ -57,7 +59,7 @@ const units = [
   `(?:(?:${countWords}|other) )?(?:weekdays?|weekends?|days?|weeks?|fortnights?|months?|quarters?|years?)`,
 ].join('|');
 // "Each day counts" is a name.
-const everyWords = `(?<!of )(?:every (?:${units})|each (?:${units})${phraseEnd})`;
+const everyWords = `(?<!of )(?:every (?:${units})|each (?:${units})(?:${phraseEnd}|(?= (?:${dayParts})(?![\\p{L}\\p{N}_]))))`;
 const everyDayPart = `(?<!of )(?:every|each)(?= (?:${dayParts}))`;
 export const repeatEndWords = `(?:(?:until|till) ${dateWords}|for ${countWords} (?:days?|weeks?|months?|years?))`;
 export const repeatWords = `(?:(?:${monthlyWords}|${everyWords})(?: (?:until|till) ${dateWords})?|${everyDayPart}|${adverbWords})`;

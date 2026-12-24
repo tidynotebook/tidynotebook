@@ -10,7 +10,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
-- When you add a to-do, the app now reads many more words: `by Friday`, `tomorrow at 9`, `1st December`, `in 2 weeks`, `this weekend`, `tomorrow morning`, `in 30 minutes`, `daily`, `every Mon, Wed and Fri`, `every other Friday` and `every day for 2 weeks`. Before, it left out parts of these phrases or kept them in the name. See [More words that you can type](docs/guide/tasks.md#more-words-that-you-can-type). ([PR 1216](https://github.com/tidynotebook/tidynotebook/pull/1216))
 
 ### Changed
 
@@ -20,7 +19,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The page that asks for the password of a published link now says that it is the password of the shared page and not of an account. It has the link **Report this page**. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - When you open **Publish** for a note or a folder that has an earlier link without a password, the app now tells you that the link is closed. Publish again and send the new link. ([PR 1198](https://github.com/tidynotebook/tidynotebook/pull/1198))
 - An API key no longer opens **Billing**. Only a browser session opens it. ([PR 1186](https://github.com/tidynotebook/tidynotebook/pull/1186))
-- <kbd>Backspace</kbd> directly after words that the app marked in the name of a to-do now takes the mark away and keeps the words. Before, it deleted the words. ([PR 1216](https://github.com/tidynotebook/tidynotebook/pull/1216))
 
 ### Fixed
 

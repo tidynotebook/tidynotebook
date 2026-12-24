@@ -66,11 +66,11 @@ const partEnd = '[,;.!?:)]*(?:$|\\s+(?:$|';
 
 /**
  * Words that can follow a date or a time. A phrase that is also common in a
- * name, such as "at 5", counts only before one of them or at the end of a part
- * of the line. A symbol directly after it, as in "10%", makes it a name.
+ * name, such as "at 5", counts only before one of them, before a comma, or at the
+ * end of a part of the line. A symbol directly after it, as in "10%", makes it a name.
  */
 const followers = `at|by|before|after|on|due|for|from|starting|beginning|until|till|every|each|with|about|in|and(?! [0-9])|this|next|noon|today|tonight|tomorrow|p[1-4]|${weekdayWords}`;
-export const phraseEnd = `(?=${partEnd}[^\\p{L}\\p{N}\\s%€$£]|[0-9]|(?:${followers})${wordEnd})))`;
+export const phraseEnd = `(?=[,;.!?:)]+\\s|${partEnd}[^\\p{L}\\p{N}\\s%€$£]|[0-9]|(?:${followers})${wordEnd})))`;
 
 /**
  * The end of a word that is more often a part of a name, such as "sun" or
@@ -80,7 +80,7 @@ export const phraseEnd = `(?=${partEnd}[^\\p{L}\\p{N}\\s%€$£]|[0-9]|(?:${foll
 const times = `[0-9]|(?:noon|today|tonight|tomorrow|tmrw|tmw|tmr|weekend|last day|end of|p[1-4]|${dayParts}|${weekdayWords}|(?:${monthWords}) [0-9]{1,2}|${countWords} (?:${dateUnits}))${wordEnd}`;
 export const strictEnd = `(?=${partEnd}[-–—+(@]|(?:(?:at|by|on|from|in|for|due|starting|beginning|until|till) )*(?:(?:the|this|next) )?(?:${times})|(?:every|each|next week|next month)${wordEnd})))`;
 
-const namedDays = 'black|good|cyber|easter|palm|super|ash|blue';
+const namedDays = 'black|cyber|easter|palm|ash';
 export const dateWords = `(?:${[
   '(?:the )?day after tomorrow',
   `this(?= (?:${dayParts}))`,
@@ -89,17 +89,17 @@ export const dateWords = `(?:${[
   `next week(?: on)? (?:${weekdayWords})`,
   'next week|next month',
   `(?:this|next|(?:at|on) the) weekend${phraseEnd}`,
-  `in (?!(?:an?|one) day)${countWords} (?:${dateUnits})`,
+  `in ${countWords} (?:${dateUnits})`,
   `${countWords} (?:${dateUnits}) from (?:now|today|tomorrow|${weekdayWords})`,
   '[0-9]{4}-[0-9]{2}-[0-9]{2}',
   `${namedDateWords}(?:,? 20[0-9]{2})?`,
   '[0-9]{1,2}/[0-9]{1,2}/(?:20)?[0-9]{2}',
-  `(?!24/7)[0-9]{1,2}/[0-9]{1,2}${phraseEnd}`,
+  `(?!24/7)[0-9]{1,2}/[0-9]{1,2}`,
   `[0-9]{1,2}\\.[0-9]{1,2}\\.20[0-9]{2}${phraseEnd}`,
   `(?:at )?(?:the )?end of (?:the |this )?month${phraseEnd}`,
   `(?<=(?:on|by|due|until|till|starting|beginning) )the ${ordinalDay}${strictEnd}`,
   `(?:next |this )?(?<!(?:${namedDays}) )(?!sun${wordEnd}|sat nav)(?:${weekdayWords})`,
-  `(?:next |this )?sun(?:${strictEnd}|(?<=on sun)(?= with ))`,
+  `(?:next |this )sun|(?<!the )sun(?:${strictEnd}|(?= with |[,;.!?:)]+\\s))`,
 ].join('|')})`;
 export type DateOrder = 'mdy' | 'dmy' | 'ymd';
 

@@ -17,7 +17,7 @@ export const bareTimeWords = `(?:(?:at |@ ?)${bareClock}|(?<![0-9]\\s)by (?:[1-9
 export const timeWords = `(?:(?:at |by |@ ?)?(?:${clock}|[0-9]{1,2}(?=${inDayPart}))|${bareTimeWords})(?:${inDayPart})?`;
 export const timeRangeWords = `[0-9]{1,2}(?:[:.][0-9]{2})?(?: ?${period})? ?[-–] ?${clock}`;
 export const dayPartWords = `(?:in the )?(?:${dayParts})(?: (?:${clock}|(?:at |@ ?)(?:${clock}|${bareClock}))|${phraseEnd})`;
-export const relativeTimeWords = `in (?:half an|${countWords}) (?:minutes?|mins?|hours?|hrs?)`;
+export const relativeTimeWords = `in (?:half an|${countWords}) (?:hours?|hrs?)`;
 
 const beforeDayPart = new RegExp(
   `(?<![\\p{L}\\p{N}_])(?:every|each|this|${repeatWords}|${dateWords})\\s$`,
@@ -104,8 +104,6 @@ function bareHour(hour: number, exact: boolean): number | null {
 }
 
 export function relativeMinutes(text: string): number {
-  const [, count = '', unit = ''] =
-    /^in (half an|\S+) (\S+)$/.exec(text.toLowerCase()) ?? [];
-  const minutes = unit.startsWith('h') ? 60 : 1;
-  return minutes * (count === 'half an' ? 0.5 : englishCount(count));
+  const [, count = ''] = text.toLowerCase().split(' ');
+  return 60 * (count === 'half' ? 0.5 : englishCount(count));
 }
