@@ -463,7 +463,10 @@ const derivedValues: Readonly<
   surfaceOverlay: overlaySurface,
   cardRaised: raisedSurface,
   borderOverlay: (tokens) =>
-    relativeLuminance(tokens.surfaceCard) < relativeLuminance(tokens.textStrong)
+    relativeLuminance(tokens.surfaceCard) <
+      relativeLuminance(tokens.textStrong) &&
+    contrastRatio(tokens.borderSubtle, overlaySurface(tokens)) <
+      uiContrastMinimum
       ? (mixHexColors(tokens.border, tokens.surfaceCard, 0.26) ?? tokens.border)
       : tokens.borderSubtle,
   borderLine: (tokens) =>
@@ -537,6 +540,28 @@ function overlaySurface(tokens: ThemeTokens): string {
   return tokens.surfaceCard;
 }
 
+/** The surfaces that text of any tone can stand on. */
+export const textSurfaceNames = [
+  'background',
+  'surface',
+  'surfaceCard',
+  'surfaceHover',
+  'surfaceActive',
+] as const;
+
+/** The contrast of text on a theme made for more than the minimum. */
+const highContrastMinimum = 7;
+
+/** The contrast that text in a computed colour must have on this theme. */
+export function textMinimum(tokens: ThemeTokens): number {
+  return textSurfaceNames.every(
+    (name) =>
+      contrastRatio(tokens.textMuted, tokens[name]) >= highContrastMinimum,
+  )
+    ? highContrastMinimum
+    : textContrastMinimum;
+}
+
 /** Computes one derived value from the tokens of a palette. */
 export function derivedValue(
   tokens: ThemeTokens,
@@ -559,12 +584,12 @@ const rowText = {
   danger: 'dangerText',
 } as const;
 
-function readableRowText(text: string, fill: string): string {
-  if (contrastRatio(text, fill) >= textContrastMinimum) return text;
+function readableRowText(text: string, fill: string, minimum: number): string {
+  if (contrastRatio(text, fill) >= minimum) return text;
   const direction = Number(relativeLuminance(text) > relativeLuminance(fill));
   const preferred = `#${channelHex(direction).repeat(3)}`;
   const neutral =
-    contrastRatio(preferred, fill) >= textContrastMinimum
+    contrastRatio(preferred, fill) >= minimum
       ? preferred
       : `#${channelHex(1 - direction).repeat(3)}`;
   let low = 0;
@@ -573,7 +598,7 @@ function readableRowText(text: string, fill: string): string {
   while (high - low > 1) {
     const step = Math.floor((low + high) / 2);
     const mixed = mixHexColors(neutral, text, step / 256) ?? text;
-    if (contrastRatio(mixed, fill) >= textContrastMinimum) high = step;
+    if (contrastRatio(mixed, fill) >= minimum) high = step;
     else low = step;
   }
   return mixHexColors(neutral, text, high / 256) ?? text;
@@ -603,7 +628,7 @@ export function themeProperties(
     for (const [tone, name] of Object.entries(rowText))
       pairs.push([
         `${derivedPropertyName(surface)}-text-${tone}`,
-        readableRowText(theme.tokens[name], fill),
+        readableRowText(theme.tokens[name], fill, textMinimum(theme.tokens)),
       ]);
   }
   return pairs;

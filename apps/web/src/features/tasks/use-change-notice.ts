@@ -5,8 +5,11 @@ import type { Task } from '@tidynotebook/core';
 export const changeNoticeMs = 5000;
 
 export type ChangeUndo = {
-  /** The name of the action for a screen reader. */
-  readonly label: string;
+  /**
+   * The name of the action for a screen reader. It has the word on the button,
+   * because voice control finds the button by that word.
+   */
+  readonly label: `Undo ${string}`;
   /** The task that gets the focus after the undo. */
   readonly task?: Task | undefined;
   /** Answers false when the change could not be undone. */
