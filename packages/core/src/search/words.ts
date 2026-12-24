@@ -28,14 +28,15 @@ const beyondAscii = /[\u0080-\uffff]/;
  * A text with no case, no accent and no width form, for a comparison.
  *
  * Only the general accents go. The voice marks of kana and the vowel signs of
- * the scripts of India are letters to their readers, so they stay.
+ * the scripts of India are letters to their readers, so they stay. The marks
+ * that select the look of a symbol go too, so both forms of a check mark match.
  */
 export function foldText(text: string): string {
   if (!beyondAscii.test(text)) return text.toLowerCase();
   return text
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f\ufe0e\ufe0f]/g, '')
     .normalize('NFC')
     .replace(plainLetter, (letter) => plainLetters[letter] ?? letter);
 }
@@ -113,15 +114,30 @@ export function indexTerms(word: TextWord): readonly string[] {
   return letters.map((letter, at) => letter + (letters[at + 1] ?? ''));
 }
 
-/** One part of a query that a note must hold. */
+/** One part of a query. */
 export type QueryPart = {
   /** The folded text of the part, with single spaces. */
   readonly text: string;
-  /** The words that a note must hold. The last can be the start of a word. */
+  /**
+   * The words that a note must hold. The last can be the start of a word. A
+   * part with no word is a text with a symbol, such as `c++`.
+   */
   readonly terms: readonly string[];
-  /** True when the note must hold the text itself, and not only its words. */
+  /**
+   * True when the note must hold the text itself, and not only its words. A
+   * part that is not exact and has no word excludes no note: the notes that
+   * hold its text come first.
+   */
   readonly exact: boolean;
 };
+
+/** True for the text of a part that puts the notes that hold it first. */
+export function isPreferred(part: QueryPart): boolean {
+  return !part.exact && part.terms.length === 0;
+}
+
+/** The server refuses a longer query, and the device reads this much of it. */
+export const maxQueryLength = 256;
 
 /** The most parts of one query that a search reads. */
 const maxQueryParts = 16;
@@ -145,33 +161,57 @@ function wordPart(word: TextWord): QueryPart {
   };
 }
 
+/** The marks around a word that belong to the sentence and not to the word. */
+const sentenceMarks = /^'+|[.,;:!?'\u3001\u3002]+$/g;
+
 /**
- * The parts of a query: each word, and each phrase in quotes.
+ * The parts of one run of a query between two spaces.
+ *
+ * Its words find the notes, and a run such as `c++` or `foo_bar` also puts
+ * the notes that hold it as typed first. A symbol alone, such as an arrow,
+ * must be in the note.
+ */
+function runParts(run: string): readonly QueryPart[] {
+  const words = wordsOf(run);
+  if (words.length === 0)
+    return /\p{S}/u.test(run) ? [{ text: run, terms: [], exact: true }] : [];
+  const parts = words.map(wordPart);
+  const typed = run.replace(sentenceMarks, '');
+  if (typed !== words[0]?.text)
+    parts.push({ text: typed, terms: [], exact: false });
+  return parts;
+}
+
+/**
+ * The parts of a query: each word, each text with a symbol, and each phrase
+ * in quotes.
  *
  * A quote that a person did not close yet reads to the end, so the results
- * of a phrase already show while the person types it.
+ * of a phrase already show while the person types it. A query of punctuation
+ * alone is one exact text.
  */
 export function queryParts(query: string): readonly QueryPart[] {
-  const folded = foldText(query).replace(
+  const folded = foldText(query.slice(0, maxQueryLength)).replace(
     /[\u201c\u201d\u201e\u00ab\u00bb]/g,
     '"',
   );
   const parts: QueryPart[] = [];
   for (const [at, piece] of folded.split('"').entries()) {
-    const words = wordsOf(piece);
+    const text = piece.replace(/\s+/g, ' ').trim();
+    if (text === '') continue;
     if (at % 2 === 0) {
-      parts.push(...words.map(wordPart));
+      for (const run of text.split(' ')) parts.push(...runParts(run));
       continue;
     }
-    const text = piece.replace(/\s+/g, ' ').trim();
-    if (words.length === 0) continue;
     parts.push({
       text,
-      terms: words.flatMap((word) => wordPart(word).terms),
+      terms: wordsOf(text).flatMap((word) => wordPart(word).terms),
       exact: true,
     });
   }
-  return parts.slice(0, maxQueryParts);
+  if (parts.length > 0) return parts.slice(0, maxQueryParts);
+  const text = folded.replace(/["\s]+/g, ' ').trim();
+  return text === '' ? [] : [{ text, terms: [], exact: true }];
 }
 
 /** The folded name of a note with its words. */
@@ -196,7 +236,8 @@ export function nameWords(name: string): NameWords {
 /**
  * How well a name answers a query, or `null` when a part is not in it.
  *
- * Each part must be a word of the name or the start of one. A name that holds
+ * Each part must be a word of the name or the start of one, and a text with a
+ * symbol must be in the name as typed. A name that holds
  * little more than the query scores higher, and so does a whole word, so
  * `Budget` comes before `Budgeting apps compared`.
  */
@@ -208,6 +249,11 @@ export function nameScore(
   let letters = 0;
   let whole = 0;
   for (const part of parts) {
+    if (isPreferred(part)) {
+      if (!name.text.includes(part.text)) return null;
+      whole += 1;
+      continue;
+    }
     const [term] = part.terms;
     if (part.exact || part.terms.length > 1) {
       if (!name.text.includes(part.text)) return null;

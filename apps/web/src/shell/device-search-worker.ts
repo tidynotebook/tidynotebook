@@ -1,5 +1,6 @@
 import { createNoteIndex } from '@tidynotebook/sync';
 import type {
+  DeviceSearchFailed,
   DeviceSearchMessage,
   DeviceSearchOutput,
   DeviceSearchReply,
@@ -39,7 +40,7 @@ function post(output: DeviceSearchOutput): void {
 /** Takes one message of the page: a change to the notes, or a query. */
 export default function handleDeviceSearch(
   message: DeviceSearchMessage,
-): DeviceSearchReply | null {
+): DeviceSearchReply | DeviceSearchFailed | null {
   if (message.type === 'use') {
     index.use(new Map(message.signals));
     return null;
@@ -53,10 +54,16 @@ export default function handleDeviceSearch(
     if (warming === null) warming = setTimeout(warm, 0);
     return null;
   }
-  const hits = index.search(message.query);
-  const complete = index.complete();
-  if (!complete) answeredEarly = true;
-  return { type: 'hits', id: message.id, hits, complete };
+  try {
+    const hits = index.search(message.query);
+    const complete = index.complete();
+    if (!complete) answeredEarly = true;
+    return { type: 'hits', id: message.id, hits, complete };
+  } catch {
+    // An error that leaves the worker turns the search off for the session,
+    // and the next query can be a good one.
+    return { type: 'failed', id: message.id };
+  }
 }
 
 self.onmessage = (event: MessageEvent<DeviceSearchMessage>): void => {

@@ -35,13 +35,20 @@ export type DeviceSearchReply = {
   readonly complete: boolean;
 };
 
+/** One query that the worker could not answer. It keeps its notes. */
+export type DeviceSearchFailed = {
+  readonly type: 'failed';
+  readonly id: number;
+};
+
 /**
  * The worker parsed every note after it answered a query before the end of
  * its warm up, so a query again finds the notes that the answer skipped.
  */
 export type DeviceSearchWarmed = { readonly type: 'warmed' };
 
-export type DeviceSearchOutput = DeviceSearchReply | DeviceSearchWarmed;
+export type DeviceSearchOutput =
+  DeviceSearchReply | DeviceSearchFailed | DeviceSearchWarmed;
 
 /**
  * What one committed change of the device makes stale in the worker.

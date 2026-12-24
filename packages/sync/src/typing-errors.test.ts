@@ -12,8 +12,8 @@ await test('one edit is one letter or two neighbours in the wrong order', () => 
 await test('a short word is not read as another word', () => {
   assert.deepEqual(typingErrors('car', ['cat', 'bar']), []);
   assert.deepEqual(typingErrors('paln', ['plan', 'palm', 'pan', 'planet']), [
-    { word: 'plan', edits: 1 },
     { word: 'palm', edits: 1 },
     { word: 'pan', edits: 1 },
+    { word: 'plan', edits: 1 },
   ]);
 });

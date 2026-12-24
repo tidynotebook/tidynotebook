@@ -13,6 +13,7 @@ import {
   defaultSearchLimit,
   foldText,
   indexTerms,
+  isPreferred,
   nameWords,
   queryParts,
   wordsOf,
@@ -20,7 +21,7 @@ import {
   type QueryPart,
   type SearchHit,
 } from '@tidynotebook/core';
-import { MarkdownLimitError, readableNote } from '@tidynotebook/markdown';
+import { readableNote } from '@tidynotebook/markdown';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { excerptOf } from './search-excerpt.ts';
 import { createTermLists } from './term-lists.ts';
@@ -41,11 +42,13 @@ type Entry = RankedNote & {
     readonly folded: string;
     readonly length: number;
   } | null;
-  live: boolean;
 };
 
-/** How many removed entries stay before the index makes its lists again. */
-const removedEntries = 2_000;
+/**
+ * A longer note waits until the others are read, and no query parses it before
+ * its turn: the parse of one megabyte takes up to a second.
+ */
+const longText = 200_000;
 
 /** The most notes that a query parses before their turn. */
 export const maxParsesPerQuery = 64;
@@ -76,6 +79,9 @@ function noteTitle(path: string): string {
 const termsIn = (text: string): readonly string[] =>
   wordsOf(foldText(text)).flatMap(indexTerms);
 
+const folderTerms = (path: string): readonly string[] =>
+  termsIn(path.slice(0, path.lastIndexOf('/') + 1));
+
 /** The readable text of a note with its headings. */
 function readableOf(file: LocalSearchFile): {
   readonly text: string;
@@ -83,12 +89,11 @@ function readableOf(file: LocalSearchFile): {
 } {
   try {
     return readableNote(file.text, { title: noteTitle(file.path) });
-  } catch (failure) {
+  } catch {
     // A text that the grammar refuses, by its size or its depth, is
-    // searched as it is, so the device still finds it.
-    if (failure instanceof MarkdownLimitError)
-      return { text: file.text, headings: [] };
-    throw failure;
+    // searched as it is, so the device still finds it. Any other failure of
+    // one note must not stop the search of all of them.
+    return { text: file.text, headings: [] };
   }
 }
 
@@ -103,49 +108,34 @@ function sameFile(left: LocalSearchFile, right: LocalSearchFile): boolean {
 /** A new index with no note. */
 export function createNoteIndex(now: () => number = Date.now): NoteIndex {
   const lists = createTermLists();
-  let entries: Entry[] = [];
-  let places = new Map<string, number>();
-  let waiting = new Set<number>();
-  let removed = 0;
+  const entries: (Entry | undefined)[] = [];
+  const places = new Map<string, number>();
+  const freePlaces: number[] = [];
+  const waiting = new Set<number>();
+  const waitingLong = new Set<number>();
   let parses = 0;
   let bodies = 0;
   let bodyWords = 0;
   let signals: ReadonlyMap<string, NoteSignals> = new Map();
 
-  const drop = (place: number): void => {
-    const entry = entries[place];
-    if (entry === undefined || !entry.live) return;
-    waiting.delete(place);
-    if (entry.body !== null) {
-      bodies -= 1;
-      bodyWords -= entry.body.length;
-    }
-    entry.live = false;
-    entry.body = null;
-    removed += 1;
-  };
-
-  /** Writes the lists again without the entries that are gone. */
-  const compact = (): void => {
-    const moved = new Map<number, number>();
-    const kept: Entry[] = [];
-    for (const [place, entry] of entries.entries()) {
-      if (!entry.live) continue;
-      moved.set(place, kept.length);
-      kept.push(entry);
-    }
-    lists.move(moved);
-    entries = kept;
-    places = new Map(kept.map((entry, place) => [entry.fileId, place]));
-    waiting = new Set([...waiting].flatMap((place) => moved.get(place) ?? []));
-    removed = 0;
-  };
-
   const remove = (fileId: string): void => {
     const place = places.get(fileId);
     if (place === undefined) return;
-    drop(place);
     places.delete(fileId);
+    waiting.delete(place);
+    waitingLong.delete(place);
+    const entry = entries[place];
+    if (entry === undefined) return;
+    const terms = new Set([...entry.name.terms, ...folderTerms(entry.path)]);
+    if (entry.body !== null) {
+      bodies -= 1;
+      bodyWords -= entry.body.length;
+      for (const word of wordsOf(entry.body.folded))
+        for (const term of indexTerms(word)) terms.add(term);
+    }
+    lists.remove(place, terms);
+    entries[place] = undefined;
+    freePlaces.push(place);
   };
 
   const put = (file: LocalSearchFile): void => {
@@ -153,26 +143,24 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     if (known !== undefined && sameFile(known.file, file)) return;
     remove(file.fileId);
     const name = nameWords(noteTitle(file.path));
-    const place = entries.length;
-    entries.push({
+    const place = freePlaces.pop() ?? entries.length;
+    entries[place] = {
       file,
       fileId: file.fileId,
       path: file.path,
       name,
       body: null,
-      live: true,
-    });
+    };
     places.set(file.fileId, place);
-    waiting.add(place);
-    const folder = file.path.slice(0, file.path.lastIndexOf('/') + 1);
-    lists.addName(place, new Set(name.terms), new Set(termsIn(folder)));
-    if (removed > removedEntries && removed > places.size / 2) compact();
+    (file.text.length > longText ? waitingLong : waiting).add(place);
+    lists.addName(place, new Set(name.terms), new Set(folderTerms(file.path)));
   };
 
   const read = (place: number): void => {
     waiting.delete(place);
+    waitingLong.delete(place);
     const entry = entries[place];
-    if (entry === undefined || !entry.live || entry.body !== null) return;
+    if (entry === undefined || entry.body !== null) return;
     parses += 1;
     const readable = readableOf(entry.file);
     const text = readable.text.normalize('NFC');
@@ -197,13 +185,14 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
    * answer before the end of the warm up holds what a person asks for.
    */
   const readFor = (parts: readonly QueryPart[]): void => {
+    const needed = parts.filter((part) => !isPreferred(part));
     let left = maxParsesPerQuery;
     for (const place of [...waiting]) {
       if (left === 0) return;
       const entry = entries[place];
       if (entry === undefined) continue;
       const folded = foldText(entry.file.text);
-      const holds = parts.every(
+      const holds = needed.every(
         ({ text }) => folded.includes(text) || entry.name.text.includes(text),
       );
       if (!holds) continue;
@@ -222,12 +211,12 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       for (const file of files) put(file);
     },
     readNext: () => {
-      const next = waiting.values().next();
-      if (next.done === true) return false;
-      read(next.value);
+      const [next] = waiting.size > 0 ? waiting : waitingLong;
+      if (next === undefined) return false;
+      read(next);
       return true;
     },
-    complete: () => waiting.size === 0,
+    complete: () => waiting.size === 0 && waitingLong.size === 0,
     use: (known) => {
       signals = known;
     },

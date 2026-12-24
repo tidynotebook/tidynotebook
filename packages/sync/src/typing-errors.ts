@@ -32,7 +32,10 @@ export function typingErrors(
     if (edits > 0 && edits <= allowed) found.push({ word, edits });
   }
   return found
-    .sort((left, right) => left.edits - right.edits)
+    .sort(
+      (left, right) =>
+        left.edits - right.edits || (left.word < right.word ? -1 : 1),
+    )
     .slice(0, mostWords);
 }
 

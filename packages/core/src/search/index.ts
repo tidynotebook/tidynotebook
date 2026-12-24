@@ -10,6 +10,8 @@ export type { NameWords, QueryPart, TextWord } from './words.ts';
 export {
   foldText,
   indexTerms,
+  isPreferred,
+  maxQueryLength,
   nameScore,
   nameWords,
   queryParts,

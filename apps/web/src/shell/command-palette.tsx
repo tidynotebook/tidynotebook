@@ -72,7 +72,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { countBucket } from '@tidynotebook/core';
+import { countBucket, maxQueryLength } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
 import { actionIcon, emptyStateIcon } from './action-icons.tsx';
@@ -379,10 +379,7 @@ function PaletteDialog({
   // step reads the newest choices of that action at every render: the list
   // can still be loading when the step opens.
   const [stepId, setStepId] = useState<string | null>(null);
-  const stepAction =
-    stepId === null
-      ? null
-      : (actions.find((action) => action.id === stepId) ?? null);
+  const stepAction = actions.find((action) => action.id === stepId) ?? null;
   const step = stepAction?.pick ?? null;
   // The choices are built once for each step that opens, and again only when
   // the action gives new ones.
@@ -614,6 +611,7 @@ function PaletteDialog({
           type="text"
           className={`${bareFieldClassName()} ${commandLayoutClasses.field}`}
           value={query}
+          maxLength={maxQueryLength}
           placeholder={step === null && sheet ? 'Search' : placeholder}
           aria-label={placeholder}
           role="combobox"

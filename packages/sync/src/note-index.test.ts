@@ -255,7 +255,81 @@ await test('a changed, a moved and a removed note leave no old words', () => {
   assert.deepEqual(found('beta'), []);
 });
 
-await test('many changes keep the answers right when the index is made again', () => {
+await test('a symbol and a part of a word find the notes that hold them', () => {
+  const texts = [
+    'We won 🎉 today',
+    'left → right',
+    'done ✔\ufe0f',
+    'c++ daily',
+    'c# daily',
+    'about #project here',
+    'call foo_bar now',
+    'ask bob@example.com',
+    'costs €45',
+    'about 50% done',
+    'the .net runtime',
+    '초등학교',
+    'H2O',
+  ];
+  const near = 'c foo bar project bob 45 50 net food 2ok';
+  const index = indexOf([
+    ...Array.from({ length: 80 }, (_, at) => ({
+      fileId: `near-${String(at)}`,
+      path: `a/${String(at)}.md`,
+      revisionId: 'r',
+      text: near,
+    })),
+    ...texts.map((text) => ({
+      fileId: text,
+      path: `z/${String(texts.indexOf(text))} x.md`,
+      revisionId: 'r',
+      text,
+    })),
+  ]);
+  const queries =
+    '🎉 → ✔ c++ c# #project foo_bar bob@ €45 50% .net 학교 h2o'.split(' ');
+  for (const [at, query] of queries.entries())
+    assert.equal(index.search(query)[0]?.fileId, texts[at], query);
+  assert.ok(index.search('foo_ba').length > 1);
+  assert.deepEqual(
+    index.search('c++')[0]?.excerpt.filter((part) => part.marked),
+    [{ text: 'c++', marked: true }],
+  );
+});
+
+await test('two letters inside a word find it when no word starts so', () => {
+  const file = { fileId: 'a', path: 'A.md', revisionId: 'r', text: 'H2O' };
+  assert.equal(searchLocal('2o', [file]).length, 1);
+});
+
+await test('the earlier versions of a note do not count as notes', () => {
+  const file = { fileId: 'a', path: 'Boat.md', revisionId: 'r', text: '' };
+  const index = createNoteIndex();
+  for (const text of [
+    'apointment',
+    'apointment a',
+    'apointment b',
+    'appointment',
+  ]) {
+    index.put({ ...file, text });
+    while (index.readNext());
+  }
+  assert.equal(index.search('apointment').length, 1);
+});
+
+await test('a long note waits until the others are read', () => {
+  const index = createNoteIndex();
+  const long = `harbour ${'word '.repeat(50_000)}`;
+  index.put({ fileId: 'long', path: 'L.md', revisionId: 'r', text: long });
+  index.put({ fileId: 'a', path: 'A.md', revisionId: 'r', text: 'harbour' });
+  const found = () => index.search('harbour').map((hit) => hit.fileId);
+  assert.deepEqual(found(), ['a']);
+  assert.equal(index.complete(), false);
+  while (index.readNext());
+  assert.deepEqual(found().toSorted(), ['a', 'long']);
+});
+
+await test('many changes keep the answers right', () => {
   const files = workspace(100);
   const index = indexOf(files);
   for (let round = 0; round < 40; round += 1)

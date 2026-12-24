@@ -32,6 +32,7 @@ Search also runs actions. Type what you want to do, for example:
 - Type the start of a word. `plan` also finds `planning`.
 - Type the words in any order. `trip lisbon` also finds `Lisbon trip`.
 - Put quotes around words that must stand together, such as `"slow is smooth"`.
+- Type a symbol as it is in the note, such as `c++`, `#project` or `→`.
 - Do not worry about accents. `cafe` also finds `café`.
 - Do not worry about a small typing error. `kichen` also finds `kitchen`, when
   almost no note has the word as you typed it.

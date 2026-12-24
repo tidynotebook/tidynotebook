@@ -7,6 +7,7 @@
  */
 import {
   foldText,
+  isPreferred,
   wordsOf,
   type ExcerptPart,
   type QueryPart,
@@ -33,10 +34,16 @@ function placesOf(
   parts: readonly QueryPart[],
 ): readonly Place[] {
   const places: Place[] = [];
-  for (const [part, { text }] of parts.entries()) {
+  const asTyped = parts.filter(
+    (part) => isPreferred(part) && folded.includes(part.text),
+  );
+  for (const [part, { text, terms }] of parts.entries()) {
+    // The `c` of `c++` marks nothing by itself when the note holds `c++`.
+    if (terms.length > 0 && asTyped.some((typed) => typed.text.includes(text)))
+      continue;
     const found = placesOfText(folded, text, part);
     places.push(...found);
-    if (found.length > 0) continue;
+    if (found.length > 0 || terms.length === 0) continue;
     const words = new Set(wordsOf(folded).map((word) => word.text));
     for (const { word } of typingErrors(text, words))
       places.push(...placesOfText(folded, word, part));

@@ -4,10 +4,12 @@
  * A note whose name holds every part of the query comes first. The other
  * notes follow by a score: a rare word counts more than a common one, a word
  * of a heading more than a word of the text, a whole word more than a part of
- * one, and words side by side more than words apart.
+ * one, and words side by side more than words apart. For a text with a symbol,
+ * such as `c++`, the notes that hold it as typed come before the others.
  */
 import {
   foldText,
+  isPreferred,
   nameScore,
   signalBoost,
   type NameWords,
@@ -23,7 +25,6 @@ export type RankedNote = {
   readonly name: NameWords;
   /** The folded text and its count of words, after the parse of the note. */
   readonly body: { readonly folded: string; readonly length: number } | null;
-  readonly live: boolean;
 };
 
 const titleWeight = 5;
@@ -38,13 +39,15 @@ const readAgain = 200;
 type Found<Note> = {
   readonly note: Note;
   readonly named: boolean;
+  /** True when the note holds each text with a symbol as typed. */
+  readonly asTyped: boolean;
   score: number;
 };
 
 /** The best value of one query word for each note. */
 function valuesOf(
   meanings: readonly Meaning[],
-  notes: readonly RankedNote[],
+  notes: readonly (RankedNote | undefined)[],
   averageLength: number,
 ): Float32Array {
   const names = new Float32Array(notes.length);
@@ -86,7 +89,7 @@ function termsOf(parts: readonly QueryPart[]): ReadonlyMap<string, boolean> {
 function scoresOf(
   parts: readonly QueryPart[],
   lists: TermLists,
-  notes: readonly RankedNote[],
+  notes: readonly (RankedNote | undefined)[],
   size: { readonly notes: number; readonly averageLength: number },
 ): ReadonlyMap<number, number> {
   let scores: Map<number, number> | null = null;
@@ -98,13 +101,13 @@ function scoresOf(
     );
     let holding = 0;
     for (let place = 0; place < values.length; place += 1)
-      if ((values[place] ?? 0) > 0 && notes[place]?.live === true) holding += 1;
+      if ((values[place] ?? 0) > 0) holding += 1;
     const rarity = Math.log(1 + size.notes / Math.max(1, holding));
     const next = new Map<number, number>();
     const places: Iterable<number> = scores?.keys() ?? notes.keys();
     for (const place of places) {
       const value = values[place] ?? 0;
-      if (value > 0 && notes[place]?.live === true)
+      if (value > 0)
         next.set(place, (scores?.get(place) ?? 0) + rarity * value);
     }
     scores = next;
@@ -118,10 +121,42 @@ function inOrder<Note extends RankedNote>(
 ): number {
   return (
     Number(right.named) - Number(left.named) ||
+    Number(right.asTyped) - Number(left.asTyped) ||
     right.score - left.score ||
     (left.note.path < right.note.path ? -1 : 1)
   );
 }
+
+/** The score of a note that holds the texts of a query but not as words. */
+const textScore = 0.01;
+
+/**
+ * The score of each note that can answer a query, by its place.
+ *
+ * The lists hold words alone. A query with a symbol, or one that no word
+ * answers, also reads the texts, so a note that holds it as typed is found.
+ */
+function candidates(
+  parts: readonly QueryPart[],
+  lists: TermLists,
+  notes: readonly (RankedNote | undefined)[],
+  size: { readonly notes: number; readonly averageLength: number },
+): ReadonlyMap<number, number> {
+  const scores = new Map(scoresOf(parts, lists, notes, size));
+  if (scores.size > 0 && parts.every((part) => part.terms.length > 0))
+    return scores;
+  for (const [place, note] of notes.entries())
+    if (
+      note !== undefined &&
+      !scores.has(place) &&
+      parts.every(({ text }) => holdsText(note, text))
+    )
+      scores.set(place, textScore);
+  return scores;
+}
+
+const holdsText = (note: RankedNote, text: string): boolean =>
+  note.name.text.includes(text) || note.body?.folded.includes(text) === true;
 
 /** The best `limit` notes for a query, in order. */
 export function rankMatches<Note extends RankedNote>(
@@ -129,7 +164,7 @@ export function rankMatches<Note extends RankedNote>(
   parts: readonly QueryPart[],
   source: {
     readonly lists: TermLists;
-    readonly notes: readonly Note[];
+    readonly notes: readonly (Note | undefined)[];
     readonly size: { readonly notes: number; readonly averageLength: number };
     readonly signals: ReadonlyMap<string, NoteSignals>;
     readonly now: number;
@@ -138,20 +173,17 @@ export function rankMatches<Note extends RankedNote>(
 ): readonly Note[] {
   const { lists, notes, size, signals, now } = source;
   const phrases = parts.filter((part) => part.exact);
-  const holdsPhrases = (note: Note): boolean =>
-    phrases.every(
-      ({ text }) =>
-        note.name.text.includes(text) ||
-        note.body?.folded.includes(text) === true,
-    );
+  const preferred = parts.filter(isPreferred);
   const found: Found<Note>[] = [];
-  for (const [place, score] of scoresOf(parts, lists, notes, size)) {
+  for (const [place, score] of candidates(parts, lists, notes, size)) {
     const note = notes[place];
-    if (note === undefined || !holdsPhrases(note)) continue;
+    if (note === undefined) continue;
+    if (!phrases.every(({ text }) => holdsText(note, text))) continue;
     const name = nameScore(parts, note.name);
     found.push({
       note,
       named: name !== null,
+      asTyped: preferred.every(({ text }) => holdsText(note, text)),
       score: (name ?? score) * signalBoost(signals.get(note.fileId), now),
     });
   }

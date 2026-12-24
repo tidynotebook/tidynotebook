@@ -78,6 +78,9 @@ let queued: Queued | null = null;
 /** A query that a later query replaced before it reached the worker. */
 class Superseded extends Error {}
 
+/** A query that the worker could not answer. The next one can work. */
+class QueryFailed extends Error {}
+
 const waiting = new Map<
   number,
   {
@@ -187,6 +190,10 @@ function post(message: DeviceSearchMessage): boolean {
         return;
       }
       const entry = waiting.get(event.data.id);
+      if (event.data.type === 'failed') {
+        entry?.reject(new QueryFailed());
+        return;
+      }
       entry?.resolve({
         hits: event.data.hits,
         complete: event.data.complete,
@@ -380,7 +387,8 @@ export async function searchDevice(
       });
       return { ...found, holds };
     } catch (failure) {
-      if (failure instanceof Superseded) throw failure;
+      if (failure instanceof Superseded || failure instanceof QueryFailed)
+        throw failure;
       signal.throwIfAborted();
     }
   // With no worker the page searches on its own thread: it reads the notes

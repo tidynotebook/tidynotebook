@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LocalSearchFile } from '@tidynotebook/sync';
-import type { DeviceSearchOutput } from './device-search-protocol.ts';
+import type {
+  DeviceSearchOutput,
+  DeviceSearchReply,
+} from './device-search-protocol.ts';
 
 const posted: DeviceSearchOutput[] = [];
 Object.defineProperty(globalThis, 'self', {
@@ -9,6 +12,12 @@ Object.defineProperty(globalThis, 'self', {
   configurable: true,
 });
 const { default: handle } = await import('./device-search-worker.ts');
+
+function ask(id: number, query: string): DeviceSearchReply {
+  const reply = handle({ type: 'query', id, query });
+  assert.ok(reply?.type === 'hits');
+  return reply;
+}
 
 const notes = (count: number, word: (index: number) => string) =>
   Array.from({ length: count }, (_, index): LocalSearchFile => ({
@@ -27,16 +36,29 @@ await test('an answer before the end of the warm up is partial and the warm up s
     upserts: notes(400, (index) => (index === 399 ? 'cobalt' : 'plain')),
     removes: [],
   });
-  const early = handle({ type: 'query', id: 1, query: 'cobalt' });
-  assert.equal(early?.complete, false);
+  const early = ask(1, 'cobalt');
+  assert.equal(early.complete, false);
   t.mock.timers.runAll();
   assert.deepEqual(posted, [{ type: 'warmed' }]);
-  const late = handle({ type: 'query', id: 2, query: 'cobalt' });
-  assert.equal(late?.complete, true);
+  const late = ask(2, 'cobalt');
+  assert.equal(late.complete, true);
   assert.deepEqual(
-    late?.hits.map((hit) => hit.fileId),
+    late.hits.map((hit) => hit.fileId),
     ['n399'],
   );
+});
+
+await test('a query that fails answers so and the next one works', (t) => {
+  const fold = t.mock.method(String.prototype, 'normalize', () => {
+    throw new RangeError('Maximum call stack size exceeded');
+  });
+  assert.deepEqual(handle({ type: 'query', id: 7, query: 'é' }), {
+    type: 'failed',
+    id: 7,
+  });
+  fold.mock.restore();
+  const next = handle({ type: 'query', id: 8, query: 'cobalt' });
+  assert.equal(next?.type, 'hits');
 });
 
 await test('a change of one note after the warm up keeps the answer complete', (t) => {
@@ -51,10 +73,10 @@ await test('a change of one note after the warm up keeps the answer complete', (
     removes: [],
   });
   t.mock.timers.runAll();
-  const answer = handle({ type: 'query', id: 3, query: 'zebra' });
-  assert.equal(answer?.complete, true);
+  const answer = ask(3, 'zebra');
+  assert.equal(answer.complete, true);
   assert.deepEqual(
-    answer?.hits.map((hit) => hit.fileId),
+    answer.hits.map((hit) => hit.fileId),
     ['n5'],
   );
   assert.deepEqual(posted, []);
