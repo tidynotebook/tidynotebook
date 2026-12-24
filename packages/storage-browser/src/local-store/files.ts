@@ -210,7 +210,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       workspaceId: string,
     ): Promise<readonly LocalFileSummary[]> {
       return guard('reading local files', () =>
-        db.transaction('r', summaryTables, () =>
+        db.transaction('r', summaryTables, async () =>
           localSummaries(accountId, workspaceId),
         ),
       );
