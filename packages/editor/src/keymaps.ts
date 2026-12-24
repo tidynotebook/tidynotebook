@@ -54,6 +54,7 @@ import {
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
+import { keepsLineMove, moveByOneSpec } from './move-by-one.ts';
 import { toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
@@ -64,11 +65,6 @@ import {
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
 import { writeMarkerSpec } from './typed-markers.ts';
-import {
-  inMovableListItem,
-  moveListItemDownSpec,
-  moveListItemUpSpec,
-} from './list-move.ts';
 
 /** The list shapes this module can toggle. */
 export type ListKind = 'bullet' | 'ordered' | 'task';
@@ -840,42 +836,21 @@ function either(first: Command, second: Command): Command {
 export const insertTable = dispatching(tableSpec);
 
 /**
- * The command that moves what the caret stands in by one place: a list item,
- * a row of a table, or a line, a block or a section (`block-move.ts`).
- *
- * The move owns the key, so what cannot go further stays where it is. For a
- * selection of some items of one list the key keeps the line move of
- * CodeMirror.
+ * The command that moves what the caret stands in by one place
+ * (`move-by-one.ts`). The move owns the key, so what cannot go further stays
+ * where it is.
  */
-function moveByOne(
-  up: boolean,
-  itemSpec: (state: EditorState) => TransactionSpec | null,
-  lineMove: Command,
-): Command {
-  const move = dispatching((state) => {
-    if (inMovableListItem(state)) return itemSpec(state);
-    if (!tableContextAt(state, state.selection.main.head).bodyRow)
-      return blockMoveSpec(state, up);
-    const row = formatActionOf(up ? 'table-move-row-up' : 'table-move-row-down');
-    return formatActionApplies(row, formatContextOf(state))
-      ? (row.spec?.(state) ?? null)
-      : null;
-  });
+function moveByOne(up: boolean, lineMove: Command): Command {
+  const move = dispatching((state) => moveByOneSpec(state, up));
   return (view: EditorView): boolean => {
-    if (!inMovableListItem(view.state) && inPartOfList(view.state))
-      return lineMove(view);
+    if (keepsLineMove(view.state)) return lineMove(view);
     move(view);
     return true;
   };
 }
 
-export const moveItemUp = moveByOne(true, moveListItemUpSpec, moveLineUp);
-
-export const moveItemDown = moveByOne(
-  false,
-  moveListItemDownSpec,
-  moveLineDown,
-);
+export const moveItemUp = moveByOne(true, moveLineUp);
+export const moveItemDown = moveByOne(false, moveLineDown);
 
 /** Every formatting action that a tool or the palette can run. */
 export type FormatActionId =

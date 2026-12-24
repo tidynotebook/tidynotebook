@@ -16,12 +16,14 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import {
   EditorSelection,
+  type ChangeSet,
   type ChangeSpec,
   type EditorState,
   type Line,
   type TransactionSpec,
 } from '@codemirror/state';
 import type { SyntaxNode, Tree } from '@lezer/common';
+import { blockMoveEvent } from './commands.ts';
 import { footnoteDefinitionNode } from './footnote-syntax.ts';
 import { headingLevel } from './heading-text.ts';
 import { mathBlockNode, mathMarkNode } from './math-syntax.ts';
@@ -47,6 +49,11 @@ type BlockMove = {
   };
 };
 
+/** The node that holds the blocks. The front matter stands beside it. */
+function blocksNode(tree: Tree): SyntaxNode {
+  return tree.topNode.getChild('Document') ?? tree.topNode;
+}
+
 const noBreaks = { before: false, between: false, after: false } as const;
 
 const isHeading = (node: SyntaxNode): boolean => headingLevel(node.name) > 0;
@@ -71,12 +78,14 @@ function selectedLines(state: EditorState): readonly [Line, Line] {
 /** The section that a heading starts, up to the next one of its level. */
 function sectionOf(state: EditorState, heading: SyntaxNode): Span {
   const level = headingLevel(heading.name);
-  let last = heading;
-  for (let next = last.nextSibling; next !== null; next = next.nextSibling) {
-    if (isHeading(next) && headingLevel(next.name) <= level) break;
-    last = next;
+  // A cursor, because the section of a title can be a whole long note.
+  const cursor = heading.cursor();
+  while (cursor.nextSibling()) {
+    const next = headingLevel(cursor.name);
+    if (next > 0 && next <= level)
+      return spanOf(state, heading, cursor.node.prevSibling ?? heading);
   }
-  return spanOf(state, heading, last);
+  return spanOf(state, heading, heading.parent?.lastChild ?? heading);
 }
 
 function sectionBeside(
@@ -99,13 +108,17 @@ function sectionBeside(
 
 /** Whether a block has no end of its own, so it takes in all that follows. */
 function isOpen(state: EditorState, node: SyntaxNode): boolean {
-  if (node.name === 'FencedCode') return node.getChildren('CodeMark').length < 2;
+  if (node.name === 'FencedCode')
+    return node.getChildren('CodeMark').length < 2;
   if (node.name === mathBlockNode)
     return node.getChildren(mathMarkNode).length < 2;
   if (!/^(?:HTML|Comment|ProcessingInstruction)/.test(node.name)) return false;
   const text = state.doc.sliceString(node.from, node.to);
   const ends: readonly (readonly [RegExp, RegExp])[] = [
-    [/^\s*<(?:script|pre|style|textarea)\b/i, /<\/(?:script|pre|style|textarea)>/i],
+    [
+      /^\s*<(?:script|pre|style|textarea)\b/i,
+      /<\/(?:script|pre|style|textarea)>/i,
+    ],
     [/^\s*<!--/, /-->/],
     [/^\s*<\?/, /\?>/],
     [/^\s*<!\[CDATA\[/, /\]\]>/],
@@ -160,11 +173,12 @@ function swapBlocks(
     left: SyntaxNode | null,
     right: SyntaxNode | null,
     gap: string,
+    isCut = false,
   ): boolean => {
     if (left === null || right === null) return false;
     if (right.name === 'CodeBlock' && takesIndentedCode.has(left.name))
       allowed = false;
-    return gap.split('\n').length < 3 && !standApart(left, right);
+    return isCut || (gap.split('\n').length < 3 && !standApart(left, right));
   };
   const breaks = {
     before: needsBreak(
@@ -172,9 +186,8 @@ function swapBlocks(
       lower.first,
       before === null
         ? ''
-        : cutAbove
-          ? '\n'
-          : doc.sliceString(spanOf(state, before).to, upper.from),
+        : doc.sliceString(spanOf(state, before).to, upper.from),
+      cutAbove,
     ),
     between: needsBreak(
       lower.last,
@@ -186,9 +199,8 @@ function swapBlocks(
       after,
       after === null
         ? ''
-        : cutBelow
-          ? '\n'
-          : doc.sliceString(lower.to, doc.lineAt(after.from).from),
+        : doc.sliceString(lower.to, doc.lineAt(after.from).from),
+      cutBelow,
     ),
   };
   return allowed ? { upper, lower, up, breaks } : null;
@@ -197,8 +209,9 @@ function swapBlocks(
 /** Whether the selection holds some items of a list and not the whole list. */
 export function inPartOfList(state: EditorState): boolean {
   const [start, end] = selectedLines(state);
-  const list = syntaxTree(state).topNode.childAfter(start.from);
-  if (list === null || !/^(?:Bullet|Ordered)List$/.test(list.name)) return false;
+  const list = blocksNode(syntaxTree(state)).childAfter(start.from);
+  if (list === null || !/^(?:Bullet|Ordered)List$/.test(list.name))
+    return false;
   const span = spanOf(state, list);
   return span.from <= start.from && end.to <= span.to
     ? span.from < start.from || end.to < span.to
@@ -211,7 +224,7 @@ function blockMoveOf(
   up: boolean,
   tree: Tree,
 ): BlockMove | null {
-  const move = moveIn(state, up, tree.topNode);
+  const move = moveIn(state, up, blocksNode(tree));
   // The parser has not read the end of this block or section yet.
   return move?.lower.last.nextSibling === null && tree.length < state.doc.length
     ? null
@@ -223,6 +236,54 @@ export function canMoveBlock(state: EditorState, up: boolean): boolean {
   return blockMoveOf(state, up, syntaxTree(state)) !== null;
 }
 
+function inOrder(
+  state: EditorState,
+  unit: Span,
+  beside: Span,
+  up: boolean,
+): BlockMove | null {
+  return up
+    ? swapBlocks(state, beside, unit, up)
+    : swapBlocks(state, unit, beside, up);
+}
+
+/** The move of the lines of a span by one line inside `top` to `foot`. */
+function lineMoveIn(
+  { doc }: EditorState,
+  lines: Span,
+  up: boolean,
+  { top, foot }: { readonly top: number; readonly foot: number },
+): BlockMove | null {
+  const at = up
+    ? doc.lineAt(lines.from).number - 1
+    : doc.lineAt(lines.to).number + 1;
+  if (at < top || at > foot) return null;
+  const { from, to } = doc.line(at);
+  const other = { ...lines, from, to };
+  return {
+    upper: up ? other : lines,
+    lower: up ? lines : other,
+    up,
+    breaks: noBreaks,
+  };
+}
+
+/** The lines of code in a fence, when the span lies between its marks. */
+function codeAround(
+  state: EditorState,
+  lines: Span,
+): { readonly top: number; readonly foot: number } | null {
+  if (lines.first.name !== 'FencedCode') return null;
+  const block = spanOf(state, lines.first);
+  const top = state.doc.lineAt(block.from).number + 1;
+  const foot =
+    state.doc.lineAt(block.to).number - (isOpen(state, lines.first) ? 0 : 1);
+  return state.doc.lineAt(lines.from).number >= top &&
+    state.doc.lineAt(lines.to).number <= foot
+    ? { top, foot }
+    : null;
+}
+
 function moveIn(
   state: EditorState,
   up: boolean,
@@ -231,60 +292,73 @@ function moveIn(
   const { doc } = state;
   const [start, end] = selectedLines(state);
   const first = note.childAfter(start.from);
-  if (first === null || first.from > end.to || first.name === 'Frontmatter')
-    return null;
+  if (first === null || first.from > end.to) return null;
   let last = first;
   while (last.nextSibling !== null && last.nextSibling.from <= end.to)
     last = last.nextSibling;
-  let unit = spanOf(state, first, last);
+  const isOneBlock = last.from === first.from;
 
-  if (last.from === first.from) {
-    if (isHeading(first)) {
-      unit = sectionOf(state, first);
-      const beside = sectionBeside(state, unit, up);
-      if (beside === null) return null;
-      return up
-        ? swapBlocks(state, beside, unit, up)
-        : swapBlocks(state, unit, beside, up);
-    }
-    const lines = { from: start.from, to: end.to, first, last };
-    const top = doc.lineAt(unit.from).number;
-    const foot = doc.lineAt(unit.to).number;
-    const code = first.name === 'FencedCode';
-    const inCode =
-      code &&
-      start.number > top &&
-      (end.number < foot || isOpen(state, first));
-    if (inCode || first.name === 'Paragraph') {
-      const beside = up ? start.number - 1 : end.number + 1;
-      const inside = inCode
-        ? beside > top && (beside < foot || isOpen(state, first))
-        : beside >= top && beside <= foot;
-      if (inside && beside <= doc.lines) {
-        const { from, to } = doc.line(beside);
-        const other = { from, to, first, last };
-        return {
-          upper: up ? other : lines,
-          lower: up ? lines : other,
-          up,
-          breaks: noBreaks,
-        };
-      }
-      if (inCode) return null;
-      unit = lines;
-    }
+  if (isOneBlock && isHeading(first)) {
+    const section = sectionOf(state, first);
+    const beside = sectionBeside(state, section, up);
+    return beside === null ? null : inOrder(state, section, beside, up);
+  }
+
+  const block = spanOf(state, first, last);
+  const lines = { from: start.from, to: end.to, first, last };
+  const code = isOneBlock ? codeAround(state, lines) : null;
+  if (code !== null) return lineMoveIn(state, lines, up, code);
+  const isText = isOneBlock && first.name === 'Paragraph';
+  if (isText) {
+    const inside = lineMoveIn(state, lines, up, {
+      top: doc.lineAt(block.from).number,
+      foot: doc.lineAt(block.to).number,
+    });
+    if (inside !== null) return inside;
   }
 
   const beside = up ? first.prevSibling : last.nextSibling;
-  if (beside === null || beside.name === 'Frontmatter') return null;
-  const other = spanOf(state, beside);
-  return up
-    ? swapBlocks(state, other, unit, up)
-    : swapBlocks(state, unit, other, up);
+  return beside === null
+    ? null
+    : inOrder(state, isText ? lines : block, spanOf(state, beside), up);
 }
 
 /** The time that a move can wait for the parser in a very long note. */
 const parseMs = 200;
+
+/**
+ * The blocks of a range for a comparison, without its paragraphs, which a line
+ * can leave or join. Two lists that meet become one, so lists count once.
+ */
+function blocksIn(tree: Tree, from: number, to: number): string {
+  const names: string[] = [];
+  let node = blocksNode(tree).childAfter(from);
+  for (; node !== null && node.from < to; node = node.nextSibling)
+    if (node.name !== 'Paragraph') names.push(node.name);
+  return names
+    .sort()
+    .filter((name, at) => !name.endsWith('List') || name !== names[at - 1])
+    .join(' ');
+}
+
+/** Whether a move keeps each block there, and the two beside it, what it is. */
+function keepsBlocks(
+  state: EditorState,
+  tree: Tree,
+  { upper, lower }: BlockMove,
+  changes: ChangeSet,
+): boolean {
+  const from = (upper.first.prevSibling ?? upper.first).from;
+  const to = (lower.last.nextSibling ?? lower.last).to;
+  const moved = state.update({ changes, filter: false }).state;
+  const movedTo = to + moved.doc.length - state.doc.length;
+  const after = ensureSyntaxTree(moved, movedTo, parseMs);
+  // A block that is too long for the parser keeps the checks of `swapBlocks`.
+  return (
+    after === null ||
+    blocksIn(after, from, movedTo) === blocksIn(tree, from, to)
+  );
+}
 
 /** The transaction of a move. Only the moved text leaves and enters. */
 export function blockMoveSpec(
@@ -312,10 +386,9 @@ export function blockMoveSpec(
         { from: lower.to, insert: gap + text + after },
       ];
   const place =
-    upper.from +
-    before.length +
-    (up ? 0 : lower.to - lower.from + gap.length);
+    upper.from + before.length + (up ? 0 : lower.to - lower.from + gap.length);
   const set = state.changes(changes);
+  if (tree !== null && !keepsBlocks(state, tree, move, set)) return null;
   const placeOf = (at: number): number =>
     at >= unit.from && at <= unit.to
       ? place + at - unit.from
@@ -328,5 +401,6 @@ export function blockMoveSpec(
       ),
       state.selection.mainIndex,
     ),
+    userEvent: blockMoveEvent,
   };
 }

@@ -58,7 +58,10 @@ export const shortcuts: readonly EditorShortcut[] = [
     description: 'Outdent the list item',
   },
   { keys: 'Alt + Up arrow', description: 'Move the item, block or section up' },
-  { keys: 'Alt + Down arrow', description: 'Move the item, block or section down' },
+  {
+    keys: 'Alt + Down arrow',
+    description: 'Move the item, block or section down',
+  },
   { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
   {
     keys: 'Home',
