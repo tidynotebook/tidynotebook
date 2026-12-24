@@ -6,17 +6,6 @@ const urls = ['/assets/main-1.js', '/index.html', '/manifest.webmanifest'];
 const pageOf = (main: string) =>
   `<link href="/manifest.webmanifest" /><script src="${main}"></script>`;
 
-const refuse = () => Promise.reject(new Error('Not used.'));
-const emptyCache: Cache = {
-  add: refuse,
-  addAll: refuse,
-  delete: refuse,
-  keys: refuse,
-  match: refuse,
-  matchAll: refuse,
-  put: refuse,
-};
-
 /** Keeps one build and answers what the device then holds, in order. */
 async function keptAfter(
   missing: readonly string[],
@@ -68,7 +57,6 @@ await test('only a whole earlier build stops an update with a missing file', asy
       {
         keys: async () => Object.keys(held),
         open: async (name) => ({
-          ...emptyCache,
           match: async (url) =>
             typeof url === 'string' && held[name]?.includes(url) === true
               ? new Response()

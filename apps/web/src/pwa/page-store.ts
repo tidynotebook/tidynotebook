@@ -58,7 +58,10 @@ export async function keepBuild(
  * would take the offline start away.
  */
 export async function holdsEarlierPage(
-  caches: Pick<CacheStorage, 'keys' | 'open'>,
+  caches: {
+    readonly keys: () => Promise<readonly string[]>;
+    readonly open: (name: string) => Promise<Pick<Cache, 'match'>>;
+  },
   currentName: string,
 ): Promise<boolean> {
   for (const name of await caches.keys()) {
