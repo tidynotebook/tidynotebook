@@ -237,12 +237,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/server/src/routes/history.ts",
-      "match": "function `createHistoryHandlers`",
-      "size": 166
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/notification-channels.ts",
       "match": "function `createNotificationChannelHandlers`",
       "size": 229
@@ -644,13 +638,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 934
+      "size": 884
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `HistoryDetail`",
-      "size": 524
+      "size": 519
     },
     {
       "rule": "max-lines-per-function",
@@ -692,7 +686,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 31
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
@@ -751,7 +745,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/source.tsx",
       "match": "function `TaskSource`",
-      "size": 192
+      "size": 177
     },
     {
       "rule": "max-lines-per-function",
@@ -817,19 +811,13 @@
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 48
-    },
-    {
-      "rule": "max-lines",
-      "file": "apps/web/src/shell/command-palette.tsx",
-      "match": "File",
-      "size": 825
+      "size": 47
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 396
+      "size": 383
     },
     {
       "rule": "max-lines-per-function",
@@ -895,19 +883,13 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 883
+      "size": 877
     },
     {
       "rule": "complexity",
       "file": "packages/core/src/tasks/commands.ts",
       "match": "function `applyEdit`",
       "size": 50
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/editor/src/editor-theme.ts",
-      "match": "File",
-      "size": 830
     },
     {
       "rule": "max-lines-per-function",
@@ -1105,7 +1087,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 323
+      "size": 318
     },
     {
       "rule": "max-lines-per-function",
@@ -1135,7 +1117,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 402
+      "size": 399
     },
     {
       "rule": "max-lines-per-function",

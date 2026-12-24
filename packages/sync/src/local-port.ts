@@ -23,7 +23,7 @@ import type {
   TaskFeedRecord,
 } from '@tidynotebook/core';
 import type { FailedTries } from './failed-tries.ts';
-import type { LocalSearchFile } from './local-search.ts';
+import type { LocalSearchFile } from './note-index.ts';
 
 /**
  * The partition of one set of private local records.

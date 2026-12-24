@@ -20,6 +20,7 @@ import {
   type FormatContext,
   type LinkTarget,
   type RichWidgetResolvers,
+  type SlashMenu,
   type TableMenuRequest,
 } from '@tidynotebook/editor';
 import { useSpellCheck } from '../../app/session.ts';
@@ -29,7 +30,6 @@ import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
 import { recordTiming } from './timing.ts';
-import { toolSlashCommands } from './tool-slash-commands.ts';
 import { textHasFocus, waitForInput } from './waiting-caret.ts';
 
 export type EditorViewInput = {
@@ -39,6 +39,7 @@ export type EditorViewInput = {
   readonly workingCopyId: string;
   readonly inputBlocked: boolean;
   readonly rich: RichWidgetResolvers;
+  readonly slashMenu: SlashMenu;
   readonly onOpenLink: (target: LinkTarget) => void;
   /** Hears that the document changed, by this person or another device. */
   readonly changed: () => void;
@@ -60,6 +61,7 @@ export function useEditorView({
   workingCopyId,
   inputBlocked,
   rich,
+  slashMenu,
   onOpenLink,
   changed,
   watchHistory,
@@ -108,8 +110,7 @@ export function useEditorView({
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.selectText,
         onTableMenu: setTableMenu,
-        // The slash menu offers the block tools of the row (issue 259).
-        slashCommands: toolSlashCommands,
+        slashMenu,
         // A toggle of a task box is a whole action, so it saves at once and
         // another device reads it before the person reaches that device. Two
         // toggles of one box that cross still merge to one state on the server.
