@@ -88,7 +88,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The field `problemCode` of the log record `http.request.completed` now also has the standard OAuth error code when an OAuth route answers a request with an error status, such as `invalid_grant` from the token endpoint. A code that is not standard shows as `oauth_error_other`. A refusal that the authorization endpoint sends as a redirect, or as an address in an answer with status 200, has no code.
-- A save of a note now works while the server moves a very large folder in the same workspace. Before, a move of 1,000 notes could make each such save fail until the move ended. ([PR 0](https://github.com/tidynotebook/tidynotebook/pull/0))
+- A save of a note now works while the server moves a very large folder in the same workspace. Before, a move of 1,000 notes could make each such save fail until the move ended. ([PR 1212](https://github.com/tidynotebook/tidynotebook/pull/1212))
 
 ## 0.38.40 - 2026-12-22
 
