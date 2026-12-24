@@ -5,13 +5,7 @@
  *
  * The ports are injected, so a unit test drives the queue.
  */
-import {
-  floatingTimeAt,
-  generateUUID,
-  taskDueState,
-  type Role,
-  type Task,
-} from '@tidynotebook/core';
+import { generateUUID, type Role, type Task } from '@tidynotebook/core';
 import type {
   CreateTaskInput,
   UpdateTaskInput,
@@ -21,7 +15,6 @@ import type { QueuedTaskCommand } from '@tidynotebook/sync';
 export type TaskCommandPorts = {
   readonly deviceId: string;
   readonly roles: ReadonlyMap<string, Role>;
-  readonly zoneOf: (task: Task) => string;
   /** Writes to the queue, or `null` while no store is open. */
   readonly enqueue:
     | ((workspaceId: string, command: QueuedTaskCommand) => Promise<unknown>)
@@ -33,7 +26,6 @@ export type TaskCommands = ReturnType<typeof createTaskCommands>;
 export function createTaskCommands({
   deviceId,
   roles,
-  zoneOf,
   enqueue,
 }: TaskCommandPorts) {
   const ids = (mutationId = generateUUID()) => ({ mutationId, deviceId });
@@ -96,31 +88,11 @@ export function createTaskCommands({
           trashToken: generateUUID(),
         },
       }),
-    /**
-     * Moves the deadline of each task to today in its own time zone. Answers
-     * how many are due today now: a task with an earlier time stays overdue.
-     */
-    async moveToToday(tasks: readonly Task[]) {
-      const instant = Date.now();
-      const results = await Promise.allSettled(
-        tasks.map(async (task) => {
-          if (writerRole(task.workspaceId) === null || !task.due) return false;
-          const zone = zoneOf(task);
-          const due = { ...task.due, date: floatingTimeAt(instant, zone).date };
-          if (due.date === task.due.date) return false;
-          await update(task, {
-            kind: 'edit',
-            fields: { due },
-            nextOccurrenceId: generateUUID(),
-          });
-          return taskDueState({ ...task, due }, instant, zone) === 'today';
-        }),
-      );
-      return {
-        moved: results.filter((r) => r.status === 'fulfilled' && r.value)
-          .length,
-        failed: results.some((r) => r.status === 'rejected'),
-      };
-    },
+    restore: (task: Task, seenRevision: number) =>
+      write(task.workspaceId, {
+        operation: 'restoreTask',
+        taskId: task.id,
+        body: { ...ids(), seenRevision },
+      }),
   };
 }
