@@ -52,8 +52,10 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
     { value: 'full', name: 'Full' },
   ];
 
+const textMembers = ['textSize', 'lineWidth', 'writingFont'] as const;
+
 export function NoteTextSettings(): ReactNode {
-  const { display, problem, choose } = useDisplaySettings();
+  const { display, problem, choose } = useDisplaySettings(textMembers);
   const { accent, ...defaults } = defaultDisplayPreferences;
   const isDefault = isDefaultDisplay({ ...display, accent });
 

@@ -34,8 +34,8 @@ import {
   type RemoteChange,
   type SnapshotFile,
 } from './local-port.ts';
+import { downloadLimitCode } from './failure-codes.ts';
 import {
-  downloadLimitCode,
   SnapshotRestartNeeded,
   SyncFailedError,
   readWithRetry,

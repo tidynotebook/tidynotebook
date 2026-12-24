@@ -10,17 +10,22 @@ import {
   Stack,
   themeAccent,
   withAccent,
+  type Theme,
 } from '@tidynotebook/ui';
-import { useTheme } from '../../app/theme.ts';
 import { SettingRow } from './settings-section.tsx';
 import { useDisplaySettings } from './use-display-settings.ts';
 
 const choices = [{ id: themeAccent, name: 'Theme colour' }, ...accents];
 
+const accentMembers = ['accent'] as const;
+
 /** The accent of the app, on the theme and the mode in force. */
-export function AccentSettings(): ReactNode {
-  const { theme } = useTheme();
-  const { display, problem, choose } = useDisplaySettings();
+export function AccentSettings({
+  theme,
+}: {
+  readonly theme: Theme;
+}): ReactNode {
+  const { display, problem, choose } = useDisplaySettings(accentMembers);
   const { accentFill } = withAccent(theme, display.accent).tokens;
   const own = display.accent.startsWith('#') ? display.accent : null;
   return (

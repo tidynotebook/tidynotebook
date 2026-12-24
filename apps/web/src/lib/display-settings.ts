@@ -9,7 +9,6 @@
  * Settings and an account with a choice of its own load this module. The first
  * screen of any other account never does.
  */
-import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
 import {
   defaultDisplayPreferences,
   displayPreferencesOf,
@@ -218,53 +217,4 @@ export function paintChange(
     },
     family,
   );
-}
-
-/**
- * Sends the changes to the account, one request at a time.
- *
- * A person steps through sizes faster than a request answers, so the changes
- * between two requests go together and the last value of each member counts.
- * Only the changed members go: a browser can hold the choices of another
- * person, and they do not belong to this account. A change that did not arrive
- * goes again with the next one.
- */
-export function displaySync(
-  onStored: (preferences: Preferences) => void,
-  onProblem: (message: string | null) => void,
-  send: (
-    change: DisplayChange,
-  ) => Promise<Preferences | undefined> = sendDisplay,
-): (change: DisplayChange) => void {
-  let unsent: DisplayChange | null = null;
-  let failed: DisplayChange = {};
-  let running = false;
-  async function run(): Promise<void> {
-    running = true;
-    while (unsent !== null) {
-      const change: DisplayChange = { ...failed, ...unsent };
-      unsent = null;
-      const stored = await send(change).catch(() => undefined);
-      failed = stored === undefined ? change : {};
-      if (unsent !== null) continue;
-      if (stored !== undefined) onStored(stored);
-      onProblem(
-        stored === undefined
-          ? 'The change is set on this device but not on your account yet.'
-          : null,
-      );
-    }
-    running = false;
-  }
-  return (change) => {
-    unsent = { ...unsent, ...change };
-    if (!running) void run();
-  };
-}
-
-async function sendDisplay(
-  display: DisplayChange,
-): Promise<Preferences | undefined> {
-  const { data } = await updatePreferences({ body: { display } });
-  return data;
 }

@@ -8,10 +8,8 @@ import { defaultThemeFor } from '@tidynotebook/ui';
 import {
   accentProperties,
   displayProperties,
-  displaySync,
   followedDisplay,
   keptDisplay,
-  type DisplayChange,
 } from './display-settings.ts';
 
 const sized = (textSize: number): DisplayPreferences => ({
@@ -57,49 +55,4 @@ await test('the kept accent holds only the colours that it changes', () => {
   const blue = accentProperties(theme, 'blue');
   assert.ok('--notes-accent-fill' in blue && '--notes-focus' in blue);
   assert.ok(!('--notes-bg' in blue));
-});
-
-/** A queue whose requests answer when the test says so. */
-function heldSync() {
-  const sent: DisplayChange[] = [];
-  const answers: (() => void)[] = [];
-  const problems: (string | null)[] = [];
-  const choose = displaySync(
-    () => {},
-    (message) => problems.push(message),
-    (change) => {
-      sent.push(change);
-      return new Promise((resolve) => {
-        answers.push(() => resolve(undefined));
-      });
-    },
-  );
-  const fail = async (): Promise<void> => {
-    answers.shift()?.();
-    await new Promise(setImmediate);
-  };
-  return { sent, problems, choose, fail };
-}
-
-await test('the changes between two requests go together', async () => {
-  const { sent, problems, choose, fail } = heldSync();
-  choose({ textSize: 17 });
-  choose({ textSize: 18 });
-  choose({ lineWidth: 'wide' });
-  choose({ textSize: 19 });
-  assert.deepEqual(sent, [{ textSize: 17 }]);
-  await fail();
-  assert.deepEqual(sent[1], { textSize: 19, lineWidth: 'wide' });
-  assert.deepEqual(problems, []);
-  await fail();
-  assert.equal(problems.length, 1);
-  assert.match(problems[0] ?? '', /not on your account yet/);
-});
-
-await test('a change that did not arrive goes again with the next one', async () => {
-  const { sent, choose, fail } = heldSync();
-  choose({ textSize: 18 });
-  await fail();
-  choose({ accent: 'blue' });
-  assert.deepEqual(sent[1], { textSize: 18, accent: 'blue' });
 });

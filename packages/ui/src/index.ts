@@ -66,8 +66,8 @@ export type {
   ThemeFileResult,
   ThemePalette,
 } from './theme-file.ts';
+export { importedFamilyPrefix } from './appearance.ts';
 export {
-  importedFamilyPrefix,
   importedThemeFamily,
   readThemeFile,
   themeFileMaximumBytes,
