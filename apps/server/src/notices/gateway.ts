@@ -598,6 +598,9 @@ export function createNoticeGateway(options: {
     for (const stream of streams)
       if (stream.subscription.generation > 0)
         send(stream, reconcile(stream.subscription));
+    // A lock or an unlock could be missed too, also by a stream that opened
+    // while the account was locked and so has no set.
+    accountsChanged();
   };
 
   const drain = async (): Promise<void> => {
