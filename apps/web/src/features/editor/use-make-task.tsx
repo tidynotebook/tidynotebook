@@ -5,15 +5,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Link } from 'react-router';
 import { outlineOf, taskLines, type EditorView } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
-import { Button, Toast, buttonClassName } from '@tidynotebook/ui';
 import type { MadeNoteTasks } from '../tasks/make-note-tasks.ts';
 import { useMakeNoteTasks } from '../tasks/use-make-note-tasks.ts';
 import { headingLinks } from '../../lib/heading-link.ts';
+import { isMakeTaskKey } from '../../lib/make-task-key.ts';
+import { MakeTaskToast } from './make-task-toast.tsx';
 
-const noticeMs = 8000;
 const lineLimit = 50;
 
 /** Makes a task from the line at the cursor, by command or by its key. */
@@ -55,12 +54,7 @@ export function useMakeTask(
     if (blocked) return;
     function onKeyDown(event: KeyboardEvent) {
       if (
-        event.key !== 'Enter' ||
-        !event.shiftKey ||
-        event.altKey ||
-        event.metaKey === event.ctrlKey ||
-        event.isComposing ||
-        event.repeat ||
+        !isMakeTaskKey(event) ||
         !(event.target instanceof Node) ||
         !viewRef.current?.contentDOM.contains(event.target)
       )
@@ -77,62 +71,4 @@ export function useMakeTask(
     run,
     toast: notice && <MakeTaskToast notice={notice} change={setNotice} />,
   };
-}
-
-function MakeTaskToast({
-  notice,
-  change,
-}: {
-  notice: MadeNoteTasks;
-  change: (next: MadeNoteTasks | null) => void;
-}) {
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (held) return;
-    const timer = window.setTimeout(() => change(null), noticeMs);
-    return () => window.clearTimeout(timer);
-  }, [notice, held, change]);
-  const { undo, path, message } = notice;
-  return (
-    <Toast
-      message={message}
-      onDismiss={() => change(null)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
-      onPointerEnter={(event) => setHeld(event.pointerType !== 'touch')}
-      onPointerLeave={() => setHeld(false)}
-    >
-      {path !== null && (
-        <>
-          {undo && (
-            <Button
-              variant="secondary"
-              size="compact"
-              onClick={() => {
-                void undo().then(
-                  () => change(null),
-                  () =>
-                    change({
-                      ...notice,
-                      message: 'The task is still there. Try again.',
-                    }),
-                );
-              }}
-            >
-              Undo
-            </Button>
-          )}
-          <Link
-            to={path}
-            className={buttonClassName({
-              variant: 'secondary',
-              size: 'compact',
-            })}
-          >
-            Open
-          </Link>
-        </>
-      )}
-    </Toast>
-  );
 }

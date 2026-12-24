@@ -53,7 +53,7 @@ export function NoteSide({
         </div>
         <Inset
           as="div"
-          className="max-h-1/2 shrink-0 overflow-y-auto overscroll-contain"
+          className="max-h-2/5 shrink-0 overflow-y-auto"
         >
           <CollapsibleSection
             id="notes-tasks"
@@ -72,7 +72,7 @@ export function NoteSide({
         </Inset>
         <Inset
           as="div"
-          className="max-h-1/2 shrink-0 overflow-y-auto overscroll-contain"
+          className="max-h-1/3 shrink-0 overflow-y-auto"
         >
           <CollapsibleSection
             id="notes-backlinks"

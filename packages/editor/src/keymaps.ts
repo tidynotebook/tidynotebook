@@ -1599,9 +1599,5 @@ export const shortcuts: readonly EditorShortcut[] = [
     description: 'Move to the cell below in a table, or add a row',
   },
   { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
-  {
-    keys: 'Cmd or Ctrl + Shift + Enter',
-    description: 'Make a task from the line of a note',
-  },
   { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
 ];

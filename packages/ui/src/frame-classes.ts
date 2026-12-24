@@ -24,11 +24,12 @@ export function noteEditorGutterClassName(): string {
 export function noteRowClassName(): string {
   return `${pageRowClassName()} overflow-hidden flex-1`;
 }
+/** A short sheet scrolls as a whole, so each part keeps a useful height. */
 export function noteSideRegionClassName(): string {
-  return 'flex h-full overflow-hidden flex-col';
+  return 'flex h-full min-h-144 overflow-hidden flex-col';
 }
 export function noteOutlineScrollClassName(): string {
-  return 'overflow-hidden overflow-y-auto overscroll-contain';
+  return 'overflow-hidden overflow-y-auto';
 }
 export function noteNameFieldClassName(): string {
   return `absolute inset-0 w-full min-w-0 max-w-full truncate rounded-md border border-transparent focus:border-edge-line bg-transparent ${noteNameFieldText} text-strong ${transitionSurface} hover:bg-hover ${focusOutline}`;

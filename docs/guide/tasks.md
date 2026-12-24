@@ -31,6 +31,22 @@ date, and **Upcoming** shows later dates.
 If you finish a to-do by mistake, open **Completed** and select its check box
 again.
 
+## Make a to-do from a note
+
+Put the cursor on a line of the note and press <kbd>Ctrl + Shift + Enter</kbd>
+(<kbd>Cmd + Shift + Enter</kbd> on a Mac). Or open **Search** and select **Make
+a task from this line**. The app reads the date from the line, as it does when
+you type a to-do. To make a to-do from each of some lines, select them first.
+
+The text of the note does not change. If the line has a check box, the check box
+and the to-do are separate: when you finish one, the other stays as it is.
+
+The panel on the right of the note has the part **Tasks**. It shows the to-dos
+that come from this note. You can finish them there, or add one. In your lists,
+the name of the note below a to-do opens the note.
+
+In a [daily note](daily-notes.md), the panel also shows the to-dos of that day.
+
 ## Get a reminder
 
 1. **Choose where reminders arrive**

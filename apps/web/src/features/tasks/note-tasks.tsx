@@ -5,33 +5,21 @@ import {
   dailyNoteDate,
   floatingTimeAt,
   formatCalendarDate,
-  generateUUID,
   type Task,
 } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
-import {
-  Button,
-  Inline,
-  Stack,
-  TextField,
-  focusOutline,
-  rowClassName,
-} from '@tidynotebook/ui';
+import { Button, Stack, TextField, focusOutline } from '@tidynotebook/ui';
 import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { dayLabel } from './date-labels.ts';
-import { taskDeadlineList } from './lists.ts';
 import { noteTaskRows } from './note-source.ts';
-import { createTaskCommands } from './task-commands.ts';
-import { TaskCheck, TaskFacts } from './task-facts.tsx';
-import { taskPath } from './task-path.ts';
+import { NoteTaskList } from './note-task-list.tsx';
 import { useMakeNoteTasks } from './use-make-note-tasks.ts';
 import { useTasks } from './use-tasks.ts';
 
 /** The list of the day stays short beside the note. */
 const dayLimit = 8;
-const saveFailed = 'The task change could not be saved on this device.';
 
 export function NoteTasks({
   store,
@@ -52,7 +40,6 @@ export function NoteTasks({
   const [message, setMessage] = useState('');
   const { account, role } = view;
   if (!account || !role) return null;
-  const { accountId } = account;
   const readOnly = role === 'viewer';
   const today = floatingTimeAt(now, view.zone).date;
   const path = notes.find((note) => note.fileId === fileId)?.path;
@@ -62,80 +49,22 @@ export function NoteTasks({
       : null;
   const day = date && formatCalendarDate(date);
   const rows = noteTaskRows(view.tasks, { fileId, day, today, kept });
-  const commands = createTaskCommands({
-    deviceId: store.deviceId,
-    roles: new Map([[workspaceId, role]]),
-    zoneOf: view.zoneOf,
-    enqueue: (target, command) =>
-      store.tasks.enqueue(accountId, target, command),
-  });
-  const completionOf = (task: Task) =>
-    task.state === 'completed'
-      ? view.completions
-          .filter((item) => item.taskId === task.id)
-          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]
-      : undefined;
-
-  async function change(task: Task) {
-    const completion = completionOf(task);
-    setMessage('');
-    setKept((ids) => new Set(ids).add(task.id));
-    try {
-      if (completion) await commands.reopen(task, completion.id);
-      else
-        await commands.complete(
-          task,
-          generateUUID(),
-          commands.ids().mutationId,
-        );
-    } catch {
-      setMessage(saveFailed);
-    }
-  }
-
   const list = (tasks: readonly Task[], fromNote: boolean) => (
-    <ul className="list-none">
-      {tasks.map((task) => {
-        const done = task.state === 'completed';
-        return (
-          <li
-            key={task.id}
-            className={rowClassName({ density: 'task', contentEdge: true })}
-          >
-            <Inline gap={2} align="start" className="w-full min-w-0">
-              <TaskCheck
-                task={task}
-                completed={done}
-                disabled={readOnly || (done && !completionOf(task))}
-                change={() => void change(task)}
-              />
-              <Stack gap={0.5} className="min-w-0 flex-1">
-                <Link
-                  to={taskPath(
-                    workspaceId,
-                    taskDeadlineList(task, now, view.zoneOf(task)) ??
-                      'completed',
-                    task.id,
-                  )}
-                  className={`rounded-sm wrap-anywhere ${done ? 'text-muted line-through' : 'text-strong'} ${focusOutline}`}
-                >
-                  {task.title}
-                </Link>
-                {!done && (
-                  <TaskFacts
-                    task={fromNote ? { ...task, source: null } : task}
-                    now={now}
-                    zone={view.zoneOf(task)}
-                    displayZone={view.zone}
-                    overdueGroup={false}
-                  />
-                )}
-              </Stack>
-            </Inline>
-          </li>
-        );
-      })}
-    </ul>
+    <NoteTaskList
+      tasks={tasks}
+      fromNote={fromNote}
+      view={view}
+      now={now}
+      store={store}
+      workspaceId={workspaceId}
+      changing={(id) => {
+        setMessage('');
+        setKept((ids) => new Set(ids).add(id));
+      }}
+      failed={() =>
+        setMessage('The task change could not be saved on this device.')
+      }
+    />
   );
 
   const fromNote = [...rows.open, ...(showCompleted ? rows.completed : [])];

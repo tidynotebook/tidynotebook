@@ -24,9 +24,10 @@ import { shortcuts } from '@tidynotebook/editor';
 
 import { KeyHint } from './key-hint.tsx';
 import { filterShortcuts } from './shortcut-search.ts';
+import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { treeShortcuts } from '../lib/tree-keys.ts';
 
-const dialogShortcuts = [...shortcuts, ...treeShortcuts];
+const dialogShortcuts = [...shortcuts, makeTaskShortcut, ...treeShortcuts];
 
 /** The dialog that lists every shortcut. */
 export function ShortcutsDialog({

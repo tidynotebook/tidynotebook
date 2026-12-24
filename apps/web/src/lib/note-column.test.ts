@@ -55,7 +55,8 @@ await test('the outline scrolls inside the note side region', () => {
   assert.ok(!side.some((name) => name.startsWith('w-')));
   assert.ok(outline.includes('overflow-hidden'));
   assert.ok(outline.includes('overflow-y-auto'));
-  assert.ok(outline.includes('overscroll-contain'));
+  // The scroll goes on to the sheet of a phone, which holds all the parts.
+  assert.ok(!outline.includes('overscroll-contain'));
 });
 
 await test('the note reads the row of every page', () => {

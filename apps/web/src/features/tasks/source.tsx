@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import type { Task } from '@tidynotebook/core';
 import {
   Button,
   ExternalLinkIcon,
@@ -15,7 +16,7 @@ import {
 } from '@tidynotebook/ui';
 import { TaskFieldRow } from './task-choices.tsx';
 import { NoteSourceName } from './note-source-name.tsx';
-import type { SourceNote } from './note-source.ts';
+import { sourceNote, type SourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
 
 /**
@@ -23,22 +24,20 @@ import { sourceAddress, sourceHost } from './source-link.ts';
  * a person can open it, change it, or remove it here.
  */
 export function TaskSource({
-  url,
-  note,
+  task,
   readOnly,
   editRequest,
   save,
   fallbackFocus,
 }: {
-  url: string | null;
-  /** The note of this workspace that the link opens. */
-  note: SourceNote | null;
+  task: Pick<Task, 'source' | 'workspaceId'>;
   readOnly: boolean;
   editRequest: number;
   save: (url: string | null) => Promise<boolean>;
   /** Takes focus when the edit closes and the row has no edit button. */
   fallbackFocus: () => void;
 }) {
+  const url = task.source?.url ?? null;
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -185,41 +184,11 @@ export function TaskSource({
         </Button>
       </TaskFieldRow>
     );
-  const host = sourceHost(address);
   return (
     <TaskFieldRow label="Source">
       <Inline gap={0} justify="between">
         <div className="min-w-0 flex-1">
-          {note ? (
-            <Link
-              to={note.path}
-              data-button-role="field"
-              className={`${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`}
-            >
-              <FieldValue icon={<FileTextIcon />}>
-                <span className="min-w-0 truncate text-accent underline">
-                  <NoteSourceName fileId={note.fileId} />
-                </span>
-              </FieldValue>
-            </Link>
-          ) : (
-            <a
-              href={address.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={'Open source, ' + host + ', opens in a new tab'}
-              data-tooltip={address.href}
-              data-button-role="field"
-              className={`${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`}
-            >
-              <FieldValue icon={<LinkIcon />}>
-                <Inline gap={1} className="min-w-0">
-                  <span className="truncate text-accent underline">{host}</span>
-                  <ExternalLinkIcon className="size-icon-property shrink-0 text-muted" />
-                </Inline>
-              </FieldValue>
-            </a>
-          )}
+          <SourceLink address={address} note={sourceNote(task)} />
         </div>
         {!readOnly && (
           <Button
@@ -236,5 +205,45 @@ export function TaskSource({
         )}
       </Inline>
     </TaskFieldRow>
+  );
+}
+
+function SourceLink({
+  address,
+  note,
+}: {
+  address: URL;
+  /** The note of this workspace that the link opens. */
+  note: SourceNote | null;
+}) {
+  const className = `${buttonClassName({ variant: 'ghost', size: 'field' })} max-w-full`;
+  if (note)
+    return (
+      <Link to={note.path} data-button-role="field" className={className}>
+        <FieldValue icon={<FileTextIcon />}>
+          <span className="min-w-0 truncate text-accent underline">
+            <NoteSourceName fileId={note.fileId} />
+          </span>
+        </FieldValue>
+      </Link>
+    );
+  const host = sourceHost(address);
+  return (
+    <a
+      href={address.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={'Open source, ' + host + ', opens in a new tab'}
+      data-tooltip={address.href}
+      data-button-role="field"
+      className={className}
+    >
+      <FieldValue icon={<LinkIcon />}>
+        <Inline gap={1} className="min-w-0">
+          <span className="truncate text-accent underline">{host}</span>
+          <ExternalLinkIcon className="size-icon-property shrink-0 text-muted" />
+        </Inline>
+      </FieldValue>
+    </a>
   );
 }
