@@ -201,6 +201,17 @@ export type LocalWorkspaceFiles = {
   readonly synced: boolean;
 };
 
+/**
+ * What the last list of the server said about one note. The feed carries no
+ * dates, and `updatedAt` of a local file is when this device received it.
+ */
+export type ListedDates = {
+  readonly fileId: string;
+  readonly headRevisionId: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+};
+
 /** Durable save facts for one file only. */
 export type FileSaveSnapshot = {
   readonly fileId: string;
@@ -1252,6 +1263,19 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
   ): Promise<LocalWorkspaceFiles>;
+
+  /** Replaces the dates that this device keeps from the list of the server. */
+  keepListedDates(
+    accountId: string,
+    workspaceId: string,
+    dates: readonly ListedDates[],
+  ): Promise<void>;
+
+  /** The kept dates, or `null` when this device holds none. */
+  readListedDates(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly ListedDates[] | null>;
 
   /** Save state derived only from records of one file. */
   readFileSaveSnapshot(

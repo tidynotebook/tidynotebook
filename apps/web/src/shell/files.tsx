@@ -37,13 +37,14 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import { isListShown, mergeNotes, namesInUse } from '../lib/note-list.ts';
+import { isListShown, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
 import {
   type FilesValue,
   FilesContext,
   LocalLinkNotes,
 } from './files-context.ts';
+import { useListedNotes, type ListedArea } from './use-listed-notes.ts';
 
 /**
  * The live notes of the area, in the order of the folder tree, up to the
@@ -86,6 +87,15 @@ type LocalFiles = LocalWorkspaceFiles & {
   readonly workspaceId: string;
 };
 
+const noLocalFiles: LocalFiles = {
+  store: null,
+  accountId: null,
+  workspaceId: '',
+  files: [],
+  heldPaths: [],
+  synced: false,
+};
+
 /** Publishes the one note list of the open area to every screen below. */
 export function FilesProvider({
   workspaceId,
@@ -97,8 +107,9 @@ export function FilesProvider({
   const session = useSession();
   const store = useLocalStore();
   const accountId = session.account?.accountId ?? null;
-  const [serverFiles, setServerFiles] =
-    useState<BoundedFiles<WorkspaceFileSummary> | null>(null);
+  const [serverFiles, setServerFiles] = useState<
+    (BoundedFiles<WorkspaceFileSummary> & ListedArea) | null
+  >(null);
   // The list of this area has been read at least once. Only the first read
   // shows a placeholder; every later read is a background refresh that keeps
   // the rows a person is looking at.
@@ -107,17 +118,6 @@ export function FilesProvider({
   const lastReadAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
-  const emptyLocalFiles = useMemo<LocalFiles>(
-    () => ({
-      store: null,
-      accountId: null,
-      workspaceId: '',
-      files: [],
-      heldPaths: [],
-      synced: false,
-    }),
-    [],
-  );
   const localFiles = useLocalQuery(
     store.store,
     accountId,
@@ -132,7 +132,7 @@ export function FilesProvider({
       accountId,
       workspaceId: activeWorkspace,
     }),
-    emptyLocalFiles,
+    noLocalFiles,
     (change) =>
       change.kind === 'draft' ||
       change.kind === 'queue' ||
@@ -224,7 +224,7 @@ export function FilesProvider({
     lastReadAt.current = Date.now();
     void loadFiles(workspaceId)
       .then((loaded) => {
-        if (!cancelled) setServerFiles(loaded);
+        if (!cancelled) setServerFiles({ ...loaded, workspaceId });
       })
       .catch(() => {
         // Keep the last successful list and the local rows.
@@ -241,11 +241,14 @@ export function FilesProvider({
   }, [workspaceId, generation]);
 
   const listed = serverFiles ?? noServerFiles;
-  const notes = useMemo(
-    () => mergeNotes(listed.files, localFiles.value.files),
-    [listed.files, localFiles.value.files],
-  );
   const local = localFiles.value;
+  const { notes, holdsDates } = useListedNotes(
+    store.store,
+    accountId,
+    workspaceId,
+    serverFiles,
+    local.files,
+  );
   const names = useMemo(
     () => namesInUse(notes, local.heldPaths),
     [notes, local.heldPaths],
@@ -281,6 +284,7 @@ export function FilesProvider({
   const shown = isListShown({
     answered,
     holdsWorkspace: isLocalCurrent && local.synced,
+    holdsDates,
     notes: notes.length,
   });
   const listUnavailable = answered && serverFiles === null;

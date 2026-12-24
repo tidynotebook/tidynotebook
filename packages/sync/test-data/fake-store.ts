@@ -468,6 +468,14 @@ export class FakeStore implements LocalStore {
     };
   }
 
+  keepListedDates(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  readListedDates(): Promise<null> {
+    return Promise.resolve(null);
+  }
+
   listLocalFiles(): Promise<readonly LocalFileSummary[]> {
     return Promise.resolve(
       [...this.drafts.values()].map((draft) => ({

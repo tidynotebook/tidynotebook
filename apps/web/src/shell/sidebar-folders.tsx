@@ -18,7 +18,6 @@ import {
   treeRowClassName,
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
-import { needsServerDates } from '../lib/note-order.ts';
 import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
@@ -135,9 +134,7 @@ export function SidebarFolders({
 }): ReactNode {
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
-  const { drag, nodes, noteOrder } = tree;
-  const waits =
-    !files.shown || (files.loading && needsServerDates(noteOrder.order));
+  const { drag, nodes } = tree;
   return (
     <>
       <Stack
@@ -148,7 +145,7 @@ export function SidebarFolders({
         aria-label="Folders"
       >
         <AllNotesRow frame={frame} drag={drag} />
-        {waits ? (
+        {!files.shown ? (
           <div className="ui-sidebar-message">
             <LoadingState shape="list" rows={4} label="Loading notes" />
           </div>

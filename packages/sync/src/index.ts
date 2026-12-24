@@ -31,6 +31,7 @@ export type {
   LocalFileSummary,
   LocalReceipt,
   LocalWorkspaceFiles,
+  ListedDates,
   LocalStorageErrorKind,
   LocalStore,
   FileSaveSnapshot,

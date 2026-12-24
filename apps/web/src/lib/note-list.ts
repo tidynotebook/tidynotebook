@@ -7,7 +7,7 @@
  * from storage.
  */
 import type { WorkspaceFileSummary } from '@tidynotebook/api-client';
-import type { LocalFileSummary } from '@tidynotebook/sync';
+import type { ListedDates, LocalFileSummary } from '@tidynotebook/sync';
 import { mergeFileSummaries } from '../local-state.ts';
 import {
   compareNames,
@@ -59,18 +59,41 @@ export function mergeNotes(
 }
 
 /**
+ * The list of the server as this device knows it before an answer: the notes
+ * that it holds, with the dates of the last list. A note that is gone from the
+ * device since then does not come back.
+ */
+export function listFromDevice(
+  dates: readonly ListedDates[] | null,
+  local: readonly LocalFileSummary[],
+): readonly WorkspaceFileSummary[] {
+  if (dates === null) return [];
+  const localById = new Map(local.map((file) => [file.fileId, file]));
+  return dates.flatMap((date) => {
+    const file = localById.get(date.fileId);
+    return file === undefined
+      ? []
+      : [{ ...date, path: file.path, kind: file.kind }];
+  });
+}
+
+/**
  * Whether the notes can be drawn before the server lists them.
  *
  * A device that synced the workspace holds every note of it, so the list does
  * not wait for the network. A device with no note waits, because the server
- * can hold notes that this device does not know yet.
+ * can hold notes that this device does not know yet. A device with no dates
+ * waits too, because it would show one time for all notes.
  */
 export function isListShown(list: {
   readonly answered: boolean;
   readonly holdsWorkspace: boolean;
+  readonly holdsDates: boolean;
   readonly notes: number;
 }): boolean {
-  return list.answered || (list.holdsWorkspace && list.notes > 0);
+  return (
+    list.answered || (list.holdsWorkspace && list.holdsDates && list.notes > 0)
+  );
 }
 
 /** One name that a note holds, as a path with the note that holds it. */
