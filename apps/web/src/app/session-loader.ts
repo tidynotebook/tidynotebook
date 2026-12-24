@@ -76,9 +76,11 @@ export function useSessionLoader(
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
         if (responseStatus === 401) {
-          if (generation === 0 && window.location.pathname === sharePath)
+          // The sign-in page replaces this address while the module loads.
+          const { pathname, search } = window.location;
+          if (generation === 0 && pathname === sharePath)
             import('../pwa/shared-item-arrival.ts')
-              .then(({ disownArrival }) => disownArrival())
+              .then(({ disownArrival }) => disownArrival(search))
               .catch(() => {});
           rememberAccount(null);
           setAccount(null);
