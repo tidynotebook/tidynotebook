@@ -26,6 +26,7 @@ import {
 } from '@tidynotebook/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
+import { downloadLimitCode } from './failure-codes.ts';
 import type { TaskQueueEntry } from './task-queue.ts';
 import {
   LocalStorageError,
@@ -35,7 +36,6 @@ import {
   type SnapshotFile,
 } from './local-port.ts';
 import {
-  downloadLimitCode,
   SnapshotRestartNeeded,
   SyncFailedError,
   readWithRetry,
