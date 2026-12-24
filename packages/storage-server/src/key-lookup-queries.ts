@@ -1,6 +1,6 @@
 /**
- * Statements that read many rows of one workspace and look up a revision,
- * content, file, or note document for each row.
+ * Statements that read rows of one workspace and look up a revision, content,
+ * file, or note document for each row.
  *
  * Each lookup is a LATERAL subquery with LIMIT 1 on the full key, for the
  * reason that archive-queries.ts states: with plain joins, a workspace that
@@ -30,6 +30,43 @@ export const portableLinkSources = `SELECT f.id AS "fileId", f.path, f.head_revi
   ) c
   WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'
     AND f.id = ANY($2::uuid[])`;
+
+/**
+ * The revision $2, with its content, and its document when it is the head.
+ *
+ * OFFSET 0 keeps the key a subquery, for the reason that
+ * {@link snapshotRevisionBatch} states.
+ */
+export const revisionByKey = `SELECT r.id, r.file_id AS "fileId", r.path, r.deleted,
+       r.content_digest AS digest, r.message, r.restored_from AS "restoredFrom",
+       r.client_time AS "clientTime", r.server_time AS "serverTime",
+       r.document_epoch AS epoch, r.merged, c.kind, c.size, c.markdown,
+       c.object_id AS "objectId", d.bytes AS document
+  FROM (SELECT $1::uuid AS workspace_id, $2::uuid AS id OFFSET 0) q
+  CROSS JOIN LATERAL (
+    SELECT r.workspace_id, r.id, r.file_id, r.path, r.deleted, r.content_digest,
+           r.message, r.restored_from, r.client_time, r.server_time,
+           r.document_epoch, r.merged
+      FROM revisions r
+     WHERE r.workspace_id = q.workspace_id AND r.id = q.id
+     LIMIT 1
+  ) r
+  CROSS JOIN LATERAL (
+    SELECT c.kind, c.size, c.markdown, c.object_id FROM contents c
+    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest
+    LIMIT 1
+  ) c
+  CROSS JOIN LATERAL (
+    SELECT f.head_revision_id FROM files f
+    WHERE f.workspace_id = r.workspace_id AND f.id = r.file_id
+    LIMIT 1
+  ) f
+  LEFT JOIN LATERAL (
+    SELECT d.bytes FROM note_documents d
+    WHERE d.workspace_id = r.workspace_id AND d.file_id = r.file_id
+      AND f.head_revision_id = r.id
+    LIMIT 1
+  ) d ON true`;
 
 /**
  * One page of the history of one file, newest first, after the revision $3.

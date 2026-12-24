@@ -1,16 +1,18 @@
 # Tidy Notebook plugins
 
-Both clients use the same package folder, `tidy-notebook/`. It holds one skill
-and one pair of logo files.
+All clients use the same package folder, `tidy-notebook/`. It holds one skill
+and the logo files.
 
 - Claude Code reads `.claude-plugin/plugin.json` and `.mcp.json`.
 - Codex reads the portable `plugin.json` and `mcp.json` from a local copy.
+- Antigravity reads `.antigravity-plugin/plugin.json` and `mcp_config.json`. Its
+  Marketplace shows `.antigravity-plugin/README.md`.
 - The OpenAI portal gets a ZIP that the release tool makes from the portable
   files.
 
 Edit the portable files, then run `node tools/release/connector-package.mjs --write`
-from the repository root. The unit check compares Claude's files with the
-shared metadata. The hosted OpenAI package requests note and task access and
+from the repository root. The unit check compares the files of Claude and
+Antigravity with the shared metadata. The hosted OpenAI package requests note and task access and
 the refresh scope. It uses OAuth dynamic client registration. The consent
 screen lets the user choose which access to grant.
 
@@ -29,6 +31,9 @@ Add a plugin entry named `tidy-notebook` with source type `local` and path
 `./tidy-notebook`. Run `codex plugin marketplace add <marketplace-folder>`,
 then `codex plugin add tidy-notebook@<marketplace-name>`. Keep each
 self-hosted copy in a separate marketplace from the hosted plugin.
+For Antigravity, run `agy plugin install /tmp/tidy-notebook`, then open
+`/plugin` in `agy` and select **Sign in**.
+
 Start OAuth from the client and check the access choices on the consent page.
 The [MCP guide](https://docs.tidynotebook.com/mcp/) also shows how to connect
 the server directly from each CLI.
@@ -68,6 +73,19 @@ covers identity verification, domain verification, scans and review. Enter
 reviewer credentials in the portal. The source package includes five positive
 and three negative cases. Run them with an account that holds sample data
 and supply an accessible recording of the actual review cases.
+
+For Antigravity, check the package folder first. The command must end with zero
+errors. It warns that Antigravity ignores the files of the other clients, which
+is correct.
+
+```sh
+agy plugin validate integrations/tidy-notebook
+```
+
+Then send the
+[Marketplace form](https://antigravity.google/docs/build-plugins/#publish-to-the-antigravity-marketplace).
+The form has no field for the package, so give the address of the folder on
+GitHub in the description. Google reviews each plugin.
 
 ## After a tool change
 

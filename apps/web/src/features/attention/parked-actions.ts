@@ -18,7 +18,16 @@ import { recoveredNoteName, type ParkedSave } from '../../lib/parked-saves.ts';
 
 /** The store, the account and the workspace that one action writes to. */
 export type ParkedPlace = {
-  readonly store: LocalStore;
+  readonly store: Pick<
+    LocalStore,
+    | 'checkpoint'
+    | 'discardQueueEntry'
+    | 'dropDraft'
+    | 'listAcceptedFiles'
+    | 'listHeldPaths'
+    | 'parkedWorkHeld'
+    | 'removeRecovery'
+  >;
   readonly accountId: string;
   readonly workspaceId: string;
 };
@@ -27,7 +36,8 @@ export type ParkedPlace = {
  * Writes one version on top of the accepted head that the device knows.
  *
  * `text` writes the text as the work of the version. A `document` source
- * saves the document of the note as it stands.
+ * saves the document of the note as it stands. The checkpoint writes the draft
+ * with the document, so a retry that stops early leaves no draft that hides it.
  */
 async function queueVersion(
   place: ParkedPlace,
@@ -52,7 +62,6 @@ async function queueVersion(
     deleted: false,
     sequence: 1,
   };
-  await store.saveDraft(draft);
   await store.checkpoint(draft, null, source);
   await store.dropDraft(accountId, workspaceId, draft.workingCopyId);
 }
