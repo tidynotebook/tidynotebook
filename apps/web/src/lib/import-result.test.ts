@@ -30,6 +30,6 @@ await test('an import names the files that it left out', () => {
       attachments: 0,
       skipped: { files: 1, kinds: ['pdf'] },
     }),
-    'Imported 0 notes and 0 images. Left out 1 file that a note cannot hold: .pdf.',
+    'Imported 0 notes. Left out 1 file that a note cannot hold: .pdf.',
   );
 });

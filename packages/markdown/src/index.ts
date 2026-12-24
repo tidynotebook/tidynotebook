@@ -158,4 +158,22 @@ export {
   wikiLinkResolver,
   wikiNotePath,
 } from './wiki-links.ts';
+export type {
+  ArchiveLinks,
+  EntryRole,
+  SkippedFiles,
+} from './archive-layout.ts';
+export {
+  appleDoubleFolder,
+  appleDoublePrefix,
+  archiveLinks,
+  attachmentsFolder,
+  entryRole,
+  importedNoteText,
+  placedPictures,
+  skippedFiles,
+  skippedKind,
+  toolEntry,
+  utf8Bytes,
+} from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
