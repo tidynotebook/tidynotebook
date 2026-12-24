@@ -44,6 +44,7 @@ import {
   secretDigest,
 } from '../auth/publication-secrets.ts';
 import { accountMonthBody, controlsBody } from './account-controls.ts';
+import { createConnectedAppHandlers } from './connected-apps.ts';
 import { administratorPlan, hostedAccountBody } from './hosted-plan-label.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
@@ -165,6 +166,7 @@ export function createAccountHandlers(
   hostedPlans?: HostedPlanStore,
 ): HandlerMap {
   return {
+    ...createConnectedAppHandlers(store, mcpAuthorization),
     listApiKeys: async (request): Promise<HandlerResult> => ({
       status: 200,
       mediaType: jsonMediaType,

@@ -8,7 +8,7 @@ import { requireActor } from '../auth/actor.ts';
 import { NotFoundError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { readProperty } from '../values.ts';
-import { readParameter } from './accounts.ts';
+import { readText } from './files.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -42,7 +42,7 @@ export function createConnectedAppHandlers(
           await listAppChanges(
             store,
             requireActor(request).actor,
-            readParameter(request, 'grantId'),
+            readText(request.params, 'grantId'),
             {
               cursor: typeof cursor === 'string' ? cursor : null,
               limit: typeof limit === 'number' ? limit : null,
@@ -57,7 +57,7 @@ export function createConnectedAppHandlers(
         await revokeConnectedApp(
           store,
           requireActor(request).actor,
-          readParameter(request, 'grantId'),
+          readText(request.params, 'grantId'),
         ),
       );
       return {

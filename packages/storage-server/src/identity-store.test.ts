@@ -479,7 +479,10 @@ void test('the owner of a grant reads the changes of its app, page by page, unti
     deleted: false,
   });
   assert.equal(all.changes[3]?.file.headRevisionId, moved.revisionId);
-  assert.equal(all.changes.length, 4);
+  assert.deepEqual(
+    all.changes.map((change) => change.kind),
+    ['note', 'note', 'note', 'note'],
+  );
 
   const paged = [];
   let cursor: string | null = null;

@@ -53,7 +53,7 @@ export function appChangeOf(row: AppChangeRow): AppChange {
     changesetId: row.changeset_id,
     revisionId: row.revision_id,
     fileId: row.file_id,
-    kind: row.kind === 'markdown' ? 'note' : 'attachment',
+    kind: row.kind === 'note' ? 'note' : 'attachment',
     path: row.path,
     deleted: row.deleted,
     at: row.at.toISOString(),

@@ -35,7 +35,6 @@ import type { ServerConfig } from '../config.ts';
 import type { ServiceLifecycle } from '../lifecycle.ts';
 import { runningLifecycle } from '../lifecycle.ts';
 import { createAccountHandlers } from './accounts.ts';
-import { createConnectedAppHandlers } from './connected-apps.ts';
 import { createOperatorHandlers } from './operator.ts';
 import { createExportHandlers } from './export.ts';
 import { createFileHandlers, missingWorkspaceStore } from './files.ts';
@@ -313,24 +312,21 @@ export function createHandlers(
   const published = dependencies.publications;
   const usage = dependencies.usage ?? unmeteredUsage();
   const analytics = dependencies.analytics ?? analyticsOffRecorder;
+  const accountHandlers = createAccountHandlers(
+    store,
+    async (stored) => (await settings.legal(stored)).documents,
+    { accountPortal: config.accountPortal, supportUrl: config.mailSupportUrl },
+    usage,
+    config.mcpOrigin !== null,
+    config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
+  );
   // A report keeps the address of its link sealed with a key of this server.
   // The address names the published origin when there is one.
   const seal = createAddressSeal(config.authSecret);
   const readerOrigin = publishedOrigin(config.servedOrigins) ?? config.origin;
   const attempts = dependencies.attempts ?? new AttemptCounters();
   return {
-    ...createAccountHandlers(
-      store,
-      async (stored) => (await settings.legal(stored)).documents,
-      {
-        accountPortal: config.accountPortal,
-        supportUrl: config.mailSupportUrl,
-      },
-      usage,
-      config.mcpOrigin !== null,
-      config.hostedPlanDisplay ? dependencies.hostedPlans : undefined,
-    ),
-    ...createConnectedAppHandlers(store, config.mcpOrigin !== null),
+    ...accountHandlers,
     ...createIngestHandlers({
       analytics,
       browserErrors:
