@@ -91,12 +91,24 @@ export function createTaskCommands({
           occurrenceId: task.occurrenceId,
         },
       }),
-    reopen: (task: Task, completionId: string, mutationId?: string) =>
-      write(task.workspaceId, {
-        operation: 'reopenTask',
-        taskId: task.id,
-        body: { ...ids(mutationId), seenRevision: task.revision, completionId },
-      }),
+    reopen: (
+      task: Task,
+      completionId: string,
+      { mutationId, follows }: CommandLink = {},
+    ) =>
+      write(
+        task.workspaceId,
+        {
+          operation: 'reopenTask',
+          taskId: task.id,
+          body: {
+            ...ids(mutationId),
+            seenRevision: task.revision,
+            completionId,
+          },
+        },
+        follows,
+      ),
     trash: (task: Task, mutationId?: string) =>
       write(task.workspaceId, {
         operation: 'trashTask',

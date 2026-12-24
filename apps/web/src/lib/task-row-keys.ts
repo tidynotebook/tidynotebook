@@ -11,9 +11,14 @@ export type TaskRowKey = {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly altKey: boolean;
+  readonly shiftKey: boolean;
   /** Whether the key is held down. */
   readonly repeat: boolean;
 };
+
+/** One step of a selection of many rows, as in the sidebar tree. */
+export type TaskPickStep =
+  'toggle' | 'range' | 'next' | 'previous' | 'all' | 'clear';
 
 export type TaskRowKeyIntent =
   | 'next'
@@ -23,11 +28,29 @@ export type TaskRowKeyIntent =
   | 'edit'
   | 'reschedule'
   | 'trash'
+  | { readonly pick: TaskPickStep }
   | { readonly priority: Task['priority'] };
+
+function pickStep({
+  key,
+  shiftKey,
+  ctrlKey,
+  metaKey,
+  repeat,
+}: TaskRowKey): TaskPickStep | null {
+  if (ctrlKey || metaKey) return key.toLowerCase() === 'a' ? 'all' : null;
+  if (shiftKey && key === 'ArrowDown') return 'next';
+  if (shiftKey && key === 'ArrowUp') return 'previous';
+  if (key === 'Escape') return 'clear';
+  return key.toLowerCase() === 'x' && !repeat ? 'toggle' : null;
+}
 
 /** The intent of one key press, or `null` for a key the row leaves alone. */
 export function taskRowKeyIntent(press: TaskRowKey): TaskRowKeyIntent | null {
-  if (press.altKey || press.ctrlKey) return null;
+  if (press.altKey) return null;
+  const pick = pickStep(press);
+  if (pick) return { pick };
+  if (press.ctrlKey) return null;
   // Cmd + Backspace is the move to Trash of a Mac.
   if (press.metaKey)
     return press.key === 'Backspace' && !press.repeat ? 'trash' : null;

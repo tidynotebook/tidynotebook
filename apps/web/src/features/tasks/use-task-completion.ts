@@ -120,7 +120,7 @@ export function useTaskCompletion({
       },
       async reopen(undoId) {
         try {
-          await commands.reopen(task, completionId, undoId);
+          await commands.reopen(task, completionId, { mutationId: undoId });
           clearIntent();
           return true;
         } catch {

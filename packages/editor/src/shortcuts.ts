@@ -38,6 +38,10 @@ export const shortcuts: readonly EditorShortcut[] = [
   },
   { keys: 'Escape', description: 'Close the find panel or the dialog' },
   { keys: 'F2', description: 'Edit the focused task in the list' },
+  {
+    keys: 'X or Shift + Up or Down',
+    description: 'Select more than one task in the list',
+  },
   { keys: 'T', description: 'Reschedule the focused task in the list' },
   {
     keys: '1 to 4',

@@ -8,6 +8,7 @@ import type { TaskCommands } from './task-commands.ts';
 import type { RowActions } from './task-list-row.tsx';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskChangeActions } from './use-task-changes.ts';
+import type { TaskPicks } from './use-task-picks.ts';
 import type { useTaskSelection } from './use-task-selection.ts';
 
 /**
@@ -16,6 +17,7 @@ import type { useTaskSelection } from './use-task-selection.ts';
  */
 export function useRowActions({
   commands,
+  picks,
   selection,
   selected,
   complete,
@@ -25,6 +27,7 @@ export function useRowActions({
   fail,
 }: {
   commands: TaskCommands;
+  picks: TaskPicks;
   selection: ReturnType<typeof useTaskSelection>;
   selected: Task | undefined;
   complete: RowActions['complete'];
@@ -49,7 +52,39 @@ export function useRowActions({
 
   const rowActions: RowActions = {
     focusTarget: rowFocusTarget,
-    complete,
+    pick(task, how, row) {
+      const key = taskKey(task);
+      const target =
+        how === 'next' || how === 'previous'
+          ? rowFocusTarget(row, how === 'next' ? 1 : -1)
+          : row;
+      if (how === 'clear') {
+        if (!picks.count) return false;
+        picks.clear();
+      } else if (how === 'all') picks.all();
+      else if (how === 'toggle')
+        picks.toggle(task, selected && taskKey(selected));
+      else if (how === 'range') {
+        const from = document.activeElement?.closest<HTMLElement>(
+          'main [data-task-row]',
+        );
+        picks.range(
+          key,
+          from?.dataset.taskRow ?? (selected && taskKey(selected)),
+        );
+      } else if (target?.dataset.taskRow)
+        picks.range(target.dataset.taskRow, key);
+      // The menu that starts a selection gives the focus back to its button,
+      // which is hidden from then on.
+      requestAnimationFrame(() => target?.focus({ preventScroll: true }));
+      return true;
+    },
+    complete(task, completion, trigger) {
+      const tasks = picks.targets(task);
+      if (tasks.length < 2 || !trigger?.hasAttribute('data-task-row'))
+        return complete(task, completion, trigger);
+      return changes.complete(tasks).then(() => true);
+    },
     select(task, row) {
       selection.select(task, row);
       // A docked panel shows the selected task. A sheet is closed until a
@@ -67,11 +102,13 @@ export function useRowActions({
     },
     focused,
     copy,
-    reschedule: changes.askDate,
-    prioritize: changes.prioritize,
+    reschedule: (task, opener) => changes.askDate(picks.targets(task), opener),
+    prioritize: (task, priority) =>
+      changes.prioritize(picks.targets(task), priority),
     trash: (task, opener) =>
-      changes.trash(task, opener, () => {
-        if (selected && taskKey(selected) === taskKey(task)) selection.close();
+      changes.trash(picks.targets(task), opener, (moved) => {
+        if (selected && moved.some((one) => taskKey(one) === taskKey(selected)))
+          selection.close();
       }),
   };
   const actions = useRef(rowActions);

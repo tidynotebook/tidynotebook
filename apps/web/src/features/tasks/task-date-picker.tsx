@@ -5,6 +5,7 @@ import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { dayLabel } from './date-labels.ts';
 import { canRemoveDate, quickDates } from './schedule.ts';
 import { TaskCalendar } from './task-calendar.tsx';
+import { pickedDateId } from './task-panel-field.ts';
 import type { DateRequest } from './use-task-changes.ts';
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
@@ -16,9 +17,9 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   rows[index + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
 }
 
-/** Moves a task to the day that the person chooses, with one press. */
+/** Moves the tasks to the day that the person chooses, with one press. */
 export function TaskDatePicker({
-  request: { task, opener },
+  request: { tasks, opener },
   zone,
   close,
   choose,
@@ -30,12 +31,19 @@ export function TaskDatePicker({
 }) {
   const id = useId();
   const [now] = useState(Date.now);
-  // The row is as wide as the page, so the picker opens at its actions.
+  const [task] = tasks;
+  // The row is as wide as the page, so the picker opens at its actions, or at
+  // the action for all picked rows.
   const anchor = useRef(
-    taskRowElement(task)?.querySelector<HTMLElement>(
-      '[aria-haspopup="menu"]',
-    ) ?? opener,
+    (tasks.length > 1 || !task
+      ? document.getElementById(pickedDateId)
+      : taskRowElement(task)?.querySelector<HTMLElement>(
+          '[aria-haspopup="menu"]',
+        )) ?? opener,
   );
+  const shared = tasks.every((other) => other.due?.date === task?.due?.date)
+    ? task?.due?.date
+    : undefined;
   const today = parseCalendarDate(floatingTimeAt(now, zone).date);
   function finish() {
     close();
@@ -63,11 +71,11 @@ export function TaskDatePicker({
                 contentEdge
                 label={<span>{label}</span>}
                 value={dayLabel(date)}
-                aria-current={task.due?.date === date ? 'date' : undefined}
+                aria-current={shared === date ? 'date' : undefined}
                 onClick={() => pick(date)}
               />
             ))}
-          {canRemoveDate(task) && (
+          {tasks.every(canRemoveDate) && (
             <ListRow
               as="button"
               density="menu"
@@ -77,17 +85,14 @@ export function TaskDatePicker({
             />
           )}
         </Stack>
-        {task.repeat && (
+        {tasks.some(({ repeat }) => repeat) && (
           <p className="text-secondary text-muted">
-            Only this occurrence moves.
+            {tasks.length > 1
+              ? 'Of a task that repeats, only this occurrence moves.'
+              : 'Only this occurrence moves.'}
           </p>
         )}
-        <TaskCalendar
-          now={now}
-          zone={zone}
-          date={task.due?.date ?? ''}
-          change={pick}
-        />
+        <TaskCalendar now={now} zone={zone} date={shared ?? ''} change={pick} />
       </Stack>
     </Picker>
   );
