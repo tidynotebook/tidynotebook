@@ -14,7 +14,10 @@ import type { RepositoryContext } from './context.ts';
 
 export function tagsRepository(
   context: RepositoryContext,
-): Pick<WorkspaceTransaction, 'tags' | 'taggedNotes' | 'notesToRead' | 'unreadNotes'> {
+): Pick<
+  WorkspaceTransaction,
+  'tags' | 'taggedNotes' | 'notesToRead' | 'unreadNotes'
+> {
   const { client, workspaceId } = context;
   return {
     async notesToRead(): Promise<number> {

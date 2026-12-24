@@ -292,9 +292,9 @@ export async function parseSearchableNote(
   return searchable;
 }
 
-/** The tags of a note for its index, with a large note in the worker. */
+/** The tags of a note, in the worker for a note of any length. */
 export async function readNoteTags(text: string): Promise<readonly Tag[]> {
-  const { tags } = await parseNote({ kind: 'tags', text });
+  const { tags } = await parseNote({ kind: 'tags', text }, 'worker');
   if (tags === undefined)
     throw new Error('Tidy Notebook: the note parser gave no tags.');
   return tags;

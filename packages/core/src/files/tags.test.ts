@@ -40,9 +40,7 @@ function open(role: Role | null, unread = 0) {
     taggedNotes: (_key, limit, after) => {
       limits.push(limit);
       return Promise.resolve(
-        notes
-          .filter(({ path }) => path > (after?.path ?? ''))
-          .slice(0, limit),
+        notes.filter(({ path }) => path > (after?.path ?? '')).slice(0, limit),
       );
     },
   };

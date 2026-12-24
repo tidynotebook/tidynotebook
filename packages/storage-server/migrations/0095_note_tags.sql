@@ -258,8 +258,8 @@ BEGIN
          AND f.head_revision_id IS NOT NULL
          AND NOT EXISTS (
            SELECT 1 FROM public.note_tags t
-            WHERE t.workspace_id = f.workspace_id AND t.file_id = f.id
-              AND t.key = '' AND t.revision_id = f.head_revision_id
+            WHERE t.workspace_id = p_workspace_id AND t.file_id > p_after
+              AND t.file_id = f.id AND t.key = '' AND t.revision_id = f.head_revision_id
          )
        ORDER BY f.id
        LIMIT least(greatest(p_limit, 1), 100)
@@ -268,10 +268,22 @@ BEGIN
              row_number() OVER ordered AS place,
              sum(c.size) OVER ordered AS bytes
         FROM unread
-        JOIN public.revisions r
-          ON r.workspace_id = p_workspace_id AND r.id = unread.head_revision_id
-        JOIN public.contents c
-          ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest
+        -- OFFSET 0 keeps the planner from a read of every text of the
+        -- workspace for the few notes of a batch.
+        CROSS JOIN LATERAL (
+          SELECT head.content_digest
+            FROM public.revisions head
+           WHERE head.workspace_id = p_workspace_id
+             AND head.id = unread.head_revision_id
+          OFFSET 0
+        ) r
+        CROSS JOIN LATERAL (
+          SELECT content.digest, content.size
+            FROM public.contents content
+           WHERE content.workspace_id = p_workspace_id
+             AND content.digest = r.content_digest
+          OFFSET 0
+        ) c
       WINDOW ordered AS (ORDER BY unread.id)
     )
     SELECT sized.id, sized.head_revision_id, coalesce(c.markdown, '')

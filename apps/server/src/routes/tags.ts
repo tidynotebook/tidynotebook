@@ -1,10 +1,6 @@
 /** HTTP adapter for the tags of the live notes of a workspace. */
 import type { FastifyRequest } from 'fastify';
-import {
-  listTaggedNotes,
-  listTags,
-  type TagStore,
-} from '@tidynotebook/core';
+import { listTaggedNotes, listTags, type TagStore } from '@tidynotebook/core';
 import { tagKey } from '@tidynotebook/markdown';
 import { requireActor } from '../auth/actor.ts';
 import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';

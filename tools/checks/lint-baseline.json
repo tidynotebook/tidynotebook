@@ -1087,7 +1087,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 210
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",

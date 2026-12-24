@@ -52,7 +52,12 @@ async function openOld(texts: readonly string[]) {
   await database.admin.query('delete from note_tags where workspace_id = $1', [
     workspaceId,
   ]);
-  return { workspaceId, actor, notes, unread: () => unread(actor, workspaceId) };
+  return {
+    workspaceId,
+    actor,
+    notes,
+    unread: () => unread(actor, workspaceId),
+  };
 }
 
 const unread = (actor: Actor, workspaceId: string) =>
@@ -90,11 +95,11 @@ const tagsOf = async (actor: Actor, workspaceId: string) =>
   );
 
 void test('the first read of the tags reads the notes that have none', async () => {
-  const { workspaceId, actor, unread: left } = await openOld([
-    '#Area/One',
-    'No tag',
-    '#area and #two',
-  ]);
+  const {
+    workspaceId,
+    actor,
+    unread: left,
+  } = await openOld(['#Area/One', 'No tag', '#area and #two']);
   assert.equal(await left(), 3);
   assert.deepEqual(await tagsOf(actor, workspaceId), [
     'Area 2',
@@ -145,7 +150,11 @@ void test('a save during the fill keeps its own tags', async () => {
 });
 
 void test('a fill that stops goes on at the next read', async () => {
-  const { workspaceId, actor, unread: left } = await openOld(
+  const {
+    workspaceId,
+    actor,
+    unread: left,
+  } = await openOld(
     Array.from({ length: 5 }, (_, index) => `#n${String(index)}`),
   );
   let reads = 0;

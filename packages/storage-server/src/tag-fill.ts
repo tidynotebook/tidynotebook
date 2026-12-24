@@ -59,7 +59,9 @@ async function tagsOf(markdown: string): Promise<readonly Tag[]> {
 
 /** A failure after which the notes wait for the next read of the tags. */
 function endsFill(error: unknown): boolean {
-  return isOperationalError(error) || error instanceof WorkspaceUnavailableError;
+  return (
+    isOperationalError(error) || error instanceof WorkspaceUnavailableError
+  );
 }
 
 export function createTagFill(
@@ -90,8 +92,9 @@ export function createTagFill(
     const end = notes.at(-1);
     if (end === undefined) return null;
     const rows: { readonly fileId: string; readonly tag: Tag }[] = [];
-    for (const { fileId, text } of notes)
+    for (const { fileId, text } of notes) {
       for (const tag of tagRows(await tagsOf(text))) rows.push({ fileId, tag });
+    }
     // The identity ends with the statement, as with a transaction. One
     // statement keeps the rows of the notes locked for the shortest time.
     await write((client) =>

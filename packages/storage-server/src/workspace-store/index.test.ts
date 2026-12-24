@@ -204,8 +204,7 @@ void test('a note with more links than one statement takes keeps all of them', a
 
 void test('the tags follow each save and the trash', async () => {
   const { actor, workspaceId } = await owner();
-  const tags = () =>
-    store.transact(actor, workspaceId, (tx) => tx.tags(10));
+  const tags = () => store.transact(actor, workspaceId, (tx) => tx.tags(10));
   const notesOf = async (key: string) =>
     (
       await store.transact(actor, workspaceId, (tx) => tx.taggedNotes(key, 10))

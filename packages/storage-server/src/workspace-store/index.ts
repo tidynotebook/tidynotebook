@@ -384,6 +384,25 @@ function preparingStore(
   };
 }
 
+/** Opens one connection of the pool for a call that is not a transaction. */
+function clientsOf(pool: pg.Pool) {
+  return async <T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    let client: pg.PoolClient;
+    try {
+      client = await pool.connect();
+    } catch (error) {
+      throw operational(error);
+    }
+    try {
+      return await run(client);
+    } catch (error) {
+      throw operational(error);
+    } finally {
+      client.release();
+    }
+  };
+}
+
 /** Opens a workspace store over one PostgreSQL connection pool. */
 export function openWorkspaceStore(
   databaseUrl: string,
@@ -413,25 +432,7 @@ export function openWorkspaceStore(
     query_timeout: 400,
   });
 
-  /** Opens one connection of the pool for a call that is not a transaction. */
-  const withClient = async <T>(
-    run: (client: pg.PoolClient) => Promise<T>,
-  ): Promise<T> => {
-    let client: pg.PoolClient;
-    try {
-      client = await pool.connect();
-    } catch (error) {
-      throw operational(error);
-    }
-    try {
-      return await run(client);
-    } catch (error) {
-      throw operational(error);
-    } finally {
-      client.release();
-    }
-  };
-
+  const withClient = clientsOf(pool);
   const content = preparingStore(
     pool,
     documents,

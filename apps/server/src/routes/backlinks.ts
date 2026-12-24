@@ -49,9 +49,7 @@ export function createBacklinkHandlers(store: WorkspaceStore): HandlerMap {
         ),
       );
       const nextCursor =
-        page.next === null
-          ? null
-          : writePathCursor(prefix, page.next);
+        page.next === null ? null : writePathCursor(prefix, page.next);
       return {
         status: 200,
         mediaType: 'application/json',
