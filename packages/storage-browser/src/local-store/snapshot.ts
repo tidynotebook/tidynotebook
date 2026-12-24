@@ -15,7 +15,7 @@ import {
   deletedFileTables,
   endChoicesOfLiveNotes,
 } from './deleted-words.ts';
-import { applyServerWork, writeDocumentRow } from './documents.ts';
+import { applyServerWork, feedWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
@@ -252,9 +252,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   tables,
                   { serverOrigin, accountId, workspaceId, fileId: file.fileId },
                   file.document.epoch,
-                  file.document.kind === 'document'
-                    ? { kind: 'document', document: file.document.bytes }
-                    : { kind: 'update', update: file.document.bytes },
+                  feedWork(file.document, file.deleted),
                 );
                 await writeDocumentRow(tables, applied.row);
                 acceptedText = applied.text;
