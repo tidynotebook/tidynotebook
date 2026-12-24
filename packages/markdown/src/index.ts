@@ -49,6 +49,7 @@ export {
   extractTags,
   readTag,
   renameTag,
+  restOfTag,
   scanTags,
   tagBeingTyped,
   tagKey,
