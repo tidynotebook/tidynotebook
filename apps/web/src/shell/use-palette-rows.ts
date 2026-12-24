@@ -1,6 +1,5 @@
 /** The rows that the palette lists for the text of its field. */
 import { useCallback, useMemo } from 'react';
-import type { NoteSignals } from '@tidynotebook/core';
 import { deadlineLabel } from '../features/tasks/date-labels.ts';
 import { taskDeadlineList } from '../features/tasks/lists.ts';
 import type { useTasks } from '../features/tasks/use-tasks.ts';
@@ -15,6 +14,9 @@ import {
   type PaletteNote,
 } from '../lib/palette-items.ts';
 import { rankActions, recentNotes } from '../lib/palette-ranking.ts';
+import { filterChoices } from '../lib/palette-filters.ts';
+import { readFilters, type NoteSignals } from '@tidynotebook/core';
+import type { TagNotes } from '@tidynotebook/sync';
 import type { Row } from './palette-row.tsx';
 import type { PaletteNoteStep } from './use-palette-note.ts';
 
@@ -48,12 +50,19 @@ export function groupLabel(
   if (row.kind === 'action') return stepLabel ?? 'Actions';
   if (row.kind === 'note') return recent ? 'Recent notes' : 'Notes';
   if (row.kind === 'task') return 'Tasks';
+  if (row.kind === 'filter')
+    return row.choice.name === 'in'
+      ? 'Folders'
+      : row.choice.name === 'tag'
+        ? 'Tags'
+        : 'Filters';
   return stepLabel ?? null;
 }
 
 export function usePaletteRows({
   query,
   hits,
+  tags,
   notes,
   signals,
   openFileId,
@@ -65,6 +74,7 @@ export function usePaletteRows({
 }: {
   readonly query: string;
   readonly hits: readonly PaletteHit[];
+  readonly tags: readonly TagNotes[];
   readonly notes: readonly PaletteNote[];
   readonly signals: ReadonlyMap<string, NoteSignals>;
   readonly openFileId: string | null;
@@ -125,7 +135,22 @@ export function usePaletteRows({
           ),
           ...actions.map(actionRow),
         ];
-      const ranked = rankActions(text, actions);
+      const typing = filterChoices(text, notes, tags);
+      const filterRows = (typing?.choices ?? []).map((choice): Row => ({
+        kind: 'filter',
+        id: `palette-filter-${choice.query}`,
+        choice,
+      }));
+      const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(
+        noteRow,
+      );
+      const { text: words, filters } = readFilters(text);
+      // A filter asks for notes, so no action and no task answers it.
+      if (filters.length > 0 || words === '')
+        return typing?.exact === true
+          ? [...noteRows, ...filterRows]
+          : [...filterRows, ...noteRows];
+      const ranked = rankActions(words, actions);
       const actionRows = ranked.actions.map(actionRow);
       const addTask = actions.find((action) => action.id === 'add-task');
       const suggestion: readonly Row[] =
@@ -139,14 +164,23 @@ export function usePaletteRows({
                 suggested: true,
               },
             ];
-      const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(
-        noteRow,
-      );
       return ranked.sure
-        ? [...actionRows, ...suggestion, ...noteRows, ...taskRows(text)]
-        : [...suggestion, ...noteRows, ...taskRows(text), ...actionRows];
+        ? [
+            ...filterRows,
+            ...actionRows,
+            ...suggestion,
+            ...noteRows,
+            ...taskRows(words),
+          ]
+        : [
+            ...filterRows,
+            ...suggestion,
+            ...noteRows,
+            ...taskRows(words),
+            ...actionRows,
+          ];
     },
-    [noteStep, choices, notes, signals, openFileId, actions, taskRows],
+    [noteStep, choices, notes, tags, signals, openFileId, actions, taskRows],
   );
   const rows = useMemo(() => build(query, hits), [build, query, hits]);
   return { rows, build };

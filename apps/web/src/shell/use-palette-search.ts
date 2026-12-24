@@ -1,13 +1,18 @@
 /** The searches of the palette: the notes of this device and the server. */
 import { useEffect, useMemo, useState } from 'react';
 import { searchFiles as searchRemote } from '@tidynotebook/api-client';
-import type { NoteSignals } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import {
+  filterBeingTyped,
+  readFilters,
+  type NoteSignals,
+} from '@tidynotebook/core';
+import type { LocalStore, TagNotes } from '@tidynotebook/sync';
 import {
   currentContentSearch,
   startContentSearch,
   type ContentSearchAnswer,
 } from '../lib/content-search-state.ts';
+import { needsDevice } from '../lib/palette-filters.ts';
 import { readOpenedNotes } from '../lib/opened-notes.ts';
 import {
   noteSignals,
@@ -69,6 +74,8 @@ export function useContentHits(
 ): {
   readonly hits: readonly PaletteHit[];
   readonly offline: boolean;
+  /** True when only the notes of this device can answer the filters. */
+  readonly deviceOnly: boolean;
   readonly pending: boolean;
 } {
   const known = useMemo(
@@ -76,6 +83,17 @@ export function useContentHits(
     [notes],
   );
 
+  const { asked, words, deviceOnly, forServer } = useMemo(() => {
+    const { text, filters, open } = readFilters(query);
+    const deviceOnly = needsDevice(filters);
+    return {
+      asked: text !== '' || filters.length > 0,
+      // The server knows no filter. Without one it reads the query as typed.
+      words: filters.length + open.length === 0 ? query.trim() : text,
+      deviceOnly,
+      forServer: text !== '' && !deviceOnly,
+    };
+  }, [query]);
   const request = useMemo(
     () => ({ query, store, accountId, workspaceId }),
     [query, store, accountId, workspaceId],
@@ -157,8 +175,8 @@ export function useContentHits(
   }, [request, device]);
 
   useEffect(() => {
-    const needle = query.trim();
-    if (needle === '') return;
+    if (!asked) return;
+    const asksServer = forServer && navigator.onLine;
     const controller = new AbortController();
     const search = startContentSearch(
       request,
@@ -169,7 +187,7 @@ export function useContentHits(
             const { searchDevice, deviceSearchStaleCount } =
               await loadDeviceSearch();
             const staleBefore = deviceSearchStaleCount();
-            const found = await searchDevice(needle, controller.signal);
+            const found = await searchDevice(query.trim(), controller.signal);
             setDevice({
               request,
               staleBefore,
@@ -178,12 +196,12 @@ export function useContentHits(
             });
             return found.hits;
           },
-          navigator.onLine
+          asksServer
             ? async () => {
                 await pause(serverDelayMs, controller.signal);
                 const result = await searchRemote({
                   path: { workspaceId },
-                  query: { query: needle, limit: 50 },
+                  query: { query: words, limit: 50 },
                   signal: controller.signal,
                 });
                 const hits =
@@ -203,7 +221,7 @@ export function useContentHits(
       search.cancel();
       controller.abort();
     };
-  }, [query, store, accountId, workspaceId, request]);
+  }, [query, asked, words, forServer, store, accountId, workspaceId, request]);
 
   const current = currentContentSearch(request, answer);
   const hits = useMemo(() => {
@@ -217,13 +235,53 @@ export function useContentHits(
   }, [current, device, remote, request, known]);
   return {
     hits,
-    offline: current?.offline ?? false,
+    offline: (current?.offline ?? false) && (forServer || !navigator.onLine),
+    deviceOnly,
     pending:
-      query.trim() !== '' &&
+      asked &&
       (current === null ||
         answer?.pending === true ||
         (device?.request === request && !device.complete)),
   };
+}
+
+const noTags: readonly TagNotes[] = [];
+
+/** The tags of the notes on this device, while a person types a tag filter. */
+export function useTagsToType(
+  query: string,
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+): readonly TagNotes[] {
+  const wanted = filterBeingTyped(query)?.name === 'tag';
+  const [found, setFound] = useState<{
+    readonly workspaceId: string;
+    readonly tags: readonly TagNotes[];
+  } | null>(null);
+  useEffect(() => {
+    if (!wanted || store === null || accountId === null) return;
+    let closed = false;
+    let stop: (() => void) | null = null;
+    void loadDeviceSearch().then((loaded) => {
+      if (closed) return;
+      const ask = (): void => {
+        loaded.deviceTags().then(
+          ({ tags }) => {
+            if (!closed) setFound({ workspaceId, tags });
+          },
+          () => {},
+        );
+      };
+      stop = loaded.onDeviceSearchStale(ask);
+      ask();
+    });
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [wanted, store, accountId, workspaceId]);
+  return found?.workspaceId === workspaceId ? found.tags : noTags;
 }
 
 /** The notes of one workspace, as the search of the device reads them. */
