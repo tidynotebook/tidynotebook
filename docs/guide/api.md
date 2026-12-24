@@ -56,6 +56,16 @@ curl --fail-with-body -H "$AUTH" \
   "$WORKSPACE/files/your-file-id/export"
 ```
 
+To find notes by tag, list the tags, and then list the notes of one tag. The
+notes of `recipe/dinner` are also in `recipe`:
+
+```bash
+curl --fail-with-body -H "$AUTH" "$WORKSPACE/tags"
+
+curl --fail-with-body -H "$AUTH" --get \
+  --data-urlencode "tag=recipe" "$WORKSPACE/tags/notes"
+```
+
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 
