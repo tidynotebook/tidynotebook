@@ -2,6 +2,7 @@ import { Decoration } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
 import type { DrawNode, NodeDrawers, PreviewCanvas } from './canvas.ts';
 import { cellMark } from './cells.ts';
+import { isTableDraft } from '../table-draft.ts';
 import { tableAlignments, type ColumnAlign } from './delimiter-row.ts';
 
 /** The hidden separator between two cells of a table row, as a cell. */
@@ -208,10 +209,12 @@ function drawTableRow(
 export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
   /** The columns of the table that the walk is in. */
   let alignments: readonly ColumnAlign[] = [];
-  const row: DrawNode = (node) => drawTableRow(draw, node, alignments);
+  let draft = false;
+  const row: DrawNode = (node) => draft || drawTableRow(draw, node, alignments);
   return {
     Table: (node) => {
-      alignments = drawTable(draw, node);
+      draft = isTableDraft(draw.state, node.from, node.to);
+      if (!draft) alignments = drawTable(draw, node);
       return true;
     },
     TableHeader: row,
@@ -223,6 +226,7 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     // anywhere else keeps its backslash.
     Escape: (node, parent) => {
       if (
+        draft ||
         parent !== 'TableCell' ||
         draw.doc.sliceString(node.from, node.to) !== '\\|' ||
         draw.touches(node.from, node.to)
@@ -237,7 +241,8 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
       // it as one node. The columns already state its alignment, and the
       // caret never stands on it, so the row never shows. Its line closes to
       // nothing, because an empty row still holds one line box.
-      if (parent !== 'Table') return false;
+      if (draft) draw.dim(node.from, node.to);
+      if (draft || parent !== 'Table') return false;
       draw.hide(node.from, node.to);
       draw.lineClass(node.from, node.to, 'cm-np-table-closed');
       return false;
