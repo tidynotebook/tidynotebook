@@ -33,12 +33,15 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import {
+  frontMatterTagAt,
+  frontMatterTags,
   restOfTag,
   scanTags,
   tagBeingTyped,
   tagKey,
   type TagMark,
 } from '@tidynotebook/markdown';
+import { frontMatterRange } from './front-matter.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
 import { insideLiteral } from './literal-context.ts';
 
@@ -62,12 +65,41 @@ const tagSource = Facet.define<NoteTagSource, NoteTagSource>({
   combine: (values) => values.at(-1) ?? {},
 });
 
-/** The tags on the lines of the given ranges, in order and each one time. */
+/** The longest properties that the editor reads for tags. */
+const maxPropertiesLength = 16_384;
+
+/** The properties of the note when they touch a range, or null. */
+function propertiesIn(
+  state: EditorState,
+  { from, to }: PreviewRange,
+): { readonly from: number; readonly text: string } | null {
+  const front = frontMatterRange(state);
+  return front === null ||
+    from >= front.to ||
+    to < front.from ||
+    front.to - front.from > maxPropertiesLength
+    ? null
+    : { from: front.from, text: state.sliceDoc(front.from, front.to) };
+}
+
+/**
+ * The tags on the lines of the given ranges, in order and each one time.
+ * The range of a tag in the properties has no `#`, because none stands there.
+ */
 export function tagsIn(
   state: EditorState,
   ranges: readonly PreviewRange[],
 ): readonly TagMark[] {
   const found: TagMark[] = [];
+  const [first] = ranges;
+  const front = first === undefined ? null : propertiesIn(state, first);
+  if (first !== undefined && front !== null)
+    for (const mark of frontMatterTags(front.text)) {
+      const from = front.from + mark.from;
+      const to = front.from + mark.to;
+      if (from <= first.to && to >= first.from)
+        found.push({ ...mark, from, to });
+    }
   let read = -1;
   for (const { from, to } of ranges)
     for (let at = Math.max(from, read + 1); at <= to;) {
@@ -174,21 +206,60 @@ export function matchingTags(
     .map(({ choice }) => choice);
 }
 
-function tagOption({ name, notes }: TagChoice): Completion {
+function tagOption({ name, notes }: TagChoice, mark: string): Completion {
   return {
-    label: `#${name}`,
+    label: `${mark}${name}`,
     detail: `${notes.toLocaleString('en')} ${notes === 1 ? 'note' : 'notes'}`,
     type: 'text',
   };
 }
 
+/** A place where a person can write a tag. */
+type TagPlace = PreviewRange & {
+  /** What stands before the name: `#` in the text, nothing in a property. */
+  readonly mark: '#' | '';
+  /** Whether the list waits for the first letter, or for its key. */
+  readonly waits: boolean;
+};
+
 /**
- * Offers the tags of the notes after a `#`.
+ * The place of the tag at the caret, also its part after the caret.
  *
- * A choice replaces the whole tag, also its part after the caret. The list
- * waits for the first letter in two places: at the start of a line, where a
- * `#` starts a heading as often as a tag, and before a word, where a person
- * makes a tag of that word and Enter must not replace it.
+ * The list waits for the first letter in three places: at the start of a line,
+ * where a `#` starts a heading as often as a tag, before a word, where a person
+ * makes a tag of that word and Enter must not replace it, and in a property,
+ * where no `#` asks for a tag.
+ */
+function tagPlace(state: EditorState, pos: number): TagPlace | null {
+  const front = propertiesIn(state, { from: pos, to: pos });
+  if (front !== null) {
+    const word = frontMatterTagAt(front.text, pos - front.from);
+    return word === null
+      ? null
+      : {
+          from: front.from + word.from,
+          to: front.from + word.to,
+          mark: '',
+          waits: front.from + word.from === pos,
+        };
+  }
+  const line = state.doc.lineAt(pos);
+  const typed = tagBeingTyped(line.text.slice(0, pos - line.from));
+  if (typed === null) return null;
+  const from = line.from + typed.from;
+  if (insideLiteral(state, from + 1)) return null;
+  const rest = restOfTag(line.text.slice(pos - line.from));
+  return {
+    from,
+    to: pos + rest.length,
+    mark: '#',
+    waits: typed.query === '' && (typed.from === 0 || rest !== ''),
+  };
+}
+
+/**
+ * Offers the tags of the notes after a `#`, and in the property `tags`. A
+ * choice replaces the whole tag at the caret.
  */
 export async function tagCompletion(
   context: CompletionContext,
@@ -196,21 +267,16 @@ export async function tagCompletion(
   const { state, pos } = context;
   const { choices } = state.facet(tagSource);
   if (choices === undefined) return null;
-  const line = state.doc.lineAt(pos);
-  const typed = tagBeingTyped(line.text.slice(0, pos - line.from));
-  if (typed === null) return null;
-  const rest = restOfTag(line.text.slice(pos - line.from));
-  if (
-    typed.query === '' &&
-    (typed.from === 0 || rest !== '') &&
-    !context.explicit
-  )
-    return null;
-  const from = line.from + typed.from;
-  if (insideLiteral(state, from + 1)) return null;
-  const options = matchingTags(await choices(), typed.query).map(tagOption);
+  const place = tagPlace(state, pos);
+  if (place === null) return null;
+  const { from, to, mark } = place;
+  if (place.waits && !context.explicit) return null;
+  const typed = state.sliceDoc(from + mark.length, pos);
+  const options = matchingTags(await choices(), typed).map((choice) =>
+    tagOption(choice, mark),
+  );
   if (context.aborted || options.length === 0) return null;
-  return { from, to: pos + rest.length, options, filter: false };
+  return { from, to, options, filter: false };
 }
 
 /** Whether the text before the caret is already the tag of a choice. */

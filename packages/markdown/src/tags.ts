@@ -289,6 +289,47 @@ function joined(ranges: SourceRange[]): readonly SourceRange[] {
   return result;
 }
 
+/** The tags among the values of the property, each range without a `#`. */
+function namedTags(
+  source: string,
+  values: readonly SourceRange[],
+): readonly TagMark[] {
+  return values.flatMap(({ from, to }) => {
+    const at = source.charAt(from) === '#' ? from + 1 : from;
+    const name = source.slice(at, to);
+    return validName(name) ? [{ ...tagOf(name), from: at, to }] : [];
+  });
+}
+
+/**
+ * The tags of the property `tags` in `front`, the front matter of a note from
+ * its first line up to its closing line. A range holds no `#`.
+ */
+export function frontMatterTags(front: string): readonly TagMark[] {
+  return namesTagProperty(front)
+    ? namedTags(front, tagProperty(front, 0).values)
+    : [];
+}
+
+/**
+ * The place of a tag at `position` in the property `tags` of `front`, or
+ * `null`. The range is the word that stands there and can be empty.
+ */
+export function frontMatterTagAt(
+  front: string,
+  position: number,
+): SourceRange | null {
+  // A letter at the place shows whether a word there is a value of the list.
+  const filled = `${front.slice(0, position)}x${front.slice(position)}`;
+  if (!namesTagProperty(filled)) return null;
+  const value = tagProperty(filled, 0).values.find(
+    ({ from, to }) => from <= position && position < to,
+  );
+  if (value === undefined) return null;
+  const from = front.charAt(value.from) === '#' ? value.from + 1 : value.from;
+  return from > position ? null : { from, to: value.to - 1 };
+}
+
 type NoteTags = {
   readonly tags: readonly NoteTag[];
   /** The values of the front matter that this module does not read. */
@@ -312,16 +353,11 @@ function readTree(tree: Root, source: string): NoteTags {
           source.slice(0, source.lastIndexOf('\n', front.to - 1) + 1),
           front.from,
         );
-  for (const { from, to } of property?.values ?? []) {
-    const at = source.charAt(from) === '#' ? from + 1 : from;
-    const name = source.slice(at, to);
-    if (validName(name))
-      tags.push({
-        ...tagOf(name),
-        range: { from: at, to },
-        place: 'front-matter',
-      });
-  }
+  for (const { from, to, name, key } of namedTags(
+    source,
+    property?.values ?? [],
+  ))
+    tags.push({ name, key, range: { from, to }, place: 'front-matter' });
   const unread = joined([...(property?.unread ?? [])]);
   const marks = candidates(source);
   if (marks.length === 0) return { tags, unread, addresses: [] };

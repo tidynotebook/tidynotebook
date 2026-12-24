@@ -46,6 +46,8 @@ export {
   renameTag,
   restOfTag,
   scanTags,
+  frontMatterTagAt,
+  frontMatterTags,
   tagBeingTyped,
   tagKey,
   tagLevels,
