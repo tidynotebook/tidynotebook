@@ -57,7 +57,10 @@ async function main(): Promise<void> {
       limitInputPixels: maxPixels,
       failOn: 'error',
     });
-    const metadata = await image.metadata();
+    const reading = image.metadata();
+    // The library has its threads now, so nothing starts another one.
+    process.permission.drop('worker');
+    const metadata = await reading;
     const format = metadata.format;
     if (!format || !allowedFormats.has(format)) {
       console.log(JSON.stringify(inspectionFailure('unsupported_media_type')));

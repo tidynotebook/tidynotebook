@@ -10,17 +10,19 @@
  * the child gets no permission to load native code, and Sharp then loads its
  * WebAssembly build. That code reaches the system only through functions of
  * Node, which the permissions do bind: the child reads its own program and the
- * one image. It writes no file, starts no process and opens no connection. It
- * also gets no environment, because the environment of the server holds
+ * one image. It writes no file, starts no process and opens no connection. Each
+ * thread of the library gets the same limits from `image-thread-limits.ts`. The
+ * child also gets no environment, because the environment of the server holds
  * secrets.
  */
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isAllowedMediaType } from '@tidynotebook/core';
 import type { AttachmentMediaType } from '@tidynotebook/core';
+import { createCheckPlaces } from './check-places.ts';
 import {
   inspectionErrors,
   inspectionFailure,
@@ -70,9 +72,12 @@ export function parseInspection(value: unknown): ImageInspectionResult | null {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const workerPath = existsSync(join(here, 'inspect-image-worker.js'))
-  ? join(here, 'inspect-image-worker.js')
-  : join(here, 'inspect-image-worker.ts');
+const programPath = (name: string): string =>
+  existsSync(join(here, `${name}.js`))
+    ? join(here, `${name}.js`)
+    : join(here, `${name}.ts`);
+const workerPath = programPath('inspect-image-worker');
+const threadLimits = pathToFileURL(programPath('image-thread-limits')).href;
 
 /** The files of the server package and of the packages that the worker loads. */
 const programRoots = [
@@ -85,8 +90,9 @@ const programRoots = [
 /**
  * The Node options of a process that reads only its program and one image.
  *
- * The library runs its threads as Node workers, which keep the permissions of
- * the process.
+ * The library runs its threads as Node workers. The module of `--import` gives
+ * them the same permissions, and the worker program gives up the permission to
+ * start more of them.
  */
 export function sandboxOptions(filePath: string): string[] {
   return [
@@ -94,6 +100,7 @@ export function sandboxOptions(filePath: string): string[] {
     '--allow-worker',
     ...[...programRoots, filePath].map((path) => `--allow-fs-read=${path}`),
     '--max-old-space-size=128',
+    `--import=${threadLimits}`,
   ];
 }
 
@@ -106,13 +113,46 @@ export type ImageInspectionLimits = {
 /** Enough for the pixel limit of the worker at four bytes for each pixel. */
 const defaultMemoryBytes = 512 * 1024 * 1024;
 
-export async function inspectImage(
+/**
+ * A check can need the memory of the whole library and one processor core, so
+ * a small server runs two at the same time.
+ */
+const inPlace = createCheckPlaces(2, 30_000);
+
+/** Why a check gave no answer, with no path and no content of the image. */
+export type ImageCheckFault = {
+  readonly exitCode: number | null;
+  readonly signal: string | null;
+  readonly detail: string;
+};
+
+let report: ((fault: ImageCheckFault) => void) | null = null;
+
+/** Sets the one observer of the checks with no answer, or `null` for none. */
+export function setImageCheckObserver(
+  observer: ((fault: ImageCheckFault) => void) | null,
+): void {
+  report = observer;
+}
+
+const longestDetail = 500;
+
+/**
+ * Checks one image. It throws an `OperationalError` when too many other checks
+ * run. The time limit starts with the process and not with the wait.
+ */
+export function inspectImage(
   filePath: string,
   declaredMediaType: string,
-  {
-    timeoutMs = 5000,
-    memoryBytes = defaultMemoryBytes,
-  }: ImageInspectionLimits = {},
+  limits: ImageInspectionLimits = {},
+): Promise<ImageInspectionResult> {
+  return inPlace(() => runInspection(filePath, declaredMediaType, limits));
+}
+
+function runInspection(
+  filePath: string,
+  declaredMediaType: string,
+  { timeoutMs = 5000, memoryBytes = defaultMemoryBytes }: ImageInspectionLimits,
 ): Promise<ImageInspectionResult> {
   return new Promise((resolve) => {
     execFile(
@@ -130,7 +170,7 @@ export async function inspectImage(
         maxBuffer: 1024 * 1024,
         env: {},
       },
-      (error, stdout) => {
+      (error, stdout, stderr) => {
         if (error) {
           if (error.killed) {
             resolve(inspectionFailure('timeout'));
@@ -138,6 +178,14 @@ export async function inspectImage(
           }
           const text = stdout.trim();
           if (!text) {
+            report?.({
+              exitCode: typeof error.code === 'number' ? error.code : null,
+              signal: error.signal ?? null,
+              detail: stderr
+                .replaceAll(filePath, '[image]')
+                .trim()
+                .slice(0, longestDetail),
+            });
             resolve(inspectionFailure('invalid_image'));
             return;
           }

@@ -197,13 +197,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "async function `uploadAttachment`",
-      "size": 208
+      "size": 196
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/attachments.ts",
       "match": "function `createAttachmentHandlers`",
-      "size": 375
+      "size": 363
     },
     {
       "rule": "max-lines-per-function",

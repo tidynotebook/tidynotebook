@@ -19,6 +19,8 @@ import {
   inspectImage,
   parseInspection,
   sandboxOptions,
+  setImageCheckObserver,
+  type ImageCheckFault,
   type ImageInspectionLimits,
 } from './inspect-image.ts';
 
@@ -338,7 +340,10 @@ await test('a missing inspection file cannot expose the local path', async () =>
   }
 });
 
-await test('a child that cannot start states only that the image is unreadable', async () => {
+await test('a child that cannot start states only that the image is unreadable', async (t) => {
+  const faults: ImageCheckFault[] = [];
+  setImageCheckObserver((fault) => faults.push(fault));
+  t.after(() => setImageCheckObserver(null));
   // The library needs more memory than this before it reads an image.
   assert.deepEqual(
     await inspectBytes(await sampleImage().png().toBuffer(), 'image/png', {
@@ -351,6 +356,12 @@ await test('a child that cannot start states only that the image is unreadable',
         'The image cannot be read. Export it as PNG, JPEG, GIF or WebP, then try again.',
     },
   );
+  const [fault] = faults;
+  assert.equal(faults.length, 1);
+  assert.equal(fault?.exitCode, 1);
+  assert.equal(fault.signal, null);
+  assert.ok(fault.detail.length > 0 && fault.detail.length <= 500);
+  assert.ok(!fault.detail.includes('image-inspection-'));
 });
 
 await test('an image that needs too much memory is refused as too large', async () => {
@@ -405,19 +416,29 @@ async function probe(allowed: string, other: string): Promise<unknown> {
       process.dlopen({ exports: {} }, allowed);
     }),
     environment: Object.keys(process.env).filter(
-      (name) => !name.startsWith('__'),
+      // The system of a Mac and the coverage of a test run add these.
+      (name) => !name.startsWith('__') && name !== 'NODE_V8_COVERAGE',
     ),
+    thread: await code(() => new Worker('', { eval: true })),
   };
   if (parentPort !== null) {
     parentPort.postMessage(answers);
     return answers;
   }
   const source = `(${probe.toString()})(...${JSON.stringify([allowed, other])})`;
-  const thread = new Worker(source, { eval: true });
-  const inThread = await new Promise((resolve, reject) => {
-    thread.on('message', resolve).on('error', reject);
-  });
-  process.stdout.write(JSON.stringify([answers, inThread]));
+  const inThread = (options: object) =>
+    new Promise((resolve, reject) => {
+      new Worker(source, { eval: true, ...options })
+        .on('message', resolve)
+        .on('error', reject);
+    });
+  process.stdout.write(
+    JSON.stringify([
+      answers,
+      await inThread({}),
+      await inThread({ execArgv: [] }),
+    ]),
+  );
   return answers;
 }
 
@@ -445,8 +466,13 @@ await test('the child and its threads reach the image and nothing else', async (
       network: 'ERR_ACCESS_DENIED',
       nativeCode: 'ERR_DLOPEN_DISABLED',
       environment: [],
+      thread: 'ERR_ACCESS_DENIED',
     };
-    assert.deepEqual(JSON.parse(output), [expected, expected]);
+    assert.deepEqual(JSON.parse(output), [
+      { ...expected, thread: 'allowed' },
+      expected,
+      expected,
+    ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
