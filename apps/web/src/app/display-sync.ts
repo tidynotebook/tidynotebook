@@ -22,13 +22,14 @@ export const unsentDisplay = createUnsentDisplay({
   },
   signedIn: keptAccountId,
   isConfirmed: isConfirmedAccount,
-  send: async (display) =>
-    (
-      await updatePreferences({
-        body: { display },
-        signal: AbortSignal.timeout(15_000),
-      })
-    ).data !== undefined,
+  async send(display) {
+    const { data, error } = await updatePreferences({
+      body: { display },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (data !== undefined) return 'stored';
+    return error.status === 400 ? 'refused' : 'failed';
+  },
   afterChanges: afterLast(300),
   onReturn: onPageReturn,
 });

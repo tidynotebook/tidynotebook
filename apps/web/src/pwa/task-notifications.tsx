@@ -1,8 +1,8 @@
 import {
   listNotificationChannels,
   updatePreferences,
-  type Account,
 } from '@tidynotebook/api-client';
+import { floatingTimeAt } from '@tidynotebook/core';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
@@ -10,6 +10,7 @@ import { useWorkspace } from '../app/workspace.ts';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { onWindowReturn } from '../lib/page-return.ts';
+import { taskZone } from '../lib/task-zone.ts';
 import { useNow } from '../shell/now.ts';
 import {
   clearChannelAttention,
@@ -20,14 +21,15 @@ import { syncPushChannel } from './push.ts';
 
 /** Whether the account follows this device, and this device moved. */
 function needsTimeZone(
-  tasks: Account['preferences']['tasks'] | undefined,
+  isAutomatic: boolean | undefined,
+  timeZone: string | null | undefined,
   deviceTimeZone: string,
 ): boolean {
   return (
-    tasks?.timeZoneAutomatic !== false &&
-    (!tasks?.timeZone ||
+    isAutomatic !== false &&
+    (!timeZone ||
       new Intl.DateTimeFormat('en', {
-        timeZone: tasks.timeZone,
+        timeZone,
       }).resolvedOptions().timeZone !== deviceTimeZone)
   );
 }
@@ -37,20 +39,24 @@ export default function TaskNotifications() {
   const { state } = useWorkspace(),
     { store } = useLocalStore();
   const id = account?.accountId,
-    preferences = account?.preferences.tasks;
+    preferences = account?.preferences.tasks,
+    zone = taskZone(preferences);
   const workspace = state.status === 'ready' ? state.workspaceId : null;
   const instant = useNow(60_000, true);
-  const date = new Intl.DateTimeFormat('en', {
-    timeZone: preferences?.timeZone ?? 'UTC',
-    dateStyle: 'short',
-  }).format(instant);
+  const { date } = floatingTimeAt(instant, zone);
   useEffect(() => {
     if (!id || !confirmed) return;
     let current = true;
     async function report() {
       if (document.visibilityState === 'hidden') return;
       const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (needsTimeZone(preferences, deviceTimeZone)) {
+      if (
+        needsTimeZone(
+          preferences?.timeZoneAutomatic,
+          preferences?.timeZone,
+          deviceTimeZone,
+        )
+      ) {
         const answer = await updatePreferences({
           body: {
             tasks: { deviceTimeZone, version: preferences?.version ?? 0 },
@@ -142,7 +148,7 @@ export default function TaskNotifications() {
         workspaceId,
         currentWorkspaces(),
         store,
-        preferences?.timeZone ?? 'UTC',
+        zone,
       );
       if (current && count !== null)
         await (count
@@ -170,14 +176,6 @@ export default function TaskNotifications() {
       off?.();
       window.removeEventListener('online', read.ask);
     };
-  }, [
-    id,
-    status,
-    workspace,
-    membershipKey,
-    store,
-    date,
-    preferences?.timeZone,
-  ]);
+  }, [id, status, workspace, membershipKey, store, date, zone]);
   return null;
 }

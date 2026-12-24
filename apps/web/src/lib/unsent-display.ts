@@ -11,7 +11,7 @@ import type { DisplayChange } from './display-settings.ts';
 type Unsent = ReadonlyMap<string, DisplayChange>;
 
 function membersOf(
-  { textSize, lineWidth, writingFont, accent }: DisplayChange,
+  { textSize, lineWidth, writingFont, accent, listSpacing }: DisplayChange,
   keeps: (name: keyof DisplayChange) => boolean,
 ): DisplayChange {
   return {
@@ -19,6 +19,7 @@ function membersOf(
     ...(lineWidth !== undefined && keeps('lineWidth') && { lineWidth }),
     ...(writingFont !== undefined && keeps('writingFont') && { writingFont }),
     ...(accent !== undefined && keeps('accent') && { accent }),
+    ...(listSpacing !== undefined && keeps('listSpacing') && { listSpacing }),
   };
 }
 
@@ -45,6 +46,9 @@ function unsentOf(source: string | null): Unsent {
     return new Map();
   }
 }
+
+/** The account refuses a value that its server does not know. */
+export type DisplayAnswer = 'stored' | 'refused' | 'failed';
 
 export type UnsentDisplay = {
   /** Keeps a change now and sends it soon. False when this device cannot keep it. */
@@ -82,8 +86,7 @@ export function createUnsentDisplay({
   readonly signedIn: () => string | null;
   /** Whether the server named the account, so the cookie is of this one. */
   readonly isConfirmed: (accountId: string) => boolean;
-  /** True when the account stored the change. */
-  readonly send: (change: DisplayChange) => Promise<boolean>;
+  readonly send: (change: DisplayChange) => Promise<DisplayAnswer>;
   /** Runs the last call after the changes of the person stop. */
   readonly afterChanges: (run: () => void) => void;
   /** Hears the next chance to send. Answers the function that stops it. */
@@ -112,6 +115,30 @@ export function createUnsentDisplay({
     for (const changed of watchers) changed();
   }
 
+  /**
+   * Sends a change and answers the members that the account stored.
+   *
+   * A server refuses a full change for one member that it does not know, so
+   * each member then goes alone and the refused one holds back no other.
+   */
+  async function deliver(
+    accountId: string,
+    change: DisplayChange,
+  ): Promise<DisplayChange> {
+    const answer = await send(change).catch(() => 'failed');
+    if (answer === 'stored') return change;
+    const names = Object.keys(change);
+    if (answer !== 'refused' || names.length < 2) return {};
+    let stored: DisplayChange = {};
+    for (const name of names) {
+      if (signedIn() !== accountId || !isConfirmed(accountId)) break;
+      const member = membersOf(change, (other) => other === name);
+      if ((await send(member).catch(() => 'failed')) === 'stored')
+        stored = { ...stored, ...member };
+    }
+    return stored;
+  }
+
   async function run(accountId: string): Promise<void> {
     if (running.has(accountId)) return;
     running.add(accountId);
@@ -126,17 +153,16 @@ export function createUnsentDisplay({
         break;
       }
       newer.delete(accountId);
-      const arrived = await send(change).catch(() => false);
-      if (arrived) {
-        const left = waiting(accountId);
-        if (
-          !keep(
-            accountId,
-            membersOf(left, (n) => left[n] !== change[n]),
-          )
+      const stored = await deliver(accountId, change);
+      const left = waiting(accountId);
+      if (
+        !keep(
+          accountId,
+          membersOf(left, (n) => left[n] !== stored[n]),
         )
-          break;
-      }
+      )
+        break;
+      const arrived = Object.keys(stored).length === Object.keys(change).length;
       if (changing === accountId) break;
       if (arrived || newer.has(accountId)) continue;
       report(accountId, true);

@@ -5,8 +5,8 @@
  * `attachments/`. An Obsidian vault holds the same Markdown with three
  * differences: pictures beside the notes, the settings of the tool and of a
  * file system, and wiki links. This module states what the import does with
- * each, as pure functions, so a unit test holds every case and the handler of
- * `import.ts` only reads the archive and commits.
+ * each, as pure functions. The import of the server reads them, and the
+ * browser reads them for its preview, so both leave out the same files.
  *
  * - The settings of a tool are not notes: the folders `.obsidian`, `.trash`
  *   and `.git`, the `__MACOSX` folder of a macOS archive, `.DS_Store`, and a
@@ -29,13 +29,13 @@
  * text of the archive, which the import already checked.
  */
 import { attachmentMediaTypeOf } from '@tidynotebook/core';
+import { markdownLimits } from './limits.ts';
+import { rewriteRelativeReferences } from './rewrite.ts';
 import {
   convertWikiLinks,
-  markdownLimits,
-  rewriteRelativeReferences,
   wikiLinkResolver,
   type WikiResolver,
-} from '@tidynotebook/markdown';
+} from './wiki-links.ts';
 
 /** The folder that holds every picture of a workspace. */
 export const attachmentsFolder = 'attachments/';

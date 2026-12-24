@@ -6,36 +6,54 @@ Your notes are plain Markdown files (`.md`), so many other apps can open them.
 
 ## Bring in your notes
 
-1. **Make a zip file**
+You can import Markdown files (`.md`), text files (`.txt`), pictures, a folder
+of them, or a zip file. If your notes are in another Markdown app, use the
+folder where that app keeps them, or its Markdown export.
 
-   Put your Markdown files and pictures in one folder, and make a zip file of
-   it. If your notes are in another Markdown app, use the folder where that app
-   keeps them.
+1. **Open the import**
 
-2. **Open the workspace**
+   In the sidebar, open the menu of **All notes** and select **Import notes…**.
+   The same item is in **Settings**, then **Export and import**.
 
-   The notes go into the workspace that is open. For a large number of notes,
-   [make a new workspace](workspaces.md) first.
+2. **Choose the files**
 
-3. **Import the file**
+   Select **Choose files** or **Choose a folder**. On a computer, you can also
+   drop the files on a folder in the sidebar.
 
-   Open **Settings**, then **Export and import**. Beside **Import workspace**,
-   select **Import** and choose the zip file.
+3. **Look at what comes in**
 
-Your notes are now in the sidebar, in the same folders as before. The app also
-does this for you:
+   The app shows how many notes and pictures come in and which files stay out.
+   Nothing changes before you select **Import**. You can choose the folder that
+   gets the notes, or put everything in a new folder. If your files have one top
+   folder, the new folder takes its place.
+
+4. **Select Import**
+
+   You can close the window and continue to work, but keep the app open. A
+   message tells you when the import ends. Until the server stores the notes,
+   you can select **Stop the import**, and nothing comes in.
+
+If the workspace has a note or a picture with the same name already, you choose
+what to do:
+
+- **Keep both** gives the new file a number in its name.
+- **Skip** leaves the new file out.
+
+An import never changes or replaces the notes that you have.
+
+Your notes keep their folders. The app also does this for you:
 
 - It puts pictures in the folder `attachments` and corrects the links to them.
 - It changes links such as `[[Plan]]` and `![[photo.png]]` to normal Markdown
   links.
-- It leaves out files that are not notes or pictures, and the settings folders
-  of other apps. It tells you what it left out.
+- It leaves out files that are not notes or pictures, damaged files, and the
+  settings folders of other apps. It tells you which files it left out.
 
-If a note with the same name is already in the same folder, the import stops.
-Rename one of the two notes and import again.
+An import needs a connection. If the connection stops, select **Retry the
+import** to continue, or **Cancel the import**.
 
-If a note is not plain UTF-8 text, the import stops before it saves a note, and
-tells you the name of that note. Save the note as UTF-8 and import again.
+The app also reads text in UTF-16 and in the older encoding of Windows. A file
+that is not text stays out, and the report tells you its name.
 
 ## Export one note
 
@@ -68,5 +86,6 @@ sidebar, wait until the message goes away.
 
 - If you import an export again, you get your notes and pictures back. The
   to-dos do not come back, because the app does not import them.
-- One zip file can have up to 65,534 files and 4 GiB. If you have more, make
-  smaller zip files and import each one.
+- One import can have up to 65,534 files and 4 GiB. If you have more, import one
+  folder at a time.
+- A note can have up to 1 MB of text, and a picture up to 20 MB.

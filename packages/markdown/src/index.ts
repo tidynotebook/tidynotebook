@@ -32,7 +32,12 @@ export {
   withinParseLimits,
 } from './parse.ts';
 export type { AttachmentRef, NoteLink, SourceRange } from './links.ts';
-export { extractAttachmentRefs, extractLinks, indexNote } from './links.ts';
+export {
+  extractAttachmentRefs,
+  extractLinks,
+  indexNote,
+  searchableNote,
+} from './links.ts';
 export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';
 export {
   distinctTags,
@@ -153,4 +158,22 @@ export {
   wikiLinkResolver,
   wikiNotePath,
 } from './wiki-links.ts';
+export type {
+  ArchiveLinks,
+  EntryRole,
+  SkippedFiles,
+} from './archive-layout.ts';
+export {
+  appleDoubleFolder,
+  appleDoublePrefix,
+  archiveLinks,
+  attachmentsFolder,
+  entryRole,
+  importedNoteText,
+  placedPictures,
+  skippedFiles,
+  skippedKind,
+  toolEntry,
+  utf8Bytes,
+} from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';

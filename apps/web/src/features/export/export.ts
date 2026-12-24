@@ -86,17 +86,19 @@ function refuse(error: unknown): Error {
  */
 const importRefusals: Readonly<Record<string, string>> = {
   path_conflict:
-    'A note or an image in this workspace has the same name as a file in the zip file. Rename or move it, then import again.',
+    'A note or an image in this workspace has the same name as a file of this import. Look at the choices, then import again.',
   unauthenticated: 'Sign in again to import your notes.',
   payload_too_large:
-    'The zip file is too large. Put the files in smaller zip files and import each one.',
-  archive_too_many_files: `The zip file has more than ${String(maxArchiveEntries)} files. Put the files in smaller zip files and import each one.`,
-  archive_too_large: `A file in the zip file is larger than ${productName} can take, or all the files together are. Remove the large files or put the files in smaller zip files, then import again.`,
-  archive_invalid: `This file is not a zip file that ${productName} can read. Make the zip file again and import it.`,
+    'These files are too large for one import. Import one folder at a time.',
+  archive_too_many_files: `One import can have ${String(maxArchiveEntries)} files. Import one folder at a time.`,
+  archive_too_large: `A file is larger than ${productName} can take, or all the files together are. Leave out the large files or import one folder at a time.`,
+  archive_invalid: `${productName} cannot read these files. Import them again.`,
   unsupported_media_type:
-    'The zip file can hold only Markdown files and images. Remove the other files and import again.',
+    'An import can have only Markdown files and images. Leave out the other files and import again.',
+  invalid_content:
+    'The server cannot read one of these files. An image can be damaged. Import fewer files at a time to find it.',
   storage_full:
-    'The server has no room for this zip file now. Try again later, or ask the administrator for more room.',
+    'The server has no room for these files now. Try again later, or ask the administrator for more room.',
   storage_unavailable:
     'The server storage is temporarily unavailable. Try the import again.',
   import_commit_unknown:
@@ -107,13 +109,12 @@ const importRefusals: Readonly<Record<string, string>> = {
   quota_exceeded:
     'Your account has no room for these files. Delete some notes or images, then import again.',
   unrenderable_note:
-    'A note in the zip file cannot be read as Markdown. Change the note, then import again.',
+    'A note of this import cannot be read as Markdown. Change the note, then import again.',
   // The zip file goes up in parts. A part that stops, and an import that the
   // server no longer holds, both ask for the whole file.
   request_timeout:
-    'The zip file stopped on its way to the server. Check the connection, then import again.',
-  not_found:
-    'The server no longer holds this import. Import the zip file again.',
+    'The files stopped on their way to the server. Check the connection, then import again.',
+  not_found: 'The server no longer holds this import. Import the files again.',
 };
 
 function importReason(error: unknown): unknown {
@@ -140,7 +141,7 @@ export function importRefusalMessage(error: unknown): string {
   return (
     archiveJobMessage(code) ??
     importRefusals[code] ??
-    'The import did not finish. Check the zip file and try again.'
+    'The import did not finish. Check the files and try again.'
   );
 }
 
@@ -470,27 +471,34 @@ export async function completeWithRetries<T extends ImportAnswer>(
   return answer;
 }
 
-/** A wait on the clock of the browser. */
-function waitFor(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** A wait on the clock of the browser, which a stop ends early. */
+function waitFor(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+    signal?.addEventListener('abort', () => resolve(), { once: true });
+  });
 }
 
 async function sendImportWithRetries(
   step: 'part' | 'delete',
   send: () => Promise<ImportAnswer>,
   delays: readonly number[],
+  signal?: AbortSignal,
 ): Promise<ImportAnswer> {
   const attempt = () =>
     send().catch((error: unknown): ImportAnswer => ({ error }));
   let answer = await attempt();
   for (const delay of delays) {
-    if (importResponse(step, answer).action !== 'retry') return answer;
+    if (signal?.aborted || importResponse(step, answer).action !== 'retry')
+      return answer;
     const retry = answer.response?.headers.get('retry-after');
     await waitFor(
       retry && /^\d+$/.test(retry)
         ? Math.min(Number(retry) * 1000, 30_000)
         : delay,
+      signal,
     );
+    if (signal?.aborted) return answer;
     answer = await attempt();
   }
   return answer;
@@ -557,6 +565,18 @@ async function discardImport(
   );
 }
 
+/** Removes the saved parts of an upload that a person gives up. */
+export function cancelImport(
+  workspaceId: string,
+  importId: string,
+): Promise<void> {
+  return discardImport(
+    workspaceId,
+    importId,
+    new Error('The import was cancelled.'),
+  );
+}
+
 /** Retries completion with the upload that already holds the ZIP. */
 export async function resumeImport(
   workspaceId: string,
@@ -566,7 +586,7 @@ export async function resumeImport(
     completeWorkspaceImport({ path: { workspaceId, importId } }).catch(
       (error: unknown) => ({ error, data: undefined }),
     );
-  const answer = await completeWithRetries(complete, waitFor);
+  const answer = await completeWithRetries(complete, (delay) => waitFor(delay));
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
     if (action === 'retry' || action === 'offer-retry')
@@ -593,10 +613,21 @@ export async function resumeImport(
  * completion reads it on the server. A completion that a busy server refused
  * tries again. A temporary part failure keeps the upload so a retry can
  * continue from that part.
+ *
+ * `signal` stops the upload and removes its parts. It has no effect after the
+ * last part, because the server then stores the files.
  */
 export async function importAll(
   workspaceId: string,
-  file: File,
+  file: Blob,
+  {
+    signal,
+    onProgress,
+  }: {
+    readonly signal?: AbortSignal;
+    /** Runs with the bytes that the server has, and with all bytes last. */
+    readonly onProgress?: (sent: number) => void;
+  } = {},
 ): Promise<ImportResult> {
   const started = await startWorkspaceImport({
     path: { workspaceId },
@@ -612,21 +643,28 @@ export async function importAll(
   async function sendFrom(partNumber: number): Promise<ImportResult> {
     for (const part of parts.slice(partNumber - 1)) {
       const body = file.slice(part.start, part.end);
+      onProgress?.(part.start);
       const sent = await sendImportWithRetries(
         'part',
         () =>
           sendWorkspaceImportPart({
             path: { workspaceId, importId, partNumber: part.partNumber },
             body,
+            ...(signal === undefined ? {} : { signal }),
           }),
         [1_000, 2_000, 4_000],
+        signal,
       );
+      if (signal?.aborted) {
+        await cancelImport(workspaceId, importId);
+        signal.throwIfAborted();
+      }
       const { action } = importResponse('part', sent);
       if (action === 'accepted') continue;
       if (action === 'retry')
         throw new ResumableImportError(
           importId,
-          'The ZIP upload stopped. Retry the import to continue the upload.',
+          'The upload stopped. Retry the import to continue.',
           () => sendFrom(part.partNumber),
         );
       const refusal = refuseImport(sent.error);
@@ -634,6 +672,7 @@ export async function importAll(
         await discardImport(workspaceId, importId, refusal);
       throw refusal;
     }
+    onProgress?.(file.size);
     return resumeImport(workspaceId, importId);
   }
   return sendFrom(1);
