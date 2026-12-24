@@ -4,6 +4,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { currentTasks } from './current-tasks.ts';
+import { counted } from './lists.ts';
 import {
   focusOrHeading,
   pageHeading,
@@ -126,9 +127,6 @@ export function focusKeeper(
     focusOrHeading(stays ?? next, heading);
   };
 }
-
-export const counted = (count: number) =>
-  count === 1 ? '1 task' : `${count} tasks`;
 
 /** Names the one task of a change, or counts the tasks of a larger one. */
 export const named = (

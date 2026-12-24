@@ -6,10 +6,10 @@
 import type { Task } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { deadlineLabel } from './date-labels.ts';
+import { counted } from './lists.ts';
 import { focusOrHeading } from './row-focus.ts';
 import { dueOn } from './schedule.ts';
 import {
-  counted,
   createUndo,
   focusKeeper,
   named,

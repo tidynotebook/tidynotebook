@@ -13,6 +13,7 @@ import { useRowActions } from './use-row-actions.ts';
 import { useRowEditor } from './use-row-editor.ts';
 import { useTaskChanges } from './use-task-changes.ts';
 import { useTaskCompletion } from './use-task-completion.ts';
+import { useTaskDrag } from './use-task-drag.ts';
 import { useTaskListData, type TaskListInput } from './use-task-list-data.ts';
 import { useTaskPicks } from './use-task-picks.ts';
 import { useTaskSelection } from './use-task-selection.ts';
@@ -110,9 +111,11 @@ export function useTaskList(input: TaskListInput) {
     fail,
   });
   const picks = useTaskPicks(editor.groups, commands.readOnly);
+  const drag = useTaskDrag(changes.reschedule);
   const actions = useRowActions({
     commands,
     picks,
+    drag,
     selection,
     selected,
     complete(...completed) {
@@ -153,6 +156,7 @@ export function useTaskList(input: TaskListInput) {
     commands,
     selection,
     picks,
+    drag,
     completionContext: completion.context,
     editor,
     actions,

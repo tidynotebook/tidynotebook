@@ -19,6 +19,21 @@ from `p1`, the highest, to `p4`.
 is due today, unless you type another date. **Inbox** shows to-dos without a
 date, and **Upcoming** shows later dates.
 
+## Plan your week
+
+**Upcoming** shows a week above the to-dos, with the number of to-dos on each
+day. Use the arrows to go to a later week.
+
+- **Go to a day:** select it. If the day has no to-dos, the app opens a new one
+  for that day.
+- **Move a to-do to a day:** on a computer, drag it to the day in the week or in
+  the list. On a phone, open its menu, choose **Select**, and then select the day.
+- **Move more than one:** select them first. Then drag one of them, or select the
+  day.
+
+The time of each to-do stays. Select **Undo** in the message to take the move
+back.
+
 ## Finish, change or remove it
 
 - **Finish:** select the check box. If the to-do repeats, it moves to its next
