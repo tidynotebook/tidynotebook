@@ -9,6 +9,7 @@ import { createRoomLocks } from './room-locks.ts';
 import {
   noteOf,
   roomKey,
+  stop,
   type LiveConnection,
   type LiveRooms,
   type OpenNotePresence,
@@ -152,11 +153,7 @@ export function createLiveCluster(
     for (const local of physical.values()) {
       for (const [roomId, route] of local.routes)
         if (route.epoch === 'remote')
-          local.connection.emit({
-            kind: 'noteStopped',
-            roomId,
-            reason: 'unavailable',
-          });
+          stop(local.connection, roomId, 'unavailable');
       local.routes.clear();
     }
     for (const remote of remoteById.values()) rooms.remove(remote.connection);
@@ -295,6 +292,8 @@ export function createLiveCluster(
         const roomId = readProperty(message, 'roomId');
         if (typeof roomId === 'string') {
           const route = routes.get(roomId);
+          // The process that holds the room can answer after the route ended.
+          if (route === undefined && message['kind'] !== 'noteStopped') return;
           if (
             message['kind'] === 'noteStopped' ||
             message['access'] === 'removed'
@@ -353,11 +352,7 @@ export function createLiveCluster(
           for (const [roomId, route] of local.routes) {
             if (route.epoch !== 'remote') continue;
             if (route.acknowledged + remoteLifetimeMs <= now)
-              local.connection.emit({
-                kind: 'noteStopped',
-                roomId,
-                reason: 'unavailable',
-              });
+              stop(local.connection, roomId, 'unavailable');
             else void forward(local, 'refresh', route);
           }
         }
@@ -393,16 +388,18 @@ export function createLiveCluster(
           return;
         }
         const key = roomKey(note);
-        if (!relay.listening()) {
-          connection.emit({
-            kind: 'noteStopped',
-            roomId,
-            reason: 'unavailable',
-          });
-          return;
-        }
+        if (!relay.listening()) return stop(connection, roomId, 'unavailable');
         await locks.whileJoining(key, async () => {
-          const owned = await relay.acquire(key);
+          const owned = await relay.acquire(key).catch(() => null);
+          // The stream also carries the other notes, so only this one stops.
+          if (owned === null) {
+            const joined = local.routes.get(roomId);
+            if (joined?.epoch === 'remote')
+              await forward(local, 'leaveNote', joined, { roomId }).catch(
+                () => {},
+              );
+            return stop(local.connection, roomId, 'unavailable');
+          }
           if (!physical.has(connection)) return;
           const route: Route = {
             key,

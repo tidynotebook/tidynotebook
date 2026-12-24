@@ -1,3 +1,9 @@
+-- Binds a client of a live note to the account that uses it.
+--
+-- The function takes no workspace lock. The key share lock on the file orders
+-- it with a permanent deletion: `notesapp_purge_files` removes the file before
+-- the bindings. A save locks its files FOR NO KEY UPDATE, which a key share
+-- lock passes, so a binding waits only for a save that adds the same binding.
 CREATE OR REPLACE FUNCTION public.notesapp_bind_note_client(p_workspace uuid, p_file uuid, p_epoch integer, p_client bigint)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -9,7 +15,8 @@ DECLARE
   caller_role text;
   binding public.note_client_bindings%ROWTYPE;
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext(p_workspace::text)::bigint);
+  PERFORM 1 FROM public.files
+    WHERE workspace_id = p_workspace AND id = p_file FOR KEY SHARE;
   caller_role := public.notesapp_member_role(p_workspace);
   IF caller_role IS NULL OR NOT public.notesapp_workspace_live_collaboration(p_workspace) OR NOT EXISTS (
     SELECT 1 FROM public.note_documents d JOIN public.files f
