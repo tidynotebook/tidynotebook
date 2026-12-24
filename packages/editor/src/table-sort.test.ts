@@ -1,11 +1,12 @@
 /** The order that a sort gives to the rows of a table. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type ChangeSet } from '@codemirror/state';
+import * as Y from 'yjs';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
-import { tableAt, tableData, tableEditSpec } from './table-grid.ts';
-import { sortedPlaces, sortRowsEdit } from './table-sort.ts';
+import { tableAt, tableData } from './table-grid.ts';
+import { sortedPlaces, sortRowsSpec } from './table-sort.ts';
 
 function sorted(
   cells: readonly string[],
@@ -30,7 +31,7 @@ function sortedNote(
   direction: 'ascending' | 'descending',
 ): string | null {
   const state = stateOf(text);
-  const spec = tableEditSpec(state, sortRowsEdit(direction));
+  const spec = sortRowsSpec(state, direction);
   if (spec === null) return null;
   const next = state.update(spec).state;
   const caret = next.selection.main.head;
@@ -86,6 +87,48 @@ await test('a column of amounts sorts by its numbers', () => {
   }
 });
 
+await test('words in a column of amounts come after its numbers', () => {
+  const cells = ['TBD', '10', '', '2.5', 'n/a', '-', '1.25'];
+  assert.deepEqual(sorted(cells), ['1.25', '2.5', '10', '-', 'n/a', 'TBD', '']);
+  assert.deepEqual(sorted(cells, 'descending'), [
+    '10',
+    '2.5',
+    '1.25',
+    'TBD',
+    'n/a',
+    '-',
+    '',
+  ]);
+});
+
+await test('a column that hides its decimal mark reads as the person writes', () => {
+  const order = (cells: readonly string[], locale: string) =>
+    sortedPlaces(cells, 'ascending', locale).map((place) => cells[place]);
+  assert.deepEqual(order(['1.200 €', '80 €'], 'de'), ['80 €', '1.200 €']);
+  assert.deepEqual(order(['1.200 €', '80 €'], 'en'), ['1.200 €', '80 €']);
+  assert.deepEqual(order(['1,200', '80'], 'en'), ['80', '1,200']);
+  assert.deepEqual(order(['1,200', '80'], 'de'), ['1,200', '80']);
+  assert.deepEqual(order(['1.200', '80', '2.5'], 'de'), ['1.200', '2.5', '80']);
+});
+
+await test('a cell sorts without its HTML tags, but code and links keep them', () => {
+  assert.deepEqual(sorted(['<b>pear</b>', 'fig', 'apple<br/>']), [
+    'apple<br/>',
+    'fig',
+    '<b>pear</b>',
+  ]);
+  assert.deepEqual(sorted(['`<p>`', '', '`<a>`', '`<b>`']), [
+    '`<a>`',
+    '`<b>`',
+    '`<p>`',
+    '',
+  ]);
+  assert.deepEqual(sorted(['<https://b.example>', '<https://a.example>']), [
+    '<https://a.example>',
+    '<https://b.example>',
+  ]);
+});
+
 await test('an empty cell goes to the end and equal cells keep their order', () => {
   assert.deepEqual(sorted(['b', '', 'a']), ['a', 'b', '']);
   assert.deepEqual(sorted(['b', '', 'a'], 'descending'), ['b', 'a', '']);
@@ -105,22 +148,124 @@ await test('the rows move whole, below their header, with the caret', () => {
     `Text\n\n| Name | Cost |\n| ---- | ---: |\n${rows}\n\nEnd`;
   assert.equal(
     sortedNote(
-      table('| b    | 10‸ |\n| a    | 9  |\n| c    |    |'),
+      table('| b    | 10‸ |\n| a | 9  |  \n| c    |    |'),
       'ascending',
     ),
-    table('| a    |    9 |\n| b    |   10‸ |\n| c    |      |')
-      .replace('|    9 |', '| 9    |')
-      .replace('|   10‸ |', '| 10‸   |'),
+    table('| a | 9  |  \n| b    | 10‸ |\n| c    |    |'),
   );
   assert.equal(
     sortedNote('| N‸ |\n| --- |\n| 1 |\n| 2 |', 'descending'),
-    '| N‸   |\n| --- |\n| 2   |\n| 1   |',
+    '| N‸ |\n| --- |\n| 2 |\n| 1 |',
+  );
+  assert.equal(
+    sortedNote('> | N |\n> |---|\n> | 2 |\n> | 1‸ |', 'ascending'),
+    '> | N |\n> |---|\n> | 1‸ |\n> | 2 |',
   );
 });
 
 await test('a table that is in order does not change', () => {
   assert.equal(sortedNote('| N |\n|---|\n| 1‸ |\n| 2 |', 'ascending'), null);
   assert.equal(sortedNote('| N‸ |\n|---|', 'ascending'), null);
+});
+
+await test('a long table that the parser did not finish sorts whole', () => {
+  const rows = Array.from(
+    { length: 1_200 },
+    (_, index) => `| ${String((index * 7) % 1_200)} | row ${String(index)} |`,
+  );
+  const top = '| Count | Name |\n| --- | --- |\n';
+  const doc = `${top}${rows.join('\n')}\n\nEnd`;
+  for (const anchor of [2, top.length + 2, doc.length - 22]) {
+    const state = EditorState.create({ doc, extensions: [noteMarkdown()] });
+    const spec = sortRowsSpec(state, 'ascending', anchor);
+    assert.ok(spec !== null, `no sort at ${String(anchor)}`);
+    const lines = state.update(spec).state.doc.toString().split('\n');
+    assert.deepEqual(lines.slice(-2), ['', 'End']);
+    assert.deepEqual([...lines.slice(2, -2)].sort(), [...rows].sort());
+    assert.deepEqual(
+      lines.slice(2, -2).map((line) => Number(/\d+/.exec(line)?.[0])),
+      rows.map((_, index) => index),
+    );
+  }
+});
+
+/** Writes one edit of a view to its live text, as the sync plugin does. */
+function write(text: Y.Text, changes: ChangeSet): void {
+  let moved = 0;
+  text.doc?.transact(() => {
+    changes.iterChanges((from, to, _fromB, _toB, insert) => {
+      if (to > from) text.delete(from + moved, to - from);
+      if (insert.length > 0) text.insert(from + moved, insert.toString());
+      moved += insert.length - (to - from);
+    });
+  });
+}
+
+/** The note after two people sort it before their changes meet. */
+function sortedByTwo(
+  note: string,
+  sorts: readonly { column: number; direction: 'ascending' | 'descending' }[],
+): string {
+  const start = new Y.Doc();
+  start.getText('note').insert(0, note);
+  const shared = Y.encodeStateAsUpdate(start);
+  const updates = sorts.map(({ column, direction }) => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, shared);
+    const state = stateOf(note.replace(`C${String(column)}`, '‸$&'));
+    const spec = sortRowsSpec(state, direction);
+    if (spec !== null) write(doc.getText('note'), state.update(spec).changes);
+    return Y.encodeStateAsUpdate(doc);
+  });
+  for (const update of updates) Y.applyUpdate(start, update);
+  return start.getText('note').toJSON();
+}
+
+await test('two people who sort one table at the same time keep each row whole', () => {
+  const random = seededRandom(20_261_226);
+  const names = ['Ann Clark', 'Henry Moss', 'Ana Clarke', 'Hen', ''] as const;
+  for (let round = 0; round < 150; round += 1) {
+    const rows = Array.from({ length: 2 + random.below(12) }, (_, index) => [
+      random.pick(names),
+      String(random.below(30)),
+      `row ${String(index)}`,
+    ]);
+    const lead = random.pick(['', '> '] as const);
+    const note = [
+      'Text',
+      '',
+      '| C0 | C1 | C2 |',
+      '| --- | --- | --- |',
+      ...rows.map((row) => `| ${row.join(' | ')} |`),
+      '',
+      'End',
+    ]
+      .map((line) => `${lead}${line}`)
+      .join('\n');
+    const first = { column: random.below(2), direction: 'ascending' } as const;
+    const second = {
+      column: random.below(2),
+      direction: random.pick(['ascending', 'descending'] as const),
+    };
+    for (const pair of [
+      [first, first],
+      [first, second],
+    ]) {
+      const merged = sortedByTwo(note, pair);
+      const state = stateOf(merged.replace('C0', '‸C0'));
+      const table = tableAt(state, state.selection.main.head);
+      assert.ok(table !== null, merged);
+      const found = new Set(
+        tableData(state, table).body.map((row) => row.join('|')),
+      );
+      assert.deepEqual(
+        found,
+        new Set(rows.map((row) => row.join('|'))),
+        `${note}\n\n${merged}`,
+      );
+      assert.ok(merged.endsWith(`\n${lead}\n${lead}End`), merged);
+    }
+  }
 });
 
 await test('a sort of random tables keeps each row and does not sort again', () => {
@@ -144,7 +289,7 @@ await test('a sort of random tables keeps each row and does not sort again', () 
     );
     const state = stateOf(`| ‸K | N |\n| --- | --- |\n${rows.join('\n')}\n`);
     for (const direction of ['ascending', 'descending'] as const) {
-      const spec = tableEditSpec(state, sortRowsEdit(direction));
+      const spec = sortRowsSpec(state, direction);
       if (spec === null) continue;
       const next = parsedWhole(state.update(spec).state);
       const [before, after] = [state, next].map((each) => {
@@ -157,7 +302,7 @@ await test('a sort of random tables keeps each row and does not sort again', () 
         after?.body.map((row) => row.join('|')).sort(),
         before?.body.map((row) => row.join('|')).sort(),
       );
-      assert.equal(tableEditSpec(next, sortRowsEdit(direction)), null);
+      assert.equal(sortRowsSpec(next, direction), null);
     }
   }
 });

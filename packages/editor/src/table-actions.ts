@@ -16,7 +16,7 @@ import {
   tableEditSpec,
   type TableEdit,
 } from './table-grid.ts';
-import { sortRowsEdit } from './table-sort.ts';
+import { sortRowsSpec } from './table-sort.ts';
 
 /** Every action on the rows and the columns of a table. */
 export type TableActionId =
@@ -129,11 +129,11 @@ export const tableActionRows: readonly {
   {
     id: 'table-sort-ascending',
     label: 'Sort A to Z',
-    spec: gridEdit(sortRowsEdit('ascending')),
+    spec: (state, pos) => sortRowsSpec(state, 'ascending', pos),
   },
   {
     id: 'table-sort-descending',
     label: 'Sort Z to A',
-    spec: gridEdit(sortRowsEdit('descending')),
+    spec: (state, pos) => sortRowsSpec(state, 'descending', pos),
   },
 ];

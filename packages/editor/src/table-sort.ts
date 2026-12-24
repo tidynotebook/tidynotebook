@@ -1,19 +1,26 @@
 /**
  * Sorts the rows of a table by the text of one column.
  *
- * A person reads the text and not its marks, so `**b**` sorts as `b`. A column
- * of amounts, such as `$1,200.50` or `3 kg`, sorts by its numbers. Every other
- * column sorts as words, where `item 2` comes before `item 10` and a date such
- * as `2026-01-31` comes in its order. An empty cell goes to the end in both
- * directions, and equal cells keep their order.
+ * A person reads the text and not its marks, so `**b**` sorts as `b`. Amounts
+ * of one unit, such as `$1,200.50` or `3 kg`, sort by their numbers, and words
+ * such as `TBD` in their column come after them. Every other column sorts as
+ * words, where `item 2` comes before `item 10` and a date such as `2026-01-31`
+ * comes in its order. An empty cell comes last. The words after the amounts
+ * and the empty cells keep these places in both directions, and equal cells
+ * keep their order.
  */
-import type { TableEdit } from './table-grid.ts';
+import type { EditorState, TransactionSpec } from '@codemirror/state';
+import { cellAt, tableData, wholeTableAt } from './table-grid.ts';
 
 export type SortDirection = 'ascending' | 'descending';
+
+/** An escaped character or code, which stay, or a tag of HTML. */
+const literalOrTag = /\\.|(`+)[^`]+\1|<\/?[a-z][a-z\d-]*(?:\s[^<>]*)?\/?>/gi;
 
 /** The text that a person reads in a cell. */
 function readText(cell: string): string {
   return cell
+    .replace(literalOrTag, (part) => (part.startsWith('<') ? '' : part))
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')
     .replace(/[*_~`]|==/g, '')
@@ -46,10 +53,13 @@ function readAmount(text: string): Amount | null {
 
 /**
  * The mark of the decimals in a column of amounts, or `null` when its cells
- * do not agree. `1,200` alone reads as a thousand and `1.200` alone as one
- * and a part, unless another cell of the column shows the other form.
+ * do not agree. A column with only cells such as `1.200` does not show it, so
+ * these cells read as the person writes numbers.
  */
-function decimalMark(amounts: readonly Amount[]): '.' | ',' | null {
+function decimalMark(
+  amounts: readonly Amount[],
+  locale: string | undefined,
+): '.' | ',' | null {
   const decimals = new Set<string>();
   for (const { digits } of amounts) {
     const marks = digits.match(/[.,]/g) ?? [];
@@ -60,23 +70,34 @@ function decimalMark(amounts: readonly Amount[]): '.' | ',' | null {
     else if (!/^[1-9]\d{0,2}[.,]\d{3}$/.test(digits)) decimals.add(last);
   }
   if (decimals.size > 1) return null;
-  return decimals.has(',') ? ',' : '.';
+  if (decimals.size === 1) return decimals.has(',') ? ',' : '.';
+  const own = new Intl.NumberFormat(locale)
+    .formatToParts(1.5)
+    .find(({ type }) => type === 'decimal');
+  return own?.value === ',' ? ',' : '.';
 }
 
-/** The numbers of a column of amounts of one unit, or `null` for words. */
-function numbersOf(texts: readonly string[]): readonly number[] | null {
+/**
+ * The number of each amount in a column, with `null` for a word. The result
+ * is `null` when the column has no amounts of one unit.
+ */
+function numbersOf(
+  texts: readonly string[],
+  locale: string | undefined,
+): readonly (number | null)[] | null {
   const amounts = texts.map(readAmount);
   const read = amounts.filter((value) => value !== null);
-  if (read.length < amounts.length) return null;
-  if (new Set(read.map(({ unit }) => unit)).size > 1) return null;
-  const mark = decimalMark(read);
+  if (new Set(read.map(({ unit }) => unit)).size !== 1) return null;
+  const mark = decimalMark(read, locale);
   if (mark === null) return null;
   const whole =
     mark === '.'
       ? /^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d+)?$/
       : /^(?:\d+|\d{1,3}(?:\.\d{2,3})+)(?:,\d+)?$/;
   if (!read.every(({ digits }) => whole.test(digits))) return null;
-  return read.map(({ digits, negative }) => {
+  return amounts.map((value) => {
+    if (value === null) return null;
+    const { digits, negative } = value;
     const plain = digits
       .replaceAll(mark === '.' ? ',' : '.', '')
       .replace(',', '.');
@@ -93,49 +114,109 @@ const words = new Intl.Collator(undefined, {
 export function sortedPlaces(
   cells: readonly string[],
   direction: SortDirection,
+  locale?: string,
 ): readonly number[] {
   const texts = cells.map(readText);
-  const filled = texts.flatMap((text, place) => (text === '' ? [] : [place]));
-  const empty = texts.flatMap((text, place) => (text === '' ? [place] : []));
-  const numbers = numbersOf(filled.map((place) => texts[place] ?? ''));
-  const number = new Map(
-    filled.map((place, index) => [place, numbers?.[index] ?? 0]),
-  );
-  const compare = (left: number, right: number): number =>
-    numbers === null
-      ? words.compare(texts[left] ?? '', texts[right] ?? '')
-      : (number.get(left) ?? 0) - (number.get(right) ?? 0);
+  const numbers = numbersOf(texts, locale);
+  const rows = texts.map((text, place) => ({
+    place,
+    text,
+    number: numbers?.[place] ?? null,
+  }));
   const turn = direction === 'ascending' ? 1 : -1;
+  const amounts = rows.flatMap(({ place, number }) =>
+    number === null ? [] : [{ place, number }],
+  );
+  const others = rows.filter(({ number }) => number === null);
   return [
-    ...filled.sort((left, right) => turn * compare(left, right)),
-    ...empty,
-  ];
+    ...amounts.sort((left, right) => turn * (left.number - right.number)),
+    ...others
+      .filter(({ text }) => text !== '')
+      .sort((left, right) => turn * words.compare(left.text, right.text)),
+    ...others.filter(({ text }) => text === ''),
+  ].map(({ place }) => place);
+}
+
+/** The longest run of places that rise, as indexes into `places`. */
+function longestRise(places: readonly number[]): readonly number[] {
+  const ends: number[] = [];
+  const before: number[] = [];
+  places.forEach((place, index) => {
+    let low = 0;
+    let high = ends.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((places[ends[middle] ?? 0] ?? 0) < place) low = middle + 1;
+      else high = middle;
+    }
+    before[index] = ends[low - 1] ?? -1;
+    ends[low] = index;
+  });
+  const rise: number[] = [];
+  for (let at = ends.at(-1) ?? -1; at >= 0; at = before[at] ?? -1)
+    rise.push(at);
+  return rise.reverse();
 }
 
 /**
- * Sorts the body rows by the column of the caret. The header row stays first,
- * and the caret stays in its row. A table in this order already has no edit.
+ * Sorts the body rows by the column of the cell at `pos`. The header row stays
+ * first, and the caret goes to the end of that cell in its new place. A table
+ * in this order already has no edit.
+ *
+ * Each row that moves is removed and written again as a whole line, and all
+ * other text stays. A diff by letter would mix the letters of different rows
+ * when two people sort the same table before their changes meet.
  */
-export function sortRowsEdit(direction: SortDirection): TableEdit {
-  return (data, at) => {
-    const places = sortedPlaces(
-      data.body.map((row) => row[at.column] ?? ''),
-      direction,
-    );
-    if (places.every((place, index) => place === index)) return null;
-    return {
-      data: {
-        ...data,
-        body: places.flatMap((place) => {
-          const row = data.body[place];
-          return row === undefined ? [] : [row];
-        }),
-      },
-      target: {
-        row: at.row === 0 ? 0 : places.indexOf(at.row - 1) + 1,
-        column: at.column,
-      },
-      select: 'end',
-    };
+export function sortRowsSpec(
+  state: EditorState,
+  direction: SortDirection,
+  pos: number = state.selection.main.head,
+): TransactionSpec | null {
+  const table = wholeTableAt(state, pos);
+  if (table === null) return null;
+  const at = cellAt(table, pos) ?? { row: 0, column: 0 };
+  const places = sortedPlaces(
+    tableData(state, table).body.map((row) => row[at.column] ?? ''),
+    direction,
+  );
+  if (places.every((place, index) => place === index)) return null;
+
+  const lines = table.rows
+    .filter((row) => row.kind === 'body')
+    .map((row) => state.doc.lineAt(row.from));
+  const start = lines[0]?.from ?? table.to;
+  const sorted = places.flatMap((place) => lines[place] ?? []);
+  const textOf = (from: number, to: number): string =>
+    sorted
+      .slice(from, to)
+      .map((line) => `\n${line.text}`)
+      .join('');
+
+  const changes: { from: number; to: number; insert: string }[] = [];
+  let oldRow = 0;
+  let newRow = 0;
+  const moveUpTo = (oldEnd: number, newEnd: number): void => {
+    const from = (lines[oldRow]?.from ?? table.to + 1) - 1;
+    const to = oldEnd > oldRow ? (lines[oldEnd - 1]?.to ?? from) : from;
+    const insert = textOf(newRow, newEnd);
+    if (to > from || insert !== '') changes.push({ from, to, insert });
   };
+  for (const kept of longestRise(places)) {
+    const place = places[kept] ?? 0;
+    moveUpTo(place, kept);
+    oldRow = place + 1;
+    newRow = kept + 1;
+  }
+  moveUpTo(lines.length, sorted.length);
+
+  const row = table.rows.filter(({ kind }) => kind !== 'delimiter')[at.row];
+  const caret = row?.cells[at.column]?.textTo ?? pos;
+  const line = lines[at.row - 1];
+  const moved =
+    line === undefined
+      ? caret
+      : start +
+        textOf(0, places.indexOf(at.row - 1)).length +
+        (caret - line.from);
+  return { changes, selection: { anchor: moved }, filter: false };
 }

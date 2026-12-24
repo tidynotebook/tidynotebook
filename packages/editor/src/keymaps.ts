@@ -640,15 +640,22 @@ export function lineBreakSpec(state: EditorState): TransactionSpec | null {
   });
 }
 
-/** Turns a spec producing function into a CodeMirror command. */
+/**
+ * Turns a spec producing function into a CodeMirror command. With `ownStep`,
+ * one undo takes back the command and not the text typed just before it.
+ */
 function dispatching(
   build: (state: EditorState) => TransactionSpec | null,
+  ownStep = false,
 ): Command {
   return (view: EditorView): boolean => {
     if (view.state.readOnly) return false;
     const spec = build(view.state);
     if (spec === null) return false;
-    view.dispatch(view.state.update(editingTransaction(spec)));
+    const run = (): void =>
+      view.dispatch(view.state.update(editingTransaction(spec)));
+    if (ownStep) asOwnStep(view.state, run);
+    else run();
     return true;
   };
 }
@@ -937,7 +944,9 @@ function formatAction(
   id: FormatActionId,
   label: string,
   key: string | null,
-  run: { readonly command: Command } | { readonly spec: FormatSpec },
+  run:
+    | { readonly command: Command }
+    | { readonly spec: FormatSpec; readonly ownStep?: true },
   scope: FormatScope,
   stopPropagation?: true,
 ): FormatAction {
@@ -947,7 +956,7 @@ function formatAction(
     key,
     keys: key === null ? null : shortcutKeys(key),
     ...('spec' in run
-      ? { command: dispatching(run.spec), spec: run.spec }
+      ? { command: dispatching(run.spec, run.ownStep), spec: run.spec }
       : { command: run.command, spec: null }),
     scope,
     stopPropagation,
@@ -1056,7 +1065,7 @@ export const formatActions: readonly FormatAction[] = [
       row.id,
       row.label,
       null,
-      { spec: (state) => row.spec(state) },
+      { spec: (state) => row.spec(state), ownStep: true },
       'table',
     ),
   ),
@@ -1104,10 +1113,9 @@ export function runTableAction(
   if (view.state.readOnly) return false;
   const row = tableActionRows.find((candidate) => candidate.id === id);
   if (row === undefined) return false;
-  const spec = row.spec(view.state, pos);
-  if (spec !== null) view.dispatch(view.state.update(editingTransaction(spec)));
+  const done = dispatching((state) => row.spec(state, pos), true)(view);
   view.focus();
-  return spec !== null;
+  return done;
 }
 
 /**

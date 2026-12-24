@@ -34,7 +34,7 @@ import {
   deleteTableSpec,
   tableEditSpec,
 } from './table-grid.ts';
-import { sortRowsEdit } from './table-sort.ts';
+import { sortRowsSpec } from './table-sort.ts';
 import {
   continueBlockSpec,
   enterSpec,
@@ -880,7 +880,7 @@ const formatCases: Readonly<
     ],
   },
   'table-sort-ascending': {
-    spec: (state) => tableEditSpec(state, sortRowsEdit('ascending')),
+    spec: (state) => sortRowsSpec(state, 'ascending'),
     empty: [
       '| a   |\n| --- |\n| 2‸   |\n| 1   |',
       '| a   |\n| --- |\n| 1   |\n| 2‸   |',
@@ -891,7 +891,7 @@ const formatCases: Readonly<
     ],
   },
   'table-sort-descending': {
-    spec: (state) => tableEditSpec(state, sortRowsEdit('descending')),
+    spec: (state) => sortRowsSpec(state, 'descending'),
     empty: [
       '| a   |\n| --- |\n| 1‸   |\n| 2   |',
       '| a   |\n| --- |\n| 2   |\n| 1‸   |',
