@@ -46,6 +46,7 @@ async function openTab(
     store: lease,
     accountId: account,
     tabId: 'tab-a',
+    isOpen: undefined,
     channel: () => ({
       post: () => {},
       onMessage: (listener) => listeners.add(listener),

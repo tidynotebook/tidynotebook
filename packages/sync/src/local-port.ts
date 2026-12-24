@@ -170,6 +170,18 @@ export type LocalChange = {
   readonly accessReset?: 'viewer' | 'removed';
 };
 
+/** The stored sync worker lease. */
+export type LeaseState = {
+  readonly ownerId: string;
+  /** Milliseconds since the Unix epoch, on the clock of the device. */
+  readonly expiresAt: number;
+  /**
+   * Whether the browser can tell that the page of the owner ended. A lease
+   * without it lasts until its end time.
+   */
+  readonly provable: boolean;
+};
+
 /** One file as it must appear in local navigation. */
 export type LocalFileSummary = {
   readonly fileId: string;
@@ -1427,10 +1439,7 @@ export type LocalStore = {
   ): Promise<readonly string[]>;
 
   /** The current sync worker lease, or `null` when none is stored. */
-  readLeaseState(): Promise<{
-    readonly ownerId: string;
-    readonly expiresAt: number;
-  } | null>;
+  readLeaseState(): Promise<LeaseState | null>;
 
   /**
    * Takes the single sync worker lease of this store.
@@ -1440,8 +1449,20 @@ export type LocalStore = {
    * or when this owner already holds it. Returns `false` when another owner
    * holds a live lease. A worker whose lease expired without renewal has
    * failed, so another worker may take over.
+   *
+   * `provable` goes into the row (see `LeaseState`). `from` names a live lease
+   * of an owner that is gone. This worker takes it only while the row still
+   * holds that owner and that end time, so of two workers only one gets it, and
+   * an owner that came back keeps it.
    */
-  acquireLease(ownerId: string, expiresAt: number): Promise<boolean>;
+  acquireLease(
+    ownerId: string,
+    expiresAt: number,
+    options?: {
+      readonly provable?: boolean;
+      readonly from?: LeaseState | undefined;
+    },
+  ): Promise<boolean>;
 
   /**
    * Gives up the sync worker lease.

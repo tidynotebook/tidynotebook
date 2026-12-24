@@ -53,7 +53,9 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
+import { startPass } from './engine-pass.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
+import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
 import {
   SyncFailedError,
@@ -258,6 +260,12 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** The code of a failure that ends only one pass, or `null` for a defect. */
+function cycleErrorCode(error: unknown): string | null {
+  if (error instanceof SyncFailedError) return error.code;
+  return isLocalStorageError(error) ? `local-${error.kind}` : null;
+}
+
 /**
  * Creates the foreground sync engine of one account and workspace.
  *
@@ -436,47 +444,6 @@ export function createSyncEngine(
     return sessionRest(cause, signal);
   }
 
-  /**
-   * Whether a save waits while a pull runs: a wake came, and the queue of
-   * this workspace holds work. A wake for a notice alone lets the pull read
-   * on, so a backlog still drains in long turns.
-   */
-  async function saveWaits(): Promise<boolean> {
-    if (!wakeRequested) return false;
-    try {
-      return (await local.pending(accountId, workspaceId)).some(
-        (entry) => entry.state !== 'conflict',
-      );
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Names the changes of this device that wait to be sent: `null` when none
-   * waits, and `unknown` when only another pass can tell.
-   */
-  async function waitingWork(): Promise<string | null> {
-    try {
-      // A cleared workspace has no cursor, and only a pass reads it again.
-      if ((await local.readCursor(accountId, workspaceId)) === null)
-        return 'unknown';
-      const saves = (await local.pending(accountId, workspaceId)).filter(
-        (entry) => entry.state !== 'conflict',
-      );
-      const tasks = (await local.tasks.list(accountId, workspaceId)).filter(
-        (entry) => entry.refusal === null && !entry.accepted,
-      );
-      const waiting = [
-        ...saves.map((entry) => entry.input.mutationId),
-        ...tasks.map((entry) => entry.mutationId),
-      ];
-      return waiting.length === 0 ? null : waiting.join(' ');
-    } catch {
-      return 'unknown';
-    }
-  }
-
   async function loop(signal: AbortSignal): Promise<void> {
     const ownerId = options.ownerId ?? newId();
     const lease: LeaseGate = options.lease ?? {
@@ -527,11 +494,7 @@ export function createSyncEngine(
         lost = false;
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
-        const pass = new AbortController();
-        const endPass = (): void => {
-          pass.abort();
-        };
-        signal.addEventListener('abort', endPass, { once: true });
+        const pass = startPass(signal, lease, operations);
         try {
           const ctx: SyncContext = {
             owner: ownerId,
@@ -553,13 +516,13 @@ export function createSyncEngine(
           );
           const check = await verifyOnce(signal);
           if (isPausedSession(check)) {
-            endPass();
+            pass.end();
             noteSession(check);
             if (!(await sessionRest(check, signal))) return;
             continue;
           }
           if (check !== 'ok') {
-            endPass();
+            pass.end();
             if (check === 'deferred') {
               if (!(await retryRest(signal))) return;
             } else {
@@ -600,19 +563,19 @@ export function createSyncEngine(
             local,
             accountId,
             workspaceId,
-            operations,
+            pass.operations,
             ctx,
             pull,
           );
           const pushed =
             notePush === 'done' &&
-            operations.sendTask &&
+            pass.operations.sendTask &&
             syncProtocolVersion >= 2
               ? await pushTaskQueue(
                   local.tasks,
                   accountId,
                   workspaceId,
-                  operations.sendTask,
+                  pass.operations.sendTask,
                   ctx,
                   async () => {
                     const session = await verifyOnce(signal);
@@ -640,7 +603,8 @@ export function createSyncEngine(
             network,
             ctx,
             pagesPerTurn,
-            saveWaits,
+            async () =>
+              wakeRequested && saveWaits(local, accountId, workspaceId),
           );
           const pulled = read.outcome;
           let stuck = false;
@@ -650,7 +614,7 @@ export function createSyncEngine(
             // is counted here, so it brought what those wakes announced. Only
             // work that still waits needs another pass. The queue reports its
             // own writes as wakes, and a save made each pass run twice.
-            const waiting = await waitingWork();
+            const waiting = await waitingWork(local, accountId, workspaceId);
             stuck = waiting !== null && waiting === left;
             left = waiting;
             if ((waiting === null || stuck) && wakes === wakesAtRead)
@@ -679,16 +643,14 @@ export function createSyncEngine(
             return;
         } catch (error: unknown) {
           if (signal.aborted) return;
-          if (error instanceof SyncFailedError) {
-            if (error.code === transportFailedCode) connectionPending = true;
-            noteCycleError(error.code);
-          } else if (isLocalStorageError(error))
-            noteCycleError(`local-${error.kind}`);
-          else throw error;
+          if (pass.isLeaseLost()) continue;
+          const code = cycleErrorCode(error);
+          if (code === null) throw error;
+          if (code === transportFailedCode) connectionPending = true;
+          noteCycleError(code);
           if (!(await retryRest(signal))) return;
         } finally {
-          endPass();
-          signal.removeEventListener('abort', endPass);
+          pass.end();
         }
       }
     } finally {
