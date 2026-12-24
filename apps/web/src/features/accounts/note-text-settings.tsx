@@ -11,7 +11,6 @@ import {
   isDefaultDisplay,
   textSizeMaximum,
   textSizeMinimum,
-  type DisplayPreferences,
   type LineWidth,
   type WritingFont,
 } from '@tidynotebook/core';
@@ -30,8 +29,10 @@ import { useSession } from '../../app/session.ts';
 import {
   currentDisplay,
   displaySync,
+  paintChange,
   paintedDisplay,
   watchDisplay,
+  type DisplayChange,
 } from '../../lib/display-settings.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { track } from '../../lib/product-analytics.ts';
@@ -71,8 +72,11 @@ export function NoteTextSettings(): ReactNode {
     [adoptPreferences],
   );
 
-  function choose(change: Partial<DisplayPreferences>): void {
-    sync.choose({ ...display, ...change });
+  const isDefault = isDefaultDisplay(display);
+
+  function choose(change: DisplayChange): void {
+    if (paintChange(display, change)) sync(change);
+    else setProblem('The text settings could not be stored on this device.');
     track('settings.changed', { setting: 'other' });
   }
 
@@ -81,15 +85,17 @@ export function NoteTextSettings(): ReactNode {
       section={sectionOf(settingsSections, 'note-text')}
       grouped
       action={
-        isDefaultDisplay(display) ? undefined : (
-          <Button
-            variant="ghost"
-            size="compact"
-            onClick={() => choose(defaultDisplayPreferences)}
-          >
-            Use the defaults
-          </Button>
-        )
+        <Button
+          variant="ghost"
+          size="compact"
+          aria-disabled={isDefault}
+          className="aria-disabled:cursor-not-allowed aria-disabled:text-muted"
+          onClick={() => {
+            if (!isDefault) choose(defaultDisplayPreferences);
+          }}
+        >
+          Use the defaults
+        </Button>
       }
     >
       <Stack gap={4}>

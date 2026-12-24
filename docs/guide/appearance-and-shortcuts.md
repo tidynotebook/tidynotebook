@@ -11,7 +11,8 @@ Open **Settings**, then **Appearance and editor**:
   device.
 - **Theme** is the set of colours. Select one to use it.
 
-The change applies immediately, on all your devices.
+The change applies immediately. Your other devices follow it, until you change
+the colours on them.
 
 To change the mode quickly, open the account menu at the top right and select
 **Theme**.
@@ -30,9 +31,9 @@ Open **Settings**, then **Appearance and editor**, and go to **Note text**:
 The change applies immediately. It changes only what you see and what you print. It
 does not change the note or a published page.
 
-A new device starts with the settings of your account. When you change them on a
-device, that device keeps its own settings. So your phone can have larger text
-than your computer.
+A device follows the settings of your account until you change them on that
+device. After that, the device keeps its own settings. So your phone can have
+larger text than your computer.
 
 To go back, select **Use the defaults**.
 

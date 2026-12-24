@@ -81,3 +81,21 @@ await test('named roles and the original excluded paths pass', () => {
   ])
     assert.equal(rawTypeRole(path, 'text-sm'), false, path);
 });
+await test('only the two files of the note text name its typefaces', () => {
+  const settings = 'apps/web/src/features/accounts/note-text-settings.tsx';
+  const display = 'apps/web/src/lib/display-settings.ts';
+  const allowed = {
+    [settings]: ['specimen-serif', 'specimen-legible', 'note-heading'],
+    [display]: ['writing-serif', 'writing-legible'],
+  };
+  for (const [owner, names] of Object.entries(allowed))
+    for (const name of names) {
+      const value = `font-${name}`;
+      assert.equal(rawTypeRole(owner, value), false, `${owner}: ${value}`);
+      const other = owner === settings ? display : settings;
+      for (const path of [other, 'apps/web/src/screen.tsx'])
+        assert.equal(rawTypeRole(path, value), true, `${path}: ${value}`);
+    }
+  assert.equal(rawTypeRole(settings, 'font-specimen-serif text-sm'), true);
+  assert.equal(rawTypeRole('apps/web/src/screen.tsx', 'font-note'), false);
+});

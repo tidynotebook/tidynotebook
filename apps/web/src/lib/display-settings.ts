@@ -105,9 +105,6 @@ function apply(display: DisplayPreferences, chosen: boolean): boolean {
     style.setProperty(name, value);
   painted = display;
   for (const changed of watchers) changed();
-  // An open editor measures its lines again on a resize and on nothing that a
-  // change of a custom property causes.
-  window.dispatchEvent(new Event('resize'));
   try {
     window.localStorage.setItem(
       displayStorageKey,
@@ -131,34 +128,43 @@ export function currentDisplay(
   return readKept()?.display ?? displayPreferencesOf(stored);
 }
 
-export type DisplaySync = {
-  readonly choose: (display: DisplayPreferences) => void;
-};
+export type DisplayChange = Partial<DisplayPreferences>;
+
+/** Paints a change of the person. False when this device cannot keep it. */
+export function paintChange(
+  current: DisplayPreferences,
+  change: DisplayChange,
+): boolean {
+  return apply({ ...current, ...change }, true);
+}
 
 /**
- * Sends each choice to the account, one request at a time.
+ * Sends the changes to the account, one request at a time.
  *
- * A person steps through sizes faster than a request answers. The last choice
- * is the one that counts, so the choices between two requests are not sent.
+ * A person steps through sizes faster than a request answers, so the changes
+ * between two requests go together and the last value of each member counts.
+ * Only the changed members go: a browser can hold the choices of another
+ * person, and they do not belong to this account. A change that did not arrive
+ * goes again with the next one.
  */
 export function displaySync(
   onStored: (preferences: Preferences) => void,
   onProblem: (message: string | null) => void,
   send: (
-    display: DisplayPreferences,
+    change: DisplayChange,
   ) => Promise<Preferences | undefined> = sendDisplay,
-  paint: (display: DisplayPreferences) => boolean = (display) =>
-    apply(display, true),
-): DisplaySync {
-  let waiting: DisplayPreferences | null = null;
+): (change: DisplayChange) => void {
+  let unsent: DisplayChange | null = null;
+  let failed: DisplayChange = {};
   let running = false;
   async function run(): Promise<void> {
     running = true;
-    while (waiting !== null) {
-      const next = waiting;
-      waiting = null;
-      const stored = await send(next).catch(() => undefined);
-      if (waiting !== null) continue;
+    while (unsent !== null) {
+      const change: DisplayChange = { ...failed, ...unsent };
+      unsent = null;
+      const stored = await send(change).catch(() => undefined);
+      failed = stored === undefined ? change : {};
+      if (unsent !== null) continue;
       if (stored !== undefined) onStored(stored);
       onProblem(
         stored === undefined
@@ -168,20 +174,14 @@ export function displaySync(
     }
     running = false;
   }
-  return {
-    choose(display) {
-      if (!paint(display)) {
-        onProblem('The text settings could not be stored on this device.');
-        return;
-      }
-      waiting = display;
-      if (!running) void run();
-    },
+  return (change) => {
+    unsent = { ...unsent, ...change };
+    if (!running) void run();
   };
 }
 
 async function sendDisplay(
-  display: DisplayPreferences,
+  display: DisplayChange,
 ): Promise<Preferences | undefined> {
   const { data } = await updatePreferences({ body: { display } });
   return data;

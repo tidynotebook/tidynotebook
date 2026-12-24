@@ -74,7 +74,7 @@ export const settingsPages = [
     title: 'Appearance and editor',
     group: 'Preferences',
     sections: ['appearance', 'note-text', 'spelling'],
-    scope: 'Follows your account to every device. Changes apply at once.',
+    scope: 'Follows your account until you change the look on this device.',
   },
   {
     path: 'tasks',
