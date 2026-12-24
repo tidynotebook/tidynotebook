@@ -670,6 +670,26 @@ await test('an undo that goes because of a refusal leaves the count of the later
   assert.equal(last.command.body.seenRevision, 4);
 });
 
+await test('an undo that goes because its change did nothing leaves the count of the later changes', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  await tasks.enqueue(accountId, workspaceId, titleOf('three', 6));
+  const [first, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(first && undo);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'unchanged',
+    task: { ...task, revision: 4 },
+    conflicts: [],
+  });
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const last = (await tasks.list(accountId, workspaceId)).at(-1);
+  assert.equal(last?.mutationId, 'three');
+  assert.ok('seenRevision' in last.command.body);
+  assert.equal(last.command.body.seenRevision, 4);
+});
+
 await test('the undo of a refused change follows the new request of it', async (t) => {
   const { store } = await savedNote(t);
   const { tasks } = store;

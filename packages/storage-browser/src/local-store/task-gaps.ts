@@ -110,7 +110,7 @@ export async function countSeen(
     const key = keyOf({ ...row, mutationId });
     const change = await tables.taskQueue.get(key);
     if (change && change.refusal === null && !change.accepted) {
-      waiting += 1;
+      if ((change.uncountedTo ?? 0) < row.sequence) waiting += 1;
       continue;
     }
     const revision = (await tables.taskReceipts.get(key))?.revision;

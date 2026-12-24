@@ -335,6 +335,19 @@ await test('the undo goes when the server stored the change that it called a fai
   assert.deepEqual(await app.refusals(), []);
 });
 
+await test('a failed undo counts its first try, which has the answered revision', async (t) => {
+  const app = await setUp(t);
+  await app.edit('one', { title: 'one' });
+  await app.edit('undo', { title: 'Old title' }, 'one', first);
+  app.faults.set('undo', 'fails');
+  await app.push();
+  const undo = (await app.list()).find(
+    ({ mutationId }) => mutationId === 'undo',
+  );
+  assert.equal(undo?.follows, undefined);
+  assert.equal(undo?.failed?.count, 1);
+});
+
 await test('a change that failed one time and is then refused is no longer a failed one', async (t) => {
   const app = await setUp(t);
   await app.edit('one', { title: 'one' });
