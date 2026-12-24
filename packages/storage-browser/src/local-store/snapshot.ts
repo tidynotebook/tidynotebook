@@ -252,7 +252,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   tables,
                   { serverOrigin, accountId, workspaceId, fileId: file.fileId },
                   file.document.epoch,
-                  feedWork(file.document),
+                  feedWork(file.document, file.deleted),
                 );
                 await writeDocumentRow(tables, applied.row);
                 acceptedText = applied.text;

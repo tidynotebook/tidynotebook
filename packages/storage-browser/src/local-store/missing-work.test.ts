@@ -72,6 +72,7 @@ async function device(t: TestContext, ownText: string | null = null) {
     bring: async (
       stateVector: Uint8Array | null | undefined,
       work: Uint8Array,
+      change: { readonly fileId?: string; readonly deleted?: boolean } = {},
     ) =>
       store.applyRemoteChanges(
         ...place,
@@ -79,6 +80,7 @@ async function device(t: TestContext, ownText: string | null = null) {
           {
             file: {
               ...lastFile,
+              ...change,
               fileKind: 'note',
               text: null,
               document: {
@@ -137,6 +139,14 @@ for (const vector of [null, undefined])
     const { text, bring } = await device(t);
     assert.ok(await bring(vector, later.work));
     assert.equal(await text(), 'Start. End. Later.');
+  });
+
+for (const fileId of ['note', 'never held'])
+  await test(`a deletion applies with a gap: ${fileId}`, async (t) => {
+    const { store, bring } = await device(t);
+    const work = encodeDocumentDelta(later.document, lastVector);
+    assert.ok(await bring(lastVector, work, { fileId, deleted: true }));
+    assert.equal(await store.readCursor(...place), '1');
   });
 
 await test('a device with own words takes a change that lacks nothing', async (t) => {

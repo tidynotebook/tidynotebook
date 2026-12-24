@@ -658,15 +658,17 @@ export type ServerDocumentWork =
   /** The whole document, which a snapshot and a new generation both send. */
   | { readonly kind: 'document'; readonly document: Uint8Array };
 
-/** The work of one record of the feed. */
-export const feedWork = ({
-  kind,
-  bytes,
-  stateVector,
-}: FeedDocumentWork): ServerDocumentWork =>
+/**
+ * The work of one record of the feed. A snapshot leaves a deleted note out, so
+ * it repairs no gap there, and the state of the server is not compared.
+ */
+export const feedWork = (
+  { kind, bytes, stateVector }: FeedDocumentWork,
+  isDeleted: boolean,
+): ServerDocumentWork =>
   kind === 'document'
     ? { kind, document: bytes }
-    : { kind, update: bytes, stateVector };
+    : { kind, update: bytes, stateVector: isDeleted ? null : stateVector };
 
 /**
  * Applies accepted server work to the document of one note.
