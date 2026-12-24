@@ -50,9 +50,14 @@ to see it larger.
 1. Put the cursor on an empty line and select **Table** above the note.
 2. Type in a cell. Press <kbd>Tab</kbd> to go to the next one.
 3. Press <kbd>Tab</kbd> in the last cell to add a row.
+4. Press <kbd>Enter</kbd> in an empty last row to leave the table.
 
 To add, move or delete a row or a column, select the small handle beside it.
 You can also copy cells from a spreadsheet and paste them into a table.
+
+If you know Markdown, you can type the table with its `|` marks. The marks stay
+on the screen while you write. When you leave the table, the app shows it as a
+table.
 
 ## Add code
 

@@ -919,7 +919,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 1106
+      "size": 996
     },
     {
       "rule": "max-lines-per-function",
@@ -961,7 +961,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 2025
+      "size": 2002
     },
     {
       "rule": "max-lines",
