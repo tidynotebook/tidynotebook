@@ -10,8 +10,10 @@ import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { QueuedTaskCommand, TaskAnswer } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { currentTasks } from './current-tasks.ts';
+import { createTaskChanges } from './task-changes.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { dueToday, editsToToday, saveEdits, undoEdits } from './task-edits.ts';
+import type { ChangeUndo } from './use-change-notice.ts';
 
 const task: Task = {
   id: 'task',
@@ -45,7 +47,9 @@ function serverOf(first: Task) {
     get task() {
       return current;
     },
-    write(command: TaskCommand): TaskAnswer {
+    write(command: TaskCommand, expectedRevision?: number): TaskAnswer {
+      if (expectedRevision !== undefined && expectedRevision !== current.revision)
+        return { kind: 'refused', reason: 'stale_revision' };
       const outcome = applyTaskCommand(current, command, {
         role: 'owner',
         at: '2026-12-03T10:00:00Z',
@@ -71,6 +75,14 @@ function serverOf(first: Task) {
   };
 }
 
+/** The revision that a request must meet, as the route reads it. */
+function expectedOf({ operation, body }: QueuedTaskCommand) {
+  return (operation === 'trashTask' || operation === 'restoreTask') &&
+    body.requireCurrentRevision === true
+    ? body.seenRevision
+    : undefined;
+}
+
 function commandOf(command: QueuedTaskCommand): TaskCommand {
   switch (command.operation) {
     case 'updateTask': {
@@ -88,8 +100,9 @@ function commandOf(command: QueuedTaskCommand): TaskCommand {
 
 /** This device with its real queue, and the server that it sends to. */
 async function setUp(first: Task = task) {
+  const indexedDB = new IDBFactory();
   const store = await openLocalStore('https://notes.example.test', {
-    indexedDB: new IDBFactory(),
+    indexedDB,
     IDBKeyRange,
   });
   await store.tasks.cacheOpenTasks('me', 'workspace', [first]);
@@ -115,6 +128,7 @@ async function setUp(first: Task = task) {
       ).map((item) => [item.workspaceId + item.id, item]),
     );
   return {
+    indexedDB,
     store,
     server,
     commands,
@@ -136,7 +150,7 @@ async function setUp(first: Task = task) {
           'me',
           'workspace',
           entry,
-          server.write(commandOf(entry.command)),
+          server.write(commandOf(entry.command), expectedOf(entry.command)),
         );
       }
     },
@@ -272,6 +286,122 @@ for (const answered of online) {
     }
   });
 }
+
+await test('a restore leaves a later move to Trash of another person', async () => {
+  const { commands, server, push, list } = await setUp();
+  await commands.trash(task, 'first');
+  await push();
+  server.write({ kind: 'restore' });
+  server.write({ kind: 'trash', trashToken: 'other' });
+  await commands.restore(task, 'first');
+  await push();
+  assert.equal(server.task.trashToken, 'other');
+  assert.equal((await list()).at(-1)?.refusal, 'stale_revision');
+});
+
+await test('a released restore has the revision of the move to Trash', async () => {
+  const { commands, server, push, list, store } = await setUp();
+  server.write(other({ title: 'Send all drawings' }));
+  await commands.trash(task, 'first');
+  await commands.restore(task, 'first');
+  await push(1);
+  const listed = (await list())[1];
+  assert.ok(listed);
+  const released = await store.tasks.release('me', 'workspace', listed);
+  assert.equal(released?.command.operation, 'restoreTask');
+  assert.equal(
+    released?.command.operation === 'restoreTask' &&
+      released.command.body.seenRevision,
+    5,
+  );
+  // A second tab read the queue before the first tab released the command.
+  assert.equal(await store.tasks.release('me', 'workspace', listed), null);
+  assert.equal((await list())[1]?.digest, released?.digest);
+  await push();
+  assert.equal(server.task.trashedAt, null);
+});
+
+/** Removes what the version before this one did not write. */
+async function forgetRevisions(indexedDB: IDBFactory) {
+  const settled = <T>(request: IDBRequest<T>) =>
+    new Promise<T>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error('The request failed.'));
+    });
+  let changed = 0;
+  for (const { name } of await indexedDB.databases()) {
+    if (!name) continue;
+    const database = await settled(indexedDB.open(name));
+    if (database.objectStoreNames.contains('taskReceipts')) {
+      const receipts = database
+        .transaction('taskReceipts', 'readwrite')
+        .objectStore('taskReceipts');
+      const rows: { revision?: number }[] = await settled(receipts.getAll());
+      for (const { revision: _revision, ...row } of rows) {
+        await settled(receipts.put(row));
+        changed += 1;
+      }
+    }
+    database.close();
+  }
+  assert.equal(changed, 1);
+}
+
+await test('an undo is not lost when an earlier version wrote the answer', async () => {
+  const { commands, server, sent, push, read, list, feed, indexedDB } =
+    await setUp();
+  const { saved } = await saveEdits(commands, [{ task, fields: moved }]);
+  await push();
+  await feed();
+  await forgetRevisions(indexedDB);
+  await undoEdits(commands, saved, await read());
+  await push();
+  assert.deepEqual(sent, [3, 3]);
+  assert.deepEqual(server.task.due, moved.due);
+  assert.equal((await list())[0]?.refusal, 'field_conflict');
+});
+
+/** The changes of a list, with the message that the person sees last. */
+function changesOf({
+  store,
+  commands,
+}: Pick<Awaited<ReturnType<typeof setUp>>, 'store' | 'commands'>) {
+  const shown: { text: string; undo: ChangeUndo | undefined }[] = [];
+  const changes = createTaskChanges(
+    {
+      commands,
+      store,
+      accountId: 'me',
+      roles: new Map([['workspace', 'owner']]),
+      lastRead: { current: undefined },
+      zoneOf: utc,
+      leaves: () => true,
+      addButton: () => null,
+      show: (text, undo) => shown.push({ text, undo }),
+      fail: (message) => assert.fail(message),
+    },
+    (work) => work(),
+  );
+  return { changes, shown };
+}
+
+await test('a completed task that only the server has goes to Trash and back', async (t) => {
+  Object.defineProperty(globalThis, 'requestAnimationFrame', {
+    value: (run: () => void) => setTimeout(run),
+    configurable: true,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, 'requestAnimationFrame'));
+  const older: Task = { ...task, id: 'older', state: 'completed' };
+  const device = await setUp();
+  const { changes, shown } = changesOf(device);
+  await changes.trash(older, null, () => {});
+  assert.equal(shown[0]?.text, 'Moved to Trash: "Send the drawings"');
+  assert.equal(await shown[0]?.undo?.run(), true);
+  const [trash, restore] = await device.list();
+  assert.equal(trash?.command.operation, 'trashTask');
+  assert.equal(restore?.command.operation, 'restoreTask');
+  assert.equal(restore?.follows, trash?.mutationId);
+});
 
 await test('an undo waits until the server answered the change', async () => {
   const { commands, server, push, read, list, store } = await setUp();

@@ -50,26 +50,30 @@ export async function releaseFollowing(
     workspaceId,
     mutationId,
   ];
-  const { waits, revision } = await guard('reading an earlier command', () =>
+  const { waits, applied, revision } = await guard('reading an earlier command', () =>
     db.transaction('r', tables.taskQueue, tables.taskReceipts, async () => {
       const first = await tables.taskQueue.get(keyOf(follows));
       const receipt = await tables.taskReceipts.get(keyOf(follows));
       return {
         waits: !!first && first.refusal === null && !first.accepted,
+        applied: !first?.refusal && receipt?.result === 'applied',
         revision: receipt?.revision ?? appliedRevision(first?.accepted),
       };
     }),
   );
   if (waits) return { entry: null, removed: false };
-  const command =
-    revision === undefined ? null : atRevision(entry.command, revision);
+  // An earlier version of the app writes no revision to the receipt. The server
+  // then refuses the command, and the person sees it in Needs attention.
+  const sent =
+    revision === undefined ? entry.command : atRevision(entry.command, revision);
+  const command = applied ? sent : null;
   const digest = command && (await taskCommandDigest(workspaceId, command));
   return guard('releasing a task command', () =>
     db.transaction('rw', tables.taskQueue, async () => {
       const key = keyOf(entry.mutationId);
       const row = await tables.taskQueue.get(key);
-      if (!row || row.digest !== entry.digest)
-        return { entry: null, removed: false };
+      // Another tab released it since this tab read the queue.
+      if (row?.follows === undefined) return { entry: null, removed: false };
       if (!command || !digest) {
         await tables.taskQueue.delete(key);
         return { entry: null, removed: true };

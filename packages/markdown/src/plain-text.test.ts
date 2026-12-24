@@ -27,7 +27,7 @@ await test('word count reads content without generated separators or syntax', ()
       13,
     ],
     ['# Title\n\n- one item\n- two\n\n> a quote\n\n---\n\nend', 7],
-    ['**one** _two_ ~~three~~ `four five`', 5],
+    ['**one** _two_ ==three== `four five`', 5],
     [
       '[two words](https://hidden.example/a) ![two more](image.png)\n\n[x]: https://hidden.example',
       4,

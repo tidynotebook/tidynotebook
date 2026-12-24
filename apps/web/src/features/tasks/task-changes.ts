@@ -205,8 +205,10 @@ export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
         focusOrHeading(null, document.querySelector('main h1'));
     },
     async trash(pressed: Task, row: HTMLElement | null, closed: () => void) {
-      const task = (await tasksNow(ports, [pressed])).get(taskKey(pressed));
-      if (!task || task.trashedAt) return;
+      const found = await tasksNow(ports, [pressed]);
+      // An older completed task can be on the page and not on this device.
+      const task = found.get(taskKey(pressed)) ?? pressed;
+      if (task.trashedAt) return;
       const keepFocus = focusKeeper(row, task, true);
       const mutationId = generateUUID();
       try {
@@ -221,7 +223,8 @@ export function createTaskChanges(ports: TaskChangePorts, inTurn: InTurn) {
         run: () =>
           inTurn(async () => {
             const now = (await tasksNow(ports, [task])).get(taskKey(task));
-            if (now?.trashedAt) await commands.restore(task, mutationId);
+            if (!now || now.trashedAt)
+              await commands.restore(task, mutationId);
             await shown();
             return true;
           }).catch(() => {

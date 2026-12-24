@@ -54,6 +54,7 @@ import {
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
+import { toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
   leaveTableBelowSpec,
@@ -62,26 +63,12 @@ import {
 } from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
-import { taskShortcuts } from './task-shortcuts.ts';
 import { writeMarkerSpec } from './typed-markers.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
   moveListItemUpSpec,
 } from './list-move.ts';
-
-/** One row of the shortcut table that the shell renders. */
-export type EditorShortcut = {
-  /** The key combination, written for a reader of both platforms. */
-  readonly keys: string;
-  /** The combination of an Apple keyboard, when it is not `keys`. */
-  readonly apple?: string;
-  /** What the combination does, in one short sentence. */
-  readonly description: string;
-};
-
-/** The inline markers this module can toggle. */
-export type InlineMarker = '**' | '*' | '`' | '~~';
 
 /** The list shapes this module can toggle. */
 export type ListKind = 'bullet' | 'ordered' | 'task';
@@ -120,65 +107,6 @@ function blockTargets(state: EditorState): readonly number[] {
     (number) => state.doc.line(number).text.trim() !== '',
   );
   return filled.length === 0 ? numbers : filled;
-}
-
-/**
- * Toggles one inline marker around every selection range.
- *
- * Markers directly outside the range and markers at both ends inside the
- * range are both recognised, so bold applied to bold text removes it whether
- * the selection includes the stars or not. A one character marker never
- * unwraps a doubled marker, so italic on `**bold**` adds emphasis instead of
- * breaking the bold pair.
- */
-export function toggleInlineSpec(
-  state: EditorState,
-  marker: InlineMarker,
-): TransactionSpec {
-  const width = marker.length;
-  const doubled = `${marker}${marker}`;
-  return state.changeByRange((range) => {
-    const { from, to } = range;
-    const before = state.doc.sliceString(Math.max(0, from - width), from);
-    const after = state.doc.sliceString(
-      to,
-      Math.min(state.doc.length, to + width),
-    );
-    const wider =
-      state.doc.sliceString(Math.max(0, from - width * 2), from) === doubled &&
-      state.doc.sliceString(to, Math.min(state.doc.length, to + width * 2)) ===
-        doubled;
-    if (before === marker && after === marker && !(width === 1 && wider))
-      return {
-        changes: [
-          { from: from - width, to: from },
-          { from: to, to: to + width },
-        ],
-        range: EditorSelection.range(from - width, to - width),
-      };
-    const inner = state.doc.sliceString(from, to);
-    if (
-      inner.length >= width * 2 &&
-      inner.startsWith(marker) &&
-      inner.endsWith(marker)
-    )
-      return {
-        changes: [
-          { from, to: from + width },
-          { from: to - width, to },
-        ],
-        range: EditorSelection.range(from, to - width * 2),
-      };
-    return {
-      changes: [
-        { from, insert: marker },
-        { from: to, insert: marker },
-      ],
-      range: range.empty
-        ? EditorSelection.cursor(from + width)
-        : EditorSelection.range(from + width, to + width),
-    };
-  });
 }
 
 /** Reports whether a string is a link destination this editor may insert. */
@@ -798,6 +726,11 @@ export const toggleStrikethrough = dispatching((state) =>
   toggleInlineSpec(state, '~~'),
 );
 
+/** Toggles a highlight around the selection. */
+export const toggleHighlight = dispatching((state) =>
+  toggleInlineSpec(state, '=='),
+);
+
 /** Toggles a bullet list on the selected lines. */
 export const toggleBulletList = dispatching((state) =>
   toggleListSpec(state, 'bullet'),
@@ -944,6 +877,7 @@ export type FormatActionId =
   | 'bold'
   | 'italic'
   | 'strikethrough'
+  | 'highlight'
   | 'inline-code'
   | 'link'
   | 'bullet-list'
@@ -1187,6 +1121,13 @@ export const formatActions: readonly FormatAction[] = [
     'inline',
   ),
   formatAction(
+    'highlight',
+    'Highlight',
+    'Mod-Shift-h',
+    { command: toggleHighlight },
+    'inline',
+  ),
+  formatAction(
     'inline-code',
     'Inline code',
     'Mod-e',
@@ -1366,67 +1307,4 @@ export const formattingKeymap: readonly KeyBinding[] = [
   },
   { key: 'Shift-Enter', run: either(tableCellAbove, insertLineBreak) },
   { key: 'ArrowDown', run: leaveTableBelow },
-];
-
-/**
- * The shortcuts of the note surface, in the order the dialog shows them.
- *
- * One table, one truth. The shell renders it; nothing in the dialog is
- * written a second time by hand.
- */
-export const shortcuts: readonly EditorShortcut[] = [
-  { keys: 'Cmd or Ctrl + S', description: 'Save the note' },
-  { keys: 'Cmd or Ctrl + K', description: 'Insert a link in the note' },
-  { keys: 'Cmd or Ctrl + P', description: 'Open the command palette' },
-  { keys: 'Cmd or Ctrl + \\', description: 'Show or hide the sidebar' },
-  {
-    keys: 'Cmd or Ctrl + Shift + \\',
-    description: 'Show or hide the side panel',
-  },
-  { keys: 'Cmd or Ctrl + ,', description: 'Open Settings' },
-  { keys: 'Cmd or Ctrl + /', description: 'Show keyboard shortcuts' },
-  { keys: 'Cmd or Ctrl + O', description: 'Open a note by name' },
-  { keys: 'Cmd or Ctrl + F', description: 'Find in this note' },
-  {
-    keys: 'Cmd or Ctrl + H',
-    // Cmd and H hides the application on a Mac.
-    apple: 'Cmd or Ctrl + Alt + F',
-    description: 'Find and replace in this note',
-  },
-  { keys: 'Escape', description: 'Close the find panel or the dialog' },
-  ...taskShortcuts,
-  { keys: 'Cmd or Ctrl + B', description: 'Bold' },
-  { keys: 'Cmd or Ctrl + I', description: 'Italic' },
-  { keys: 'Cmd or Ctrl + E', description: 'Inline code' },
-  { keys: 'Cmd or Ctrl + Shift + X', description: 'Strike through' },
-  { keys: 'Cmd or Ctrl + 1 to 6', description: 'Heading level 1 to 6' },
-  { keys: 'Cmd or Ctrl + Shift + 7', description: 'Ordered list' },
-  { keys: 'Cmd or Ctrl + Shift + 8', description: 'Bullet list' },
-  { keys: 'Cmd or Ctrl + Shift + 9', description: 'Task list' },
-  { keys: 'Cmd or Ctrl + Shift + .', description: 'Block quote' },
-  {
-    keys: '/',
-    description: 'Open the menu of all that you can insert',
-  },
-  { keys: 'Tab or Cmd or Ctrl + ]', description: 'Indent the list item' },
-  {
-    keys: 'Shift + Tab or Cmd or Ctrl + [',
-    description: 'Outdent the list item',
-  },
-  { keys: 'Alt + Up arrow', description: 'Move the list item up' },
-  { keys: 'Alt + Down arrow', description: 'Move the list item down' },
-  { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
-  {
-    keys: 'Home',
-    description: 'Go to the start of the text, then to the start of the line',
-  },
-  { keys: 'Tab', description: 'Move to the next cell of a table' },
-  { keys: 'Shift + Tab', description: 'Move to the previous cell of a table' },
-  {
-    keys: 'Enter',
-    description: 'Move to the cell below in a table, or add a row',
-  },
-  { keys: 'Enter', description: 'Leave a table from its empty last row' },
-  { keys: 'Cmd or Ctrl + Enter', description: 'Toggle the task box' },
-  { keys: 'Alt + Enter', description: 'Open the link at the cursor' },
 ];

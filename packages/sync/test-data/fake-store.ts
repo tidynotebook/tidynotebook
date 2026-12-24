@@ -11,6 +11,7 @@ import {
   type LocalAcceptedFile,
   type LocalConflict,
   type LocalFileSummary,
+  type LocalWorkspaceFiles,
   type LocalStore,
   type NoteDocument,
   type QueueEntry,
@@ -457,6 +458,25 @@ export class FakeStore implements LocalStore {
   async listHeldPaths(): Promise<readonly HeldPath[]> {
     const files = await this.listLocalFiles();
     return files.map((file) => ({ fileId: file.fileId, path: file.path }));
+  }
+
+  async readWorkspaceFiles(
+    account: string,
+    workspace: string,
+  ): Promise<LocalWorkspaceFiles> {
+    return {
+      files: await this.listLocalFiles(),
+      heldPaths: await this.listHeldPaths(),
+      synced: (await this.readCursor(account, workspace)) !== null,
+    };
+  }
+
+  keepListedDates(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  readListedDates(): Promise<null> {
+    return Promise.resolve(null);
   }
 
   listLocalFiles(): Promise<readonly LocalFileSummary[]> {

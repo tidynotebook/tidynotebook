@@ -16,6 +16,10 @@
  * would write none. A note that has a row of the current rule is not read,
  * so a second run reads keys only, and an interrupted run completes on the
  * next start.
+ *
+ * A server can save notes during the run. Each write therefore holds the head
+ * that it read, and a note with a newer head is read again, so no old text
+ * replaces the row of a newer save.
  */
 import { MarkdownLimitError } from '@tidynotebook/markdown';
 import type pg from 'pg';
@@ -38,6 +42,87 @@ function bodyOf(markdown: string, path: string): string | null {
     if (error instanceof MarkdownLimitError) return null;
     throw error;
   }
+}
+
+type NoteKey = {
+  readonly workspace_id: string;
+  readonly file_id: string;
+  readonly revision_id: string;
+  readonly path: string;
+};
+
+/**
+ * Writes the row of one head, or removes it for a note that the grammar
+ * refuses. Answers `newer` and writes nothing when the note has another head.
+ */
+async function writeRow(
+  client: pg.PoolClient,
+  key: NoteKey,
+): Promise<'written' | 'refused' | 'newer'> {
+  const content = await client.query(
+    `select c.markdown
+     from revisions r
+     join contents c
+       on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+     where r.workspace_id = $1 and r.id = $2`,
+    [key.workspace_id, key.revision_id],
+  );
+  const body = bodyOf(content.rows[0]?.markdown ?? '', key.path);
+  if (body === null) {
+    const current = await client.query(
+      `with head as (
+         select f.workspace_id, f.id from files f
+         where f.workspace_id = $1 and f.id = $2
+           and f.head_revision_id = $3 and not f.deleted
+         for share
+       ), gone as (
+         delete from search_index s using head
+         where s.workspace_id = head.workspace_id and s.file_id = head.id
+       )
+       select 1 from head`,
+      [key.workspace_id, key.file_id, key.revision_id],
+    );
+    return current.rows.length > 0 ? 'refused' : 'newer';
+  }
+  const written = await client.query(
+    `insert into search_index
+       (workspace_id, file_id, revision_id, path, title, body, text_rule)
+     select f.workspace_id, f.id, f.head_revision_id, f.path, $4, $5, $6
+     from files f
+     where f.workspace_id = $1 and f.id = $2
+       and f.head_revision_id = $3 and not f.deleted
+     for share
+     on conflict (workspace_id, file_id) do update
+       set revision_id = excluded.revision_id, path = excluded.path,
+           title = excluded.title, body = excluded.body,
+           text_rule = excluded.text_rule`,
+    [
+      key.workspace_id,
+      key.file_id,
+      key.revision_id,
+      noteTitle(key.path),
+      body,
+      searchTextRule,
+    ],
+  );
+  return (written.rowCount ?? 0) > 0 ? 'written' : 'newer';
+}
+
+/** The key of a live note as it is now, or `null` for a deleted one. */
+async function readKey(
+  client: pg.PoolClient,
+  key: NoteKey,
+): Promise<NoteKey | null> {
+  const found = await client.query(
+    `select f.workspace_id, f.id as file_id,
+            f.head_revision_id as revision_id, f.path
+     from files f
+     where f.workspace_id = $1 and f.id = $2
+       and not f.deleted and f.head_revision_id is not null
+     /* not null: workspace_id, file_id, revision_id, path */`,
+    [key.workspace_id, key.file_id],
+  );
+  return found.rows[0] ?? null;
 }
 
 /** Writes the row of every live note that has none or an older one. */
@@ -76,42 +161,13 @@ export async function migrateSearchIndex(
     const last = keys.rows.at(-1);
     if (last === undefined) break;
     after = [last.workspace_id, last.file_id];
-    for (const key of keys.rows) {
-      const content = await client.query(
-        `select c.markdown
-         from revisions r
-         join contents c
-           on c.workspace_id = r.workspace_id and c.digest = r.content_digest
-         where r.workspace_id = $1 and r.id = $2`,
-        [key.workspace_id, key.revision_id],
-      );
-      const body = bodyOf(content.rows[0]?.markdown ?? '', key.path);
-      if (body === null) {
-        await client.query(
-          'delete from search_index where workspace_id = $1 and file_id = $2',
-          [key.workspace_id, key.file_id],
-        );
-        continue;
+    for (const read of keys.rows) {
+      let key: NoteKey | null = read;
+      while (key !== null) {
+        const outcome = await writeRow(client, key);
+        if (outcome === 'written') writtenRows += 1;
+        key = outcome === 'newer' ? await readKey(client, key) : null;
       }
-      const written = await client.query(
-        `insert into search_index
-           (workspace_id, file_id, revision_id, path, title, body, text_rule)
-         values ($1, $2, $3, $4, $5, $6, $7)
-         on conflict (workspace_id, file_id) do update
-           set revision_id = excluded.revision_id, path = excluded.path,
-               title = excluded.title, body = excluded.body,
-               text_rule = excluded.text_rule`,
-        [
-          key.workspace_id,
-          key.file_id,
-          key.revision_id,
-          key.path,
-          noteTitle(key.path),
-          body,
-          searchTextRule,
-        ],
-      );
-      writtenRows += written.rowCount ?? 0;
     }
   }
   return { writtenRows };

@@ -107,14 +107,21 @@ export function createTaskCommands({
           trashToken: generateUUID(),
         },
       }),
-    /** Takes back the move to Trash with the mutation ID `follows`. */
+    /**
+     * Takes back the move to Trash with the mutation ID `follows`. The server
+     * refuses it when the task changed after that move.
+     */
     restore: (task: Task, follows: string) =>
       write(
         task.workspaceId,
         {
           operation: 'restoreTask',
           taskId: task.id,
-          body: { ...ids(), seenRevision: task.revision },
+          body: {
+            ...ids(),
+            seenRevision: task.revision,
+            requireCurrentRevision: true,
+          },
         },
         follows,
       ),
