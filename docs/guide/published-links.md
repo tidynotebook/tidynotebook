@@ -41,8 +41,9 @@ later, publish it again.
 
 A link without a password is closed, also a link that you made earlier. A person
 who opens it sees only that the link is not available. In **Published links**,
-it shows **Closed: no password**. To share the note again, publish it with a
-password and send the new link.
+it shows **Closed: no password**. When you open **Publish** for that note or
+folder, the app also tells you. To share it again, publish it with a password
+and send the new link.
 
 ## What people see
 

@@ -213,3 +213,39 @@ await test('the gate waits for the first check of a tab that just started', asyn
   assert.equal(await asked, true);
   await keeper.stop();
 });
+
+await test('a start during a stop takes the lease after the release', async () => {
+  const clock = new DrivenClock();
+  const row = new LeaseRow(() => clock.now);
+  let release: () => void = () => {};
+  let slow: Promise<void> | null = null;
+  const store: LeaseStore = {
+    ...row.store,
+    acquireLease: async (ownerId, expiresAt) => {
+      await slow;
+      return row.store.acquireLease(ownerId, expiresAt);
+    },
+  };
+  const keeper = createLeaseKeeper(store, {
+    ownerId: 'tab-a',
+    ttlMs: 30_000,
+    clock: () => clock.now,
+    schedule: clock.schedule,
+  });
+  keeper.start();
+  await settle();
+  // The store holds a renewal while the tab stops and starts again.
+  slow = new Promise((resolve) => {
+    release = resolve;
+  });
+  await clock.advance(10_000);
+  const stopped = keeper.stop();
+  keeper.start();
+  release();
+  await stopped;
+  assert.equal(await keeper.gate.hold(), true);
+  assert.equal(row.owner, 'tab-a');
+  assert.equal(clock.pending.filter((entry) => entry.live).length, 1);
+  await keeper.stop();
+  assert.equal(row.owner, null);
+});

@@ -465,7 +465,7 @@ export function openWorkspaceStore(
           actor,
           workspaceId,
           (owner) => owner.list(),
-          {},
+          { readOnly: true, isolation: 'repeatable-read' },
           publicationsOwnerRepository,
         );
       },

@@ -22,6 +22,7 @@ import {
 } from './notices.ts';
 
 const account = '00000000-0000-4000-8000-0000000000a1';
+const otherAccount = '00000000-0000-4000-8000-0000000000a2';
 const w1 = '00000000-0000-4000-8000-0000000000b1';
 const w2 = '00000000-0000-4000-8000-0000000000b2';
 
@@ -255,6 +256,7 @@ await test('a change of the account reaches every tab of the account', async () 
   // A tab without an accepted subscription also hears the account change.
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -296,6 +298,7 @@ await test('a consent that one tab reads reaches every other tab', async () => {
 await test('a tab that leaves or goes silent leaves the set', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -321,6 +324,7 @@ await test('a tab that leaves or goes silent leaves the set', async () => {
 await test('a second tab keeps its own stream and takes the lease when the first stops', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -382,6 +386,7 @@ await test('a message of the channel is read only in its shape', () => {
 await test('a follower asks the lease tab for a pass of its workspace', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -404,8 +409,10 @@ await test('a follower asks the lease tab for a pass of its workspace', async ()
 await test('a tab whose session serves no longer gives the lease back', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
+  b.open(w1);
   await world.advance(0);
   assert.equal(await a.gate.hold(), true);
   // The session of tab A now serves another account, so it cannot send, and
@@ -425,4 +432,59 @@ await test('a tab whose session serves no longer gives the lease back', async ()
   await world.advance(suspendMs);
   assert.equal(await a.gate.hold(), true);
   await a.stop();
+});
+
+await test('a page with no shell and no queued work leaves the lease free', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  const app = world.tab('tab-app', otherAccount);
+  app.open(w2);
+  await settle();
+  assert.equal(await app.gate.hold(), true);
+  await page.stop();
+  await app.stop();
+});
+
+await test('a page with no shell takes the lease only while it has work', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  page.queued([w1]);
+  await settle();
+  assert.equal(await page.gate.hold(), true);
+  const app = world.tab('tab-app');
+  app.open(w2);
+  await settle();
+  assert.deepEqual(page.served(), [w2]);
+  // It keeps the lease while another tab needs its engine.
+  page.queued([]);
+  await world.advance(leaseTtlMs);
+  assert.equal(await page.gate.hold(), true);
+  await app.stop();
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  await page.stop();
+});
+
+await test('a suspended page waits, and a shell asks for the lease at once', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  tab.queued([w1]);
+  await settle();
+  const before = world.timers.filter((entry) => entry.live).length;
+  void tab.suspend();
+  await tab.suspend();
+  // The renewal timer went, and the two calls left one timer for the return.
+  assert.equal(world.timers.filter((entry) => entry.live).length, before);
+  tab.queued([w1, w2]);
+  await settle();
+  assert.equal(await tab.gate.hold(), false);
+  tab.open(w1);
+  await settle();
+  assert.equal(await tab.gate.hold(), true);
+  assert.equal(world.streams.has('tab-a'), true);
+  await tab.stop();
+  await world.advance(suspendMs);
+  assert.equal(world.owner, null);
 });

@@ -198,14 +198,8 @@ export async function expandMovedReferences(
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
   // document that the changeset already accepted, so the two never disagree.
-  const documents = new Map<
-    string,
-    AcceptedInput['documents'][number] & { readonly vectorBefore: Uint8Array }
-  >(
-    input.documents.map((document) => [
-      document.fileId,
-      { ...document, vectorBefore: service.stateVector(document.bytes) },
-    ]),
+  const documents = new Map(
+    input.documents.map((document) => [document.fileId, document]),
   );
   for (const revision of input.revisions) {
     await nextTurn();
@@ -268,17 +262,15 @@ export async function expandMovedReferences(
     const edited = service.replaceText(stored.bytes, changed.text);
     if (!edited.ok) return edited;
     expectedHeads[source.fileId] = source.headRevisionId;
+    const vectorBefore = service.stateVector(stored.bytes);
     documents.set(source.fileId, {
-      vectorBefore: service.stateVector(stored.bytes),
       fileId: source.fileId,
       bytes: edited.value.bytes,
       epoch: stored.epoch,
       state: edited.value.state,
       merged: false,
-      update: service.delta(
-        edited.value.bytes,
-        service.stateVector(stored.bytes),
-      ),
+      update: service.delta(edited.value.bytes, vectorBefore),
+      vectorBefore,
       vector: service.stateVector(edited.value.bytes),
     });
     rewritten.push({
@@ -303,9 +295,7 @@ export async function expandMovedReferences(
     ...input,
     expectedHeads,
     revisions: rewritten,
-    documents: [...documents.values()].map(
-      ({ vectorBefore: _vectorBefore, ...document }) => document,
-    ),
+    documents: [...documents.values()],
   });
 }
 
