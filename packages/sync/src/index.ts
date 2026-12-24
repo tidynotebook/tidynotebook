@@ -58,6 +58,7 @@ export type { ObservedCovers, ObservedSave } from './parked.ts';
 export { observedOf, supersededSaves, supersedes } from './parked.ts';
 export type {
   RemoteChange,
+  ServerDocumentWork,
   RemoteFileChange,
   SnapshotRevision,
 } from './local-port.ts';
@@ -82,9 +83,8 @@ export {
   sendWithRetry,
   SnapshotRestartNeeded,
   SyncFailedError,
-  transportFailedCode,
-  downloadLimitCode,
 } from './queue.ts';
+export { downloadLimitCode, transportFailedCode } from './failure-codes.ts';
 export type {
   ChangeRecord,
   PullOutcome,
@@ -152,22 +152,17 @@ export type {
 export { createSyncEngine } from './engine.ts';
 export type { LocalBacklink } from './local-backlinks.ts';
 export { localBacklinks } from './local-backlinks.ts';
-export type { LocalSearchFile } from './local-search.ts';
-export {
-  createReadableCache,
-  readableCacheSize,
-  searchLocal,
-  type ReadableCache,
-} from './local-search.ts';
+export type { LocalSearchFile, NoteIndex } from './note-index.ts';
+export { createNoteIndex } from './note-index.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
-export {
-  taskCommandDigest,
-  type QueuedTaskCommand,
-  type TaskQueueEntry,
-  type TaskQueueStore,
-  type TaskDirectoryMember,
-  type TaskAnswer,
+export { taskCommandDigest } from './task-digest.ts';
+export type {
+  QueuedTaskCommand,
+  TaskQueueEntry,
+  TaskQueueStore,
+  TaskDirectoryMember,
+  TaskAnswer,
 } from './task-queue.ts';
 export type { SessionNetwork } from './session-check.ts';

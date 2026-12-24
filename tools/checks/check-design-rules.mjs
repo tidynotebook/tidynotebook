@@ -557,7 +557,18 @@ function isDialogElement(node) {
 }
 
 const rawType =
-  /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
+  /\b(?:text-(?:xs|sm|base|lg|xl|[2-9]xl|\d+(?:\.\d+)?)(?![\w-])|text-[[(]|leading-(?=[\w[(])|font-(?!(?:sans|mono|note|src|size-adjust)(?![\w-]))(?=[\w[(]))|\b(?:fontSize|fontWeight|lineHeight)\s*[:=]|\b(?:font-size|font-weight|line-height)\s*:/;
+/**
+ * The two files that offer the typefaces of a note, and the names each may use.
+ *
+ * @type {Readonly<Record<string, RegExp>>}
+ */
+const noteTypefaces = {
+  'apps/web/src/features/accounts/note-text-settings.tsx':
+    /\bfont-(?:specimen-serif|specimen-legible|note-heading)(?![\w-])/g,
+  'apps/web/src/lib/display-settings.ts':
+    /\bfont-(?:writing-serif|writing-legible)(?![\w-])/g,
+};
 const rawTypeSpacing =
   /(?<![\w-])(?:(?:word|letter)-spacing\s*:|(?:word-spacing|letter-spacing|tracking)-[[(]|(?:wordSpacing|letterSpacing)\s*[:=])/;
 /** @param {string} path @param {string} source @param {Set<string>} [typeNames] @param {import('./design-tree.mjs').DesignTree} [tree] */
@@ -573,7 +584,9 @@ export function rawTypeRole(
   if (!document && !spacingScope(path, tree)) return false;
   if (rawTypeSpacing.test(source)) return true;
   if (path === stylesheet) return false;
-  if (rawType.test(source)) return true;
+  const typefaces = noteTypefaces[path];
+  if (rawType.test(typefaces ? source.replace(typefaces, '') : source))
+    return true;
   return [...source.matchAll(/\btext-([a-z][a-z0-9-]*)\//g)].some(
     ([, name]) => name !== undefined && typeNames.has(name),
   );

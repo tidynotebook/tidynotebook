@@ -65,6 +65,8 @@ export const verifiedActorMark: unique symbol = Symbol(
 export type Actor = {
   readonly accountId: string;
   readonly grants: readonly Grant[];
+  /** The consent of the connected app that acts for the account. */
+  readonly appGrantId?: string;
   readonly [verifiedActorMark]: true;
 };
 
@@ -112,6 +114,7 @@ const knownActions: readonly Action[] = roleActions.owner;
 export function verifyActor(
   accountId: string,
   grants: readonly StoredGrant[],
+  appGrantId?: string,
 ): Result<Actor> {
   if (accountId.length === 0) return fail('forbidden');
   const copied: Grant[] = [];
@@ -128,6 +131,7 @@ export function verifyActor(
   return ok({
     accountId,
     grants: copied,
+    ...(appGrantId === undefined ? {} : { appGrantId }),
     [verifiedActorMark]: true,
   });
 }

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import type { NotificationHealth } from '@tidynotebook/core';
-import { actorOf, signUp, type TestAccount } from '../testing/accounts.ts';
+import type { NotificationHealth, Role } from '@tidynotebook/core';
+import {
+  actorOf,
+  addMember,
+  signUp,
+  type TestAccount,
+} from '../testing/accounts.ts';
 import { valueOf, writeTask } from '../testing/content.ts';
 import { openTestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
@@ -15,10 +20,11 @@ async function planReminder(
   { admin }: Database,
   store: ReturnType<typeof openWorkspaceStore>,
   person: TestAccount,
+  workspaceId = person.workspaceId,
+  role: Role = 'owner',
 ): Promise<string> {
-  const { accountId, workspaceId } = person;
-  const [taskId, occurrenceId, reminderId, scheduleId] = [
-    randomUUID(),
+  const { accountId } = person;
+  const [taskId, occurrenceId, reminderId] = [
     randomUUID(),
     randomUUID(),
     randomUUID(),
@@ -26,7 +32,7 @@ async function planReminder(
   valueOf(
     await writeTask(
       store,
-      actorOf(person, workspaceId, 'owner'),
+      actorOf(person, workspaceId, role),
       workspaceId,
       taskId,
       {
@@ -51,13 +57,19 @@ async function planReminder(
       },
     ),
   );
-  await admin.query(
+  // The write itself plans the reminder of a person with a time zone.
+  const { rows } = await admin.query<{ id: string }>(
     `insert into reminder_schedule
        (workspace_id, id, task_id, reminder_id, occurrence_id, recipient_id,
         instant, generation, preference_version, state)
-     values ($1, $2, $3, $4, $5, $6, now(), 1, 1, 'planned')`,
-    [workspaceId, scheduleId, taskId, reminderId, occurrenceId, accountId],
+     values ($1, gen_random_uuid(), $2, $3, $4, $5, now(), 1, 1, 'planned')
+     on conflict (workspace_id, task_id, reminder_id, occurrence_id)
+       do update set instant = excluded.instant, state = excluded.state
+     returning id`,
+    [workspaceId, taskId, reminderId, occurrenceId, accountId],
   );
+  const scheduleId = rows[0]?.id;
+  if (scheduleId === undefined) throw new Error('No reminder was planned.');
   return scheduleId;
 }
 
@@ -310,6 +322,75 @@ void test('a channel that does not exist any more has its own counts and is no f
     "update notification_deliveries set finished_at = now() - interval '61 minutes'",
   );
   assert.deepEqual(await count(), [0, 0, 0, 0], 'more than an hour ago');
+
+  await store.close();
+});
+
+void test('a locked account gets no team reminders until its unlock', async () => {
+  await using database = await openTestDatabase();
+  const { admin, appUrl } = database;
+  const store = openWorkspaceStore(appUrl, createDocumentService());
+  const lead = await signUp(database, 'lead');
+  const member = await signUp(database, 'member');
+  await addMember(database, lead.workspaceId, member, 'editor');
+  const device = await addDevice(database, member);
+  await admin.query(
+    `insert into account_preferences
+       (account_id, time_zone, task_preference_version)
+     values ($1, 'UTC', 1)
+     on conflict (account_id) do update
+       set time_zone = 'UTC', task_preference_version = 1`,
+    [member.accountId],
+  );
+
+  const plan = async (workspaceId: string) => {
+    const scheduleId = await planReminder(
+      database,
+      store,
+      member,
+      workspaceId,
+      workspaceId === member.workspaceId ? 'owner' : 'editor',
+    );
+    await admin.query(
+      `insert into notification_deliveries
+         (workspace_id, schedule_id, generation, channel_id, recipient_id,
+          channel_revision, state, next_attempt)
+       values ($1, $2, 1, $3, $4, 1, 'pending', now())`,
+      [workspaceId, scheduleId, device, member.accountId],
+    );
+  };
+  /** Sends the waiting deliveries and gives the workspace of each message. */
+  const send = async () => {
+    const sent: string[] = [];
+    for (;;) {
+      const claimed = await admin.query<{ token: string | null }>(
+        "select claim_deliveries(array['webpush']) as token",
+      );
+      const token = claimed.rows[0]?.token ?? null;
+      if (token === null) return sent;
+      const { rows } = await admin.query<{ url: string | null }>(
+        "select begin_dispatch($1) #>> '{message,url}' as url",
+        [token],
+      );
+      const url = rows[0]?.url;
+      if (typeof url === 'string') sent.push(url.split('/')[2] ?? '');
+    }
+  };
+  const stand = (standing: 'locked' | 'active') =>
+    admin.query('update accounts set standing = $2 where id = $1', [
+      member.accountId,
+      standing,
+    ]);
+
+  await plan(lead.workspaceId);
+  await plan(member.workspaceId);
+  await stand('locked');
+  assert.deepEqual(await send(), [member.workspaceId]);
+
+  await stand('active');
+  assert.deepEqual(await send(), [], 'no reminder of the time of the lock');
+  await plan(lead.workspaceId);
+  assert.deepEqual(await send(), [lead.workspaceId]);
 
   await store.close();
 });

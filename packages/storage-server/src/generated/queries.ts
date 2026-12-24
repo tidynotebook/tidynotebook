@@ -300,6 +300,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; grant_id: string; scopes: (string)[]; };
   };
+  "select * from notesapp_revision_apps($1, $2) /* not null: revision_id */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { revision_id: string; app_name: string | null; };
+  };
   "select * from notesapp_revision_contributors($1, $2) /* not null: revision_id, former_member */": {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { revision_id: string; account_id: string | null; display_name: string | null; former_member: boolean; color_slot: number | null; };
@@ -679,6 +683,10 @@ export type Queries = {
   "select notesapp_lock_installation()": {
     values: readonly [];
     row: { notesapp_lock_installation: string | null; };
+  };
+  "select notesapp_mark_app_change($1, $2, $3)": {
+    values: readonly [string | null, string | null, string | null];
+    row: { notesapp_mark_app_change: string | null; };
   };
   "select notesapp_mark_removal_notice($1, $2, $3) as marked": {
     values: readonly [string | null, number | null, Date | string | null];
@@ -1168,8 +1176,8 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
     row: { account_id: string; };
   };
-  "update account_preferences set theme=$2, theme_family=$3, spell_check=$4,\n            time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,\n            task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,\n            start_view=$11, usage_analytics=$12, updated_at=now() where account_id=$1": {
-    values: readonly [string | null, string | null, string | null, boolean | null, string | null, boolean | null, number | null, boolean | null, boolean | null, unknown, string | null, boolean | null];
+  "update account_preferences set theme=$2, theme_family=$3, spell_check=$4,\n            time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,\n            task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,\n            start_view=$11, usage_analytics=$12, display=display || $13::jsonb,\n            updated_at=now() where account_id=$1": {
+    values: readonly [string | null, string | null, string | null, boolean | null, string | null, boolean | null, number | null, boolean | null, boolean | null, unknown, string | null, boolean | null, unknown];
     row: {  };
   };
   "update account_preferences set theme_family = default, updated_at = now()\n             where account_id = $1 and theme_family = $2": {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   forEachBounded,
   isCacheableAsset,
+  isShare,
   notificationAddress,
   preloadedResponse,
   servedByWorker,
@@ -259,4 +260,18 @@ await test('a reminder opens its task through an access check on the installatio
   ]) {
     assert.equal(notificationAddress(invalid, origin), null);
   }
+});
+
+await test('only a form that a browser navigates to the share address is a share', () => {
+  const share = {
+    method: 'POST',
+    mode: 'navigate',
+    url: `${origin}/share`,
+  };
+  assert.ok(isShare(share, origin));
+  assert.ok(servedByWorker(share, origin, new Set()));
+  assert.ok(!isShare({ ...share, method: 'GET' }, origin));
+  assert.ok(!isShare({ ...share, mode: 'cors' }, origin));
+  assert.ok(!isShare({ ...share, url: `${origin}/shared` }, origin));
+  assert.ok(!isShare({ ...share, url: 'https://b.example/share' }, origin));
 });

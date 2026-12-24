@@ -197,6 +197,10 @@ function createAcceptedSet(schedule: Schedule) {
   };
 }
 
+function subscriptionSet(workspaceIds: readonly string[]): string[] {
+  return [...new Set(workspaceIds)].sort().slice(0, maxSubscribedWorkspaces);
+}
+
 /** Builds the coordinator of one account. */
 export function createNoticeCoordinator(
   accountId: string,
@@ -280,6 +284,9 @@ export function createNoticeCoordinator(
     }
     if (message.kind === 'account') {
       ports.accountChanged();
+      // The server refuses a set while the account is locked, and it does not
+      // keep a refused set. An accepted set needs no second send.
+      if (!accepted.healthy()) sendSet();
       return;
     }
     if (message.kind === 'refused') {
@@ -383,9 +390,7 @@ export function createNoticeCoordinator(
       close();
     },
     want: (workspaceIds) => {
-      const next = [...new Set(workspaceIds)]
-        .sort()
-        .slice(0, maxSubscribedWorkspaces);
+      const next = subscriptionSet(workspaceIds);
       if (next.join(' ') === wanted.join(' ')) return;
       wanted = next;
       sendSet();

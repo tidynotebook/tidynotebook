@@ -126,6 +126,7 @@ import { downloadAll, transferFailureMessage } from '../export/export.ts';
 import { DailyNoteSettingsFields } from '../daily-notes/daily-note-settings.tsx';
 import { TemplateSettingsFields } from '../templates/template-settings.tsx';
 import {
+  hiddenSectionTitles,
   settingsPageGroups,
   settingsPageOf,
   visibleSettingsPages,
@@ -148,6 +149,7 @@ import {
 import { TaskSettings } from './task-settings.tsx';
 import { GeneralSettings } from './general-settings.tsx';
 import { ThemeSettings } from './theme-settings.tsx';
+import { NoteTextSettings } from './note-text-settings.tsx';
 import {
   sectionOf,
   settingsSections,
@@ -914,6 +916,7 @@ export function SettingsModal({
     'start-view': <GeneralSettings />,
     'task-time-zone': null,
     appearance: <ThemeSettings />,
+    'note-text': <NoteTextSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
     'notification-channels': <NotificationSettings />,
@@ -1103,18 +1106,7 @@ export function SettingsModal({
     ),
   };
 
-  // A page of one section, Export and import, and Account name their
-  // sections by the page title and their rows.
-  const hiddenTitles =
-    activePage === undefined
-      ? []
-      : activePage.sections.length === 1 || activePage.path === 'export-import'
-        ? activePage.sections.map((key) => settingsSection(key).id)
-        : activePage.path === 'account'
-          ? [settingsSection('profile').id]
-          : activePage.path === 'appearance'
-            ? [settingsSection('appearance').id]
-            : [];
+  const hiddenTitles = hiddenSectionTitles(activePage);
   const sectionForm = activePage?.path === 'mail';
   const scope =
     activePage?.group === 'Workspace'

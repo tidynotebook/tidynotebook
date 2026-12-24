@@ -195,6 +195,23 @@ export type AddressBudget = {
   } | null>;
 };
 
+/** One message that already counts against the budget of its address. */
+export type ReservedMessage = {
+  readonly send: MailTransport['send'];
+  /** Returns the message to the budget, because nobody sends it. */
+  readonly giveBack: () => Promise<void>;
+};
+
+/** A mailer that holds a budget for each address. */
+export type BudgetedMailer = Mailer & {
+  /**
+   * Takes one message of an address before the caller writes it, or answers
+   * `null` when the budget is used. A caller that changes data for a message
+   * asks first, so it changes nothing for a message that does not go.
+   */
+  readonly reserve: (address: string) => Promise<ReservedMessage | null>;
+};
+
 /**
  * A transport that sends a message only while its address has budget left.
  *
@@ -210,23 +227,37 @@ export function budgetedTransport(
   mailer: Mailer,
   budget: AddressBudget,
   dropped: () => void = () => {},
-): Mailer {
+): BudgetedMailer {
+  const reserveOn = async (
+    transport: MailTransport,
+    address: string,
+  ): Promise<ReservedMessage | null> => {
+    const taken = await budget.take(address);
+    if (taken === null) {
+      dropped();
+      return null;
+    }
+    // The failure that returns the message is the news, so a failure of the
+    // return does not hide it.
+    const giveBack = () => taken.giveBack().catch(() => undefined);
+    return {
+      giveBack,
+      send: async (message, priority) => {
+        try {
+          await transport.send(message, priority);
+        } catch (error) {
+          await giveBack();
+          throw error;
+        }
+      },
+    };
+  };
   /** One transport under the budget of each address. */
   const budgeted = (transport: MailTransport): MailTransport => ({
     supportUrl: transport.supportUrl ?? null,
     async send(message: MailMessage, priority?: MailPriority): Promise<void> {
-      const taken = await budget.take(message.to);
-      if (taken === null) {
-        dropped();
-        return;
-      }
-      try {
-        await transport.send(message, priority);
-      } catch (error) {
-        // The failed message is the news, so a failure here does not hide it.
-        await taken.giveBack().catch(() => undefined);
-        throw error;
-      }
+      const reserved = await reserveOn(transport, message.to);
+      await reserved?.send(message, priority);
     },
   });
   return {
@@ -237,5 +268,6 @@ export function budgetedTransport(
       return transport === null ? null : budgeted(transport);
     },
     send: (message, priority) => budgeted(mailer).send(message, priority),
+    reserve: (address) => reserveOn(mailer, address),
   };
 }

@@ -33,15 +33,47 @@ function changed(document: Uint8Array, text: string) {
   };
 }
 
+const settled = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(new Error('The request failed.'));
+  });
+
+const opened = async (indexedDB: IDBFactory): Promise<IDBDatabase> => {
+  const [found] = await indexedDB.databases();
+  return settled(indexedDB.open(found?.name ?? ''));
+};
+
+/** Gives each document the form that release v0.38.40 writes. */
+async function writeAsOldRelease(indexedDB: IDBFactory): Promise<void> {
+  const database = await opened(indexedDB);
+  const table = database
+    .transaction('documents', 'readwrite')
+    .objectStore('documents');
+  const rows: unknown[] = await settled(table.getAll());
+  for (const stored of rows) {
+    assert.ok(typeof stored === 'object' && stored !== null);
+    const row: Record<string, unknown> = { ...stored };
+    delete row['unversioned'];
+    delete row['discarded'];
+    assert.deepEqual(Object.keys(row).sort(), [
+      'accountId',
+      'acknowledgedVector',
+      'appliedVector',
+      'bytes',
+      'epoch',
+      'fileId',
+      'serverOrigin',
+      'workspaceId',
+    ]);
+    await settled(table.put(row));
+  }
+  database.close();
+}
+
 /** Each text that a table of the device still holds. */
 async function textsOnDevice(indexedDB: IDBFactory): Promise<string> {
-  const settled = <T>(request: IDBRequest<T>): Promise<T> =>
-    new Promise((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(new Error('The request failed.'));
-    });
-  const [found] = await indexedDB.databases();
-  const database = await settled(indexedDB.open(found?.name ?? ''));
+  const database = await opened(indexedDB);
   const parts: string[] = [];
   for (const name of database.objectStoreNames) {
     const table = database.transaction(name).objectStore(name);
@@ -207,6 +239,19 @@ async function device(t: TestContext) {
         code,
       })),
     onDevice: () => textsOnDevice(indexedDB),
+    /**
+     * Types `text` one key at a time in release v0.38.40, which folds the keys
+     * into the document and notes nothing about them. Answers their work.
+     */
+    typeInOldRelease: async (text: string): Promise<Uint8Array> => {
+      for (let count = 1; count < 64; count += 1)
+        await type(`Text ${String(count)}`);
+      await type(text);
+      await writeAsOldRelease(indexedDB);
+      const held = await store.readNoteDocument(...note);
+      assert.ok(held);
+      return encodeDocumentDelta(held.bytes, documentStateVector(served));
+    },
   };
 }
 
@@ -274,6 +319,94 @@ for (const [name, work] of [
       assert.equal(await d.store.readNoteDocument(...note), null);
       assert.deepEqual(await d.store.waitingWords(...place), []);
     });
+
+/** Opens the note with a draft that its document lacks, and then crashes. */
+async function openWithOlderDraft(d: Device): Promise<void> {
+  const { document, work } = changed(d.served, 'Text mine');
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.store.mergeNoteWork(...note, 1, work);
+  const documentVector = documentStateVector(document);
+  await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+}
+
+for (const [origin, work] of [
+  ['an old release', (d: Device) => d.typeInOldRelease('Text mine')],
+  ['an older draft', openWithOlderDraft],
+] as const) {
+  for (const [name, between, text] of [
+    ['nothing else', async () => {}, 'Text mine'],
+    ['a full snapshot that leaves it out', (d) => d.leaveOut(), 'Text mine'],
+    ['a full snapshot that names it', (d) => d.list(), 'Text mine'],
+    [
+      'a move to Trash here',
+      async (d) => {
+        await d.store.trashFiles(...place, ['note']);
+      },
+      'Text mine',
+    ],
+    [
+      'a move to Trash here and a full snapshot that leaves it out',
+      async (d) => {
+        await d.store.trashFiles(...place, ['note']);
+        await d.leaveOut();
+      },
+      'Text mine',
+    ],
+    [
+      'a version of another person',
+      (d) => d.feed('head-2', 'New Text', changed(d.served, 'New Text').work),
+      'New Text mine',
+    ],
+    [
+      'a version of another person and a full snapshot',
+      async (d) => {
+        await d.feed('head-2', 'New Text', changed(d.served, 'New Text').work);
+        await d.leaveOut();
+      },
+      'New Text mine',
+    ],
+  ] as const satisfies readonly (readonly [
+    string,
+    (d: Device) => Promise<void>,
+    string,
+  ])[])
+    await test(`words of ${origin} stay after ${name} and the deletion`, async (t) => {
+      const d = await device(t);
+      await work(d);
+      await between(d);
+      await d.store.forgetPurgedFiles(...place, ['note']);
+      assert.deepEqual(
+        (await d.kept()).map(({ reason, text: kept }) => [reason, kept]),
+        [['purged', text]],
+      );
+      assert.equal(await d.store.readNoteDocument(...note), null);
+    });
+
+  await test(`the server has the words of ${origin}: nothing stays`, async (t) => {
+    const d = await device(t);
+    await work(d);
+    const held = await d.store.readNoteDocument(...note);
+    assert.ok(held);
+    await d.feed(
+      'head-2',
+      'Text mine',
+      encodeDocumentDelta(held.bytes, documentStateVector(d.served)),
+    );
+    const live = changed(held.bytes, 'Text mine live').work;
+    if (origin === 'an older draft')
+      await d.store.mergeNoteWork(...note, 1, live);
+    await d.deleted();
+    assert.deepEqual(await d.kept(), []);
+  });
+}
+
+await test('a note that an old release only read keeps nothing', async (t) => {
+  const d = await device(t);
+  await d.typeInOldRelease('Text');
+  await d.leaveOut();
+  await d.deleted();
+  assert.deepEqual(await d.kept(), []);
+});
 
 await test('a record has the last text and no earlier one', async (t) => {
   const d = await device(t);
@@ -755,4 +888,51 @@ await test('a text that a snapshot in progress brought stays for it', async (t) 
   await d.store.activateSnapshot('token');
   const opened = await d.store.readCachedNote(...place, 'twin');
   assert.equal(opened?.text, 'Text mine');
+});
+
+await test('a permanent deletion leaves no text of an older version', async (t) => {
+  const d = await device(t);
+  await d.feed('head-2', 'Text two', changed(d.served, 'Text two').work);
+  assert.match(await d.onDevice(), /Text two/);
+  await d.deleted();
+  assert.deepEqual(await d.kept(), []);
+  assert.doesNotMatch(await d.onDevice(), /Text/);
+});
+
+await test('only a note that left the list is not listed', async (t) => {
+  const d = await device(t);
+  await d.store.cacheServerNote('me', 'other', await d.live());
+  assert.deepEqual(await d.store.unlistedNotes(...place), []);
+  await d.leaveOut();
+  assert.deepEqual(await d.store.unlistedNotes(...place), ['note']);
+  assert.deepEqual(await d.store.unlistedNotes('me', 'other'), []);
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  assert.deepEqual(await d.store.unlistedNotes(...place), []);
+  assert.doesNotMatch(
+    (await d.onDevice()).replaceAll(/\{[^{}]*"other"[^{}]*\}/g, ''),
+    /"text":"Text"/,
+  );
+  assert.ok(await d.store.readNoteDocument('me', 'other', 'note'));
+});
+
+await test('words of a note that is not listed stay when the server says that it is gone', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.leaveOut();
+  assert.deepEqual(await d.store.unlistedNotes(...place), ['note']);
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  assert.deepEqual(
+    (await d.kept()).map(({ reason, text }) => [reason, text]),
+    [['purged', 'Text mine']],
+  );
+  assert.equal(await d.store.readNoteDocument(...note), null);
+});
+
+await test('a draft that is written after the deletion is not lost', async (t) => {
+  const d = await device(t);
+  await d.deleted();
+  await d.store.saveDraft(d.draft('Text late'));
+  assert.deepEqual(await d.store.unlistedNotes(...place), ['note']);
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  assert.deepEqual(await d.kept(), keptAs('Text late'));
 });

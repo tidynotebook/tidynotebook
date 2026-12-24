@@ -318,6 +318,34 @@ export const layout: readonly Story[] = [
     },
   },
   {
+    name: 'Typefaces',
+    shows: ['TypefaceTile'],
+    states: {
+      Choices: () => (
+        <Held initial="font-sans">
+          {(value, set) => (
+            <ui.Grid gap={2} className="grid-cols-2">
+              {[
+                ['font-sans', 'Sans'],
+                ['font-specimen-serif', 'Serif'],
+              ].map(([className = '', name = '']) => (
+                <ui.TypefaceTile
+                  key={className}
+                  group="gallery-typeface"
+                  value={className}
+                  name={name}
+                  typefaceClassName={className}
+                  chosen={value === className}
+                  onChoose={() => set(className)}
+                />
+              ))}
+            </ui.Grid>
+          )}
+        </Held>
+      ),
+    },
+  },
+  {
     name: 'Footer of public pages',
     shows: ['PublicFooter'],
     states: {

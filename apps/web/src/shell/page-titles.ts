@@ -2,6 +2,7 @@ import { publishedLinksTitle } from '../features/publishing/published-links-titl
 import { accountsTitle } from '../lib/accounts.ts';
 import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
+import { shareTitle } from '../pwa/app-entries.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
 import { notFoundTitle } from './not-found-title.ts';
 
@@ -21,6 +22,7 @@ export const pageTitles: PageTitles = {
   published: publishedLinksTitle,
   accounts: accountsTitle,
   attention: attentionTitle,
+  share: shareTitle,
   settings: settingsTitle,
   'not-found': notFoundTitle,
 };
