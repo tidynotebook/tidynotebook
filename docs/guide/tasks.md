@@ -1,6 +1,7 @@
 # To-dos and reminders
 
-Write a to-do in plain words, and let the app set the date.
+Write a to-do in plain words, and let the app set the date. To-dos can repeat,
+and a reminder can come to your browser or to a service such as Slack.
 
 ## Add a to-do
 

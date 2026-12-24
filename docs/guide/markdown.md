@@ -1,6 +1,7 @@
 # Markdown
 
-Format your notes with simple marks, or use the buttons above the note.
+Format your notes with simple marks, or use the buttons above the note. You can
+add lists, pictures, tables, code, diagrams and formulas.
 
 ## Format your text
 

@@ -44,6 +44,7 @@ import {
   type ContractCall,
   type McpTool,
 } from './registry.ts';
+import { withWriteRetries } from './retry.ts';
 
 const metadataPaths = [
   '/.well-known/oauth-protected-resource/mcp',
@@ -221,8 +222,15 @@ export function createMcpProtocol(
   const { config, identity, attempts } = dependencies;
   const tools = dependencies.tools ?? createMcpTools();
   checkToolRegistry(tools);
-  const callFor = (doNotTrack: boolean): ContractCall =>
-    contractCall(dependencies.app, config.origin, doNotTrack);
+  const callFor = (request: FastifyRequest): ContractCall =>
+    withWriteRetries(
+      contractCall(
+        dependencies.app,
+        config.origin,
+        asksNotToTrack(request.headers),
+      ),
+      () => request.raw.socket.destroyed,
+    );
   return {
     protocol: 'mcp',
     routes: mcpRoutes,
@@ -306,7 +314,7 @@ export function createMcpProtocol(
         origin,
         grant,
         tools,
-        callFor(asksNotToTrack(request.headers)),
+        callFor(request),
         config.limits.bodyBytes,
         dependencies.onToolCalled,
       );

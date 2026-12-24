@@ -416,7 +416,8 @@ async function writeChangeset(
   const heads = tips(input);
 
   // Lock every affected file in identifier order, so two changesets that share
-  // files cannot deadlock.
+  // files cannot deadlock. A save never changes the key of a file, and the
+  // weaker lock lets `notesapp_bind_note_client` pass.
   const locked = await db
     .select({ id: files.id, deleted: files.deleted })
     .from(files)
@@ -424,7 +425,7 @@ async function writeChangeset(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, [...fileIds])),
     )
     .orderBy(files.id)
-    .for('update');
+    .for('no key update');
   const known = new Set(locked.map((row) => row.id));
 
   const missing = fileIds.filter((fileId) => !known.has(fileId));

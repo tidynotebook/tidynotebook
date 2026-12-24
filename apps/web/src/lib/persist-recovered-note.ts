@@ -38,7 +38,7 @@ export async function persistRecoveredNote(
   };
   for (let attempt = 0; attempt < 32; attempt += 1) {
     const candidate = freeNamedPath([...taken], folder, name);
-    const result = await createFile({
+    const request = {
       path: scope,
       body: {
         fileId: draft.fileId,
@@ -48,7 +48,12 @@ export async function persistRecoveredNote(
         deviceId: draft.workingCopyId,
         document,
       },
-    });
+    };
+    let result = await createFile(request);
+    // The first request can still run, and a read does not wait for it. The
+    // same mutation identity waits for it and gets its answer.
+    if (result.response === undefined || result.response.status >= 500)
+      result = await createFile(request);
     if (result.data !== undefined) return candidate;
     // A lost answer or another tab may already have saved this identity.
     const saved = await getFile({ path });
