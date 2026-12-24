@@ -55,6 +55,29 @@ import** to continue, or **Cancel the import**.
 The app also reads text in UTF-16 and in the older encoding of Windows. A file
 that is not text stays out, and the report tells you its name.
 
+### Notes from Notion
+
+In Notion, export your workspace or a page as **Markdown & CSV**, with the
+subpages. Then choose the zip file that Notion gives you. The app also does
+this:
+
+- It removes the long code that Notion adds to each name.
+- It keeps the links between the pages, and the pictures.
+- It changes callouts to quotes.
+- It makes a note with a table from each database. Each row opens its page.
+
+### Notes from Google Keep
+
+On the Google Takeout page, export only **Keep**. Then choose the zip file that
+Google gives you. The app also does this:
+
+- It puts the notes in the folder `Keep`, and the notes from your archive in the
+  folder `Archive` below it.
+- It changes your labels to tags, and lists to to-dos with a checkbox.
+- It writes the day when you made each note in the properties of the note.
+- It leaves out the notes in the trash. Colors, reminders and sound recordings
+  do not come in.
+
 ## Export one note
 
 Open the note, select **Note actions**, and then select **Export as Markdown**.
