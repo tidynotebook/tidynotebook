@@ -5,6 +5,7 @@ import { accountFamily } from '../lib/imported-themes.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { createUnsentDisplay } from '../lib/unsent-display.ts';
 import { keptAccountId } from './kept-account.ts';
+import { isConfirmedAccount } from './shown-account.ts';
 import { readStored } from './stored-value.ts';
 
 const unsentStorageKey = 'notesapp.display-unsent';
@@ -21,6 +22,7 @@ export const unsentDisplay = createUnsentDisplay({
     }
   },
   signedIn: keptAccountId,
+  isConfirmed: isConfirmedAccount,
   async send(display) {
     const { data, error } = await updatePreferences({
       body: { display },

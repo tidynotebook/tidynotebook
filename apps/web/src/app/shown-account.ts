@@ -1,0 +1,43 @@
+import { configureClient } from '@tidynotebook/api-client';
+
+/** The account of the page, which the device can name before the server does. */
+type ShownAccount = {
+  readonly accountId: string;
+  /** The server named this account in this start. */
+  readonly confirmed: boolean;
+  /** Reads the account again. */
+  readonly recheck: () => void;
+};
+
+let shown: ShownAccount | null = null;
+
+export function showAccount(account: ShownAccount | null): void {
+  shown = account;
+}
+
+export const isConfirmedAccount = (accountId: string): boolean =>
+  shown !== null && shown.confirmed && shown.accountId === accountId;
+
+/**
+ * The writes that never go to a wrong account: sign-in, sign-up and sign-out,
+ * the favourites, which name their account, and the sync, which reads the
+ * account before each cycle.
+ */
+const freeWrites =
+  /^\/api\/(?:auth\/(?:sign-in|sign-out|request-password-reset|reset-password)|registrations|setup|notification-receipt|workspaces\/[^/]+\/(?:changesets|sync|tasks|favorites))(?:\/|$)/;
+
+/**
+ * Whether a write must wait. The page shows the account of the device until
+ * the server names one, and the cookie can belong to another account, which
+ * would then take the change.
+ */
+export function holdsWrite(path: string): boolean {
+  if (shown === null || shown.confirmed || freeWrites.test(path)) return false;
+  shown.recheck();
+  return true;
+}
+
+/** Points the client of the page at its origin. */
+export function startClient(origin: string): void {
+  configureClient(origin, undefined, holdsWrite);
+}

@@ -98,10 +98,9 @@ export function useWorkspaceSync(
   const hold = useInputHold(store, accountId, workspaceId, online, state);
   const savingWords = useWaitingWords(store, accountId, workspaceId);
   const syncSession = useSyncSession();
-  const { recheck: recheckAccount, error: accountProblem } =
-    useContext(SessionContext);
+  const { recheck: recheckAccount, confirmed } = useContext(SessionContext);
   const accountConfirmed = useRef(false);
-  accountConfirmed.current = accountProblem === null;
+  accountConfirmed.current = confirmed;
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -137,10 +136,10 @@ export function useWorkspaceSync(
       // start. A locked refusal also reads the account. The first proof of an
       // engine is no recovery when the server already confirmed the account.
       if (
-        noticeRechecksAccount(
-          notice,
-          !connectedBefore && accountConfirmed.current,
-        )
+        noticeRechecksAccount(notice, {
+          confirmed: accountConfirmed.current,
+          connectedBefore,
+        })
       )
         recheckAccount();
       if (notice.kind === 'connected') connectedBefore = true;

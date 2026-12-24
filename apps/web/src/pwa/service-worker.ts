@@ -49,13 +49,20 @@ import {
   sharedItemOfForm,
 } from './shared-items.ts';
 import {
-  forEachBounded,
   isCacheableAsset,
   isShare,
   notificationAddress,
+  opensShell,
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
+import { servePage } from './navigation.ts';
+import {
+  type BuildPorts,
+  keepBuild,
+  pagePath,
+  refusesUpdate,
+} from './page-store.ts';
 
 /**
  * What this worker uses of its own registration.
@@ -182,25 +189,14 @@ function readMessage(value: unknown): WorkerMessage | null {
  */
 const precacheConcurrency = 3;
 
-/** Stores every injected precache entry in the versioned asset cache. */
-async function precacheShell(): Promise<void> {
-  let cache: Cache;
-  try {
-    cache = await self.caches.open(appCacheName);
-  } catch {
-    // Storage can be refused or full. The worker still serves the network,
-    // so a missing precache must not fail the install.
-    return;
-  }
-  await forEachBounded(precacheUrls, precacheConcurrency, async (url) => {
-    try {
-      const response = await fetch(url);
-      if (response.ok) await cache.put(url, response.clone());
-    } catch {
-      // One asset that does not load must not stop the whole precache.
-    }
-  });
-}
+/** This build, for the store of its files. */
+const build: BuildPorts = {
+  caches: self.caches,
+  name: appCacheName,
+  urls: precacheUrls,
+  limit: precacheConcurrency,
+  load: (url) => fetch(url),
+};
 
 /**
  * Serves one request for a static asset from the application cache.
@@ -287,6 +283,62 @@ async function servePinned(request: Request): Promise<Response | undefined> {
   }
 }
 
+/** The page shell of this build, or `undefined` when the device holds none. */
+async function cachedShell(): Promise<Response | undefined> {
+  try {
+    const cache = await self.caches.open(appCacheName);
+    return await cache.match(pagePath);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Fails the install when the worker of an earlier build must stay. */
+async function installBuild(): Promise<void> {
+  if (await refusesUpdate(build))
+    throw new Error('A file of the new version did not load.');
+}
+
+/** Reads what the install of this build missed. */
+async function completeShell(): Promise<void> {
+  if ((await cachedShell()) === undefined) await keepBuild(build);
+}
+
+/** The document of a navigation, from the network. */
+async function fetchDocument(event: FetchEvent): Promise<Response> {
+  // The browser started this request while it started the worker, so the
+  // answer is often already on its way. A browser with no preload, and a
+  // preload that the registration refused, both answer nothing here and
+  // the worker asks for the document itself.
+  return (
+    preloadedResponse(await event.preloadResponse) ??
+    (await fetch(event.request))
+  );
+}
+
+/**
+ * Serves a navigation from the network, and from the cached shell when the
+ * network fails. An address of the application also takes the shell when the
+ * server fails or does not answer in time.
+ */
+async function serveNavigation(event: FetchEvent): Promise<Response> {
+  const network = fetchDocument(event);
+  // The browser reports a preload that nobody waits for as an error.
+  event.waitUntil(network.catch(() => undefined));
+  try {
+    if (!opensShell(event.request, self.location.origin)) return await network;
+    return await servePage(network, {
+      cachedPage: cachedShell,
+      // A file that did not load at the install keeps the page off the device.
+      opened: () => event.waitUntil(completeShell()),
+    });
+  } catch {
+    // A network error and not a thrown error. The page then reports a lost
+    // connection, the way it does for a request this worker never saw.
+    return (await cachedShell()) ?? Response.error();
+  }
+}
+
 /**
  * Keeps what another app shared on this device and opens the page that saves
  * it. The redirect turns the form into a normal navigation, so a reload of the
@@ -316,28 +368,7 @@ async function receiveShare(request: Request): Promise<Response> {
 async function handleFetch(event: FetchEvent): Promise<Response> {
   const request = event.request;
   if (isShare(request, self.location.origin)) return receiveShare(request);
-  if (request.mode === 'navigate') {
-    try {
-      // The browser started this request while it started the worker, so the
-      // answer is often already on its way. A browser with no preload, and a
-      // preload that the registration refused, both answer nothing here and
-      // the worker asks for the document itself.
-      const preloaded = preloadedResponse(await event.preloadResponse);
-      if (preloaded !== null) return preloaded;
-      return await fetch(request);
-    } catch {
-      try {
-        const cache = await self.caches.open(appCacheName);
-        const shell = await cache.match('/index.html');
-        if (shell !== undefined) return shell;
-      } catch {
-        // Storage is unavailable, so there is no cached shell to serve.
-      }
-      // A network error and not a thrown error. The page then reports a lost
-      // connection, the way it does for a request this worker never saw.
-      return Response.error();
-    }
-  }
+  if (request.mode === 'navigate') return serveNavigation(event);
   if (isCacheableAsset(request, self.location.origin)) {
     try {
       return await serveAsset(request);
@@ -355,7 +386,7 @@ async function handleFetch(event: FetchEvent): Promise<Response> {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell());
+  event.waitUntil(installBuild());
 });
 
 self.addEventListener('activate', (event) => {

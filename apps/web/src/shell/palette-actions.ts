@@ -28,6 +28,7 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
+import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
 
@@ -239,7 +240,15 @@ function viewActions({
   themeIcon,
   commands,
 }: PaletteFrame): readonly PaletteAction[] {
-  const actions: PaletteAction[] = [];
+  const actions: PaletteAction[] = [
+    {
+      id: 'filter-notes',
+      label: 'Filter notes',
+      keywords: 'search find by folder tag date to-do without exclude',
+      icon: 'filter',
+      pick: filterPick,
+    },
+  ];
   if (sidePanel)
     actions.push({
       id: 'toggle-side-region',
