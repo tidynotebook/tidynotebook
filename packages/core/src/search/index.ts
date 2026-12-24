@@ -19,3 +19,19 @@ export {
 } from './words.ts';
 export type { NoteSignals } from './signals.ts';
 export { signalBoost } from './signals.ts';
+export type {
+  FilteredQuery,
+  FilterName,
+  NoteContent,
+  NoteFilter,
+  NoteState,
+  OpenFilter,
+} from './filters.ts';
+export {
+  filterBeingTyped,
+  filterNames,
+  filterValues,
+  holdsQuote,
+  inFolder,
+  readFilters,
+} from './filters.ts';

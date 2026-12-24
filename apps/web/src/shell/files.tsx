@@ -19,12 +19,9 @@ import {
   type ReactNode,
 } from 'react';
 import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
-import type { LocalStore, LocalWorkspaceFiles } from '@tidynotebook/sync';
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { useLocalQuery, type LocalQueryState } from '../local-state.ts';
-import type { NoteChoice } from '@tidynotebook/editor';
 import {
   pruneEmptyFolders,
   removeEmptyFolders as removeEmptyFoldersPure,
@@ -39,8 +36,8 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import { isListShown, namesInUse, type NoteSummary } from '../lib/note-list.ts';
-import { folderPaths } from '../lib/note-name.ts';
+import { isListShown, namesInUse } from '../lib/note-list.ts';
+import { useSameItems } from './use-same-items.ts';
 import { useFavourites } from './favourites-context.ts';
 import {
   type FilesValue,
@@ -48,6 +45,7 @@ import {
   LocalLinkNotes,
 } from './files-context.ts';
 import { useListedNotes, type ListedArea } from './use-listed-notes.ts';
+import { useWorkspaceFiles } from './use-workspace-files.ts';
 
 /**
  * The live notes of the area, in the order of the folder tree, up to the
@@ -82,50 +80,6 @@ const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
   files: [],
   reachedLimit: false,
 };
-
-/** The files of this device, with the store and the area that they came from. */
-type LocalFiles = LocalWorkspaceFiles & {
-  readonly store: LocalStore | null;
-  readonly accountId: string | null;
-  readonly workspaceId: string;
-};
-
-const noLocalFiles: LocalFiles = {
-  store: null,
-  accountId: null,
-  workspaceId: '',
-  files: [],
-  heldPaths: [],
-  synced: false,
-};
-const noLinkNotes: readonly NoteChoice[] = [];
-
-/** Whether the notes of this device are of this area or not readable, and the notes that a link takes. */
-function useLocalRead(
-  { value, status }: LocalQueryState<LocalFiles>,
-  store: LocalStore | null,
-  accountId: string | null,
-  workspaceId: string,
-) {
-  const isLocalCurrent =
-    value.accountId === accountId &&
-    value.workspaceId === workspaceId &&
-    value.store === store;
-  const linkNotes = useMemo(
-    () =>
-      isLocalCurrent
-        ? value.files.flatMap((file) =>
-            file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
-          )
-        : noLinkNotes,
-    [value.files, isLocalCurrent],
-  );
-  return {
-    isLocalCurrent,
-    localRead: isLocalCurrent || status === 'error',
-    linkNotes,
-  };
-}
 
 /** How long work that needs the complete list waits for the server. */
 const listWaitMs = 5000;
@@ -164,29 +118,7 @@ export function FilesProvider({
   const lastReadAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
-  const localFiles = useLocalQuery(
-    store.store,
-    accountId,
-    workspaceId,
-    async (
-      activeStore: LocalStore,
-      accountId: string,
-      activeWorkspace: string,
-    ): Promise<LocalFiles> => ({
-      ...(await activeStore.readWorkspaceFiles(accountId, activeWorkspace)),
-      store: activeStore,
-      accountId,
-      workspaceId: activeWorkspace,
-    }),
-    noLocalFiles,
-    (change) =>
-      change.kind === 'draft' ||
-      change.kind === 'queue' ||
-      change.kind === 'file' ||
-      change.kind === 'conflict' ||
-      change.kind === 'purge' ||
-      change.kind === 'reset',
-  );
+  const local = useWorkspaceFiles(store.store, accountId, workspaceId);
 
   /** Reads the accepted server list again. */
   const reload = useCallback(() => {
@@ -287,24 +219,23 @@ export function FilesProvider({
   }, [workspaceId, generation]);
 
   const listed = serverFiles ?? noServerFiles;
-  const local = localFiles.value;
-  const { isLocalCurrent, localRead, linkNotes } = useLocalRead(
-    localFiles,
-    store.store,
-    accountId,
-    workspaceId,
-  );
-  const { notes, holdsDates } = useListedNotes(
+  const { notes, paths, folders, holdsDates } = useListedNotes(
     store.store,
     accountId,
     workspaceId,
     serverFiles,
     local.files,
-    isLocalCurrent && local.synced,
+    local.synced,
   );
-  const names = useMemo(
-    () => namesInUse(notes, local.heldPaths),
-    [notes, local.heldPaths],
+  const linkNotes = useSameItems(
+    useMemo(
+      () =>
+        local.files.flatMap((file) =>
+          file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
+        ),
+      [local.files],
+    ),
+    (one, other) => one.path === other.path,
   );
 
   // The notice counts the server rows only. A note that this device holds and
@@ -315,46 +246,49 @@ export function FilesProvider({
     [listed],
   );
 
-  const empty = useEmptyFolders(accountId, workspaceId, notes);
+  const empty = useEmptyFolders(accountId, workspaceId, paths);
 
   const loading = !answered;
   const shown = isListShown({
     answered,
-    holdsWorkspace: isLocalCurrent && local.synced,
+    holdsWorkspace: local.synced,
     holdsDates,
     notes: notes.length,
   });
-  const complete = useAnsweredInTime(answered, workspaceId) && localRead;
+  const complete = useAnsweredInTime(answered, workspaceId) && local.isRead;
   const listUnavailable = answered && serverFiles === null;
 
-  const value = useMemo<FilesValue>(
-    () => ({
+  const value = useMemo<FilesValue>(() => {
+    // Only a new name asks for the names, and every save makes a new value.
+    let names: FilesValue['namesInUse'] | null = null;
+    return {
       notes,
-      namesInUse: names,
+      get namesInUse() {
+        return (names ??= namesInUse(notes, local.heldPaths));
+      },
+      paths,
       loading,
       shown,
       complete,
       listUnavailable,
-      folders: folderPaths(notes.map((note) => note.path)),
-      emptyFolders: empty.emptyFolders,
-      addEmptyFolder: empty.addEmptyFolder,
-      moveEmptyFolders: empty.moveEmptyFolders,
-      removeEmptyFolders: empty.removeEmptyFolders,
+      folders,
+      ...empty,
       limitNotice,
       reload,
-    }),
-    [
-      notes,
-      names,
-      loading,
-      shown,
-      complete,
-      listUnavailable,
-      empty,
-      limitNotice,
-      reload,
-    ],
-  );
+    };
+  }, [
+    notes,
+    local.heldPaths,
+    paths,
+    folders,
+    loading,
+    shown,
+    complete,
+    listUnavailable,
+    empty,
+    limitNotice,
+    reload,
+  ]);
 
   return (
     <FilesContext.Provider value={value}>
@@ -376,7 +310,7 @@ export function FilesProvider({
 function useEmptyFolders(
   accountId: string | null,
   workspaceId: string,
-  notes: readonly NoteSummary[],
+  notePaths: readonly string[],
 ): {
   readonly emptyFolders: readonly string[];
   readonly addEmptyFolder: (folder: string) => void;
@@ -401,12 +335,8 @@ function useEmptyFolders(
   );
 
   const emptyFolders = useMemo(
-    () =>
-      pruneEmptyFolders(
-        remembered,
-        notes.map((note) => note.path),
-      ),
-    [remembered, notes],
+    () => pruneEmptyFolders(remembered, notePaths),
+    [remembered, notePaths],
   );
 
   const addEmptyFolder = useCallback(

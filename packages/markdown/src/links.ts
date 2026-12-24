@@ -121,19 +121,52 @@ export function indexNote(
   };
 }
 
-/** The headings, the tags and the readable text of one note, from one parse. */
+/** What a note holds apart from its words. */
+export type NoteContents = {
+  readonly openTask: boolean;
+  readonly doneTask: boolean;
+  readonly link: boolean;
+  readonly image: boolean;
+};
+
+const wikiLink = /(!?)\[\[[^[\]\n]+\]\]/g;
+
+/** What a parsed tree holds. A wiki link and author HTML count too. */
+function contentsOf(tree: Root): NoteContents {
+  const found = { openTask: false, doneTask: false, link: false, image: false };
+  visit(tree, (node) => {
+    if (node.type === 'listItem') {
+      if (node.checked === false) found.openTask = true;
+      if (node.checked === true) found.doneTask = true;
+    } else if (node.type === 'link' || node.type === 'linkReference')
+      found.link = true;
+    else if (node.type === 'image' || node.type === 'imageReference')
+      found.image = true;
+    else if (node.type === 'html') {
+      if (/<a\s/i.test(node.value)) found.link = true;
+      if (/<img\s/i.test(node.value)) found.image = true;
+    } else if (node.type === 'text' && node.value.includes('[['))
+      for (const match of node.value.matchAll(wikiLink))
+        found[match[1] === '!' ? 'image' : 'link'] = true;
+  });
+  return found;
+}
+
+/** The words, the tags and the contents of one note, from one parse. */
 export function searchableNote(
   source: string,
   options: ReadableTextOptions = {},
 ): {
   readonly headings: readonly string[];
   readonly tags: readonly NoteTag[];
+  readonly contents: NoteContents;
   readonly text: string;
 } {
   const tree = parseMarkdown(source);
   return {
     headings: headingsOf(tree),
     tags: tagsOf(tree, source),
+    contents: contentsOf(tree),
     text: readableTextOf(tree, options),
   };
 }

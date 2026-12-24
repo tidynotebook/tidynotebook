@@ -5,6 +5,7 @@ import {
   rowClickEdits,
   rowDoubleClickEdits,
   rowPressOpens,
+  rowClickPicks,
 } from './row-press.ts';
 
 type Fake = { closest(selector: string): unknown };
@@ -55,4 +56,19 @@ await test('a single tap selects and a quick second tap edits', () => {
 
 await test('a touch double click does not edit a second time', () => {
   assert.equal(rowDoubleClickEdits(true, true), false);
+});
+
+await test('a click picks with a key, and with no key while rows are picked', () => {
+  const none = { shiftKey: false, ctrlKey: false, metaKey: false };
+  assert.equal(rowClickPicks(none, false, true), null);
+  assert.equal(rowClickPicks(none, true, true), 'toggle');
+  assert.equal(rowClickPicks({ ...none, ctrlKey: true }, false, true), 'add');
+  assert.equal(rowClickPicks({ ...none, metaKey: true }, false, true), 'add');
+  assert.equal(rowClickPicks({ ...none, shiftKey: true }, true, true), 'range');
+});
+
+await test('a click with a key opens a row that nobody can pick', () => {
+  const keys = { shiftKey: true, ctrlKey: true, metaKey: true };
+  assert.equal(rowClickPicks(keys, false, false), null);
+  assert.equal(rowClickPicks(keys, true, false), 'range');
 });

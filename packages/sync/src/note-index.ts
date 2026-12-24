@@ -16,16 +16,23 @@ import {
   isPreferred,
   nameWords,
   queryParts,
+  readFilters,
   wordsOf,
   type NoteSignals,
   type QueryPart,
   type SearchHit,
 } from '@tidynotebook/core';
-import { distinctTags, searchableNote, type Tag } from '@tidynotebook/markdown';
+import {
+  distinctTags,
+  searchableNote,
+  type NoteContents,
+  type Tag,
+} from '@tidynotebook/markdown';
+import { filterTest, noContents } from './note-filters.ts';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { excerptOf } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
-import { createTermLists } from './term-lists.ts';
+import { createTermLists, type TermLists } from './term-lists.ts';
 
 /** One accepted or draft note that is safe to search in the active partition. */
 export type LocalSearchFile = {
@@ -43,6 +50,7 @@ type Entry = RankedNote & {
     readonly folded: string;
     readonly length: number;
     readonly tags: readonly Tag[];
+    readonly contents: NoteContents;
   } | null;
 };
 
@@ -54,6 +62,12 @@ const longText = 200_000;
 
 /** The most notes that a query parses before their turn. */
 export const maxParsesPerQuery = 64;
+
+/** What the device knows of the use of its notes, and the zone of its days. */
+export type NoteUse = {
+  readonly signals: ReadonlyMap<string, NoteSignals>;
+  readonly zone: string | null;
+};
 
 export type NoteIndex = {
   /** Adds one note or replaces it. Its text waits for `readNext`. */
@@ -69,9 +83,17 @@ export type NoteIndex = {
   /** True when nothing waits. An earlier answer can lack a note. */
   readonly complete: () => boolean;
   /** Takes what the device knows of the use of the notes. */
-  readonly use: (signals: ReadonlyMap<string, NoteSignals>) => void;
+  readonly use: (
+    signals: ReadonlyMap<string, NoteSignals>,
+    /** The time zone of a day such as `today`, `null` for the device. */
+    zone?: string | null,
+  ) => void;
   /** How many notes this index parsed. */
   readonly parses: () => number;
+  /**
+   * The best notes for a query. A query of filters alone lists the notes that
+   * pass, the last changed first.
+   */
   readonly search: (query: string, limit?: number) => readonly SearchHit[];
   /** The tags of each parsed note, and the notes of each tag. */
   readonly tags: () => readonly TagNotes[];
@@ -104,6 +126,7 @@ function readableOf(file: LocalSearchFile): {
   readonly text: string;
   readonly headings: readonly string[];
   readonly tags: readonly Tag[];
+  readonly contents: NoteContents;
 } {
   try {
     return searchableNote(file.text, { title: noteTitle(file.path) });
@@ -111,7 +134,7 @@ function readableOf(file: LocalSearchFile): {
     // A text that the grammar refuses, by its size or its depth, is
     // searched as it is, so the device still finds it. Any other failure of
     // one note must not stop the search of all of them.
-    return { text: file.text, headings: [], tags: [] };
+    return { text: file.text, headings: [], tags: [], contents: noContents };
   }
 }
 
@@ -128,7 +151,10 @@ function hitOf({ file, body }: Entry, parts: readonly QueryPart[]): SearchHit {
     fileId: file.fileId,
     path: file.path,
     revisionId: file.revisionId,
-    excerpt: body === null ? [] : excerptOf(body.text, body.folded, parts),
+    excerpt:
+      body === null || parts.length === 0
+        ? []
+        : excerptOf(body.text, body.folded, parts),
   };
 }
 
@@ -140,6 +166,75 @@ function tagsIn(entries: readonly (Entry | undefined)[]): readonly TagNotes[] {
         : [{ fileId: entry.fileId, tags: entry.body.tags }],
     ),
   );
+}
+
+/** The notes that pass, the last changed first. */
+function lastChanged(
+  entries: readonly (Entry | undefined)[],
+  passes: (entry: Entry) => boolean,
+  changedAt: (entry: Entry) => number | null,
+): readonly Entry[] {
+  return entries
+    .flatMap((entry) =>
+      entry !== undefined && passes(entry)
+        ? [{ entry, changed: changedAt(entry) ?? 0 }]
+        : [],
+    )
+    .sort(
+      (left, right) =>
+        right.changed - left.changed ||
+        (left.entry.path < right.entry.path ? -1 : 1),
+    )
+    .map(({ entry }) => entry);
+}
+
+const sizeOf = (notes: number, bodies: number, words: number) => ({
+  notes,
+  averageLength: Math.max(1, words / Math.max(1, bodies)),
+});
+
+function searchEntries(
+  query: string,
+  limit: number,
+  source: NoteUse & {
+    readonly lists: TermLists;
+    readonly entries: readonly (Entry | undefined)[];
+    readonly now: number;
+    /** The size of the index after `readFor`. */
+    readonly size: () => ReturnType<typeof sizeOf>;
+    /** Parses waiting notes that can hold the words and can pass. */
+    readonly readFor: (
+      parts: readonly QueryPart[],
+      canPass: (entry: Entry) => boolean,
+    ) => void;
+  },
+): readonly SearchHit[] {
+  const { lists, entries, signals, now } = source;
+  const { text, filters } = readFilters(query, now, source.zone);
+  const parts = queryParts(text);
+  if (parts.length === 0 && filters.length === 0) return [];
+  const changedAt = ({ fileId }: Entry): number | null =>
+    signals.get(fileId)?.changedAt ?? null;
+  // These filters need no text of a note.
+  const known = filters.filter(
+    ({ kind }) => kind === 'in' || kind === 'changed',
+  );
+  if (parts.length > 0 || known.length < filters.length) {
+    const canPass = filterTest(known);
+    source.readFor(parts, (entry) => canPass(entry, changedAt(entry)));
+  }
+  const holds = filterTest(filters);
+  const passes = (entry: Entry): boolean => holds(entry, changedAt(entry));
+  const found =
+    parts.length === 0
+      ? lastChanged(entries, passes, changedAt).slice(0, limit)
+      : rankMatches(
+          text,
+          parts,
+          { lists, notes: entries, size: source.size(), signals, now, passes },
+          limit,
+        );
+  return found.map((entry) => hitOf(entry, parts));
 }
 
 /** A new index with no note. */
@@ -155,7 +250,7 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
   let parses = 0;
   let bodies = 0;
   let bodyWords = 0;
-  let signals: ReadonlyMap<string, NoteSignals> = new Map();
+  let known: NoteUse = { signals: new Map(), zone: null };
 
   const remove = (fileId: string): void => {
     const place = places.get(fileId);
@@ -231,8 +326,13 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       if (count !== undefined) counts.set(term, -count);
     }
     lists.addBody(place, counts);
-    const tags = distinctTags(readable.tags);
-    entry.body = { text, folded, length: words.length, tags };
+    entry.body = {
+      text,
+      folded,
+      length: words.length,
+      tags: distinctTags(readable.tags),
+      contents: readable.contents,
+    };
     bodies += 1;
     bodyWords += words.length;
   };
@@ -241,13 +341,16 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
    * Parses the waiting notes that hold the words of a query first, so an
    * answer before the end of the warm up holds what a person asks for.
    */
-  const readFor = (parts: readonly QueryPart[]): void => {
+  const readFor = (
+    parts: readonly QueryPart[],
+    canPass: (entry: Entry) => boolean,
+  ): void => {
     const needed = parts.filter((part) => !isPreferred(part));
     let left = maxParsesPerQuery;
     for (const place of [...waiting]) {
       if (left === 0) return;
       const entry = entries[place];
-      if (entry === undefined) continue;
+      if (entry === undefined || !canPass(entry)) continue;
       const folded = foldText(entry.file.text);
       const holds = needed.every(
         ({ text }) => folded.includes(text) || entry.foldedPath.includes(text),
@@ -280,25 +383,19 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     },
     complete: () =>
       leaving.length === 0 && waiting.size === 0 && waitingLong.size === 0,
-    use: (known) => {
-      signals = known;
+    use: (signals, zone = null) => {
+      known = { signals, zone };
     },
     parses: () => parses,
-    search: (query, limit = defaultSearchLimit) => {
-      const parts = queryParts(query);
-      if (parts.length === 0) return [];
-      if (waiting.size > 0) readFor(parts);
-      const size = {
-        notes: places.size,
-        averageLength: Math.max(1, bodyWords / Math.max(1, bodies)),
-      };
-      return rankMatches(
-        query,
-        parts,
-        { lists, notes: entries, size, signals, now: now() },
-        limit,
-      ).map((entry) => hitOf(entry, parts));
-    },
+    search: (query, limit = defaultSearchLimit) =>
+      searchEntries(query, limit, {
+        lists,
+        entries,
+        ...known,
+        now: now(),
+        size: () => sizeOf(places.size, bodies, bodyWords),
+        readFor: waiting.size === 0 ? () => {} : readFor,
+      }),
     tags: () => tagsIn(entries),
   };
 }

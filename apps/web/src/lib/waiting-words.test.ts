@@ -21,6 +21,34 @@ const savedBy = (save: () => Promise<void>): OpenNotes => ({
   unwritten: () => false,
 });
 const noOpenNote = savedBy(() => Promise.resolve());
+
+/** A limit that a busy machine does not reach. */
+const ampleMs = 60_000;
+
+/** A call that never answers, and the moment when it starts. */
+function hang() {
+  const { promise: reached, resolve } = Promise.withResolvers<void>();
+  const call = (): Promise<never> => {
+    resolve();
+    return new Promise(() => {});
+  };
+  return { reached, call };
+}
+
+/** What a sign-out finds when its limit passes at the moment `reached`. */
+async function foundAtLimit(
+  t: TestContext,
+  reached: Promise<void>,
+  ...[store, at, maySend, open]: Parameters<typeof findWaitingWork>
+) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const found = findWaitingWork(store, at, maySend, open, ampleMs);
+  await reached;
+  t.mock.timers.tick(ampleMs);
+  const answer = await found;
+  t.mock.timers.reset();
+  return answer;
+}
 let device = 0;
 
 /** A device whose page ended after the last key in each of `notes`. */
@@ -322,8 +350,19 @@ for (const [name, maySend, open] of [
   await test(`a sign-out asks about words that stay: ${name}`, async (t) => {
     const { store, id, saves } = await afterCrash(t, ['Plan']);
     if (open) t.after(holdOpenNote(id('Plan')));
+    const { promise: waits, resolve } = Promise.withResolvers<void>();
+    const watched: WordsStore = {
+      ...store,
+      pending: async (...args) => {
+        const entries = await store.pending(...args);
+        resolve();
+        return entries;
+      },
+    };
     assert.equal(
-      await findWaitingWork(store, place, maySend, noOpenNote, 50),
+      maySend
+        ? await foundAtLimit(t, waits, watched, place, true, noOpenNote)
+        : await findWaitingWork(store, place, false, noOpenNote, ampleMs),
       'unsent',
     );
     assert.equal((await saves()).length, maySend && !open ? 1 : 0);
@@ -391,41 +430,36 @@ await test('a sign-out finds words that become a save while it looks', async (t)
     },
   };
   assert.equal(
-    await findWaitingWork(moving, place, false, noOpenNote, 50),
+    await findWaitingWork(moving, place, false, noOpenNote, ampleMs),
     'unsent',
   );
 });
 
-await test('a sign-out ends at its limit when a save of a note hangs', async (t) => {
-  const { store } = await afterCrash(t, ['Plan']);
-  const never = (): Promise<never> => new Promise(() => {});
-  const startedAt = performance.now();
-  for (const hanging of [
-    { ...store, checkpoint: never },
-    { ...store, listHeldPaths: never },
-  ])
+for (const step of ['save', 'checkpoint', 'listHeldPaths'] as const)
+  await test(`a sign-out ends at its limit when ${step} hangs`, async (t) => {
+    const { store } = await afterCrash(t, ['Plan']);
+    const { reached, call } = hang();
+    const [hanging, open] =
+      step === 'save'
+        ? [store, savedBy(call)]
+        : [{ ...store, [step]: call }, noOpenNote];
     assert.equal(
-      await findWaitingWork(hanging, place, true, noOpenNote, 50),
+      await foundAtLimit(t, reached, hanging, place, true, open),
       'unsent',
     );
-  assert.equal(
-    await findWaitingWork(store, place, true, savedBy(never), 50),
-    'unsent',
-  );
-  assert.ok(performance.now() - startedAt < 2000);
-});
+  });
 
 await test('a sign-out asks about the kept text of a deleted note', async (t) => {
   const { store, id } = await afterCrash(t, ['Plan']);
   await store.forgetPurgedFiles(...area, [id('Plan')]);
   assert.equal((await store.recover(...area)).length, 1);
   assert.equal(
-    await findWaitingWork(store, place, false, noOpenNote, 50),
+    await findWaitingWork(store, place, false, noOpenNote, ampleMs),
     'unsent',
   );
   await store.clearPrivateData('me');
   assert.equal(
-    await findWaitingWork(store, place, false, noOpenNote, 50),
+    await findWaitingWork(store, place, false, noOpenNote, ampleMs),
     'none',
   );
 });
@@ -453,10 +487,10 @@ await test('a sign-out asks about words that this device could not store', async
     save: () => Promise.resolve(),
     unwritten: () => !isStored,
   };
-  const find = (from: WordsStore) =>
-    findWaitingWork(from, place, true, open, 50);
+  const find = (from: WordsStore, limitMs = ampleMs) =>
+    findWaitingWork(from, place, true, open, limitMs);
   assert.equal(await find(store), 'unwritten');
-  assert.equal(await find({ ...store, pending: never }), 'unwritten');
+  assert.equal(await find({ ...store, pending: never }, 50), 'unwritten');
   isStored = true;
   assert.equal(await find(store), 'none');
 });
@@ -464,16 +498,27 @@ await test('a sign-out asks about words that this device could not store', async
 await test('a job that a sign-out left at its limit writes no more notes', async (t) => {
   const { store, saves } = await afterCrash(t, ['One', 'Two']);
   const { promise: go, resolve } = Promise.withResolvers<void>();
+  const { reached, call } = hang();
   const slow: WordsStore = {
     ...store,
     listHeldPaths: async (...args) => {
+      void call();
       await go;
       return store.listHeldPaths(...args);
     },
   };
-  const found = await findWaitingWork(slow, place, true, noOpenNote, 50);
-  assert.equal(found, 'unsent');
+  const { promise: written, resolve: wrote } = Promise.withResolvers<void>();
+  t.after(
+    store.subscribe(({ kind }) => {
+      if (kind === 'queue') wrote();
+    }),
+  );
+  assert.equal(
+    await foundAtLimit(t, reached, slow, place, true, noOpenNote),
+    'unsent',
+  );
   resolve();
+  await written;
   await new Promise((done) => setTimeout(done, 200));
   assert.equal((await saves()).length, 1);
 });
@@ -523,7 +568,7 @@ await test('a start sends no words of a second account', async (t) => {
   assert.deepEqual(await store.pending('second', 'area'), []);
   assert.deepEqual(await saves(), []);
   assert.equal(
-    await findWaitingWork(store, second, true, noOpenNote, 50),
+    await findWaitingWork(store, second, true, noOpenNote, ampleMs),
     'none',
   );
   await run();

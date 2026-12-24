@@ -43,7 +43,7 @@ export default function handleDeviceSearch(
   message: DeviceSearchMessage,
 ): DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | null {
   if (message.type === 'use') {
-    index.use(new Map(message.signals));
+    index.use(new Map(message.signals), message.zone);
     return null;
   }
   if (message.type === 'sync') {

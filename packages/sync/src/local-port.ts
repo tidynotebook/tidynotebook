@@ -1271,11 +1271,12 @@ export type LocalStore = {
    * What the note list of one workspace needs, from one read: the answers of
    * `listLocalFiles` and `listHeldPaths`, and whether this device holds a sync
    * cursor of the present protocol, so the files are all files of its last
-   * sync.
+   * sync. With `fileIds`, the files and the paths are those of these files only.
    */
   readWorkspaceFiles(
     accountId: string,
     workspaceId: string,
+    fileIds?: readonly string[],
   ): Promise<LocalWorkspaceFiles>;
 
   /**
