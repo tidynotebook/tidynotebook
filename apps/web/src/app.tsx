@@ -165,7 +165,6 @@ export function AppProviders({
   useBackgroundSync(
     storeValue.store,
     syncAccountId,
-    workspaceState.status === 'ready' ? workspaceState.workspaceId : null,
     syncSession,
     notices,
     recheckAccount,

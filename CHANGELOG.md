@@ -57,6 +57,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - New words in a note that you also moved now reach your other devices together with the move. Before, when you wrote offline in a note with a link and moved it, other devices could miss the new words until they opened the note online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 - A note that you restore from Trash now has its full text on each device. Before, a device that you set up while the note was in Trash showed it empty, also in **Make a copy**, until you opened it online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 - When an AI app saves your notes or tasks and the storage has a short error, the server now sends the same save again. Before, the save failed, and the app had to send it again. ([PR 1197](https://github.com/tidynotebook/tidynotebook/pull/1197))
+- An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed. ([PR 1194](https://github.com/tidynotebook/tidynotebook/pull/1194))
 
 ### Operator changes
 
