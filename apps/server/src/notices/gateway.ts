@@ -528,13 +528,16 @@ export function createNoticeGateway(options: {
     });
   };
 
+  /** Checks the open notes of a stream, and then its workspaces. */
+  const recheck = (stream: Stream): void => {
+    enqueue(stream, async () => {
+      await options.live?.recheck(stream.live);
+    });
+    queueBatch(stream);
+  };
+
   const recheckAll = (): void => {
-    for (const stream of streams) {
-      queueBatch(stream);
-      enqueue(stream, async () => {
-        await options.live?.recheck(stream.live);
-      });
-    }
+    for (const stream of streams) recheck(stream);
   };
 
   const accountsChanged = (): void => {
@@ -555,19 +558,13 @@ export function createNoticeGateway(options: {
     // access again with no changed workspace.
     for (const stream of streams)
       if (hint.kind === 'session' && stream.sessionId === hint.sessionId) {
-        enqueue(stream, async () => {
-          await options.live?.recheck(stream.live);
-        });
-        queueBatch(stream);
+        recheck(stream);
       } else if (
         hint.kind === 'account' &&
         stream.accountId === hint.accountId
       ) {
         stream.accountChanged = true;
-        enqueue(stream, async () => {
-          await options.live?.recheck(stream.live);
-        });
-        queueBatch(stream);
+        recheck(stream);
       }
   };
 
@@ -593,11 +590,13 @@ export function createNoticeGateway(options: {
     });
     if (graceTimer !== null) clearTimeout(graceTimer);
     graceTimer = null;
-    // Hints could be missed in the gap, so every stream with a set reads
-    // every workspace of it.
+    // Hints could be missed in the gap. So a stream with a set reads every
+    // workspace of it, and each stream reads its account, because one that
+    // opened under a lock has no set.
     for (const stream of streams)
       if (stream.subscription.generation > 0)
         send(stream, reconcile(stream.subscription));
+    accountsChanged();
   };
 
   const drain = async (): Promise<void> => {
