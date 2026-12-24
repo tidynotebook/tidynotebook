@@ -12,13 +12,24 @@ import {
 } from './task-change-steps.ts';
 import { saveEach } from './task-edits.ts';
 
+const occurrenceKey = (task: Task) => `${taskKey(task)} ${task.occurrenceId}`;
+
 export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, show, fail } = ports;
   const undoOf = createUndo(ports, inTurn);
   return {
     /** Completes a set of tasks. One task goes through its check. */
-    async complete(pressed: readonly Task[]) {
-      const tasks = await openTasksNow(ports, pressed);
+    async complete(
+      pressed: readonly Task[],
+      closed: (tasks: readonly Task[]) => void,
+    ) {
+      // A task that repeats is open again after its completion. A second press
+      // was for the same occurrence, so it must not complete the next one.
+      const occurrences = new Set(pressed.map(occurrenceKey));
+      const tasks = (await openTasksNow(ports, pressed)).filter((task) =>
+        occurrences.has(occurrenceKey(task)),
+      );
+      if (!tasks.length) return;
       const keepFocus = focusKeeper(ports, null, tasks, true);
       const { saved, failed } = await saveEach(tasks, async (task) => {
         const completionId = generateUUID();
@@ -28,14 +39,21 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
       if (failed) fail();
       if (!saved.length) return;
       const completed = saved.map(({ task }) => task);
+      closed(completed);
+      const reopened = new Set<string>();
       show(
         named(completed, 'Completed', (count) => `Completed ${count}`),
         undoOf(
           completed,
           (what) => `Undo the completion of ${what}`,
           async () => {
-            const undone = await saveEach(saved, (one) =>
-              commands.reopen(one.task, one.completionId),
+            // After a failure, a second try sends only the ones that are left.
+            const undone = await saveEach(
+              saved.filter((one) => !reopened.has(one.completionId)),
+              async (one) => {
+                await commands.reopen(one.task, one.completionId);
+                reopened.add(one.completionId);
+              },
             );
             return !undone.failed;
           },

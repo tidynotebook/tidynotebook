@@ -98,3 +98,18 @@ await test('a task that left the list is not picked when it comes back', async (
   await list.show([a, b, c]);
   assert.deepEqual(list.ids(), ['a', 'c']);
 });
+
+await test('a dropped task leaves the selection and stays in the list', async (t) => {
+  const list = await draw(t);
+  await list.show([a, shared, b, c]);
+  let drop: TaskPicks['drop'] | undefined;
+  await list.act((picks) => {
+    assert.equal(picks.can(a), true);
+    assert.equal(picks.can(shared), false);
+    drop = picks.drop;
+    picks.all();
+  });
+  // The change ends after the list drew again.
+  await list.act(() => drop?.([b]));
+  assert.deepEqual(list.ids(), ['a', 'c']);
+});

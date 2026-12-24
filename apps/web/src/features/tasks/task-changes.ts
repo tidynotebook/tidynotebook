@@ -40,11 +40,13 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
     label: (what: string) => ChangeUndo['label'],
   ) => {
     const tasks = saved.map((edit) => edit.task);
+    const taken = new Set<string>();
     return undoOf(tasks, label, async () => {
       const { undone, failed } = await undoEdits(
         commands,
         saved,
         await tasksNow(ports, tasks),
+        taken,
       );
       if (!failed && undone < saved.length)
         show(

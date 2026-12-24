@@ -96,10 +96,13 @@ export async function undoEdits(
   commands: Commands,
   edits: readonly SavedEdit[],
   current: ReadonlyMap<string, Task>,
+  /** The undos that an earlier try saved. This one adds its own. */
+  undone = new Set<string>(),
 ) {
   const { saved, failed } = await saveEach(
     edits,
     async ({ task, fields, mutationId }) => {
+      if (undone.has(mutationId)) return true;
       const now = current.get(taskKey(task));
       if (
         !now ||
@@ -123,6 +126,7 @@ export async function undoEdits(
         task.revision,
         { follows: mutationId },
       );
+      undone.add(mutationId);
       return true;
     },
   );

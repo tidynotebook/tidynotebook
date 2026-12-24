@@ -31,8 +31,6 @@ export type TaskChangePorts = {
 /** Runs a change after the ones before it, so that each one sees the last. */
 export type InTurn = <T>(work: () => Promise<T>) => Promise<T>;
 
-const undoFailure = 'The change could not be undone. Try again.';
-
 /**
  * The tasks as this device holds them now. The page can be some frames
  * behind, for example when a person presses two keys at once.
@@ -142,7 +140,10 @@ export const named = (
     ? `${one}: "${tasks[0].title}"`
     : many(counted(tasks.length));
 
-/** Makes an undo that runs in turn. `takeBack` answers false after a failure. */
+/**
+ * Makes an undo that runs in turn. `takeBack` answers false after a failure,
+ * and the message then states it.
+ */
 export function createUndo(ports: TaskChangePorts, inTurn: InTurn) {
   return (
     tasks: readonly Task[],
@@ -157,11 +158,7 @@ export function createUndo(ports: TaskChangePorts, inTurn: InTurn) {
       inTurn(async () => {
         const undone = await takeBack();
         if (undone) await shown(ports);
-        else ports.fail(undoFailure);
         return undone;
-      }).catch(() => {
-        ports.fail(undoFailure);
-        return false;
-      }),
+      }).catch(() => false),
   });
 }

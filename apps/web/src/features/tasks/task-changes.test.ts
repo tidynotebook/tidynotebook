@@ -45,7 +45,11 @@ const third: Task = {
 };
 
 /** The changes on this device, and the message that the person sees last. */
-async function setUp(tasks: readonly Task[], refused?: string) {
+async function setUp(
+  tasks: readonly Task[],
+  /** The tasks that this device cannot save now. */
+  refused = new Set<string>(),
+) {
   const store = await openLocalStore('https://notes.example.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
@@ -60,7 +64,7 @@ async function setUp(tasks: readonly Task[], refused?: string) {
         deviceId: 'device',
         roles,
         enqueue: (workspaceId, command, follows) =>
-          'taskId' in command && command.taskId === refused
+          'taskId' in command && refused.has(command.taskId)
             ? Promise.reject(new Error('The disk is full.'))
             : store.tasks.enqueue('me', workspaceId, command, follows),
       }),
@@ -86,23 +90,31 @@ async function setUp(tasks: readonly Task[], refused?: string) {
 }
 
 type Changes = Awaited<ReturnType<typeof setUp>>;
+type Queue = Awaited<ReturnType<Changes['queue']>>;
+
+/** Each task is saved on its own, so the order between tasks can change. */
+const byTask = (entries: Queue) =>
+  entries.toSorted((a, b) => a.taskId.localeCompare(b.taskId));
+const kept = () => {};
 
 /** Undoes the completions. A reopen names its completion and waits for nothing. */
 async function reopenEach({ shown, queue }: Changes) {
-  const completionOf = ({
-    command,
-  }: Awaited<ReturnType<typeof queue>>[number]) =>
+  const completionOf = ({ command }: Queue[number]) =>
     'completionId' in command.body ? command.body.completionId : null;
   const before = await queue();
   assert.equal(await shown[0]?.undo?.run(), true);
   const undone = (await queue()).slice(before.length);
   assert.deepEqual(
-    undone.map((entry) => [
+    byTask(undone).map((entry) => [
       entry.operation,
       completionOf(entry),
       entry.follows,
     ]),
-    before.map((entry) => ['reopenTask', completionOf(entry), undefined]),
+    byTask(before).map((entry) => [
+      'reopenTask',
+      completionOf(entry),
+      undefined,
+    ]),
   );
 }
 
@@ -112,8 +124,16 @@ async function undoEach({ shown, queue }: Changes, operation: string) {
   assert.equal(await shown[0]?.undo?.run(), true);
   const undone = (await queue()).slice(before.length);
   assert.deepEqual(
-    undone.map((entry) => [entry.operation, entry.taskId, entry.follows]),
-    before.map(({ taskId, mutationId }) => [operation, taskId, mutationId]),
+    byTask(undone).map((entry) => [
+      entry.operation,
+      entry.taskId,
+      entry.follows,
+    ]),
+    byTask(before).map(({ taskId, mutationId }) => [
+      operation,
+      taskId,
+      mutationId,
+    ]),
   );
 }
 
@@ -153,7 +173,7 @@ await test('one undo takes back the priority of many tasks', async () => {
 
 await test('one undo takes back the completion of many tasks', async () => {
   const device = await setUp([task, second]);
-  await device.changes.complete([task, second]);
+  await device.changes.complete([task, second], kept);
   assert.equal(device.shown[0]?.text, 'Completed 2 tasks');
   await reopenEach(device);
 });
@@ -170,9 +190,72 @@ await test('one undo restores many tasks from Trash', async () => {
 });
 
 await test('a task that cannot be saved is not counted, and the page says so', async () => {
-  const device = await setUp([task, second, third], 'b');
-  await device.changes.complete([task, second, third]);
+  const device = await setUp([task, second, third], new Set('b'));
+  const closed: string[] = [];
+  await device.changes.complete([task, second, third], (completed) =>
+    closed.push(...completed.map(({ id }) => id)),
+  );
+  assert.deepEqual(closed, ['a', 'c']);
   assert.equal(device.shown[0]?.text, 'Completed 2 tasks');
   assert.equal(device.failures.length, 1);
   await reopenEach(device);
+});
+
+const daily: Task = {
+  ...task,
+  id: 'd',
+  title: 'Water the plants',
+  repeat: {
+    pattern: { frequency: 'daily' },
+    anchor: '2030-12-02',
+    interval: 1,
+  },
+};
+
+await test('a second press does not complete the next occurrence', async () => {
+  const device = await setUp([task, daily]);
+  await device.changes.complete([task, daily], kept);
+  await device.changes.complete([task, daily], kept);
+  assert.equal(device.shown.length, 1);
+  assert.deepEqual(
+    byTask(await device.queue()).map(({ operation, taskId }) => [
+      operation,
+      taskId,
+    ]),
+    [
+      ['completeTask', 'a'],
+      ['completeTask', 'd'],
+    ],
+  );
+  await reopenEach(device);
+});
+
+await test('a second press of a day keeps the undo of the first', async () => {
+  const device = await setUp([task, daily]);
+  await device.changes.reschedule([task, daily], '2030-12-05');
+  await device.changes.reschedule([task, daily], '2030-12-05');
+  assert.equal(device.shown.length, 1);
+  assert.equal((await device.queue()).length, 2);
+  await undoEach(device, 'updateTask');
+});
+
+await test('a second try of an undo sends only the changes that are left', async () => {
+  const refused = new Set<string>();
+  for (const change of ['complete', 'prioritize'] as const) {
+    const device = await setUp([task, third], refused);
+    if (change === 'complete')
+      await device.changes.complete([task, third], kept);
+    else await device.changes.prioritize([task, third], 1);
+    refused.add('c');
+    assert.equal(await device.shown[0]?.undo?.run(), false);
+    assert.equal((await device.queue()).length, 3);
+    refused.clear();
+    assert.equal(await device.shown[0]?.undo?.run(), true);
+    const undone = (await device.queue()).slice(2);
+    assert.deepEqual(
+      undone.map(({ taskId }) => taskId),
+      ['a', 'c'],
+    );
+    assert.equal(device.shown.length, 1);
+  }
 });

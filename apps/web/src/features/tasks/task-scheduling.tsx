@@ -21,7 +21,7 @@ const RowSwipe = lazy(() =>
 
 /** The day picker of a row, and the swipe that opens it on a touch screen. */
 export function TaskScheduling({ page }: { page: TaskListModel }) {
-  const { changes, view, newestTasks } = page;
+  const { changes, picks, view, newestTasks } = page;
   const { asked } = changes;
   const [touch] = useState(
     () => window.matchMedia('(any-pointer: coarse)').matches,
@@ -44,7 +44,15 @@ export function TaskScheduling({ page }: { page: TaskListModel }) {
           request={asked}
           zone={view.zoneOf(asked.tasks[0])}
           close={changes.closeDate}
-          choose={(date) => void changes.reschedule(asked.tasks, date)}
+          choose={(date) =>
+            void changes.reschedule(
+              // Another person can take a picked task out of the list.
+              asked.tasks.length > 1
+                ? asked.tasks.filter(picks.has)
+                : asked.tasks,
+              date,
+            )
+          }
         />
       )}
     </>

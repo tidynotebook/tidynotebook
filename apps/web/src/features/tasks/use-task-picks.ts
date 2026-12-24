@@ -40,6 +40,10 @@ export function useTaskPicks(
 
   return {
     count: selection.keys.size,
+    /** Whether a person can pick the task. */
+    can: (task: Task) => tasks.has(taskKey(task)),
+    /** Whether the list has a task that a person can pick. */
+    some: tasks.size > 0,
     has: (task: Task) => selection.keys.has(taskKey(task)),
     /** The picked tasks, in the order of the list. */
     tasks: () => tasksOf(order.filter((key) => selection.keys.has(key))),
@@ -58,6 +62,16 @@ export function useTaskPicks(
         setKept(selectRange(selection, order, key, inOrder(from)));
     },
     all: () => setKept(selectAll(order)),
+    /** Takes tasks out, also after the list drew again. */
+    drop: (dropped: readonly Task[]) => {
+      const gone = new Set(dropped.map(taskKey));
+      setKept((current) =>
+        keepVisible(
+          current,
+          [...current.keys].filter((key) => !gone.has(key)),
+        ),
+      );
+    },
     clear: () => setKept(emptySelection),
   };
 }

@@ -108,11 +108,12 @@ function useRowPresses(
     },
     onMouseDown(event: MouseEvent<HTMLElement>) {
       // Shift and a click would mark the text between the two rows.
-      if (event.shiftKey && opens(event)) event.preventDefault();
+      if (rowClickPicks(event, picking, editable) === 'range' && opens(event))
+        event.preventDefault();
     },
     onClick(event: MouseEvent<HTMLElement>) {
       if (!opens(event)) return;
-      const how = rowClickPicks(event, picking);
+      const how = rowClickPicks(event, picking, editable);
       if (how) {
         lastTap.current = -Infinity;
         actions.current.pick(task, how, event.currentTarget);
@@ -128,7 +129,7 @@ function useRowPresses(
       else actions.current.select(task, event.currentTarget);
     },
     onDoubleClick(event: MouseEvent<HTMLElement>) {
-      if (!opens(event) || rowClickPicks(event, picking)) return;
+      if (!opens(event) || rowClickPicks(event, picking, editable)) return;
       if (rowDoubleClickEdits(touch.current, editable))
         actions.current.edit(task);
     },

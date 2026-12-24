@@ -61,7 +61,10 @@ export function useRowActions({
       if (how === 'clear') {
         if (!picks.count) return false;
         picks.clear();
-      } else if (how === 'all') picks.all();
+      } else if (how === 'all') {
+        if (!picks.some) return false;
+        picks.all();
+      } else if (!picks.can(task)) return false;
       else if (how === 'toggle') picks.toggle(task);
       else if (how === 'add') picks.toggle(task, selected && taskKey(selected));
       else if (how === 'range') {
@@ -81,7 +84,7 @@ export function useRowActions({
       const tasks = picks.targets(task);
       if (tasks.length < 2 || !trigger?.hasAttribute('data-task-row'))
         return complete(task, completion, trigger);
-      return changes.complete(tasks).then(() => true);
+      return changes.complete(tasks, picks.drop).then(() => true);
     },
     select(task, row) {
       selection.select(task, row);

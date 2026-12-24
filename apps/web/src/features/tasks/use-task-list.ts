@@ -9,7 +9,6 @@ import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
 import { useAddTask } from './use-add-task.ts';
-import { useChangeNotice } from './use-change-notice.ts';
 import { useRowActions } from './use-row-actions.ts';
 import { useRowEditor } from './use-row-editor.ts';
 import { useTaskChanges } from './use-task-changes.ts';
@@ -46,16 +45,12 @@ function useFailure(unread: boolean) {
 
 /** The state of one task list page, which its views share. */
 export function useTaskList(input: TaskListInput) {
-  const { workspaceId, list, feedback, view } = input;
+  const { workspaceId, list, feedback, change, view } = input;
   const data = useTaskListData(input);
   const { accountId, scope, known, groups, rows } = data;
   const { selected } = data.open;
   const completedList = list.id === 'completed';
   const readOnly = !view.role || view.role === 'viewer';
-  // The page shows one toast at a time.
-  const change = useChangeNotice(() => {
-    if (feedback.notice) feedback.dismiss(feedback.notice);
-  });
   const { failure, fail } = useFailure(view.failed);
   const [linkMessage, reportLink] = useState('');
   const addButton = useRef<HTMLButtonElement>(null);

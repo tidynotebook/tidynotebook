@@ -45,7 +45,7 @@ export function TaskPickActions({ page }: { page: TaskListModel }) {
         glyph={<CheckCircleIcon />}
         label="Complete the selected tasks"
         tooltip="Complete"
-        onClick={() => void page.changes.complete(picks.tasks())}
+        onClick={() => void page.changes.complete(picks.tasks(), picks.drop)}
       />
       <IconButton
         id={pickedDateId}

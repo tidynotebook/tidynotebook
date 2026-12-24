@@ -62,8 +62,10 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.reschedule(tasks, date)),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
       run((changes) => changes.prioritize(tasks, priority)),
-    complete: (tasks: readonly Task[]) =>
-      run((changes) => changes.complete(tasks)),
+    complete: (
+      tasks: readonly Task[],
+      closed: (tasks: readonly Task[]) => void,
+    ) => run((changes) => changes.complete(tasks, closed)),
     moveToToday: (tasks: readonly Task[]) =>
       run((changes) => changes.moveToToday(tasks)),
     trash: (
