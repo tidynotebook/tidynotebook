@@ -103,20 +103,28 @@ await test('an installed graph retains notices and refuses a missing required pa
 
 await test('each production dependency of the server has a notice', async () => {
   // The image build makes the same notices, but it runs only after a merge.
-  assert.notEqual(
-    (await dependencyNotices(join(root, 'apps/server'))).length,
-    0,
-  );
+  const packages = await dependencyNotices(join(root, 'apps/server'));
+  const library = packages.find(({ name }) => name === '@img/sharp-wasm32');
+  assert.ok(library?.notices.some(({ text }) => /libvips .*LGPLv3/.test(text)));
 });
 
-await test('the Sharp binary inventory matches the installed Sharp and libvips', async () => {
+await test('the Sharp binary inventory matches the installed WebAssembly build', async () => {
   const manifest = await readJson(
     join(root, 'tools/release/sharp-binaries.json'),
   );
-  const require = createRequire(join(root, 'apps/server/package.json'));
-  const sharp = record(require('sharp').versions);
-  assert.equal(sharp.sharp, manifest.sharpVersion);
-  assert.equal(sharp.vips, record(manifest.versions).vips);
+  const require = createRequire(
+    createRequire(join(root, 'apps/server/package.json')).resolve('sharp'),
+  );
+  assert.equal(
+    record(require('@img/sharp-wasm32/package')).version,
+    manifest.sharpVersion,
+  );
+  assert.equal(
+    record(require('sharp').versions).sharp,
+    manifest.sharpVersion,
+    'The versions of sharp and @img/sharp-wasm32 in pnpm-workspace.yaml differ.',
+  );
+  assert.deepEqual(require('@img/sharp-wasm32/versions'), manifest.versions);
 });
 
 await test('the installed Mermaid registry retains standard layouts and falls back for ELK', async () => {

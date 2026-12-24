@@ -15859,12 +15859,13 @@
       },
       "DisplayPreferences": {
         "type": "object",
-        "description": "How the account reads and writes a note. A client that does not know a member ignores it.",
+        "description": "How the app looks to the account. A client that does not know a member ignores it.",
         "additionalProperties": false,
         "required": [
           "textSize",
           "lineWidth",
-          "writingFont"
+          "writingFont",
+          "accent"
         ],
         "properties": {
           "textSize": {
@@ -15892,6 +15893,11 @@
               "mono"
             ],
             "description": "The typeface of the text of a note."
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^(#[0-9a-f]{6}|[a-z]{1,20})$",
+            "description": "The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme."
           }
         }
       },
@@ -15926,6 +15932,11 @@
               "mono"
             ],
             "description": "The typeface of the text of a note."
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^(#[0-9a-f]{6}|[a-z]{1,20})$",
+            "description": "The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme."
           }
         }
       },

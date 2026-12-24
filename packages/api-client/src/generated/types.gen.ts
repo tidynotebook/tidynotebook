@@ -1317,7 +1317,7 @@ export type DeviceTimeZoneReport = {
 };
 
 /**
- * How the account reads and writes a note. A client that does not know a member ignores it.
+ * How the app looks to the account. A client that does not know a member ignores it.
  */
 export type DisplayPreferences = {
     /**
@@ -1332,6 +1332,10 @@ export type DisplayPreferences = {
      * The typeface of the text of a note.
      */
     writingFont: 'sans' | 'serif' | 'legible' | 'mono';
+    /**
+     * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
+     */
+    accent: string;
 };
 
 /**
@@ -1350,6 +1354,10 @@ export type DisplayPreferencesChange = {
      * The typeface of the text of a note.
      */
     writingFont?: 'sans' | 'serif' | 'legible' | 'mono';
+    /**
+     * The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme.
+     */
+    accent?: string;
 };
 
 /**
