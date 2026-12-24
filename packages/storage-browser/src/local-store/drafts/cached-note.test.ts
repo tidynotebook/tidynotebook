@@ -125,6 +125,38 @@ await test('a version with no vector keeps the keys that follow it', async (t) =
   assert.deepEqual(await read(), ['Text ab', true]);
 });
 
+await test('a version with nothing new keeps the keys that follow it', async (t) => {
+  const { store, change, draft, read } = await openNote(t);
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  await store.checkpoint(draft('Text a', 2), null, version);
+  // A key is in the editor and not in the document yet.
+  await store.checkpoint(draft('Text ab', 3), null, version);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  await store.appendNoteWork(...note, 1, change('Text abc'), 'copy');
+  assert.deepEqual(await read(), ['Text abc', true]);
+});
+
+for (const [name, work] of [
+  ['a version with nothing new', 'Text'],
+  ['a written version', 'Text a'],
+] as const)
+  await test(`${name} keeps the draft of work that the store never took`, async (t) => {
+    const { store, change, draft, read } = await openNote(t);
+    await store.appendNoteWork(...note, 1, change(work), 'copy');
+    // The open of the note wrote this text to its document, and that write
+    // failed. The editor goes on and states the document that it holds.
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    const editor = changed(held.bytes, `${work} and my words`).document;
+    const stated = {
+      ...draft(`${work} and my words`, 2),
+      documentVector: documentStateVector(editor),
+    };
+    await store.saveDraft(stated);
+    await store.checkpoint(stated, null, version);
+    assert.equal((await read())[0], `${work} and my words`);
+  });
+
 await test('a head that is newer than the document is no work of this device', async (t) => {
   const { store, change, draft, feed, read, served } = await openNote(t);
   await feed('Text of another device', null, '1');
@@ -285,6 +317,13 @@ for (const [name, start] of [
     await type(`${start}First`);
     assert.equal(await text(), `${start}First`);
   });
+
+await test('a first draft with no vector of an earlier release opens with the keys that follow it', async (t) => {
+  const { store, draft, type, text } = await newNote(t, '# Plan\n');
+  await store.saveDraft(draft);
+  await type('# Plan\nFirst words');
+  assert.equal(await text(), '# Plan\nFirst words');
+});
 
 await test('a newer draft of a new note wins when the document lacks its text', async (t) => {
   const { store, draft, type, text } = await newNote(t, '');

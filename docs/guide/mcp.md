@@ -54,8 +54,35 @@ place of the cloud address.
 2. Enter the address, and select OAuth as the way to sign in.
 3. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
 
-The names in Claude and ChatGPT can change, and some plans do not include custom
+The names in these apps can change, and some plans do not include custom
 servers. If you do not find an option, look in the help of that app.
+
+### Antigravity
+
+1. Enter this command in a terminal:
+
+   ```bash
+   agy mcp add tidy-notebook \
+     https://mcp.tidynotebook.com/mcp
+   ```
+
+2. Start `agy` and enter `/mcp`. Select `tidy-notebook`, then **Authenticate**.
+3. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
+
+In the Antigravity app, open **Plugins**, then **Installed**, and add a custom
+server below **MCP Servers**.
+
+### Gemini on the web
+
+Google permits this only for persons of 18 years or older in the US, with a
+personal Google account and the app in English.
+
+1. On a computer, open [gemini.google.com](https://gemini.google.com), then
+   **Settings**, then **Connected Apps**.
+2. Below **Custom apps**, enter the address and select **Next**.
+3. Your browser opens. [Choose the access](#choose-what-the-agent-can-do).
+
+You can then use Tidy Notebook in the Gemini app on your phone too.
 
 ### Another agent
 
