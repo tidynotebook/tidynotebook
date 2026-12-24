@@ -12,7 +12,8 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 - **Profile:** change your name, see your storage, choose usage analytics, or delete your account.
 - **Plan and billing:** see your plan, change it, or find your invoices.
 - **Devices:** see where you are signed in, and sign out a device.
-- **API keys and apps:** make an API key, or disconnect an AI agent.
+- **API keys and apps:** make an API key, see and undo what an AI agent changed,
+  or disconnect it.
 
 ## Preferences
 

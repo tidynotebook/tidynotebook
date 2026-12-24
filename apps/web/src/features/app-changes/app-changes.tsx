@@ -5,7 +5,7 @@
  * does. An undo writes a new version and removes none, so version history has
  * the way back from an undo too. Tasks have no versions, so they are not here.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
   Button,
@@ -13,6 +13,7 @@ import {
   DialogBody,
   DialogFooter,
   EmptyState,
+  focusOutline,
   HistoryIcon,
   Inline,
   LoadingState,
@@ -26,7 +27,11 @@ import {
 import { useWorkspace } from '../../app/workspace.ts';
 import { appRuns, runState, type AppRun } from '../../lib/app-changes.ts';
 import { appChangesTitle } from '../../lib/connected-apps.ts';
-import { historyDays, type HistoryDay } from '../../lib/history-times.ts';
+import {
+  clockOf,
+  historyDays,
+  type HistoryDay,
+} from '../../lib/history-times.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { useOnline } from '../editor/use-online.ts';
@@ -98,6 +103,10 @@ function AppChangeList({
     runState(run, list.carried) === 'ready' &&
     workspaceOf(run)?.role !== 'viewer';
   const disabled = busy || !online;
+  const messages = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (failure !== '') messages.current?.scrollIntoView({ block: 'nearest' });
+  }, [failure]);
 
   return (
     <Page
@@ -117,17 +126,21 @@ function AppChangeList({
         description={`What the app that calls itself “${list.name}” changed in your notes. Undo puts a note back as it was before.`}
       />
       <Stack gap={4} as="div">
-        {notice === '' ? null : <Notice tone="success" message={notice} />}
-        {failure === '' ? null : <Notice tone="problem" message={failure} />}
-        {online ? null : (
-          <Notice tone="info" message="Connect to undo a change." />
-        )}
+        <div
+          ref={messages}
+          tabIndex={-1}
+          aria-label="Result"
+          className={focusOutline}
+        >
+          {notice === '' ? null : <Notice tone="success" message={notice} />}
+          {failure === '' ? null : <Notice tone="problem" message={failure} />}
+          {online ? null : (
+            <Notice tone="info" message="Connect to undo a change." />
+          )}
+        </div>
         {days.map((day) => {
-          const rows = day.rows.flatMap(({ id, time }) => {
-            const run = runById.get(id);
-            return run === undefined ? [] : [{ run, time }];
-          });
-          const ready = rows.map(({ run }) => run).filter(undoable);
+          const rows = day.rows.flatMap(({ id }) => runById.get(id) ?? []);
+          const ready = rows.filter(undoable);
           return (
             <section key={day.key} aria-labelledby={headingId(day)}>
               <Inline gap={2} align="center" justify="between">
@@ -147,13 +160,13 @@ function AppChangeList({
                 )}
               </Inline>
               <ol className={pageListClassName()}>
-                {rows.map(({ run, time }) => {
+                {rows.map((run) => {
                   const id = run.newest.revisionId;
                   return (
                     <RunRow
                       key={id}
                       run={run}
-                      time={time}
+                      time={clockOf(Date.parse(run.newest.at), false)}
                       workspaceName={
                         workspaces.length > 1
                           ? (workspaceOf(run)?.name ?? null)
@@ -192,7 +205,8 @@ function AppChangeList({
         onClose={() => setConfirming(null)}
         onConfirm={() => {
           setConfirming(null);
-          if (confirming !== null) void undo(confirming);
+          if (confirming !== null)
+            void undo(confirming).then(() => messages.current?.focus());
         }}
       />
     </Page>

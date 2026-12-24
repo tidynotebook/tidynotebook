@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import {
   Button,
   ChevronDownIcon,
@@ -47,6 +47,7 @@ export function RunRow({
   readonly onToggle: () => void;
   readonly onUndo: () => void;
 }): ReactNode {
+  const toggle = useRef<HTMLButtonElement | null>(null);
   const name = runName(run);
   const panelId = `app-change-${run.newest.revisionId}`;
   const facts = [runText(run), time, workspaceName];
@@ -54,6 +55,7 @@ export function RunRow({
     <>
       <ListRow density="menu" selected={open} contentEdge className="flex-wrap">
         <button
+          ref={toggle}
           type="button"
           className={rowClassName({
             selected: open,
@@ -86,7 +88,11 @@ export function RunRow({
                 size="compact"
                 disabled={disabled}
                 label={`Undo the changes to ${name}, ${time}`}
-                onClick={onUndo}
+                onClick={() => {
+                  // The button goes away, so the focus stays on the row.
+                  toggle.current?.focus();
+                  onUndo();
+                }}
               >
                 Undo
               </Button>

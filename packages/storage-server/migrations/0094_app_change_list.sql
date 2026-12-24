@@ -13,12 +13,24 @@ AS $function$
       JOIN public.revisions ob ON ob.workspace_id = op.workspace_id AND ob.id = op.parent_id
       WHERE o.workspace_id = r.workspace_id AND o.changeset_id = r.changeset_id AND ob.path <> o.path),
     f.head_revision_id, f.path, f.deleted, h.restored_from
-  FROM public.app_sources s
-  JOIN public.auth_oauth_consent c ON c.id = s.grant_id
-  JOIN public.account_identities ai ON ai.auth_user_id = c.user_id AND ai.account_id = public.notesapp_current_account()
-  JOIN public.app_changes a ON a.source_id = s.id
-  JOIN public.memberships m ON m.workspace_id = a.workspace_id AND m.account_id = ai.account_id
-  JOIN public.workspaces w ON w.id = a.workspace_id AND w.deleting_at IS NULL
+  FROM (
+    -- The page comes from the index first. One more change than the page fills
+    -- the place of the change that the cursor names.
+    SELECT c.at, c.workspace_id, c.changeset_id FROM public.app_changes c
+    JOIN public.memberships m ON m.workspace_id = c.workspace_id AND m.account_id = public.notesapp_current_account()
+    JOIN public.workspaces w ON w.id = c.workspace_id AND w.deleting_at IS NULL
+    WHERE c.source_id = (
+        SELECT s.id FROM public.app_sources s
+        JOIN public.auth_oauth_consent g ON g.id = s.grant_id
+        JOIN public.account_identities ai ON ai.auth_user_id = g.user_id
+        WHERE s.grant_id = p_grant AND ai.account_id = public.notesapp_current_account())
+      AND (c.at, c.changeset_id) <= (
+        coalesce('epoch'::timestamptz + p_micros * interval '1 microsecond', 'infinity'),
+        coalesce(p_changeset, 'ffffffff-ffff-ffff-ffff-ffffffffffff'))
+      AND EXISTS (SELECT 1 FROM public.revisions v WHERE v.workspace_id = c.workspace_id AND v.changeset_id = c.changeset_id)
+    ORDER BY c.at DESC, c.changeset_id DESC
+    LIMIT p_limit + 1
+  ) a
   JOIN public.revisions r ON r.workspace_id = a.workspace_id AND r.changeset_id = a.changeset_id
   JOIN public.files f ON f.workspace_id = r.workspace_id AND f.id = r.file_id
   LEFT JOIN public.revisions h ON h.workspace_id = f.workspace_id AND h.id = f.head_revision_id
@@ -28,9 +40,8 @@ AS $function$
     WHERE e.workspace_id = r.workspace_id AND e.child_id = r.id
     ORDER BY e.ordinal LIMIT 1
   ) b ON true
-  WHERE s.grant_id = p_grant
-    AND a.at <= coalesce('epoch'::timestamptz + p_micros * interval '1 microsecond', 'infinity')
-    AND (p_micros IS NULL OR (a.at, a.changeset_id, r.id) < ('epoch'::timestamptz + p_micros * interval '1 microsecond', p_changeset, p_revision))
+  WHERE p_micros IS NULL
+    OR (a.at, a.changeset_id, r.id) < ('epoch'::timestamptz + p_micros * interval '1 microsecond', p_changeset, p_revision)
   ORDER BY a.at DESC, a.changeset_id DESC, r.id DESC
   LIMIT p_limit;
 $function$;

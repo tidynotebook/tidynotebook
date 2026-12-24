@@ -97,7 +97,11 @@ function dayLabel(at: number, now: number, options: ClockOptions): string {
 }
 
 /** The time of day of one instant, with or without its seconds. */
-function clockOf(at: number, seconds: boolean, options: ClockOptions): string {
+export function clockOf(
+  at: number,
+  seconds: boolean,
+  options: ClockOptions = {},
+): string {
   return new Intl.DateTimeFormat(options.locale, {
     timeZone: options.timeZone,
     hour: '2-digit',
