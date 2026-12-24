@@ -81,7 +81,12 @@ async function device(t: TestContext, ownText: string | null = null) {
               ...lastFile,
               fileKind: 'note',
               text: null,
-              document: { kind: 'update', bytes: work, epoch: 1, stateVector },
+              document: {
+                kind: 'update',
+                bytes: work,
+                epoch: 1,
+                ...(stateVector === undefined ? {} : { stateVector }),
+              },
             },
             purgedFileId: null,
           },
