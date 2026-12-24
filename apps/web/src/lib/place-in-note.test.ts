@@ -63,6 +63,66 @@ await test('a place that left the note is not found', () => {
   assert.equal(found('Nothing here.', 'a [→] b'), null);
 });
 
+await test('what no reader sees gives no place', () => {
+  const address =
+    'https://a.example/d/1Xy_Za-bC/edit?usp=sharing&tab=t.0#h.abc';
+  assert.equal(
+    found(
+      `- [Budget review](${address}) with Anna on Monday\n- Budget review with Ben on Monday`,
+      '[Budget] review with Anna on Monday · Budget review with Ben on Monday',
+    ),
+    `- [[Budget] review](${address}) with Anna on Monday\n- Budget review with Ben on Monday`,
+  );
+  for (const hidden of [
+    '---\ntags: [budget]\n---',
+    '![](budget.png "The budget")',
+    '[](<a (b) budget> "x")',
+    '[1]: https://a.example/budget',
+    '<!-- The\nbudget -->',
+    '<p class="budget">',
+  ])
+    assert.equal(
+      found(`${hidden}\n\nA budget`, 'A [budget]'),
+      `${hidden}\n\nA [budget]`,
+      hidden,
+    );
+});
+
+await test('code, a footnote and an address in angle brackets are seen', () => {
+  for (const [source, excerpt] of [
+    ['`<p class="budget">`', '<p class="[budget]">'],
+    ['```html\n<p class="budget">\n```', '<p class="[budget]">'],
+    ['[^1]: The budget.', 'The [budget].'],
+    ['<https://a.example/budget>', 'https://a.example/[budget]'],
+  ] as const)
+    assert.equal(
+      found(source, excerpt),
+      source.replace('budget', '[budget]'),
+      source,
+    );
+});
+
+await test('a place that is not sure opens the start of the note', () => {
+  const call = '# A\n\n- Call Anna\n\n# B\n\n- Call Anna\n';
+  assert.equal(found(call, 'Call [Anna]'), null);
+  assert.equal(
+    found(
+      '# Notes\n\nCall Anna.\n\nThe loan of the bike ends in June.',
+      'Notes · Call the bank about the [loan] on Friday.',
+    ),
+    null,
+  );
+  assert.equal(
+    found(
+      'The **un**believable end.\n\nIt is unbelievable.',
+      'The [unbelievable] end.',
+    ),
+    null,
+  );
+  assert.equal(found('a → b\n\nc → d', 'c [→] d'), 'a → b\n\nc [→] d');
+  assert.equal(found('→ and →', '[→]'), null);
+});
+
 await test('an excerpt gives its first mark', () => {
   assert.deepEqual(
     placeOfExcerpt([
