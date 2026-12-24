@@ -6,7 +6,9 @@ export function taskTitleMatches(line: string, parts: readonly TaskPart[]) {
     const last = matches.at(-1);
     if (
       part.kind === 'time' &&
-      last?.parts[0]?.kind === 'date' &&
+      last &&
+      (last.parts[0]?.kind === 'date' ||
+        /^(?:every|each)$/i.test(line.slice(last.start, last.end))) &&
       /^\s+$/.test(line.slice(last.end, part.start))
     ) {
       last.end = part.end;
