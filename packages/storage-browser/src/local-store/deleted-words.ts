@@ -383,13 +383,10 @@ export function createDeletedFiles(
      */
     forget: async (fileId: string | null): Promise<void> => {
       if (fileId === null) return;
-      const keptWords = await forgetDeletedFile(
-        ctx,
-        accountId,
-        workspaceId,
+      deleted.set(
         fileId,
+        await forgetDeletedFile(ctx, accountId, workspaceId, fileId),
       );
-      deleted.set(fileId, keptWords || deleted.get(fileId) === true);
     },
     /**
      * Tells the open screens after the transaction. A screen of the note closes

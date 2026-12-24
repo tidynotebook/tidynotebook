@@ -160,6 +160,12 @@ async function device(t: TestContext) {
         ),
       );
     },
+    /** Brings a full snapshot that does not name the note. */
+    leaveOut: async (): Promise<void> => {
+      const from = await store.readCursor(...place);
+      await store.stageSnapshot(...place, 'token', [], '9', from, 'engine', []);
+      await store.activateSnapshot('token');
+    },
     kept: async () =>
       (await store.recover(...place)).map(({ path, reason, text, code }) => ({
         path,
@@ -236,6 +242,16 @@ for (const [name, work] of [
       assert.deepEqual(await d.store.waitingWords(...place), []);
     });
 
+await test('a record has the last text and no earlier one', async (t) => {
+  const d = await device(t);
+  await d.type('Text abc');
+  await d.save('Text abc');
+  await d.type('Text one two');
+  await d.store.saveDraft(d.draft('Text one', { workingCopyId: 'other' }));
+  await d.deleted();
+  assert.deepEqual(await d.kept(), keptAs('Text one two'));
+});
+
 await test('words of a draft and of the document are one record', async (t) => {
   const d = await device(t);
   await d.type('Text one');
@@ -281,6 +297,48 @@ for (const [name, behind] of [
       await d.type('Te');
     },
   ],
+  [
+    'the note was open and moved before the feed brought a newer version',
+    async (d: Device) => {
+      await d.store.saveDraft(d.draft('Text'));
+      await d.store.moveFiles(...place, [
+        { fileId: 'note', toPath: 'Folder/Plan.md' },
+      ]);
+      await d.feed('head-2', 'Text more', changed(d.served, 'Text more').work);
+    },
+  ],
+  [
+    'the note went to Trash here before the feed brought a newer version',
+    async (d: Device) => {
+      await d.store.saveDraft(d.draft('Text', { deleted: true }));
+      await d.feed('head-2', 'Text more', changed(d.served, 'Text more').work);
+    },
+  ],
+  [
+    'the person removed the own words again',
+    async (d: Device) => {
+      await d.type('Text mine');
+      const held = await d.store.readNoteDocument(...note);
+      assert.ok(held);
+      const documentVector = documentStateVector(held.bytes);
+      await d.store.saveDraft(d.draft('Text mine', { documentVector }));
+      await d.type('Text');
+    },
+  ],
+  [
+    'the person removed the words of a refused save',
+    async (d: Device) => {
+      await d.type('Text mine');
+      await d.refuse(await d.save('Text mine'));
+      await d.type('Text');
+    },
+  ],
+  [
+    'the only draft is blank',
+    async (d: Device) => {
+      await d.store.saveDraft(d.draft(' \n'));
+    },
+  ],
 ] as const)
   await test(`a permanent deletion keeps nothing: ${name}`, async (t) => {
     const d = await device(t);
@@ -314,7 +372,7 @@ for (const [name, order] of [
     if (order.length === 3) await d.deleted(tab);
     await d.store.forgetPurgedFiles(...place, ['note']);
     assert.deepEqual(await d.kept(), []);
-    assert.doesNotMatch(await d.onDevice(), /mine/);
+    assert.doesNotMatch(await d.onDevice(), /mine|deleted-for-good/);
   });
 
 for (const [name, undo] of [
@@ -425,14 +483,30 @@ await test('a text that another note uses stays with that note', async (t) => {
   assert.match(await d.onDevice(), /"text":"Text mine"/);
 });
 
+await test('a text that the save of another note uses stays with that save', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.save('Text mine');
+  const twin = { fileId: 'twin', path: 'Twin.md', baseRevisionId: null };
+  const entry = await d.store.checkpoint(
+    d.draft('Text mine', { ...twin, workingCopyId: 'twin' }),
+    null,
+    'text',
+  );
+  await d.deleted();
+  const [revision] = entry?.input.revisions ?? [];
+  assert.equal(
+    await d.store.readRevisionText(...place, revision?.id ?? ''),
+    'Text mine',
+  );
+});
+
 for (const words of ['document', 'draft', 'none'] as const)
   await test(`a full snapshot that leaves the note out: ${words}`, async (t) => {
     const d = await device(t);
     if (words === 'document') await d.type('Text mine');
     if (words === 'draft') await d.store.saveDraft(d.draft('Text mine'));
-    const from = await d.store.readCursor(...place);
-    await d.store.stageSnapshot(...place, 'token', [], '9', from, 'engine', []);
-    await d.store.activateSnapshot('token');
+    await d.leaveOut();
     const document = await d.store.readNoteDocument(...note);
     // The note can be in Trash, and a restore needs the document.
     assert.ok(document);
@@ -444,3 +518,73 @@ for (const words of ['document', 'draft', 'none'] as const)
       words === 'none' ? [] : [['purged', 'Text mine']],
     );
   });
+
+await test('a full snapshot keeps the refused text of a note that it leaves out', async (t) => {
+  const d = await device(t);
+  await d.store.addRecovery(...place, {
+    fileId: 'note',
+    path: 'Plan.md',
+    text: 'Text mine',
+    reason: 'save_refused',
+  });
+  await d.leaveOut();
+  assert.deepEqual(
+    (await d.kept()).map(({ reason, text }) => [reason, text]),
+    [['save_refused', 'Text mine']],
+  );
+});
+
+for (const [name, work] of [
+  [
+    'words that the server has',
+    async (d: Device) =>
+      d.feed('head-2', 'Text mine', await d.type('Text mine')),
+  ],
+  [
+    'words that the person removed again',
+    async (d: Device) => {
+      await d.type('Text mine');
+      await d.type('Text');
+    },
+  ],
+] as const)
+  await test(`a full snapshot and then the deletion keep nothing: ${name}`, async (t) => {
+    const d = await device(t);
+    await work(d);
+    await d.leaveOut();
+    await d.deleted();
+    assert.deepEqual(await d.kept(), []);
+  });
+
+await test('a text that a snapshot in progress brought stays for it', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.save('Text mine');
+  const from = await d.store.readCursor(...place);
+  const twin = { fileId: 'twin', revisionId: 'twin-head' };
+  await d.store.stageSnapshot(
+    ...place,
+    'token',
+    [twin.revisionId],
+    '9',
+    from,
+    'engine',
+    [],
+  );
+  await d.store.storeSnapshotRevision(...place, {
+    ...twin,
+    token: 'token',
+    path: 'Twin.md',
+    kind: 'note',
+    deleted: false,
+    digest: await contentDigest('Text mine'),
+    text: 'Text mine',
+    document: startDocument('Text mine'),
+    epoch: 1,
+    serverTime: null,
+  });
+  await d.store.forgetPurgedFiles(...place, ['note']);
+  await d.store.activateSnapshot('token');
+  const opened = await d.store.readCachedNote(...place, 'twin');
+  assert.equal(opened?.text, 'Text mine');
+});
