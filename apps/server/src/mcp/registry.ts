@@ -10,6 +10,7 @@ import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
 import { withNoteBatch } from './note-batches.ts';
 import { publicationTools } from './publication-tools.ts';
+import { readNotes } from './read-notes.ts';
 import { readTools } from './read-tools.ts';
 import { record } from './read-support.ts';
 import { incrementalTools } from './incremental-tools.ts';
@@ -88,6 +89,7 @@ export const retiredTools: ReadonlyMap<string, string> = new Map([
 export function createMcpTools(): readonly McpTool[] {
   return [
     ...readTools,
+    readNotes,
     ...noteWrites,
     ...incrementalTools,
     ...taskTools,

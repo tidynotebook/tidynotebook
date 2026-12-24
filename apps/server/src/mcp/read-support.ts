@@ -17,7 +17,7 @@ export const maxToolPageSize = 50;
 export const searchMatchLimit = 100;
 export const searchWorkspaceLimit = 10;
 // Leave room for the complete-result fields of the modern SDK.
-const resultMetadataBytes = 256;
+export const resultMetadataBytes = 256;
 export const idSchema = { type: 'string', format: 'uuid' } as const;
 
 export function toolTitle(name: string): string {

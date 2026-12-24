@@ -82,6 +82,7 @@ await test('the production registry pins the scopes and operations of every note
       ['search_notes', 'notes:read', ['listWorkspaces', 'searchFiles']],
       ['list_backlinks', 'notes:read', ['listBacklinks']],
       ['list_note_history', 'notes:read', ['listHistory']],
+      ['read_notes', 'notes:read', ['getFile', 'listFiles']],
       [
         'create_note',
         'notes:write',
@@ -223,6 +224,7 @@ await test('tool descriptions name their required inputs and cover an error with
     ['list_workspaces', 'invalid cursor'],
     ['list_notes', 'invalid cursor'],
     ['read_note', 'missing note'],
+    ['read_notes', 'missing note'],
     ['search_notes', 'wrong search mode'],
     ['list_backlinks', 'both cursor and offset'],
     ['list_note_history', 'unavailable note'],

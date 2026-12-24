@@ -1,4 +1,8 @@
-import { parseMarkdown, MarkdownLimitError } from '@tidynotebook/markdown';
+import {
+  headingSlug,
+  parseMarkdown,
+  MarkdownLimitError,
+} from '@tidynotebook/markdown';
 import { headingName, hintList } from './note-hints.ts';
 import { ToolFailure } from './read-support.ts';
 
@@ -154,6 +158,43 @@ function sectionFinder(
   };
 }
 
+type OutlineEntry = {
+  readonly start: number;
+  readonly heading: string;
+  readonly headingOccurrence?: number;
+  readonly characters: number;
+};
+
+/** Each heading as a section read needs it, with the length of its section. */
+function outlineOf(
+  source: string,
+  headings: readonly Heading[],
+): readonly OutlineEntry[] {
+  const total = new Map<string, number>();
+  for (const { line } of headings) total.set(line, (total.get(line) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  // The start of the next section for each depth that can end a section.
+  const next: number[] = Array.from({ length: 7 }, () => source.length);
+  const ends = headings
+    .toReversed()
+    .map(({ start, depth }) => {
+      const end = next[depth] ?? source.length;
+      next.fill(start, depth);
+      return end;
+    })
+    .reverse();
+  return headings.map(({ line, start }, index) => {
+    const occurrence = (seen.get(line) ?? 0) + 1;
+    seen.set(line, occurrence);
+    return {
+      start,
+      heading: line,
+      ...(total.get(line) === 1 ? {} : { headingOccurrence: occurrence }),
+      characters: (ends[index] ?? source.length) - start,
+    };
+  });
+}
+
 export function noteSection(
   source: string,
   heading: string,
@@ -222,8 +263,22 @@ export function noteSelections(source: string) {
   const parsed = () => (root ??= markdown(source));
   const section = (heading: string, occurrence?: number) =>
     (find ??= sectionFinder(source, parsed()))(heading, occurrence);
+  let entries: ReturnType<typeof outlineOf> | undefined;
+  const outline = () =>
+    (entries ??= outlineOf(source, headingsOf(source, parsed(), false)));
   return {
     section,
+    outline,
+    /** The section of an address fragment, or null when no single one matches. */
+    fragment: (slug: string) => {
+      const matches = outline().filter(
+        ({ heading }) => headingSlug(headingName(heading) ?? '') === slug,
+      );
+      const [match] = matches;
+      return match === undefined || matches.length > 1
+        ? null
+        : section(match.heading);
+    },
     tableRow: (firstCell: string, heading?: string, occurrence?: number) =>
       selectTableRow(
         (tableRows ??= rowsOf(source, parsed())),
