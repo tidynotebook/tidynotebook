@@ -8,7 +8,20 @@
  */
 import { authorize, type Actor } from '../identity/actor.ts';
 import { fail, type Result } from './model.ts';
-import type { WorkspaceTransaction } from './ports.ts';
+import type { TransactOptions, WorkspaceTransaction } from './ports.ts';
+
+/**
+ * The transaction of a read that uses more than one statement.
+ *
+ * `readOnly` alone takes no workspace lock, so a save can commit between two
+ * statements. The head of a note could then come with the document of a later
+ * revision, and a sync page could answer a high-water cursor past a change
+ * that it does not hold. Repeatable read gives all statements one view.
+ */
+export const stableRead = {
+  readOnly: true,
+  isolation: 'repeatable-read',
+} as const satisfies TransactOptions;
 
 /** Checks that the actor may read this workspace. */
 export async function permitRead(
