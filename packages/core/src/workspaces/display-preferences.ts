@@ -27,6 +27,15 @@ export const defaultDisplayPreferences: DisplayPreferences = {
   writingFont: 'sans',
 };
 
+/** True when the stylesheet already shows these settings. */
+export function isDefaultDisplay(display: DisplayPreferences): boolean {
+  return (
+    display.textSize === defaultDisplayPreferences.textSize &&
+    display.lineWidth === defaultDisplayPreferences.lineWidth &&
+    display.writingFont === defaultDisplayPreferences.writingFont
+  );
+}
+
 function isTextSize(value: unknown): value is number {
   return (
     typeof value === 'number' &&

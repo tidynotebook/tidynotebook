@@ -1630,9 +1630,7 @@ export const accountPreferences = pgTable(
     usageAnalyticsPeriod: uuid('usage_analytics_period')
       .notNull()
       .defaultRandom(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    updatedAt: instant('updated_at').notNull().defaultNow(),
   },
   (table) => [
     check(

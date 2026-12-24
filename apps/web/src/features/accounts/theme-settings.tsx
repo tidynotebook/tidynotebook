@@ -4,6 +4,7 @@ import {
   Inline,
   SectionHeading,
   Card,
+  tileClassName,
   ThemePreview,
   ThemeFamilyGrid,
   Button,
@@ -18,7 +19,6 @@ import {
   themeFileMaximumBytes,
   themeFileText,
   themeOfFamily,
-  transitionSurface,
   UploadIcon,
   type AppearanceChoice,
   type ThemeFamily,
@@ -92,15 +92,6 @@ function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
   const modes = new Set(family.variants.map((variant) => variant.appearance));
   if (modes.size !== 1) return null;
   return modes.has('dark') ? 'dark' : 'light';
-}
-
-/** The classes of one selectable card, chosen or not. */
-function cardClassName(chosen: boolean): string {
-  return `flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-body text-strong ${transitionSurface} has-focus-visible:focus-outline-inset ${
-    chosen
-      ? 'border-strong ring-1 ring-strong'
-      : 'border-edge-line hover:bg-hover'
-  }`;
 }
 
 /** The file name of a downloaded theme, from the name a person reads. */
@@ -223,7 +214,10 @@ export function ThemeSettings(): ReactNode {
             {appearanceChoices.map((choice) => {
               const chosen = theme.choice === choice.value;
               return (
-                <label className={cardClassName(chosen)} key={choice.value}>
+                <label
+                  className={tileClassName(chosen)}
+                  key={choice.value}
+                >
                   <input
                     className="sr-only"
                     type="radio"
@@ -325,7 +319,7 @@ export function ThemeSettings(): ReactNode {
               const importedTheme = isImportedFamilyId(option.id);
               return (
                 <Stack gap={1} as="li" className="min-w-0" key={option.id}>
-                  <label className={cardClassName(chosen)}>
+                  <label className={tileClassName(chosen)}>
                     <input
                       className="sr-only"
                       type="radio"

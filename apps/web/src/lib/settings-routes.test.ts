@@ -106,7 +106,7 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
   // Spelling is a part of Appearance and editor (item 7).
   assert.deepEqual(
     settingsPages.find((page) => page.path === 'appearance')?.sections,
-    ['appearance', 'spelling'],
+    ['appearance', 'note-text', 'spelling'],
   );
   // Time zone applies to tasks and daily notes, so it is beside Start view.
   assert.deepEqual(

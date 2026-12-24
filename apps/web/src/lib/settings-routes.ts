@@ -11,7 +11,11 @@
  * a page of this list, or to the first page when it names none.
  */
 import { isSettingsRoute, searchWithSettings } from './settings-address.ts';
-import { settingsSections, type SettingsSectionKey } from './page-sections.ts';
+import {
+  sectionOf,
+  settingsSections,
+  type SettingsSectionKey,
+} from './page-sections.ts';
 
 /** The groups of the modal sidebar, in order. */
 export const settingsPageGroups = [
@@ -69,7 +73,7 @@ export const settingsPages = [
     path: 'appearance',
     title: 'Appearance and editor',
     group: 'Preferences',
-    sections: ['appearance', 'spelling'],
+    sections: ['appearance', 'note-text', 'spelling'],
     scope: 'Follows your account to every device. Changes apply at once.',
   },
   {
@@ -200,6 +204,29 @@ export function settingsPageForAnchor(hash: string): SettingsPagePath | null {
       page.sections.some((key) => key === section.key),
     )?.path ?? null
   );
+}
+
+/**
+ * The sections of a page that show no title of their own.
+ *
+ * A page of one section, Export and import, and Account name their sections by
+ * the page title and their rows.
+ */
+export function hiddenSectionTitles(
+  page:
+    | { readonly path: string; readonly sections: readonly SettingsSectionKey[] }
+    | undefined,
+): readonly string[] {
+  if (page === undefined) return [];
+  const sections: readonly SettingsSectionKey[] =
+    page.sections.length === 1 || page.path === 'export-import'
+      ? page.sections
+      : page.path === 'account'
+        ? ['profile']
+        : page.path === 'appearance'
+          ? ['appearance']
+          : [];
+  return sections.map((key) => sectionOf(settingsSections, key).id);
 }
 
 /** Server capabilities control the same rows as before. */

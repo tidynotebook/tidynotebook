@@ -39,6 +39,7 @@ import { linkStyle } from './link-theme.ts';
  */
 export const editorThemeVariables: readonly string[] = [
   '--font-sans',
+  '--typeface-note',
   '--font-mono',
   '--spacing',
   '--radius-sm',
@@ -428,7 +429,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // the scroller.
     '.cm-scroller': {
       overflow: 'auto',
-      fontFamily: 'var(--font-sans)',
+      fontFamily: 'var(--typeface-note)',
       lineHeight: 'var(--text-note--line-height)',
       alignItems: 'stretch',
     },
