@@ -124,6 +124,22 @@ async function restoreNotes(
   return batchReply(results);
 }
 
+/** A folder is the destination of a batch, so one note with it is a batch. */
+function folderMove(given: unknown): unknown {
+  if (given === null || typeof given !== 'object' || Array.isArray(given))
+    return given;
+  const { fileId, version, ...batch } = record(given);
+  return batch.folder === undefined || batch.path !== undefined || batch.items
+    ? given
+    : { ...batch, items: [{ fileId, version }] };
+}
+
+function hasItems(input: unknown): boolean {
+  return (
+    input !== null && typeof input === 'object' && Object.hasOwn(input, 'items')
+  );
+}
+
 export function withNoteBatch(tool: McpTool): McpTool {
   const name = tool.definition.name;
   const create = name === 'create_note';
@@ -373,11 +389,9 @@ export function withNoteBatch(tool: McpTool): McpTool {
       },
       outputSchema: { type: 'object', oneOf: [singleResult, batchResult] },
     },
-    run: (input, context) =>
-      input !== null &&
-      typeof input === 'object' &&
-      Object.hasOwn(input, 'items')
-        ? batch.run(input, context)
-        : tool.run(input, context),
+    run: (given, context) => {
+      const input = move ? folderMove(given) : given;
+      return (hasItems(input) ? batch : tool).run(input, context);
+    },
   };
 }

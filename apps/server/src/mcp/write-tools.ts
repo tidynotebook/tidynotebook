@@ -164,12 +164,12 @@ export function writeTool(
   ) => Promise<Record<string, unknown>>,
   scope: 'notes:write' | 'tasks:write' = 'notes:write',
   invalidInput?: string,
+  /** A wider input than the definition says, for what models send anyway. */
+  acceptedInput: Tool['inputSchema'] = definition.inputSchema,
 ): McpTool {
   const outputSchema: NonNullable<Tool['outputSchema']> =
     definition.outputSchema ?? writeOutput;
-  const validateInput = compileSchema<Record<string, unknown>>(
-    definition.inputSchema,
-  );
+  const validateInput = compileSchema<Record<string, unknown>>(acceptedInput);
   const { $schema, ...schema } = outputSchema;
   const validateOutput = compileSchema<Record<string, unknown>>({
     ...schema,
@@ -195,7 +195,7 @@ export function writeTool(
       try {
         if (!validateInput(input))
           throw new ToolFailure(
-            refusedInput(definition.inputSchema, input, invalidInput),
+            refusedInput(acceptedInput, input, invalidInput),
           );
         const body = await run(input, context.call, context.grantId);
         if (!validateOutput(body) || !fits(body))

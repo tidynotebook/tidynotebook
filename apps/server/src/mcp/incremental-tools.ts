@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { requestDigest, type DocumentRangeEdit } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
+import type { Tool } from '@modelcontextprotocol/server';
 import type { ContractCall, ContractAnswer } from './registry.ts';
 import {
   fits,
@@ -197,6 +198,20 @@ function patchRanges(
     };
   });
 }
+/** What makes a second call a retry of the first one. */
+function callIdentity(edit: Record<string, unknown>): Record<string, unknown> {
+  const { version, ...change } = edit;
+  const { workspaceId, fileId, requestId } = change;
+  if (requestId === undefined) return edit;
+  // A model that gives both often makes up the request ID and uses it for more
+  // than one change, so the text of the change counts too.
+  if (version !== undefined) return change;
+  return {
+    workspaceId,
+    ...(fileId === undefined ? { daily: true } : { fileId }),
+    requestId,
+  };
+}
 function incrementalTool(
   name: string,
   description: string,
@@ -213,39 +228,39 @@ function incrementalTool(
       headingOccurrence: headingOccurrenceSchema,
     }),
   };
-  const inputSchema = {
-    ...objectSchema(
-      { ...identity, requestId: idSchema, ...replyOptions, ...properties },
-      ['workspaceId', 'fileId', ...required],
-    ),
-    oneOf: [
-      { properties: { version: idSchema }, required: ['version'] },
-      { properties: { requestId: idSchema }, required: ['requestId'] },
-    ],
-  };
   const append = name === 'append_to_note';
+  const noteInput = objectSchema(
+    { ...identity, requestId: idSchema, ...replyOptions, ...properties },
+    ['workspaceId', 'fileId', ...required],
+  );
+  const identities = [
+    { properties: { version: idSchema }, required: ['version'] },
+    { properties: { requestId: idSchema }, required: ['requestId'] },
+  ];
+  const inputSchemaWith = (oneNote: Tool['inputSchema']) =>
+    append
+      ? {
+          type: 'object' as const,
+          oneOf: [
+            oneNote,
+            objectSchema(
+              {
+                workspaceId: idSchema,
+                daily: dailyTargetSchema,
+                requestId: idSchema,
+                ...replyOptions,
+                ...properties,
+              },
+              ['workspaceId', 'daily', 'requestId', ...required],
+            ),
+          ],
+        }
+      : oneNote;
   return writeTool(
     {
       name,
       description,
-      inputSchema: append
-        ? {
-            type: 'object',
-            oneOf: [
-              inputSchema,
-              objectSchema(
-                {
-                  workspaceId: idSchema,
-                  daily: dailyTargetSchema,
-                  requestId: idSchema,
-                  ...replyOptions,
-                  ...properties,
-                },
-                ['workspaceId', 'daily', 'requestId', ...required],
-              ),
-            ],
-          }
-        : inputSchema,
+      inputSchema: inputSchemaWith({ ...noteInput, oneOf: identities }),
       outputSchema,
       annotations: { destructiveHint: true, openWorldHint: true },
     },
@@ -264,15 +279,7 @@ function incrementalTool(
       const workspaceId = text(input, 'workspaceId');
       let fileId = typeof input.fileId === 'string' ? input.fileId : undefined;
       const { returnText, ...edit } = input;
-      const callIdentity =
-        edit.requestId === undefined
-          ? edit
-          : {
-              workspaceId,
-              ...(fileId === undefined ? { daily: true } : { fileId }),
-              requestId: edit.requestId,
-            };
-      const mutationId = toolMutationId(grantId, name, callIdentity);
+      const mutationId = toolMutationId(grantId, name, callIdentity(edit));
       const probe = await incrementalProbe(name, edit);
       const earlier = {
         workspaceId,
@@ -420,8 +427,9 @@ function incrementalTool(
     },
     'notes:write',
     name === 'patch_note'
-      ? 'Give workspaceId, fileId, and either version or requestId, not both. Put each operation and its fields inside the changes array.'
+      ? 'Give workspaceId, fileId, and version or requestId. Put each operation and its fields inside the changes array.'
       : 'Give workspaceId and text. Pass fileId with version or requestId, or pass daily with requestId.',
+    inputSchemaWith({ ...noteInput, anyOf: identities }),
   );
 }
 const append = incrementalTool(
