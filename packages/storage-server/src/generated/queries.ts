@@ -476,6 +476,10 @@ export type Queries = {
     values: readonly [Date | string | null];
     row: { client_id: string; user_id: string; };
   };
+  "select distinct substring(path from '^(.*)/') as folder\n         from live_paths\n         where workspace_id = $1 and strpos(path, '/') > 0": {
+    values: readonly [string | null];
+    row: { folder: string | null; };
+  };
   "select distinct t.user_id, notesapp_oauth_account(t.user_id) as account_id\n      from (select client_id, user_id from auth_oauth_access_token union select client_id, user_id from auth_oauth_refresh_token\n        union select client_id, user_id from auth_oauth_consent) t where client_id = any($1::text[]) order by account_id": {
     values: readonly [readonly (string | null)[] | null];
     row: { user_id: string | null; account_id: string | null; };
@@ -515,10 +519,6 @@ export type Queries = {
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
-  };
-  "select folder.path from unnest($2::text[]) as folder(path)\n         where not exists (\n           select 1 from live_paths live\n           where live.workspace_id = $1\n             and starts_with(live.path, folder.path || '/')\n         )": {
-    values: readonly [string | null, readonly (string | null)[] | null];
-    row: { path: string | null; };
   };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];

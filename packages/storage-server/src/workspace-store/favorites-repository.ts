@@ -50,15 +50,20 @@ export function favoritesRepository(
       paths: readonly string[],
     ): Promise<readonly string[]> {
       const { rows } = await client.query(
-        `select folder.path from unnest($2::text[]) as folder(path)
-         where not exists (
-           select 1 from live_paths live
-           where live.workspace_id = $1
-             and starts_with(live.path, folder.path || '/')
-         )`,
-        [workspaceId, paths],
+        `select distinct substring(path from '^(.*)/') as folder
+         from live_paths
+         where workspace_id = $1 and strpos(path, '/') > 0`,
+        [workspaceId],
       );
-      return rows.flatMap(({ path }) => (path === null ? [] : [path]));
+      const withNote = new Set<string>();
+      for (const { folder } of rows)
+        for (
+          let path = folder ?? '';
+          path !== '' && !withNote.has(path);
+          path = path.slice(0, Math.max(path.lastIndexOf('/'), 0))
+        )
+          withNote.add(path);
+      return paths.filter((path) => !withNote.has(path));
     },
   };
 }

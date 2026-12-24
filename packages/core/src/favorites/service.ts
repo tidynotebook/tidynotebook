@@ -14,6 +14,7 @@ import { permitRead } from '../files/permit.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
   applyFavoriteChanges,
+  favoriteKey,
   maxFavorites,
   type Favorite,
   type FavoriteChange,
@@ -42,31 +43,61 @@ async function permitOwner(
     : fail('forbidden');
 }
 
-/**
- * The favourites that can still show. A note that was deleted for good never
- * comes back, so it goes out. A folder can exist on one device alone while it
- * holds no note, so such a folder goes out only when its place is necessary.
- */
-async function withoutGone(
+/** The favourites without the notes that were deleted for good. */
+async function withoutPurged(
   tx: WorkspaceTransaction,
   items: readonly Favorite[],
-  places: number,
 ): Promise<readonly Favorite[]> {
   const notes = items.flatMap((item) =>
     item.kind === 'note' ? [item.fileId] : [],
   );
   const purged = new Set(notes.length === 0 ? [] : await tx.purgedFiles(notes));
-  const kept = items.filter(
+  return items.filter(
     (item) => item.kind !== 'note' || !purged.has(item.fileId),
   );
-  if (kept.length + places <= maxFavorites) return kept;
-  const folders = kept.flatMap((item) =>
-    item.kind === 'folder' ? [item.path] : [],
+}
+
+/**
+ * The favourites with room for some new ones. A folder can exist on one device
+ * alone while it holds no note, so such a folder goes out only when its place
+ * is necessary, and never when a change of the same batch names it.
+ */
+async function withRoom(
+  tx: WorkspaceTransaction,
+  items: readonly Favorite[],
+  places: number,
+  named: ReadonlySet<string> = new Set(),
+): Promise<readonly Favorite[]> {
+  if (items.length + places <= maxFavorites) return items;
+  const folders = items.flatMap((item) =>
+    item.kind === 'folder' && !named.has(favoriteKey(item)) ? [item.path] : [],
   );
   const empty = new Set(
     folders.length === 0 ? [] : await tx.foldersWithoutNote(folders),
   );
-  return kept.filter((item) => item.kind !== 'folder' || !empty.has(item.path));
+  return items.filter(
+    (item) => item.kind !== 'folder' || !empty.has(item.path),
+  );
+}
+
+/** Every item that a change names. */
+function itemsOf(change: FavoriteChange): readonly Favorite[] {
+  if (change.type === 'replace') return [change.item, change.with];
+  return change.type === 'move' && change.before !== null
+    ? [change.item, change.before]
+    : [change.item];
+}
+
+/** How many items the changes add that are not in the list. */
+function newItems(
+  items: readonly Favorite[],
+  changes: readonly FavoriteChange[],
+): number {
+  const held = new Set(items.map(favoriteKey));
+  const added = changes.flatMap((change) =>
+    change.type === 'add' ? [favoriteKey(change.item)] : [],
+  );
+  return new Set(added.filter((key) => !held.has(key))).size;
 }
 
 export function readFavorites(
@@ -81,7 +112,7 @@ export function readFavorites(
       const permitted = await permitOwner(tx, actor, owner);
       if (!permitted.ok) return permitted;
       const { items } = await tx.favorites();
-      return ok(await withoutGone(tx, items, 1));
+      return ok(await withRoom(tx, await withoutPurged(tx, items), 1));
     },
     { readOnly: true },
   );
@@ -126,7 +157,13 @@ export function changeFavorites(
       );
       if (!added.every(namesFolder)) return fail('invalid_path');
       const held = await tx.favorites();
-      const items = await withoutGone(tx, held.items, added.length);
+      const kept = await withoutPurged(tx, held.items);
+      const items = await withRoom(
+        tx,
+        kept,
+        newItems(kept, changes),
+        new Set(changes.flatMap(itemsOf).map(favoriteKey)),
+      );
       if (held.batches.includes(batchId)) return ok(items);
       const next = applyFavoriteChanges(items, changes);
       await tx.saveFavorites({

@@ -249,6 +249,67 @@ await test('a full list gives the place of an empty folder to a new favourite', 
   assert.deepEqual(answer.value, [...items.slice(1), note]);
 });
 
+await test('a renamed folder stays in a full list, also with no note', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const notes = Array.from({ length: maxFavorites - 1 }, (_, at): Favorite => ({
+    kind: 'note',
+    fileId: String(at),
+  }));
+  const old: Favorite = { kind: 'folder', path: 'Gone' };
+  const renamed: Favorite = { kind: 'folder', path: 'Gone too' };
+  store.stored.set(alice, { items: [...notes, old], batches: [] });
+  const answer = await changeFavorites(
+    store,
+    actor,
+    ownerOf(alice),
+    batchOf({ type: 'replace', item: old, with: renamed }),
+  );
+  assert.deepEqual(answer, { ok: true, value: [...notes, renamed] });
+});
+
+await test('only an item that is not in the list needs a place', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const items = Array.from({ length: 181 }, (_, at): Favorite => ({
+    kind: 'folder',
+    path: `${at < 31 ? 'Gone' : 'Work'} ${String(at)}`,
+  }));
+  store.stored.set(alice, { items, batches: [] });
+  const renames = items.slice(0, 31).map((item, at): FavoriteChange => ({
+    type: 'replace',
+    item,
+    with: { kind: 'folder', path: `Gone to ${String(at)}` },
+  }));
+  const answer = await changeFavorites(
+    store,
+    actor,
+    ownerOf(alice),
+    batchOf(...renames, ...items.slice(31).map(add), add(note), add(note)),
+  );
+  assert.ok(answer.ok);
+  assert.equal(answer.value.length, items.length + 1);
+});
+
+await test('a full list keeps an empty folder that a change of the batch names', async () => {
+  const store = fakeStore();
+  const actor = actorFor(alice, ['read']);
+  const items = Array.from({ length: maxFavorites }, (_, at): Favorite => ({
+    kind: 'folder',
+    path: `${at < 2 ? 'Gone' : 'Work'} ${String(at)}`,
+  }));
+  const [first, second, ...others] = items;
+  assert.ok(first !== undefined && second !== undefined);
+  store.stored.set(alice, { items, batches: [] });
+  const answer = await changeFavorites(
+    store,
+    actor,
+    ownerOf(alice),
+    batchOf(add(note), { type: 'move', item: first, before: null }),
+  );
+  assert.deepEqual(answer, { ok: true, value: [...others, note, first] });
+});
+
 await test('a folder in another spelling refuses the whole request', async () => {
   for (const path of ['', '/Work', 'Work/', 'Work//Plans', '../Work']) {
     const store = fakeStore();
