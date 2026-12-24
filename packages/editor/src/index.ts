@@ -37,7 +37,8 @@ export type {
   TaskBox,
 } from './commands.ts';
 export type { NoteChoice, NoteLinkSource } from './completion.ts';
-export type { SlashCommand } from './slash-menu.ts';
+export type { SlashCommand, SlashMenu } from './slash-menu.ts';
+export { codeCommands, insertCommands } from './insert-block.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
 export type {
