@@ -5,7 +5,7 @@ import type {
 } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
-import { taskDestination, type TaskRow } from './lists.ts';
+import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
 import { useAddTask } from './use-add-task.ts';

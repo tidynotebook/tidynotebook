@@ -27,7 +27,7 @@ export function useTaskChanges(ports: TaskChangePorts) {
 
   return {
     asked,
-    askDate(task: Task, opener: Element | null) {
+    askDate: (task: Task, opener: Element | null) => {
       setAsked({
         task,
         opener: opener instanceof HTMLElement ? opener : null,
@@ -40,7 +40,7 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.prioritize(task, priority)),
     moveToToday: (tasks: readonly Task[]) =>
       run((changes) => changes.moveToToday(tasks)),
-    trash(task: Task, opener: Element | null, closed: () => void) {
+    trash: (task: Task, opener: Element | null, closed: () => void) => {
       const row = opener?.closest<HTMLElement>('[data-task-row]') ?? null;
       return run((changes) => changes.trash(task, row, closed));
     },

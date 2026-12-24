@@ -30,7 +30,7 @@ export function useChangeNotice(onShow: () => void) {
   }, [notice]);
   return {
     notice,
-    show(text: string, undo?: ChangeUndo) {
+    show: (text: string, undo?: ChangeUndo) => {
       onShow();
       setNotice({ text, ...(undo && { undo }) });
     },
