@@ -21,7 +21,7 @@ export function UndoToast({
 }: {
   message: string;
   /** The name of the action for a screen reader. */
-  label: string;
+  label: `Undo ${string}`;
   announce?: boolean;
   busy: boolean;
   hold?: boolean;

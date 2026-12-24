@@ -1,11 +1,13 @@
-import type { NoteSignals, SearchHit } from '@tidynotebook/core';
+import type { SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
   NoteIndex,
+  NoteUse,
   TagNotes,
 } from '@tidynotebook/sync';
 import {
+  datesDiffer,
   staleness,
   type DeviceSearchMessage,
   type DeviceSearchOutput,
@@ -57,7 +59,10 @@ type Held = {
 };
 
 let held: Held | null = null;
-let signals: ReadonlyMap<string, NoteSignals> = new Map();
+const noUse: NoteUse = { signals: new Map(), zone: null };
+/** The last use that the page told, and the one that the search took. */
+let use = noUse;
+let given = noUse;
 let worker: Worker | null = null;
 /** A worker that failed once stays off for the session. */
 let workerFailed = false;
@@ -262,7 +267,8 @@ function forget(): void {
 export function closeDeviceSearch(): void {
   generation += 1;
   forget();
-  signals = new Map();
+  use = noUse;
+  given = noUse;
   ready = Promise.resolve();
 }
 
@@ -378,14 +384,18 @@ function prepare(source: DeviceNotes, owner: Held | null): Promise<void> {
 /**
  * Gives the search what the device knows of the use of the notes, so a note
  * that a person changed or opened lately comes before one that matches alike.
+ * The dates of the notes can come after a query, and a filter such as
+ * `after:today` reads them, so a change of a date makes the answers stale.
  */
-export function rankDeviceSearchBy(
-  known: ReadonlyMap<string, NoteSignals>,
-): void {
-  signals = known;
+export function rankDeviceSearchBy(known: NoteUse): void {
+  use = known;
   void ready.then(() => {
-    if (signals === known && worker !== null)
-      post({ type: 'use', signals: [...known] });
+    if (use !== known) return;
+    const differ = datesDiffer(given, known);
+    given = known;
+    if (worker !== null)
+      post({ type: 'use', signals: [...known.signals], zone: known.zone });
+    if (differ) announceStale();
   });
 }
 
@@ -428,7 +438,7 @@ export async function searchDevice(
   const index = await pageIndexOf(state);
   signal.throwIfAborted();
   if (index === null) return { hits: [], complete: true, holds };
-  index.use(signals);
+  index.use(use.signals, use.zone);
   const hits = index.search(query);
   const complete = index.complete();
   if (!complete) readOnPage(state, index);

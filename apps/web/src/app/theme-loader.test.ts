@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import { configureClient, type Preferences } from '@tidynotebook/api-client';
+import type { Preferences } from '@tidynotebook/api-client';
 import { readCachedAccount } from '../lib/cached-account.ts';
+import { showAccount, startClient } from './shown-account.ts';
 import { useThemeLoader } from './theme-loader.ts';
 import type { ThemeValue } from './theme-context.ts';
 
@@ -23,7 +24,7 @@ await test('a change of light or dark leaves out a family that the account did n
     sent.push(await request.json());
     return Response.json({});
   });
-  configureClient('https://notes.example', undefined);
+  startClient('https://notes.example');
   page.localStorage.setItem('notesapp.theme-family', 'custom-gone');
   const account = readCachedAccount(
     JSON.stringify({ accountId: 'me', preferences: { appearance: 'system' } }),
@@ -45,6 +46,10 @@ await test('a change of light or dark leaves out a family that the account did n
       root.render(createElement(Page, { stored }));
       await import('./theme-painter.ts');
     });
+  const syncError = (): string | null => {
+    assert.ok(theme);
+    return theme.syncError;
+  };
   const choose = (choice: 'light' | 'dark') =>
     act(async () => {
       assert.ok(theme);
@@ -62,4 +67,16 @@ await test('a change of light or dark leaves out a family that the account did n
   await show(account.preferences);
   await choose('light');
   assert.deepEqual(sent[1], { appearance: 'light', themeFamily: 'default' });
+
+  t.after(() => showAccount(null));
+  const seen = { accountId: 'me', recheck: () => {} };
+  showAccount({ ...seen, confirmed: false });
+  await choose('dark');
+  assert.equal(sent.length, 2);
+  assert.equal(page.localStorage.getItem('notesapp.theme'), 'dark');
+  assert.match(syncError() ?? '', /not on your account yet/);
+  showAccount({ ...seen, confirmed: true });
+  await choose('light');
+  assert.equal(sent.length, 3);
+  assert.equal(syncError(), null);
 });
