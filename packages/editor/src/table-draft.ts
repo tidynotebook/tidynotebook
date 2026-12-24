@@ -9,7 +9,7 @@
  *
  * A table whose delimiter row a person types is therefore a draft: its pipes
  * and its delimiter row stay on the screen, and its text is plain text. The
- * draft ends when the caret leaves its lines, and the grid takes over then.
+ * draft ends when the selection leaves its lines, and the grid takes over then.
  * A draft takes the lines that follow each other without a blank line, and
  * the line of the caret below them, which is where the next row goes.
  */
@@ -19,6 +19,7 @@ import {
   type Text,
   type Transaction,
 } from '@codemirror/state';
+import { isHistoryStep } from './history-controls.ts';
 
 /** A line that can be a delimiter row, with at least one pipe. */
 const delimiterLine = /^(?=.*\|)(?=.*-)[\s>]*[|:\-\s]+$/;
@@ -35,6 +36,28 @@ function caretInDraft(doc: Text, from: number, caret: number): boolean {
   return true;
 }
 
+/**
+ * Where the text ends that a person typed or that an undo or a redo gave back.
+ *
+ * The binding of the document sets the selection of an undo in a transaction of
+ * its own, so the changed text says where the person is. It counts only at the
+ * end of a block, because a table that a person finished has rows below.
+ */
+function typedEnd(transaction: Transaction): number | null {
+  const { newDoc: doc, newSelection, changes } = transaction;
+  if (transaction.isUserEvent('input.type'))
+    return newSelection.main.empty ? newSelection.main.head : null;
+  if (!transaction.docChanged || !isHistoryStep(transaction)) return null;
+  let end = 0;
+  changes.iterChangedRanges((_fromA, _toA, _fromB, toB) => {
+    end = toB;
+  });
+  const { number } = doc.lineAt(end);
+  return number === doc.lines || emptyLine.test(doc.line(number + 1).text)
+    ? end
+    : null;
+}
+
 /** The start of the header line of the draft after one transaction. */
 function draftAfter(
   draft: number | null,
@@ -43,15 +66,21 @@ function draftAfter(
   if (!transaction.docChanged && transaction.selection === undefined)
     return draft;
   const { newDoc: doc, newSelection, changes } = transaction;
-  const { main } = newSelection;
   if (draft !== null) {
-    const from = changes.mapPos(draft, -1);
-    return main.empty && caretInDraft(doc, from, main.head)
-      ? doc.lineAt(from).from
-      : null;
+    // A line that another person writes directly above the header is not part
+    // of the draft.
+    const header = doc.lineAt(changes.mapPos(draft, 1));
+    const { from, to } = newSelection.main;
+    if (
+      header.text.includes('|') &&
+      from >= header.from &&
+      caretInDraft(doc, header.from, to)
+    )
+      return header.from;
   }
-  if (!main.empty || !transaction.isUserEvent('input.type')) return null;
-  const line = doc.lineAt(main.head);
+  const typedTo = typedEnd(transaction);
+  if (typedTo === null) return null;
+  const line = doc.lineAt(typedTo);
   if (line.number === 1 || !delimiterLine.test(line.text)) return null;
   const header = doc.line(line.number - 1);
   if (!header.text.includes('|')) return null;

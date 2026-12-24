@@ -62,7 +62,7 @@ import {
 } from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
-import { writtenMarker } from './typed-markers.ts';
+import { writtenMarkerAt } from './typed-markers.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
@@ -635,6 +635,7 @@ function emptyItemSpec(
     return {
       changes: { from: line.from, to: line.to, insert },
       selection: { anchor: line.from + insert.length },
+      effects: writtenMarkerAt(line.from + insert.length),
     };
   }
   return leaveBlockSpec(state, lineNumber, quote);
@@ -679,7 +680,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     return {
       changes: { from: range.head, insert },
       selection: { anchor: range.head + insert.length },
-      effects: writtenMarker.of(range.head + insert.length),
+      effects: writtenMarkerAt(range.head + insert.length),
     };
   }
 
@@ -690,7 +691,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
     return {
       changes: { from: range.head, insert },
       selection: { anchor: range.head + insert.length },
-      effects: writtenMarker.of(range.head + insert.length),
+      effects: writtenMarkerAt(range.head + insert.length),
     };
   }
   return null;
