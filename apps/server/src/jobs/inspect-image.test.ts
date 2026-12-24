@@ -15,7 +15,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { crc32 } from 'node:zlib';
 import sharp from 'sharp';
-import { inspectImage, parseInspection } from './inspect-image.ts';
+import {
+  inspectImage,
+  parseInspection,
+  sandboxOptions,
+  type ImageInspectionLimits,
+} from './inspect-image.ts';
 
 await test('a complete answer reads back with its measurements', () => {
   assert.deepEqual(
@@ -172,13 +177,17 @@ function sampleImage() {
 }
 
 /** Sends fixture bytes to the real inspection child process. */
-async function inspectBytes(bytes: Uint8Array, mediaType = 'image/png') {
+async function inspectBytes(
+  bytes: Uint8Array,
+  mediaType = 'image/png',
+  limits?: ImageInspectionLimits,
+) {
   const directory = await mkdtemp(join(tmpdir(), 'image-inspection-'));
   try {
     // The file name must not select a format. Upload scratch files have none.
     const path = join(directory, 'image');
     await writeFile(path, bytes);
-    return await inspectImage(path, mediaType);
+    return await inspectImage(path, mediaType, limits);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -302,7 +311,7 @@ await test('a child timeout keeps its code and states the correct safe cause', a
     const path = join(directory, 'image');
     await writeFile(path, await sampleImage().png().toBuffer());
     // The process has not loaded its native library within this limit.
-    assert.deepEqual(await inspectImage(path, 'image/png', 1), {
+    assert.deepEqual(await inspectImage(path, 'image/png', { timeoutMs: 1 }), {
       ok: false,
       error: 'payload_too_large',
       reason: 'The image check took too long. Use a smaller image.',
@@ -329,26 +338,116 @@ await test('a missing inspection file cannot expose the local path', async () =>
   }
 });
 
-await test('a failed child startup cannot expose command text or local paths', () => {
-  const module = new URL('./inspect-image.ts', import.meta.url).href;
-  const script = `
-    import { inspectImage } from ${JSON.stringify(module)};
-    process.env.NODE_OPTIONS = '--require=./missing-inspection-secret-sentinel.cjs';
-    console.log(JSON.stringify(await inspectImage('/private/secret-sentinel', 'image/png')));
-  `;
-  // Fail before the worker starts, in a separate parent so the test runner's
-  // environment never changes. The exec error contains both command and path.
-  const output = execFileSync(
-    process.execPath,
-    ['--conditions=source', '--input-type=module', '--eval', script],
-    { encoding: 'utf8' },
+await test('a child that cannot start states only that the image is unreadable', async () => {
+  // The library needs more memory than this before it reads an image.
+  assert.deepEqual(
+    await inspectBytes(await sampleImage().png().toBuffer(), 'image/png', {
+      memoryBytes: 1024 * 1024,
+    }),
+    {
+      ok: false,
+      error: 'invalid_image',
+      reason:
+        'The image cannot be read. Export it as PNG, JPEG, GIF or WebP, then try again.',
+    },
   );
-  const result: unknown = JSON.parse(output);
-  assert.deepEqual(result, {
-    ok: false,
-    error: 'invalid_image',
-    reason:
-      'The image cannot be read. Export it as PNG, JPEG, GIF or WebP, then try again.',
+});
+
+await test('an image that needs too much memory is refused as too large', async () => {
+  const bytes = await sharp({
+    create: { width: 6000, height: 6000, channels: 3, background: 'red' },
+  })
+    .webp({ effort: 0 })
+    .toBuffer();
+  const mebibyte = 1024 * 1024;
+  assert.deepEqual(
+    await inspectBytes(bytes, 'image/webp', { memoryBytes: 64 * mebibyte }),
+    {
+      ok: false,
+      error: 'payload_too_large',
+      reason: 'The image is too large. Use a smaller image.',
+    },
+  );
+  assert.deepEqual(await inspectBytes(bytes, 'image/webp'), {
+    ok: true,
+    mediaType: 'image/webp',
+    width: 6000,
+    height: 6000,
   });
-  assert.doesNotMatch(output, /secret-sentinel|\/private\/|MODULE_NOT_FOUND/);
+});
+
+/** Tries one access of each kind, and gives the code of each refusal. */
+async function probe(allowed: string, other: string): Promise<unknown> {
+  const { readFile, writeFile } = await import('node:fs/promises');
+  const { execFileSync } = await import('node:child_process');
+  const { connect } = await import('node:net');
+  const { parentPort, Worker } = await import('node:worker_threads');
+  const code = async (access: () => unknown) => {
+    try {
+      await access();
+      return 'allowed';
+    } catch (error) {
+      return error instanceof Error && 'code' in error ? error.code : 'failed';
+    }
+  };
+  const answers = {
+    image: await code(() => readFile(allowed)),
+    otherFile: await code(() => readFile(other)),
+    write: await code(() => writeFile(allowed, '')),
+    process: await code(() => execFileSync(process.execPath, ['--version'])),
+    network: await code(
+      () =>
+        new Promise((resolve, reject) => {
+          connect(1, '127.0.0.1').on('connect', resolve).on('error', reject);
+        }),
+    ),
+    nativeCode: await code(() => {
+      process.dlopen({ exports: {} }, allowed);
+    }),
+    environment: Object.keys(process.env).filter(
+      (name) => !name.startsWith('__'),
+    ),
+  };
+  if (parentPort !== null) {
+    parentPort.postMessage(answers);
+    return answers;
+  }
+  const source = `(${probe.toString()})(...${JSON.stringify([allowed, other])})`;
+  const thread = new Worker(source, { eval: true });
+  const inThread = await new Promise((resolve, reject) => {
+    thread.on('message', resolve).on('error', reject);
+  });
+  process.stdout.write(JSON.stringify([answers, inThread]));
+  return answers;
+}
+
+await test('the child and its threads reach the image and nothing else', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'image-inspection-'));
+  try {
+    const image = join(directory, 'image');
+    const other = join(directory, 'other');
+    await writeFile(image, 'image');
+    await writeFile(other, 'other');
+    const output = execFileSync(
+      process.execPath,
+      [
+        ...sandboxOptions(image),
+        '--eval',
+        `const probe = ${probe.toString()}; void probe(...${JSON.stringify([image, other])});`,
+      ],
+      { encoding: 'utf8', env: {}, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    const expected = {
+      image: 'allowed',
+      otherFile: 'ERR_ACCESS_DENIED',
+      write: 'ERR_ACCESS_DENIED',
+      process: 'ERR_ACCESS_DENIED',
+      network: 'ERR_ACCESS_DENIED',
+      nativeCode: 'ERR_DLOPEN_DISABLED',
+      environment: [],
+    };
+    assert.deepEqual(JSON.parse(output), [expected, expected]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

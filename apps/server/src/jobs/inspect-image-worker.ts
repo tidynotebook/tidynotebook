@@ -1,10 +1,12 @@
 /**
  * Image inspection worker process.
  *
- * Limits image pixels. The parent limits process time and output size.
+ * Limits image pixels and the memory of the image library. The parent limits
+ * process time, output size and access.
  * Permits only the filesystem loaders of the supported image formats.
  * Prints JSON result to stdout.
  */
+import './image-memory-limit.ts';
 import { stat } from 'node:fs/promises';
 import sharp from 'sharp';
 import { inspectionFailure } from './inspection-failure.ts';
@@ -96,7 +98,8 @@ async function main(): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     if (
       message.includes('Input image exceeds pixel limit') ||
-      message.includes('pixel limit')
+      message.includes('pixel limit') ||
+      message.includes('out of memory')
     ) {
       console.log(JSON.stringify(inspectionFailure('payload_too_large')));
       process.exit(0);
