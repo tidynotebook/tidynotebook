@@ -20,6 +20,7 @@ import { visit } from 'unist-util-visit';
 import { parseMarkdown } from './parse.ts';
 import { classifyUrl, isIdentifier } from './policy.ts';
 import { readableTextOf, type ReadableTextOptions } from './plain-text.ts';
+import { tagsOf, type NoteTag } from './tags.ts';
 
 /** A half-open offset range into the parsed source string. */
 export type SourceRange = { readonly from: number; readonly to: number };
@@ -94,19 +95,24 @@ export function extractLinks(
 }
 
 /**
- * The note links and the readable text of one note, from one parse.
+ * The note links, the tags and the readable text of one note, from one parse.
  *
- * The server index needs both for every accepted note, and a parse of a long
- * note costs more than the two walks of its tree together.
+ * The server index needs them for every accepted note, and a parse of a long
+ * note costs more than the walks of its tree together.
  */
 export function indexNote(
   source: string,
   sourcePath = '',
   options: ReadableTextOptions = {},
-): { readonly links: readonly NoteLink[]; readonly text: string } {
+): {
+  readonly links: readonly NoteLink[];
+  readonly tags: readonly NoteTag[];
+  readonly text: string;
+} {
   const tree = parseMarkdown(source);
   return {
     links: linksOf(tree, source, sourcePath),
+    tags: tagsOf(tree, source),
     text: readableTextOf(tree, options),
   };
 }

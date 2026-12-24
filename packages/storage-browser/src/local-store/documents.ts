@@ -33,7 +33,10 @@ import {
   stateVectorCovers,
 } from '@tidynotebook/note-document';
 import type { DocumentSave, RevisionInput } from '@tidynotebook/core';
-import { LocalStorageError } from '@tidynotebook/sync';
+import {
+  LocalStorageError,
+  type ServerDocumentWork as FeedDocumentWork,
+} from '@tidynotebook/sync';
 import {
   partitionRange,
   type DocumentRow,
@@ -182,6 +185,7 @@ export function foldDocumentRow(
     epoch,
     // A note that this device starts has sent nothing yet.
     appliedVector: documentStateVector(startDocument('')),
+    unversioned: false,
   };
   return {
     ...base,
@@ -204,6 +208,23 @@ export function holdsUnversionedWork(
     updates.some((update) => update.epoch === epoch)
   );
 }
+
+/** The mark of a document after `isOwn` work of this device joined it. */
+export const markAfter = (
+  row: DocumentRow | null,
+  isOwn: boolean,
+): boolean | undefined =>
+  isOwn ? true : row === null ? false : row.unversioned;
+
+/**
+ * Whether a document can hold such work, because it is marked or because an
+ * earlier release wrote it with no mark.
+ */
+export const canHoldUnversionedWork = (
+  row: DocumentRow,
+  updates: readonly DocumentUpdateRow[],
+): boolean =>
+  row.unversioned === undefined || holdsUnversionedWork(row, updates);
 
 /** The notes of one partition whose document holds such work. */
 export async function notesWithUnversionedWork(
@@ -239,8 +260,8 @@ export async function notesWithUnversionedWork(
  * checkpoint and a merge all keep the work that waits. An update of another
  * generation cannot join and goes, and so does an update that the document
  * cannot take. Every update of the note is removed, so the next read decodes
- * nothing twice. The row then remembers that it holds work of this device,
- * unless the write belongs to a version.
+ * nothing twice. The row then remembers that it holds work of this device, or
+ * that this is not known, unless the write belongs to a version.
  */
 export async function writeDocumentRow(
   tables: Tables,
@@ -252,7 +273,7 @@ export async function writeDocumentRow(
   const written: DocumentRow = {
     ...row,
     bytes: foldUpdates(row.bytes, joining),
-    unversioned: !versioned && holdsUnversionedWork(row, joining),
+    unversioned: versioned ? false : markAfter(row, joining.length > 0),
     discarded: !versioned && joining.length === 0 && row.discarded === true,
   };
   await tables.documents.put(written);
@@ -293,6 +314,7 @@ export async function writeSnapshotDocuments(
       bytes: document,
       epoch,
       appliedVector: documentVector ?? snapshotDocumentVector(document),
+      unversioned: false,
     });
   }
   if (incoming.length === 0) return;
@@ -355,8 +377,7 @@ export async function writeSnapshotDocuments(
         {
           ...row,
           bytes: foldUpdates(bytes, joining),
-          unversioned:
-            joining.length > 0 || sameGeneration?.unversioned === true,
+          unversioned: markAfter(sameGeneration, joining.length > 0),
           discarded: joining.length === 0 && sameGeneration?.discarded === true,
         },
         sameGeneration?.acknowledgedVector,
@@ -435,6 +456,7 @@ function documentOrStart(
     // A note that this device starts has sent nothing yet, so the server has
     // none of its work and the first save carries the whole document.
     appliedVector: documentStateVector(startDocument('')),
+    unversioned: false,
   };
 }
 
@@ -646,9 +668,26 @@ export async function deletionSave(
 /** What the server sent for one note, as the feed states it. */
 export type ServerDocumentWork =
   /** The work that follows the state this device already holds. */
-  | { readonly kind: 'update'; readonly update: Uint8Array }
+  | {
+      readonly kind: 'update';
+      readonly update: Uint8Array;
+      /** The state of the server after this work, when the server says it. */
+      readonly stateVector?: Uint8Array | null | undefined;
+    }
   /** The whole document, which a snapshot and a new generation both send. */
   | { readonly kind: 'document'; readonly document: Uint8Array };
+
+/**
+ * The work of one record of the feed. A snapshot leaves a deleted note out, so
+ * it repairs no gap there, and the state of the server is not compared.
+ */
+export const feedWork = (
+  { kind, bytes, stateVector }: FeedDocumentWork,
+  isDeleted: boolean,
+): ServerDocumentWork =>
+  kind === 'document'
+    ? { kind, document: bytes }
+    : { kind, update: bytes, stateVector: isDeleted ? null : stateVector };
 
 /**
  * Applies accepted server work to the document of one note.
@@ -674,6 +713,7 @@ export async function applyServerWork(
         bytes: work.document,
         epoch,
         appliedVector: documentStateVector(work.document),
+        unversioned: false,
       },
       joined?.acknowledgedVector,
     );
@@ -692,6 +732,19 @@ export async function applyServerWork(
       'stale',
       `the accepted work does not fit this document: ${applied.refusal}`,
     );
+  // Earlier work that never came can be work that this update does not build
+  // on. The update then fits, and only the state of the server shows the gap.
+  if (
+    work.stateVector != null &&
+    !stateVectorCovers(
+      documentStateVector(applied.value.document),
+      work.stateVector,
+    )
+  )
+    throw new LocalStorageError(
+      'stale',
+      'this device misses earlier accepted work of this document',
+    );
   // Only the accepted work moves the state this device believes the server
   // has, and only over the ranges that continue what it already applied. The
   // unsent work of this device stays unsent. The state vector of an update
@@ -707,7 +760,7 @@ export async function applyServerWork(
         joined?.appliedVector ?? documentStateVector(empty),
         work.update,
       ),
-      unversioned: joined?.unversioned,
+      unversioned: markAfter(joined, false),
       discarded: joined?.discarded,
     },
     joined?.acknowledgedVector,

@@ -114,7 +114,12 @@ class ServerModel {
         document:
           document === null
             ? null
-            : { kind: 'update', bytes: document, epoch: 1 },
+            : {
+                kind: 'update',
+                bytes: document,
+                epoch: 1,
+                stateVector: documentStateVector(document),
+              },
       },
     };
   }

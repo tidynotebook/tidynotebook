@@ -140,3 +140,22 @@ await test('a document change keeps the working copy that wrote it', () => {
   // The mark of an earlier build names no writer and is dropped.
   assert.deepEqual(localChangeOf({ ...change, sameTab: true }), change);
 });
+
+await test('a reset after a loss of access says which access is left', () => {
+  const change = {
+    accountId: 'account-1',
+    workspaceId: 'workspace-1',
+    fileId: null,
+    kind: 'reset',
+  } as const;
+  for (const accessReset of ['viewer', 'removed'] as const)
+    assert.deepEqual(localChangeOf({ ...change, accessReset }), {
+      ...change,
+      accessReset,
+    });
+  assert.deepEqual(localChangeOf({ ...change, accessReset: 'owner' }), change);
+  assert.deepEqual(
+    localChangeOf({ ...change, kind: 'file', accessReset: 'viewer' }),
+    { ...change, kind: 'file' },
+  );
+});
