@@ -10,6 +10,12 @@ import type {
   TabNotices,
 } from '../pwa/notices.ts';
 
+/**
+ * How many loads of the sync code can fail before the page says so. The fourth
+ * comes about seven seconds after the first.
+ */
+const failuresBeforeNotice = 4;
+
 /** One channel between the tabs of this browser profile. */
 function browserChannel(name: string): TabChannel {
   // A browser without the channel serves only its own tab, as before.
@@ -40,14 +46,18 @@ function browserChannel(name: string): TabChannel {
  *
  * The engine and the notices load after the first render. Until they arrive,
  * each save waits in the store of this device, as it does with no connection.
+ * `loadFailed` states that they do not arrive although the device is online. A
+ * release can remove the file that this page asks for, and then only a reload
+ * helps.
  */
 export function useTabNotices(
   store: LocalStore | null,
   accountId: string | null,
   syncSession: SyncSession,
   currentTabId: () => Promise<string>,
-): TabNotices | null {
+): { readonly notices: TabNotices | null; readonly loadFailed: boolean } {
   const [notices, setNotices] = useState<TabNotices | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     if (store === null || accountId === null) {
       setNotices(null);
@@ -127,9 +137,13 @@ export function useTabNotices(
         () => import('../pwa/sync-runtime.ts'),
         (loaded) => {
           runtime = loaded;
+          setLoadFailed(false);
           if (!hidden) open();
         },
-        dependencies.streamLoadFailed,
+        (failures) => {
+          if (failures === 1) dependencies.streamLoadFailed();
+          if (failures >= failuresBeforeNotice) setLoadFailed(true);
+        },
       );
     return () => {
       window.removeEventListener('pagehide', onHide);
@@ -137,7 +151,8 @@ export function useTabNotices(
       unregister();
       shutdown();
       setNotices(null);
+      setLoadFailed(false);
     };
   }, [store, accountId, syncSession, currentTabId]);
-  return notices;
+  return { notices, loadFailed };
 }

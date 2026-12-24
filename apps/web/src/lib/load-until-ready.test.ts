@@ -10,7 +10,7 @@ const settled = () => new Promise((resolve) => setImmediate(resolve));
 await test('a failed load tries again after a wait and when the connection returns', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let asked = 0;
-  let failures = 0;
+  const failures: number[] = [];
   const arrived: string[] = [];
   loadUntilReady(
     async () => {
@@ -19,9 +19,7 @@ await test('a failed load tries again after a wait and when the connection retur
       return 'module';
     },
     (value) => arrived.push(value),
-    () => {
-      failures += 1;
-    },
+    (count) => failures.push(count),
   );
   await settled();
   assert.equal(asked, 1);
@@ -37,7 +35,7 @@ await test('a failed load tries again after a wait and when the connection retur
   page.dispatchEvent(new Event('online'));
   await settled();
   assert.deepEqual(arrived, ['module']);
-  assert.equal(failures, 1);
+  assert.deepEqual(failures, [1, 2, 3]);
   page.dispatchEvent(new Event('online'));
   t.mock.timers.tick(60_000);
   await settled();

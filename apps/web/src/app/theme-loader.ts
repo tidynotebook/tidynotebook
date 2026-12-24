@@ -7,6 +7,7 @@ import { isThemeFamilyId } from '@tidynotebook/core';
 import {
   appearanceStorageKey,
   defaultThemeFamilyId,
+  importedFamilyPrefix,
   parseAppearanceChoice,
   resolveAppearance,
   themeFamilyStorageKey,
@@ -63,15 +64,21 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   const [shown, setShown] = useState({
     wanted: storedFamilyId,
     familyId: storedFamilyId,
+    confirmed: false,
   });
+  const isShown = shown.wanted === storedFamilyId;
   // A family that names nothing shows the default family.
-  const familyId =
-    shown.wanted === storedFamilyId ? shown.familyId : storedFamilyId;
+  const familyId = isShown ? shown.familyId : storedFamilyId;
+  // Only the themes of the account prove that the server takes the family.
+  const confirmedFamilyId = isShown && shown.confirmed ? familyId : null;
 
   // The first paint already shows the choice of this device, so the painter
-  // waits for an idle page. Another choice needs it now.
+  // waits for an idle page. Another choice needs it now, and so does an
+  // imported theme, which the account can have changed or removed.
   const needsPainter =
-    storedFamilyId !== first.familyId || resolved !== first.resolved;
+    storedFamilyId.startsWith(importedFamilyPrefix) ||
+    storedFamilyId !== first.familyId ||
+    resolved !== first.resolved;
   useEffect(() => {
     if (painter !== null) return;
     const load = (): (() => void) =>
@@ -96,6 +103,7 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
         familyId: storedFamilyId,
         appearance: resolved,
       }),
+      confirmed: themes !== null,
     });
   }, [painter, themes, storedFamilyId, resolved]);
 
@@ -115,10 +123,11 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   }, [stored]);
 
   const store = useCallback(
-    (nextChoice: AppearanceChoice, nextFamily: string): boolean => {
+    (nextChoice: AppearanceChoice, nextFamily: string | null): boolean => {
       try {
         window.localStorage.setItem(appearanceStorageKey, nextChoice);
-        window.localStorage.setItem(themeFamilyStorageKey, nextFamily);
+        if (nextFamily !== null)
+          window.localStorage.setItem(themeFamilyStorageKey, nextFamily);
         return true;
       } catch {
         setSyncError('The theme could not be stored on this device.');
@@ -129,11 +138,14 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   );
 
   const publish = useCallback(
-    (nextChoice: AppearanceChoice, nextFamily: string): void => {
+    (nextChoice: AppearanceChoice, nextFamily: string | null): void => {
       if (!store(nextChoice, nextFamily)) return;
       async function sync(): Promise<void> {
         const result = await updatePreferences({
-          body: { appearance: nextChoice, themeFamily: nextFamily },
+          body: {
+            appearance: nextChoice,
+            ...(nextFamily === null ? {} : { themeFamily: nextFamily }),
+          },
         });
         if (result.error !== undefined)
           setSyncError(
@@ -149,10 +161,12 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   const setChoice = useCallback(
     (next: AppearanceChoice) => {
       setChoiceState(next);
-      publish(next, familyId);
+      // The server refuses the whole change when the account does not have the
+      // family, so an unproven family stays out of it.
+      publish(next, confirmedFamilyId);
       track('settings.changed', { setting: 'appearance' });
     },
-    [publish, familyId],
+    [publish, confirmedFamilyId],
   );
 
   const setFamily = useCallback(

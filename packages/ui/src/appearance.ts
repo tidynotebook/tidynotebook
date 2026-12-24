@@ -50,3 +50,6 @@ export function parseAppearanceChoice(value: unknown): AppearanceChoice {
  * surface.
  */
 export const defaultThemeFamilyId = 'default';
+
+/** The prefix of the family identifier of an imported theme. */
+export const importedFamilyPrefix = 'custom-';

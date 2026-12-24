@@ -8,16 +8,18 @@ const longestWaitMs = 15_000;
  * Loads a module that the page needs but does not draw with, until it arrives.
  *
  * A failed load tries again after a wait, and at once when the connection
- * returns. `failed` hears only the first failure. The answer stops the tries.
+ * returns. `failed` hears the count of the failures so far. The answer stops the
+ * tries.
  */
 export function loadUntilReady<T>(
   load: () => Promise<T>,
   ready: (value: T) => void,
-  failed: () => void = () => {},
+  failed: (failures: number) => void = () => {},
 ): () => void {
   let stopped = false;
   let loading = false;
   let waitMs = firstWaitMs;
+  let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = (): void => {
     stopped = true;
@@ -37,7 +39,8 @@ export function loadUntilReady<T>(
       () => {
         loading = false;
         if (stopped) return;
-        if (waitMs === firstWaitMs) failed();
+        failures += 1;
+        failed(failures);
         timer = setTimeout(ask, waitMs);
         waitMs = Math.min(longestWaitMs, waitMs * 2);
       },

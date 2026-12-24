@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, type ReactNode } from 'react';
+import type { LocalStore } from '@tidynotebook/sync';
+import type { TabNotices } from '../pwa/notices.ts';
+import { createSyncSession } from '../pwa/sync-session.ts';
+import {
+  NoticesContext,
+  SyncLoadFailedContext,
+  SyncSessionContext,
+  type SyncValue,
+} from './sync-context.ts';
+import { useWorkspaceSync } from './workspace-sync.ts';
+
+const page = new Window();
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  navigator: page.navigator,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const start = Date.parse('2026-05-02T12:00:00.000Z');
+const twoDaysBefore = '2026-04-30T12:00:00.000Z';
+
+function isStore(value: unknown): value is LocalStore {
+  return typeof value === 'object';
+}
+
+function isNotices(value: unknown): value is TabNotices {
+  return typeof value === 'object';
+}
+
+/** A tab that opens a copy of two days ago while no engine is there yet. */
+function openTab(t: TestContext) {
+  t.mock.timers.enable({
+    apis: ['setTimeout', 'setInterval', 'Date'],
+    now: start,
+  });
+  Object.defineProperty(page, 'setTimeout', {
+    configurable: true,
+    value: setTimeout,
+  });
+  const store: unknown = {
+    readCurrentAt: async () => twoDaysBefore,
+    pending: async () => [],
+    tasks: { list: async () => [] },
+    subscribe: () => () => {},
+  };
+  const engine = {
+    run: () => new Promise<void>(() => {}),
+    requestSync: () => {},
+    stop: () => {},
+  };
+  const notices: unknown = {
+    createEngine: () => engine,
+    gate: {},
+    interval: () => 60_000,
+    register: () => () => {},
+    open: () => {},
+    requestPull: () => {},
+  };
+  assert.ok(isStore(store) && isNotices(notices));
+  const localStore = store;
+  const session = createSyncSession('tab');
+  let value: SyncValue | null = null;
+  function Tab(): ReactNode {
+    value = useWorkspaceSync(localStore, 'me', 'area');
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  t.after(() => act(async () => root.unmount()));
+  return {
+    show: (tab: { engine: boolean; loadFailed: boolean }) =>
+      act(async () =>
+        root.render(
+          createElement(
+            SyncSessionContext.Provider,
+            { value: session },
+            createElement(
+              NoticesContext.Provider,
+              { value: tab.engine ? notices : null },
+              createElement(
+                SyncLoadFailedContext.Provider,
+                { value: tab.loadFailed },
+                createElement(Tab),
+              ),
+            ),
+          ),
+        ),
+      ),
+    pass: (ms: number) => act(async () => t.mock.timers.tick(ms)),
+    connection: (online: boolean) =>
+      act(async () => {
+        Object.defineProperty(page.navigator, 'onLine', {
+          configurable: true,
+          value: online,
+        });
+        page.dispatchEvent(new page.Event(online ? 'online' : 'offline'));
+      }),
+    value: (): SyncValue => {
+      assert.ok(value);
+      return value;
+    },
+  };
+}
+
+await test('an old copy says that it updates before the engine loads, and the engine keeps its deadline', async (t) => {
+  const tab = openTab(t);
+  await tab.show({ engine: false, loadFailed: false });
+  await tab.pass(1_000);
+  assert.deepEqual(tab.value().freshness, { kind: 'checking', since: start });
+  await tab.pass(9_000);
+  await tab.show({ engine: true, loadFailed: false });
+  assert.deepEqual(tab.value().freshness, { kind: 'checking', since: start });
+  await tab.pass(5_000);
+  assert.equal(tab.value().freshness.kind, 'stale');
+});
+
+await test('an old copy does not look current when the engine never loads', async (t) => {
+  const tab = openTab(t);
+  await tab.show({ engine: false, loadFailed: false });
+  await tab.pass(15_000);
+  assert.deepEqual(tab.value().freshness, {
+    kind: 'stale',
+    currentAt: twoDaysBefore,
+    syncing: true,
+  });
+});
+
+await test('a failed load of the engine is a state of its own, but not with no connection', async (t) => {
+  const tab = openTab(t);
+  await tab.show({ engine: false, loadFailed: true });
+  await tab.pass(1_000);
+  assert.deepEqual(tab.value().state, { kind: 'not-loaded' });
+  assert.equal(tab.value().freshness.kind, 'stale');
+  await tab.connection(false);
+  assert.deepEqual(tab.value().state, { kind: 'starting' });
+  await tab.connection(true);
+  assert.deepEqual(tab.value().state, { kind: 'not-loaded' });
+  await tab.show({ engine: true, loadFailed: false });
+  assert.notEqual(tab.value().state.kind, 'not-loaded');
+});
+
+await test('a connection that returns before the engine loads counts', async (t) => {
+  const tab = openTab(t);
+  await tab.connection(false);
+  await tab.show({ engine: false, loadFailed: false });
+  await tab.pass(1_000);
+  assert.deepEqual(tab.value().freshness, {
+    kind: 'stale',
+    currentAt: twoDaysBefore,
+    syncing: false,
+  });
+  await tab.connection(true);
+  assert.equal(tab.value().freshness.kind, 'checking');
+});
