@@ -34,6 +34,7 @@ await test('a note that starts again does not keep the access that it lost befor
     open: () => {},
     requestPull: () => {},
     queued: () => {},
+    opened: () => null,
     served: () => [],
     onServed: () => () => {},
     suspend: async () => {},
@@ -85,7 +86,7 @@ await test('a note that starts again does not keep the access that it lost befor
     error: null,
     refresh: () => {},
     recheck: () => {},
-    signOut: () => {},
+    signOut: () => Promise.resolve(),
     adoptPreferences: () => {},
     adoptProfileName: () => {},
   } as const;

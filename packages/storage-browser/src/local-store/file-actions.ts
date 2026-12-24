@@ -204,7 +204,7 @@ export function createFileActionsSlice(
             tables.checkpoints,
             tables.contents,
           ],
-          () => readState(accountId, workspaceId, fileId),
+          async () => readState(accountId, workspaceId, fileId),
         ),
       );
       if (state === null)

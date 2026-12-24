@@ -1,19 +1,16 @@
 /**
- * Removes the documents of notes that were deleted permanently.
+ * Removes what this device still holds of notes that were deleted for good.
  *
- * Such a document stays on the device after the note leaves the list. The
- * document of a note in Trash stays in the same way, and a restore needs it, so
- * the server decides: only its answer that the note is gone for good removes
- * one. Each other answer, and no answer, keeps the document.
+ * The device hears of most deletions in the feed. After a long time away it
+ * gets a full snapshot, which leaves out a note in Trash too, and an earlier
+ * version of the application kept the text of each deleted note. So the server
+ * decides: only its answer that the note is gone for good removes the text.
  */
 import { getFile } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { whileNoteIsClosed } from './open-note-lock.ts';
 
-type DocumentsStore = Pick<
-  LocalStore,
-  'unlistedDocuments' | 'removeDeletedDocument'
->;
+type NotesStore = Pick<LocalStore, 'unlistedNotes' | 'forgetPurgedFiles'>;
 
 type Place = { readonly accountId: string; readonly workspaceId: string };
 
@@ -49,23 +46,24 @@ function shuffled<T>(items: readonly T[]): T[] {
 }
 
 /**
- * Asks about the documents without a listed note, one after the other. It ends
- * at the first answer that tells nothing, and `mayRun` is asked before each.
+ * Asks about the notes that the device does not list, one after the other. It
+ * ends at the first answer that tells nothing, and `mayRun` is asked before
+ * each. Words that only this device holds go to Needs attention.
  */
-export async function removeDeletedDocuments(
-  store: DocumentsStore,
+export async function forgetDeletedNotes(
+  store: NotesStore,
   { accountId, workspaceId }: Place,
   ask: (fileId: string) => Promise<NoteFate>,
   mayRun: () => Promise<boolean>,
 ): Promise<void> {
-  const fileIds = await store.unlistedDocuments(accountId, workspaceId);
+  const fileIds = await store.unlistedNotes(accountId, workspaceId);
   for (const fileId of shuffled(fileIds).slice(0, questionLimit)) {
     if (!(await mayRun())) return;
     const fate = await ask(fileId);
     if (fate === 'unknown') return;
     if (fate === 'deleted')
       await whileNoteIsClosed(fileId, () =>
-        store.removeDeletedDocument(accountId, workspaceId, fileId),
+        store.forgetPurgedFiles(accountId, workspaceId, [fileId]),
       );
   }
 }

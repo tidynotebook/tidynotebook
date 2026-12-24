@@ -58,12 +58,13 @@ export function identityTransactions(pool: pg.Pool) {
 
   /**
    * Runs one transaction with the account identity of the actor. One message
-   * opens the transaction, names the account, takes the workspace lock and
-   * runs `first`, whose result goes to the callback.
+   * opens the transaction, names the account, takes the lock of the workspace
+   * that `lockedWorkspaceId` names and runs `first`, whose result goes to the
+   * callback.
    */
   async function inTransaction<T>(
     accountId: string | null,
-    workspaceId: string | null,
+    lockedWorkspaceId: string | null,
     run: (
       client: pg.PoolClient,
       first: pg.QueryResult | undefined,
@@ -74,9 +75,9 @@ export function identityTransactions(pool: pg.Pool) {
     const parts: OpeningPart[] = [];
     if (accountId !== null)
       parts.push(actorSetting(uuidLiteral(accountId, 'the account')));
-    if (workspaceId !== null)
+    if (lockedWorkspaceId !== null)
       parts.push({
-        workspaceLock: `select pg_advisory_xact_lock(hashtext(${uuidLiteral(workspaceId, 'the workspace')})::bigint)`,
+        workspaceLock: `select pg_advisory_xact_lock(hashtext(${uuidLiteral(lockedWorkspaceId, 'the workspace')})::bigint)`,
       });
     if (first !== undefined) parts.push(first);
     return withClient(async (client) => {

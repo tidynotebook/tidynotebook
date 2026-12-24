@@ -22,11 +22,12 @@ import {
 } from './notices.ts';
 
 const account = '00000000-0000-4000-8000-0000000000a1';
+const otherAccount = '00000000-0000-4000-8000-0000000000a2';
 const w1 = '00000000-0000-4000-8000-0000000000b1';
 const w2 = '00000000-0000-4000-8000-0000000000b2';
 
 async function settle(): Promise<void> {
-  for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
+  for (let turn = 0; turn < 16; turn += 1) await Promise.resolve();
 }
 
 /** One clock, one lease row, one channel bus, and one stream per tab. */
@@ -36,6 +37,9 @@ class World {
   readonly timers: { at: number; run: () => void; live: boolean }[] = [];
   owner: string | null = null;
   expiresAt = 0;
+  provable = false;
+  /** The pages whose lock the browser holds. */
+  readonly open = new Set<string>();
   failStreamLoad = false;
   streamLoadFailures = 0;
   readonly buses = new Map<string, Set<(message: unknown) => void>>();
@@ -53,22 +57,33 @@ class World {
   };
 
   readonly store: LeaseStore = {
-    acquireLease: (ownerId, expiresAt) => {
+    acquireLease: (ownerId, expiresAt, options) => {
       if (
         this.owner !== null &&
         this.owner !== ownerId &&
-        this.expiresAt > this.now
+        this.expiresAt > this.now &&
+        options?.from?.expiresAt !== this.expiresAt
       )
         return Promise.resolve(false);
       this.owner = ownerId;
       this.expiresAt = expiresAt;
+      this.provable = options?.provable ?? false;
       return Promise.resolve(true);
     },
     releaseLease: (ownerId) => {
       if (this.owner === ownerId) this.owner = null;
       return Promise.resolve();
     },
-    readLeaseState: () => Promise.resolve(null),
+    readLeaseState: () =>
+      Promise.resolve(
+        this.owner === null
+          ? null
+          : {
+              ownerId: this.owner,
+              expiresAt: this.expiresAt,
+              provable: this.provable,
+            },
+      ),
   };
 
   channel(name: string, own: (message: unknown) => void): TabChannel {
@@ -96,10 +111,12 @@ class World {
   }
 
   tab(tabId: string, accountId = account): TabNotices {
+    this.open.add(tabId);
     return startTabNotices({
       store: this.store,
       accountId,
       tabId,
+      isOpen: (id) => Promise.resolve(this.open.has(id)),
       channel: (name) => this.channel(name, () => {}),
       loadStream: async () => {
         if (this.failStreamLoad)
@@ -255,6 +272,7 @@ await test('a change of the account reaches every tab of the account', async () 
   // A tab without an accepted subscription also hears the account change.
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -296,6 +314,7 @@ await test('a consent that one tab reads reaches every other tab', async () => {
 await test('a tab that leaves or goes silent leaves the set', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -321,6 +340,7 @@ await test('a tab that leaves or goes silent leaves the set', async () => {
 await test('a second tab keeps its own stream and takes the lease when the first stops', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   b.open(w2);
@@ -382,6 +402,7 @@ await test('a message of the channel is read only in its shape', () => {
 await test('a follower asks the lease tab for a pass of its workspace', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
   await world.advance(0);
@@ -404,8 +425,10 @@ await test('a follower asks the lease tab for a pass of its workspace', async ()
 await test('a tab whose session serves no longer gives the lease back', async () => {
   const world = new World();
   const a = world.tab('tab-a');
+  a.open(w1);
   await world.advance(0);
   const b = world.tab('tab-b');
+  b.open(w1);
   await world.advance(0);
   assert.equal(await a.gate.hold(), true);
   // The session of tab A now serves another account, so it cannot send, and
@@ -425,4 +448,81 @@ await test('a tab whose session serves no longer gives the lease back', async ()
   await world.advance(suspendMs);
   assert.equal(await a.gate.hold(), true);
   await a.stop();
+});
+
+await test('a page with no shell and no queued work leaves the lease free', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  const app = world.tab('tab-app', otherAccount);
+  app.open(w2);
+  await settle();
+  assert.equal(await app.gate.hold(), true);
+  await page.stop();
+  await app.stop();
+});
+
+await test('a page with no shell takes the lease only while it has work', async () => {
+  const world = new World();
+  const page = world.tab('tab-page');
+  page.queued([w1]);
+  await settle();
+  assert.equal(await page.gate.hold(), true);
+  const app = world.tab('tab-app');
+  app.open(w2);
+  await settle();
+  assert.deepEqual(page.served(), [w2]);
+  // It keeps the lease while another tab needs its engine.
+  page.queued([]);
+  await world.advance(leaseTtlMs);
+  assert.equal(await page.gate.hold(), true);
+  await app.stop();
+  await world.advance(leaseTtlMs);
+  assert.equal(world.owner, null);
+  await page.stop();
+});
+
+await test('a suspended page waits, and a shell asks for the lease at once', async () => {
+  const world = new World();
+  const tab = world.tab('tab-a');
+  tab.queued([w1]);
+  await settle();
+  const before = world.timers.filter((entry) => entry.live).length;
+  void tab.suspend();
+  await tab.suspend();
+  // The renewal timer went, and the two calls left one timer for the return.
+  assert.equal(world.timers.filter((entry) => entry.live).length, before);
+  tab.queued([w1, w2]);
+  await settle();
+  assert.equal(await tab.gate.hold(), false);
+  tab.open(w1);
+  await settle();
+  assert.equal(await tab.gate.hold(), true);
+  assert.equal(world.streams.has('tab-a'), true);
+  await tab.stop();
+  await world.advance(suspendMs);
+  assert.equal(world.owner, null);
+});
+
+await test('a tab takes the lease soon after the goodbye of a page that ended', async () => {
+  const world = new World();
+  const first = world.tab('tab-a');
+  first.open(w1);
+  await settle();
+  const second = world.tab('tab-b');
+  second.open(w1);
+  await world.advance(1_000);
+  assert.equal(world.owner, 'tab-a');
+  // The page said goodbye and ended before its store gave the lease back.
+  world.frozen.add('tab-a');
+  world.open.delete('tab-a');
+  world
+    .channel(interestChannelName(account), () => {})
+    .post({ kind: 'bye', tabId: 'tab-a' });
+  await world.advance(3_000);
+  assert.equal(world.owner, 'tab-b');
+  assert.equal(await second.gate.hold(), true);
+  assert.equal(await first.gate.hold(), false);
+  await second.stop();
 });

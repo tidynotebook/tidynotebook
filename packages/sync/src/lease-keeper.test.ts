@@ -38,7 +38,11 @@ class LeaseRow {
       Promise.resolve(
         this.owner === null
           ? null
-          : { ownerId: this.owner, expiresAt: this.expiresAt },
+          : {
+              ownerId: this.owner,
+              expiresAt: this.expiresAt,
+              provable: false,
+            },
       ),
   };
 }
@@ -83,6 +87,7 @@ await test('the keeper takes the lease and renews it with no traffic', async () 
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   const changes: boolean[] = [];
   keeper.onChange((held) => changes.push(held));
@@ -107,6 +112,7 @@ await test('a gate release keeps the lease for every other engine', async () => 
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   await clock.advance(0);
@@ -125,6 +131,7 @@ await test('a second tab waits and takes over when the first stops', async () =>
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   };
   const first = createLeaseKeeper(row.store, { ...options, ownerId: 'tab-a' });
   const second = createLeaseKeeper(row.store, { ...options, ownerId: 'tab-b' });
@@ -151,6 +158,7 @@ await test('a frozen first tab loses the lease after its life', async () => {
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   await clock.advance(2_000);
@@ -168,6 +176,7 @@ await test('a store that cannot answer stops the sending until it answers', asyn
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   const changes: boolean[] = [];
   keeper.onChange((held) => changes.push(held));
@@ -203,6 +212,7 @@ await test('the gate waits for the first check of a tab that just started', asyn
     ttlMs: 3_000,
     clock: () => clock.now,
     schedule: clock.schedule,
+    isOpen: undefined,
   });
   keeper.start();
   // An engine asks before the store answered. No other tab holds the lease,
@@ -212,4 +222,41 @@ await test('the gate waits for the first check of a tab that just started', asyn
   answer();
   assert.equal(await asked, true);
   await keeper.stop();
+});
+
+await test('a start during a stop takes the lease after the release', async () => {
+  const clock = new DrivenClock();
+  const row = new LeaseRow(() => clock.now);
+  let release: () => void = () => {};
+  let slow: Promise<void> | null = null;
+  const store: LeaseStore = {
+    ...row.store,
+    acquireLease: async (ownerId, expiresAt) => {
+      await slow;
+      return row.store.acquireLease(ownerId, expiresAt);
+    },
+  };
+  const keeper = createLeaseKeeper(store, {
+    ownerId: 'tab-a',
+    ttlMs: 30_000,
+    clock: () => clock.now,
+    schedule: clock.schedule,
+    isOpen: undefined,
+  });
+  keeper.start();
+  await settle();
+  // The store holds a renewal while the tab stops and starts again.
+  slow = new Promise((resolve) => {
+    release = resolve;
+  });
+  await clock.advance(10_000);
+  const stopped = keeper.stop();
+  keeper.start();
+  release();
+  await stopped;
+  assert.equal(await keeper.gate.hold(), true);
+  assert.equal(row.owner, 'tab-a');
+  assert.equal(clock.pending.filter((entry) => entry.live).length, 1);
+  await keeper.stop();
+  assert.equal(row.owner, null);
 });

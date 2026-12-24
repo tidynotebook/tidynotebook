@@ -1,6 +1,7 @@
 # Daily notes and templates
 
-Keep one note for each day, and reuse text that you write often.
+Keep one note for each day, and reuse text that you write often. Open the note
+of a day from the calendar, and let a template add the date and the time.
 
 ## Open the note for today
 

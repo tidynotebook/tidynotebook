@@ -16,9 +16,10 @@ import type { TabNotices } from '../pwa/notices.ts';
  *
  * The open workspace is excluded here, because `useWorkspaceSync` already
  * serves it. That is the one rule this hook has to hold: two engines on one
- * workspace in one tab would both submit its queue. The exclusion is done in
- * one place, over the same identifier the shell opens, so no caller can forget
- * it.
+ * workspace in one tab would both submit its queue. The shell states what it
+ * opened through the notices. A page with no shell opened nothing, so this
+ * hook then serves every workspace, also the one that the person read last.
+ * Such a tab can hold the lease while another tab waits for it.
  *
  * A background engine is quiet. It announces nothing to the person, because
  * the sidebar speaks about the workspace that is open.
@@ -26,25 +27,28 @@ import type { TabNotices } from '../pwa/notices.ts';
 export function useBackgroundSync(
   store: LocalStore | null,
   accountId: string | null,
-  openWorkspaceId: string | null,
   syncSession: SyncSession,
   notices: TabNotices | null,
   recheckAccount: () => void,
 ): void {
   const [queued, setQueued] = useState<readonly string[]>([]);
   const [served, setServed] = useState<readonly string[]>([]);
+  const [opened, setOpened] = useState<string | null>(null);
 
   // The workspaces that other tabs read, which this tab serves while it
   // holds the lease.
   useEffect(() => {
     if (notices === null) {
       setServed([]);
+      setOpened(null);
       return;
     }
-    setServed(notices.served());
-    return notices.onServed(() => {
+    const read = (): void => {
       setServed(notices.served());
-    });
+      setOpened(notices.opened());
+    };
+    read();
+    return notices.onServed(read);
   }, [notices]);
 
   useEffect(() => {
@@ -98,9 +102,9 @@ export function useBackgroundSync(
   const background = useMemo(
     () =>
       [...new Set([...queued, ...served])].filter(
-        (workspaceId) => workspaceId !== openWorkspaceId,
+        (workspaceId) => workspaceId !== opened,
       ),
-    [queued, served, openWorkspaceId],
+    [queued, served, opened],
   );
   // The joined key and not the array, so a re-read that answers the same set
   // does not stop and start every engine.
@@ -123,6 +127,10 @@ export function useBackgroundSync(
         // can be the only one that sends, so the account is read again.
         announce: (notice) => {
           if (noticeNeedsConsent(notice)) recheckAccount();
+          // Another tab can have the session of another account, and it waits
+          // for the lease. With a shell, its engine tells the person first.
+          else if (notice.kind === 'paused' && notices.opened() === null)
+            void notices.suspend();
         },
         ownerId: syncSession.ownerId,
         lease: notices.gate,
@@ -139,7 +147,19 @@ export function useBackgroundSync(
           // work is durable in the local store either way.
         })
         .finally(unregisterWake);
-      return { engine, finished };
+      return { workspaceId, engine, finished };
+    });
+    // The shell starts its own engine right after it states what it opened, so
+    // the engine here stops at once and not at the next render.
+    const stopListening = notices.onServed(() => {
+      for (const run of runs)
+        if (run.workspaceId === notices.opened()) run.engine.stop();
+    });
+    // Another tab can add the save, and the rest of an engine can last minutes.
+    const unsubscribe = store.subscribe((change) => {
+      if (change.accountId !== accountId || change.kind !== 'queue') return;
+      for (const run of runs)
+        if (run.workspaceId === change.workspaceId) run.engine.requestSync();
     });
     const unregister = syncSession.register({
       stop: () => {
@@ -151,6 +171,8 @@ export function useBackgroundSync(
       ),
     });
     return () => {
+      stopListening();
+      unsubscribe();
       unregister();
       controller.abort();
       for (const run of runs) run.engine.stop();

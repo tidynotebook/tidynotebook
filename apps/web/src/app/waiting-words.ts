@@ -1,9 +1,6 @@
 import { useCallback, useContext, useRef } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
-import {
-  askNoteFate,
-  removeDeletedDocuments,
-} from '../lib/deleted-documents.ts';
+import { askNoteFate, forgetDeletedNotes } from '../lib/deleted-notes.ts';
 import { saveWaitingWords } from '../lib/waiting-words.ts';
 import { NoticesContext } from './sync-context.ts';
 import { useWorkspaceRole } from './workspace.ts';
@@ -17,10 +14,10 @@ export function useMayWrite(workspaceId: string | null): boolean {
 }
 
 /**
- * Saves the words that an earlier page left with no version, and removes the
- * documents of notes that were deleted permanently, one time for each engine.
- * The engine tells when: it reads the whole feed first, and only the tab that
- * holds the lease runs a pass.
+ * Saves the words that an earlier page left with no version, and forgets the
+ * notes that were deleted for good, one time for each engine. The engine tells
+ * when: it reads the whole feed first, and only the tab that holds the lease
+ * runs a pass.
  */
 export function useWaitingWords(
   store: LocalStore | null,
@@ -41,26 +38,25 @@ export function useWaitingWords(
         saved = true;
         const place = { accountId, workspaceId };
         const mayRun = async (): Promise<boolean> =>
-          !signal.aborted && (await notices?.gate.hold()) === true;
-        saveWaitingWords(
-          store,
-          place,
-          async () => mayWrite.current && (await mayRun()),
-        )
-          .catch(() => {
-            // The words stay in the document, and the next start tries again.
-          })
-          .then(() =>
-            removeDeletedDocuments(
-              store,
-              place,
-              (fileId) => askNoteFate(workspaceId, fileId, signal),
-              mayRun,
-            ),
-          )
-          .catch(() => {
-            // The documents stay, and the next start asks again.
-          });
+          !signal.aborted &&
+          (await notices?.gate.hold()) === true &&
+          !signal.aborted;
+        const tidy = async (): Promise<void> => {
+          // Work that fails here stays as it is, and the next start tries again.
+          await saveWaitingWords(
+            store,
+            place,
+            async () =>
+              mayWrite.current && (await mayRun()) && mayWrite.current,
+          ).catch(() => {});
+          await forgetDeletedNotes(
+            store,
+            place,
+            (fileId) => askNoteFate(workspaceId, fileId, signal),
+            mayRun,
+          ).catch(() => {});
+        };
+        void tidy();
       };
     },
     [store, accountId, workspaceId, notices],

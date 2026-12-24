@@ -26,6 +26,7 @@ import {
   maxSubscribedWorkspaces,
   subscriptionSet,
   unansweredRetryMs,
+  type InterestTable,
   type LeaseGate,
   type LeaseStore,
   type NoticeCoordinator,
@@ -61,6 +62,8 @@ export type TabNoticeDependencies = {
   readonly accountId: string;
   /** The owner of the lease, which every engine of the tab shares. */
   readonly tabId: string;
+  /** Whether the page of one tab is open, where the browser can tell. */
+  readonly isOpen: ((tabId: string) => Promise<boolean>) | undefined;
   readonly channel: (name: string) => TabChannel;
   readonly loadStream: () => Promise<CreateTabNoticeStream>;
   readonly streamLoadFailed: () => void;
@@ -87,9 +90,14 @@ export type TabNotices = {
   readonly requestPull: (workspaceId: string) => void;
   /** States every workspace of the account with queued work. */
   readonly queued: (workspaceIds: readonly string[]) => void;
+  /** The workspace that this tab has open, or `null` on a page with no shell. */
+  readonly opened: () => string | null;
   /** The workspaces that other tabs read, while this tab serves them. */
   readonly served: () => readonly string[];
-  /** Hears each change of `served`, and answers the function that stops it. */
+  /**
+   * Hears each change of `served` and of `opened`, and answers the function
+   * that stops it.
+   */
   readonly onServed: (listener: () => void) => () => void;
   /**
    * Gives the lease back because the session of this tab does not serve its
@@ -178,6 +186,17 @@ function createListeners<Event extends readonly unknown[] = []>(): {
   };
 }
 
+/** Records what another tab said, and answers whether the live set changed. */
+function tableChanged(
+  table: InterestTable,
+  message: Extract<TabMessage, { readonly kind: 'interest' | 'bye' }>,
+  now: number,
+): boolean {
+  return message.kind === 'bye'
+    ? table.forget(message.tabId, now)
+    : table.note(message, now);
+}
+
 /** Starts the notices of one tab. */
 export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   const wakes = new Map<string, Set<() => void>>();
@@ -199,10 +218,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   };
 
   const keeper = createLeaseKeeper(deps.store, {
+    ...deps,
     ownerId: deps.tabId,
     ttlMs: leaseTtlMs,
-    clock: deps.clock,
-    schedule: deps.schedule,
   });
 
   const createStream = (create: CreateTabNoticeStream) =>
@@ -256,6 +274,16 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     coordinator?.stop();
   };
 
+  // A tab with nothing to send runs no engine, and only an engine finds that
+  // the session ended. Such a tab must not keep the lease from another one.
+  const needsLease = (): boolean => own !== null || queuedIds.length > 0;
+  const resume = (): void => {
+    if (stopped) return;
+    cancelResume();
+    if (needsLease()) keeper.start();
+    startStream();
+  };
+
   let presenceGeneration = 0;
   function watchPresence(): void {
     presenceGeneration += 1;
@@ -268,12 +296,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     );
   }
 
-  const recompute = (): void => {
-    const now = deps.clock();
+  const recompute = (openChanged = false): void => {
     const next = keeper.held()
-      ? table.live(now).filter((id) => id !== own)
+      ? table.live(deps.clock()).filter((id) => id !== own)
       : [];
-    if (next.join(' ') !== served.join(' ')) {
+    if (openChanged || next.join(' ') !== served.join(' ')) {
       served = next;
       servedChange.tell();
     }
@@ -303,12 +330,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (keeper.held()) wakeWorkspace(message.workspaceId);
       return;
     }
-    const now = deps.clock();
-    const changed =
-      message.kind === 'bye'
-        ? table.forget(message.tabId, now)
-        : table.note(message, now);
-    if (changed) recompute();
+    // A goodbye is only a reason to look. The page can still be open.
+    if (message.kind === 'bye') keeper.look();
+    if (tableChanged(table, message, deps.clock())) recompute();
   });
 
   let cancelBeat: () => void = () => {};
@@ -316,6 +340,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     if (stopped) return;
     post();
     if (table.expire(deps.clock())) recompute();
+    if (!needsLease() && served.length === 0) void keeper.stop();
     cancelBeat = deps.schedule(interestHeartbeatMs, beat);
   };
 
@@ -326,7 +351,6 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     wakeAll();
   });
 
-  keeper.start();
   startStream();
   beat();
 
@@ -356,7 +380,8 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
       if (workspaceId === own) return;
       own = workspaceId;
       post();
-      recompute();
+      if (workspaceId !== null) resume();
+      recompute(true);
     },
     requestPull: (workspaceId) => {
       if (stopped) return;
@@ -368,8 +393,11 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     },
     queued: (workspaceIds) => {
       queuedIds = [...workspaceIds];
+      // A suspended tab waits for its time.
+      if (wantsStream && needsLease()) keeper.start();
       recompute();
     },
+    opened: () => own,
     served: () => served,
     onServed: servedChange.hear,
     onAccountChanged: accountChange.hear,
@@ -379,13 +407,9 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
     suspend: async () => {
       if (stopped) return;
       cancelResume();
+      cancelResume = deps.schedule(suspendMs, resume);
       stopStream();
       await keeper.stop();
-      cancelResume = deps.schedule(suspendMs, () => {
-        if (stopped) return;
-        keeper.start();
-        startStream();
-      });
     },
     stop: async () => {
       if (stopped) return;

@@ -40,7 +40,7 @@ const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
 async function heldText(indexedDB: IDBFactory, text: string): Promise<unknown> {
   const [found] = await indexedDB.databases();
   const database = await answerOf(indexedDB.open(found?.name ?? ''));
-  const rows: Array<{ digest: string; text: string }> = await answerOf(
+  const rows = await answerOf<{ digest: string; text: string }[]>(
     database.transaction('contents').objectStore('contents').getAll(),
   );
   database.close();
@@ -342,6 +342,32 @@ await test('words that a Discard left wait until the person types again', async 
   assert.deepEqual(await waits(), [true]);
 });
 
+await test('the whole document of an editor waits for the next start, and live work of another device does not', async (t) => {
+  const { store, served } = await openNote(t);
+  const waiting = () => store.waitingWords(...place);
+  const far = changed(served, 'B Text');
+  await store.mergeNoteWork(...note, 1, far.document);
+  assert.deepEqual(await waiting(), []);
+  const own = changed(far.document, 'B Text a').document;
+  await store.mergeNoteWork(...note, 1, own, true);
+  assert.deepEqual(await waiting(), [{ fileId: 'note', sendsAtStart: true }]);
+});
+
+await test('the whole document of an editor ends the wait after a Discard', async (t) => {
+  const { store, served, refused } = await openNote(t);
+  const waits = async () =>
+    (await store.waitingWords(...place)).map((held) => held.sendsAtStart);
+  const mutationId = await refused('Text a');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  await store.mergeNoteWork(...note, 1, changed(served, 'B Text').document);
+  assert.deepEqual(await waits(), [false]);
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  const own = changed(held.bytes, 'B Text ab').document;
+  await store.mergeNoteWork(...note, 1, own, true);
+  assert.deepEqual(await waits(), [true]);
+});
+
 await test('a Discard does not hold back words that its save never carried', async (t) => {
   const { store, served, type, refused, feed } = await openNote(t);
   const mutationId = await refused('Text a');
@@ -476,3 +502,38 @@ for (const typesAgain of [false, true])
       { fileId: 'note', sendsAtStart: typesAgain },
     ]);
   });
+
+for (const marked of [false, true])
+  await test(`a deletion during a version with nothing new gets a version: ${marked ? 'words wait' : 'no word waits'}`, async (t) => {
+    // The deletion must arrive between two steps of the version, and only one
+    // of these moments is between its read and its write.
+    for (let moment = 0; moment < 40; moment += 1) {
+      const { store, served, draft } = await openNote(t);
+      const append = (text: string) =>
+        store.appendNoteWork(...note, 1, changed(served, text).work, 'other');
+      if (marked) await append('Text');
+      const saving = store.checkpoint(draft('Text'), null, version);
+      for (let step = 0; step < moment; step += 1) await Promise.resolve();
+      const deletion = append('Te');
+      const entry = await saving;
+      await deletion;
+      const waits = await store.waitingWords(...place);
+      assert.ok(
+        entry !== null || waits.length === 1,
+        `lost at moment ${String(moment)}`,
+      );
+    }
+  });
+
+await test('a deletion during a second version of the same words gets a version', async (t) => {
+  const { store, type, save, draft } = await openNote(t);
+  await type('Text a');
+  await save('Text a');
+  const second = store.checkpoint(draft('Text a'), null, version);
+  const deletion = type('Te');
+  const entry = await second;
+  await deletion;
+  const { id } = entry?.input.revisions[0] ?? {};
+  assert.ok(id);
+  assert.equal(await store.readRevisionText(...place, id), 'Te');
+});

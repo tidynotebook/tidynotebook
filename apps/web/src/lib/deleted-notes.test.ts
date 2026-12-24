@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import {
   askNoteFate,
-  removeDeletedDocuments,
+  forgetDeletedNotes,
   type NoteFate,
-} from './deleted-documents.ts';
+} from './deleted-notes.ts';
 import { holdOpenNote } from './open-note-lock.ts';
 
 const place = { accountId: 'me', workspaceId: 'area' };
 const always = (): Promise<boolean> => Promise.resolve(true);
 
-/** A device with one document for each of `fates`, and the server that answers. */
+/** A device with one unlisted note for each of `fates`, and the server that answers. */
 function deviceWith(fates: readonly NoteFate[], prefix = 'note') {
   const asked: string[] = [];
   const removed: string[] = [];
@@ -21,11 +21,11 @@ function deviceWith(fates: readonly NoteFate[], prefix = 'note') {
     removed,
     nameOf,
     run: (mayRun = always) =>
-      removeDeletedDocuments(
+      forgetDeletedNotes(
         {
-          unlistedDocuments: () => Promise.resolve([...answers.keys()]),
-          removeDeletedDocument: (_account, _workspace, fileId) => {
-            removed.push(fileId);
+          unlistedNotes: () => Promise.resolve([...answers.keys()]),
+          forgetPurgedFiles: (_account, _workspace, fileIds) => {
+            removed.push(...fileIds);
             return Promise.resolve();
           },
         },
@@ -39,7 +39,7 @@ function deviceWith(fates: readonly NoteFate[], prefix = 'note') {
   };
 }
 
-await test('only a note that the server deleted loses its document', async () => {
+await test('only a note that the server deleted leaves the device', async () => {
   const { run, asked, removed, nameOf } = deviceWith([
     'kept',
     'deleted',
@@ -73,7 +73,7 @@ await test('a tab that lost the right to send asks nothing more', async () => {
   assert.equal(asked.length, 1);
 });
 
-await test('a note that an editor has open keeps its document', async () => {
+await test('a note that an editor has open stays', async () => {
   const { run, asked, removed, nameOf } = deviceWith(['deleted'], 'open');
   const close = holdOpenNote(nameOf(0));
   await run();

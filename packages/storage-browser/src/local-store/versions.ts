@@ -210,6 +210,31 @@ async function endUnchanged(
   });
 }
 
+/**
+ * Refuses work of an editor that started its own document for a note that the
+ * server holds. It would start that note from Markdown on this device. The
+ * working copy keeps the text.
+ */
+async function refuseStartOfServerNote(
+  tables: Tables,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+): Promise<void> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  if (
+    stored !== undefined &&
+    validateAcceptedFile(stored).acceptedHeadRevisionId !== null
+  )
+    throw new LocalStorageError(
+      'stale',
+      'this device does not hold the document of this note yet',
+    );
+}
+
 export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
   const { serverOrigin, deviceId, db, tables, nowIso, newId, publish } = ctx;
 
@@ -241,27 +266,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
     epoch: number,
     update: Uint8Array,
     row: DocumentRow | null,
+    isOwn: boolean,
   ): Promise<NoteDocument> => {
     refuseOtherGeneration(row, epoch);
-    if (row === null) {
-      // Work of an editor that started its own document for a note that the
-      // server holds would start that note from Markdown on this device. The
-      // working copy keeps the text.
-      const stored: unknown = await tables.acceptedFiles.get([
-        key.serverOrigin,
-        key.accountId,
-        key.workspaceId,
-        key.fileId,
-      ]);
-      if (
-        stored !== undefined &&
-        validateAcceptedFile(stored).acceptedHeadRevisionId !== null
-      )
-        throw new LocalStorageError(
-          'stale',
-          'this device does not hold the document of this note yet',
-        );
-    }
+    if (row === null) await refuseStartOfServerNote(tables, key);
     const before = row?.bytes ?? startDocument('');
     const applied = applyDocumentUpdate(before, update);
     if (!applied.ok)
@@ -278,6 +286,8 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       // The work of this device is not accepted work, so the state the
       // server holds does not move.
       appliedVector: row?.appliedVector ?? documentStateVector(before),
+      unversioned: isOwn || row?.unversioned === true,
+      discarded: !isOwn && row?.discarded === true,
     });
     return { bytes: written.bytes, epoch: written.epoch };
   };
@@ -302,7 +312,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             db.transaction(
               'r',
               [tables.documents, tables.documentUpdates],
-              () => frozenText(tables, key),
+              async () => frozenText(tables, key),
             ),
           )
         : draft.text;
@@ -627,8 +637,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       );
     },
 
-    waitingWords: (accountId, workspaceId) =>
-      waitingWords(ctx, accountId, workspaceId),
+    waitingWords: (...args) => waitingWords(ctx, ...args),
 
     readNoteDocument(
       accountId: string,
@@ -698,6 +707,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       fileId: string,
       epoch: number,
       update: Uint8Array,
+      isOwn = false,
     ): Promise<NoteDocument> {
       const key = { serverOrigin, accountId, workspaceId, fileId };
       const merged = await guard('writing the document of a note', () =>
@@ -705,8 +715,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           'rw',
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
           // A peer can write against our live text before a checkpoint folds it.
-          async () =>
-            mergeWork(key, epoch, update, await readDocumentRow(tables, key)),
+          async () => {
+            const row = await readDocumentRow(tables, key);
+            return mergeWork(key, epoch, update, row, isOwn);
+          },
         ),
       );
       publish({ accountId, workspaceId, fileId, kind: 'document' });

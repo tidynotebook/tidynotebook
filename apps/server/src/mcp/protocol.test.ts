@@ -604,3 +604,77 @@ await test('all registered note and task handlers send no notification before or
       }
     });
 });
+
+await test('a tool call sends a write again when the storage was not available', async () => {
+  const app = Fastify();
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (_request, content, done) => done(null, content),
+  );
+  const config = loadServerConfig({
+    ...environment,
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  });
+  const body = { mutationId: '00000000-0000-4000-8000-000000000002' };
+  const saves: unknown[] = [];
+  const state = { current: 1, ttl: 1 };
+  const protocol = createMcpProtocol({
+    config,
+    app: () => app,
+    identity: {
+      oauthTokenIdentity: () =>
+        Promise.resolve({ ...grant, scopes: ['notes:read', 'notes:write'] }),
+    },
+    attempts: {
+      count: () => Promise.resolve(state),
+      read: () => Promise.resolve(state),
+      admit: () => Promise.resolve({ ...state, admitted: true }),
+    },
+    tools: [
+      {
+        definition: { name: 'test_write', inputSchema: { type: 'object' } },
+        scope: 'notes:write',
+        operations: ['createFile'],
+        run: async (_input, { call }) => {
+          const { status } = await call('createFile', {
+            params: { workspaceId: 'one' },
+            body,
+          });
+          return { content: [{ type: 'text', text: String(status) }] };
+        },
+      },
+    ],
+  });
+  app.post('/api/workspaces/one/files', (request, reply) => {
+    saves.push(JSON.parse(String(request.body)));
+    return saves.length === 1
+      ? reply.code(503).send({ code: 'storage_unavailable' })
+      : reply.code(201).send({});
+  });
+  app.post('/mcp', async (request, reply) => {
+    const answer = await protocol.handle(request);
+    return reply.code(answer.status).send(answer.body);
+  });
+  try {
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: 'Bearer test-token',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-11-25',
+      },
+      payload: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'test_write', arguments: {} },
+      },
+    });
+    assert.match(answer.body, /"text":"201"/);
+    assert.deepEqual(saves, [body, body]);
+  } finally {
+    await app.close();
+  }
+});

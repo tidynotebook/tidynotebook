@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tidy-notebook",
+  "displayName": "Tidy Notebook",
+  "version": "0.2.7",
+  "description": "Find, read, and update your Tidy Notebook notes and tasks through a connected account.",
+  "logo": "assets/notebook-tile.png",
+  "suggestedPrompts": [
+    "Find my notes about a project and summarize the decisions.",
+    "Save these meeting notes in Tidy Notebook.",
+    "Show my tasks that are due today."
+  ],
+  "author": {
+    "name": "Tidy Notebook",
+    "url": "https://tidynotebook.com"
+  },
+  "homepage": "https://docs.tidynotebook.com/mcp/",
+  "repository": "https://github.com/tidynotebook/tidynotebook",
+  "license": "AGPL-3.0-only",
+  "keywords": ["notes", "tasks", "markdown", "search", "tidy-notebook"]
+}

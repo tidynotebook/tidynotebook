@@ -139,7 +139,9 @@ export function LockedPage(): ReactNode {
         <SignedInFooter
           email={account.email}
           disabled={busy}
-          onSignOut={session.signOut}
+          onSignOut={() => {
+            void session.signOut();
+          }}
         />
       }
     >

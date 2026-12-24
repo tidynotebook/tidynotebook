@@ -140,6 +140,8 @@ export type LeaseRow = {
   readonly key: 'worker';
   readonly ownerId: string;
   readonly expiresAt: number;
+  /** Absent on a row of an earlier release, which other tabs cannot check. */
+  readonly provable?: boolean | undefined;
 };
 
 /** The stored form of one consumed change position. */

@@ -130,7 +130,7 @@ function capital(value: string): string {
 }
 
 const schemasIntroduction =
-  'The shapes of the request and response bodies of the API.';
+  'The shapes of the request and response bodies of the API. Look up a schema to see its fields, their types and which of them are optional.';
 
 /** The words of a JSON type. */
 const typeNames: Readonly<Record<string, string>> = {

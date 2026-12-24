@@ -5,16 +5,18 @@
  * keeps the check of the old section: when saves of this workspace have not
  * reached the server, a confirmation offers to keep them on this device for
  * the next sign-in or to remove them. Words that no save holds yet go to the
- * server first, and the same question follows when some stay. A count that this
- * device cannot read is
- * not a count of zero, so that case asks too and offers only the action that
- * keeps the work. The confirmation loads only when needed.
+ * server first, also from an open note, and the same question follows when some
+ * stay. A count that this device cannot read is not a count of zero, so that
+ * case asks too and offers only the action that keeps the work. Words that this
+ * device could not store ask too, because no sign-out can keep them. The
+ * confirmation loads only when needed.
  */
 import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
-import { workWaits } from '../lib/waiting-words.ts';
+import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
+import { findWaitingWork, type WaitingWork } from '../lib/waiting-words.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
@@ -23,38 +25,41 @@ import { SignOutDialog } from './sign-out-dialog-entry.tsx';
  */
 export function useSignOut(workspaceId: string): {
   readonly start: () => void;
+  /** Whether `start` still sends the last work or ends the session. */
+  readonly busy: boolean;
   readonly dialog: ReactNode;
 } {
   const session = useSession();
   const store = useLocalStore();
-  const [waiting, setWaiting] = useState<'none' | 'unsent' | 'unknown'>('none');
+  const [waiting, setWaiting] = useState<WaitingWork>('none');
   const checking = useRef(false);
+  const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
   const accountId = session.account?.accountId ?? null;
 
   const start = useCallback((): void => {
     const activeStore = store.store;
     if (activeStore === null || accountId === null) {
-      session.signOut();
+      void session.signOut();
       return;
     }
     if (checking.current) return;
     checking.current = true;
-    workWaits(
-      activeStore,
-      { accountId, workspaceId },
-      mayWrite && navigator.onLine,
-    )
-      .then((waits) => {
-        if (waits) setWaiting('unsent');
-        else session.signOut();
-      })
-      .catch(() => {
-        setWaiting('unknown');
-      })
-      .finally(() => {
-        checking.current = false;
-      });
+    setBusy(true);
+    const signOut = async (): Promise<void> => {
+      const found = await findWaitingWork(
+        activeStore,
+        { accountId, workspaceId },
+        mayWrite && navigator.onLine,
+        { save: saveOpenNotes, unwritten: hasUnwrittenWords },
+      );
+      if (found === 'none') await session.signOut();
+      else setWaiting(found);
+    };
+    void signOut().finally(() => {
+      checking.current = false;
+      setBusy(false);
+    });
   }, [store.store, accountId, workspaceId, session, mayWrite]);
 
   const dialog =
@@ -70,5 +75,5 @@ export function useSignOut(workspaceId: string): {
       </Suspense>
     );
 
-  return { start, dialog };
+  return { start, busy, dialog };
 }

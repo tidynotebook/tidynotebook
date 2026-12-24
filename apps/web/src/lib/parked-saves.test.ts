@@ -79,7 +79,7 @@ await test('every other recovery reason has its own sentence', () => {
   // A code never changes the sentence of a reason that is not a refusal.
   assert.equal(
     parkedSaveReason('purged', 'path_conflict'),
-    'The note was permanently deleted.',
+    'Another person or device deleted this note for good. This device has text that was not sent.',
   );
 });
 
@@ -199,7 +199,14 @@ await test('every cause and every age reads as whole sentences', () => {
       assert.ok(row !== undefined);
       const lines = parkedSaveLines(row, now);
       assert.ok(wholeSentences(lines.cause), lines.cause);
-      assert.ok(lines.cause.endsWith(' The text stays on this device.'));
+      assert.equal(row.noteIsGone, record.reason === 'purged');
+      assert.ok(
+        lines.cause.endsWith(
+          row.noteIsGone
+            ? ' The text is only here until you save it or discard it.'
+            : ' The text stays on this device.',
+        ),
+      );
       assert.ok(!lines.cause.includes(' ago'), lines.cause);
       assert.ok(wholeSentences(lines.kept), lines.kept);
       assert.match(lines.kept, /^Kept .+\.$/);

@@ -7,14 +7,20 @@ import { LocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { holdOpenNote, whileNoteIsClosed } from './open-note-lock.ts';
 import {
+  findWaitingWork,
   saveWaitingWords,
-  workWaits,
-  type WordsStore,
+  type OpenNotes,
 } from './waiting-words.ts';
+import type { WordsStore } from './write-waiting-words.ts';
 
 const place = { accountId: 'me', workspaceId: 'area' } as const;
 const area = ['me', 'area'] as const;
 const always = (): Promise<boolean> => Promise.resolve(true);
+const savedBy = (save: () => Promise<void>): OpenNotes => ({
+  save,
+  unwritten: () => false,
+});
+const noOpenNote = savedBy(() => Promise.resolve());
 let device = 0;
 
 /** A device whose page ended after the last key in each of `notes`. */
@@ -131,6 +137,16 @@ await test('a tab that lost the right to write stops before the next note', asyn
   assert.equal((await saves()).length, 2);
 });
 
+await test('each of many notes is found one time', async (t) => {
+  const names = Array.from({ length: 51 }, (_, index) => `Note ${index}`);
+  const { store, id } = await afterCrash(t, names);
+  const found = await store.waitingWords(...area);
+  assert.deepEqual(
+    found.map(({ fileId }) => fileId).sort(),
+    names.map(id).sort(),
+  );
+});
+
 await test('one start saves 20 notes at most', async (t) => {
   const names = Array.from({ length: 21 }, (_, at) => `Note ${String(at)}`);
   const { run, saves } = await afterCrash(t, names);
@@ -213,7 +229,10 @@ await test('words that a Discard left do not go out at a start', async (t) => {
   await store.discardQueueEntry('me', mutationId, 'drop');
   await run();
   assert.deepEqual(await saves(), []);
-  assert.equal(await workWaits(store, place, true, 50), true);
+  assert.equal(
+    await findWaitingWork(store, place, true, noOpenNote, 50),
+    'unsent',
+  );
 });
 
 await test('a note that got its version in the meantime gets no other', async (t) => {
@@ -225,7 +244,10 @@ await test('a note that got its version in the meantime gets no other', async (t
   assert.ok(entry);
   const late: WordsStore = {
     ...store,
-    waitingWords: () => Promise.resolve(notes),
+    waitingWords: (accountId, workspaceId, fileId) =>
+      fileId === undefined
+        ? Promise.resolve(notes)
+        : store.waitingWords(accountId, workspaceId, fileId),
     checkpoint: () => assert.fail('The note has its version.'),
   };
   await saveWaitingWords(late, place, always);
@@ -274,7 +296,10 @@ await test('a sign-out sends the words first and then asks nothing', async (t) =
   const { store, run } = await afterCrash(t, ['Plan']);
   sendAll(t, store);
   const startedAt = performance.now();
-  assert.equal(await workWaits(store, place, true, 5000), false);
+  assert.equal(
+    await findWaitingWork(store, place, true, noOpenNote, 5000),
+    'none',
+  );
   assert.ok(performance.now() - startedAt < 2500);
   await run();
   assert.deepEqual(await store.pending(...area), []);
@@ -284,12 +309,12 @@ await test('a sign-out waits for the last version of an open note', async (t) =>
   const { store, id, run } = await afterCrash(t, ['Plan']);
   sendAll(t, store);
   const close = holdOpenNote(id('Plan'));
-  const waits = workWaits(store, place, true, 5000);
+  const waits = findWaitingWork(store, place, true, noOpenNote, 5000);
   setTimeout(() => {
     close();
     void run();
   }, 50);
-  assert.equal(await waits, false);
+  assert.equal(await waits, 'none');
 });
 
 for (const [name, maySend, open] of [
@@ -300,21 +325,165 @@ for (const [name, maySend, open] of [
   await test(`a sign-out asks about words that stay: ${name}`, async (t) => {
     const { store, id, saves } = await afterCrash(t, ['Plan']);
     if (open) t.after(holdOpenNote(id('Plan')));
-    assert.equal(await workWaits(store, place, maySend, 50), true);
+    assert.equal(
+      await findWaitingWork(store, place, maySend, noOpenNote, 50),
+      'unsent',
+    );
     assert.equal((await saves()).length, maySend && !open ? 1 : 0);
   });
 
-await test('a sign-out asks at once about a save that waits', async (t) => {
+await test('a sign-out waits for a save that goes out', async (t) => {
   const { store, run } = await afterCrash(t, ['Plan']);
   await run();
+  setTimeout(() => {
+    sendAll(t, store);
+    void store.pending(...area).then(([entry]) => {
+      if (entry !== undefined)
+        void store.markSending('me', entry.input.mutationId, 'digest');
+    });
+  }, 50);
+  assert.equal(
+    await findWaitingWork(store, place, true, noOpenNote, 5000),
+    'none',
+  );
+});
+
+await test('a sign-out sends the last words of an open note', async (t) => {
+  const { store, id, saves } = await afterCrash(t, ['Plan']);
+  t.after(holdOpenNote(id('Plan')));
+  sendAll(t, store);
+  // An open editor saves on demand, with its lock.
+  let asked = 0;
+  const save = async (): Promise<void> => {
+    asked += 1;
+    const note = await store.readCachedNote(...area, id('Plan'));
+    assert.ok(note?.document);
+    await store.checkpoint(
+      {
+        ...place,
+        workingCopyId: 'open page',
+        fileId: id('Plan'),
+        baseRevisionId: note.baseRevisionId,
+        text: note.text,
+        path: note.path,
+        deleted: false,
+        sequence: 1,
+      },
+      null,
+      { kind: 'document', epoch: 1 },
+    );
+  };
+  assert.equal(
+    await findWaitingWork(store, place, true, savedBy(save), 5000),
+    'none',
+  );
+  assert.equal(asked, 1);
+  assert.deepEqual(await saves(), []);
+});
+
+await test('a sign-out finds words that become a save while it looks', async (t) => {
+  const { store, run } = await afterCrash(t, ['Plan']);
+  let looks = 0;
+  const moving: WordsStore = {
+    ...store,
+    // The version comes after the first of the two last reads.
+    waitingWords: async (...args) => {
+      const notes = await store.waitingWords(...args);
+      if ((looks += 1) === 1) await run();
+      return looks === 1 ? [] : notes;
+    },
+  };
+  assert.equal(
+    await findWaitingWork(moving, place, false, noOpenNote, 50),
+    'unsent',
+  );
+});
+
+await test('a sign-out ends at its limit when a save of a note hangs', async (t) => {
+  const { store } = await afterCrash(t, ['Plan']);
+  const never = (): Promise<never> => new Promise(() => {});
   const startedAt = performance.now();
-  assert.equal(await workWaits(store, place, true, 5000), true);
-  assert.ok(performance.now() - startedAt < 2500);
+  for (const hanging of [
+    { ...store, checkpoint: never },
+    { ...store, listHeldPaths: never },
+  ])
+    assert.equal(
+      await findWaitingWork(hanging, place, true, noOpenNote, 50),
+      'unsent',
+    );
+  assert.equal(
+    await findWaitingWork(store, place, true, savedBy(never), 50),
+    'unsent',
+  );
+  assert.ok(performance.now() - startedAt < 2000);
+});
+
+await test('a sign-out asks about the kept text of a deleted note', async (t) => {
+  const { store, id } = await afterCrash(t, ['Plan']);
+  await store.forgetPurgedFiles(...area, [id('Plan')]);
+  assert.equal((await store.recover(...area)).length, 1);
+  assert.equal(
+    await findWaitingWork(store, place, false, noOpenNote, 50),
+    'unsent',
+  );
+  await store.clearPrivateData('me');
+  assert.equal(
+    await findWaitingWork(store, place, false, noOpenNote, 50),
+    'none',
+  );
+});
+
+await test('a sign-out asks when the store gives no answer or fails', async (t) => {
+  const { store } = await afterCrash(t, []);
+  const never = (): Promise<never> => new Promise(() => {});
+  const fails = () => Promise.reject(new LocalStorageError('quota', 'full'));
+  for (const broken of [
+    { ...store, waitingWords: never },
+    { ...store, pending: never },
+    { ...store, waitingWords: fails },
+  ])
+    assert.equal(
+      await findWaitingWork(broken, place, false, noOpenNote, 50),
+      'unknown',
+    );
+});
+
+await test('a sign-out asks about words that this device could not store', async (t) => {
+  const { store } = await afterCrash(t, []);
+  const never = (): Promise<never> => new Promise(() => {});
+  let isStored = false;
+  const open: OpenNotes = {
+    save: () => Promise.resolve(),
+    unwritten: () => !isStored,
+  };
+  const find = (from: WordsStore) =>
+    findWaitingWork(from, place, true, open, 50);
+  assert.equal(await find(store), 'unwritten');
+  assert.equal(await find({ ...store, pending: never }), 'unwritten');
+  isStored = true;
+  assert.equal(await find(store), 'none');
+});
+
+await test('a job that a sign-out left at its limit writes no more notes', async (t) => {
+  const { store, saves } = await afterCrash(t, ['One', 'Two']);
+  const { promise: go, resolve } = Promise.withResolvers<void>();
+  const slow: WordsStore = {
+    ...store,
+    listHeldPaths: async (...args) => {
+      await go;
+      return store.listHeldPaths(...args);
+    },
+  };
+  const found = await findWaitingWork(slow, place, true, noOpenNote, 50);
+  assert.equal(found, 'unsent');
+  resolve();
+  await new Promise((done) => setTimeout(done, 200));
+  assert.equal((await saves()).length, 1);
 });
 
 await test('a sign-out with nothing that waits asks nothing', async (t) => {
   const { store } = await afterCrash(t, []);
-  assert.equal(await workWaits(store, place, true), false);
+  assert.equal(await findWaitingWork(store, place, true, noOpenNote), 'none');
 });
 
 await test('a sign-out does not wait for a save that the server refused', async (t) => {
@@ -330,6 +499,179 @@ await test('a sign-out does not wait for a save that the server refused', async 
     }),
   );
   const startedAt = performance.now();
-  assert.equal(await workWaits(store, place, true, 5000), true);
+  assert.equal(
+    await findWaitingWork(store, place, true, noOpenNote, 5000),
+    'unsent',
+  );
   assert.ok(performance.now() - startedAt < 2500);
 });
+
+await test('a permanently deleted note sends nothing', async (t) => {
+  const { store, id, run, saves } = await afterCrash(t, ['Gone', 'Plan']);
+  const from = await store.readCursor(...area);
+  const gone = [{ file: null, purgedFileId: id('Gone') }];
+  const running = run();
+  await store.applyRemoteChanges(...area, gone, '1', from);
+  await running;
+  await store.forgetPurgedFiles(...area, [id('Gone')]);
+  await run();
+  assert.deepEqual(await saves(), [['Plan.md', 'Text words']]);
+  assert.equal(await store.readCachedNote(...area, id('Gone')), null);
+});
+
+await test('a start sends no words of a second account', async (t) => {
+  const { store, id, run, saves } = await afterCrash(t, ['Plan']);
+  const second = { ...place, accountId: 'second' };
+  await saveWaitingWords(store, second, always);
+  assert.deepEqual(await store.pending('second', 'area'), []);
+  assert.deepEqual(await saves(), []);
+  assert.equal(
+    await findWaitingWork(store, second, true, noOpenNote, 50),
+    'none',
+  );
+  await run();
+  assert.equal((await saves()).length, 1);
+  assert.equal(await store.readCachedNote('second', 'area', id('Plan')), null);
+});
+
+for (const [name, clear] of [
+  ['the person signs out', (store: LocalStore) => store.clearPrivateData('me')],
+  [
+    'the workspace removes the person',
+    async (store: LocalStore) =>
+      store.clearWorkspaceAccess(
+        ...area,
+        await store.workspaceAccessCopies(...area),
+        true,
+      ),
+  ],
+] as const)
+  await test(`a job writes nothing back when ${name}`, async (t) => {
+    // The data goes at each step of the first note, and then at the second.
+    for (const step of ['read', 'names', 'write', 'next'] as const) {
+      const { store, id, saves } = await afterCrash(t, ['One', 'Two']);
+      let isAllowed = true;
+      const end = async (): Promise<void> => {
+        isAllowed = false;
+        await clear(store);
+      };
+      const ending: WordsStore = {
+        ...store,
+        waitingWords: async (...args) => {
+          const words = await store.waitingWords(...args);
+          if (step === 'read' && args[2] !== undefined) await end();
+          return words;
+        },
+        listHeldPaths: async (...args) => {
+          if (step === 'names') await end();
+          return store.listHeldPaths(...args);
+        },
+        checkpoint: async (...args) => {
+          if (step === 'write') await end();
+          const entry = await store.checkpoint(...args);
+          if (step === 'next') await end();
+          return entry;
+        },
+      };
+      await saveWaitingWords(ending, place, async () => isAllowed).catch(
+        () => {},
+      );
+      assert.deepEqual(await saves(), [], step);
+      assert.deepEqual(await store.waitingWords(...area), [], step);
+      assert.equal(await store.readCachedNote(...area, id('Two')), null, step);
+    }
+  });
+
+await test('the right to send that moves during a job leaves one save for each note', async (t) => {
+  const { store, saves } = await afterCrash(t, ['One', 'Two', 'Three']);
+  let owner = 'first';
+  const holds = (tab: string) => async () => owner === tab;
+  const second = Promise.withResolvers<void>();
+  const losing: WordsStore = {
+    ...store,
+    checkpoint: async (...args) => {
+      if (owner === 'first') {
+        owner = 'second';
+        void saveWaitingWords(store, place, holds('second')).then(
+          second.resolve,
+          second.reject,
+        );
+      }
+      return store.checkpoint(...args);
+    },
+  };
+  await saveWaitingWords(losing, place, holds('first'));
+  await second.promise;
+  assert.deepEqual((await saves()).map(([path]) => path).sort(), [
+    'One.md',
+    'Three.md',
+    'Two.md',
+  ]);
+});
+
+for (const [arrives, result] of [
+  ['before', 'stays'],
+  ['after', 'gets the save that was on its way'],
+] as const)
+  await test(`Trash of another device that arrives ${arrives} the last read ${result}`, async (t) => {
+    const { store, id, run, saves } = await afterCrash(t, ['Plan']);
+    // A save that the server refused keeps the row of the note live.
+    await run();
+    const [refused] = await store.pending(...area);
+    const document = await store.readNoteDocument(...area, id('Plan'));
+    assert.ok(refused && document);
+    await store.markConflict('me', refused.input.mutationId, {
+      errorCode: 'quota',
+    });
+    const editor = openBoundNote(document.bytes, 'Text words more');
+    editor.release();
+    assert.ok(editor.startWork);
+    await store.appendNoteWork(
+      ...area,
+      id('Plan'),
+      1,
+      editor.startWork,
+      'closed page',
+    );
+    const trash = async (): Promise<void> => {
+      const file = {
+        fileId: id('Plan'),
+        path: 'Plan.md',
+        fileKind: 'note' as const,
+        deleted: true,
+        revisionId: 'trash',
+        digest: await contentDigest(''),
+        text: '',
+        document: null,
+      };
+      const from = await store.readCursor(...area);
+      const changes = [{ file, purgedFileId: null }];
+      assert.ok(await store.applyRemoteChanges(...area, changes, '1', from));
+    };
+    const late: WordsStore = {
+      ...store,
+      waitingWords: async (accountId, workspaceId, fileId) => {
+        if (fileId === undefined)
+          return store.waitingWords(accountId, workspaceId);
+        if (arrives === 'before') await trash();
+        const words = await store.waitingWords(accountId, workspaceId, fileId);
+        if (arrives === 'after') await trash();
+        return words;
+      },
+    };
+    await saveWaitingWords(late, place, always);
+    const sent = (await store.pending(...area)).slice(1);
+    for (const { input } of sent) {
+      assert.deepEqual(
+        input.revisions.map(({ parents }) => parents),
+        [['head-Plan']],
+      );
+      assert.ok(!JSON.stringify(input).includes('trash'));
+    }
+    assert.equal((await saves()).length, arrives === 'before' ? 1 : 2);
+    const kept = await store.readNoteDocument(...area, id('Plan'));
+    assert.ok(kept);
+    const opened = openBoundNote(kept.bytes, 'Text words more');
+    opened.release();
+    assert.equal(opened.startWork, null);
+  });

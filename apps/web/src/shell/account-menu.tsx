@@ -23,11 +23,13 @@ export function AccountMenu({
   openSettings,
   openShortcuts,
   signOut,
+  isSigningOut,
 }: {
   readonly portal: OpenPortal;
   readonly openSettings: (page?: string) => void;
   readonly openShortcuts: () => void;
   readonly signOut: () => void;
+  readonly isSigningOut: boolean;
 }): ReactNode {
   const { account } = useSession();
   const theme = useTheme();
@@ -104,7 +106,8 @@ export function AccountMenu({
       pinned={[
         {
           id: 'sign-out',
-          label: 'Sign out',
+          label: isSigningOut ? 'Signing out' : 'Sign out',
+          disabled: isSigningOut,
           icon: actionIcon('sign-out'),
           onSelect: signOut,
         },

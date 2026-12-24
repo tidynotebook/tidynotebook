@@ -5,6 +5,7 @@ import {
   type Draft,
   type FileSaveSnapshot,
   type HeldPath,
+  type LeaseState,
   type LegacyReceipt,
   type LegacySave,
   type LocalAcceptedFile,
@@ -69,7 +70,7 @@ export class FakeStore implements LocalStore {
   acceptedHeads = new Map<string, string | null>();
   cursors = new Map<string, string>();
   staged = new Map<string, Staged>();
-  lease: { ownerId: string; expiresAt: number } | null = null;
+  lease: LeaseState | null = null;
   drafts = new Map<string, Draft>();
   rebased: string[] = [];
   recovery: RecoveryRecord[] = [];
@@ -108,12 +109,8 @@ export class FakeStore implements LocalStore {
     return Promise.resolve([]);
   }
 
-  unlistedDocuments(): Promise<readonly string[]> {
+  unlistedNotes(): Promise<readonly string[]> {
     return Promise.resolve([]);
-  }
-
-  removeDeletedDocument(): Promise<void> {
-    return Promise.resolve();
   }
 
   readNoteDocument(
@@ -577,14 +574,20 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  acquireLease(ownerId: string, expiresAt: number): Promise<boolean> {
+  acquireLease(
+    ownerId: string,
+    expiresAt: number,
+    options: { provable?: boolean; from?: LeaseState | undefined } = {},
+  ): Promise<boolean> {
     if (
       this.lease !== null &&
       this.lease.ownerId !== ownerId &&
-      this.lease.expiresAt > this.nowMs
+      this.lease.expiresAt > this.nowMs &&
+      (this.lease.ownerId !== options.from?.ownerId ||
+        this.lease.expiresAt !== options.from.expiresAt)
     )
       return Promise.resolve(false);
-    this.lease = { ownerId, expiresAt };
+    this.lease = { ownerId, expiresAt, provable: options.provable ?? false };
     return Promise.resolve(true);
   }
 
@@ -593,10 +596,7 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  readLeaseState(): Promise<{
-    readonly ownerId: string;
-    readonly expiresAt: number;
-  } | null> {
+  readLeaseState(): Promise<LeaseState | null> {
     return Promise.resolve(this.lease);
   }
 
@@ -713,6 +713,10 @@ export class FakeStore implements LocalStore {
     this.readStarts.push(readStartedAt);
     this.cursors.set(key, nextCursor);
     return Promise.resolve(true);
+  }
+
+  setDeletedHere(): Promise<void> {
+    return Promise.resolve();
   }
 
   forgetPurgedFiles(
