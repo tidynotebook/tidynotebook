@@ -11,6 +11,7 @@ import { TaskListEmpty } from './task-list-empty.tsx';
 import { TaskListHeader } from './task-list-header.tsx';
 import { TaskListNotices } from './task-list-notices.tsx';
 import { TaskListRow } from './task-list-row.tsx';
+import { TaskScheduling } from './task-scheduling.tsx';
 import { rowMotion, taskRowKey } from './task-list-rows.ts';
 import type { TaskListInput } from './use-task-list-data.ts';
 import { useTaskList, type TaskListModel } from './use-task-list.ts';
@@ -138,7 +139,10 @@ export function TaskListContent({
             completedList ? undefined : rowMotion(page.attempts, task)
           }
           moveToToday={
-            page.readOnly ? undefined : (items) => void page.moveToToday(items)
+            page.readOnly
+              ? undefined
+              : (items) =>
+                  void page.changes.moveToToday(items.map(({ task }) => task))
           }
           editorOf={(row) =>
             !row.completion &&
@@ -162,6 +166,7 @@ export function TaskListContent({
       {history && Older && (
         <Older history={history} rows={rows} loading={loading} empty={empty} />
       )}
+      <TaskScheduling page={page} />
       <FrameSide>
         <Suspense fallback={null}>
           <TaskListDetails page={page} />

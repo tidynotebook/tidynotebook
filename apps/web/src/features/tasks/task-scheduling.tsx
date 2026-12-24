@@ -1,0 +1,52 @@
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react';
+import { taskKey } from './completion-feedback.ts';
+import type { TaskRowSwipe } from './task-row-swipe.tsx';
+import type { TaskListModel } from './use-task-list.ts';
+
+type Swipe = ComponentType<ComponentProps<typeof TaskRowSwipe>>;
+
+// The menu and the keys do the same, so the list works without the swipe.
+const RowSwipe = lazy(() =>
+  import('./task-row-swipe.tsx').then(
+    ({ TaskRowSwipe }): { default: Swipe } => ({ default: TaskRowSwipe }),
+    (): { default: Swipe } => ({ default: () => null }),
+  ),
+);
+
+/** The day picker of a row, and the swipe that opens it on a touch screen. */
+export function TaskScheduling({ page }: { page: TaskListModel }) {
+  const { changes, view, newestTasks } = page;
+  const { asked } = changes;
+  const [touch] = useState(
+    () => window.matchMedia('(any-pointer: coarse)').matches,
+  );
+  return (
+    <>
+      {touch && (
+        <Suspense fallback={null}>
+          <RowSwipe
+            open={(key, row) => {
+              const task = newestTasks.current.get(key);
+              if (task) changes.askDate(task, row);
+            }}
+          />
+        </Suspense>
+      )}
+      {asked && (
+        <asked.Picker
+          key={taskKey(asked.task)}
+          request={asked}
+          zone={view.zoneOf(asked.task)}
+          close={changes.closeDate}
+          choose={(date) => void changes.reschedule(asked.task, date)}
+        />
+      )}
+    </>
+  );
+}

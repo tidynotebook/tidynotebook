@@ -7,7 +7,6 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractLinks, markdownLimits } from '@tidynotebook/markdown';
 import {
   archiveLinks,
   entryRole,
@@ -15,7 +14,9 @@ import {
   placedPictures,
   skippedFiles,
   toolEntry,
-} from './import-layout.ts';
+} from './archive-layout.ts';
+import { markdownLimits } from './limits.ts';
+import { extractLinks } from './links.ts';
 
 await test('the settings of a tool stay out and every other hidden name comes in', () => {
   // Every name that started with a dot was dropped, so a backup with

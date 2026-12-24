@@ -1006,7 +1006,7 @@ await test('Delete table removes the table and one blank line beside it', () => 
   assert.equal(deleteTableSpec(stateOf('No table‸ here')), null);
 });
 
-await test('a move tool applies only where the list item can go', () => {
+await test('a move tool applies only where the item or block can go', () => {
   const context = (itemUp: boolean, itemDown: boolean): FormatContext => ({
     ...plainTextContext,
     itemUp,

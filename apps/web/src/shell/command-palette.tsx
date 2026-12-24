@@ -64,11 +64,7 @@ import { PaletteRow, type Row } from './palette-row.tsx';
 import { pickAnnouncement, type PaletteNote } from '../lib/palette-items.ts';
 
 import { track } from '../lib/product-analytics.ts';
-import {
-  closeLoadedDeviceSearch,
-  useContentHits,
-  useDeviceNotes,
-} from './use-palette-search.ts';
+import { useContentHits, useDeviceNotes } from './use-palette-search.ts';
 import { noteStepAnnouncement, usePaletteNote } from './use-palette-note.ts';
 import { groupLabel, markOf, usePaletteRows } from './use-palette-rows.ts';
 
@@ -112,17 +108,6 @@ export function CommandPalette({
     setChosen(null);
     chosen.run();
   }, [open, chosen]);
-
-  // The notes of the device stay in the worker only while the shell that
-  // owns the palette lives for one account, so a sign out or a switch of
-  // account leaves no text of a note behind.
-  const { accountId } = props;
-  useEffect(
-    () => () => {
-      closeLoadedDeviceSearch();
-    },
-    [accountId],
-  );
 
   if (!open) return null;
   return (

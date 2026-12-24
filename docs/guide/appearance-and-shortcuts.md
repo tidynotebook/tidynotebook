@@ -9,11 +9,15 @@ Open **Settings**, then **Appearance and editor**:
 
 - **Mode** is **Light**, **Dark** or **System**. **System** does the same as your
   device.
-- **Theme** is the set of colours. Select one to use it.
+- **Theme** is the set of colours. Select one to use it. **High contrast** has the
+  strongest text and lines, for a bright room or for tired eyes.
 - **Accent** is the colour of buttons, links and check marks. **Theme colour** is
   the colour that comes with the theme. **Black and white** makes the buttons black
   or white. To use a colour of your own, select **Your colour**. The app makes the
   colour lighter or darker where it is hard to read.
+- **Space between rows** changes how near the rows of the sidebar, the notes and the
+  tasks are: **Compact**, **Standard** or **Roomy**. On a touch screen the rows keep
+  their size.
 
 The change applies immediately. Your other devices follow it, until you change
 the colours on them.

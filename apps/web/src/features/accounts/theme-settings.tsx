@@ -308,7 +308,7 @@ export function ThemeSettings(): ReactNode {
                       variant="ghost"
                       size="compact"
                       icon={<DownloadIcon />}
-                      label={`Export the ${current.name} theme file`}
+                      label={`Export theme file of ${current.name}`}
                       onClick={exportCurrent}
                     >
                       Export theme file

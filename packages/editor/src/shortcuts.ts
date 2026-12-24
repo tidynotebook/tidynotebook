@@ -38,6 +38,17 @@ export const shortcuts: readonly EditorShortcut[] = [
   },
   { keys: 'Escape', description: 'Close the find panel or the dialog' },
   { keys: 'F2', description: 'Edit the focused task in the list' },
+  { keys: 'T', description: 'Reschedule the focused task in the list' },
+  {
+    keys: '1 to 4',
+    description: 'Set the priority of the focused task in the list',
+  },
+  {
+    keys: 'Delete',
+    // Cmd + Backspace is the move to Trash of a Mac, with no Ctrl form.
+    apple: 'Delete or Cmd + Backspace',
+    description: 'Move the focused task in the list to Trash',
+  },
   { keys: 'Cmd or Ctrl + B', description: 'Bold' },
   { keys: 'Cmd or Ctrl + I', description: 'Italic' },
   { keys: 'Cmd or Ctrl + E', description: 'Inline code' },
@@ -57,8 +68,11 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Shift + Tab or Cmd or Ctrl + [',
     description: 'Outdent the list item',
   },
-  { keys: 'Alt + Up arrow', description: 'Move the list item up' },
-  { keys: 'Alt + Down arrow', description: 'Move the list item down' },
+  { keys: 'Alt + Up arrow', description: 'Move the item, block or section up' },
+  {
+    keys: 'Alt + Down arrow',
+    description: 'Move the item, block or section down',
+  },
   { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
   {
     keys: 'Home',
