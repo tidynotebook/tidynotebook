@@ -8,13 +8,11 @@ import {
 } from '@tidynotebook/core';
 import pg from 'pg';
 import { loadServerConfig } from '../config.ts';
+import { authQueries, buildAuth, resetPasswordLink } from './better-auth.ts';
 import {
-  authQueries,
-  buildAuth,
   oauthCreateRequested,
   oauthNormalizedPrompt,
-  resetPasswordLink,
-} from './better-auth.ts';
+} from './oauth-provider-adapter.ts';
 import { authProblemCode, withoutSessionToken } from './protocol/answers.ts';
 import { readProperty } from '../values.ts';
 import { oauthAuthorizationRequest } from './protocol/oauth-requests.ts';

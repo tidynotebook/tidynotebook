@@ -4,11 +4,11 @@ import { oauthProvider } from '@better-auth/oauth-provider';
 import pg from 'pg';
 import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import {
-  adaptOAuthProvider,
   boundedOAuthFetch,
   oauthRoutes,
   oauthMetadataPath,
 } from './better-auth.ts';
+import { adaptOAuthProvider } from './oauth-provider-adapter.ts';
 import { repeatRefresh, tokenLimitKey } from './protocol/oauth-tokens.ts';
 import { readProperty } from '../values.ts';
 import {
