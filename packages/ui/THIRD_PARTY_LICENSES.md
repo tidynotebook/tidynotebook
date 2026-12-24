@@ -27,6 +27,31 @@ so they carry no upstream author and their values are original.
   two families in `--font-sans` and `--font-mono`. The product serves them
   itself.
 
+## Literata
+
+- Upstream: [Literata by TypeTogether](https://github.com/googlefonts/literata)
+- License: SIL Open Font License 1.1
+  ([full text](https://github.com/googlefonts/literata/blob/main/OFL.txt))
+- Used files: `apps/web/public/fonts/writing/literata-*.woff2`. They are the
+  latin and the latin extended subsets that Google Fonts publishes, roman and
+  italic, with the variable weight axis from 400 to 700. The `specimen` file
+  has the letters A and a only. No byte is changed.
+
+## Atkinson Hyperlegible Next
+
+- Upstream: [Atkinson Hyperlegible Next by the Braille
+  Institute](https://github.com/googlefonts/atkinson-hyperlegible-next)
+- License: SIL Open Font License 1.1
+  ([full text](https://github.com/googlefonts/atkinson-hyperlegible-next/blob/main/OFL.txt))
+- Used files:
+  `apps/web/public/fonts/writing/atkinson-hyperlegible-next-*.woff2`. They are
+  the same subsets, styles and weights as those of Literata, with a `specimen`
+  file of the same two letters. No byte is changed.
+
+A person can choose the two families for the text of notes. A device downloads
+the text files of a family only after that choice. The folder of the files holds
+the license text of each family.
+
 ## How a palette becomes a theme
 
 Three groups of values are derived inside each palette, because a published

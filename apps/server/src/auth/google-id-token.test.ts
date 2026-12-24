@@ -290,6 +290,8 @@ function installation(google: Partial<GoogleConfig> = {}) {
         available: () => Promise.resolve(true),
         current: () => Promise.resolve({ send }),
         send,
+        reserve: () =>
+          Promise.resolve({ send, giveBack: () => Promise.resolve() }),
       },
       origin,
       pendingHours: 24,

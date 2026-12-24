@@ -6,7 +6,8 @@
  * of an unknown shape reads as absent, so no assertion stands anywhere.
  */
 import { isNoteRefusal } from '@tidynotebook/core';
-import { transportFailedCode, type Problem } from './queue.ts';
+import { transportFailedCode } from './failure-codes.ts';
+import type { Problem } from './queue.ts';
 
 /** Reading one unknown property without asserting its shape. */
 function readProperty(value: unknown, key: string): unknown {

@@ -148,6 +148,15 @@ export function PlusIcon(props: IconProps): ReactNode {
   );
 }
 
+/** A minus icon, for one step less. */
+export function MinusIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <line x1="5" y1="12" x2="19" y2="12" />
+    </IconFrame>
+  );
+}
+
 /** A trash icon, for Trash and for the move to trash action. */
 export function TrashIcon(props: IconProps): ReactNode {
   return (
