@@ -108,6 +108,8 @@ export {
   taskRowActionsClassName,
   taskRowEditClassNames,
   taskRowEndClassName,
+  taskStepMarkClassName,
+  taskStepWordsClassName,
   taskPropertyRowClassName,
   taskTitleMatchClasses,
   textAreaClassName,

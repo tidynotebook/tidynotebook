@@ -565,6 +565,20 @@ export function taskRowEndClassName(): string {
 }
 
 /**
+ * The slot of the box, the plus or the link of a step, as classes. Under touch
+ * the words of a step have the padding of a touch row, so the slot starts at
+ * their first line.
+ */
+export function taskStepMarkClassName(): string {
+  return 'box-content flex h-5 min-w-4 shrink-0 items-center justify-center self-start coarse:py-touch-row';
+}
+
+/** The words of a step that a person cannot change, as classes. */
+export function taskStepWordsClassName(): string {
+  return 'min-w-0 flex-1 wrap-anywhere text-secondary text-strong coarse:py-touch-row';
+}
+
+/**
  * The slot of the actions button at the end of a task row, as classes. The
  * button is wider than its glyph, so a negative end margin puts the glyph on
  * the content edge, the way the task box is on the other edge. The rest of

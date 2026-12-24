@@ -92,7 +92,7 @@ export function TaskRowEditor({
       destinationOf={page.destinationOf}
       moved={(label) => page.change.show(`Moved to ${label}.`)}
       openPanel={(field, opener) =>
-        side.open?.(opener, field ? taskPanelFieldId(field) : undefined)
+        side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }
       moreDetails={!side.visible || side.overlay}
       focusTitle={editor.edit.focusTitle}

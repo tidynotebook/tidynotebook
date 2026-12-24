@@ -6,6 +6,7 @@ import {
   setStepText,
   type TaskStep,
 } from '../../lib/task-steps.ts';
+import type { Task } from '@tidynotebook/core';
 import { linkedTextParts } from '@tidynotebook/markdown';
 import {
   CheckIcon,
@@ -18,6 +19,8 @@ import {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
+  taskStepMarkClassName,
+  taskStepWordsClassName,
 } from '@tidynotebook/ui';
 import { taskPanelFieldId } from './task-panel-field.ts';
 
@@ -65,15 +68,17 @@ function StepWords({
 }) {
   // The step as it was when the person started to type.
   const [draft, setDraft] = useState<{ from: TaskStep; text: string }>();
+  // A second save of one draft could change another step with the same words.
+  const saving = useRef<typeof draft>(undefined);
   async function save() {
-    if (!draft) return;
+    if (!draft || saving.current === draft) return;
+    saving.current = draft;
     const { from, text } = draft;
-    if (
-      text.trim() !== from.text &&
-      !(await change((description) => setStepText(description, from, text)))
-    )
-      return;
-    setDraft((current) => (current === draft ? undefined : current));
+    const saved =
+      text.trim() === from.text ||
+      (await change((description) => setStepText(description, from, text)));
+    if (saved) setDraft((current) => (current === draft ? undefined : current));
+    else saving.current = undefined;
   }
   const closed = useEffectEvent(() => void save());
   // The panel can close with no blur of the field.
@@ -118,51 +123,54 @@ function Step({
       )
     : [];
   return (
-    <Inline role="listitem" gap={2} align="start">
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={step.done}
-        aria-label={step.text || 'Step with no words'}
-        disabled={!change}
-        className={taskCheckTargetClassName()}
-        onClick={() =>
-          void change?.((description) =>
-            setStepDone(description, step, !step.done),
-          )
-        }
-      >
-        <span
-          className={
-            'inline-flex items-center justify-center ' +
-            taskBoxClassName(step.done)
+    <Inline role="listitem" gap={3} align="start">
+      <span className={taskStepMarkClassName()}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={step.done}
+          aria-label={step.text || 'Step with no words'}
+          disabled={!change}
+          className={taskCheckTargetClassName()}
+          onClick={() =>
+            void change?.((description) =>
+              setStepDone(description, step, !step.done),
+            )
           }
         >
-          <CheckIcon
+          <span
             className={
-              step.done
-                ? undefined
-                : 'stroke-transparent forced-colors:forced-color-adjust-none'
+              'inline-flex items-center justify-center ' +
+              taskBoxClassName(step.done)
             }
-          />
-        </span>
-      </button>
-      <div className="min-w-0 flex-1 wrap-anywhere text-secondary text-strong">
-        {change ? (
-          <StepWords step={step} change={change} next={next} />
-        ) : (
+          >
+            <CheckIcon
+              className={
+                step.done
+                  ? undefined
+                  : 'stroke-transparent forced-colors:forced-color-adjust-none'
+              }
+            />
+          </span>
+        </button>
+      </span>
+      {change ? (
+        <StepWords step={step} change={change} next={next} />
+      ) : (
+        <span className={taskStepWordsClassName()}>
           <LinkedText text={step.text} />
-        )}
-      </div>
+        </span>
+      )}
       {links.map(({ href, text }) => (
-        <a
-          key={href}
-          {...linkProps(href, text)}
-          aria-label={`Open ${text}`}
-          className={taskMarkClassName()}
-        >
-          <LinkIcon className="size-icon-property shrink-0" />
-        </a>
+        <span key={href} className={taskStepMarkClassName()}>
+          <a
+            {...linkProps(href, text)}
+            aria-label={`Open ${text}`}
+            className={taskMarkClassName()}
+          >
+            <LinkIcon className="size-icon-property shrink-0" />
+          </a>
+        </span>
       ))}
     </Inline>
   );
@@ -186,8 +194,10 @@ function AddStep({
   const closed = useEffectEvent(() => void add());
   useEffect(() => () => closed(), []);
   return (
-    <Inline gap={2} align="start" className="text-muted">
-      <PlusIcon className="size-icon-property shrink-0" />
+    <Inline gap={3} align="start" className="text-muted">
+      <span className={taskStepMarkClassName()}>
+        <PlusIcon className="size-icon-property shrink-0" />
+      </span>
       <textarea
         ref={field}
         rows={1}
@@ -215,17 +225,17 @@ function AddStep({
 
 /** The words of a description and its steps, which the person can check off. */
 export function TaskDescription({
-  text,
+  task,
   change,
 }: {
-  text: string;
+  task: Pick<Task, 'id' | 'description'>;
   /** Saves a change of the steps, or `undefined` for a reader. */
   change: ChangeDescription | undefined;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   return (
-    <Stack gap={2} id={taskPanelFieldId('steps')}>
-      {descriptionBlocks(text).map((block, index) =>
+    <Stack gap={2} id={taskPanelFieldId('steps', task)}>
+      {descriptionBlocks(task.description).map((block, index) =>
         block.kind === 'text' ? (
           <p
             key={index}

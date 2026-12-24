@@ -268,14 +268,11 @@ export function TaskDetails({
       <TaskDetailsHeading overlay={overlay} />
       <Stack gap={3} padX={4} padY={3}>
         <TaskName title={task.title} edit={openEditor} />
-        <TaskDescription
-          text={task.description}
-          change={readOnly ? undefined : describe}
-        />
+        <TaskDescription task={task} change={readOnly ? undefined : describe} />
         <fieldset className="min-w-0" disabled={readOnly}>
           <legend className="sr-only">Fields of {task.title}</legend>
           <Stack gap={0}>
-            <div id={taskPanelFieldId('repeat')}>
+            <div id={taskPanelFieldId('repeat', task)}>
               <TaskFieldRow label="Repeat">
                 <TaskRepeatChoice
                   date={task.due?.date ?? ''}
@@ -292,7 +289,7 @@ export function TaskDetails({
               </TaskFieldRow>
             </div>
             {!done && (
-              <div id={taskPanelFieldId('reminders')}>
+              <div id={taskPanelFieldId('reminders', task)}>
                 <TaskReminders
                   task={task}
                   zone={zone}
@@ -304,7 +301,7 @@ export function TaskDetails({
                 />
               </div>
             )}
-            <div id={taskPanelFieldId('source')}>
+            <div id={taskPanelFieldId('source', task)}>
               <TaskSource
                 task={task}
                 readOnly={readOnly}
@@ -312,7 +309,7 @@ export function TaskDetails({
                 save={(url) => edit({ source: { url } })}
                 fallbackFocus={() =>
                   document
-                    .getElementById(taskPanelFieldId('source'))
+                    .getElementById(taskPanelFieldId('source', task))
                     ?.querySelector<HTMLElement>('button, a')
                     ?.focus()
                 }

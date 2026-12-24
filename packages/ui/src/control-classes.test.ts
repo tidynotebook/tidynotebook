@@ -48,6 +48,8 @@ import {
   taskMarkClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
+  taskStepMarkClassName,
+  taskStepWordsClassName,
   taskTitleMatchClasses,
   textAreaClassName,
   type ButtonSize,
@@ -913,6 +915,15 @@ await test('the task box sits on the content edge and keeps a touch target', () 
   assert.ok(actions.includes('-me-icon-button-edge'));
   assert.ok(actions.includes('coarse:-me-touch-icon-button-edge'));
   assert.ok(actions.includes('self-start'));
+});
+
+await test('the box of a step stays on the first line of its words', () => {
+  const words = inlineTextAreaClassName('step').split(' ');
+  assert.ok(words.includes('coarse:py-touch-row'));
+  assert.ok(
+    taskStepWordsClassName().split(' ').includes('coarse:py-touch-row'),
+  );
+  assert.ok(taskStepMarkClassName().split(' ').includes('coarse:py-touch-row'));
 });
 
 await test('task facts that wrap stay one text line apart under touch', () => {
