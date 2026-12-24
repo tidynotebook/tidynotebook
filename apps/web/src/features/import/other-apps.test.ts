@@ -368,6 +368,19 @@ await test('a page in HTML becomes a note, with the images in its text', async (
   assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'damaged' }]);
 });
 
+await test('an export of Notion in HTML loses the codes and keeps its links', async () => {
+  const { texts } = await imported(
+    await zipOf({
+      [`Home ${id('a')}.html`]: `<html><body><h1>Home</h1><p><a href="Home%20${id('a')}/Plan%20${id('b')}.html">Plan</a></p></body></html>`,
+      [`Home ${id('a')}/Plan ${id('b')}.html`]: '<h1>Plan</h1><p>x</p>',
+    }),
+  );
+  assert.deepEqual(texts, {
+    'Home.md': '# Home\n\n[Plan](Home/Plan.md)\n',
+    'Home/Plan.md': '# Plan\n\nx\n',
+  });
+});
+
 await test('a large image in the text of a page comes in', () => {
   const html = `<img src="data:image/png;base64,${'QUJD'.repeat(3_000_000)}" alt="a">`;
   const note = { path: 'a.html', name: 'a.md', origin: 0 };
