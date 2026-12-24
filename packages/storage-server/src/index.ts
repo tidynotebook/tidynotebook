@@ -161,7 +161,10 @@ export {
   type IdentityStoreHandle,
   type IdentityStoreOptions,
 } from './identity-store.ts';
-export type { SessionStanding } from './identity-store/actor-access.ts';
+export type {
+  AccountAccess,
+  SessionStanding,
+} from './identity-store/actor-access.ts';
 export {
   accountAuditEvents,
   accountIdentities,
