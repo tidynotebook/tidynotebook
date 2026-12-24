@@ -74,3 +74,24 @@ export function archiveNamesAllowed(bytes: number): boolean {
     Number.isSafeInteger(bytes) && bytes >= 0 && bytes <= maxArchiveNameBytes
   );
 }
+
+/**
+ * How many times its own size the files of an archive may hold together.
+ *
+ * Text deflates to a fraction of its size, and an archive that expands much
+ * further than text does is a bomb. A small archive may hold up to
+ * `minimumExpansionBytes` whatever its ratio.
+ */
+export const maxExpansionRatio = 100;
+const minimumExpansionBytes = 64 * 1024 * 1024;
+
+/** Whether an archive of `archiveBytes` may hold files of `bytes` together. */
+export function archiveExpansionAllowed(
+  bytes: number,
+  archiveBytes: number,
+): boolean {
+  return (
+    archiveBytesAllowed(bytes) &&
+    bytes <= Math.max(minimumExpansionBytes, maxExpansionRatio * archiveBytes)
+  );
+}

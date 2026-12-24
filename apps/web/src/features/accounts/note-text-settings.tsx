@@ -56,8 +56,8 @@ const textMembers = ['textSize', 'lineWidth', 'writingFont'] as const;
 
 export function NoteTextSettings(): ReactNode {
   const { display, problem, choose } = useDisplaySettings(textMembers);
-  const { accent, ...defaults } = defaultDisplayPreferences;
-  const isDefault = isDefaultDisplay({ ...display, accent });
+  const { accent, listSpacing, ...defaults } = defaultDisplayPreferences;
+  const isDefault = isDefaultDisplay({ ...display, accent, listSpacing });
 
   return (
     <SettingsSection
