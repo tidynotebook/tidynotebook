@@ -51,7 +51,7 @@ import {
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
-import { readProperty } from '../values.ts';
+import { readProperty, storableText } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { noContent } from '../plugins/register.ts';
 import {
@@ -122,6 +122,19 @@ export function readText(value: unknown, key: string): string {
 export function readOptionalText(value: unknown, key: string): string | null {
   const member = readProperty(value, key);
   return typeof member === 'string' ? member : null;
+}
+
+/**
+ * The name of a checkpoint in a request, in a form that the database stores.
+ *
+ * A name never decides whether a write is accepted, so a character that the
+ * database refuses is replaced and the words of the note are kept.
+ */
+export function readCheckpointMessage(body: unknown): string | null {
+  return readOptionalText(
+    { message: storableText(readProperty(body, 'message')) },
+    'message',
+  );
 }
 
 /** Fails with the domain code and the files that the failure refers to. */
@@ -369,7 +382,7 @@ export function submittedRevisions(body: unknown): readonly RevisionInput[] {
       deleted: readProperty(entry, 'deleted') === true,
       content: submittedContent(entry, fileId),
       clientTime: readText(entry, 'clientTime'),
-      message: readOptionalText(entry, 'message'),
+      message: readCheckpointMessage(entry),
       restoredFrom: readOptionalText(entry, 'restoredFrom'),
     };
   });
@@ -793,7 +806,7 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         content: markdownContent(
           submittedDocument(readProperty(body, 'document'), fileId),
         ),
-        message: readOptionalText(body, 'message'),
+        message: readCheckpointMessage(body),
         ids: submissionIds(body),
       });
       // A new file has no precondition header: the body states the file
@@ -853,7 +866,7 @@ export function createFileHandlers(store: FileStore): HandlerMap {
             ? contentOf(head, headEpoch)
             : markdownContent(submittedDocument(document, fileId)),
         deleted: false,
-        message: readOptionalText(body, 'message'),
+        message: readCheckpointMessage(body),
         ids: submissionIds(body),
       });
       return commitSingleFile(request, reply, {
@@ -900,7 +913,7 @@ export function createFileHandlers(store: FileStore): HandlerMap {
           submittedDocument(readProperty(body, 'document'), fileId),
         ),
         deleted: true,
-        message: readOptionalText(body, 'message'),
+        message: readCheckpointMessage(body),
         ids: submissionIds(body),
       });
       return commitSingleFile(request, reply, {

@@ -469,6 +469,38 @@ await test('a short listener gap ends with reconcile', async () => {
   await target.close();
 });
 
+await test('an unlock in a listener gap still tells that the account changed', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const accessCheckMs = 10;
+  const {
+    gateway: target,
+    listener,
+    stores,
+  } = gateway({ accessCheckMs, listenerGraceMs: 1_000 });
+  t.after(() => target.close());
+  await settle();
+  const socket = await openStream(target);
+  socket.receive(subscribe(1, [first]));
+  await settle();
+  stores.readable = [];
+  listener.hint({ kind: 'account', accountId: account });
+  await settle();
+
+  listener.lose();
+  stores.readable = [first];
+  listener.restore();
+  const before = socket.sent.length;
+  t.mock.timers.tick(accessCheckMs);
+  await settle();
+  assert.deepEqual(socket.sent.slice(before), [
+    { kind: 'account' },
+    { kind: 'reconcile', generation: 1 },
+  ]);
+  t.mock.timers.tick(accessCheckMs);
+  await settle();
+  assert.equal(socket.sent.length, before + 2);
+});
+
 await test('a long listener gap stops every stream', async () => {
   const { gateway: target, listener } = gateway({ listenerGraceMs: 5 });
   await settle();

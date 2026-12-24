@@ -14,6 +14,7 @@ await test('a stored value keeps each member that this release knows', () => {
       textSize: 99,
       lineWidth: 'wide',
       writingFont: 'a later font',
+      accent: 'Not a name',
       later: true,
     }),
     { ...defaultDisplayPreferences, lineWidth: 'wide' },
@@ -21,7 +22,12 @@ await test('a stored value keeps each member that this release knows', () => {
 });
 
 await test('a change keeps the members that it leaves out', () => {
-  const current = { textSize: 18, lineWidth: 'wide', writingFont: 'serif' };
+  const current = {
+    textSize: 18,
+    lineWidth: 'wide',
+    writingFont: 'serif',
+    accent: '#236b52',
+  };
   const stored = displayPreferencesOf(current);
   assert.deepEqual(changedDisplayPreferences(stored, { textSize: 20 }), {
     ...current,
@@ -37,6 +43,8 @@ await test('a change with a value that is not valid is refused', () => {
     { textSize: 16.5 },
     { lineWidth: 'huge' },
     { writingFont: 'comic' },
+    { accent: '#fff' },
+    { accent: 'url(x)' },
   ])
     assert.equal(changedDisplayPreferences(current, change), null);
 });

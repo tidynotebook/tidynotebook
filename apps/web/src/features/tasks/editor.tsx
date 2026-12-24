@@ -98,7 +98,7 @@ function TaskEditor({
   self,
   zone,
   initialDate,
-  initialTitle,
+  initialWords,
   workspaceId,
   workspaces,
   created,
@@ -111,7 +111,7 @@ function TaskEditor({
   self: TaskMember;
   zone: string;
   initialDate: string;
-  initialTitle: string;
+  initialWords: { title: string; description: string };
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   created: () => void;
@@ -125,10 +125,10 @@ function TaskEditor({
   const [kept] = useState(() => existing?.draft?.read());
   const [original, setOriginal] = useState(kept?.original ?? existing?.task);
   const [line, setLine] = useState(
-      kept?.line ?? original?.title ?? initialTitle,
+      kept?.line ?? original?.title ?? initialWords.title,
     ),
     [description, setDescription] = useState(
-      kept?.description ?? original?.description ?? '',
+      kept?.description ?? original?.description ?? initialWords.description,
     );
   const [date, setDate] = useState<string | null>(kept?.date ?? null),
     [time, setTime] = useState<string | null>(kept?.time ?? null),
@@ -791,7 +791,7 @@ export function TaskInlineEditor({
 }: Omit<
   ComponentProps<typeof TaskEditor>,
   | 'initialDate'
-  | 'initialTitle'
+  | 'initialWords'
   | 'workspaces'
   | 'created'
   | 'save'
@@ -893,7 +893,7 @@ export function TaskInlineEditor({
         },
       }}
       initialDate=""
-      initialTitle=""
+      initialWords={{ title: '', description: '' }}
       workspaces={[]}
       created={() => undefined}
       save={async () => undefined}

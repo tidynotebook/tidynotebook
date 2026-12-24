@@ -1,5 +1,5 @@
 /**
- * The size, the measure and the typeface of the text of a note.
+ * The text settings of a note and the accent of the app.
  *
  * The choice is kept on this device first, with the custom properties that it
  * sets, so the script of `apps/web/index.html` applies them before the first
@@ -16,6 +16,13 @@ import {
   type LineWidth,
   type WritingFont,
 } from '@tidynotebook/core';
+import { infoTextProperty } from './first-paint.ts';
+import {
+  themeProperties,
+  withAccent,
+  type Theme,
+  type ThemeFamily,
+} from '@tidynotebook/ui';
 
 /** The script of `apps/web/index.html` names the same key. */
 export const displayStorageKey = 'notesapp.display';
@@ -52,10 +59,35 @@ export function displayProperties(
   };
 }
 
+/**
+ * The custom properties that an accent changes on one theme.
+ *
+ * The page paints them over the theme, so the record of a device stays small.
+ */
+export function accentProperties(
+  theme: Theme,
+  accent: string,
+): Readonly<Record<string, string>> {
+  const plain = new Map(themeProperties(theme));
+  const changed = themeProperties(withAccent(theme, accent)).filter(
+    ([name, value]) => plain.get(name) !== value,
+  );
+  return changed.length === 0
+    ? {}
+    : {
+        ...Object.fromEntries(changed),
+        [infoTextProperty]: theme.tokens.accentText,
+      };
+}
+
+export type DisplayChange = Partial<DisplayPreferences>;
+
 type KeptDisplay = {
   readonly display: DisplayPreferences;
-  /** True when the person chose on this device. */
+  /** True when the person chose the text settings on this device. */
   readonly chosen: boolean;
+  /** True when the person chose the accent on this device. */
+  readonly accentChosen: boolean;
 };
 
 /** Reads the kept choice, or `null` when this device holds none. */
@@ -68,6 +100,7 @@ export function keptDisplay(source: string | null): KeptDisplay | null {
     return {
       display: displayPreferencesOf(members.get('display')),
       chosen: members.get('chosen') === true,
+      accentChosen: members.get('accentChosen') === true,
     };
   } catch {
     return null;
@@ -80,6 +113,18 @@ function readKept(): KeptDisplay | null {
   } catch {
     return null;
   }
+}
+
+/** The settings of the account, under each one that this device chose. */
+export function followedDisplay(
+  kept: KeptDisplay | null,
+  stored: DisplayPreferences,
+): DisplayPreferences {
+  if (kept === null) return stored;
+  return {
+    ...(kept.chosen ? kept.display : stored),
+    accent: kept.accentChosen ? kept.display.accent : stored.accent,
+  };
 }
 
 let painted: DisplayPreferences | null = null;
@@ -97,17 +142,42 @@ export function watchDisplay(changed: () => void): () => void {
 }
 
 /** Paints a choice and keeps it. False when this device cannot keep it. */
-function apply(display: DisplayPreferences, chosen: boolean): boolean {
+function apply(kept: KeptDisplay, family: ThemeFamily): boolean {
+  const { display } = kept;
   const properties = displayProperties(display);
-  const { style } = window.document.documentElement;
-  for (const [name, value] of Object.entries(properties))
-    style.setProperty(name, value);
+  const root = window.document.documentElement;
+  const shown = family.variants.find(({ id }) => id === root.dataset.themeId);
+  const moved = Object.entries(properties).filter(
+    ([name, value]) => root.style.getPropertyValue(name) !== value,
+  );
+  for (const [name, value] of [
+    ...moved,
+    // Every colour, because the last accent can have changed other ones.
+    ...(shown === undefined
+      ? []
+      : themeProperties(withAccent(shown, display.accent))),
+  ])
+    root.style.setProperty(name, value);
+  if (shown !== undefined) {
+    const info = accentProperties(shown, display.accent)[infoTextProperty];
+    if (info === undefined) root.style.removeProperty(infoTextProperty);
+    else root.style.setProperty(infoTextProperty, info);
+  }
   painted = display;
   for (const changed of watchers) changed();
   try {
     window.localStorage.setItem(
       displayStorageKey,
-      JSON.stringify({ display, chosen, properties }),
+      JSON.stringify({
+        ...kept,
+        properties,
+        accents: Object.fromEntries(
+          family.variants.map((theme) => [
+            theme.id,
+            accentProperties(theme, display.accent),
+          ]),
+        ),
+      }),
     );
     return true;
   } catch {
@@ -115,24 +185,51 @@ function apply(display: DisplayPreferences, chosen: boolean): boolean {
   }
 }
 
-/** Follows the account on a device whose person never chose. */
-export function followAccountDisplay(stored: DisplayPreferences): void {
-  if (readKept()?.chosen !== true) apply(displayPreferencesOf(stored), false);
+/** Paints what this device chose, and the account for the rest. */
+export function showDisplay(
+  stored: DisplayPreferences | undefined,
+  family: ThemeFamily,
+): void {
+  const kept = readKept();
+  apply(
+    {
+      chosen: kept?.chosen === true,
+      accentChosen: kept?.accentChosen === true,
+      display:
+        stored === undefined && kept !== null
+          ? kept.display
+          : followedDisplay(kept, displayPreferencesOf(stored)),
+    },
+    family,
+  );
 }
 
 /** The choice in force on this device before the page painted another one. */
 export function currentDisplay(
   stored: DisplayPreferences | undefined,
 ): DisplayPreferences {
-  return readKept()?.display ?? displayPreferencesOf(stored);
+  return followedDisplay(readKept(), displayPreferencesOf(stored));
 }
 
-export type DisplayChange = Partial<DisplayPreferences>;
-
-/** Paints a change of the person. False when this device cannot keep it. */
+/**
+ * Paints a change of the person. False when this device cannot keep it.
+ *
+ * The record of the device wins over what this tab shows, because another tab
+ * can have changed it.
+ */
 export function paintChange(
   current: DisplayPreferences,
   change: DisplayChange,
+  family: ThemeFamily,
 ): boolean {
-  return apply({ ...current, ...change }, true);
+  const kept = readKept();
+  const { accent, ...text } = change;
+  return apply(
+    {
+      display: { ...current, ...kept?.display, ...change },
+      chosen: kept?.chosen === true || Object.keys(text).length > 0,
+      accentChosen: kept?.accentChosen === true || accent !== undefined,
+    },
+    family,
+  );
 }

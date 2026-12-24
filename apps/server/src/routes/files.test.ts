@@ -8,7 +8,7 @@ import {
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
-import { commitBatch } from './files.ts';
+import { commitBatch, readCheckpointMessage } from './files.ts';
 
 const workspaceId = randomUUID();
 const fileId = randomUUID();
@@ -76,4 +76,13 @@ await test('a changeset commits in a store that prepares no notes', async () => 
     ),
     /commit in the plain store/,
   );
+});
+
+await test('a checkpoint keeps its name when one character cannot be stored', () => {
+  assert.equal(
+    readCheckpointMessage({ message: 'Plan 🥛 \ud83d and\0more' }),
+    'Plan 🥛 \ufffd and\ufffdmore',
+  );
+  assert.equal(readCheckpointMessage({ message: null }), null);
+  assert.equal(readCheckpointMessage({}), null);
 });
