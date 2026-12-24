@@ -196,9 +196,9 @@ await test('an accent shows on a theme whose quiet text is just above 7', () => 
     textMuted: '#545454',
   };
   for (const accentText of ['#0b3d91', '#5a5a00']) {
-    const theme = { ...plain, tokens: { ...tokens, accentText } };
+    const theme: Theme = { ...plain, tokens: { ...tokens, accentText } };
     for (const { id } of accents) {
-      const shown = withAccent(theme, id).tokens;
+      const shown: Theme['tokens'] = withAccent(theme, id).tokens;
       assert.notEqual(shown.accentText, accentText, id);
       const notice = derivedValue(shown, 'accentSurface');
       assert.ok(contrastRatio(shown.textMuted, notice) >= 4.5, id);
