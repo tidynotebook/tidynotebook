@@ -11,7 +11,7 @@ import type { DisplayChange } from './display-settings.ts';
 type Unsent = ReadonlyMap<string, DisplayChange>;
 
 function membersOf(
-  { textSize, lineWidth, writingFont, accent }: DisplayChange,
+  { textSize, lineWidth, writingFont, accent, listSpacing }: DisplayChange,
   keeps: (name: keyof DisplayChange) => boolean,
 ): DisplayChange {
   return {
@@ -19,6 +19,7 @@ function membersOf(
     ...(lineWidth !== undefined && keeps('lineWidth') && { lineWidth }),
     ...(writingFont !== undefined && keeps('writingFont') && { writingFont }),
     ...(accent !== undefined && keeps('accent') && { accent }),
+    ...(listSpacing !== undefined && keeps('listSpacing') && { listSpacing }),
   };
 }
 

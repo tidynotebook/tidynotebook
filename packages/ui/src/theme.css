@@ -297,6 +297,11 @@
   --spacing-menu-row: var(--spacing);
   /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
+  /*
+   * The space above and below the text of a row, which a person can set
+   * (`apps/web/src/lib/display-settings.ts`). A menu keeps its own.
+   */
+  --spacing-tree-row: var(--spacing);
   --spacing-list-row: calc(2 * var(--spacing));
   /*
    * A 1 px optical offset: it keeps a small label, such as a code span or the
