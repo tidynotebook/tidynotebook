@@ -1006,6 +1006,12 @@ export function createProblem(input: {
   };
 }
 
+/**
+ * SQLSTATE codes of a text parameter with a character that PostgreSQL cannot
+ * hold. Stored text never has one, so the request is always the source.
+ */
+const unstorableTextCodes = new Set(['22021', '22P05']);
+
 /** Status and code that an unexpected failure maps to. */
 export function classifyError(error: unknown): {
   status: number;
@@ -1141,6 +1147,14 @@ export function classifyError(error: unknown): {
       status: 423,
       code: 'account_locked',
       detail: domainTitles.account_locked,
+      issues: [],
+    };
+  if (refusal !== null && unstorableTextCodes.has(refusal))
+    return {
+      status: 400,
+      code: 'invalid_request',
+      detail:
+        'The request contains a character that cannot be stored, such as NUL.',
       issues: [],
     };
   if (error instanceof ConsentRequiredError)
