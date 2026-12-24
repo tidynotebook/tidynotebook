@@ -151,7 +151,7 @@ import {
 } from './notification-settings.tsx';
 import { TaskSettings } from './task-settings.tsx';
 import { GeneralSettings } from './general-settings.tsx';
-import { ThemeSettings } from './theme-settings.tsx';
+import { AppearanceSettings } from './appearance-settings.tsx';
 import { NoteTextSettings } from './note-text-settings.tsx';
 import {
   sectionOf,
@@ -922,7 +922,7 @@ export function SettingsModal({
   const sectionBodies: Record<SettingsSectionKey, ReactNode> = {
     'start-view': <GeneralSettings />,
     'task-time-zone': null,
-    appearance: <ThemeSettings />,
+    appearance: <AppearanceSettings />,
     'note-text': <NoteTextSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
