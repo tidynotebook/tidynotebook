@@ -533,7 +533,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/attention/attention.tsx",
       "match": "function `AttentionRoute`",
-      "size": 192
+      "size": 187
     },
     {
       "rule": "max-lines-per-function",
@@ -715,7 +715,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/pending-commands.ts",
       "match": "function `applyPendingTasks`",
-      "size": 31
+      "size": 30
     },
     {
       "rule": "complexity",
@@ -1015,7 +1015,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 315
+      "size": 290
     },
     {
       "rule": "complexity",

@@ -9,6 +9,22 @@ import {
 import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
 import type { TaskQueueEntry } from '@tidynotebook/sync';
 
+/**
+ * The queued changes that the screen shows. A change that waits in Needs
+ * attention is not one of them, so an undo of it has nothing to take back.
+ */
+function shown(entries: readonly TaskQueueEntry[]) {
+  const refused = new Set(
+    entries.flatMap(({ mutationId, refusal }) =>
+      refusal === null ? [] : [mutationId],
+    ),
+  );
+  return entries.filter(
+    ({ mutationId, follows = '' }) =>
+      !refused.has(mutationId) && !refused.has(follows),
+  );
+}
+
 export function applyPendingTasks(
   tasks: readonly Task[],
   completions: readonly TaskCompletion[],
@@ -30,16 +46,7 @@ export function applyPendingTasks(
     for (const completion of done.values())
       if (completion.taskId === id) done.delete(completion.id);
   };
-  const refused = new Set(
-    entries.flatMap(({ mutationId, refusal }) =>
-      refusal === null ? [] : [mutationId],
-    ),
-  );
-  for (const entry of entries) {
-    const { command, refusal, accepted, createdAt, sequence, follows } = entry;
-    if (refusal !== null) continue;
-    // A change that waits in Needs attention has nothing to undo.
-    if (follows !== undefined && refused.has(follows)) continue;
+  for (const { command, accepted, createdAt, sequence } of shown(entries)) {
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;

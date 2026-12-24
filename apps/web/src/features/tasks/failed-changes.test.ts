@@ -16,7 +16,7 @@ import {
   type TaskAnswer,
 } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { commandAgain } from '../attention/command-again.ts';
+import { applyTaskAgain } from '../attention/apply-task-again.ts';
 import { currentTasks } from './current-tasks.ts';
 
 const area = ['me', 'workspace'] as const;
@@ -211,9 +211,7 @@ async function setUp(
       );
       assert.ok(row);
       faults.delete(mutationId);
-      const command = await commandAgain(store, ...area, 'owner', row);
-      await store.tasks.resolve(...area, mutationId, command);
-      return command.body.mutationId;
+      return applyTaskAgain(store, ...area, 'owner', row);
     },
     discard: (mutationId: string) =>
       store.tasks.resolve(...area, mutationId, null),

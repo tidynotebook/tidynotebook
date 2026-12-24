@@ -56,7 +56,7 @@ import {
   retryParked,
   type ParkedPlace,
 } from './parked-actions.ts';
-import { commandAgain } from './command-again.ts';
+import { applyTaskAgain } from './apply-task-again.ts';
 import { taskChangeWords } from './task-change-words.ts';
 import { useNow } from '../../shell/now.ts';
 
@@ -376,18 +376,12 @@ export function AttentionRoute(): ReactNode {
               {tasks.map((entry) => {
                 const words = taskChangeWords(entry);
                 const applyAgain = async () => {
-                  const copy = await commandAgain(
+                  await applyTaskAgain(
                     store,
                     accountId,
                     workspaceId,
-                    role ?? 'viewer',
+                    role,
                     entry,
-                  );
-                  await store.tasks.resolve(
-                    accountId,
-                    workspaceId,
-                    entry.mutationId,
-                    copy,
                   );
                   return 'The task change is ready to send.';
                 };

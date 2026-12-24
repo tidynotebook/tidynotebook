@@ -209,6 +209,52 @@ async function resolveRefused(
   await resumeUndo(tables, row, last);
 }
 
+/** Stores the answer to one command, and corrects the ones behind it. */
+async function storeAnswer(
+  tables: Tables,
+  row: TaskQueueEntry & TaskPartition,
+  answer: Parameters<TaskQueueStore['settle']>[3],
+): Promise<void> {
+  const refusal =
+    'kind' in answer && answer.kind === 'refused'
+      ? answer.reason
+      : 'conflicts' in answer && answer.conflicts.length > 0
+        ? 'field_conflict'
+        : null;
+  const accepted =
+    refusal !== null || ('kind' in answer && answer.kind === 'refused')
+      ? undefined
+      : answer;
+  const revision = appliedRevision(accepted);
+  await tables.taskReceipts.put({
+    serverOrigin: row.serverOrigin,
+    accountId: row.accountId,
+    workspaceId: row.workspaceId,
+    mutationId: row.mutationId,
+    digest: row.digest,
+    result: 'kind' in answer ? answer.kind : 'emptied',
+    ...(revision !== undefined && { revision }),
+  });
+  const { failed: _tries, ...answered } = row;
+  if (refusal !== null) {
+    await tables.taskQueue.put({
+      ...answered,
+      refusal,
+      conflicts: 'conflicts' in answer ? answer.conflicts : [],
+      ...('failed' in answer && answer.failed && { failed: answer.failed }),
+    });
+    await pauseUndo(tables, row);
+  } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
+  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+  if (refusal !== null && !isChanged) await closeGap(tables, row);
+  else if ('task' in answer)
+    await followAnswer(tables, row, {
+      revision: answer.task.revision,
+      isChanged,
+      conflicts: 'conflicts' in answer ? answer.conflicts : [],
+    });
+}
+
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const { serverOrigin, db, tables } = ctx;
   const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
@@ -465,47 +511,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               row.accepted
             )
               return;
-            const refusal =
-              'kind' in answer && answer.kind === 'refused'
-                ? answer.reason
-                : 'conflicts' in answer && answer.conflicts.length > 0
-                  ? 'field_conflict'
-                  : null;
-            const accepted =
-              refusal !== null ||
-              ('kind' in answer && answer.kind === 'refused')
-                ? undefined
-                : answer;
-            const revision = appliedRevision(accepted);
-            await tables.taskReceipts.put({
-              serverOrigin,
-              accountId,
-              workspaceId,
-              mutationId: entry.mutationId,
-              digest: entry.digest,
-              result: 'kind' in answer ? answer.kind : 'emptied',
-              ...(revision !== undefined && { revision }),
-            });
-            const { failed: _tries, ...answered } = row;
-            if (refusal !== null) {
-              await tables.taskQueue.put({
-                ...answered,
-                refusal,
-                conflicts: 'conflicts' in answer ? answer.conflicts : [],
-                ...('failed' in answer &&
-                  answer.failed && { failed: answer.failed }),
-              });
-            } else if (accepted)
-              await tables.taskQueue.put({ ...answered, accepted });
-            if (refusal !== null) await pauseUndo(tables, row);
-            const isChanged = 'task' in answer && answer.kind !== 'unchanged';
-            if (refusal !== null && !isChanged) await closeGap(tables, row);
-            else if ('task' in answer)
-              await followAnswer(tables, row, {
-                revision: answer.task.revision,
-                isChanged,
-                conflicts: 'conflicts' in answer ? answer.conflicts : [],
-              });
+            await storeAnswer(tables, row, answer);
           },
         ),
       );
