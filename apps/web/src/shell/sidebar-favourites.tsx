@@ -36,8 +36,8 @@ import {
 
 const headingId = 'sidebar-favourites';
 
-/** The space around a name of two lines, where a finger uses the row. */
-const namePadding = { fine: 0, coarse: 1 } as const;
+/** The space that gives a name the height of a touch target. */
+const namePadding = { fine: 0, coarse: 3 } as const;
 
 /** The notes and folders that the person put above the tree. */
 export function SidebarFavourites({
@@ -156,7 +156,7 @@ function FavouriteName({
   const shared = {
     ref: (element: HTMLElement | null) =>
       list.register(favoriteKey(item), element),
-    className: `${treeRowNameClassName} min-w-0 flex-1 coarse:min-h-touch-target`,
+    className: `${treeRowNameClassName} min-w-0 flex-1`,
     onKeyDown(event: KeyboardEvent): void {
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
