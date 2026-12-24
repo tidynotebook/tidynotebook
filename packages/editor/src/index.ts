@@ -38,6 +38,7 @@ export type {
 } from './commands.ts';
 export type { NoteChoice, NoteLinkSource } from './completion.ts';
 export type { SlashCommand } from './slash-menu.ts';
+export type { NoteTagSource, TagChoice } from './note-tags.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
 export type {

@@ -57,6 +57,7 @@ import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { spellCheck } from './spell-check.ts';
 import { slashCommands, type SlashCommand } from './slash-menu.ts';
+import { noteTags, type NoteTagSource } from './note-tags.ts';
 
 /** Optional behavior beyond the required creation signature. */
 export type CreateEditorOptions = {
@@ -128,6 +129,11 @@ export type CreateEditorOptions = {
    * tools of the application. No slash menu opens when absent.
    */
   readonly slashCommands?: readonly SlashCommand[] | undefined;
+  /**
+   * The tags of the workspace, and what opens one. When absent, a tag has its
+   * look and no action.
+   */
+  readonly tags?: NoteTagSource | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -250,7 +256,9 @@ export function createEditor(
       placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
       textMetrics(),
+      // After the keys of a link, so Alt+Enter opens a link first.
       saveKeymap,
+      noteTags(options.tags),
       editorCommands(),
       slashCommands(options.slashCommands ?? []),
       ...(options.onTableMenu === undefined

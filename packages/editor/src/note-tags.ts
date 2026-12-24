@@ -30,6 +30,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import {
+  restOfTag,
   scanTags,
   tagBeingTyped,
   tagKey,
@@ -66,7 +67,7 @@ export function tagsIn(
   const found: TagMark[] = [];
   let read = -1;
   for (const { from, to } of ranges)
-    for (let at = Math.max(from, read + 1); at <= to; ) {
+    for (let at = Math.max(from, read + 1); at <= to;) {
       const line = state.doc.lineAt(at);
       for (const mark of line.text.includes('#') ? scanTags(line.text) : []) {
         const start = line.from + mark.from;
@@ -178,14 +179,13 @@ function tagOption({ name, notes }: TagChoice): Completion {
   };
 }
 
-/** The rest of the tag after the caret, which a choice replaces. */
-const restOfTag = /^[\p{L}\p{M}\p{N}_/-]+/u;
-
 /**
  * Offers the tags of the notes after a `#`.
  *
- * A `#` that is the first character of a line is the start of a heading as
- * often as of a tag, so the list waits there for the first letter.
+ * A choice replaces the whole tag, also its part after the caret. The list
+ * waits for the first letter in two places: at the start of a line, where a
+ * `#` starts a heading as often as a tag, and before a word, where a person
+ * makes a tag of that word and Enter must not replace it.
  */
 export async function tagCompletion(
   context: CompletionContext,
@@ -196,12 +196,17 @@ export async function tagCompletion(
   const line = state.doc.lineAt(pos);
   const typed = tagBeingTyped(line.text.slice(0, pos - line.from));
   if (typed === null) return null;
-  if (typed.query === '' && typed.from === 0 && !context.explicit) return null;
+  const rest = restOfTag(line.text.slice(pos - line.from));
+  if (
+    typed.query === '' &&
+    (typed.from === 0 || rest !== '') &&
+    !context.explicit
+  )
+    return null;
   const from = line.from + typed.from;
   if (insideLiteral(state, from + 1)) return null;
   const options = matchingTags(await choices(), typed.query).map(tagOption);
   if (context.aborted || options.length === 0) return null;
-  const rest = restOfTag.exec(line.text.slice(pos - line.from))?.[0] ?? '';
   return { from, to: pos + rest.length, options, filter: false };
 }
 

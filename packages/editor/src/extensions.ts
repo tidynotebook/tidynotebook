@@ -53,6 +53,7 @@ import { typedMarkers } from './typed-markers.ts';
 import { tableControls } from './table-controls.ts';
 import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
+import { tagCompletion } from './note-tags.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
 
