@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import type pg from 'pg';
 import type { Actor } from '@tidynotebook/core';
 import { actorOf, signUp } from '../testing/accounts.ts';
 import {
@@ -43,26 +42,23 @@ async function migrate(
   readsRefusedText = false,
 ): Promise<number> {
   const client = await database.admin.connect();
-  let reads = 0;
-  const watched = new Proxy(client, {
-    get(target, name) {
-      if (name !== 'query') return Reflect.get(target, name, target) as unknown;
-      return async (text: string, values?: unknown[]) => {
-        const result = await target.query<{ markdown?: string }>(text, values);
-        if (!text.startsWith('select c.markdown')) return result;
-        reads += 1;
-        if (reads > 1) return result;
-        await afterRead();
-        return readsRefusedText
-          ? { ...result, rows: [{ markdown: refusedText }] }
-          : result;
-      };
+  const query = client.query.bind(client);
+  let hasRead = false;
+  Object.assign(client, {
+    query: async (text: string, values: unknown[] = []) => {
+      const result = await query(text, values);
+      if (hasRead || !text.startsWith('select c.markdown')) return result;
+      hasRead = true;
+      await afterRead();
+      return readsRefusedText
+        ? { ...result, rows: [{ markdown: refusedText }] }
+        : result;
     },
-  }) as pg.PoolClient;
+  });
   try {
-    return (await migrateSearchIndex(watched)).writtenRows;
+    return (await migrateSearchIndex(client)).writtenRows;
   } finally {
-    client.release();
+    client.release(true);
   }
 }
 

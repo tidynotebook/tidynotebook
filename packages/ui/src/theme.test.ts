@@ -34,7 +34,6 @@ import {
   syntaxPropertyNames,
   themePropertyName,
   themePropertyNames,
-  textContrastMinimum,
   toneSurfaceBlend,
   themeProperties,
   type Theme,
