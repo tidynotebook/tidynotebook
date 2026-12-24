@@ -23,6 +23,7 @@ import { Inset, noteEditorGutterClassName } from '@tidynotebook/ui';
 import { noteRowClassName } from '../../lib/note-column.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import { ActiveNoteScope } from './active-note.tsx';
+import { FoundPlaceTarget } from './found-place.tsx';
 import { HeadingLinkTarget } from './heading-links.tsx';
 import { NotePresence } from './live-note.tsx';
 import { LongNoteMetricsScope } from './long-note-metrics.tsx';
@@ -80,6 +81,7 @@ export function NoteEditor(props: NoteEditorProps): ReactNode {
   return (
     <ActiveNoteScope>
       <HeadingLinkTarget />
+      <FoundPlaceTarget />
       <LongNoteMetricsScope initialText={props.initialText}>
         <NoteEditorBody
           {...props}

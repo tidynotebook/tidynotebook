@@ -30,7 +30,7 @@ import {
 } from '@tidynotebook/markdown';
 import { filterTest, noContents } from './note-filters.ts';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
-import { excerptOf } from './search-excerpt.ts';
+import { excerptOf, excerptsOf, type NoteExcerpts } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
 import { createTermLists, type TermLists } from './term-lists.ts';
 
@@ -69,6 +69,24 @@ export type NoteUse = {
   readonly zone: string | null;
 };
 
+/** How a list of notes is sorted: the best match, the last changed, a name. */
+export type NoteSort = 'match' | 'changed' | 'name';
+
+/** One note of a list, with its places that match. */
+export type ListedNote = NoteExcerpts & {
+  readonly fileId: string;
+  readonly path: string;
+};
+
+export type NoteList = {
+  /** How many notes match, also those past the limit. */
+  readonly total: number;
+  readonly notes: readonly ListedNote[];
+};
+
+/** The most excerpts that a list gives for one note. */
+export const mostExcerpts = 20;
+
 export type NoteIndex = {
   /** Adds one note or replaces it. Its text waits for `readNext`. */
   readonly put: (file: LocalSearchFile) => void;
@@ -95,6 +113,8 @@ export type NoteIndex = {
    * pass, the last changed first.
    */
   readonly search: (query: string, limit?: number) => readonly SearchHit[];
+  /** The first notes of all that match, with each place that matches. */
+  readonly list: (query: string, sort: NoteSort, limit: number) => NoteList;
   /** The tags of each parsed note, and the notes of each tag. */
   readonly tags: () => readonly TagNotes[];
 };
@@ -188,31 +208,68 @@ function lastChanged(
     .map(({ entry }) => entry);
 }
 
+const byName = new Intl.Collator('en', { numeric: true });
+
+/** The notes in the order that a person chose. */
+function sorted(
+  found: readonly Entry[],
+  sort: NoteSort | undefined,
+  changedAt: (entry: Entry) => number | null,
+): readonly Entry[] {
+  if (sort === undefined || sort === 'match') return found;
+  return [...found].sort(
+    sort === 'name'
+      ? (left, right) =>
+          byName.compare(noteTitle(left.path), noteTitle(right.path)) ||
+          byName.compare(left.path, right.path)
+      : (left, right) => (changedAt(right) ?? 0) - (changedAt(left) ?? 0),
+  );
+}
+
 const sizeOf = (notes: number, bodies: number, words: number) => ({
   notes,
   averageLength: Math.max(1, words / Math.max(1, bodies)),
 });
 
+/**
+ * The signals without the opens. A person opens the notes of a list one after
+ * the other, and an open must not move a note in that list.
+ */
+const changesOnly = (
+  signals: ReadonlyMap<string, NoteSignals>,
+): ReadonlyMap<string, NoteSignals> =>
+  new Map(
+    Array.from(signals, ([fileId, { changedAt }]) => [
+      fileId,
+      { changedAt, openedAt: null, opens: 0 },
+    ]),
+  );
+
+type Source = NoteUse & {
+  readonly lists: TermLists;
+  readonly entries: readonly (Entry | undefined)[];
+  readonly now: number;
+  /** The size of the index after `readFor`. */
+  readonly size: () => ReturnType<typeof sizeOf>;
+  /** Parses waiting notes that can hold the words and can pass. */
+  readonly readFor: (
+    parts: readonly QueryPart[],
+    canPass: (entry: Entry) => boolean,
+  ) => void;
+};
+
+/** The entries that answer a query, the best first, and its parts. */
 function searchEntries(
   query: string,
   limit: number,
-  source: NoteUse & {
-    readonly lists: TermLists;
-    readonly entries: readonly (Entry | undefined)[];
-    readonly now: number;
-    /** The size of the index after `readFor`. */
-    readonly size: () => ReturnType<typeof sizeOf>;
-    /** Parses waiting notes that can hold the words and can pass. */
-    readonly readFor: (
-      parts: readonly QueryPart[],
-      canPass: (entry: Entry) => boolean,
-    ) => void;
-  },
-): readonly SearchHit[] {
+  source: Source,
+  /** The order of the search page. The palette gives none. */
+  sort?: NoteSort,
+): { readonly found: readonly Entry[]; readonly parts: readonly QueryPart[] } {
   const { lists, entries, signals, now } = source;
   const { text, filters } = readFilters(query, now, source.zone);
   const parts = queryParts(text);
-  if (parts.length === 0 && filters.length === 0) return [];
+  if (parts.length === 0 && filters.length === 0) return { found: [], parts };
   const changedAt = ({ fileId }: Entry): number | null =>
     signals.get(fileId)?.changedAt ?? null;
   // These filters need no text of a note.
@@ -231,10 +288,43 @@ function searchEntries(
       : rankMatches(
           text,
           parts,
-          { lists, notes: entries, size: source.size(), signals, now, passes },
+          {
+            lists,
+            notes: entries,
+            size: source.size(),
+            signals: sort === undefined ? signals : changesOnly(signals),
+            now,
+            passes,
+          },
           limit,
         );
-  return found.map((entry) => hitOf(entry, parts));
+  return { found: sorted(found, sort, changedAt), parts };
+}
+
+const hitsOf = ({
+  found,
+  parts,
+}: ReturnType<typeof searchEntries>): readonly SearchHit[] =>
+  found.map((entry) => hitOf(entry, parts));
+
+/** The first notes of all that match, with their excerpts. */
+function listEntries(
+  query: string,
+  sort: NoteSort,
+  limit: number,
+  source: Source,
+): NoteList {
+  const { found, parts } = searchEntries(query, Infinity, source, sort);
+  return {
+    total: found.length,
+    notes: found.slice(0, limit).map(({ fileId, path, body }) => ({
+      fileId,
+      path,
+      ...(body === null
+        ? { excerpts: [], more: false }
+        : excerptsOf(body.text, body.folded, parts, mostExcerpts)),
+    })),
+  };
 }
 
 /** A new index with no note. */
@@ -270,9 +360,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
   /** Takes a note that is gone out of the lists, so its place is free. */
   const clear = (place: number, entry: Entry): void => {
     lists.removeName(place, nameTerms(entry));
-    if (entry.body !== null) {
+    if (entry.body !== null)
       lists.removeBody(place, bodyTerms(entry.body.folded));
-    }
     freePlaces.push(place);
   };
 
@@ -361,6 +450,15 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     }
   };
 
+  const source = (): Source => ({
+    lists,
+    entries,
+    ...known,
+    now: now(),
+    size: () => sizeOf(places.size, bodies, bodyWords),
+    readFor: waiting.size === 0 ? () => {} : readFor,
+  });
+
   return {
     put,
     remove,
@@ -388,14 +486,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     },
     parses: () => parses,
     search: (query, limit = defaultSearchLimit) =>
-      searchEntries(query, limit, {
-        lists,
-        entries,
-        ...known,
-        now: now(),
-        size: () => sizeOf(places.size, bodies, bodyWords),
-        readFor: waiting.size === 0 ? () => {} : readFor,
-      }),
+      hitsOf(searchEntries(query, limit, source())),
+    list: (query, sort, limit) => listEntries(query, sort, limit, source()),
     tags: () => tagsIn(entries),
   };
 }
