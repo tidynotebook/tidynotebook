@@ -58,7 +58,7 @@ import {
   anchorOfDraft,
   byteLength,
   draftRow,
-  expectedHeadOfParent,
+  expectedHeadOfNextSave,
   nextCheckpointSequence,
   nextQueueSequence,
   parentOfNextSave,
@@ -467,7 +467,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             // a precondition taken from it would tell the server that this
             // save had seen that version.
             expectedHeads: {
-              [fileId]: await expectedHeadOfParent(
+              [fileId]: await expectedHeadOfNextSave(
                 ctx,
                 accountId,
                 workspaceId,

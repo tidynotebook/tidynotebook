@@ -991,6 +991,198 @@ await test('a stale save after a rename elsewhere keeps the new name', async () 
   assert.equal(state.revisions.get(stale.id)?.path, 'notes/renamed.md');
 });
 
+type Move = { readonly path: string; readonly deleted?: boolean };
+
+/**
+ * Sends the saves of one device as one changeset after another device moved
+ * the note, and answers the accepted path of each save.
+ */
+async function pathsAfterMoves(
+  elsewhere: readonly Move[],
+  saves: readonly Move[],
+): Promise<{
+  readonly paths: readonly string[];
+  readonly path: string | undefined;
+  readonly replayed: readonly string[];
+}> {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const actor = actorWith(['read', 'write']);
+  const fileId = id('f');
+  const first = await revision({
+    fileId,
+    path: 'notes/one.md',
+    content: content('one'),
+  });
+  accepted(await commitChangeset(store, actor, changeset([first]), 'seed'));
+  let head = first.id;
+  for (const { path, deleted = false } of elsewhere) {
+    const move = await revision({
+      fileId,
+      path,
+      parents: [head],
+      deleted,
+      content: seenOnly('one'),
+    });
+    accepted(
+      await commitChangeset(
+        store,
+        actor,
+        changeset([move], { expectedHeads: { [fileId]: head } }),
+        move.id,
+      ),
+    );
+    head = move.id;
+  }
+  const chain: RevisionInput[] = [];
+  let text = 'one';
+  for (const { path, deleted = false } of saves) {
+    const next = `${text} ${String(chain.length + 2)}`;
+    chain.push(
+      await revision({
+        fileId,
+        path,
+        parents: [chain.at(-1)?.id ?? first.id],
+        deleted,
+        content: deleted ? seenOnly(text) : content(next, text),
+      }),
+    );
+    if (!deleted) text = next;
+  }
+  const input = changeset(chain, { expectedHeads: { [fileId]: first.id } });
+  const send = async () =>
+    accepted(
+      await commitChangeset(store, actor, input, 'queued'),
+    ).revisions.map((entry) => entry.path);
+  const paths = await send();
+  const { path } = state.files.get(fileId) ?? {};
+  return { paths, path, replayed: await send() };
+}
+
+const one = 'notes/one.md';
+const two = 'notes/two.md';
+const three = 'notes/three.md';
+const renamed = 'notes/renamed.md';
+
+const queuedSaves: readonly {
+  readonly name: string;
+  readonly elsewhere?: readonly Move[];
+  readonly saves: readonly Move[];
+  readonly paths: readonly string[];
+}[] = [
+  {
+    name: 'two saves keep the new name',
+    saves: [{ path: one }, { path: one }],
+    paths: [renamed, renamed],
+  },
+  {
+    name: 'four saves keep the new name',
+    saves: [{ path: one }, { path: one }, { path: one }, { path: one }],
+    paths: [renamed, renamed, renamed, renamed],
+  },
+  {
+    name: 'a rename between the saves wins for the later ones',
+    saves: [{ path: one }, { path: two }, { path: two }],
+    paths: [renamed, two, two],
+  },
+  {
+    name: 'a rename in the first save wins for all of them',
+    saves: [{ path: two }, { path: two }],
+    paths: [two, two],
+  },
+  {
+    name: 'a rename away and back to the first name wins',
+    saves: [{ path: two }, { path: one }, { path: one }],
+    paths: [two, one, one],
+  },
+  {
+    name: 'two renames elsewhere give the last name',
+    elsewhere: [{ path: three }, { path: renamed }],
+    saves: [{ path: one }, { path: one }],
+    paths: [renamed, renamed],
+  },
+  {
+    name: 'a move to another folder stays',
+    elsewhere: [{ path: 'archive/one.md' }],
+    saves: [{ path: one }, { path: one }],
+    paths: ['archive/one.md', 'archive/one.md'],
+  },
+  {
+    name: 'text for a renamed note in Trash comes back at the new name',
+    elsewhere: [{ path: renamed }, { path: renamed, deleted: true }],
+    saves: [{ path: one }, { path: one }],
+    paths: [renamed, renamed],
+  },
+  {
+    name: 'a move to Trash and back keeps the new name',
+    saves: [{ path: one }, { path: one, deleted: true }, { path: one }],
+    paths: [renamed, renamed, renamed],
+  },
+];
+for (const {
+  name,
+  elsewhere = [{ path: renamed }],
+  saves,
+  paths,
+} of queuedSaves)
+  await test(`queued saves after a move elsewhere: ${name}`, async () => {
+    const outcome = await pathsAfterMoves(elsewhere, saves);
+    assert.deepEqual(outcome.paths, paths);
+    assert.equal(outcome.path, paths.at(-1));
+    assert.deepEqual(outcome.replayed, paths);
+  });
+
+await test('each file of a changeset keeps its own names', async () => {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const actor = actorWith(['read', 'write']);
+  const a = await revision({ fileId: id('f'), path: 'old/a.md' });
+  const b = await revision({ fileId: id('f'), path: 'old/b.md' });
+  const c = await revision({ fileId: id('f'), path: 'old/c.md' });
+  const files = [a, b, c];
+  accepted(await commitChangeset(store, actor, changeset(files), 'seed'));
+  const heads = Object.fromEntries(files.map((file) => [file.fileId, file.id]));
+  const save = (parent: RevisionInput, path: string) =>
+    revision({
+      fileId: parent.fileId,
+      path,
+      parents: [parent.id],
+      content: seenOnly(`# ${parent.path}\n`),
+    });
+  // Another device moves the folder of the first two notes.
+  accepted(
+    await commitChangeset(
+      store,
+      actor,
+      changeset([await save(a, 'new/a.md'), await save(b, 'new/b.md')], {
+        expectedHeads: {
+          [a.fileId]: a.id,
+          [b.fileId]: b.id,
+        },
+      }),
+      'folder',
+    ),
+  );
+  const firsts = await Promise.all(files.map((file) => save(file, file.path)));
+  const later = await Promise.all(
+    firsts.map((first) =>
+      save(first, first.fileId === b.fileId ? 'old/mine.md' : first.path),
+    ),
+  );
+  accepted(
+    await commitChangeset(
+      store,
+      actor,
+      changeset([...firsts, ...later], { expectedHeads: heads }),
+      'queued',
+    ),
+  );
+  assert.deepEqual(
+    files.map((file) => state.files.get(file.fileId)?.path),
+    ['new/a.md', 'old/mine.md', 'old/c.md'],
+  );
+});
+
 await test('one locked head read serves all files and revisions of a changeset', async () => {
   const state = workspaceWith('owner');
   const store = fakeStore(state);

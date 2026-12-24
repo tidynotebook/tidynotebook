@@ -147,7 +147,9 @@ export type DocumentWrite = {
  * One atomic operation over one or more files.
  *
  * `expectedHeads[fileId]` is the accepted head that the client saw. The value
- * `null` means that the file must not exist in accepted state. `mutationId`
+ * `null` means that the file must not exist in accepted state. A save of a note
+ * can name an older head than its parent. The path of that head then shows if
+ * the client renamed the note or only carried its older path. `mutationId`
  * identifies a retry of the same operation.
  */
 export type ChangesetInput = {

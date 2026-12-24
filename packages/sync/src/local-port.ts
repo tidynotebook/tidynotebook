@@ -1049,8 +1049,8 @@ export type LocalStore = {
    *
    * Each result removes exactly its mutation's queue entry, marks its
    * checkpoints accepted, moves the accepted heads to the acknowledged
-   * revisions, advances the mutable precondition of its first pending child,
-   * and stores the receipt. Drafts and checkpoints created after the
+   * revisions, advances the mutable precondition of each unsent save that
+   * follows it, and stores the receipt. Drafts and checkpoints created after the
    * submission are preserved. Acknowledging the same mutation twice does
    * nothing.
    *

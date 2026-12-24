@@ -1015,19 +1015,13 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "async function",
-      "size": 37
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/queue.ts",
-      "match": "async function",
-      "size": 169
+      "size": 30
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 479
+      "size": 455
     },
     {
       "rule": "complexity",
