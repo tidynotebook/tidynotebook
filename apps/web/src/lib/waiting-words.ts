@@ -58,9 +58,8 @@ async function writeVersion(
     note.text !== readDocumentText(note.document.bytes)
   )
     return false;
-  // Another tab can have saved the words, or Trash can have arrived. This read
-  // follows the read of the note: a deletion after it is newer than the version
-  // that this function writes, so the server keeps the deletion.
+  // Another tab can have saved the words, or Trash can have arrived. A Trash
+  // that arrives after this read is undone, as by each save on its way.
   const [words] = await store.waitingWords(accountId, workspaceId, fileId);
   if (words?.sendsAtStart !== true) return false;
   const names = await store.listHeldPaths(accountId, workspaceId);
@@ -146,36 +145,78 @@ async function allSent(
   }
 }
 
+/** Settles with the answer of `work`, or with `late` after `limitMs`. */
+async function within<T>(
+  limitMs: number,
+  work: Promise<T>,
+  late: T,
+): Promise<T> {
+  const { promise: atLimit, resolve } = Promise.withResolvers<T>();
+  const timer = setTimeout(() => resolve(late), limitMs);
+  try {
+    return await Promise.race([work, atLimit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The open notes of this tab. */
+export type OpenNotes = {
+  readonly save: () => Promise<void>;
+  /** Whether a note shows words that this device does not hold. */
+  readonly unwritten: () => boolean;
+};
+
 /**
- * Whether work of this workspace waits on this device when the person signs
- * out. With a connection, the work goes to the server first, for `limitMs` at
- * most.
+ * The work that a sign-out finds: `unsent` work is on this device and not on
+ * the server, `unwritten` words are only on the screen, and `unknown` means
+ * that the store of this device gave no answer.
  */
-export async function workWaits(
+export type WaitingWork = 'none' | 'unsent' | 'unwritten' | 'unknown';
+
+async function readWaitingWork(
+  store: WordsStore,
+  { accountId, workspaceId }: WordsPlace,
+): Promise<WaitingWork> {
+  const notes = await store.waitingWords(accountId, workspaceId);
+  const saves = await store.pending(accountId, workspaceId);
+  const kept = await store.recover(accountId, workspaceId);
+  return notes.length + saves.length + kept.length > 0 ? 'unsent' : 'none';
+}
+
+/**
+ * The work of this workspace that waits when the person signs out. With a
+ * connection, the work goes to the server first, for `limitMs` at most. The
+ * reads after that have the same limit, because a blocked store never answers.
+ */
+export async function findWaitingWork(
   store: WordsStore,
   place: WordsPlace,
   maySend: boolean,
-  saveOpenNotes: () => Promise<void>,
+  openNotes: OpenNotes,
   limitMs = settleLimitMs,
-): Promise<boolean> {
-  const { accountId, workspaceId } = place;
+): Promise<WaitingWork> {
   const limit = new AbortController();
   const { signal } = limit;
   const send = async (): Promise<void> => {
-    await saveOpenNotes();
+    await openNotes.save();
     if (!maySend) return;
     const mayWrite = () => Promise.resolve(!signal.aborted);
     await saveWaitingWords(store, place, mayWrite);
     await allSent(store, place, signal);
   };
-  const { promise: atLimit, resolve } = Promise.withResolvers<void>();
-  const timer = setTimeout(resolve, limitMs);
   // Work that did not go out stays, and the reads below find it.
-  await Promise.race([send().catch(() => {}), atLimit]);
-  clearTimeout(timer);
+  await within(
+    limitMs,
+    send().catch(() => {}),
+    undefined,
+  );
   limit.abort();
-  const notes = await store.waitingWords(accountId, workspaceId);
-  const saves = await store.pending(accountId, workspaceId);
-  const kept = await store.recover(accountId, workspaceId);
-  return notes.length > 0 || saves.length > 0 || kept.length > 0;
+  const found = await within(
+    limitMs,
+    readWaitingWork(store, place).catch(() => 'unknown' as const),
+    'unknown',
+  );
+  // No question can keep these words, so they come before the other answers.
+  return openNotes.unwritten() ? 'unwritten' : found;
 }

@@ -62,6 +62,7 @@ class Harness {
         this.leaseListeners.delete(listener);
       };
     },
+    look: () => {},
     stop: () => Promise.resolve(),
   };
 

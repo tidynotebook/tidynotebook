@@ -196,7 +196,7 @@ export function AppProviders({
       earlyList.current = null;
       setGeneration((current) => current + 1);
     }
-    void end().catch(() => reportError('Sign-out failed. Try again.'));
+    return end().catch(() => reportError('Sign-out failed. Try again.'));
   }, [signedOutStore, invalidateSession, reportError]);
 
   const sessionValue = useMemo<SessionValue>(

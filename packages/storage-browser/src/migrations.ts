@@ -324,6 +324,7 @@ export function validateLease(value: unknown): LeaseRow {
     key: 'worker',
     ownerId: text(row, 'ownerId', 'lease'),
     expiresAt: count(row, 'expiresAt', 'lease'),
+    provable: row['provable'] === true,
   };
 }
 

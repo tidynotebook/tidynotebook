@@ -20,25 +20,23 @@ import {
   releaseWorkerLease,
   type LeaseStore,
 } from './lease.ts';
+import type { LeaseState } from './local-port.ts';
 
 /** The three lease calls of the port, over one row, with a fake clock. */
 function leaseStore(now: () => number): LeaseStore {
-  let row: { ownerId: string; expiresAt: number } | null = null;
+  let row: LeaseState | null = null;
   return {
     acquireLease(ownerId: string, expiresAt: number): Promise<boolean> {
       if (row !== null && row.ownerId !== ownerId && row.expiresAt > now())
         return Promise.resolve(false);
-      row = { ownerId, expiresAt };
+      row = { ownerId, expiresAt, provable: false };
       return Promise.resolve(true);
     },
     releaseLease(ownerId: string): Promise<void> {
       if (row !== null && row.ownerId === ownerId) row = null;
       return Promise.resolve();
     },
-    readLeaseState(): Promise<{
-      readonly ownerId: string;
-      readonly expiresAt: number;
-    } | null> {
+    readLeaseState(): Promise<LeaseState | null> {
       return Promise.resolve(row === null ? null : { ...row });
     },
   };

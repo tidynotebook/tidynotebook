@@ -83,7 +83,7 @@ export function waitingWords(
         ...(await db.transaction(
           'r',
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
-          () => readPart(ctx, keys.slice(index, index + readSize)),
+          async () => readPart(ctx, keys.slice(index, index + readSize)),
         )),
       );
     return found;

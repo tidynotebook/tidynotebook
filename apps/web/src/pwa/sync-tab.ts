@@ -2,6 +2,25 @@ import { generateUUID } from '@tidynotebook/core';
 
 const syncTabKey = 'notesapp.sync-worker';
 
+const lockName = (tabId: string): string => `notesapp-sync-tab:${tabId}`;
+
+/**
+ * The check whether the page of one tab is open, or `undefined` in a browser
+ * without locks.
+ *
+ * Each page holds the lock of its tab. The browser frees it when the page
+ * ends, also after a crash. A page that the browser only paused keeps it.
+ */
+export function openTabCheck(
+  locks: Pick<LockManager, 'query'> | undefined,
+): ((tabId: string) => Promise<boolean>) | undefined {
+  if (locks === undefined) return undefined;
+  return async (tabId) => {
+    const { held } = await locks.query();
+    return held?.some(({ name }) => name === lockName(tabId)) ?? false;
+  };
+}
+
 type Release = () => void;
 type Claim = { readonly id: string; readonly release: Release | null };
 type Take = (id: string) => Promise<Release | null>;
@@ -44,7 +63,7 @@ export function startSyncTab(
   let take: Take | null =
     locks === undefined
       ? null
-      : (candidate) => takeLock(locks, `notesapp-sync-tab:${candidate}`);
+      : (candidate) => takeLock(locks, lockName(candidate));
   let stored: string | null = null;
   try {
     stored = sessionStorage.getItem(syncTabKey) || null;

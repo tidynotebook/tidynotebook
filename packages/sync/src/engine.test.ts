@@ -19,6 +19,8 @@ import {
   type RemoteChange,
 } from './local-port.ts';
 import { FakeStore } from '../test-data/fake-store.ts';
+import { startPass } from './engine-pass.ts';
+import { createLeaseKeeper } from './lease-keeper.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import {
   backoffDelay,
@@ -2698,6 +2700,89 @@ await test('an engine on a lease gate never takes or gives back the lease', asyn
   assert.equal(store.lease, null, 'the engine wrote no lease row');
 });
 
+await test('an engine sends again as soon as the keeper has its lease back', async () => {
+  const store = new FakeStore();
+  store.cursors.set(`${accountId}/${workspaceId}`, '20');
+  const reads: string[] = [];
+  const sentAt: number[] = [];
+  const start = store.nowMs;
+  let timers: { at: number; run: () => void }[] = [];
+  const keeper = createLeaseKeeper(store, {
+    ownerId: 'owner-again',
+    ttlMs: 30_000,
+    clock: () => store.nowMs,
+    schedule: (ms, run) => {
+      const timer = { at: store.nowMs + ms, run };
+      timers.push(timer);
+      return () => {
+        timers = timers.filter((other) => other !== timer);
+      };
+    },
+    isOpen: undefined,
+  });
+  const notices: SyncNotice[] = [];
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-again',
+    operations: stubOperations({
+      changes: membershipFeed(20, reads),
+      commit: (input) => {
+        sentAt.push(store.nowMs - start);
+        return Promise.resolve({
+          ok: true as const,
+          value: accepted(input.mutationId, ['rev-a'], '21'),
+        });
+      },
+    }),
+    interval: () => 300_000,
+    sleep: endlessSleep,
+    lease: keeper.gate,
+    announce: (notice) => {
+      notices.push(notice);
+    },
+  });
+  const stopHearing = keeper.onChange(() => engine.requestSync());
+  keeper.start();
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  await waitFor(() => reads.length === 1);
+  const readLeaseState = store.readLeaseState.bind(store);
+  store.readLeaseState = () => new Promise(() => {});
+  store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+  engine.requestSync();
+  while (sentAt.length === 0 && store.nowMs - start < 60_000) {
+    await new Promise((resolve) => setImmediate(resolve));
+    store.nowMs += 100;
+    if (notices.some(({ kind }) => kind === 'lease-lost'))
+      store.readLeaseState = readLeaseState;
+    for (const { at, run } of timers.filter(
+      ({ at: due }) => due <= store.nowMs,
+    )) {
+      timers = timers.filter((other) => other.at !== at || other.run !== run);
+      run();
+    }
+  }
+  // Two reads with a limit of 5 s, and the next check one second after them.
+  assert.ok(sentAt[0] !== undefined && sentAt[0] <= 11_500, String(sentAt[0]));
+  controller.abort();
+  engine.stop();
+  stopHearing();
+  await running;
+  await keeper.stop();
+});
+
+await test('a pass ends with its run', () => {
+  const run = new AbortController();
+  const lease = {
+    hold: () => Promise.resolve(true),
+    release: () => Promise.resolve(),
+  };
+  const pass = startPass(run.signal, lease, stubOperations({}));
+  assert.equal(pass.signal.aborted, false);
+  run.abort();
+  assert.equal(pass.signal.aborted, true);
+  assert.equal(pass.isLeaseLost(), false);
+});
+
 await test('an engine whose gate is closed sends and reads nothing', async () => {
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '20');
@@ -2729,6 +2814,109 @@ await test('an engine whose gate is closed sends and reads nothing', async () =>
   controller.abort();
   engine.stop();
   await running;
+});
+
+for (const when of ['before the second save', 'before a retry'] as const)
+  await test(`an engine sends nothing after another tab took the lease ${when}`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '20');
+    store.enqueue(queuedEntry('file-1', 'rev-1', 'one', null, 'mut-1'));
+    store.enqueue(queuedEntry('file-2', 'rev-2', 'two', null, 'mut-2'));
+    const notices: SyncNotice[] = [];
+    let open = true;
+    const operations = stubOperations({
+      commit: () => {
+        // The page stops after this request, and another tab takes over.
+        open = false;
+        return Promise.resolve({
+          ok: false as const,
+          problem: {
+            // A combined save that is refused goes out again one by one.
+            status: when === 'before a retry' ? 503 : 422,
+            code: 'invalid_content',
+            fileIds: [],
+          },
+        });
+      },
+      changes: () => Promise.reject(new Error('unexpected read')),
+    });
+    const engine = createSyncEngine(store, accountId, workspaceId, {
+      ownerId: 'owner-replaced',
+      operations,
+      announce: (notice) => notices.push(notice),
+      pollIntervalMs: 60_000,
+      leaseTtlMs: 120_000,
+      sleep: (ms, signal) =>
+        ms < 10_000 ? Promise.resolve() : endlessSleep(ms, signal),
+      lease: {
+        hold: () => Promise.resolve(open),
+        release: () => Promise.resolve(),
+      },
+    });
+    const running = engine.run(new AbortController().signal);
+    await waitFor(() => notices.some(({ kind }) => kind === 'lease-lost'));
+    assert.equal(operations.commitCalls.length, 1);
+    engine.stop();
+    await running;
+    assert.equal(operations.commitCalls.length, 1);
+    assert.equal((await store.pending(accountId, workspaceId)).length, 2);
+  });
+
+await test('an engine sends no task change after another tab took the lease', async () => {
+  const base = new FakeStore();
+  base.cursors.set(`${accountId}/${workspaceId}`, '20');
+  const store = Object.assign(base, {
+    tasks: {
+      ...base.tasks,
+      list: () =>
+        Promise.resolve([
+          {
+            sequence: 1,
+            mutationId: 'mut-task',
+            command: {
+              operation: 'createTask' as const,
+              body: { mutationId: 'mut-task', title: 'Task' },
+            },
+            digest: 'digest',
+            refusal: null,
+            conflicts: [],
+          },
+        ]),
+    },
+  });
+  let open = true;
+  let sends = 0;
+  let lost = false;
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-replaced',
+    operations: {
+      ...stubOperations({}),
+      sendTask: () => {
+        sends += 1;
+        open = false;
+        return Promise.resolve({
+          ok: false as const,
+          problem: { status: 503, code: 'unavailable', fileIds: [] },
+        });
+      },
+    },
+    announce: ({ kind }) => {
+      lost ||= kind === 'lease-lost';
+    },
+    pollIntervalMs: 60_000,
+    leaseTtlMs: 120_000,
+    sleep: (ms, signal) =>
+      ms < 10_000 ? Promise.resolve() : endlessSleep(ms, signal),
+    lease: {
+      hold: () => Promise.resolve(open),
+      release: () => Promise.resolve(),
+    },
+  });
+  const running = engine.run(new AbortController().signal);
+  await waitFor(() => lost);
+  engine.stop();
+  await running;
+  assert.equal(sends, 1);
 });
 
 await test('a paused engine says it again after each new take of the lease', async () => {
