@@ -280,9 +280,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
     ? ''
     : found.pending
       ? 'Searching...'
-      : found.total === 0
-        ? ''
-        : noteCount(found.total);
+      : noteCount(found.total);
   return (
     <Page>
       <Stack gap={4} as="div" ref={keepOffset}>
