@@ -10,8 +10,8 @@ import {
   findWaitingWork,
   saveWaitingWords,
   type OpenNotes,
-  type WordsStore,
 } from './waiting-words.ts';
+import type { WordsStore } from './write-waiting-words.ts';
 
 const place = { accountId: 'me', workspaceId: 'area' } as const;
 const area = ['me', 'area'] as const;
