@@ -25,6 +25,11 @@ import {
   WorkspaceUnavailableError,
 } from '@tidynotebook/storage-server';
 import { readProperty } from '../values.ts';
+import {
+  AccountPlanError,
+  databaseAnswer,
+  planAnswer,
+} from './database-refusal.ts';
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
@@ -306,33 +311,6 @@ export class UnauthenticatedError extends Error {
  * A denied role and a denied rule such as the removal of the last owner both
  * use this failure, so an answer never discloses which of the two applied.
  */
-export function accountPlanRefusal(
-  sqlState: string | null,
-): keyof typeof accountPlanMessages | null {
-  switch (sqlState) {
-    case 'NA007':
-      return 'workspace_limit';
-    case 'NA008':
-      return 'publishing_off';
-    case 'NA009':
-      return 'reminder_service_off';
-    case 'NA010':
-      return 'workspace_collaboration_off';
-    default:
-      return null;
-  }
-}
-
-export class AccountPlanError extends Error {
-  readonly planCode: keyof typeof accountPlanMessages;
-
-  constructor(planCode: keyof typeof accountPlanMessages) {
-    super(accountPlanMessages[planCode]);
-    this.planCode = planCode;
-    this.name = 'AccountPlanError';
-  }
-}
-
 export class ForbiddenError extends Error {
   constructor(detail = 'The actor may not perform this operation.') {
     super(detail);
@@ -1006,12 +984,6 @@ export function createProblem(input: {
   };
 }
 
-/**
- * SQLSTATE codes of a text parameter with a character that PostgreSQL cannot
- * hold. Stored text never has one, so the request is always the source.
- */
-const unstorableTextCodes = new Set(['22021', '22P05']);
-
 /** Status and code that an unexpected failure maps to. */
 export function classifyError(error: unknown): {
   status: number;
@@ -1131,30 +1103,16 @@ export function classifyError(error: unknown): {
   // The database refused a write to a workspace whose owner is locked, for
   // example the write of a member.
   const refusal = writeRefusalCode(error);
-  const planRefusal =
+  const answer =
     error instanceof AccountPlanError
-      ? error.planCode
-      : accountPlanRefusal(refusal);
-  if (planRefusal !== null)
-    return {
-      status: 403,
-      code: planRefusal,
-      detail: accountPlanMessages[planRefusal],
-      issues: [],
-    };
+      ? planAnswer(error.planCode)
+      : databaseAnswer(refusal);
+  if (answer !== null) return { ...answer, issues: [] };
   if (refusal === 'NA004')
     return {
       status: 423,
       code: 'account_locked',
       detail: domainTitles.account_locked,
-      issues: [],
-    };
-  if (refusal !== null && unstorableTextCodes.has(refusal))
-    return {
-      status: 400,
-      code: 'invalid_request',
-      detail:
-        'The request contains a character that cannot be stored, such as NUL.',
       issues: [],
     };
   if (error instanceof ConsentRequiredError)
