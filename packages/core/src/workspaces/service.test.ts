@@ -559,6 +559,7 @@ await test('one display setting is stored and the others keep their value', asyn
     textSize: 18,
     lineWidth: 'standard',
     writingFont: 'serif',
+    accent: 'theme',
   });
 });
 

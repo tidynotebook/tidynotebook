@@ -349,6 +349,41 @@ export const layout: readonly Story[] = [
     },
   },
   {
+    name: 'Accents',
+    shows: ['AccentTile', 'ColourInput'],
+    states: Object.fromEntries(
+      (['light', 'dark'] as const).map((appearance) => [
+        appearance,
+        () => (
+          <Held initial="#236b52">
+            {(value, set) => (
+              <Stack gap={2}>
+                <ui.Grid gap={2} className="grid-cols-2 sm:grid-cols-4">
+                  {ui.accents.map(({ id, name }) => (
+                    <ui.AccentTile
+                      key={id}
+                      group={`gallery-accent-${appearance}`}
+                      value={id}
+                      name={name}
+                      theme={ui.withAccent(ui.defaultThemeFor(appearance), id)}
+                      chosen={value === id}
+                      onChoose={() => set(id)}
+                    />
+                  ))}
+                </ui.Grid>
+                <ui.ColourInput
+                  label="Your colour"
+                  value={value.startsWith('#') ? value : '#236b52'}
+                  onChange={set}
+                />
+              </Stack>
+            )}
+          </Held>
+        ),
+      ]),
+    ),
+  },
+  {
     name: 'Footer of public pages',
     shows: ['PublicFooter'],
     states: {
