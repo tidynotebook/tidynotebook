@@ -4131,6 +4131,178 @@ for (const late of ['before', 'after'] as const)
     assert.deepEqual(store.recovery, []);
   });
 
+/**
+ * Three saves that failed as one batch, and whose first save fails alone too.
+ * The server stores the batch at the moment of the test, and then it refuses
+ * each save of it that comes again alone.
+ */
+function lateBatch() {
+  const store = new FakeStore();
+  for (const id of ['a', 'b', 'c'])
+    store.enqueue(queuedEntry(id, `rev-${id}`, id, null, id));
+  const alone: string[] = [];
+  const server = {
+    isStored: false,
+    /** Stores the batch while the server works on this save. */
+    storesDuring: '',
+  };
+  let batch = '';
+  const digestOf = ({ revisions }: ChangesetInput): string =>
+    revisions.map(({ id }) => id).join('+');
+  const ops = {
+    ...stubOperations({
+      commit: (input) => {
+        const { mutationId, revisions } = input;
+        if (revisions.length > 1) {
+          batch ||= digestOf(input);
+          return Promise.resolve(failsWith(504));
+        }
+        if (alone.at(-1) !== mutationId) alone.push(mutationId);
+        if (mutationId === 'later') return Promise.resolve(fine);
+        if (server.storesDuring === mutationId) server.isStored = true;
+        if (server.isStored)
+          return Promise.resolve({
+            ok: false,
+            problem:
+              mutationId === 'a'
+                ? { status: 409, code: 'mutation_reused', fileIds: [] }
+                : { status: 422, code: 'invalid_graph', fileIds: [] },
+          });
+        return Promise.resolve(failsWith(504));
+      },
+      mutationReceipt: (mutationId, digest) =>
+        Promise.resolve({
+          ok: true,
+          value:
+            server.isStored && digest === batch
+              ? {
+                  status: 'accepted' as const,
+                  accepted: accepted(
+                    mutationId,
+                    ['rev-a', 'rev-b', 'rev-c'],
+                    '9',
+                  ),
+                }
+              : { status: 'absent' as const, accepted: null },
+        }),
+    }),
+    prepareCommit: (input: ChangesetInput) => Promise.resolve(digestOf(input)),
+  };
+  let now = 0;
+  return {
+    store,
+    server,
+    alone,
+    pass: (pull: () => Promise<PushOutcome> = noPull) => {
+      now += 3_600_000;
+      return pushQueue(
+        store,
+        accountId,
+        workspaceId,
+        ops,
+        { ...testContext([], []), clock: () => now },
+        pull,
+      );
+    },
+    waiting: async () =>
+      (await store.pending(accountId, workspaceId)).map(({ input, state }) => [
+        input.mutationId,
+        state,
+      ]),
+  };
+}
+
+await test('a save of a failed batch goes alone only when the server does not hold the batch', async () => {
+  const { store, server, alone, pass, waiting } = lateBatch();
+  await pass();
+  assert.deepEqual([alone, (await waiting()).length], [['a', 'b'], 3]);
+  server.isStored = true;
+  alone.length = 0;
+  store.enqueue(queuedEntry('d', 'rev-d', 'd', null, 'later'));
+  await pass();
+  assert.deepEqual(alone, ['later']);
+  assert.deepEqual([await waiting(), store.recovery], [[], []]);
+});
+
+for (const save of ['a', 'b', 'c'])
+  await test(`a batch that the server stores while its save ${save} goes alone parks nothing`, async () => {
+    const { store, server, pass, waiting } = lateBatch();
+    server.storesDuring = save;
+    await pass();
+    await pass();
+    assert.deepEqual([await waiting(), store.recovery], [[], []]);
+  });
+
+await test('a refused save that the feed brings back is not parked', async () => {
+  const { store, server, pass, waiting } = lateBatch();
+  await pass();
+  await store.discardQueueEntry(accountId, 'a');
+  await store.discardQueueEntry(accountId, 'b');
+  server.isStored = true;
+  store.cursors.set(`${accountId}/${workspaceId}`, '9');
+  await pass(() => {
+    store.acceptedHeads.set('c', 'rev-c');
+    return Promise.resolve('done');
+  });
+  assert.deepEqual([await waiting(), store.recovery], [[], []]);
+});
+
+for (const [name, answer] of [
+  ['request', failsWith(504)],
+  [
+    'identity',
+    {
+      ok: false,
+      problem: { status: 409, code: 'mutation_reused', fileIds: [] },
+    },
+  ],
+] as const)
+  await test(`a save whose ${name} and receipt always fail lets the others go and gets to the person`, async () => {
+    const store = new FakeStore();
+    let now = 0;
+    const ops = stubOperations({
+      commit: ({ mutationId, revisions }) =>
+        Promise.resolve(
+          revisions.some(({ fileId }) => fileId === 'bad')
+            ? answer
+            : {
+                ok: true,
+                value: accepted(
+                  mutationId,
+                  revisions.map(({ id }) => id),
+                  '9',
+                ),
+              },
+        ),
+      mutationReceipt: () =>
+        Promise.resolve({
+          ok: false,
+          problem: { status: 503, code: 'unavailable', fileIds: [] },
+        }),
+    });
+    for (const id of ['bad', 'b', 'c'])
+      store.enqueue(queuedEntry(id, `rev-${id}`, id, null, id));
+    for (let day = 0; day < 8; day += 1) {
+      const outcome = await pushQueue(
+        store,
+        accountId,
+        workspaceId,
+        ops,
+        { ...testContext([], []), clock: () => now },
+        noPull,
+      );
+      assert.notEqual(outcome, 'deferred');
+      now += 3_600_000;
+      const id = String(day);
+      store.enqueue(queuedEntry(id, `rev-${id}`, id, null, id));
+    }
+    assert.deepEqual(
+      store.recovery.map(({ mutationId }) => mutationId),
+      ['bad'],
+    );
+    assert.equal(store.acks.length, 9);
+  });
+
 await test('a save that has the identity of another request goes to Needs attention', async () => {
   const queue = saveQueueOf(() => ({
     ok: false,
