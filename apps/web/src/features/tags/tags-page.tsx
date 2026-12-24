@@ -7,7 +7,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { readTag } from '@tidynotebook/markdown';
+import { readTag, tagKey } from '@tidynotebook/markdown';
 import type { TagNotes } from '@tidynotebook/sync';
 import {
   Button,
@@ -24,6 +24,7 @@ import {
   Stack,
   rowClassName,
 } from '@tidynotebook/ui';
+import { findTag } from '../../lib/find-tag.ts';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteGroupSections } from '../../lib/page-sections.ts';
@@ -171,10 +172,10 @@ function OneTag({
 }): ReactNode {
   const { notes, loading, shown } = useFiles();
   const now = useNow();
-  const asked = useMemo(() => readTag(text), [text]);
+  const key = tagKey(text);
   const tags = state.kind === 'ready' ? state.tags : null;
-  const tag = tags?.find(({ key }) => key === asked?.key);
-  const name = `#${tag?.name ?? asked?.name ?? text}`;
+  const tag = tags === null ? undefined : findTag(tags, text);
+  const name = `#${tag?.name ?? text}`;
   useDocumentTitle(name);
   const groups = useMemo(() => {
     const tagged = new Set(tag?.fileIds);
@@ -188,8 +189,8 @@ function OneTag({
     [tags, tag],
   );
   const ready = state.kind === 'ready' && shown;
-  const keepOffset = useKeptOffset(`${workspaceId}#${asked?.key ?? ''}`, ready);
-  const above = asked === null ? null : tagAbove(asked.key);
+  const keepOffset = useKeptOffset(`${workspaceId}#${key}`, ready);
+  const above = tagAbove(key);
   return (
     <PageBackProvider
       value={
@@ -225,7 +226,11 @@ function OneTag({
             <EmptyState
               icon={<HashIcon size={20} />}
               title="No notes with this tag"
-              description={`Write ${name} in a note, and the note shows here.`}
+              description={
+                readTag(text) === null
+                  ? undefined
+                  : `Write ${name} in a note, and the note shows here.`
+              }
             />
           ) : null}
           {below.length === 0 ? null : (
