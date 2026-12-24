@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { INVALID_REQUEST, ProtocolError } from '@modelcontextprotocol/server';
 import Fastify from 'fastify';
 import type { OAuthTokenIdentity } from '@tidynotebook/storage-server';
 import { loadServerConfig } from '../config.ts';
 import { createMcpProtocol, createToolHandler } from './protocol.ts';
-import type { McpTool } from './registry.ts';
+import { createMcpTools, retiredTools, type McpTool } from './registry.ts';
 
 const grant: OAuthTokenIdentity = {
   accountId: '00000000-0000-4000-8000-000000000001',
@@ -327,6 +328,37 @@ await test('a challenge for more access keeps the access of the grant', async ()
   }
 });
 
+await test('a call to a retired tool gets the reason and starts no contract call', async () => {
+  const names: unknown = JSON.parse(
+    await readFile(
+      new URL(
+        '../../../../tools/checks/retired-mcp-tools.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(names, [...retiredTools.keys()]);
+  const heard: string[] = [];
+  const handler = createToolHandler(
+    grant,
+    createMcpTools(),
+    () => assert.fail('A retired tool must start no contract call.'),
+    (_accountId, name, outcome) => heard.push(`${name} ${outcome}`),
+  );
+  const answer = await handler({
+    method: 'tools/call',
+    params: {
+      name: 'publish_note',
+      arguments: { fileId: 'x', password: 'synthetic example' },
+    },
+  });
+  assert.equal(answer.isError, true);
+  assert.match(JSON.stringify(answer.content), /select Publish/);
+  assert.doesNotMatch(JSON.stringify(answer), /synthetic example/);
+  assert.deepEqual(heard, ['publish_note refused']);
+});
+
 await test('the tool listener hears the privacy choice of the MCP request', async () => {
   const heard: [string, string, boolean][] = [];
   const tool: McpTool = {
@@ -359,8 +391,7 @@ await test('the tool listener hears the privacy choice of the MCP request', asyn
 await test('all registered note and task handlers send no notification before or with their result', async (t) => {
   const { InMemoryTransport } = await import('@modelcontextprotocol/server');
   const { createMcpServer } = await import('./protocol.ts');
-  const { createMcpTools } = await import('./registry.ts');
-  const mcpTools = createMcpTools('https://pages.notes.invalid');
+  const mcpTools = createMcpTools();
   const { randomUUID } = await import('node:crypto');
   const workspaceId = randomUUID();
   const fileId = randomUUID();
@@ -396,11 +427,6 @@ await test('all registered note and task handlers send no notification before or
           entered.resolve();
           await release.promise;
           if (id === 'countTasks') return { status: 200, body: { count: 3 } };
-          if (id === 'createPublishedLink')
-            return {
-              status: 201,
-              body: { link: { publicationId: fileId }, token: 'example' },
-            };
           if (id === 'listPublishedLinks')
             return { status: 200, body: { links: [] } };
           if (id === 'revokePublishedLink')
@@ -577,4 +603,78 @@ await test('all registered note and task handlers send no notification before or
         await client.close();
       }
     });
+});
+
+await test('a tool call sends a write again when the storage was not available', async () => {
+  const app = Fastify();
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (_request, content, done) => done(null, content),
+  );
+  const config = loadServerConfig({
+    ...environment,
+    TIDYNOTEBOOK_MCP_ORIGIN: 'https://mcp.notes.invalid',
+  });
+  const body = { mutationId: '00000000-0000-4000-8000-000000000002' };
+  const saves: unknown[] = [];
+  const state = { current: 1, ttl: 1 };
+  const protocol = createMcpProtocol({
+    config,
+    app: () => app,
+    identity: {
+      oauthTokenIdentity: () =>
+        Promise.resolve({ ...grant, scopes: ['notes:read', 'notes:write'] }),
+    },
+    attempts: {
+      count: () => Promise.resolve(state),
+      read: () => Promise.resolve(state),
+      admit: () => Promise.resolve({ ...state, admitted: true }),
+    },
+    tools: [
+      {
+        definition: { name: 'test_write', inputSchema: { type: 'object' } },
+        scope: 'notes:write',
+        operations: ['createFile'],
+        run: async (_input, { call }) => {
+          const { status } = await call('createFile', {
+            params: { workspaceId: 'one' },
+            body,
+          });
+          return { content: [{ type: 'text', text: String(status) }] };
+        },
+      },
+    ],
+  });
+  app.post('/api/workspaces/one/files', (request, reply) => {
+    saves.push(JSON.parse(String(request.body)));
+    return saves.length === 1
+      ? reply.code(503).send({ code: 'storage_unavailable' })
+      : reply.code(201).send({});
+  });
+  app.post('/mcp', async (request, reply) => {
+    const answer = await protocol.handle(request);
+    return reply.code(answer.status).send(answer.body);
+  });
+  try {
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: 'Bearer test-token',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-11-25',
+      },
+      payload: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'test_write', arguments: {} },
+      },
+    });
+    assert.match(answer.body, /"text":"201"/);
+    assert.deepEqual(saves, [body, body]);
+  } finally {
+    await app.close();
+  }
 });

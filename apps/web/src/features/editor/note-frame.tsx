@@ -45,7 +45,7 @@ export function NoteFrame({
       {/* The tools use the one editor and its local history. */}
       {note.readOnly ? (
         <ViewerNotice />
-      ) : note.updating ? (
+      ) : note.showsUpdating ? (
         <UpdatingNotice />
       ) : (
         <FormatToolbar

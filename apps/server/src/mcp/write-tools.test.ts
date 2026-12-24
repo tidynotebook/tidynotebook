@@ -6,7 +6,7 @@ import { createMcpTools, type ContractCall } from './registry.ts';
 import { record, maxToolResultBytes } from './read-support.ts';
 import { toolMutationId } from './mutation-id.ts';
 
-const mcpTools = createMcpTools('https://pages.notes.invalid');
+const mcpTools = createMcpTools();
 const documents = createDocumentService();
 const workspaceId = randomUUID();
 const fileId = randomUUID();

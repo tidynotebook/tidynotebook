@@ -41,7 +41,7 @@
       "rule": "complexity",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 55
+      "size": 52
     },
     {
       "rule": "complexity",
@@ -53,13 +53,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/config.ts",
       "match": "File",
-      "size": 1437
+      "size": 1422
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/config.ts",
       "match": "function `loadServerConfig`",
-      "size": 269
+      "size": 257
     },
     {
       "rule": "complexity",
@@ -131,7 +131,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/live-relay.ts",
       "match": "function `openLiveRelay`",
-      "size": 216
+      "size": 215
     },
     {
       "rule": "complexity",
@@ -263,7 +263,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/published.ts",
       "match": "function `createPublishedHandlers`",
-      "size": 258
+      "size": 222
     },
     {
       "rule": "max-lines-per-function",
@@ -310,14 +310,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
-      "match": "function",
-      "size": 152
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 186
+      "size": 177
     },
     {
       "rule": "max-lines-per-function",
@@ -680,7 +674,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 213
+      "size": 207
     },
     {
       "rule": "max-lines-per-function",
@@ -1147,7 +1141,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 349
+      "size": 323
     },
     {
       "rule": "max-lines-per-function",
@@ -1166,12 +1160,6 @@
       "file": "packages/storage-server/src/workspace-store/portable-links.ts",
       "match": "async function `expandMovedReferences`",
       "size": 26
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/workspace-store/portable-links.ts",
-      "match": "async function `expandMovedReferences`",
-      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -1279,7 +1267,7 @@
       "rule": "complexity",
       "file": "packages/ui/src/controls.tsx",
       "match": "function `TextField`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines",
@@ -1380,7 +1368,7 @@
       "rule": "complexity",
       "file": "tools/checks/check-mcp-contract.mjs",
       "match": "function `checkSchema`",
-      "size": 35
+      "size": 31
     },
     {
       "rule": "complexity",

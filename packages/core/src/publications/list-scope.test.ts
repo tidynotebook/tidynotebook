@@ -24,7 +24,7 @@ import type {
 } from './ports.ts';
 
 const publicationId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const address = { tokenDigest: 'token-digest', ticketDigest: null };
+const address = { tokenDigest: 'token-digest', ticketDigest: 'ticket-digest' };
 
 /** One note of the workspace, with its content. */
 function note(
@@ -61,7 +61,7 @@ const link: PublishedLink = {
   createdAt: '2026-09-16T07:00:00.000Z',
   expiresAt: null,
   revokedAt: null,
-  passwordProtected: false,
+  passwordProtected: true,
 };
 
 /** A store that forgets the scope and answers every note it holds. */
@@ -69,7 +69,12 @@ function carelessStore(current: PublishedLink | null): PublicationStore {
   const reader: PublicationReader = {
     linkByTokenDigest: (tokenDigest) =>
       Promise.resolve(tokenDigest === 'token-digest' ? current : null),
-    ticketOfLink: () => Promise.resolve(null),
+    ticketOfLink: (link) =>
+      Promise.resolve({
+        publicationId: link.publicationId,
+        issuedAt: '2026-09-16T07:00:00.000Z',
+        expiresAt: '2036-09-16T07:00:00.000Z',
+      }),
     noteOfLink: (_link, fileId) =>
       Promise.resolve(workspaceNotes.find((n) => n.fileId === fileId) ?? null),
     notesOfLink: (_link, limit) =>

@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  closedLinkSentence,
   expiryInstant,
   expiryPhrase,
   folderScopeSentences,
   linkFacts,
+  linkPasswordProblem,
   linkPasswordRule,
   linkTitle,
+  noPasswordFact,
   noteCountPhrase,
   notesInScope,
   openableLinkScope,
@@ -87,8 +90,11 @@ await test('a note link counts the one note it names', () => {
   assert.equal(notesInScope({ kind: 'note', fileId: 'gone' }, notes), 0);
 });
 
-await test('the password rule states that it is optional and gives the minimum length', () => {
-  assert.equal(linkPasswordRule, 'Optional. At least 15 characters.');
+await test('a link needs a password of the minimum length', () => {
+  assert.match(linkPasswordRule, /^Use at least 15 characters\./);
+  assert.equal(linkPasswordProblem(''), 'Enter a password.');
+  assert.equal(linkPasswordProblem('short'), 'This password is too short.');
+  assert.equal(linkPasswordProblem('orange boat lamp 88'), null);
 });
 
 await test('a note link takes the name of its note and hides the suffix', () => {
@@ -181,7 +187,7 @@ await test('the row facts state the reach, the password, the expiry and the age'
   ]);
 });
 
-await test('a note link with no password and no expiry reads plainly', () => {
+await test('a link with no password says first that it is closed', () => {
   const link: OwnedLink = {
     publicationId: 'p2',
     scope: { kind: 'note', fileId: 'a' },
@@ -191,6 +197,7 @@ await test('a note link with no password and no expiry reads plainly', () => {
     takenDown: false,
   };
   assert.deepEqual(linkFacts(link, 1, now), [
+    noPasswordFact,
     'One note',
     'No expiry',
     'published just now',
@@ -306,4 +313,40 @@ await test('a taken down link says so first', () => {
   const facts = linkFacts(link, 1, now);
   assert.equal(facts[0], takenDownFact);
   assert.ok(facts.slice(0, shownLinkFacts).includes(takenDownFact));
+});
+
+await test('the dialog names an earlier link that has no password', () => {
+  const note = { kind: 'note', fileId: 'a' } as const;
+  const folder = { kind: 'folder', path: 'Work' } as const;
+  const link: OwnedLink = {
+    publicationId: 'p1',
+    scope: note,
+    createdAt: '2026-09-14T12:00:00.000Z',
+    expiresAt: null,
+    passwordProtected: false,
+    takenDown: false,
+  };
+  const sentence = (scope: OwnedLink['scope'], ...links: OwnedLink[]) =>
+    closedLinkSentence(scope, links, now);
+  assert.equal(
+    sentence(note, link),
+    'An earlier link to this note is closed, because it has no password. Publish again and send the new link.',
+  );
+  assert.equal(
+    sentence(folder, { ...link, scope: folder }),
+    'An earlier link to this folder is closed, because it has no password. Publish again and send the new link.',
+  );
+  assert.equal(sentence(note), null);
+  assert.equal(sentence(folder, link), null);
+  assert.equal(sentence({ kind: 'note', fileId: 'b' }, link), null);
+  assert.equal(sentence(note, { ...link, takenDown: true }), null);
+  assert.equal(
+    sentence(note, { ...link, expiresAt: '2026-09-15T12:00:00.000Z' }),
+    null,
+  );
+  // The owner published this note again already.
+  assert.equal(
+    sentence(note, link, { ...link, passwordProtected: true }),
+    null,
+  );
 });

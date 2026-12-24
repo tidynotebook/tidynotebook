@@ -4,7 +4,7 @@
     "title": "Tidy Notebook API",
     "version": "0.1.0",
     "summary": "Application HTTP contract for Tidy Notebook.",
-    "description": "This document is the authoritative HTTP interface of Tidy Notebook. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
+    "description": "This document is the authoritative HTTP interface of Tidy Notebook. It lists each operation with its parameters, its answers and its errors. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -32,11 +32,11 @@
   "tags": [
     {
       "name": "service",
-      "description": "Service state operations used by operators and load balancers."
+      "description": "Service state operations used by operators and load balancers. They say if the server is alive and ready, and which sync protocol it speaks."
     },
     {
       "name": "accounts",
-      "description": "The signed in account and the settings that follow it."
+      "description": "The signed in account and the settings that follow it, such as sessions, API keys, connected apps, themes and notification channels."
     },
     {
       "name": "administration",
@@ -44,15 +44,15 @@
     },
     {
       "name": "tasks",
-      "description": "Workspace tasks, occurrences and reminders."
+      "description": "Workspace tasks, occurrences and reminders. List, create, change, complete and restore tasks, and read which occurrences are complete."
     },
     {
       "name": "workspaces",
-      "description": "Workspace containers for the files of an account."
+      "description": "Workspace containers for the files of an account, with their members, invitations, daily note settings and template settings."
     },
     {
       "name": "files",
-      "description": "Files, their immutable revisions, and the atomic changesets that accept them."
+      "description": "Files, their immutable revisions, and the atomic changesets that accept them. List, change, search, import and export the files of a workspace."
     },
     {
       "name": "publishing",
@@ -72,11 +72,11 @@
     },
     {
       "name": "mcp",
-      "description": "The opt-in remote Model Context Protocol endpoint."
+      "description": "The opt-in remote Model Context Protocol endpoint, where an AI agent connects, and the metadata that tells the agent how to sign in."
     },
     {
       "name": "operator",
-      "description": "Operations of a service of the operator, such as a billing service. They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
+      "description": "Operations of a service of the operator, such as a billing service. They find an account, set its plan and its controls, and read totals. They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
     }
   ],
   "paths": {
@@ -1129,9 +1129,14 @@
       "post": {
         "operationId": "openAccountPortal",
         "summary": "Open the account portal of the operator for the signed in account.",
-        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found.",
+        "description": "Makes a single-use token that works for 60 seconds and answers the named path of the account portal with the token in the query. The server stores only the digest of the token, and the portal redeems it through the operator API to learn the account. A locked account keeps this operation, because the portal is the way to unlock it. An installation that names no portal answers 404 with the code not_found. Only a browser session opens the portal, not an API key.",
         "tags": [
           "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -7754,7 +7759,7 @@
       "post": {
         "operationId": "createPublishedLink",
         "summary": "Publish a read-only link to one note or one folder.",
-        "description": "Makes one read-only link over one note, or over one folder and every note below it. The answer holds the token of the new link. The server keeps only a digest of that token, so this is the one time that the value exists outside the address that the caller copies. An owner or an admin can publish. A workspace holds a bounded number of links, and a request past that bound is refused.",
+        "description": "Makes one read-only link over one note, or over one folder and every note below it. Every link needs a password. The answer holds the token of the new link. The server keeps only a digest of that token, so this is the one time that the value exists outside the address that the caller copies. An owner or an admin can publish. A workspace holds a bounded number of links, and a request past that bound is refused.",
         "tags": [
           "publishing"
         ],
@@ -10059,7 +10064,7 @@
       "get": {
         "operationId": "getPublishedPage",
         "summary": "Read the page of a published link.",
-        "description": "Answers the published note as one HTML document that the server builds with the one sanitized renderer. The operation declares an empty security requirement, so no identity hook runs for it and no session reaches it. Every state of a link answers one document: it shows the note, or it says that the link is not available, or it asks for the password. A link that never existed, a revoked link, an expired link and a wrong password therefore read alike.",
+        "description": "Answers the published note as one HTML document that the server builds with the one sanitized renderer. The operation declares an empty security requirement, so no identity hook runs for it and no session reaches it. Every state of a link answers one document: it shows the note, or it says that the link is not available, or it asks for the password. A link that never existed, a revoked link, an expired link, a link without a password and a wrong password therefore read alike.",
         "tags": [
           "published"
         ],
@@ -10189,7 +10194,7 @@
       "get": {
         "operationId": "getReportPage",
         "summary": "Read the report form of a published link.",
-        "description": "Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. The form answers the same document for every token, so it states nothing about the link.",
+        "description": "Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause.",
         "tags": [
           "published"
         ],
@@ -10220,7 +10225,7 @@
       "post": {
         "operationId": "reportPublishedLink",
         "summary": "Report a published link to the administrators.",
-        "description": "Takes the reason and the note of the report form and answers one document that thanks the reader. The report is the second write of the reader path. One narrow function stores it for a link that opens now, and stores nothing for any other token. Both answer the same document. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route counts each client address, and each /64 prefix of an IPv6 address.",
+        "description": "Takes the reason and the note of the report form and answers one document that thanks the reader. The report is the second write of the reader path. One narrow function stores it for a link that opens now, and stores nothing for any other token. A token of a link that opens nothing answers the page of a link that is not available. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route counts each client address, and each /64 prefix of an IPv6 address.",
         "tags": [
           "published"
         ],
@@ -10843,7 +10848,7 @@
         "required": false,
         "style": "form",
         "explode": true,
-        "description": "The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Leave it out for a link that opens without a password.",
+        "description": "The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.",
         "schema": {
           "$ref": "#/components/schemas/PublishedSecret"
         }
@@ -15292,7 +15297,8 @@
         "description": "What to publish, and how a reader reaches it.",
         "additionalProperties": false,
         "required": [
-          "scope"
+          "scope",
+          "password"
         ],
         "properties": {
           "scope": {
@@ -15309,7 +15315,7 @@
                 "$ref": "#/components/schemas/Password"
               }
             ],
-            "description": "Password that a reader gives before it reads the link. Leave it out for a link that opens without one. The product keeps one password policy, so this bound is the bound of an account password."
+            "description": "Password that a reader gives before it reads the link. Every link needs one. The product keeps one password policy, so this bound is the bound of an account password."
           },
           "expiresAt": {
             "type": "string",
@@ -19353,7 +19359,7 @@
           "passwordProtected": {
             "type": "boolean",
             "readOnly": true,
-            "description": "Whether a reader gives a password before it reads the link."
+            "description": "Whether a reader gives a password before it reads the link. A link without a password is closed and opens nothing."
           },
           "takenDown": {
             "type": "boolean",

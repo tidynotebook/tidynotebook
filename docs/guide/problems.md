@@ -1,6 +1,7 @@
 # API errors
 
-Find out what an error from the API means, and what to do.
+Find out what an error from the API means, and what to do. Each error has a code
+that never changes, so that your program can use it.
 
 ## Read an error
 
@@ -344,7 +345,8 @@ The export part changed. Download this part again.
 
 This link is not available.
 
-The link expired, somebody stopped it, or it is not correct. Ask for a new link.
+The link expired, somebody stopped it, it has no password, or it is not correct.
+Ask for a new link.
 
 ## Accounts and sign-up
 

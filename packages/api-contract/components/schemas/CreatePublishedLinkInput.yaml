@@ -3,6 +3,7 @@ description: What to publish, and how a reader reaches it.
 additionalProperties: false
 required:
   - scope
+  - password
 properties:
   scope:
     allOf:
@@ -12,9 +13,9 @@ properties:
     allOf:
       - $ref: './Password.yaml'
     description: >-
-      Password that a reader gives before it reads the link. Leave it out
-      for a link that opens without one. The product keeps one password
-      policy, so this bound is the bound of an account password.
+      Password that a reader gives before it reads the link. Every link
+      needs one. The product keeps one password policy, so this bound is the
+      bound of an account password.
   expiresAt:
     type: string
     writeOnly: true

@@ -27,7 +27,7 @@ import {
   text,
 } from './read-support.ts';
 
-const mcpTools = createMcpTools('https://pages.notes.invalid');
+const mcpTools = createMcpTools();
 const workspaceId = randomUUID();
 const fileId = randomUUID();
 const version = randomUUID();

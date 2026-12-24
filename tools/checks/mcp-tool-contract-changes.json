@@ -3524,43 +3524,6 @@
       "required": ["workspaceId", "area", "changes", "nextCursor", "hasMore"]
     }
   },
-  "publish_note": {
-    "scope": "notes:write",
-    "inputSchema": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "workspaceId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "fileId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "expiresAt": {
-          "type": "string",
-          "format": "date-time",
-          "maxLength": 64
-        }
-      },
-      "required": ["workspaceId", "fileId"]
-    },
-    "outputSchema": {
-      "type": "object",
-      "properties": {
-        "publicationId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "url": {
-          "type": "string",
-          "format": "uri"
-        }
-      },
-      "required": ["publicationId", "url"]
-    }
-  },
   "list_published_links": {
     "scope": "notes:read",
     "inputSchema": {

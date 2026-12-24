@@ -1136,9 +1136,9 @@ export type CreatePublishedLinkInput = {
      */
     scope: PublishedScope;
     /**
-     * Password that a reader gives before it reads the link. Leave it out for a link that opens without one. The product keeps one password policy, so this bound is the bound of an account password.
+     * Password that a reader gives before it reads the link. Every link needs one. The product keeps one password policy, so this bound is the bound of an account password.
      */
-    password?: unknown;
+    password: unknown;
 };
 
 /**
@@ -2859,7 +2859,7 @@ export type PublishedLink = {
      */
     readonly expiresAt: string | null;
     /**
-     * Whether a reader gives a password before it reads the link.
+     * Whether a reader gives a password before it reads the link. A link without a password is closed and opens nothing.
      */
     readonly passwordProtected: boolean;
     /**
@@ -4976,9 +4976,9 @@ export type CreatePublishedLinkInputWritable = {
      */
     scope: PublishedScope;
     /**
-     * Password that a reader gives before it reads the link. Leave it out for a link that opens without one. The product keeps one password policy, so this bound is the bound of an account password.
+     * Password that a reader gives before it reads the link. Every link needs one. The product keeps one password policy, so this bound is the bound of an account password.
      */
-    password?: Password;
+    password: Password;
     /**
      * Instant after which the link opens nothing. Leave it out for a link that lasts until the owner revokes it.
      */
@@ -5675,7 +5675,7 @@ export type PublicationId = Uuid;
 export type PublishedToken = PublishedSecret;
 
 /**
- * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Leave it out for a link that opens without a password.
+ * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.
  */
 export type ReadingTicket = PublishedSecret;
 
@@ -16402,7 +16402,7 @@ export type GetPublishedPageData = {
          */
         note?: PublishedNoteReference;
         /**
-         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Leave it out for a link that opens without a password.
+         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.
          */
         ticket?: PublishedSecret;
     };
@@ -16523,7 +16523,7 @@ export type GetPublishedAttachmentData = {
     };
     query?: {
         /**
-         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Leave it out for a link that opens without a password.
+         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.
          */
         ticket?: PublishedSecret;
     };
