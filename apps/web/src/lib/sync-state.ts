@@ -55,11 +55,16 @@ export type SyncState =
   | { readonly kind: 'update-required' }
   /** The server runs an earlier version, so sync waits for it. */
   | { readonly kind: 'server-behind' }
+  /** The code of sync does not load, so the person must reload the page. */
+  | { readonly kind: 'not-loaded' }
   /** Sync stopped for a reason the person cannot act on directly. */
   | { readonly kind: 'stopped' };
 
 /** The first state of a session, before the engine reports anything. */
 export const startingSyncState: SyncState = { kind: 'starting' };
+
+/** The state of a page that could not load the code of sync. */
+export const notLoadedSyncState: SyncState = { kind: 'not-loaded' };
 
 /**
  * Whether one notice proves only that sync can run again.
@@ -207,6 +212,8 @@ export function syncStateMessage(
   if (state.kind === 'update-required')
     return `Update ${productName} to save to the server.`;
   if (state.kind === 'server-behind') return 'Saves wait for a server update.';
+  if (state.kind === 'not-loaded')
+    return 'Sync did not load. Your work is on this device.';
   return 'Saving stopped. Your work is on this device.';
 }
 
@@ -316,6 +323,7 @@ export function syncNeedsAttention(state: SyncState): boolean {
     state.kind === 'other-account' ||
     state.kind === 'consent' ||
     state.kind === 'stopped' ||
+    state.kind === 'not-loaded' ||
     state.kind === 'delete-refused' ||
     state.kind === 'update-required'
   );
