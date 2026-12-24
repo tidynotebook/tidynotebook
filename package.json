@@ -44,6 +44,7 @@
     "perf:start": "node --conditions=source tools/performance/cold-start.ts",
     "perf:catch-up": "node --conditions=source tools/performance/catch-up.ts",
     "eval:mcp": "node --conditions=source tools/mcp-evals/run.ts",
+    "eval:mcp:replay": "node --conditions=source tools/mcp-evals/replay.ts",
     "test:coverage": "node tools/ci/coverage.mjs"
   },
   "devDependencies": {

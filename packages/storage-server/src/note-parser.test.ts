@@ -27,6 +27,12 @@ const line = '- [ ] Read **the** [plan](Plan.md) and `code` 😀\n';
 const small = line.repeat(3);
 const large = `# Launch\n\n${line.repeat(Math.ceil(workerNoteLength / line.length) + 1)}`;
 
+/** Ends the worker first, because a mock clock cannot stop its real timer. */
+function mockTimers(): void {
+  stopNoteParser();
+  mock.timers.enable({ apis: ['setTimeout'] });
+}
+
 await test('a small and a large note give the search text and the links of the one parse', async () => {
   for (const text of [small, large])
     assert.deepEqual(
@@ -67,7 +73,7 @@ await test('the main thread continues while the worker parses', async () => {
 });
 
 await test('a note that arrives at the idle end of the worker gets its result', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mockTimers();
   try {
     for (const turns of [0, 1, 20]) {
       await checkNote(large);
@@ -97,7 +103,7 @@ await test('a server has a ready worker before each large note, and no worker af
     return started;
   };
   process.on('worker', count);
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mockTimers();
   try {
     startNoteParser();
     assert.equal(await workers(), 1);
@@ -136,7 +142,7 @@ await test('a worker that cannot start stops no server, and a later note tries a
     syncBuiltinESMExports();
   };
   setNoteParserObserver((fault) => faults.push(fault));
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mockTimers();
   try {
     startNoteParser();
     await checkNote(large);
@@ -164,6 +170,7 @@ await test('a worker that cannot start stops no server, and a later note tries a
 });
 
 await test('an idle worker that fails stops no server, and the next note gets its result', async () => {
+  stopNoteParser();
   const created = new Promise<Worker>((resolve) =>
     process.once('worker', resolve),
   );
@@ -202,7 +209,7 @@ await test('a ready worker does not hold the process open', async () => {
 await test('a parse past its deadline is unavailable and reported, and the worker takes the next note', async () => {
   const faults: string[] = [];
   setNoteParserObserver((fault) => faults.push(fault));
-  mock.timers.enable({ apis: ['setTimeout'] });
+  mockTimers();
   try {
     const slow = checkNote(line.repeat(Math.floor(900_000 / line.length)));
     const next = parseSearchableNote(large, 'Launch.md');

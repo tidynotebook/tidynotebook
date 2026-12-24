@@ -32,6 +32,7 @@ import {
   verifyActor,
 } from '@tidynotebook/core';
 import type {
+  AccountAccess,
   IdentityStoreHandle,
   OAuthTokenIdentity,
 } from '@tidynotebook/storage-server';
@@ -306,6 +307,17 @@ export type IdentityAdapter = {
   ): Promise<void>;
 };
 
+/** Whether an account owns this personal workspace and has no first note yet. */
+function waitsForWelcomeNote(
+  entry: AccountAccess['memberships'][number],
+): boolean {
+  return (
+    entry.personal === true &&
+    entry.role === 'owner' &&
+    entry.welcomePending === true
+  );
+}
+
 /** The account call that resolves a session. */
 type SessionAccountStore = Pick<IdentityStoreHandle, 'sessionAccount'>;
 
@@ -450,14 +462,10 @@ export function createIdentityAdapter(
       input.accountId,
     );
     if (delegation !== undefined) requireActiveDelegation(delegation);
-    const verified = verifyActor(input.accountId, sessionGrants(memberships));
+    const grants = sessionGrants(memberships, input.standing);
+    const verified = verifyActor(input.accountId, grants);
     if (!verified.ok) return null;
-    const personal = memberships.find(
-      (entry) =>
-        entry.personal === true &&
-        entry.role === 'owner' &&
-        entry.welcomePending === true,
-    );
+    const personal = memberships.find(waitsForWelcomeNote);
     return {
       actor: verified.value,
       ...(delegation && {

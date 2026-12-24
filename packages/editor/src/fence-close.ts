@@ -219,3 +219,36 @@ export function closeFenceSpec(state: EditorState): TransactionSpec | null {
     selection: { anchor: line.to + 1 + prefix.length },
   };
 }
+
+/**
+ * The transaction of the last mark of a closing fence that a person types
+ * right above the closer of the same block, or null.
+ *
+ * Enter writes the closer, and a person who knows Markdown types it too. The
+ * second closer would open a new block that runs to the end of the note, so
+ * the typed line goes and the caret steps past the closer that is there.
+ */
+export function typedCloserSpec(
+  state: EditorState,
+  pos: number,
+  typed: string,
+): TransactionSpec | null {
+  const line = state.doc.lineAt(pos);
+  if (pos !== line.to || line.number === state.doc.lines) return null;
+  const next = state.doc.line(line.number + 1);
+  const closer = `${line.text}${typed}`;
+  if (next.text !== closer || !/(?:`{3,}|~{3,}|\${2,})$/.test(closer))
+    return null;
+  const tree = ensureSyntaxTree(state, next.to, parseBudget);
+  let node: SyntaxNode | null = tree?.resolveInner(next.to, -1) ?? null;
+  while (node !== null && fenceMarks[node.name] === undefined)
+    node = node.parent;
+  if (node === null || node.from >= line.from || node.to !== next.to)
+    return null;
+  return {
+    changes: { from: line.from, to: next.from },
+    selection: { anchor: line.from + next.length },
+    userEvent: 'input.type',
+    scrollIntoView: true,
+  };
+}
