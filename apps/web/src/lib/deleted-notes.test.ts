@@ -14,17 +14,20 @@ const always = (): Promise<boolean> => Promise.resolve(true);
 function deviceWith(fates: readonly NoteFate[], prefix = 'note') {
   const asked: string[] = [];
   const removed: string[] = [];
+  let removals = 0;
   const nameOf = (index: number): string => `${prefix}-${String(index)}`;
   const answers = new Map(fates.map((fate, index) => [nameOf(index), fate]));
   return {
     asked,
     removed,
+    removals: () => removals,
     nameOf,
     run: (mayRun = always) =>
       forgetDeletedNotes(
         {
           unlistedNotes: () => Promise.resolve([...answers.keys()]),
           forgetPurgedFiles: (_account, _workspace, fileIds) => {
+            removals += 1;
             removed.push(...fileIds);
             return Promise.resolve();
           },
@@ -71,6 +74,41 @@ await test('a tab that lost the right to send asks nothing more', async () => {
   let turns = 0;
   await run(() => Promise.resolve((turns += 1) === 1));
   assert.equal(asked.length, 1);
+});
+
+await test('all deleted notes that are closed go in one removal', async () => {
+  const { run, removed, removals, nameOf } = deviceWith(
+    Array.from({ length: 5 }, () => 'deleted'),
+    'many',
+  );
+  const close = holdOpenNote(nameOf(2));
+  await run();
+  close();
+  assert.equal(removals(), 1);
+  assert.deepEqual(
+    removed.toSorted(),
+    [0, 1, 3, 4].map((index) => nameOf(index)),
+  );
+});
+
+await test('a deleted note goes when a later answer tells nothing', async (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  const { run, asked, removed, nameOf } = deviceWith([
+    'deleted',
+    'unknown',
+    'deleted',
+  ]);
+  await run();
+  assert.equal(asked.length, 2);
+  assert.deepEqual(removed, [nameOf(0)]);
+});
+
+await test('a tab that lost the right to send after the last answer removes nothing', async () => {
+  const { run, asked, removed } = deviceWith(['deleted']);
+  let turns = 0;
+  await run(() => Promise.resolve((turns += 1) === 1));
+  assert.equal(asked.length, 1);
+  assert.deepEqual(removed, []);
 });
 
 await test('a note that an editor has open stays', async () => {

@@ -8,7 +8,7 @@
  */
 import { getFile } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
-import { whileNoteIsClosed } from './open-note-lock.ts';
+import { whileNotesAreClosed } from './open-note-lock.ts';
 
 type NotesStore = Pick<LocalStore, 'unlistedNotes' | 'forgetPurgedFiles'>;
 
@@ -48,7 +48,9 @@ function shuffled<T>(items: readonly T[]): T[] {
 /**
  * Asks about the notes that the device does not list, one after the other. It
  * ends at the first answer that tells nothing, and `mayRun` is asked before
- * each. Words that only this device holds go to Needs attention.
+ * each question and before the removal. The store reads the whole workspace for
+ * each removal, so all deleted notes go in one. Words that only this device
+ * holds go to Needs attention.
  */
 export async function forgetDeletedNotes(
   store: NotesStore,
@@ -57,13 +59,15 @@ export async function forgetDeletedNotes(
   mayRun: () => Promise<boolean>,
 ): Promise<void> {
   const fileIds = await store.unlistedNotes(accountId, workspaceId);
+  const deleted: string[] = [];
   for (const fileId of shuffled(fileIds).slice(0, questionLimit)) {
     if (!(await mayRun())) return;
     const fate = await ask(fileId);
-    if (fate === 'unknown') return;
-    if (fate === 'deleted')
-      await whileNoteIsClosed(fileId, () =>
-        store.forgetPurgedFiles(accountId, workspaceId, [fileId]),
-      );
+    if (fate === 'unknown') break;
+    if (fate === 'deleted') deleted.push(fileId);
   }
+  if (deleted.length === 0 || !(await mayRun())) return;
+  await whileNotesAreClosed(deleted, (closed) =>
+    store.forgetPurgedFiles(accountId, workspaceId, closed),
+  );
 }

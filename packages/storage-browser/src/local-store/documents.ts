@@ -182,6 +182,7 @@ export function foldDocumentRow(
     epoch,
     // A note that this device starts has sent nothing yet.
     appliedVector: documentStateVector(startDocument('')),
+    unversioned: false,
   };
   return {
     ...base,
@@ -204,6 +205,23 @@ export function holdsUnversionedWork(
     updates.some((update) => update.epoch === epoch)
   );
 }
+
+/** The mark of a document after `isOwn` work of this device joined it. */
+export const markAfter = (
+  row: DocumentRow | null,
+  isOwn: boolean,
+): boolean | undefined =>
+  isOwn ? true : row === null ? false : row.unversioned;
+
+/**
+ * Whether a document can hold such work, because it is marked or because an
+ * earlier release wrote it with no mark.
+ */
+export const canHoldUnversionedWork = (
+  row: DocumentRow,
+  updates: readonly DocumentUpdateRow[],
+): boolean =>
+  row.unversioned === undefined || holdsUnversionedWork(row, updates);
 
 /** The notes of one partition whose document holds such work. */
 export async function notesWithUnversionedWork(
@@ -239,8 +257,8 @@ export async function notesWithUnversionedWork(
  * checkpoint and a merge all keep the work that waits. An update of another
  * generation cannot join and goes, and so does an update that the document
  * cannot take. Every update of the note is removed, so the next read decodes
- * nothing twice. The row then remembers that it holds work of this device,
- * unless the write belongs to a version.
+ * nothing twice. The row then remembers that it holds work of this device, or
+ * that this is not known, unless the write belongs to a version.
  */
 export async function writeDocumentRow(
   tables: Tables,
@@ -252,7 +270,7 @@ export async function writeDocumentRow(
   const written: DocumentRow = {
     ...row,
     bytes: foldUpdates(row.bytes, joining),
-    unversioned: !versioned && holdsUnversionedWork(row, joining),
+    unversioned: versioned ? false : markAfter(row, joining.length > 0),
     discarded: !versioned && joining.length === 0 && row.discarded === true,
   };
   await tables.documents.put(written);
@@ -293,6 +311,7 @@ export async function writeSnapshotDocuments(
       bytes: document,
       epoch,
       appliedVector: documentVector ?? snapshotDocumentVector(document),
+      unversioned: false,
     });
   }
   if (incoming.length === 0) return;
@@ -355,8 +374,7 @@ export async function writeSnapshotDocuments(
         {
           ...row,
           bytes: foldUpdates(bytes, joining),
-          unversioned:
-            joining.length > 0 || sameGeneration?.unversioned === true,
+          unversioned: markAfter(sameGeneration, joining.length > 0),
           discarded: joining.length === 0 && sameGeneration?.discarded === true,
         },
         sameGeneration?.acknowledgedVector,
@@ -435,6 +453,7 @@ function documentOrStart(
     // A note that this device starts has sent nothing yet, so the server has
     // none of its work and the first save carries the whole document.
     appliedVector: documentStateVector(startDocument('')),
+    unversioned: false,
   };
 }
 
@@ -674,6 +693,7 @@ export async function applyServerWork(
         bytes: work.document,
         epoch,
         appliedVector: documentStateVector(work.document),
+        unversioned: false,
       },
       joined?.acknowledgedVector,
     );
@@ -707,7 +727,7 @@ export async function applyServerWork(
         joined?.appliedVector ?? documentStateVector(empty),
         work.update,
       ),
-      unversioned: joined?.unversioned,
+      unversioned: markAfter(joined, false),
       discarded: joined?.discarded,
     },
     joined?.acknowledgedVector,
