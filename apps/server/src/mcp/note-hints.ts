@@ -42,11 +42,9 @@ export function hintList(items: readonly string[]): string {
 
 const maxLineWords = 32;
 const maxClosestLines = 3;
-export const maxComparedParts = 20_000;
-export const maxComparedUnits = 256 * 1024;
 
-/** The words that the comparison read, and the units of text that it saw. */
-export type HintWork = { parts: number; units: number };
+/** The words and line breaks of the note that the comparison read. */
+export type HintWork = { parts: number };
 
 function firstWords(text: string): Set<string> {
   const line =
@@ -59,18 +57,17 @@ function firstWords(text: string): Set<string> {
 }
 
 /**
- * The lines that share at least half of the words of a missing text. The work
- * has a limit, so a long note shows the closest lines of its first part.
+ * The lines that share at least half of the words of a missing text. The
+ * comparison reads the full note: a closest line from only its first part can
+ * be a wrong line that looks correct. Only the missing text has a limit.
  */
 export function closestLines(
   source: string,
   missing: string,
-  work: HintWork = { parts: 0, units: 0 },
+  work: HintWork = { parts: 0 },
 ): string[] {
   const wanted = firstWords(missing);
   if (wanted.size === 0) return [];
-  const part = source.slice(0, maxComparedUnits);
-  work.units += part.length;
   const best: { line: string; share: number }[] = [];
   const words = new Set<string>();
   let shared = 0;
@@ -78,15 +75,14 @@ export function closestLines(
   function endLine(end: number): void {
     const share = shared / Math.max(wanted.size, words.size);
     if (share >= 0.5 && share > (best[maxClosestLines - 1]?.share ?? 0)) {
-      best.push({ line: part.slice(start, end), share });
+      best.push({ line: source.slice(start, end), share });
       best.sort((left, right) => right.share - left.share);
       best.length = Math.min(best.length, maxClosestLines);
     }
     words.clear();
     shared = 0;
   }
-  for (const { 0: found, index } of part.matchAll(/[\p{L}\p{N}]+|[\r\n]/gu)) {
-    if (work.parts >= maxComparedParts) return best.map(({ line }) => line);
+  for (const { 0: found, index } of source.matchAll(/[\p{L}\p{N}]+|[\r\n]/gu)) {
     work.parts += 1;
     if (found === '\n' || found === '\r') {
       endLine(index);
@@ -97,7 +93,7 @@ export function closestLines(
       words.add(word);
     }
   }
-  if (part.length === source.length) endLine(part.length);
+  endLine(source.length);
   return best.map(({ line }) => line);
 }
 
