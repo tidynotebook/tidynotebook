@@ -18,6 +18,7 @@ import {
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { applyTaskAgain } from '../attention/apply-task-again.ts';
 import { currentTasks } from './current-tasks.ts';
+import type { ShownTask } from './pending.ts';
 
 const area = ['me', 'workspace'] as const;
 const hour = 3_600_000;
@@ -110,7 +111,7 @@ async function setUp(
   let now = 0;
   let cursor = 0;
   const broken: unknown[] = [];
-  const seen = async (): Promise<Task> => {
+  const seen = async (): Promise<ShownTask> => {
     const [task] = await currentTasks({
       store,
       accountId: 'me',
@@ -129,9 +130,10 @@ async function setUp(
     mutationId: string,
     fields: Fields,
     follows?: string,
-    seenRevision?: number,
-  ) =>
-    store.tasks.enqueue(
+    from?: ShownTask,
+  ) => {
+    const task = from ?? (await seen());
+    await store.tasks.enqueue(
       ...area,
       {
         operation: 'updateTask',
@@ -139,12 +141,14 @@ async function setUp(
         body: {
           deviceId: 'device',
           mutationId,
-          seenRevision: seenRevision ?? (await seen()).revision,
+          seenRevision: task.revision,
           command: { kind: 'edit', fields },
         },
       },
       follows,
+      task.counted,
     );
+  };
   /** One pass, in which the server also accepts a change of another task. */
   const push = async () => {
     const proof = `proof-${String(now)}`;
@@ -300,7 +304,7 @@ await test('Discard of a change with an undo does not replace unseen words', asy
   for (const isChanged of [true, false]) {
     const app = await setUp(t);
     await app.edit('one', { title: 'one' });
-    await app.edit('undo', { title: 'Old title' }, 'one', 5);
+    await app.edit('undo', { title: 'Old title' }, 'one', first);
     await app.edit('later', { title: 'later' });
     await app.park('one');
     if (isChanged) app.server.write({ title: 'other device' });
@@ -321,7 +325,7 @@ await test('Discard of a change with an undo does not replace unseen words', asy
 await test('the undo goes when the server stored the change that it called a failure', async (t) => {
   const app = await setUp(t);
   await app.edit('one', { title: 'one' });
-  await app.edit('undo', { title: 'Old title' }, 'one', 5);
+  await app.edit('undo', { title: 'Old title' }, 'one', first);
   await app.park('one', 'stores');
   assert.equal(app.server.task.title, 'one');
   await app.feed();
@@ -348,6 +352,50 @@ await test('a change that failed one time and is then refused is no longer a fai
   assert.equal(app.server.task.title, 'one');
 });
 
+for (const [name, happens] of [
+  [
+    'a refused change',
+    async (app: Awaited<ReturnType<typeof setUp>>) => {
+      await app.park('one');
+      app.server.write({ description: 'other device' });
+    },
+  ],
+  [
+    'an accepted change',
+    async (app: Awaited<ReturnType<typeof setUp>>) => {
+      app.server.write({ description: 'other device' });
+      await app.push();
+    },
+  ],
+] as const)
+  for (const isRead of [true, false])
+    await test(`an open editor that counts ${name} keeps unseen words: feed ${isRead ? 'before' : 'after'} the save`, async (t) => {
+      const app = await setUp(t);
+      await app.edit('one', { title: 'one' });
+      const open = await app.seen();
+      assert.deepEqual([open.revision, open.counted], [6, ['one']]);
+      await happens(app);
+      if (isRead) await app.feed();
+      await app.edit('two', { description: 'two' }, undefined, open);
+      await app.discard('one');
+      await app.push();
+      assert.equal(app.server.task.description, 'other device');
+      assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
+    });
+
+await test('an open editor counts a change that still waits or that came through', async (t) => {
+  for (const isSent of [true, false]) {
+    const app = await setUp(t);
+    await app.edit('one', { title: 'one' });
+    const open = await app.seen();
+    if (isSent) await app.push();
+    await app.edit('two', { title: 'two' }, undefined, open);
+    await app.push();
+    assert.equal(app.server.task.title, 'two');
+    assert.deepEqual(await app.refusals(), []);
+  }
+});
+
 /** The mulberry32 generator, so a failing case repeats from its seed. */
 function randomOf(seed: number) {
   let state = seed >>> 0;
@@ -371,6 +419,8 @@ type Typed = {
   /** The last revision that this device had read. */
   known: number;
   readonly follows?: string;
+  /** Whether an editor that was open for some time wrote it. */
+  readonly isOpen?: true;
 };
 
 /** One person who types while the server fails, and another device. */
@@ -403,7 +453,8 @@ async function randomDay(t: TestContext, seed: number) {
     const isConflict = 'conflicts' in answer && answer.conflicts.length > 0;
     if (isConflict)
       assert.ok(
-        [...foreign, ...partial].some(isUnseen) ||
+        own.isOpen ||
+          [...foreign, ...partial].some(isUnseen) ||
           [...gone].some((id) => app.server.answers.has(id)),
         'a conflict with no change of another device',
       );
@@ -434,9 +485,26 @@ async function randomDay(t: TestContext, seed: number) {
       app.faults.set(id, random.chance(0.5) ? 'fails' : 'stores');
     await app.edit(id, fields);
   };
+  let editor: { readonly task: ShownTask; readonly known: number } | null =
+    null;
+  const openEditor = async () => {
+    editor ??= { task: await app.seen(), known };
+  };
+  const saveEditor = async () => {
+    if (editor === null) return;
+    const { task, known: mirrored } = editor;
+    editor = null;
+    const fields = random.chance(0.5)
+      ? { title: word() }
+      : { description: word() };
+    const id = `editor-${String(count)}`;
+    typed.set(id, { fields, before: task, known: mirrored, isOpen: true });
+    await app.edit(id, fields, undefined, task);
+  };
   const undo = async () => {
     const [id, last] = [...typed].at(-1) ?? [];
     if (!id || !last || last.follows !== undefined || gone.has(id)) return;
+    if (last.isOpen) return;
     const now = await app.seen();
     if (Object.entries(last.fields).some(([f, v]) => Reflect.get(now, f) !== v))
       return;
@@ -444,7 +512,7 @@ async function randomDay(t: TestContext, seed: number) {
       Object.keys(last.fields).map((f) => [f, Reflect.get(last.before, f)]),
     );
     typed.set(`undo-${id}`, { fields, before: now, known, follows: id });
-    await app.edit(`undo-${id}`, fields, id, last.before.revision);
+    await app.edit(`undo-${id}`, fields, id, last.before);
   };
   const decide = async (row: string) => {
     const old = typed.get(row);
@@ -464,6 +532,7 @@ async function randomDay(t: TestContext, seed: number) {
     const [refused] = (await app.refusals()).map(([id]) => id);
     const action = random.pick([
       ...[type, type, type, undo, app.push, app.push],
+      ...[openEditor, saveEditor],
       async () => {
         app.server.write(
           random.chance(0.5) ? { title: word() } : { description: word() },

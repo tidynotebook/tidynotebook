@@ -138,11 +138,17 @@ export type TaskQueueStore = {
      */
     source: 'none' | 'open' | 'synced';
   }>;
+  /**
+   * Queues a command. `counted` names the waiting changes that its revision
+   * counts, as the person saw the task. The queue takes each one out that gave
+   * the task no revision after all.
+   */
   enqueue(
     accountId: string,
     workspaceId: string,
     command: QueuedTaskCommand,
     follows?: string,
+    counted?: readonly string[],
   ): Promise<void>;
   /**
    * Gives a command that follows another one the revision of the answer to

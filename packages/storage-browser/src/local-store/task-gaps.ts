@@ -92,6 +92,37 @@ export async function closeGap(
   }
 }
 
+/**
+ * Corrects the count of a new command, whose task can be on the screen for a
+ * long time. In that time the server can refuse a change that the revision
+ * counts, and another device can use its revision.
+ */
+export async function countSeen(
+  tables: Tables,
+  row: TaskQueueRow,
+  counted: readonly string[],
+): Promise<void> {
+  const seen = seenOf(row.command);
+  if (seen === undefined) return;
+  let read = seen - counted.length;
+  let waiting = 0;
+  for (const mutationId of counted) {
+    const key = keyOf({ ...row, mutationId });
+    const change = await tables.taskQueue.get(key);
+    if (change && change.refusal === null && !change.accepted) {
+      waiting += 1;
+      continue;
+    }
+    const revision = (await tables.taskReceipts.get(key))?.revision;
+    // Without this limit, the command would state that the person saw a change
+    // of another device that came before the counted one.
+    if (revision !== undefined && revision <= read + 1)
+      read = Math.max(read, revision);
+  }
+  const next = Math.max(read + waiting, 1);
+  if (next !== seen) await nameRevision(tables, row, next);
+}
+
 const undosOf = async (tables: Tables, row: TaskQueueRow) =>
   (await waitingBehind(tables, row)).filter(
     ({ follows }) => follows === row.mutationId,

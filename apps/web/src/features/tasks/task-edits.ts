@@ -51,7 +51,6 @@ export const saveEdits = (commands: Commands, edits: readonly TaskEdit[]) =>
         fields,
         ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
       },
-      task.revision,
       { mutationId },
     );
     return { task, fields, mutationId };
@@ -123,7 +122,6 @@ export async function undoEdits(
             nextOccurrenceId: task.occurrenceId,
           }),
         },
-        task.revision,
         { follows: mutationId },
       );
       undone.add(mutationId);

@@ -12,6 +12,7 @@ import type { LocalStoreContext } from './shared.ts';
 import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import {
   closeGap,
+  countSeen,
   dropUndo,
   followAnswer,
   moveUndo,
@@ -92,7 +93,15 @@ async function insertCommand(
   workspaceId: string,
   command: QueuedTaskCommand,
   digest: string,
-  { place, follows }: { place?: number; follows?: string | undefined } = {},
+  {
+    place,
+    follows,
+    counted = [],
+  }: {
+    place?: number;
+    follows?: string | undefined;
+    counted?: readonly string[] | undefined;
+  } = {},
 ) {
   const { serverOrigin, tables } = ctx;
   const key = [serverOrigin, accountId, workspaceId];
@@ -128,7 +137,7 @@ async function insertCommand(
           workspaceId,
           follows,
         ]);
-  await tables.taskQueue.add({
+  const row = {
     serverOrigin,
     accountId,
     workspaceId,
@@ -143,7 +152,9 @@ async function insertCommand(
     conflicts: [],
     ...(follows !== undefined && { follows }),
     ...(taken?.refusal && { uncountedTo: pausedTo }),
-  });
+  };
+  await tables.taskQueue.add(row);
+  if (follows === undefined) await countSeen(tables, row, counted);
 }
 
 /** Repeats a refused command, replaces it, or drops it. */
@@ -480,12 +491,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       }
       return view;
     },
-    async enqueue(accountId, workspaceId, input, follows) {
+    async enqueue(accountId, workspaceId, input, follows, counted) {
       const command = structuredClone(input);
       const digest = await taskCommandDigest(workspaceId, command);
       await guard('storing task commands', () =>
         db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          insert(accountId, workspaceId, command, digest, { follows }),
+          insert(accountId, workspaceId, command, digest, { follows, counted }),
         ),
       );
       changed(accountId, workspaceId);
