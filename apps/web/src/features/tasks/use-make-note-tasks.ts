@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
+import { taskZone } from '../../lib/task-zone.ts';
 import type { MadeNoteTasks, NoteLine } from './make-note-tasks.ts';
 import { deadlineZone, useTaskDirectory } from './task-directory.ts';
 
@@ -58,7 +59,7 @@ export function useMakeNoteTasks(
   async function make(lines: readonly NoteLine[]) {
     if (!account || !role || role === 'viewer') return { ...failed, ok: false };
     const { accountId } = account;
-    const timeZone = account.preferences.tasks?.timeZone ?? 'UTC';
+    const timeZone = taskZone(account.preferences.tasks);
     return inTurn(fileId, JSON.stringify(lines), async () => {
       try {
         const { makeNoteTasks } = await import('./make-note-tasks.ts');

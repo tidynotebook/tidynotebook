@@ -844,6 +844,7 @@ export type {
 
 export {
   defaultTaskPreferences,
+  taskPreferencesOf,
   type TaskPreferences,
   type TaskPreferencesChange,
 } from './tasks/preferences.ts';
@@ -854,7 +855,6 @@ export {
   taskListSorts,
   type SortableTaskList,
   type TaskListSort,
-  type TaskListSorts,
 } from './tasks/sort-choice.ts';
 
 export type {
