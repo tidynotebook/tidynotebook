@@ -7,12 +7,14 @@
  * the local files with the draft overlay, the save state of one file, the
  * search bodies, and content presence.
  */
+import { syncProtocolVersion } from '@tidynotebook/core';
 import type {
   FileSaveSnapshot,
   HeldPath,
   LocalAcceptedFile,
   LocalFileSummary,
   LocalStore,
+  LocalWorkspaceFiles,
 } from '@tidynotebook/sync';
 import {
   guard,
@@ -33,6 +35,7 @@ import {
   pathOfDraft,
   pathOfFile,
   savedPath,
+  storedCursor,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -41,6 +44,7 @@ type FilesSlice = Pick<
   | 'listAcceptedFiles'
   | 'listLocalFiles'
   | 'listHeldPaths'
+  | 'readWorkspaceFiles'
   | 'readFileSaveSnapshot'
   | 'listSearchFiles'
   | 'hasContent'
@@ -93,6 +97,48 @@ async function movedPaths(
   return { files, drafts };
 }
 
+/**
+ * The paths of the queued saves and the kept texts of one partition. The
+ * caller runs inside a transaction that covers the queue and the recovery
+ * area.
+ */
+async function pathsOfWork(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<readonly HeldPath[]> {
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const held: HeldPath[] = [];
+  const queued: unknown[] = await tables.queue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between(range.lower, range.upper, true, true)
+    .toArray();
+  for (const row of queued)
+    for (const revision of validateQueueRow(row).input.revisions)
+      if (!revision.deleted)
+        held.push({ fileId: revision.fileId, path: revision.path });
+  const kept: unknown[] = await tables.recovery
+    .where('[serverOrigin+accountId+workspaceId+recoveryId]')
+    .between(range.lower, range.upper, true, true)
+    .toArray();
+  for (const row of kept) {
+    const record = validateRecovery(row);
+    held.push({ fileId: record.fileId, path: record.path });
+  }
+  return held;
+}
+
+/** The entries without a repeat of the same path of the same file. */
+function distinctPaths(held: readonly HeldPath[]): readonly HeldPath[] {
+  const seen = new Set<string>();
+  return held.filter((entry) => {
+    const key = `${entry.fileId}\n${entry.path}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
   const { serverOrigin, db, tables } = ctx;
   const summaryTables = [
@@ -101,15 +147,21 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
     tables.checkpoints,
   ];
 
+  const pathTables = [...summaryTables, tables.queue, tables.recovery];
+
   /**
    * The files of one partition as navigation shows them: each accepted row,
-   * with the newest leading draft of its file over it. The caller runs
-   * inside a transaction that covers `summaryTables`.
+   * with the newest leading draft of its file over it. The accepted rows come
+   * too, so one read of the table serves both. The caller runs inside a
+   * transaction that covers `summaryTables`.
    */
   const localSummaries = async (
     accountId: string,
     workspaceId: string,
-  ): Promise<readonly LocalFileSummary[]> => {
+  ): Promise<{
+    readonly files: readonly LocalFileSummary[];
+    readonly accepted: Iterable<FileRow>;
+  }> => {
     const range = partitionRange(serverOrigin, accountId, workspaceId);
     const acceptedRows: unknown[] = await tables.acceptedFiles
       .where('[serverOrigin+accountId+workspaceId+fileId]')
@@ -151,39 +203,34 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
         localOnly: known?.acceptedHeadRevisionId == null,
       });
     }
-    return [...result.values()].sort((left, right) =>
-      left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-    );
+    return {
+      files: [...result.values()].sort((left, right) =>
+        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+      ),
+      accepted: accepted.values(),
+    };
   };
 
   /**
-   * The paths of the queued saves and the kept texts of one partition. The
-   * caller runs inside a transaction that covers the queue and the recovery
-   * area.
+   * The local files and the held paths of one partition. The caller runs
+   * inside a transaction that covers `pathTables`.
    */
-  const pathsOfWork = async (
+  const filesWithPaths = async (
     accountId: string,
     workspaceId: string,
-  ): Promise<readonly HeldPath[]> => {
-    const range = partitionRange(serverOrigin, accountId, workspaceId);
+  ): Promise<Pick<LocalWorkspaceFiles, 'files' | 'heldPaths'>> => {
+    const { files, accepted } = await localSummaries(accountId, workspaceId);
+    // A note in Trash holds no live path on the server, and a restore
+    // takes a free one there. While its deletion waits, its accepted
+    // path below still holds the name.
     const held: HeldPath[] = [];
-    const queued: unknown[] = await tables.queue
-      .where('[serverOrigin+accountId+workspaceId+sequence]')
-      .between(range.lower, range.upper, true, true)
-      .toArray();
-    for (const row of queued)
-      for (const revision of validateQueueRow(row).input.revisions)
-        if (!revision.deleted)
-          held.push({ fileId: revision.fileId, path: revision.path });
-    const kept: unknown[] = await tables.recovery
-      .where('[serverOrigin+accountId+workspaceId+recoveryId]')
-      .between(range.lower, range.upper, true, true)
-      .toArray();
-    for (const row of kept) {
-      const record = validateRecovery(row);
-      held.push({ fileId: record.fileId, path: record.path });
-    }
-    return held;
+    for (const file of files)
+      if (!file.deleted) held.push({ fileId: file.fileId, path: file.path });
+    for (const file of accepted)
+      if (file.acceptedPath !== null)
+        held.push({ fileId: file.fileId, path: file.acceptedPath });
+    held.push(...(await pathsOfWork(ctx, accountId, workspaceId)));
+    return { files, heldPaths: distinctPaths(held) };
   };
 
   return {
@@ -210,8 +257,10 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       workspaceId: string,
     ): Promise<readonly LocalFileSummary[]> {
       return guard('reading local files', () =>
-        db.transaction('r', summaryTables, async () =>
-          localSummaries(accountId, workspaceId),
+        db.transaction(
+          'r',
+          summaryTables,
+          async () => (await localSummaries(accountId, workspaceId)).files,
         ),
       );
     },
@@ -223,35 +272,29 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
       return guard('reading the paths in use', () =>
         db.transaction(
           'r',
-          [...summaryTables, tables.queue, tables.recovery],
-          async () => {
-            // A note in Trash holds no live path on the server, and a restore
-            // takes a free one there. While its deletion waits, its accepted
-            // path below still holds the name.
-            const held: HeldPath[] = [];
-            for (const file of await localSummaries(accountId, workspaceId))
-              if (!file.deleted)
-                held.push({ fileId: file.fileId, path: file.path });
-            const range = partitionRange(serverOrigin, accountId, workspaceId);
-            const rows: unknown[] = await tables.acceptedFiles
-              .where('[serverOrigin+accountId+workspaceId+fileId]')
-              .between(range.lower, range.upper, true, true)
-              .toArray();
-            for (const row of rows) {
-              const file = validateAcceptedFile(row);
-              if (file.acceptedPath !== null)
-                held.push({ fileId: file.fileId, path: file.acceptedPath });
-            }
-            held.push(...(await pathsOfWork(accountId, workspaceId)));
-            const seen = new Set<string>();
-            return held.filter((entry) => {
-              const key = `${entry.fileId}\n${entry.path}`;
-              if (seen.has(key)) return false;
-              seen.add(key);
-              return true;
-            });
-          },
+          pathTables,
+          async () => (await filesWithPaths(accountId, workspaceId)).heldPaths,
         ),
+      );
+    },
+
+    readWorkspaceFiles(
+      accountId: string,
+      workspaceId: string,
+    ): Promise<LocalWorkspaceFiles> {
+      return guard('reading the note list', () =>
+        db.transaction('r', [...pathTables, tables.cursors], async () => {
+          const cursor = await storedCursor(
+            ctx,
+            accountId,
+            workspaceId,
+            syncProtocolVersion,
+          );
+          return {
+            ...(await filesWithPaths(accountId, workspaceId)),
+            synced: cursor !== null,
+          };
+        }),
       );
     },
 

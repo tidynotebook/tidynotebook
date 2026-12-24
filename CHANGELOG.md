@@ -22,7 +22,6 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
-- A start of the app no longer reads the key of every stored note to look for the data of other accounts. Before, the notes and to-dos of a large workspace waited for that read. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
 - A task list request of the API or the MCP server with the sort `added-asc` or `added-desc` now gives the tasks by the date they were added. Before, each such request failed. ([PR 1101](https://github.com/tidynotebook/tidynotebook/pull/1101))
 - A published note now shows emphasis such as `**a*_` in the same way as the editor. Before, the page showed the marks as text. ([PR 1130](https://github.com/tidynotebook/tidynotebook/pull/1130))
 - A footnote of a published note now links back to each reference, also to a reference inside another footnote. ([PR 1130](https://github.com/tidynotebook/tidynotebook/pull/1130))

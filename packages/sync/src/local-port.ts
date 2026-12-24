@@ -194,6 +194,13 @@ export type LocalFileSummary = {
   readonly localOnly: boolean;
 };
 
+/** The files of one workspace as one read of this device found them. */
+export type LocalWorkspaceFiles = {
+  readonly files: readonly LocalFileSummary[];
+  readonly heldPaths: readonly HeldPath[];
+  readonly synced: boolean;
+};
+
 /** Durable save facts for one file only. */
 export type FileSaveSnapshot = {
   readonly fileId: string;
@@ -1229,6 +1236,17 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
   ): Promise<readonly HeldPath[]>;
+
+  /**
+   * What the note list of one workspace needs, from one read: the answers of
+   * `listLocalFiles` and `listHeldPaths`, and whether this device holds a sync
+   * cursor of the present protocol, so the files are all files of its last
+   * sync.
+   */
+  readWorkspaceFiles(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<LocalWorkspaceFiles>;
 
   /** Save state derived only from records of one file. */
   readFileSaveSnapshot(

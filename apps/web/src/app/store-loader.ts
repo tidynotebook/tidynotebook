@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
+import { whenIdle } from '../lib/when-idle.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import type { StoreValue } from './store-context.ts';
 
@@ -46,9 +47,13 @@ export function useIdleAccountReset(
 ): void {
   useEffect(() => {
     if (store === null || confirmedAccountId === null) return;
-    void store.clearIdleAccounts(confirmedAccountId).catch(() => {
-      // The data stays until the next sign-in tries again. A failed reset
-      // takes nothing from the person who is signed in.
+    // The reset locks every table, so it waits until the page has read what it
+    // shows.
+    return whenIdle(() => {
+      void store.clearIdleAccounts(confirmedAccountId).catch(() => {
+        // The data stays until the next sign-in tries again. A failed reset
+        // takes nothing from the person who is signed in.
+      });
     });
   }, [store, confirmedAccountId]);
 }
