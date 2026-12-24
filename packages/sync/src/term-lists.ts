@@ -18,7 +18,7 @@ export type Meaning = {
 };
 
 const insideWeight = 0.45;
-const twoLettersWeight = 0.02;
+const twoLettersWeight = 0.002;
 const oneErrorWeight = 0.2;
 const twoErrorsWeight = 0.12;
 

@@ -13,6 +13,8 @@ export type NoteScreenActions = {
   readonly moveToFolder: (() => void) | null;
   /** Copies the open note into a new note beside it. */
   readonly duplicate: (() => void) | null;
+  /** Makes a task from the line at the cursor, or from the selected lines. */
+  readonly makeTask: (() => void) | null;
   /** Opens the image chooser of the open editor. */
   readonly attachImage: (() => void) | null;
   /** Saves the open note as one Markdown file on this device. */
