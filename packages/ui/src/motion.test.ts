@@ -15,6 +15,9 @@ import {
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
+  transitionSheet,
+  transitionSheetScrim,
+  transitionState,
   transitionSurface,
 } from './motion.ts';
 
@@ -25,6 +28,9 @@ const names: readonly (readonly [string, string])[] = [
   ['transitionPanel', transitionPanel],
   ['transitionPanelScrim', transitionPanelScrim],
   ['transitionRaise', transitionRaise],
+  ['transitionSheet', transitionSheet],
+  ['transitionSheetScrim', transitionSheetScrim],
+  ['transitionState', transitionState],
 ];
 
 await test('every transition answers the reduced motion preference', () => {
