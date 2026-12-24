@@ -1,6 +1,11 @@
 /** The six read mappings of plan 022. Only the contract port reaches data. */
 import { Buffer } from 'node:buffer';
-import { maxPageSize, normalizePath, workspaceRoles } from '@tidynotebook/core';
+import {
+  cleanFolderPath,
+  maxPageSize,
+  normalizePath,
+  workspaceRoles,
+} from '@tidynotebook/core';
 import { classifyUrl } from '@tidynotebook/markdown';
 import {
   decodeWorkspaceCursor,
@@ -195,7 +200,10 @@ async function cursorPage(
   const cursor = input.cursor;
   const attachments = !history && input.mode === 'attachments';
   const templates = !history && input.mode === 'templates';
-  let folder = typeof input.folder === 'string' ? input.folder : undefined;
+  let folder =
+    typeof input.folder === 'string'
+      ? cleanFolderPath(input.folder)
+      : undefined;
   if (templates) {
     if (folder !== undefined || input.trash === true)
       throw new ToolFailure(
@@ -315,8 +323,13 @@ async function readNoteId(
     else if (link.kind === 'fragment') candidate = source;
     else throw new ToolFailure('Give a private note link in this workspace.');
   }
-  const path = normalizePath(candidate);
-  if (!path.ok) throw new ToolFailure('Give a stored note path ending in .md.');
+  const path = normalizePath(
+    /\.md$/i.test(candidate) ? candidate : `${candidate}.md`,
+  );
+  if (!path.ok)
+    throw new ToolFailure(
+      'Give a stored note path, such as Folder/Name.md, without a leading slash.',
+    );
   const page = await readContract(call, 'listFiles', {
     params: { workspaceId },
     query: { path: path.value, limit: 1 },

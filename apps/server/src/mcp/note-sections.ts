@@ -1,4 +1,5 @@
 import { parseMarkdown, MarkdownLimitError } from '@tidynotebook/markdown';
+import { headingName, hintList } from './note-hints.ts';
 import { ToolFailure } from './read-support.ts';
 
 export const headingSchema = {
@@ -92,10 +93,19 @@ function section(
   }
   if (includeNested) visit(root, addHeading);
   else root.children?.forEach(addHeading);
-  const matches = headings.filter((item) => item.line === heading);
+  const exact = headings.filter((item) => item.line === heading);
+  // A name without markers can stand for a heading of each level.
+  const matches =
+    exact.length > 0 || /^\s{0,3}#/.test(heading)
+      ? exact
+      : headings.filter(
+          (item) => headingName(item.line) === headingName(heading),
+        );
   if (!matches.length)
     throw new NoteStateFailure(
-      'The heading must occur once. Read the note and use its exact Markdown heading, including its markers.',
+      headings.length === 0
+        ? 'The note has no headings. Leave out heading.'
+        : `No heading of the note matches. Use one of its headings: ${hintList(headings.map(({ line }) => line.split(/[\r\n]/, 1)[0] ?? ''))}.`,
     );
   const match = matches[(occurrence ?? 1) - 1];
   if (match === undefined || (occurrence === undefined && matches.length !== 1))
@@ -134,6 +144,7 @@ function selectTableRow(
       : section(source, root, heading, occurrence);
   const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
   const matches: { start: number; end: number }[] = [];
+  const firstCells: string[] = [];
   visit(root, (node) => {
     if (node.type !== 'table') return;
     for (const row of node.children?.slice(1) ?? []) {
@@ -144,14 +155,21 @@ function selectTableRow(
       const { start, end } = bounds(cell, bomUnits);
       const raw = source.slice(start, end).trim();
       // The cell position can include its opening pipe.
-      if ((raw.startsWith('|') ? raw.slice(1).trim() : raw) === firstCell)
-        matches.push(position);
+      const text = raw.startsWith('|') ? raw.slice(1).trim() : raw;
+      firstCells.push(text);
+      if (text === firstCell) matches.push(position);
     }
   });
   const match = matches[0];
-  if (match === undefined || matches.length !== 1)
+  if (match === undefined)
     throw new NoteStateFailure(
-      'The first cell must match one data row. Use its exact Markdown text without surrounding spaces or pipe separators. Add a heading to narrow the match.',
+      firstCells.length === 0
+        ? 'There is no table with data rows here. Use another operation, or another heading.'
+        : `No row has this first cell. The first cells are ${hintList(firstCells)}.`,
+    );
+  if (matches.length !== 1)
+    throw new NoteStateFailure(
+      `This first cell is in ${String(matches.length)} rows. Add a heading to narrow the match, or replace the exact text of the row.`,
     );
   return match;
 }
