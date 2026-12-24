@@ -139,6 +139,7 @@ const states: readonly SyncState[] = [
   { kind: 'consent' },
   { kind: 'update-required' },
   { kind: 'server-behind' },
+  { kind: 'not-loaded' },
   { kind: 'stopped' },
 ];
 
@@ -167,6 +168,7 @@ await test('only the states that need an answer ask for one', () => {
   assert.equal(syncNeedsAttention({ kind: 'attention', parked: 1 }), true);
   assert.equal(syncNeedsAttention({ kind: 'signed-out' }), true);
   assert.equal(syncNeedsAttention({ kind: 'stopped' }), true);
+  assert.equal(syncNeedsAttention({ kind: 'not-loaded' }), true);
   // An update is an action that the person takes. A server that runs an
   // earlier version is not, so it waits like a lost connection.
   assert.equal(syncNeedsAttention({ kind: 'update-required' }), true);

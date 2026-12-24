@@ -22,7 +22,7 @@ import type {
   FrozenTaskItem,
   TaskFeedRecord,
 } from '@tidynotebook/core';
-import type { LocalSearchFile } from './local-search.ts';
+import type { LocalSearchFile } from './note-index.ts';
 
 /**
  * The partition of one set of private local records.
@@ -625,6 +625,11 @@ export type ServerDocumentWork = {
   readonly kind: 'update' | 'document';
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * The state of the document at the server after an `update`. A device that
+   * lacks a part of it missed earlier work.
+   */
+  readonly stateVector?: Uint8Array | null;
 };
 
 /**
@@ -1267,6 +1272,15 @@ export type LocalStore = {
     workspaceId: string,
     fileId?: string,
   ): Promise<readonly WaitingWords[]>;
+
+  /**
+   * The notes with text on this device that it does not list: deleted for good,
+   * or in Trash and left out of a full snapshot.
+   */
+  unlistedNotes(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly string[]>;
 
   /**
    * The live document of one note, as this device holds it.

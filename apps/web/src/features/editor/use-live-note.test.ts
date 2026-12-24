@@ -7,6 +7,7 @@ import type {
   SyncNoticesServerMessage,
 } from '@tidynotebook/api-client';
 import { openBoundNote } from '@tidynotebook/editor';
+import { createSyncEngine } from '@tidynotebook/sync';
 import { SessionContext } from '../../app/session-context.ts';
 import { NoticesContext } from '../../app/sync-context.ts';
 import { readCachedAccount } from '../../lib/cached-account.ts';
@@ -24,10 +25,13 @@ for (const [name, value] of Object.entries({
   Object.defineProperty(globalThis, name, { value, configurable: true });
 const { createRoot } = await import('react-dom/client');
 
-await test('a note that starts again does not keep the access that it lost before', () => {
+/** Shows one note over a stream that the test drives. */
+function openLiveNote() {
   const sent: SyncNoticesClientMessage[] = [];
   let hear: (message: SyncNoticesServerMessage | null) => void = () => {};
+  let changeAccount: () => void = () => {};
   const notices: TabNotices = {
+    createEngine: createSyncEngine,
     gate: { hold: async () => true, release: async () => {} },
     interval: () => 60_000,
     register: () => () => {},
@@ -38,7 +42,10 @@ await test('a note that starts again does not keep the access that it lost befor
     served: () => [],
     onServed: () => () => {},
     suspend: async () => {},
-    onAccountChanged: () => () => {},
+    onAccountChanged: (listener) => {
+      changeAccount = listener;
+      return () => {};
+    },
     consentChanged: () => {},
     sendLive: (message) => sent.push(message),
     onLive: (listener) => {
@@ -107,16 +114,44 @@ await test('a note that starts again does not keep the access that it lost befor
     );
 
   show('visible');
-  const join = sent.find((message) => message.kind === 'joinNote');
+  return {
+    seen,
+    show,
+    joins: () => sent.filter((message) => message.kind === 'joinNote'),
+    receive: (message: SyncNoticesServerMessage) => act(() => hear(message)),
+    changeAccount: () => act(() => changeAccount()),
+    close: () => act(() => root.unmount()),
+  };
+}
+
+await test('a note that starts again does not keep the access that it lost before', () => {
+  const { seen, show, joins, receive, close } = openLiveNote();
+  const [join] = joins();
   assert.ok(join);
-  act(() =>
-    hear({ kind: 'noteAccess', roomId: join.roomId, access: 'removed' }),
-  );
+  receive({ kind: 'noteAccess', roomId: join.roomId, access: 'removed' });
   assert.equal(seen.at(-1)?.readOnly, true);
   show('hidden');
   show('visible');
   assert.deepEqual(seen.at(-1), { readOnly: false, status: 'Reconnecting' });
-  const joins = sent.filter((message) => message.kind === 'joinNote');
-  assert.equal(joins.length, 2);
-  act(() => root.unmount());
+  assert.equal(joins().length, 2);
+  close();
+});
+
+await test('an open note can be written again after the unlock of the account', () => {
+  const { seen, joins, receive, changeAccount, close } = openLiveNote();
+  const [join] = joins();
+  assert.ok(join);
+  const { roomId } = join;
+  receive({ kind: 'noteAccess', roomId, access: 'removed' });
+  changeAccount();
+  receive({ kind: 'noteStopped', roomId, reason: 'forbidden' });
+  assert.equal(joins().length, 2);
+  assert.equal(seen.at(-1)?.readOnly, true);
+
+  changeAccount();
+  assert.equal(joins().length, 3);
+  assert.equal(seen.at(-1)?.readOnly, true);
+  receive({ kind: 'noteJoined', roomId, epoch: 1, role: 'editor' });
+  assert.equal(seen.at(-1)?.readOnly, false);
+  close();
 });

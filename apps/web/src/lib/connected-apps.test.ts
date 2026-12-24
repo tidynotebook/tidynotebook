@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ConnectedApp } from '@tidynotebook/api-client';
 import {
+  connectedAppMark,
   connectedAppName,
   connectedAppIdentity,
   connectedAppFacts,
@@ -26,6 +27,17 @@ await test('a grant shows its access and no use without its identifiers', () => 
   assert.equal(connectedAppIdentity(app), 'Client identity: Not verified.');
   assert.equal(connectedAppName({ ...app, clientName: null }), 'Unnamed app');
   assert.equal(connectedAppName({ ...app, clientName: ' ' }), 'Unnamed app');
+});
+await test('a version names an app only as a claim, and in a short form', () => {
+  assert.deepEqual(connectedAppMark(' Paper Boat '), {
+    text: 'through Paper Boat',
+    hint: 'An app that calls itself Paper Boat made this version',
+  });
+  assert.equal(connectedAppMark(null).text, 'through a connected app');
+  assert.equal(
+    connectedAppMark('a'.repeat(256)).text,
+    `through ${'a'.repeat(40)}...`,
+  );
 });
 await test('a used write grant shows relative use and only the metadata host', () => {
   assert.equal(

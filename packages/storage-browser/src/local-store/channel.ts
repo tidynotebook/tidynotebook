@@ -49,7 +49,15 @@ export function localChangeOf(value: unknown): LocalChange | null {
   // of that working copy skips its own work. A mark of another shape is dropped
   // and the change stays, because the work still joins.
   const writer: unknown = record['writer'];
-  return known === 'document' && typeof writer === 'string' && writer !== ''
-    ? { accountId, workspaceId, fileId, kind: known, writer }
-    : { accountId, workspaceId, fileId, kind: known };
+  const change = { accountId, workspaceId, fileId, kind: known };
+  if (known === 'document' && typeof writer === 'string' && writer !== '')
+    return { ...change, writer };
+  // A reset after a loss of access tells every tab which access is left.
+  const accessReset: unknown = record['accessReset'];
+  if (
+    known === 'reset' &&
+    (accessReset === 'viewer' || accessReset === 'removed')
+  )
+    return { ...change, accessReset };
+  return change;
 }

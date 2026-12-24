@@ -1,11 +1,10 @@
-import type { Account } from '@tidynotebook/api-client';
+import type { Account, ImportedTheme } from '@tidynotebook/api-client';
 import {
   defaultSpellCheck,
   defaultTaskPreferences,
   isTaskListSorts,
 } from '@tidynotebook/core';
 import { defaultThemeFamilyId } from '@tidynotebook/ui';
-import { cachedThemes } from './imported-themes.ts';
 import { openMonth } from './monthly-limits.ts';
 
 /**
@@ -20,6 +19,43 @@ function readProperty(value: unknown, key: string): unknown {
     Object.entries(value),
   );
   return record[key];
+}
+
+/** Whether a value is an object that holds only texts. */
+function holdsTexts(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    Object.values(value).every((member) => typeof member === 'string')
+  );
+}
+
+/**
+ * Whether a cached value has the shape of an imported theme.
+ *
+ * The colours are not checked here. `importedFamilies` passes each theme
+ * through the reader of a theme file before the page offers or paints it.
+ */
+function isCachedTheme(value: unknown): value is ImportedTheme {
+  const themeId = readProperty(value, 'themeId');
+  return (
+    typeof themeId === 'string' &&
+    themeId !== '' &&
+    typeof readProperty(value, 'name') === 'string' &&
+    ['light', 'dark'].every((appearance) => {
+      const palette = readProperty(value, appearance);
+      return (
+        palette === undefined ||
+        (holdsTexts(readProperty(palette, 'tokens')) &&
+          holdsTexts(readProperty(palette, 'syntax')))
+      );
+    })
+  );
+}
+
+/** The imported themes of a cached account. */
+function cachedThemes(value: unknown): ImportedTheme[] {
+  return Array.isArray(value) ? value.filter(isCachedTheme) : [];
 }
 
 /**
@@ -125,7 +161,6 @@ export function readCachedAccount(source: string): Account | null {
           startView === 'notes'
             ? startView
             : null,
-        // Each cached theme passes the reader of a theme file again.
         themes: cachedThemes(readProperty(row['preferences'], 'themes')),
         ...(isTaskListSorts(listSorts) && {
           tasks: { ...defaultTaskPreferences, listSorts },

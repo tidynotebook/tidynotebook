@@ -98,7 +98,7 @@ const operatorIndexes = [
 await test('the migration of the index definitions', async (t) => {
   await using database = await openTestDatabase();
   const file = await readFile(
-    new URL('../migrations/0090_index_definitions.sql', import.meta.url),
+    new URL('../migrations/0093_index_definitions.sql', import.meta.url),
     'utf8',
   );
   const check = file.split('--> statement-breakpoint')[0] ?? '';

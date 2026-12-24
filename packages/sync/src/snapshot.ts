@@ -34,6 +34,7 @@ import {
   type RemoteChange,
   type SnapshotFile,
 } from './local-port.ts';
+import { downloadLimitCode } from './failure-codes.ts';
 import {
   SnapshotRestartNeeded,
   SyncFailedError,
@@ -258,8 +259,21 @@ async function pullPage(
       workspaceId,
       ctx.syncVersion ?? syncProtocolVersion,
     );
+  const readFeed = (from: string, states: 'compare' | 'ignore') =>
+    fetchAndApply(
+      local,
+      accountId,
+      workspaceId,
+      net,
+      ctx,
+      from,
+      taskAnswers,
+      feed,
+      states,
+    );
   let base = await readCursor();
   let cursor = base;
+  let hasGap = false;
   for (let round = 0; round < 2; round += 1) {
     try {
       if (cursor === null) {
@@ -281,18 +295,14 @@ async function pullPage(
           return { outcome: fresh.status, more: false };
         cursor = fresh.cursor;
       }
-      return await fetchAndApply(
-        local,
-        accountId,
-        workspaceId,
-        net,
-        ctx,
-        cursor,
-        taskAnswers,
-        feed,
-      );
+      return await readFeed(cursor, 'compare');
     } catch (error: unknown) {
+      if (hasGap && base !== null && isDownloadLimit(error))
+        return await readFeed(base, 'ignore').catch((later: unknown) => {
+          throw later instanceof SnapshotRestartNeeded ? error : later;
+        });
       if (!(error instanceof SnapshotRestartNeeded)) throw error;
+      hasGap = error.reason === documentGap;
       ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
       cursor = null;
       const stored = await readCursor();
@@ -312,6 +322,34 @@ async function pullPage(
 
 /** The restart of a snapshot that the store refused to activate. */
 const incompleteSnapshot = 'incomplete';
+
+/** The restart after work that the documents of this device cannot take. */
+const documentGap = 'document-gap';
+
+/**
+ * Whether the server gives no snapshot until the next month. It still gives
+ * the feed, so one note with a gap must not stop the changes of all others:
+ * the page then applies without the states, and the next change of the note
+ * finds the gap again.
+ */
+const isDownloadLimit = (error: unknown): boolean =>
+  error instanceof SyncFailedError && error.code === downloadLimitCode;
+
+/** The changes without the states that show a gap. */
+const withoutStates = (
+  changes: readonly RemoteChange[],
+): readonly RemoteChange[] =>
+  changes.map((change) =>
+    change.file?.document == null
+      ? change
+      : {
+          ...change,
+          file: {
+            ...change.file,
+            document: { ...change.file.document, stateVector: null },
+          },
+        },
+  );
 
 /** Turns the refusal of a plan into the restart of the snapshot. */
 async function orRestart<T>(work: Promise<T>): Promise<T> {
@@ -566,6 +604,7 @@ async function fetchAndApply(
   cursor: string,
   taskAnswers: readonly TaskQueueEntry[],
   feed: FeedReads,
+  states: 'compare' | 'ignore',
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
   const askedAt = performance.now();
@@ -596,7 +635,7 @@ async function fetchAndApply(
       const written = await local.applyRemoteChanges(
         accountId,
         workspaceId,
-        part.changes,
+        states === 'compare' ? part.changes : withoutStates(part.changes),
         part.cursor,
         fromCursor,
         ctx.syncVersion ?? syncProtocolVersion,
@@ -613,7 +652,7 @@ async function fetchAndApply(
     // be repaired from the feed, which states only the work. The transaction
     // wrote nothing, and a snapshot carries the whole document of every note.
     if (error instanceof LocalStorageError && error.kind === 'stale')
-      throw new SnapshotRestartNeeded('document-gap');
+      throw new SnapshotRestartNeeded(documentGap);
     throw error;
   }
   const fileCount = parts
