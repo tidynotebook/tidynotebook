@@ -510,6 +510,25 @@ await test('a version after the close writes the whole document when a write fai
   );
 });
 
+await test('a repair whose version fails is stored as work of the person', async () => {
+  const merges: (boolean | undefined)[] = [];
+  const { type, session } = openNote({
+    store: {
+      appendNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes, isOwn) => {
+        merges.push(isOwn);
+        return { bytes, epoch };
+      },
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  await session.save();
+  assert.deepEqual(new Set(merges), new Set([true]));
+});
+
 /** An editor whose first write failed, with a version that repairs it. */
 async function openRepair(
   store: Partial<EditorStore> = {},

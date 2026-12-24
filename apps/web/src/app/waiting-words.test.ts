@@ -51,7 +51,12 @@ async function openTab(
   const fake: unknown = {
     waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
   };
-  const notices: unknown = { gate: { hold: async () => holds } };
+  let whileHeld = (): void => {};
+  const hold = async (): Promise<boolean> => {
+    whileHeld();
+    return holds;
+  };
+  const notices: unknown = { gate: { hold } };
   assert.ok(isStore(fake) && isNotices(notices));
   const store = fake;
   let announce: (notice: SyncNotice) => void = () => {};
@@ -110,6 +115,10 @@ async function openTab(
       announce({ kind: 'current' });
       await settle();
     },
+    /** Runs `event` while the job waits for the right to send. */
+    during: (event: () => void) => {
+      whileHeld = event;
+    },
     counts: () => [announced, asked],
   };
 }
@@ -137,6 +146,13 @@ await test('a tab with no right to send, or with an engine that ended, sends not
   ended.engine.abort();
   await ended.current();
   assert.deepEqual(ended.counts(), [1, 0]);
+});
+
+await test('an engine that ends while the job waits for the right to send, sends nothing', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: true });
+  tab.during(() => tab.engine.abort());
+  await tab.current();
+  assert.deepEqual(tab.counts(), [1, 0]);
 });
 
 await test('a role that changes after the job was made counts', async (t) => {

@@ -1340,7 +1340,8 @@ export type LocalStore = {
    * note writes its start work here, and an editor whose append failed writes
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
-   * it.
+   * it. `isOwn` states that the person typed the work, so it waits as an
+   * append does until a version holds it.
    */
   mergeNoteWork(
     accountId: string,
@@ -1348,6 +1349,7 @@ export type LocalStore = {
     fileId: string,
     epoch: number,
     update: Uint8Array,
+    isOwn?: boolean,
   ): Promise<NoteDocument>;
 
   /**

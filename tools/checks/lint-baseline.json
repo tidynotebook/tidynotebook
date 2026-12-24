@@ -1099,7 +1099,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 443
+      "size": 434
     },
     {
       "rule": "max-lines-per-function",
