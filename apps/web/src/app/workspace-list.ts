@@ -1,7 +1,7 @@
 import { listWorkspaces } from '@tidynotebook/api-client';
 import type { EarlyList } from '../lib/early-list.ts';
 
-/** One request of the list, and when it started. */
+/** One request of the list, and when its wait started. */
 export type WorkspaceRead = {
   readonly result: ReturnType<typeof readWorkspaceList>;
   readonly askedAt: number;
@@ -9,9 +9,9 @@ export type WorkspaceRead = {
 
 export type EarlyWorkspaces = EarlyList<WorkspaceRead>;
 
-/** Asks the server for the list now. */
-export function askWorkspaceList(): WorkspaceRead {
-  return { result: readWorkspaceList(), askedAt: performance.now() };
+/** Asks the server for the list. The first list counts from the page start. */
+export function askWorkspaceList(askedAt = performance.now()): WorkspaceRead {
+  return { result: readWorkspaceList(), askedAt };
 }
 
 async function readWorkspaceList() {

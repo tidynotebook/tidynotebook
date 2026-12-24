@@ -11,7 +11,7 @@ import {
 } from '@tidynotebook/api-client';
 import { waitsForConsent } from '../lib/legal.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
-import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
+import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
 import { cachedAccount, rememberAccount } from './kept-account.ts';
@@ -109,7 +109,10 @@ export function useSessionLoader(
       setError(null);
       setConfirmed(false);
       const read = generation === 0 ? initialAccount : getAccount();
-      if (generation === 0 && !(await settlesWithin(read, startWaitMs))) {
+      if (
+        generation === 0 &&
+        !(await settlesWithin(read, pageWaitMs(performance.now())))
+      ) {
         const kept = await cachedAccount();
         if (cancelled) return;
         if (kept !== null) {

@@ -29,7 +29,7 @@ removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
 const initialAccount = getAccount();
 const kept = keptAccountId();
-const initialWorkspaces = askEarly(kept, askWorkspaceList);
+const initialWorkspaces = askEarly(kept, () => askWorkspaceList(0));
 if (kept === null && startsAtSignIn(window.location.pathname)) {
   askSetupStatus();
   void loadSignIn().catch(() => undefined);

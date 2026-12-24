@@ -50,6 +50,9 @@ these things offline:
 
 The app sends your changes when the connection comes back.
 
+When a connection is too slow to answer, the app opens the notes of this device
+after about two seconds.
+
 You need a connection to add a picture, restore an older version, publish,
 import, export, or delete something permanently.
 
