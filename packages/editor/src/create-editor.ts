@@ -48,6 +48,7 @@ import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
 import {
   formatContextOf,
+  plainTextContext,
   sameFormatContext,
   type FormatContext,
 } from './format-context.ts';
@@ -242,6 +243,7 @@ export function createEditor(
   ]);
 
   const bound = options.document;
+  let sentContext = plainTextContext;
   const state = EditorState.create({
     doc: initialText,
     extensions: [
@@ -282,8 +284,9 @@ export function createEditor(
             }
           }
           const context = formatContextOf(update.state);
-          if (!sameFormatContext(context, formatContextOf(update.startState)))
+          if (!sameFormatContext(context, sentContext))
             options.onFormatContext?.(context);
+          sentContext = context;
         }
         if (!update.docChanged) return;
         const doc = update.state.doc;
@@ -334,7 +337,8 @@ export function createEditor(
 
   const view = new EditorView({ state, parent });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
-  options.onFormatContext?.(formatContextOf(state));
+  sentContext = formatContextOf(state);
+  options.onFormatContext?.(sentContext);
   return view;
 }
 

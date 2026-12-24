@@ -14,6 +14,7 @@ import { drawerClassName, drawerTreeClassName } from './drawer.ts';
 import { FrameSeparator } from './frame-separator.tsx';
 import { SidebarActions } from './sidebar-actions.tsx';
 import { SidebarCalendarView } from './sidebar-calendar.tsx';
+import { sidebarFileDrop } from './sidebar-file-drop.ts';
 import { SidebarFolders } from './sidebar-folders.tsx';
 import { SidebarViewBar } from './sidebar-view-bar.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
@@ -86,6 +87,7 @@ function SidebarPanel({
         elementRef={tree.scroller}
         above={fixedTop}
         below={fixedBottom}
+        {...(view === 'notes' ? sidebarFileDrop(frame, tree.drag) : {})}
       >
         {view === 'notes' ? (
           <SidebarFolders frame={frame} tree={tree} />

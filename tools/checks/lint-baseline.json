@@ -269,7 +269,7 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/unzip.ts",
       "match": "async function `readArchiveDirectory`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
@@ -367,7 +367,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1380
+      "size": 1366
     },
     {
       "rule": "max-lines-per-function",
@@ -385,7 +385,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 763
+      "size": 752
     },
     {
       "rule": "complexity",
@@ -796,12 +796,6 @@
       "size": 30
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/pwa/task-notifications.tsx",
-      "match": "function `TaskNotifications`",
-      "size": 152
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
@@ -817,13 +811,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/content-row-window.ts",
       "match": "function `useContentRowWindow`",
-      "size": 173
+      "size": 160
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 182
+      "size": 179
     },
     {
       "rule": "max-lines-per-function",
@@ -877,7 +871,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 876
+      "size": 869
     },
     {
       "rule": "complexity",
@@ -895,7 +889,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/keymaps.ts",
       "match": "File",
-      "size": 895
+      "size": 888
     },
     {
       "rule": "max-lines-per-function",

@@ -22,7 +22,7 @@ import {
   ImportIncompleteError,
   InvalidContentError,
 } from '../../plugins/problem.ts';
-import { type ArchiveLinks, importedNoteText } from '../import-layout.ts';
+import { type ArchiveLinks, importedNoteText } from '@tidynotebook/markdown';
 import {
   type ArchiveSource,
   ArchiveSourceReadError,

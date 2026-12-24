@@ -4,6 +4,8 @@ import {
   MoveItemsDialog,
   NewFolderDialog,
 } from '../features/folders/folders.tsx';
+import { ImportDialog } from '../features/import/import-dialog-entry.tsx';
+import type { ImportInput } from '../features/import/sources.ts';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import type { DragItem } from '../lib/folder-moves.ts';
 import { workspaceAfterRemoval } from '../lib/workspace-choice.ts';
@@ -33,6 +35,13 @@ export type FrameDialog =
   /** `parent` is the folder that receives the new one. */
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
+  | {
+      readonly kind: 'import';
+      /** The folder that receives the files. */
+      readonly folder?: string;
+      /** The files of a drop. */
+      readonly input?: ImportInput;
+    }
   | {
       readonly kind: 'move';
       readonly items: readonly DragItem[];
@@ -89,6 +98,17 @@ export function FrameDialogs({
         folders={folders.known}
         parent={dialog?.kind === 'new-folder' ? dialog.parent : ''}
         onCreated={frame.folderCreation.onCreated}
+      />
+      <ImportDialog
+        open={dialog?.kind === 'import'}
+        onClose={() => closeDialog('import')}
+        onShow={() => frame.openDialog({ kind: 'import' })}
+        store={frame.store}
+        accountId={frame.accountId}
+        workspaceId={workspaceId}
+        folders={folders.known}
+        folder={dialog?.kind === 'import' ? dialog.folder : undefined}
+        input={dialog?.kind === 'import' ? dialog.input : undefined}
       />
       {dialog?.kind === 'start-note' && (
         <Suspense fallback={null}>

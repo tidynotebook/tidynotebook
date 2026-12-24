@@ -1,9 +1,5 @@
 import type { Account, ImportedTheme } from '@tidynotebook/api-client';
-import {
-  defaultSpellCheck,
-  defaultTaskPreferences,
-  isTaskListSorts,
-} from '@tidynotebook/core';
+import { defaultSpellCheck, taskPreferencesOf } from '@tidynotebook/core';
 import { defaultThemeFamilyId } from '@tidynotebook/ui';
 import { openMonth } from './monthly-limits.ts';
 
@@ -109,10 +105,7 @@ export function readCachedAccount(source: string): Account | null {
     const spellCheck = readProperty(row['preferences'], 'spellCheck');
     const usageAnalytics = readProperty(row['preferences'], 'usageAnalytics');
     const startView = readProperty(row['preferences'], 'startView');
-    const listSorts = readProperty(
-      readProperty(row['preferences'], 'tasks'),
-      'listSorts',
-    );
+    const tasks = readProperty(row['preferences'], 'tasks');
     if (
       typeof row['accountId'] !== 'string' ||
       !['system', 'light', 'dark'].includes(String(appearance))
@@ -162,9 +155,7 @@ export function readCachedAccount(source: string): Account | null {
             ? startView
             : null,
         themes: cachedThemes(readProperty(row['preferences'], 'themes')),
-        ...(isTaskListSorts(listSorts) && {
-          tasks: { ...defaultTaskPreferences, listSorts },
-        }),
+        ...(tasks !== undefined && { tasks: taskPreferencesOf(tasks) }),
       },
       // Only the server asks for consent. A device that starts offline opens
       // its notes, and the next read of the account answers the state.
