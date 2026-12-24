@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import { currentFreshness, type Freshness } from '../lib/freshness.ts';
+import { freeInput, type HeldInput } from '../lib/input-hold.ts';
 import { startingSyncState } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
@@ -10,6 +11,7 @@ import {
   SyncContext,
   SyncRequestContext,
   FreshnessContext,
+  InputHoldContext,
 } from './sync-context.ts';
 
 /** The value a component outside the providers reads. */
@@ -18,6 +20,7 @@ const startingSync: SyncValue = {
   noteName: null,
   requestSync: () => {},
   freshness: currentFreshness,
+  inputHold: freeInput,
 };
 
 export function useTabNoticeStream(): TabNotices | null {
@@ -40,6 +43,11 @@ export function useSyncState(): SyncValue {
 /** Whether the notes on the screen are the notes of the server. */
 export function useFreshness(): Freshness {
   return useContext(FreshnessContext) ?? currentFreshness;
+}
+
+/** The hold of the input of the open workspace. */
+export function useHeldInput(): HeldInput {
+  return useContext(InputHoldContext) ?? freeInput;
 }
 
 /**
