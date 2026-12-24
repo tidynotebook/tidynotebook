@@ -8,12 +8,17 @@ import {
 } from '@tidynotebook/core';
 import { updateActors } from '@tidynotebook/note-document';
 
+/** The most rows of one insert, which keep it below the statement timeout. */
+const contributorsPerInsert = 10_000;
+
 export async function writeContributors(
   client: pg.PoolClient,
   workspaceId: string,
   actor: Actor,
   input: AcceptedInput,
 ): Promise<Result<void>> {
+  const rows: { readonly revisionId: string; readonly accountId: string }[] =
+    [];
   for (const revision of input.revisions) {
     const document = revision.contribution;
     const contributors = new Set<string>();
@@ -58,10 +63,20 @@ export async function writeContributors(
         contributors.add(byClient.get(id)?.account_id ?? actor.accountId);
     }
     if (contributors.size === 0) contributors.add(actor.accountId);
+    for (const accountId of contributors)
+      rows.push({ revisionId: revision.id, accountId });
+  }
+  for (let from = 0; from < rows.length; from += contributorsPerInsert) {
+    const part = rows.slice(from, from + contributorsPerInsert);
     await client.query(
       `insert into revision_contributors (workspace_id, revision_id, account_id)
-      select $1, $2, ids.account_id from unnest($3::uuid[]) ids(account_id)`,
-      [workspaceId, revision.id, [...contributors]],
+      select $1, added.revision_id, added.account_id
+        from unnest($2::uuid[], $3::uuid[]) as added(revision_id, account_id)`,
+      [
+        workspaceId,
+        part.map(({ revisionId }) => revisionId),
+        part.map(({ accountId }) => accountId),
+      ],
     );
   }
 
