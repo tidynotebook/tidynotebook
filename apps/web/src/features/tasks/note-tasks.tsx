@@ -29,6 +29,8 @@ import { taskPath } from './task-path.ts';
 import { useMakeNoteTasks } from './use-make-note-tasks.ts';
 import { useTasks } from './use-tasks.ts';
 
+/** The list of the day stays short beside the note. */
+const dayLimit = 8;
 const saveFailed = 'The task change could not be saved on this device.';
 
 export function NoteTasks({
@@ -145,13 +147,18 @@ export function NoteTasks({
     );
   return (
     <Stack gap={2}>
-      {day !== null && rows.ofDay.length > 0 && (
-        <Stack gap={1}>
-          <h3 className="text-secondary text-muted">
-            {day === today ? 'Due today' : 'Due ' + dayLabel(day)}
-          </h3>
-          {list(rows.ofDay, false)}
-        </Stack>
+      {readOnly ? (
+        fromNote.length + rows.ofDay.length + rows.completed.length === 0 && (
+          <p className="text-secondary text-muted">This note has no tasks.</p>
+        )
+      ) : (
+        <AddNoteTask
+          add={async (text) => {
+            const made = await make([{ text, fragment: '' }]);
+            setMessage(made.message);
+            return made.ok;
+          }}
+        />
       )}
       {fromNote.length > 0 && (
         <Stack gap={1}>
@@ -175,18 +182,21 @@ export function NoteTasks({
           </Button>
         </div>
       )}
-      {readOnly ? (
-        fromNote.length + rows.ofDay.length + rows.completed.length === 0 && (
-          <p className="text-secondary text-muted">This note has no tasks.</p>
-        )
-      ) : (
-        <AddNoteTask
-          add={async (text) => {
-            const made = await make([{ text, fragment: '' }]);
-            setMessage(made.message);
-            return made.ok;
-          }}
-        />
+      {day !== null && rows.ofDay.length > 0 && (
+        <Stack gap={1}>
+          <h3 className="text-secondary text-muted">
+            {day === today ? 'Today' : 'Due ' + dayLabel(day)}
+          </h3>
+          {list(rows.ofDay.slice(0, dayLimit), false)}
+          {rows.ofDay.length > dayLimit && (
+            <Link
+              to={`/w/${workspaceId}/tasks/${day > today ? 'upcoming' : 'today'}`}
+              className={`self-start rounded-sm text-secondary text-accent underline ${focusOutline}`}
+            >
+              Show all {rows.ofDay.length}
+            </Link>
+          )}
+        </Stack>
       )}
       {!readOnly && fromNote.length === 0 && rows.ofDay.length === 0 && (
         <p className="text-secondary text-muted coarse:hidden">
