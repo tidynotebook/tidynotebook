@@ -284,16 +284,6 @@ export function FilesProvider({
     useMemo(() => notes.map((note) => note.path), [notes]),
   );
 
-  const { followFolder } = useFavourites();
-  const { moveEmptyFolders } = empty;
-  const moveFolders = useCallback(
-    (from: string, to: string): void => {
-      moveEmptyFolders(from, to);
-      followFolder(from, to);
-    },
-    [moveEmptyFolders, followFolder],
-  );
-
   const loading = !answered;
   const listUnavailable = answered && serverFiles === null;
 
@@ -306,21 +296,12 @@ export function FilesProvider({
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
       addEmptyFolder: empty.addEmptyFolder,
-      moveEmptyFolders: moveFolders,
+      moveEmptyFolders: empty.moveEmptyFolders,
       removeEmptyFolders: empty.removeEmptyFolders,
       limitNotice,
       reload,
     }),
-    [
-      notes,
-      names,
-      loading,
-      listUnavailable,
-      empty,
-      moveFolders,
-      limitNotice,
-      reload,
-    ],
+    [notes, names, loading, listUnavailable, empty, limitNotice, reload],
   );
 
   return (
@@ -366,6 +347,7 @@ function useEmptyFolders(
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
   readonly removeEmptyFolders: (folder: string) => void;
 } {
+  const { followFolder } = useFavourites();
   const [remembered, setRemembered] = useState<readonly string[]>(() =>
     readEmptyFolders(workspaceId),
   );
@@ -412,8 +394,9 @@ function useEmptyFolders(
         remember(next);
         return next;
       });
+      followFolder(fromFolder, toFolder);
     },
-    [remember],
+    [remember, followFolder],
   );
 
   const removeEmptyFolders = useCallback(

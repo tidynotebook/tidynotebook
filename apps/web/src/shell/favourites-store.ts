@@ -110,13 +110,13 @@ export function createFavouritesStore(device: FavouritesDevice) {
 
   return {
     list: (): readonly Favorite[] => list,
-    subscribe(listener: () => void): () => void {
+    subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    change(changes: readonly FavoriteChange[]): void {
+    change: (changes: readonly FavoriteChange[]): void => {
       if (changes.length === 0) return;
       const now = latest();
       keep({ ...now, pending: [...now.pending, ...changes] });

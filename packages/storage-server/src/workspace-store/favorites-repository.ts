@@ -6,7 +6,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { Favorite, WorkspaceTransaction } from '@tidynotebook/core';
-import { workspaceFavorites } from '../schema.ts';
+import { workspaceFavorites } from '../favorites-schema.ts';
 import type { RepositoryContext } from './context.ts';
 
 export function favoritesRepository(

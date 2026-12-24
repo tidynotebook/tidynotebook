@@ -24,7 +24,10 @@ import {
   FavouritesContext,
   type FavouritesValue,
 } from './favourites-context.ts';
-import { createFavouritesStore } from './favourites-store.ts';
+import {
+  createFavouritesStore,
+  type FavouritesStore,
+} from './favourites-store.ts';
 
 const fullMessage = `You can have ${String(maxFavorites)} favourites. Remove one to add another.`;
 
@@ -90,7 +93,7 @@ export function FavouritesProvider({
     };
   }, [store, accountId, key]);
   const list = useSyncExternalStore(store.subscribe, store.list);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState<FavouritesStore | null>(null);
   const followFolder = useCallback(
     (from: string, to: string): void =>
       store.change(followMovedFolder(store.list(), from, to)),
@@ -102,17 +105,17 @@ export function FavouritesProvider({
       items.every((item) => keys.has(favoriteKey(item)));
     return {
       list,
-      change: store.change,
+      change: (changes) => store.change(changes),
       holds,
       toggle(items) {
         const type = holds(items) ? 'remove' : 'add';
         const added = items.filter((item) => !keys.has(favoriteKey(item)));
         const tooMany = list.length + added.length > maxFavorites;
-        setFull(tooMany);
+        setFull(tooMany ? store : null);
         if (!tooMany) store.change(items.map((item) => ({ type, item })));
       },
       followFolder,
-      problem: full && list.length > 0 ? fullMessage : null,
+      problem: full === store ? fullMessage : null,
     };
   }, [list, store, followFolder, full]);
   return (

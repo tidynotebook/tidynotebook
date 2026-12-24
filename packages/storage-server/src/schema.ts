@@ -39,7 +39,6 @@ export {
   registrationPolicy,
 } from './installation-settings-schema.ts';
 import { sql } from 'drizzle-orm';
-import type { Favorite } from '@tidynotebook/core';
 
 /**
  * Raw bytes, as PostgreSQL `bytea`.
@@ -1778,38 +1777,6 @@ export const templateSettings = pgTable(
     check(
       'template_settings_folder_check',
       sql`char_length(${table.folder}) between 1 and 1024`,
-    ),
-  ],
-);
-
-/**
- * The favourites of one member in one workspace, as one ordered list.
- *
- * A row belongs to one membership and leaves with it. The row policy binds it
- * to the account of the transaction, so no other member reads it. An item names
- * a note by its identifier or a folder by its path, with no reference: a note in
- * Trash comes back with its favourite.
- */
-export const workspaceFavorites = pgTable(
-  'workspace_favorites',
-  {
-    workspaceId: uuid('workspace_id').notNull(),
-    accountId: uuid('account_id').notNull(),
-    items: jsonb('items').notNull().$type<readonly Favorite[]>(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    primaryKey({ columns: [table.workspaceId, table.accountId] }),
-    foreignKey({
-      name: 'workspace_favorites_membership_fk',
-      columns: [table.workspaceId, table.accountId],
-      foreignColumns: [memberships.workspaceId, memberships.accountId],
-    }).onDelete('cascade'),
-    check(
-      'workspace_favorites_items_check',
-      sql`jsonb_typeof(${table.items}) = 'array' and jsonb_array_length(${table.items}) <= 200`,
     ),
   ],
 );

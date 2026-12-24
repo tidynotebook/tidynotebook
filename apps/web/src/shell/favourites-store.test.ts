@@ -17,16 +17,25 @@ const add = (fileId: string): FavoriteChange => ({
 const settle = (): Promise<void> =>
   new Promise((resolve) => setImmediate(resolve));
 
+type World = {
+  server: readonly Favorite[];
+  kept: HeldFavourites | null;
+  /** The status of each refusal, or `null` while the server answers. */
+  refusal: number | null;
+  stores: boolean;
+  loseAnswer: boolean;
+  readonly sent: number[];
+};
+
 /** A server and the storage of one browser, which more tabs can share. */
 function world() {
-  const state = {
-    server: [] as readonly Favorite[],
-    kept: null as HeldFavourites | null,
-    /** The status of each refusal, or `null` while the server answers. */
-    refusal: null as number | null,
+  const state: World = {
+    server: [],
+    kept: null,
+    refusal: null,
     stores: true,
     loseAnswer: false,
-    sent: [] as number[],
+    sent: [],
   };
   let queue = Promise.resolve();
   const refused = (status: number): SettingsAnswer<readonly Favorite[]> => ({
