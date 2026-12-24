@@ -418,6 +418,21 @@ await test('a sign-out ends at its limit when a save of a note hangs', async (t)
   assert.ok(performance.now() - startedAt < 2000);
 });
 
+await test('a sign-out asks about the kept text of a deleted note', async (t) => {
+  const { store, id } = await afterCrash(t, ['Plan']);
+  await store.forgetPurgedFiles(...area, [id('Plan')]);
+  assert.equal((await store.recover(...area)).length, 1);
+  assert.equal(
+    await findWaitingWork(store, place, false, noOpenNote, 50),
+    'unsent',
+  );
+  await store.clearPrivateData('me');
+  assert.equal(
+    await findWaitingWork(store, place, false, noOpenNote, 50),
+    'none',
+  );
+});
+
 await test('a sign-out asks when the store gives no answer or fails', async (t) => {
   const { store } = await afterCrash(t, []);
   const never = (): Promise<never> => new Promise(() => {});

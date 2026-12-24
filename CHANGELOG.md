@@ -70,6 +70,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - After a tab closes or crashes, another open tab of the same browser now sends the waiting changes in a few seconds, and in about 13 seconds at most. Before, this could take up to 40 seconds. In an old browser, or while a tab still runs the earlier version, the time stays as it was. ([PR 1208](https://github.com/tidynotebook/tidynotebook/pull/1208))
 - Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection. Before, they stayed on this device until you opened the same note again. This needs a current browser.
 - **Sign out** now also sends the words that you typed last, and it asks you what to do when some of them are not on the server after 2 seconds. When your device could not store the last words, for example because it is full, the app tells you before it signs out. Before, it could sign out and not tell you in these cases.
+- When another person or device deletes a note for good and your device has text of it that was not sent, that text is now in **Needs attention** until you save it as a new note or discard it. Before, it was removed without a message. When you delete the note for good yourself, nothing of it stays there.
 
 ### Operator changes
 
