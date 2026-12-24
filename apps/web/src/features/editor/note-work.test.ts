@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Writable } from 'type-fest';
 import type { Draft, LocalChange } from '@tidynotebook/sync';
 import {
   createNoteWork,
@@ -50,7 +51,7 @@ class Editor {
   readonly frames: (() => void)[] = [];
   draftsOwed = 0;
 
-  readonly ports: NoteWorkPorts = {
+  readonly ports: Writable<NoteWorkPorts> = {
     takeWork: () => {
       if (this.held.length === 0) return null;
       const taken = this.held;
@@ -315,6 +316,41 @@ await test('a whole write that fails too loses no key', async () => {
   editor.mergeFails = false;
   await editor.work.version();
   assert.deepEqual(editor.versions, ['abc']);
+});
+
+await test('a second whole write that fails after the first one worked loses no key', async () => {
+  const editor = new Editor();
+  editor.appendFails = true;
+  editor.type('a');
+  await editor.work.flush();
+  editor.appendFails = false;
+  const gates = [deferred(), deferred()];
+  const merge = editor.ports.merge;
+  let merges = 0;
+  editor.ports.merge = async (work) => {
+    const gate = gates[merges];
+    merges += 1;
+    await gate?.promise;
+    await merge(work);
+  };
+  const first = editor.work.version();
+  await settle();
+  editor.type('b');
+  const second = editor.work.version();
+  await settle();
+  assert.equal(merges, 2);
+  gates[0]?.resolve();
+  assert.equal((await first).kind, 'written');
+  gates[1]?.reject(new Error('quota'));
+  assert.equal((await second).kind, 'failed');
+  assert.deepEqual(editor.stored, ['a']);
+  assert.equal(editor.work.lost(), true);
+  editor.type('c');
+  await editor.work.flush();
+  await editor.work.version();
+  assert.deepEqual(editor.stored, ['a', 'b', 'c']);
+  assert.equal(editor.versions.at(-1), 'abc');
+  assert.equal(editor.work.lost(), false);
 });
 
 await test('a version writes the keys that it read while another one repaired', async () => {
