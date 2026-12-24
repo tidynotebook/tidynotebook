@@ -375,7 +375,6 @@ export function AttentionRoute(): ReactNode {
             workspaceId={workspaceId}
             role={role}
             tasks={tasks}
-            now={now}
             act={act}
           />
         )}

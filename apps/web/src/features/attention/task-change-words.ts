@@ -1,6 +1,6 @@
 import type { TaskEditField } from '@tidynotebook/core';
 import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
-import { deadlineLabel } from '../tasks/date-labels.ts';
+import { dayLabel } from '../tasks/date-labels.ts';
 import { repeatLabel } from '../tasks/repeat-label.ts';
 
 type Fields = Partial<
@@ -25,10 +25,14 @@ const fieldName = (field: string): string =>
   Object.entries(fieldNames).find(([key]) => key === field)?.[1] ?? field;
 
 /** What the person typed or chose, one line for each field. */
-function fieldLines(
-  { title, description, due, priority, assigneeId, repeat }: Fields,
-  now: number,
-): readonly string[] {
+function fieldLines({
+  title,
+  description,
+  due,
+  priority,
+  assigneeId,
+  repeat,
+}: Fields): readonly string[] {
   return [
     ...(title === undefined ? [] : [`Name: ${title}`]),
     ...(description === undefined
@@ -36,7 +40,11 @@ function fieldLines(
       : [description ? `Description: ${description}` : 'No description']),
     ...(due === undefined
       ? []
-      : [due ? `Deadline: ${deadlineLabel(due, now, 'UTC')}` : 'No deadline']),
+      : [
+          due
+            ? `Deadline: ${[dayLabel(due.date), due.time].filter(Boolean).join(', ')}`
+            : 'No deadline',
+        ]),
     ...(priority === undefined ? [] : [`Priority ${String(priority)}`]),
     ...(assigneeId === undefined
       ? []
@@ -47,28 +55,22 @@ function fieldLines(
   ];
 }
 
-function changeLines(
-  command: QueuedTaskCommand,
-  now: number,
-): readonly string[] {
+function changeLines(command: QueuedTaskCommand): readonly string[] {
   switch (command.operation) {
     case 'createTask': {
       const { title: _title, description, due, ...rest } = command.body;
-      return fieldLines(
-        {
-          ...(description && { description }),
-          ...(due && { due }),
-          ...(rest.priority !== undefined &&
-            rest.priority !== 4 && { priority: rest.priority }),
-          ...(rest.repeat && { repeat: rest.repeat }),
-        },
-        now,
-      );
+      return fieldLines({
+        ...(description && { description }),
+        ...(due && { due }),
+        ...(rest.priority !== undefined &&
+          rest.priority !== 4 && { priority: rest.priority }),
+        ...(rest.repeat && { repeat: rest.repeat }),
+      });
     }
     case 'updateTask': {
       const change = command.body.command;
       if (change.kind === 'edit') {
-        const lines = fieldLines(change.fields, now);
+        const lines = fieldLines(change.fields);
         return change.fields.source === undefined
           ? lines
           : [...lines, 'Source link'];
@@ -105,7 +107,6 @@ export function taskChangeWords(
   name: string | undefined,
   /** The later changes of a task that the server does not have. */
   waiting: readonly QueuedTaskCommand[],
-  now: number,
 ): {
   readonly title: string;
   readonly lines: readonly string[];
@@ -115,7 +116,7 @@ export function taskChangeWords(
     title:
       name ??
       (command.operation === 'createTask' ? command.body.title : 'Task change'),
-    lines: [command, ...waiting].flatMap((change) => changeLines(change, now)),
+    lines: [command, ...waiting].flatMap(changeLines),
     cause: conflicts.length
       ? `Changed on another device: ${conflicts.map(fieldName).join(', ')}.`
       : failed

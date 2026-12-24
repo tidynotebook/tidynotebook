@@ -3,7 +3,6 @@ import test from 'node:test';
 import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
 import { taskChangeWords, waitingChanges } from './task-change-words.ts';
 
-const now = Date.parse('2026-12-25T10:00:00Z');
 type Edit = Extract<
   Extract<QueuedTaskCommand, { operation: 'updateTask' }>['body']['command'],
   { kind: 'edit' }
@@ -61,14 +60,13 @@ await test('a task change names its task and every value that the person chose',
       },
       'Old name',
       [],
-      now,
     ),
     {
       title: 'Old name',
       lines: [
         'Name: Call the bank',
         'Description: Ask for a card',
-        'Deadline: Tomorrow, 09:00',
+        'Deadline: Sat 26 Dec, 09:00',
         'Priority 1',
         'No assignee',
         'No repeat',
@@ -95,7 +93,6 @@ await test('a change without words says what it does, and a conflict names the f
     },
     undefined,
     [],
-    now,
   );
   assert.equal(title, 'Task change');
   assert.deepEqual(lines, ['Move the task to Trash']);
@@ -111,9 +108,12 @@ await test('a refused new task also shows the later words that wait for it', () 
     row(other, 3),
     row(edit({ title: 'Refused' }), 4, 'field_conflict'),
   ]);
-  const { title, lines } = taskChangeWords(refused, undefined, waiting, now);
+  const { title, lines } = taskChangeWords(refused, undefined, waiting);
   assert.equal(title, 'Call the bank');
-  assert.deepEqual(lines, ['Deadline: Today', 'Description: Ask for a card']);
+  assert.deepEqual(lines, [
+    'Deadline: Fri 25 Dec',
+    'Description: Ask for a card',
+  ]);
   assert.deepEqual(
     waitingChanges(row(edit({ title: 'One' }), 1, 'internal_error'), [
       row(edit({ title: 'Two' }), 2),

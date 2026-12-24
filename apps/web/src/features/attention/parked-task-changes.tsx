@@ -25,7 +25,6 @@ export function ParkedTaskChanges({
   workspaceId,
   role,
   tasks,
-  now,
   act,
 }: {
   readonly store: LocalStore;
@@ -33,7 +32,6 @@ export function ParkedTaskChanges({
   readonly workspaceId: string;
   readonly role: Role | undefined;
   readonly tasks: readonly TaskQueueEntry[];
-  readonly now: Date;
   readonly act: (run: () => Promise<string>, action: string) => void;
 }): ReactNode {
   const [around, setAround] = useState<Around | null>(null);
@@ -73,7 +71,6 @@ export function ParkedTaskChanges({
             entry,
             'taskId' in command ? around?.names.get(command.taskId) : undefined,
             waitingChanges(entry, around?.queue ?? []),
-            now.getTime(),
           );
           return (
             <li key={mutationId}>
