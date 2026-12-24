@@ -1,6 +1,11 @@
 import { joinNote } from './live-rooms/join.ts';
 import { receiveMessage } from './live-rooms/messages.ts';
-import { currentPeer, removePeer, stopPeer } from './live-rooms/peers.ts';
+import {
+  currentPeer,
+  refreshRoom,
+  removePeer,
+  stopPeer,
+} from './live-rooms/peers.ts';
 import {
   recheckWatch,
   sendPresence,
@@ -9,6 +14,7 @@ import {
 import {
   noteOf,
   serial,
+  stop,
   type LiveRooms,
   type LiveRoomsInput,
   type LiveState,
@@ -21,6 +27,7 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
     peers: new Map(),
     watches: new Map(),
     ended: new WeakSet(),
+    joins: new Set(),
     resets: 0,
     memory: 0,
   };
@@ -36,7 +43,16 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
       if (typeof roomId !== 'string') return;
       if (kind === 'joinNote') {
         const note = noteOf(message);
-        if (note !== null) await joinNote(state, connection, note);
+        if (note === null) return;
+        try {
+          await joinNote(state, connection, note);
+        } catch {
+          // The stream also carries the other notes, so only this one stops.
+          const joined = peers.get(connection)?.get(roomId);
+          if (joined !== undefined) stopPeer(state, joined, 'unavailable');
+          else if (!state.ended.has(connection))
+            stop(connection, roomId, 'unavailable');
+        }
         return;
       }
       const peer = peers.get(connection)?.get(roomId);
@@ -67,19 +83,10 @@ export function createLiveRooms(input: LiveRoomsInput): LiveRooms {
       await Promise.all(pending);
     },
     refreshWorkspace(workspaceId) {
-      for (const room of rooms.values()) {
-        if (!room.key.startsWith(`${workspaceId}:`) || room.refreshing)
-          continue;
-        room.refreshing = true;
-        void serial(room, async () => {
-          room.refreshing = false;
-          for (const peer of room.members) {
-            if (await currentPeer(state, peer)) break;
-          }
-        }).catch(() => {
-          for (const peer of room.members) stopPeer(state, peer, 'unavailable');
-        });
-      }
+      for (const join of state.joins)
+        if (join.workspaceId === workspaceId) join.changed = true;
+      for (const room of rooms.values())
+        if (room.key.startsWith(`${workspaceId}:`)) refreshRoom(state, room);
     },
     reset() {
       state.resets += 1;

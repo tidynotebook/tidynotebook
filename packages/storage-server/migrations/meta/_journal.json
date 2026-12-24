@@ -617,6 +617,13 @@
       "when": 1798039312350,
       "tag": "0087_reminder_gone_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798054113985,
+      "tag": "0088_live_checks_without_workspace_lock",
+      "breakpoints": true
     }
   ]
 }
