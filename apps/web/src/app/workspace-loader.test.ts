@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement, type ReactNode } from 'react';
+import type { Account, Workspace } from '@tidynotebook/api-client';
+import type { LocalStore } from '@tidynotebook/sync';
+import { readCachedAccount } from '../lib/cached-account.ts';
+import { workspaceListKey } from '../lib/workspace-choice.ts';
+import { webLogger } from '../logging.ts';
+import type { EarlyWorkspaces, WorkspaceRead } from './workspace-list.ts';
+import { useWorkspaceLoader } from './workspace-loader.ts';
+
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  localStorage: page.localStorage,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const workspace = (workspaceId: string): Workspace => ({
+  workspaceId,
+  name: workspaceId,
+  role: 'owner',
+  personal: true,
+});
+
+/** The account as a start with no connection reads it. */
+function accountOf(accountId: string): Account {
+  const account = readCachedAccount(
+    JSON.stringify({ accountId, preferences: { appearance: 'system' } }),
+  );
+  assert.ok(account);
+  return account;
+}
+
+function isStore(value: unknown): value is LocalStore {
+  return typeof value === 'object';
+}
+
+/** The list that the server gave to `accountId`, after a long wait. */
+function lateList(
+  accountId: string,
+  answer: { readonly status: number; readonly workspaceId?: string },
+): EarlyWorkspaces {
+  const { status, workspaceId } = answer;
+  const response = new Response(null, { status });
+  const result: Awaited<WorkspaceRead['result']> =
+    workspaceId === undefined
+      ? {
+          response,
+          data: undefined,
+          error: {
+            type: 'about:blank',
+            title: 'Refused',
+            status,
+            code: 'unauthenticated',
+            requestId: 'one',
+          },
+        }
+      : {
+          response,
+          data: { workspaces: [workspace(workspaceId)], nextCursor: null },
+          error: undefined,
+        };
+  return {
+    accountId,
+    result: {
+      askedAt: performance.now() - 10_000,
+      result: Promise.resolve(result),
+    },
+  };
+}
+
+function openPage(t: TestContext) {
+  // The logger reads the build mode, which only the bundler sets.
+  t.mock.method(webLogger, 'emit', () => {});
+  page.localStorage.clear();
+  page.localStorage.setItem(
+    workspaceListKey('a'),
+    JSON.stringify([workspace('of-a')]),
+  );
+  const calls: string[] = [];
+  const store: unknown = new Proxy(
+    {},
+    {
+      get: (_, name) => () => {
+        calls.push(String(name));
+        return Promise.reject(new Error('The store is closed.'));
+      },
+    },
+  );
+  assert.ok(isStore(store));
+  const localStore = store;
+  const earlyList: { current: EarlyWorkspaces | null } = { current: null };
+  let rechecks = 0;
+  const recheck = (): void => {
+    rechecks += 1;
+  };
+  let shown: readonly string[] | null = null;
+  function Page({
+    accountId,
+    confirmed,
+  }: {
+    readonly accountId: string;
+    readonly confirmed: boolean;
+  }): ReactNode {
+    const { state } = useWorkspaceLoader(
+      {
+        account: accountOf(accountId),
+        confirmed,
+        status: 'signed-in',
+        recheck,
+      },
+      0,
+      localStore,
+      earlyList,
+    );
+    shown =
+      state.status === 'ready'
+        ? state.workspaces.map((entry) => entry.workspaceId)
+        : null;
+    return null;
+  }
+  const root = createRoot(document.createElement('div'));
+  t.after(() => act(async () => root.unmount()));
+  return {
+    calls,
+    rechecks: () => rechecks,
+    shown: () => shown,
+    show: async (
+      accountId: string,
+      confirmed: boolean,
+      list?: EarlyWorkspaces,
+    ) => {
+      if (list !== undefined) earlyList.current = list;
+      await act(async () => {
+        root.render(createElement(Page, { accountId, confirmed }));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    },
+  };
+}
+
+await test('a list that arrives before the account changes nothing of the kept account', async (t) => {
+  const kept = page.localStorage;
+  const tab = openPage(t);
+  await tab.show('a', false, lateList('a', { status: 200, workspaceId: 'b1' }));
+  assert.deepEqual(tab.shown(), ['of-a']);
+  const listOfA = kept.getItem(workspaceListKey('a'));
+
+  await tab.show('b', true, lateList('b', { status: 200, workspaceId: 'b1' }));
+  assert.deepEqual(tab.shown(), ['b1']);
+  assert.deepEqual(tab.calls, []);
+  assert.equal(kept.getItem(workspaceListKey('a')), listOfA);
+});
+
+await test('the list counts when the server confirms the kept account', async (t) => {
+  const tab = openPage(t);
+  await tab.show('a', false, lateList('a', { status: 200, workspaceId: 'a2' }));
+  assert.deepEqual(tab.shown(), ['of-a']);
+  assert.deepEqual(tab.calls, []);
+  await tab.show('a', true);
+  assert.deepEqual(tab.shown(), ['a2']);
+  assert.notDeepEqual(tab.calls, []);
+});
+
+await test('a session that ended reads the account again and keeps the list of the device', async (t) => {
+  const tab = openPage(t);
+  await tab.show('a', false, lateList('a', { status: 401 }));
+  assert.equal(tab.rechecks(), 1);
+  assert.deepEqual(tab.shown(), ['of-a']);
+});

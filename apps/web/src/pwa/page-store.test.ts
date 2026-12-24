@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { keepBuild } from './page-store.ts';
+
+const urls = ['/assets/main-1.js', '/index.html', '/manifest.webmanifest'];
+const pageOf = (main: string) =>
+  `<link href="/manifest.webmanifest" /><script src="${main}"></script>`;
+
+/** Keeps one build and answers what the device then holds, in order. */
+async function keptAfter(
+  missing: readonly string[],
+  page: string | null = pageOf('/assets/main-1.js'),
+): Promise<readonly string[]> {
+  const kept: string[] = [];
+  await keepBuild(urls, 2, {
+    keep: async (url) => {
+      await Promise.resolve();
+      if (missing.includes(url)) return false;
+      kept.push(url);
+      return true;
+    },
+    readPage: async () => (page === null ? null : new Response(page)),
+    keepPage: async () => {
+      kept.push('/index.html');
+    },
+  });
+  return kept;
+}
+
+await test('the page is the last file that the device keeps', async () => {
+  const kept = await keptAfter([]);
+  assert.equal(kept.length, 3);
+  assert.equal(kept.at(-1), '/index.html');
+});
+
+await test('the device keeps no page when a file of the build is missing', async () => {
+  assert.deepEqual(await keptAfter(['/assets/main-1.js']), [
+    '/manifest.webmanifest',
+  ]);
+  assert.ok(!(await keptAfter([], null)).includes('/index.html'));
+});
+
+await test('the device keeps no page of a newer build', async () => {
+  const kept = await keptAfter([], pageOf('/assets/main-2.js'));
+  assert.ok(!kept.includes('/index.html'));
+});

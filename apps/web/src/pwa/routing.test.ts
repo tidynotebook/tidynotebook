@@ -281,6 +281,7 @@ await test('only an address of the application takes the cached shell of a slow 
 await test('a failure of the server is no answer of the application', () => {
   assert.ok(isServerFailure(502));
   assert.equal(isServerFailure(403), false);
+  assert.equal(isServerFailure(511), false);
   assert.equal(isServerFailure(200), false);
 });
 

@@ -136,10 +136,10 @@ export function useWorkspaceSync(
       // start. A locked refusal also reads the account. The first proof of an
       // engine is no recovery when the server already confirmed the account.
       if (
-        noticeRechecksAccount(
-          notice,
-          !connectedBefore && accountConfirmed.current,
-        )
+        noticeRechecksAccount(notice, {
+          confirmed: accountConfirmed.current,
+          connectedBefore,
+        })
       )
         recheckAccount();
       if (notice.kind === 'connected') connectedBefore = true;

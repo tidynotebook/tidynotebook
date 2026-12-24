@@ -49,7 +49,6 @@ import {
   sharedItemOfForm,
 } from './shared-items.ts';
 import {
-  forEachBounded,
   isCacheableAsset,
   isServerFailure,
   isShare,
@@ -58,6 +57,7 @@ import {
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
+import { keepBuild, pagePath } from './page-store.ts';
 import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
 
 /**
@@ -195,14 +195,28 @@ async function precacheShell(): Promise<void> {
     // so a missing precache must not fail the install.
     return;
   }
-  await forEachBounded(precacheUrls, precacheConcurrency, async (url) => {
-    try {
-      const response = await fetch(url);
-      if (response.ok) await cache.put(url, response.clone());
-    } catch {
-      // One asset that does not load must not stop the whole precache.
-    }
-  });
+  try {
+    await keepBuild(precacheUrls, precacheConcurrency, {
+      keep: async (url) => {
+        try {
+          if ((await cache.match(url)) !== undefined) return true;
+          const response = await fetch(url);
+          if (response.ok) await cache.put(url, response);
+          return response.ok;
+        } catch {
+          // One asset that does not load must not stop the whole precache.
+          return false;
+        }
+      },
+      readPage: async () => {
+        const page = await fetch(pagePath);
+        return page.ok ? page : null;
+      },
+      keepPage: (page) => cache.put(pagePath, page),
+    });
+  } catch {
+    // The next page that opens from the network tries again.
+  }
 }
 
 /**
@@ -294,10 +308,15 @@ async function servePinned(request: Request): Promise<Response | undefined> {
 async function cachedShell(): Promise<Response | undefined> {
   try {
     const cache = await self.caches.open(appCacheName);
-    return await cache.match('/index.html');
+    return await cache.match(pagePath);
   } catch {
     return undefined;
   }
+}
+
+/** Reads what the install of this build missed. */
+async function completeShell(): Promise<void> {
+  if ((await cachedShell()) === undefined) await precacheShell();
 }
 
 /** The document of a navigation, from the network. */
@@ -328,7 +347,11 @@ async function serveNavigation(event: FetchEvent): Promise<Response> {
   }
   try {
     const answer = await network;
-    if (!isShell || !isServerFailure(answer.status)) return answer;
+    if (!isShell || !isServerFailure(answer.status)) {
+      // A file that did not load at the install keeps the page off the device.
+      if (isShell && answer.ok) event.waitUntil(completeShell());
+      return answer;
+    }
     return (await cachedShell()) ?? answer;
   } catch {
     // A network error and not a thrown error. The page then reports a lost

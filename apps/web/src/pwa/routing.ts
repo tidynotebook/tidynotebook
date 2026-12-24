@@ -94,9 +94,12 @@ export function opensShell(request: RoutedRequest, origin: string): boolean {
   );
 }
 
-/** Whether the server, or a proxy before it, could not answer. */
+/**
+ * Whether the server, or a proxy before it, could not answer. A network that
+ * asks for a sign-in of its own answers 511, and its page must open.
+ */
 export function isServerFailure(status: number): boolean {
-  return status >= 500;
+  return status >= 500 && status !== 511;
 }
 
 /**

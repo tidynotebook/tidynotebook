@@ -126,8 +126,7 @@ export function AppProviders({
     recoveryNotice,
     dismissRecoveryNotice,
   } = useWorkspaceLoader(
-    session.status,
-    session.account?.accountId ?? null,
+    session,
     workspaceGeneration,
     storeValue.store,
     earlyList,

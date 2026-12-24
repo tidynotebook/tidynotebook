@@ -110,6 +110,7 @@ export function useSessionLoader(
       setError(null);
       setConfirmed(false);
       const read = generation === 0 ? initialAccount : getAccount();
+      let isOpen = false;
       if (
         generation === 0 &&
         !(await settlesWithin(read, pageWaitMs(performance.now())))
@@ -119,6 +120,7 @@ export function useSessionLoader(
         if (kept !== null) {
           setAccount(kept);
           setStatus('signed-in');
+          isOpen = true;
         }
       }
       const result = await read;
@@ -141,7 +143,9 @@ export function useSessionLoader(
         if (cancelled) return;
         if (
           cached !== null &&
-          (responseStatus === 0 || responseStatus >= 500)
+          // The person can already type in the notes of the device, so only a
+          // session that ended closes them.
+          (isOpen || responseStatus === 0 || responseStatus >= 500)
         ) {
           setAccount(cached);
           setStatus('signed-in');
