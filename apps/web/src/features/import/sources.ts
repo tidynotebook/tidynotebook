@@ -1,6 +1,8 @@
 /** The files of an import, from chosen files, a folder, a drop or an archive. */
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
+import { fromEvernote } from './evernote.ts';
+import { fromHtml } from './html.ts';
 import { fromKeep } from './keep.ts';
 import { fromNotion } from './notion.ts';
 import {
@@ -35,7 +37,7 @@ export type SourceFile = {
   readonly refused?: 'zip' | 'trash';
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   /** The file of the disk, which can go on without a copy in memory. */
-  readonly file?: File;
+  readonly file?: Blob;
   /** The entry of an archive, whose packed bytes can go on unchanged. */
   readonly entry?: ZipEntry;
 };
@@ -144,6 +146,13 @@ async function filesOfZip(
   return files;
 }
 
+/** The files with a Markdown note for each note of an app that is known. */
+async function fromOtherApps(
+  files: readonly SourceFile[],
+): Promise<readonly SourceFile[]> {
+  return fromNotion(await fromHtml(await fromEvernote(await fromKeep(files))));
+}
+
 /** Reads the list of the files. The content of each one is read later. */
 export async function readSource(input: ImportInput): Promise<ImportSource> {
   const files: SourceFile[] = [];
@@ -178,6 +187,6 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
       (input.files.length === 1
         ? (input.files[0]?.name.replace(/\.[^.]+$/, '') ?? '')
         : ''),
-    files: fromNotion(await fromKeep(files)),
+    files: await fromOtherApps(files),
   };
 }

@@ -46,6 +46,7 @@ Your notes keep their folders. The app also does this for you:
 - It puts pictures in the folder `attachments` and corrects the links to them.
 - It changes links such as `[[Plan]]` and `![[photo.png]]` to normal Markdown
   links.
+- It changes web pages (`.html`) to notes.
 - It leaves out files that are not notes or pictures, damaged files, and the
   settings folders of other apps. It tells you which files it left out.
 
@@ -65,6 +66,18 @@ this:
 - It keeps the links between the pages, and the pictures.
 - It changes callouts to quotes.
 - It makes a note with a table from each database. Each row opens its page.
+
+### Notes from Evernote
+
+In Evernote, export a notebook in the **ENEX** format. Then choose the `.enex`
+file. You can choose more than one. The app also does this:
+
+- It puts the notes of each file in a folder with the name of that file.
+- It keeps the text styles, lists, tables, pictures and tags, and changes
+  checkboxes and tasks to to-dos.
+- It writes the day when you made each note in the properties of the note.
+- It leaves out PDF files and other files that are not pictures. The note keeps
+  their names. Encrypted text stays in Evernote.
 
 ### Notes from Google Keep
 

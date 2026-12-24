@@ -177,3 +177,6 @@ export {
   utf8Bytes,
 } from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
+
+/** Loads the converter from HTML, whose libraries only an import needs. */
+export const loadHtmlConverter = () => import('./from-html.ts');

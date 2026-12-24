@@ -4,11 +4,12 @@
  * Takeout gives each note two times, as JSON and as HTML, beside its images.
  * The JSON holds everything, so the HTML goes away. The name of the folder is
  * in the language of the person, so a note is known by its two files and its
- * content.
+ * content. The page `archive_browser.html` lists the files of the export.
  */
-import { portableRelativePath, readTag } from '@tidynotebook/markdown';
+import { portableRelativePath } from '@tidynotebook/markdown';
 import { decodeText } from '../../lib/decode-text.ts';
 import { storableName } from '../../lib/shared-text.ts';
+import { noteProperties } from './note-properties.ts';
 import type { SourceFile } from './sources.ts';
 
 /** No note of Keep is near this size. */
@@ -49,22 +50,6 @@ function dayOf(note: Fields): string {
     : '';
 }
 
-function properties(note: Fields): string {
-  const tags = listOf(note, 'labels')
-    .map((label) => textOf(label, 'name').trim())
-    .filter((label) => label !== '')
-    .map(
-      (label) =>
-        readTag(label.replace(/\s+/g, '-'))?.name ?? JSON.stringify(label),
-    );
-  const day = dayOf(note);
-  const lines = [
-    ...(tags.length === 0 ? [] : ['tags:', ...tags.map((tag) => `  - ${tag}`)]),
-    ...(day === '' ? [] : [`created: ${day}`]),
-  ];
-  return lines.length === 0 ? '' : `---\n${lines.join('\n')}\n---\n\n`;
-}
-
 /** The text of one note. `imageOf` gives the address of an image. */
 function markdownOf(
   note: Fields,
@@ -90,7 +75,8 @@ function markdownOf(
     [...new Set(links)].map((url) => `<${url}>`).join('\n\n'),
     images.join('\n\n'),
   ].filter((block) => block !== '');
-  return `${properties(note)}${blocks.join('\n\n')}\n`;
+  const labels = listOf(note, 'labels').map((label) => textOf(label, 'name'));
+  return `${noteProperties(labels, dayOf(note))}${blocks.join('\n\n')}\n`;
 }
 
 const keyOf = (origin: number, path: string) => `${String(origin)}:${path}`;
@@ -139,7 +125,8 @@ export async function fromKeep(
     const folder = folderOf(path);
     if (
       converted.has(keyOf(origin, path)) ||
-      (folders.has(keyOf(origin, folder)) && path === `${folder}Labels.txt`)
+      (folders.has(keyOf(origin, folder)) && path === `${folder}Labels.txt`) ||
+      path.endsWith('archive_browser.html')
     )
       return [];
     if (!folders.has(keyOf(origin, folder))) return [file];

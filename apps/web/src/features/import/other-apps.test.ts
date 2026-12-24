@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fromKeep } from './keep.ts';
+import { md5 } from './md5.ts';
 import { csvRows, withQuotes } from './notion.ts';
 import { planImport } from './plan.ts';
 import { prepareImport } from './prepare.ts';
@@ -165,11 +166,61 @@ await test('the notes of Google Keep come in with labels, lists and images', asy
   });
   assert.deepEqual(
     left.map(({ path, reason }) => [path, reason]),
-    [
-      ['Takeout/archive_browser.html', 'kind'],
-      ['Takeout/Keep/old.json', 'trash'],
-    ],
+    [['Takeout/Keep/old.json', 'trash']],
   );
+});
+
+const base64 = btoa(String.fromCharCode(...png));
+
+await test('an export of Evernote comes in with its text, files and tasks', async () => {
+  const hash = md5(png);
+  const note = (content: string, rest: string) =>
+    `<note><title>Trip &amp; plan</title><created>20230102T101112Z</created><content><![CDATA[<?xml version="1.0"?><!DOCTYPE en-note SYSTEM "x"><en-note>${content}</en-note>]]></content>${rest}</note>`;
+  const { texts, left } = await imported(
+    await zipOf({
+      'Travel.enex': `<?xml version="1.0"?><en-export>${note(
+        `<div>See <a href="evernote:///view/1">Packing</a> &amp; <b>go</b></div><div><en-todo checked="true"/>book</div><div><en-todo checked="false"/>pay</div><en-media type="image/png" hash="${hash}"/><div><en-media type="application/pdf" hash="${md5(new TextEncoder().encode('pdf'))}"/></div>`,
+        `<tag>Big trip</tag><resource><data encoding="base64">\n${base64}\n</data><mime>image/png</mime><resource-attributes><file-name>map.png</file-name></resource-attributes></resource><resource><data encoding="base64">${btoa('pdf')}</data><mime>application/pdf</mime><resource-attributes><file-name>visa.pdf</file-name></resource-attributes></resource><task><title>Call</title><taskStatus>completed</taskStatus></task>`,
+      )}${note('<ul style="--en-todo:true;"><li style="--en-checked:true;"><div>a</div></li><li style="--en-checked:false;"><div>b</div></li></ul>', '')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'Travel/Trip & plan.md':
+      '---\ntags:\n  - Big-trip\ncreated: 2023-01-02\n---\n\nSee Packing & **go**\n\n- [x] book\n- [ ] pay\n\n![](../attachments/Travel/map.png)\n\nvisa.pdf\n\n- [x] Call\n',
+    'Travel/Trip & plan 2.md':
+      '---\ncreated: 2023-01-02\n---\n\n- [x] a\n- [ ] b\n',
+    'attachments/Travel/map.png': '',
+  });
+  assert.deepEqual(
+    left.map(({ path, reason }) => [path, reason]),
+    [['Travel/1/2/visa.pdf', 'kind']],
+  );
+});
+
+await test('a page in HTML becomes a note, with the images in its text', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'site/a.html': `<html><head><title>T</title></head><body><h1>A</h1><p><a href="b.htm">b</a> <img src="data:image/png;base64,${base64}" alt="x"></p></body></html>`,
+      'site/b.htm': '<p>b</p>',
+      'site/deep.html': '<div>'.repeat(50_000),
+    }),
+  );
+  assert.deepEqual(texts, {
+    'site/a.md': '# A\n\n[b](b.md) ![x](../attachments/site/a/image%201.png)\n',
+    'site/b.md': 'b\n',
+    'attachments/site/a/image 1.png': '',
+  });
+  assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'damaged' }]);
+});
+
+await test('MD5 gives the values of its standard', () => {
+  const values = {
+    '': 'd41d8cd98f00b204e9800998ecf8427e',
+    abc: '900150983cd24fb0d6963f7d28e17f72',
+    ['1234567890'.repeat(8)]: '57edf4a22be3c955ac49da2e2107b67a',
+  };
+  for (const [text, value] of Object.entries(values))
+    assert.equal(md5(new TextEncoder().encode(text)), value);
 });
 
 await test('a JSON file that is no note of Keep stays as it is', async () => {

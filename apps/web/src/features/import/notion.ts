@@ -149,6 +149,10 @@ export function fromNotion(
     }),
   );
   return files.flatMap((file): readonly SourceFile[] => {
+    if (file.name !== undefined) {
+      const name = cleanName(file.name);
+      return [name === file.name ? file : { ...file, name }];
+    }
     const [, base, all] = database.exec(file.path) ?? [];
     if (base !== undefined)
       return all === undefined && whole.has(`${String(file.origin)}:${base}`)
