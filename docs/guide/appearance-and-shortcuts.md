@@ -38,6 +38,7 @@ On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
 - <kbd>Ctrl + K</kbd>: add a link
 - <kbd>Ctrl + 1</kbd>, <kbd>Ctrl + 2</kbd> and <kbd>Ctrl + 3</kbd>: headings
 - <kbd>Ctrl + Enter</kbd>: set or clear a check box in a note
+- <kbd>Ctrl + Shift + Enter</kbd>: make a to-do from a line of a note
 - <kbd>Ctrl + &#92;</kbd>: show or hide the sidebar
 - <kbd>Ctrl + ,</kbd>: open Settings
 
