@@ -10,6 +10,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 
 - The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
+- The `/` menu in a note now has all that you can insert. New are an image, a code block, note boxes, a formula, a diagram, a divider, a footnote, a link to a note, and the date and time. Type a name to find more, such as `/python` for a block of Python code, `/h4` for a small heading, or the name of a template. Your last three choices stand at the top. In a table cell, the menu offers what fits in a cell. ([PR 0000](https://github.com/tidynotebook/tidynotebook/pull/0000))
 
 ### Changed
 

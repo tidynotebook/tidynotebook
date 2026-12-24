@@ -350,6 +350,17 @@ export function panelRules(): Record<
       lineHeight: 'var(--text-body--line-height)',
       fontWeight: 'var(--text-body--font-weight)',
     },
+    '.cm-tooltip.cm-tooltip-autocomplete > ul > completion-section': {
+      display: 'block',
+      border: '0',
+      paddingBlock: 'calc(var(--spacing) * 2) var(--spacing)',
+      paddingInline: 'calc(var(--spacing) * 2)',
+      color: 'var(--notes-text-muted)',
+      fontSize: 'var(--text-secondary)',
+      fontWeight: 'var(--text-secondary--font-weight)',
+      lineHeight: 'var(--text-secondary--line-height)',
+      opacity: '1',
+    },
     '.cm-tooltip.cm-tooltip-autocomplete > ul > li:hover': {
       backgroundColor: 'var(--notes-surface-hover)',
       color: 'var(--notes-text-strong)',
