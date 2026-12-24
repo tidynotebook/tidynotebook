@@ -41,6 +41,7 @@ export {
   extractAttachmentRefs,
   extractLinks,
   indexNote,
+  searchableLinkedNote,
   searchableNote,
 } from './links.ts';
 export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';

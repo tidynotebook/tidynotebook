@@ -1,4 +1,4 @@
-import { Stack, Inset, Button, rowClassName } from '@tidynotebook/ui';
+import { Stack, Inset, Button } from '@tidynotebook/ui';
 /**
  * The notes that link to the open note.
  *
@@ -9,17 +9,11 @@ import { Stack, Inset, Button, rowClassName } from '@tidynotebook/ui';
  *
  * The panel never reports an empty list for a read that did not happen. With no
  * answer at all it says so and offers one action.
- *
- * Every row is the one clickable row of the product, from `rowClassName`, so
- * a link to a note here hovers, marks and focuses like a row of the folder
- * tree.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { listBacklinks } from '@tidynotebook/api-client';
 import { localBacklinks, type LocalStore } from '@tidynotebook/sync';
 
-import { Link } from 'react-router';
-import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
   backlinksEmptyMessage,
@@ -30,6 +24,7 @@ import {
   type BacklinksState,
   type ServerBacklinkRead,
 } from './backlink-rows.ts';
+import { NoteLinkRow } from './note-link-row.tsx';
 import { useOnline } from './use-online.ts';
 
 /** Reads the notes that link to one note, from this device and the server. */
@@ -155,28 +150,14 @@ export function Backlinks({
         </p>
       ) : null}
       <Inset pad={0} as="ul" className="list-none">
-        {state.rows.map((item) => {
-          const name = displayNoteName(baseNameOf(item.path));
-          const folder = folderOf(item.path);
-          return (
-            <li key={item.fileId}>
-              <Link
-                className={rowClassName({ contentEdge: true })}
-                to={`/w/${workspaceId}/notes/${item.fileId}`}
-                aria-label={folder === '' ? name : `${name}, in ${folder}`}
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="wrap-anywhere">{name}</span>
-                  {folder === '' ? null : (
-                    <span className="wrap-anywhere text-secondary text-muted">
-                      {folder}
-                    </span>
-                  )}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+        {state.rows.map((item) => (
+          <NoteLinkRow
+            key={item.fileId}
+            workspaceId={workspaceId}
+            fileId={item.fileId}
+            path={item.path}
+          />
+        ))}
       </Inset>
     </Stack>
   );

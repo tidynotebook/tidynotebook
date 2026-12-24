@@ -82,6 +82,11 @@ text.
 Links continue to work when you rename or move a note. To see which notes link
 to the open note, look at **Links to this note** in the panel on the right.
 
+Select **Related notes** under these links to see notes about the same things. They
+share rare words or tags with the open note, or link to the same notes. Each one
+says what it shares. The list comes from the notes on your device, and leaves out
+the notes that have a link to or from the open note.
+
 To read a linked note and stay in the open one, let the pointer rest on the link.
 A card shows the start of the note. On a phone, press the link and hold. With the
 keyboard, put the cursor in the link and press <kbd>Alt + Shift + Enter</kbd>;

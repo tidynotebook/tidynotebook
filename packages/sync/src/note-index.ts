@@ -24,12 +24,13 @@ import {
 } from '@tidynotebook/core';
 import {
   distinctTags,
-  searchableNote,
+  searchableLinkedNote,
   type NoteContents,
   type Tag,
 } from '@tidynotebook/markdown';
 import { filterTest, noContents } from './note-filters.ts';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
+import { relatedNotes, type RelatedNote } from './note-related.ts';
 import { excerptOf, excerptsOf, type NoteExcerpts } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
 import { createTermLists, type TermLists } from './term-lists.ts';
@@ -51,6 +52,8 @@ type Entry = RankedNote & {
     readonly length: number;
     readonly tags: readonly Tag[];
     readonly contents: NoteContents;
+    /** The paths and the identifiers that the links of the note name. */
+    readonly links: ReadonlySet<string>;
   } | null;
 };
 
@@ -115,6 +118,8 @@ export type NoteIndex = {
   readonly search: (query: string, limit?: number) => readonly SearchHit[];
   /** The first notes of all that match, with each place that matches. */
   readonly list: (query: string, sort: NoteSort, limit: number) => NoteList;
+  /** The notes that share words, tags or links with one note. */
+  readonly related: (fileId: string, limit: number) => readonly RelatedNote[];
   /** The tags of each parsed note, and the notes of each tag. */
   readonly tags: () => readonly TagNotes[];
 };
@@ -147,15 +152,62 @@ function readableOf(file: LocalSearchFile): {
   readonly headings: readonly string[];
   readonly tags: readonly Tag[];
   readonly contents: NoteContents;
+  readonly links: ReadonlySet<string>;
 } {
   try {
-    return searchableNote(file.text, { title: noteTitle(file.path) });
+    const { links, ...note } = searchableLinkedNote(file.text, file.path, {
+      title: noteTitle(file.path),
+    });
+    return {
+      ...note,
+      links: new Set(
+        links.flatMap(
+          ({ targetId, targetPath }) => targetPath ?? targetId ?? [],
+        ),
+      ),
+    };
   } catch {
     // A text that the grammar refuses, by its size or its depth, is
     // searched as it is, so the device still finds it. Any other failure of
     // one note must not stop the search of all of them.
-    return { text: file.text, headings: [], tags: [], contents: noContents };
+    return {
+      text: file.text,
+      headings: [],
+      tags: [],
+      contents: noContents,
+      links: new Set(),
+    };
   }
+}
+
+/** The body of a note, and how often it holds each term. */
+function bodyOf(file: LocalSearchFile): {
+  readonly body: NonNullable<Entry['body']>;
+  readonly counts: ReadonlyMap<string, number>;
+} {
+  const readable = readableOf(file);
+  const text = readable.text.normalize('NFC');
+  const folded = foldText(text);
+  const words = wordsOf(folded);
+  const counts = new Map<string, number>();
+  for (const word of words)
+    for (const term of indexTerms(word))
+      counts.set(term, (counts.get(term) ?? 0) + 1);
+  for (const term of new Set(readable.headings.flatMap(termsIn))) {
+    const count = counts.get(term);
+    if (count !== undefined) counts.set(term, -count);
+  }
+  return {
+    counts,
+    body: {
+      text,
+      folded,
+      length: words.length,
+      tags: distinctTags(readable.tags),
+      contents: readable.contents,
+      links: readable.links,
+    },
+  };
 }
 
 function sameFile(left: LocalSearchFile, right: LocalSearchFile): boolean {
@@ -372,7 +424,9 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     if (
       known !== undefined &&
       known.file.text === file.text &&
-      noteTitle(known.path) === noteTitle(file.path)
+      noteTitle(known.path) === noteTitle(file.path) &&
+      // A folder decides where the relative links of a note lead.
+      (known.body === null || known.body.links.size === 0)
     ) {
       lists.removeName(at, nameTerms(known));
       const { path } = file;
@@ -402,28 +456,11 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     const entry = entries[place];
     if (entry === undefined || entry.body !== null) return;
     parses += 1;
-    const readable = readableOf(entry.file);
-    const text = readable.text.normalize('NFC');
-    const folded = foldText(text);
-    const words = wordsOf(folded);
-    const counts = new Map<string, number>();
-    for (const word of words)
-      for (const term of indexTerms(word))
-        counts.set(term, (counts.get(term) ?? 0) + 1);
-    for (const term of new Set(readable.headings.flatMap(termsIn))) {
-      const count = counts.get(term);
-      if (count !== undefined) counts.set(term, -count);
-    }
+    const { body, counts } = bodyOf(entry.file);
     lists.addBody(place, counts);
-    entry.body = {
-      text,
-      folded,
-      length: words.length,
-      tags: distinctTags(readable.tags),
-      contents: readable.contents,
-    };
+    entry.body = body;
     bodies += 1;
-    bodyWords += words.length;
+    bodyWords += body.length;
   };
 
   /**
@@ -488,6 +525,11 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     search: (query, limit = defaultSearchLimit) =>
       hitsOf(searchEntries(query, limit, source())),
     list: (query, sort, limit) => listEntries(query, sort, limit, source()),
+    related: (fileId, limit) => {
+      const place = places.get(fileId) ?? -1;
+      read(place);
+      return relatedNotes(place, source(), limit);
+    },
     tags: () => tagsIn(entries),
   };
 }

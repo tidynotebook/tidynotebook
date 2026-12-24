@@ -162,6 +162,7 @@ export type {
   NoteSort,
   NoteUse,
 } from './note-index.ts';
+export type { RelatedNote } from './note-related.ts';
 export { createNoteIndex } from './note-index.ts';
 export { typingErrors } from './typing-errors.ts';
 export type { TagNotes } from './tag-list.ts';
