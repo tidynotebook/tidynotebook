@@ -43,6 +43,36 @@ Type the words in any order, or the first letters of the words: `nn` finds
 To go back to the list, press <kbd>Backspace</kbd> in the empty field. To open a
 note in a new tab at once, press <kbd>Ctrl + Enter</kbd>.
 
+## Filter the notes
+
+Type a filter in the search field, alone or with words. Search offers the
+values while you type, so `in:` lists your folders and `tag:` lists your tags.
+Press <kbd>Enter</kbd> to take one.
+
+| Type this                          | To find notes                                           |
+| ---------------------------------- | ------------------------------------------------------- |
+| `in:Projects`                      | in a folder, or in a folder below it                    |
+| `tag:idea`                         | with a tag, or with a tag below it, such as `#idea/app` |
+| `is:todo`                          | with an open to-do                                      |
+| `is:done`                          | with to-dos that are all done                           |
+| `has:task`                         | with a to-do, open or done                              |
+| `has:link`, `has:image`, `has:tag` | with a link, an image or a tag                          |
+| `after:2026-05`                    | changed on or after the start of May 2026               |
+| `before:2026`                      | last changed before 2026                                |
+| `-draft`                           | without the word `draft`                                |
+
+- Put quotes around a name with a space: `in:"Meeting notes"`.
+- Put a minus before a filter to turn it around: `-in:Archive`.
+- For a date, type a year, a month, a day such as `2026-05-09`, `today`,
+  `yesterday`, or a number of days such as `7d`.
+- Use more than one filter: `budget in:Work is:todo after:30d`. A note must
+  agree with all of them.
+
+A filter without words lists the notes that you changed last first. To see all
+the filters, search for `filter` and select **Filter notes**.
+
+Filters look at the notes on your device. Only `in:` also asks the server.
+
 ## Get better results
 
 - Type the start of a word. `plan` also finds `planning`.
