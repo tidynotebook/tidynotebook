@@ -79,16 +79,30 @@ function nearestPassing(
   return null;
 }
 
+/** The contrast of text on a theme made for more than the minimum. */
+const highContrastMinimum = 7;
+
+/** The contrast that the text of an accent must have on this theme. */
+function textMinimum(tokens: ThemeTokens): number {
+  return surfaceNames.every(
+    (name) =>
+      contrastRatio(tokens.textMuted, tokens[name]) >= highContrastMinimum,
+  )
+    ? highContrastMinimum
+    : textContrastMinimum;
+}
+
 /** True when the accent text and its notice are readable on the theme. */
 function readableText(tokens: ThemeTokens, accentText: string): boolean {
+  const minimum = textMinimum(tokens);
   const next = { ...tokens, accentText };
   const notice = derivedValue(next, 'accentSurface');
   return (
     surfaceNames.every(
-      (name) => contrastRatio(accentText, tokens[name]) >= textContrastMinimum,
+      (name) => contrastRatio(accentText, tokens[name]) >= minimum,
     ) &&
     [accentText, tokens.textStrong, tokens.textMuted].every(
-      (text) => contrastRatio(text, notice) >= textContrastMinimum,
+      (text) => contrastRatio(text, notice) >= minimum,
     )
   );
 }
@@ -146,13 +160,14 @@ function readableFill(
   label: string,
 ): boolean {
   const hover = shiftAwayFrom(fill, tokens.background, fillHoverShift);
+  const minimum = textMinimum(tokens);
   return (
     hover !== null &&
     contrastRatio(fill, tokens.background) >= uiContrastMinimum &&
     contrastRatio(hover, tokens.background) >
       contrastRatio(fill, tokens.background) &&
-    contrastRatio(label, fill) >= textContrastMinimum &&
-    contrastRatio(label, hover) >= textContrastMinimum
+    contrastRatio(label, fill) >= minimum &&
+    contrastRatio(label, hover) >= minimum
   );
 }
 

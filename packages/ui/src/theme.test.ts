@@ -116,6 +116,40 @@ for (const theme of themes) {
   });
 }
 
+await test('the high contrast family is far above the minimum, with each accent', () => {
+  const family = findThemeFamily('contrast');
+  assert.equal(family?.variants.length, 2);
+  for (const plain of family?.variants ?? [])
+    for (const accent of [themeAccent, ...accents.map(({ id }) => id)]) {
+      const { tokens, syntax } = withAccent(plain, accent);
+      const at = `${plain.id} with ${accent}`;
+      for (const surface of [
+        'background',
+        'surface',
+        'surfaceCard',
+        'surfaceHover',
+        'surfaceActive',
+      ] as const)
+        for (const text of [
+          tokens.text,
+          tokens.textStrong,
+          tokens.textMuted,
+          tokens.accentText,
+          tokens.successText,
+          tokens.dangerText,
+          ...Object.values(syntax),
+        ])
+          assert.ok(
+            contrastRatio(text, tokens[surface]) >= 7,
+            `${text} on ${surface} of ${at}`,
+          );
+      assert.ok(contrastRatio(tokens.accentOnFill, tokens.accentFill) >= 7, at);
+      assert.ok(contrastRatio(tokens.onDanger, tokens.dangerFill) >= 7, at);
+      for (const page of ['background', 'surface'] as const)
+        assert.ok(contrastRatio(tokens.borderSubtle, tokens[page]) >= 3, at);
+    }
+});
+
 await test('day and night keep the values of the design table', () => {
   const day = findTheme('tokyo-night-day');
   const night = findTheme('tokyo-night-night');
