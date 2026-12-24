@@ -13,7 +13,7 @@ import { guard, type DraftRow } from '../database.ts';
 import { validateAcceptedFile, validateDraft } from '../migrations.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
-import { draftRow, type LocalStoreContext } from './shared.ts';
+import { draftRow, localVersion, type LocalStoreContext } from './shared.ts';
 
 export type DraftsSlice = Pick<
   LocalStore,
@@ -119,7 +119,7 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
       const rebased = await guard('rebasing a draft', () =>
         db.transaction(
           'rw',
-          [tables.drafts, tables.acceptedFiles],
+          [tables.drafts, tables.acceptedFiles, tables.checkpoints],
           async (): Promise<DraftRow | null> => {
             const stored: unknown = await tables.drafts.get([
               serverOrigin,
@@ -137,8 +137,14 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
             ]);
             if (storedFile === undefined) return null;
             const file = validateAcceptedFile(storedFile);
+            const local = await localVersion(ctx, file);
+            // On the accepted head, a path that this device only carried
+            // would undo a rename of another device.
+            const carried =
+              draft.path === file.path && (local === null || local.accepted);
             const next: DraftRow = {
               ...draft,
+              path: (carried ? file.acceptedPath : null) ?? draft.path,
               baseRevisionId: file.acceptedHeadRevisionId,
               // The draft keeps its text and drops its old local parent, so
               // the next checkpoint names the accepted head the server has.

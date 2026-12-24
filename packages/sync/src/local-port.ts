@@ -993,9 +993,17 @@ export type LocalStore = {
    * save and draft that names a removed checkpoint moves to its first kept
    * ancestor, so the next save names a revision that the server holds.
    *
+   * With `drop`, a draft that has the path of the mutation goes back to the
+   * accepted path too, for a person who gives the change up. By default it
+   * keeps the path, for a caller that sends the change again.
+   *
    * Discarding an unknown mutation does nothing.
    */
-  discardQueueEntry(accountId: string, mutationId: string): Promise<void>;
+  discardQueueEntry(
+    accountId: string,
+    mutationId: string,
+    name?: 'keep' | 'drop',
+  ): Promise<void>;
 
   /**
    * The generation of the document of one note when it holds the work of one
@@ -1041,8 +1049,8 @@ export type LocalStore = {
    *
    * Each result removes exactly its mutation's queue entry, marks its
    * checkpoints accepted, moves the accepted heads to the acknowledged
-   * revisions, advances the mutable precondition of its first pending child,
-   * and stores the receipt. Drafts and checkpoints created after the
+   * revisions, advances the mutable precondition of each unsent save that
+   * follows it, and stores the receipt. Drafts and checkpoints created after the
    * submission are preserved. Acknowledging the same mutation twice does
    * nothing.
    *
