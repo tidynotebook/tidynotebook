@@ -25,8 +25,18 @@ date, and **Upcoming** shows later dates.
   date.
 - **Change:** open the menu of the to-do and select **Edit**. Type a new date,
   such as `tomorrow 5pm`, and select **Save**.
+- **Move to another day:** select **Reschedule** in the same menu and choose a
+  day. On a phone, you can also swipe the to-do to the left. The time of the
+  to-do stays. If it repeats, only this occurrence moves.
 - **Remove:** select **Move to Trash** in the same menu. You can restore it from
   **Trash**.
+
+In **Today**, select **Move to today** to move all the late to-dos at once. After
+each of these changes, select **Undo** in the message to take the change back.
+
+With the keyboard, use the arrow keys to go to a to-do. Then press <kbd>T</kbd>
+to reschedule it, <kbd>1</kbd> to <kbd>4</kbd> to set its priority, or
+<kbd>Delete</kbd> to move it to Trash.
 
 If you finish a to-do by mistake, open **Completed** and select its check box
 again.

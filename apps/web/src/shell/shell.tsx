@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Outlet, useParams } from 'react-router';
 import {
   ApplicationContent,
@@ -20,6 +20,7 @@ import {
 } from '../features/trash/trash.tsx';
 import { ApplicationNotices } from './application-notices.tsx';
 import { BackLink } from './back-link.tsx';
+import { closeLoadedDeviceSearch } from './device-search-loader.ts';
 import { FavouritesProvider } from './favourites.tsx';
 import { FilesProvider } from './files.tsx';
 import { FrameDialogs } from './frame-dialogs.tsx';
@@ -28,6 +29,8 @@ import { HeaderSlotProvider } from './header-slot.tsx';
 import { SettingsModalHost } from './settings-modal.tsx';
 import { SidePanel } from './side-panel-view.tsx';
 import { Sidebar } from './sidebar.tsx';
+import { skipToContent } from './skip-to-content.ts';
+import { useTagLook } from './tag-knowledge.ts';
 import { useShellFrame } from './use-shell-frame.ts';
 import { useViewportFit } from './viewport-fit.ts';
 import { WorkspaceToasts } from './workspace-toasts.tsx';
@@ -118,6 +121,11 @@ function ShellFrame({
   useViewportFit();
   const frame = useShellFrame(workspaceId);
   const sync = useWorkspaceSync(frame.store, frame.accountId, workspaceId);
+  useTagLook(frame.store, frame.accountId, workspaceId);
+  // The notes of the device stay in the worker of the search only while the
+  // frame lives for one account, so a sign out or a switch of account leaves
+  // no text of a note behind.
+  useEffect(() => () => closeLoadedDeviceSearch(), [frame.accountId]);
   const { geometry, side, sidebar, palette, shortcuts } = frame;
   const behindModal = sidebar.modal || side.sheetOpen;
   return (
@@ -147,6 +155,7 @@ function ShellFrame({
                 'fixed left-2 top-2 z-50 -translate-y-20 focus-visible:translate-y-0',
             })}
             href="#notes-content"
+            onClick={skipToContent}
           >
             Skip to content
           </a>
@@ -181,7 +190,14 @@ function ShellFrame({
               frame={frame.paletteFrame}
             />
           )}
-          <SettingsModalHost workspaceId={workspaceId} />
+          <SettingsModalHost
+            workspaceId={workspaceId}
+            onImport={
+              frame.readOnly
+                ? undefined
+                : () => frame.openDialog({ kind: 'import', folder: '' })
+            }
+          />
           <WorkspaceToasts workspaceId={workspaceId} />
           {frame.signOut.dialog}
           {shortcuts.open && shortcuts.View && (

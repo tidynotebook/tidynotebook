@@ -11,7 +11,7 @@ import type {
 } from '@tidynotebook/storage-server';
 import { mebibyte } from '../../config.ts';
 import type { ArchiveJobLease } from '../archive-jobs.ts';
-import type { ArchiveLinks } from '../import-layout.ts';
+import type { ArchiveLinks } from '@tidynotebook/markdown';
 import type { ArchiveEntry } from '../unzip.ts';
 
 /** One file of the archive that passed every check, at its stored path. */

@@ -17,26 +17,31 @@ import {
 } from './overlay-position.ts';
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
-/** Keeps a field choice in its dialog and outside its scrolling content. */
-export function FieldPopover({
-  id,
-  anchor,
-  align = 'start',
-  roomy = false,
-  label,
-  onClose,
-  children,
-  footer,
-}: {
+type FieldPopoverProps = {
   readonly id: string;
   readonly roomy?: boolean;
+  /** The least width, in the room that the screen gives. */
+  readonly width?: number;
   readonly align?: 'start' | 'end';
   readonly label?: string | undefined;
   readonly anchor: RefObject<HTMLElement | null>;
   readonly onClose: () => void;
   readonly children: ReactNode;
   readonly footer?: ReactNode;
-}): ReactNode {
+};
+
+/** Keeps a field choice in its dialog and outside its scrolling content. */
+export function FieldPopover({
+  id,
+  anchor,
+  align = 'start',
+  roomy = false,
+  width = roomy ? 304 : 240,
+  label,
+  onClose,
+  children,
+  footer,
+}: FieldPopoverProps): ReactNode {
   const surface = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const panel = surface.current;
@@ -52,7 +57,7 @@ export function FieldPopover({
       const limit =
         Math.min(room.right - overlayMargin, column?.right ?? Infinity) -
         Math.max(room.left + overlayMargin, column?.left ?? -Infinity);
-      panel.style.width = `${String(Math.min(Math.max(rect.width, roomy ? 304 : 240), limit))}px`;
+      panel.style.width = `${String(Math.min(Math.max(rect.width, width), limit))}px`;
       panel.style.maxHeight = '';
       const size = panel.getBoundingClientRect();
       const placement = placeOverlay({
@@ -83,7 +88,7 @@ export function FieldPopover({
       window.removeEventListener('scroll', followAnchor, true);
       if (topLayer) panel.hidePopover();
     };
-  }, [anchor, align, roomy]);
+  }, [anchor, align, roomy, width]);
   const close = useEffectEvent(() => onClose());
   useLayoutEffect(() => {
     const panel = surface.current;

@@ -494,7 +494,7 @@ await test('compact secondary actions keep their surface and padding', () => {
 await test('a row has the line height plus equal padding', () => {
   const parts = rowClassName().split(' ');
   assert.ok(parts.includes('ui-tree-row'), 'the shared tree row role');
-  assert.ok(parts.includes('py-menu-row'));
+  assert.ok(parts.includes('py-tree-row'));
   assert.ok(parts.includes('coarse:py-touch-row'));
   assert.equal(spacingSpec.fine.tree, 28);
   assert.equal(spacingSpec.coarse.tree, 36);

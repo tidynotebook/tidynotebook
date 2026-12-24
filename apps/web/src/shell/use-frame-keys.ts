@@ -5,6 +5,9 @@ import {
   type FrameKeyCommand,
 } from './frame-keys.ts';
 
+const dialogIsOpen = (): boolean =>
+  document.querySelector('[role="dialog"], dialog[open]') !== null;
+
 /** Runs the keys of the frame while it is on the screen. */
 export function useFrameKeys(
   commands: Readonly<Record<FrameKeyCommand | 'openShortcuts', () => void>>,
@@ -23,14 +26,11 @@ export function useFrameKeys(
         document.querySelector('body > [data-notes-dialog-root]:not([inert])')
       )
         return;
+      if (command === 'newNote' && (event.repeat || dialogIsOpen())) return;
       run(command);
     };
     const onShortcutsKeyDown = (event: KeyboardEvent): void => {
-      if (
-        !isShortcutsKey(event) ||
-        document.querySelector('[role="dialog"], dialog[open]') !== null
-      )
-        return;
+      if (!isShortcutsKey(event) || dialogIsOpen()) return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) run('openShortcuts');

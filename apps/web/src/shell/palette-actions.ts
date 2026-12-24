@@ -12,6 +12,7 @@ import type { NoteScreenActions } from '../features/editor/note-actions-context.
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/accounts.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
+import type { DragItem } from '../lib/folder-moves.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';
 import {
   favouriteLabel,
@@ -28,7 +29,7 @@ import {
   type TemplateNoteList,
 } from '../lib/templates.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
-import { shortcutsKeys } from './frame-keys.ts';
+import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
@@ -47,6 +48,8 @@ export type PaletteCommands = {
   readonly cycleTheme: () => void;
   readonly openShortcuts: () => void;
   readonly openSettings: () => void;
+  /** Asks for the folder that takes a note. */
+  readonly moveNote: (note: DragItem) => void;
 };
 
 /** What the frame shows while the palette is open. */
@@ -96,6 +99,7 @@ function createActions({
       label: 'New note' + place,
       keywords: 'create add',
       icon: 'new-note',
+      keys: newNoteKeys,
       run: () => commands.current.newNote(folder),
     },
     {
@@ -222,6 +226,7 @@ function noteActions(
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,
       keywords: 'delete trash remove',
+      careful: true,
       icon: noteTrashRow.icon,
     }),
   ];
@@ -322,6 +327,7 @@ function pageActions({
       label: 'Open Settings',
       keywords: 'account theme appearance preferences',
       icon: 'settings',
+      keys: settingsKeys,
       run: () => commands.current.openSettings(),
     },
   ];

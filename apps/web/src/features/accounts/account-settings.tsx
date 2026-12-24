@@ -63,10 +63,7 @@ import {
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
-import {
-  ImportSettings,
-  type SettingsImportOutcome,
-} from './settings-import.tsx';
+import { ImportSettings } from './settings-import.tsx';
 import { ConnectedAppSettings } from './connected-apps.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
@@ -151,7 +148,7 @@ import {
 } from './notification-settings.tsx';
 import { TaskSettings } from './task-settings.tsx';
 import { GeneralSettings } from './general-settings.tsx';
-import { ThemeSettings } from './theme-settings.tsx';
+import { AppearanceSettings } from './appearance-settings.tsx';
 import { NoteTextSettings } from './note-text-settings.tsx';
 import {
   sectionOf,
@@ -707,8 +704,6 @@ export function SettingsModal({
   onChoose,
   onClose,
   returnFocus,
-  importing,
-  importOutcome,
   onImport,
 }: {
   readonly workspaceId: string;
@@ -720,9 +715,7 @@ export function SettingsModal({
   readonly onChoose: (page: string) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
-  readonly importing: boolean;
-  readonly importOutcome: SettingsImportOutcome | null;
-  readonly onImport: (run: () => Promise<SettingsImportOutcome>) => void;
+  readonly onImport: (() => void) | undefined;
 }): ReactNode {
   const phoneLayout = usePhoneSettings();
   const wideLayout = useSyncExternalStore(
@@ -922,7 +915,7 @@ export function SettingsModal({
   const sectionBodies: Record<SettingsSectionKey, ReactNode> = {
     'start-view': <GeneralSettings />,
     'task-time-zone': null,
-    appearance: <ThemeSettings />,
+    appearance: <AppearanceSettings />,
     'note-text': <NoteTextSettings />,
     'task-lists': <TaskSettings />,
     'task-reminders': null,
@@ -1008,14 +1001,7 @@ export function SettingsModal({
         )}
       </SettingsSection>
     ),
-    import: (
-      <ImportSettings
-        workspaceId={workspaceId}
-        importing={importing}
-        outcome={importOutcome}
-        onImport={onImport}
-      />
-    ),
+    import: <ImportSettings onImport={onImport} />,
     profile: (
       <>
         <ProfileSettings name={account.name} email={account.email} />

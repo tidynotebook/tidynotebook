@@ -14,6 +14,9 @@ Open **Settings**, then **Appearance and editor**:
   the colour that comes with the theme. **Black and white** makes the buttons black
   or white. To use a colour of your own, select **Your colour**. The app makes the
   colour lighter or darker where it is hard to read.
+- **Space between rows** changes how near the rows of the sidebar, the notes and the
+  tasks are: **Compact**, **Standard** or **Roomy**. On a touch screen the rows keep
+  their size.
 
 The change applies immediately. Your other devices follow it, until you change
 the colours on them.
@@ -93,6 +96,7 @@ An iPhone, an iPad and Firefox do not give these functions to web apps.
 On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
 
 - <kbd>Ctrl + P</kbd>: search for notes, to-dos and actions
+- <kbd>Ctrl + Alt + N</kbd>: make a new note
 - <kbd>Ctrl + F</kbd>: find words in the open note
 - <kbd>Ctrl + B</kbd> and <kbd>Ctrl + I</kbd>: bold and italic
 - <kbd>Ctrl + K</kbd>: add a link

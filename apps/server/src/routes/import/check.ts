@@ -10,7 +10,6 @@ import {
   normalizePath,
   type WorkspaceStore,
 } from '@tidynotebook/core';
-import { markdownLimits } from '@tidynotebook/markdown';
 import {
   checkNote,
   markdownLimitCode,
@@ -30,10 +29,11 @@ import {
   archiveLinks,
   entryRole,
   importedNoteText,
+  markdownLimits,
   placedPictures,
   skippedFiles,
   utf8Bytes,
-} from '../import-layout.ts';
+} from '@tidynotebook/markdown';
 import {
   type ArchiveEntry,
   type ArchiveSource,
@@ -177,6 +177,17 @@ export async function archiveDigest(
 }
 
 /**
+ * Refuses a note with a NUL character, which the database cannot store. A text
+ * in UTF-16 has one beside most letters.
+ */
+export function checkPlainText(text: string, path: string): void {
+  if (!text.includes('\0')) return;
+  throw new InvalidContentError(
+    `The note "${path.replace(/\.md$/, '')}" in the zip file is not plain UTF-8 text. Save it as UTF-8, then import again.`,
+  );
+}
+
+/**
  * Checks every entry of an archive before the first commit.
  *
  * A refusal here leaves the workspace as it was. Each note is read and parsed
@@ -275,6 +286,7 @@ export async function checkArchive(
     const original = (await readArchiveEntry(source, note.entry)).toString(
       'utf8',
     );
+    checkPlainText(original, note.path);
     try {
       const text = importedNoteText(original, note.path, links);
       await checkNote(text);
