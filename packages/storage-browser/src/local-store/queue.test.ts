@@ -268,7 +268,7 @@ async function holdAttachments(indexedDB: IDBFactory): Promise<void> {
   const database = await answerOf(indexedDB.open(known.name));
   const transaction = database.transaction('queue', 'readwrite');
   const queue = transaction.objectStore('queue');
-  const rows: QueueEntry[] = await answerOf(queue.getAll());
+  const rows = await answerOf<QueueEntry[]>(queue.getAll());
   for (const row of rows)
     for (const revision of row.input.revisions) {
       const content = { kind: 'attachment', digest: 'digest', objectId: 'one' };
