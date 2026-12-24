@@ -17,7 +17,7 @@ import {
   type PaletteHit,
   type PaletteNote,
 } from '../lib/palette-items.ts';
-import type { DeviceAnswer } from './device-search.ts';
+import type { DeviceAnswer, DeviceNotes } from './device-search.ts';
 
 /**
  * The search of the device reads the plain text of each note through the
@@ -25,7 +25,9 @@ import type { DeviceAnswer } from './device-search.ts';
  * the first open of the palette.
  */
 let deviceSearch: Promise<typeof import('./device-search.ts')> | null = null;
-function loadDeviceSearch(): Promise<typeof import('./device-search.ts')> {
+export function loadDeviceSearch(): Promise<
+  typeof import('./device-search.ts')
+> {
   deviceSearch ??= import('./device-search.ts');
   return deviceSearch;
 }
@@ -224,6 +226,22 @@ export function useContentHits(
   };
 }
 
+/** The notes of one workspace, as the search of the device reads them. */
+export function deviceNotesOf(
+  store: LocalStore,
+  accountId: string,
+  workspaceId: string,
+): DeviceNotes {
+  return {
+    key: `${accountId}\u0000${workspaceId}`,
+    accountId,
+    workspaceId,
+    subscribe: (listener) => store.subscribe(listener),
+    read: (fileIds) =>
+      store.listSearchFiles(accountId, workspaceId, false, fileIds),
+  };
+}
+
 /**
  * Gives the notes of the device to its search when the palette opens, and
  * answers what the device knows of the use of each note.
@@ -240,14 +258,9 @@ export function useDeviceNotes(
   useEffect(() => {
     if (store === null || accountId === null) return;
     void loadDeviceSearch().then(({ prepareDeviceSearch }) =>
-      prepareDeviceSearch({
-        key: `${accountId}\u0000${workspaceId}`,
-        accountId,
-        workspaceId,
-        subscribe: (listener) => store.subscribe(listener),
-        read: (fileIds) =>
-          store.listSearchFiles(accountId, workspaceId, false, fileIds),
-      }).catch(() => {}),
+      prepareDeviceSearch(deviceNotesOf(store, accountId, workspaceId)).catch(
+        () => {},
+      ),
     );
   }, [store, accountId, workspaceId]);
 

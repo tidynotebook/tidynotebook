@@ -3,6 +3,7 @@ import type {
   LocalChange,
   LocalSearchFile,
   NoteIndex,
+  TagNotes,
 } from '@tidynotebook/sync';
 import {
   staleness,
@@ -98,6 +99,26 @@ type FoundHits = {
   readonly complete: boolean;
 };
 
+/** The tags of the notes, and false in `complete` when a tag can lack. */
+type FoundTags = {
+  readonly tags: readonly TagNotes[];
+  readonly complete: boolean;
+};
+
+/** The questions for the tags that wait for the worker. */
+const waitingTags = new Map<
+  number,
+  {
+    readonly resolve: (answer: FoundTags) => void;
+    readonly reject: (error: Error) => void;
+  }
+>();
+
+export type DeviceTags = FoundTags & {
+  /** The version of each note that the tags come from. */
+  readonly holds: ReadonlyMap<string, string>;
+};
+
 export type DeviceAnswer = FoundHits & {
   /**
    * The version of each note that the search holds. A complete answer decides
@@ -145,6 +166,8 @@ function stopWorker(): void {
   next?.reject(error);
   for (const entry of waiting.values()) entry.reject(error);
   waiting.clear();
+  for (const entry of waitingTags.values()) entry.reject(error);
+  waitingTags.clear();
 }
 
 /** Sends one query to the worker, and the queued one after its answer. */
@@ -192,12 +215,20 @@ function post(message: DeviceSearchMessage): boolean {
         announceStale();
         return;
       }
-      const entry = waiting.get(event.data.id);
-      if (event.data.type === 'failed') {
-        entry?.reject(new QueryFailed());
+      const { id } = event.data;
+      if (event.data.type === 'tags') {
+        const { tags, complete } = event.data;
+        waitingTags.get(id)?.resolve({ tags, complete });
+        waitingTags.delete(id);
         return;
       }
-      entry?.resolve({
+      if (event.data.type === 'failed') {
+        waiting.get(id)?.reject(new QueryFailed());
+        waitingTags.get(id)?.reject(new QueryFailed());
+        waitingTags.delete(id);
+        return;
+      }
+      waiting.get(id)?.resolve({
         hits: event.data.hits,
         complete: event.data.complete,
       });
@@ -394,22 +425,58 @@ export async function searchDevice(
         throw failure;
       signal.throwIfAborted();
     }
-  // With no worker the page searches on its own thread: it reads the notes
-  // for the query and parses a bounded number of them, into an index of this
-  // account that a close drops.
+  const index = await pageIndexOf(state);
+  signal.throwIfAborted();
+  if (index === null) return { hits: [], complete: true, holds };
+  index.use(signals);
+  const hits = index.search(query);
+  const complete = index.complete();
+  if (!complete) readOnPage(state, index);
+  return { hits, complete, holds };
+}
+
+/** The tags of the notes that the last `prepareDeviceSearch` gave. */
+export async function deviceTags(): Promise<DeviceTags> {
+  await ready;
+  const state = held;
+  if (state === null) return { tags: [], complete: true, holds: new Map() };
+  const holds = state.notes;
+  if (!workerFailed)
+    try {
+      const found = await new Promise<FoundTags>((resolve, reject) => {
+        const id = (nextId += 1);
+        waitingTags.set(id, { resolve, reject });
+        if (post({ type: 'tags', id })) return;
+        waitingTags.delete(id);
+        reject(new Error('The search worker holds no note.'));
+      });
+      return { ...found, holds };
+    } catch (failure) {
+      if (failure instanceof QueryFailed) throw failure;
+    }
+  const index = await pageIndexOf(state);
+  if (index === null) return { tags: [], complete: true, holds };
+  const complete = index.complete();
+  if (!complete) readOnPage(state, index);
+  return { tags: index.tags(), complete, holds };
+}
+
+/**
+ * The index of the page with the notes of now, or `null` after a close.
+ *
+ * With no worker the page searches on its own thread: it reads the notes for
+ * the query and parses a bounded number of them, into an index of this
+ * account that a close drops.
+ */
+async function pageIndexOf(state: Held): Promise<NoteIndex | null> {
   const [{ createNoteIndex }, files] = await Promise.all([
     import('./device-search-local.ts'),
     state.source.read(),
   ]);
-  signal.throwIfAborted();
-  if (held !== state) return { hits: [], complete: true, holds };
+  if (held !== state) return null;
   state.pageIndex ??= createNoteIndex();
   state.pageIndex.replace(files);
-  state.pageIndex.use(signals);
-  const hits = state.pageIndex.search(query);
-  const complete = state.pageIndex.complete();
-  if (!complete) readOnPage(state, state.pageIndex);
-  return { hits, complete, holds };
+  return state.pageIndex;
 }
 
 /** How long one step on the thread of the page can take, and its rest. */

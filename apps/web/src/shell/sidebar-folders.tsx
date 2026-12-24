@@ -22,8 +22,8 @@ import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 
-const NoteTree = lazy(async () => ({
-  default: (await import('./tree.tsx')).NoteTree,
+const SidebarNotes = lazy(async () => ({
+  default: (await import('./sidebar-notes.tsx')).SidebarNotes,
 }));
 
 /**
@@ -162,7 +162,7 @@ export function SidebarFolders({
                 <LoadingState shape="list" rows={4} label="Loading notes" />
               }
             >
-              <NoteTree
+              <SidebarNotes
                 workspaceId={workspaceId}
                 nodes={nodes}
                 knownFolders={folders.known}
