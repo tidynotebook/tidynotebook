@@ -50,6 +50,22 @@ async function afterCrash(t: TestContext, notes: readonly string[]) {
     served,
     id: (name: string) => prefix + name,
     run: () => saveWaitingWords(store, place, always),
+    /** Brings a version of another device that has no document work. */
+    change: async (name: string, path: string, text: string) => {
+      const file = {
+        fileId: prefix + name,
+        path,
+        fileKind: 'note' as const,
+        deleted: false,
+        revisionId: 'other',
+        digest: await contentDigest(text),
+        text,
+        document: null,
+      };
+      const from = await store.readCursor(...area);
+      const changes = [{ file, purgedFileId: null }];
+      assert.ok(await store.applyRemoteChanges(...area, changes, '1', from));
+    },
     /** The name and the text of each save that waits for the server. */
     saves: async () => {
       const found: [string, string | null][] = [];
@@ -125,24 +141,8 @@ await test('one start saves 20 notes at most', async (t) => {
 });
 
 await test('a save after a rename on another device has the new name', async (t) => {
-  const { store, id, run, saves } = await afterCrash(t, ['Plan']);
-  const file = {
-    fileId: id('Plan'),
-    path: 'Renamed.md',
-    fileKind: 'note' as const,
-    deleted: false,
-    revisionId: 'renamed',
-    digest: await contentDigest('Text'),
-    text: 'Text',
-    document: null,
-  };
-  const from = await store.readCursor(...area);
-  await store.applyRemoteChanges(
-    ...area,
-    [{ file, purgedFileId: null }],
-    '1',
-    from,
-  );
+  const { change, run, saves } = await afterCrash(t, ['Plan']);
+  await change('Plan', 'Renamed.md', 'Text');
   await run();
   assert.deepEqual(await saves(), [['Renamed.md', 'Text words']]);
 });
@@ -178,8 +178,55 @@ for (const [name, path, text, expected] of [
     await run();
     assert.deepEqual(await saves(), expected);
     const opened = await store.readCachedNote(...area, id('Plan'));
-    assert.equal(opened?.text, text);
+    assert.deepEqual(
+      [opened?.text, opened?.workingCopyId],
+      [text, 'closed page'],
+    );
+    const held = await store.readFileSaveSnapshot(...area, id('Plan'));
+    assert.equal(held.hasUncheckpointedDraft, expected.length === 0);
   });
+
+await test('a draft that needs a choice of the person stays as it is', async (t) => {
+  const { store, id, change, run, saves } = await afterCrash(t, ['Plan']);
+  await store.saveDraft({
+    ...place,
+    workingCopyId: 'closed page',
+    fileId: id('Plan'),
+    baseRevisionId: 'head-Plan',
+    text: 'Text words',
+    path: 'Plan.md',
+    deleted: false,
+    sequence: 3,
+  });
+  await change('Plan', 'Plan.md', 'Other text');
+  const opened = await store.readCachedNote(...area, id('Plan'));
+  assert.equal(opened?.stale, true);
+  await run();
+  assert.deepEqual(await saves(), []);
+});
+
+await test('words that a Discard left do not go out at a start', async (t) => {
+  const { store, run, saves } = await afterCrash(t, ['Plan']);
+  await run();
+  const mutationId = (await store.pending(...area))[0]?.input.mutationId ?? '';
+  await store.markConflict('me', mutationId, { errorCode: 'quota' });
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  await run();
+  assert.deepEqual(await saves(), []);
+  assert.equal(await workWaits(store, place, true, 50), true);
+});
+
+await test('a note that got its version in the meantime gets no other', async (t) => {
+  const { store, run, saves } = await afterCrash(t, ['Plan']);
+  const notes = await store.waitingWords(...area);
+  await run();
+  const [entry] = await store.pending(...area);
+  await store.dropDraft(...area, 'closed page');
+  assert.ok(entry);
+  const late = { ...store, waitingWords: () => Promise.resolve(notes) };
+  await saveWaitingWords(late, place, always);
+  assert.equal((await saves()).length, 1);
+});
 
 await test('a note that changes under its save does not stop the others', async (t) => {
   const { store, id, saves } = await afterCrash(t, ['One', 'Two']);
@@ -227,6 +274,18 @@ await test('a sign-out sends the words first and then asks nothing', async (t) =
   assert.ok(performance.now() - startedAt < 2500);
   await run();
   assert.deepEqual(await store.pending(...area), []);
+});
+
+await test('a sign-out waits for the last version of an open note', async (t) => {
+  const { store, id, run } = await afterCrash(t, ['Plan']);
+  sendAll(t, store);
+  const close = holdOpenNote(id('Plan'));
+  const waits = workWaits(store, place, true, 5000);
+  setTimeout(() => {
+    close();
+    void run();
+  }, 50);
+  assert.equal(await waits, false);
 });
 
 for (const [name, maySend, open] of [

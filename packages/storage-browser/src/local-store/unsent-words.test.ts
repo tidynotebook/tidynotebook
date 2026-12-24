@@ -375,3 +375,52 @@ await test('words that the server has already stop waiting at the next version',
   assert.equal(await store.checkpoint(last, null, version), null);
   assert.deepEqual(await store.waitingWords(...place), []);
 });
+
+await test('a second Discard still holds back the words of the first', async (t) => {
+  const { store, refused } = await openNote(t);
+  const first = await refused('Te');
+  const second = await refused('Te b');
+  await store.discardQueueEntry('me', second, 'drop');
+  await store.discardQueueEntry('me', first, 'drop');
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+});
+
+await test('many keys after a Discard go into the document and still wait for the next start', async (t) => {
+  const { store, type, refused } = await openNote(t);
+  const mutationId = await refused('Text a');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  for (let count = 1; count <= 64; count += 1)
+    await type(`Text a${'b'.repeat(count)}`);
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('words of a note that the server never held wait for the next start', async (t) => {
+  const { store, draft } = await openNote(t);
+  const fresh = { ...draft('New'), fileId: 'fresh', baseRevisionId: null };
+  await store.checkpoint(
+    { ...fresh, workingCopyId: 'fresh', path: 'Fresh.md' },
+    null,
+    'text',
+  );
+  const document = await store.readNoteDocument(...place, 'fresh');
+  assert.ok(document);
+  const { work } = changed(document.bytes, 'New words');
+  await store.appendNoteWork(...place, 'fresh', 1, work, 'fresh');
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'fresh', sendsAtStart: true },
+  ]);
+});
+
+await test('words that go away again wait while the save of them does', async (t) => {
+  const { store, type, save, draft } = await openNote(t);
+  await type('Text ab');
+  await save('Text ab');
+  await type('Text');
+  const other = { ...draft('Text'), workingCopyId: 'other' };
+  assert.equal(await store.checkpoint(other, null, version), null);
+  assert.equal((await store.waitingWords(...place)).length, 1);
+});
