@@ -131,7 +131,10 @@ export function createTaskChanges(ports: TaskChangePorts) {
         editsToToday(commands, tasks, instant, zoneOf),
       );
       if (failed) fail();
-      if (!saved.length) return;
+      if (!saved.length) {
+        if (!failed) show('These tasks are due today. Their time passed.');
+        return;
+      }
       const count = saved.length;
       const late = count - dueToday(saved, instant, zoneOf);
       show(
