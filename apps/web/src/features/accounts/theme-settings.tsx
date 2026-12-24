@@ -4,6 +4,7 @@ import {
   Inline,
   SectionHeading,
   Card,
+  tileClassName,
   ThemePreview,
   ThemeFamilyGrid,
   Button,
@@ -18,7 +19,6 @@ import {
   themeFileMaximumBytes,
   themeFileText,
   themeOfFamily,
-  transitionSurface,
   UploadIcon,
   type AppearanceChoice,
   type ThemeFamily,
@@ -42,7 +42,7 @@ import {
  *
  * The label carries the focus outline because the radio is visually hidden.
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -51,7 +51,9 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import {
+  chooseableFamilies,
   familyAmong,
+  importedFamilies,
   importedThemeIdOf,
   isImportedFamilyId,
   themeImportBody,
@@ -94,15 +96,6 @@ function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
   return modes.has('dark') ? 'dark' : 'light';
 }
 
-/** The classes of one selectable card, chosen or not. */
-function cardClassName(chosen: boolean): string {
-  return `flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-md border bg-card text-body text-strong ${transitionSurface} has-focus-visible:focus-outline-inset ${
-    chosen
-      ? 'border-strong ring-1 ring-strong'
-      : 'border-edge-line hover:bg-hover'
-  }`;
-}
-
 /** The file name of a downloaded theme, from the name a person reads. */
 function themeFileName(name: string): string {
   return `${name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Theme'}.json`;
@@ -117,6 +110,19 @@ type Outcome =
       readonly message: string;
       readonly problems: readonly string[];
     };
+
+/** The families that the account can choose, and the one in use. */
+function useFamilies(familyId: string): {
+  readonly families: readonly ThemeFamily[];
+  readonly current: ThemeFamily;
+} {
+  const themes = useSession().account?.preferences.themes;
+  const families = useMemo(
+    () => chooseableFamilies(importedFamilies(themes ?? [])),
+    [themes],
+  );
+  return { families, current: familyAmong(families, familyId) };
+}
 
 export function ThemeSettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -199,7 +205,7 @@ export function ThemeSettings(): ReactNode {
       });
   }
 
-  const current = familyAmong(theme.families, theme.familyId);
+  const { families, current } = useFamilies(theme.familyId);
   const exportCurrent = (): void =>
     save(
       new Blob([themeFileText(current)], { type: 'application/json' }),
@@ -223,7 +229,7 @@ export function ThemeSettings(): ReactNode {
             {appearanceChoices.map((choice) => {
               const chosen = theme.choice === choice.value;
               return (
-                <label className={cardClassName(chosen)} key={choice.value}>
+                <label className={tileClassName(chosen)} key={choice.value}>
                   <input
                     className="sr-only"
                     type="radio"
@@ -319,13 +325,13 @@ export function ThemeSettings(): ReactNode {
             }
           />
           <ThemeFamilyGrid>
-            {theme.families.map((option) => {
-              const chosen = theme.familyId === option.id;
+            {families.map((option) => {
+              const chosen = current.id === option.id;
               const only = onlyModeOf(option);
               const importedTheme = isImportedFamilyId(option.id);
               return (
                 <Stack gap={1} as="li" className="min-w-0" key={option.id}>
-                  <label className={cardClassName(chosen)}>
+                  <label className={tileClassName(chosen)}>
                     <input
                       className="sr-only"
                       type="radio"

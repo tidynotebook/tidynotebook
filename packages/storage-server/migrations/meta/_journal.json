@@ -631,6 +631,13 @@
       "when": 1798138050687,
       "tag": "0089_locked_account_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798139125142,
+      "tag": "0090_display_preferences",
+      "breakpoints": true
     }
   ]
 }
