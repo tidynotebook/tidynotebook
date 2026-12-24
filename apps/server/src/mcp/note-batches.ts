@@ -11,12 +11,13 @@ import {
   text,
   ToolFailure,
 } from './read-support.ts';
-import type { ContractCall, McpTool } from './registry.ts';
+import type { ContractCall, McpTool, ToolContext } from './registry.ts';
 import {
   accepted,
   currentNote,
   maxWriteTextUnits,
   newNoteDocument,
+  refusal,
   restoreDeletedNote,
   writeContract,
   writeTool,
@@ -91,7 +92,11 @@ function movedPath(
     );
   const path = normalizePath(destination);
   if (!path.ok)
-    throw new ToolFailure('Use a valid destination path ending in .md.');
+    throw new ToolFailure(
+      typeof item.path === 'string'
+        ? 'Use a valid destination path ending in .md.'
+        : 'Give folder without a slash at the start or the end, such as Projects/2026.',
+    );
   return path.value;
 }
 
@@ -122,6 +127,49 @@ async function restoreNotes(
     }
   }
   return batchReply(results);
+}
+
+/** Whether one note has a folder in the place of its new path. */
+function movesToFolder(input: unknown): input is Record<string, unknown> {
+  if (input === null || typeof input !== 'object' || Array.isArray(input))
+    return false;
+  const { folder, path, items, fileId } = record(input);
+  return (
+    folder !== undefined &&
+    path === undefined &&
+    items === undefined &&
+    typeof fileId === 'string'
+  );
+}
+
+function folderProblem({
+  folder,
+  version,
+}: Record<string, unknown>): string | null {
+  if (typeof version !== 'string')
+    return 'Give version. Use the version from your last read of the note.';
+  if (folder === '')
+    return 'Give path in place of folder to move one note to the top level, such as Note.md.';
+  if (typeof folder === 'string' && /\.md$/i.test(folder))
+    return 'folder is only the folder. Give the complete new path of the note as path.';
+  return null;
+}
+
+async function moveToFolder(
+  batch: McpTool,
+  input: Record<string, unknown>,
+  context: ToolContext,
+) {
+  const problem = folderProblem(input);
+  if (problem !== null) return refusal(problem);
+  const { fileId, version, ...rest } = input;
+  return batch.run({ ...rest, items: [{ fileId, version }] }, context);
+}
+
+function hasItems(input: unknown): boolean {
+  return (
+    input !== null && typeof input === 'object' && Object.hasOwn(input, 'items')
+  );
 }
 
 export function withNoteBatch(tool: McpTool): McpTool {
@@ -373,11 +421,9 @@ export function withNoteBatch(tool: McpTool): McpTool {
       },
       outputSchema: { type: 'object', oneOf: [singleResult, batchResult] },
     },
-    run: (input, context) =>
-      input !== null &&
-      typeof input === 'object' &&
-      Object.hasOwn(input, 'items')
-        ? batch.run(input, context)
-        : tool.run(input, context),
+    run: (given, context) =>
+      move && movesToFolder(given)
+        ? moveToFolder(batch, given, context)
+        : (hasItems(given) ? batch : tool).run(given, context),
   };
 }
