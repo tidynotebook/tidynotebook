@@ -54,6 +54,7 @@ import {
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
 import { startPass } from './engine-pass.ts';
+import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
@@ -61,7 +62,6 @@ import {
   SyncFailedError,
   pushQueue,
   readWithRetry,
-  transportFailedCode,
   type PushOutcome,
   type QueueNetwork,
   type ServiceOutcome,

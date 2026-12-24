@@ -6,11 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  createSyncEngine,
-  type LocalStore,
-  type SyncNotice,
-} from '@tidynotebook/sync';
+import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { watchPageAway } from '../lib/page-away.ts';
@@ -138,7 +134,7 @@ export function useWorkspaceSync(
       if (noticeReadsQueue(notice)) readQueue();
       if (notice.kind === 'current') check.read();
     };
-    const engine = createSyncEngine(store, accountId, workspaceId, {
+    const engine = notices.createEngine(store, accountId, workspaceId, {
       announce: savingWords(onNotice, controller.signal),
       ownerId: syncSession.ownerId,
       lease: notices.gate,

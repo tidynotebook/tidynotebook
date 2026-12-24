@@ -82,9 +82,8 @@ export {
   sendWithRetry,
   SnapshotRestartNeeded,
   SyncFailedError,
-  transportFailedCode,
-  downloadLimitCode,
 } from './queue.ts';
+export { downloadLimitCode, transportFailedCode } from './failure-codes.ts';
 export type {
   ChangeRecord,
   PullOutcome,
@@ -162,12 +161,12 @@ export {
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
-export {
-  taskCommandDigest,
-  type QueuedTaskCommand,
-  type TaskQueueEntry,
-  type TaskQueueStore,
-  type TaskDirectoryMember,
-  type TaskAnswer,
+export { taskCommandDigest } from './task-digest.ts';
+export type {
+  QueuedTaskCommand,
+  TaskQueueEntry,
+  TaskQueueStore,
+  TaskDirectoryMember,
+  TaskAnswer,
 } from './task-queue.ts';
 export type { SessionNetwork } from './session-check.ts';

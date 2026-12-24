@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { createSyncEngine, type LocalStore } from '@tidynotebook/sync';
+import type { LocalStore } from '@tidynotebook/sync';
 import { onPageReturn } from '../lib/page-return.ts';
 import { noticeNeedsConsent } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
@@ -120,7 +120,7 @@ export function useBackgroundSync(
       return;
     const controller = new AbortController();
     const runs = backgroundKey.split(' ').map((workspaceId) => {
-      const engine = createSyncEngine(store, accountId, workspaceId, {
+      const engine = notices.createEngine(store, accountId, workspaceId, {
         // A background engine says nothing. The person is reading another
         // workspace, and a sentence about this one would name a note they
         // cannot see. A missing consent stops every workspace, and this tab

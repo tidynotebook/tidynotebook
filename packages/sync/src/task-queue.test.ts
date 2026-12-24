@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { taskCommandDigest } from './task-digest.ts';
 import {
   pushTaskQueue,
-  taskCommandDigest,
   type QueuedTaskCommand,
   type TaskQueueEntry,
 } from './task-queue.ts';
