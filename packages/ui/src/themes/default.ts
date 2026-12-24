@@ -1,17 +1,15 @@
 /**
  * The Default theme family.
  *
- * Data only. Default is the family a new account starts with, so it states no
- * taste. The light variant is a white page with near black text and one quiet
- * warm grey for the chrome. The dark variant is neutral grey with light text.
+ * Data only. Default is the family a new account starts with, so it is calm.
+ * The light variant is a white page with near black text and one quiet warm
+ * grey for the chrome. The dark variant is neutral grey with light text.
  *
- * The accent splits by what the colour does. `accentFill` is ink: near black
- * under a white label on the light page, near white under a near black label on
- * the dark page, so the one filled control of a screen is the one action and no
- * block of colour competes with it. `accentText` and `focus` keep one
- * restrained blue, because a link, the focus ring, the caret and the text
- * selection carry a meaning that no shape states. The hover of the ink fill is
- * derived and needs no value here.
+ * One pine green is the accent, so the one action of a screen, a done task and
+ * a link belong together and the page keeps a colour of its own. It is deep on
+ * the light page and pale on the dark page, and nothing else is green except
+ * the word of a success. A person who wants no colour selects Black and white
+ * under Accent (`accents.ts`).
  *
  * The code colours are the one place the family holds a hue, because a fenced
  * block is read by its shape and a single colour would remove that. They stay
@@ -42,8 +40,8 @@ const variants: readonly Theme[] = [
       text: '#37352f',
       textStrong: '#191917',
       textMuted: '#67655f',
-      accentText: '#1a63c4',
-      accentFill: '#1a1917',
+      accentText: '#236b52',
+      accentFill: '#236b52',
       accentOnFill: '#ffffff',
       successText: '#1c6f37',
       dangerText: '#c02b3a',
@@ -51,7 +49,7 @@ const variants: readonly Theme[] = [
       onDanger: '#ffffff',
       border: '#85837d',
       borderSubtle: '#e6e4e0',
-      focus: '#2563c9',
+      focus: '#236b52',
       scrim: '#191917',
     },
     syntax: {
@@ -81,16 +79,16 @@ const variants: readonly Theme[] = [
       text: '#d0cfcc',
       textStrong: '#f5f4f2',
       textMuted: '#a5a39e',
-      accentText: '#6fa8f5',
-      accentFill: '#ececea',
-      accentOnFill: '#141414',
+      accentText: '#7cc4a6',
+      accentFill: '#7cc4a6',
+      accentOnFill: '#111b17',
       successText: '#59b871',
       dangerText: '#f5817d',
       dangerFill: '#e0524f',
       onDanger: '#0a0a0a',
       border: '#807e79',
       borderSubtle: '#2e2e2e',
-      focus: '#4a90f0',
+      focus: '#7cc4a6',
       scrim: '#000000',
     },
     syntax: {

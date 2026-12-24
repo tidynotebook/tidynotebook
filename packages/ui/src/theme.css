@@ -528,12 +528,12 @@
   --color-muted: var(--notes-row-text-muted, var(--notes-text-muted, #a5a39e));
   --color-accent: var(
     --notes-row-text-accent,
-    var(--notes-accent-text, #6fa8f5)
+    var(--notes-accent-text, #7cc4a6)
   );
-  --color-accent-fill: var(--notes-accent-fill, #ececea);
-  --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
-  --color-on-accent: var(--notes-accent-on-fill, #141414);
-  --color-accent-surface: var(--notes-accent-surface, #20242b);
+  --color-accent-fill: var(--notes-accent-fill, #7cc4a6);
+  --color-accent-fill-hover: var(--notes-accent-fill-hover, #8ccbb1);
+  --color-on-accent: var(--notes-accent-on-fill, #111b17);
+  --color-accent-surface: var(--notes-accent-surface, #212724);
   --color-accent-match: color-mix(
     in srgb,
     var(--color-accent) 18%,
@@ -560,7 +560,7 @@
   --color-edge: var(--notes-border, #807e79);
   --color-edge-line: var(--notes-border-line, #4d4c49);
   --color-edge-subtle: var(--notes-border-subtle, #2e2e2e);
-  --color-focus: var(--notes-focus, #4a90f0);
+  --color-focus: var(--notes-focus, #7cc4a6);
   --color-scrim: var(--notes-scrim, #000000);
   /*
    * The code colours. The renderer writes one class for each code token, and
@@ -578,6 +578,7 @@
 
 @theme static {
   --color-priority-two: #aa541b;
+  --color-priority-three: #1a63c4;
   --color-system-highlight: Highlight;
   --color-system-highlight-text: HighlightText;
 }
@@ -585,6 +586,7 @@
 /* These tokens follow the active appearance, including imported dark themes. */
 [data-theme='dark'] {
   --color-priority-two: #e8a06a;
+  --color-priority-three: #6fa8f5;
   --task-match-contrast-base: #fff;
   --depth-overlay:
     0 2px 4px color-mix(in srgb, var(--notes-scrim, #000000) 40%, transparent),

@@ -48,6 +48,7 @@ import {
   themeFor,
   themes,
 } from './themes/index.ts';
+import { accents, themeAccent, withAccent } from './themes/accents.ts';
 
 await test('system choice follows the device preference', () => {
   assert.equal(resolveAppearance('system', true), 'dark');
@@ -250,18 +251,36 @@ await test('a palette with an unreadable tone keeps the page behind it', () => {
   assert.equal(derivedValue(tokens, 'dangerSurface'), tokens.background);
 });
 
-await test('the default action is ink and the blue carries meaning', () => {
-  // The fill of the one action is near black on the light page and near white
-  // on the dark page, and the blue stays where colour states a meaning that no
-  // shape states: the link and the focus ring.
-  const light = defaultThemeFor('light').tokens;
-  const dark = defaultThemeFor('dark').tokens;
-  assert.ok(relativeLuminance(light.accentFill) < 0.05, 'the light ink fill');
-  assert.ok(relativeLuminance(dark.accentFill) > 0.8, 'the dark ink fill');
-  assert.notEqual(light.accentFill, light.focus);
-  assert.notEqual(dark.accentFill, dark.focus);
-  assert.equal(light.accentText, '#1a63c4');
-  assert.equal(dark.accentText, '#6fa8f5');
+await test('the default theme already wears the green accent', () => {
+  for (const appearance of ['light', 'dark'] as const) {
+    const theme = defaultThemeFor(appearance);
+    assert.deepEqual(withAccent(theme, 'green'), theme);
+  }
+});
+
+await test('every accent can be read on every theme', () => {
+  const extremes = ['#000000', '#ffffff', '#ffff00', '#0000ff', '#808080'];
+  for (const theme of themes)
+    for (const accent of [...accents.map(({ id }) => id), ...extremes]) {
+      assert.deepEqual(
+        themeProblems(withAccent(theme, accent)),
+        [],
+        `${accent} on ${theme.id}`,
+      );
+    }
+});
+
+await test('an accent that this release does not know changes nothing', () => {
+  const theme = defaultThemeFor('light');
+  assert.equal(withAccent(theme, themeAccent), theme);
+  assert.equal(withAccent(theme, 'teal'), theme);
+  assert.equal(withAccent(theme, '#fff'), theme);
+});
+
+await test('black and white takes the text colour for the button', () => {
+  const { tokens } = withAccent(defaultThemeFor('light'), 'neutral');
+  assert.equal(tokens.accentFill, tokens.textStrong);
+  assert.notEqual(tokens.accentText, tokens.textStrong);
 });
 
 await test('themePropertyName maps every token to one property', () => {

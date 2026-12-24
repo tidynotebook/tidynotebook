@@ -21,6 +21,7 @@ import {
   type Theme,
   type ThemeFamily,
 } from '@tidynotebook/ui';
+import { readProperty } from './cached-account.ts';
 
 /** One variant as the script receives it: its identifier and its values. */
 export type InlineThemeVariant = {
@@ -145,4 +146,23 @@ export const devicePaletteRoot = ':root:not([data-theme])';
 /** The palette rules of a document that no script paints. */
 export function devicePaletteCss(): string {
   return sharedDevicePaletteCss(devicePaletteRoot);
+}
+
+/**
+ * Paints the accent that this device kept for one theme, over that theme.
+ *
+ * `display-settings.ts` writes it and loads on demand, so a change of the mode
+ * reads the kept values and never shows the accent of the theme between.
+ */
+export function paintKeptAccent(source: string | null, themeId: string): void {
+  try {
+    const values = readProperty(
+      readProperty(JSON.parse(source ?? 'null'), 'accents'),
+      themeId,
+    );
+    for (const [name, value] of Object.entries(values ?? {}))
+      document.documentElement.style.setProperty(name, String(value));
+  } catch {
+    // The theme keeps its own accent.
+  }
 }

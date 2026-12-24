@@ -14,7 +14,7 @@ import { openMonth } from './monthly-limits.ts';
  * Only own enumerable members count, so an inherited member of a value that
  * another page of this origin wrote cannot pass a check.
  */
-function readProperty(value: unknown, key: string): unknown {
+export function readProperty(value: unknown, key: string): unknown {
   if (value === null || typeof value !== 'object') return undefined;
   const record: Record<string, unknown> = Object.fromEntries(
     Object.entries(value),

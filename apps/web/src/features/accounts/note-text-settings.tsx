@@ -5,13 +5,12 @@
  * which takes the same custom properties. The account gets it in the
  * background.
  */
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   defaultDisplayPreferences,
   isDefaultDisplay,
   textSizeMaximum,
   textSizeMinimum,
-  type DisplayPreferences,
   type LineWidth,
   type WritingFont,
 } from '@tidynotebook/core';
@@ -26,16 +25,9 @@ import {
   Stepper,
   TypefaceTile,
 } from '@tidynotebook/ui';
-import { useSession } from '../../app/session.ts';
-import {
-  currentDisplay,
-  displaySync,
-  paintedDisplay,
-  watchDisplay,
-} from '../../lib/display-settings.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
-import { track } from '../../lib/product-analytics.ts';
 import { SettingRow, SettingsSection } from './settings-section.tsx';
+import { useDisplaySettings } from './use-display-settings.ts';
 
 const typefaces: readonly {
   readonly value: WritingFont;
@@ -61,31 +53,19 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
   ];
 
 export function NoteTextSettings(): ReactNode {
-  const { account, adoptPreferences } = useSession();
-  const display =
-    useSyncExternalStore(watchDisplay, paintedDisplay) ??
-    currentDisplay(account?.preferences.display);
-  const [problem, setProblem] = useState<string | null>(null);
-  const sync = useMemo(
-    () => displaySync(adoptPreferences, setProblem),
-    [adoptPreferences],
-  );
-
-  function choose(change: Partial<DisplayPreferences>): void {
-    sync.choose({ ...display, ...change });
-    track('settings.changed', { setting: 'other' });
-  }
+  const { display, problem, choose } = useDisplaySettings();
+  const { accent, ...defaults } = defaultDisplayPreferences;
 
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'note-text')}
       grouped
       action={
-        isDefaultDisplay(display) ? undefined : (
+        isDefaultDisplay({ ...display, accent }) ? undefined : (
           <Button
             variant="ghost"
             size="compact"
-            onClick={() => choose(defaultDisplayPreferences)}
+            onClick={() => choose(defaults)}
           >
             Use the defaults
           </Button>

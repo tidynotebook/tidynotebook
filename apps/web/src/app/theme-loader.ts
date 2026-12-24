@@ -17,6 +17,7 @@ import {
   importedPaletteStorageKey,
   inlineImportedFamily,
   keptImportedFamily,
+  paintKeptAccent,
 } from '../lib/first-paint.ts';
 import {
   chooseableFamilies,
@@ -113,6 +114,7 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
 
   useEffect(() => {
     applyThemeToDocument(theme);
+    paintKeptAccent(readSetting('notesapp.display'), theme.id);
   }, [theme]);
 
   // The account settings arrive after the first paint. They apply only when
@@ -124,17 +126,20 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
       setChoiceState(parseAppearanceChoice(stored.appearance));
     if (readSetting(themeFamilyStorageKey) === null)
       setFamilyState(parseFamilySetting(stored.themeFamily));
-    const { display } = stored;
+  }, [stored]);
+
+  const display = stored?.display;
+  useEffect(() => {
     if (
-      display !== undefined &&
-      (readSetting('notesapp.display') !== null || !isDefaultDisplay(display))
+      readSetting('notesapp.display') !== null ||
+      (display !== undefined && !isDefaultDisplay(display))
     )
       void import('../lib/display-settings.ts').then(
-        ({ followAccountDisplay }) => followAccountDisplay(display),
+        ({ showDisplay }) => showDisplay(display, family),
         // The next start of the app follows the account again.
         () => undefined,
       );
-  }, [stored]);
+  }, [display, family]);
 
   const store = useCallback(
     (nextChoice: AppearanceChoice, nextFamily: string): boolean => {

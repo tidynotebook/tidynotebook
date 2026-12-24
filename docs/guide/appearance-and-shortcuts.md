@@ -10,6 +10,10 @@ Open **Settings**, then **Appearance and editor**:
 - **Mode** is **Light**, **Dark** or **System**. **System** does the same as your
   device.
 - **Theme** is the set of colours. Select one to use it.
+- **Accent** is the colour of buttons, links and marks. **From the theme** uses the
+  colour of the theme. **Black and white** makes the buttons black or white. To use
+  a colour of your own, select **Your colour**. The app makes the colour lighter or
+  darker where it is hard to read.
 
 The change applies immediately, on all your devices.
 
