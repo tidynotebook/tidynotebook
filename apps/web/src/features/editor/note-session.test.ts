@@ -299,6 +299,19 @@ await test('a pause writes the draft, and a longer pause creates one version', a
   assert.equal(versions.length, 1);
 });
 
+await test('a save on demand ends after the version of the last keys', async () => {
+  const { session, type, clock, versions } = openNote();
+  type('Text a');
+  session.flush();
+  await session.versions.ended();
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['Text a'],
+  );
+  await clock.pass(10_000);
+  assert.equal(versions.length, 1);
+});
+
 await test('leaving the note writes the work before the document closes', async () => {
   const { type, leave, log, session } = openNote();
   type('Text a');

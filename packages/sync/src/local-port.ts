@@ -1246,10 +1246,14 @@ export type LocalStore = {
     fileId: string,
   ): Promise<LocalCachedNote | null>;
 
-  /** The notes with words that no version holds, as after a crash. */
+  /**
+   * The notes with words that no version holds, as after a crash, or the note
+   * `fileId` alone.
+   */
   waitingWords(
     accountId: string,
     workspaceId: string,
+    fileId?: string,
   ): Promise<readonly WaitingWords[]>;
 
   /**

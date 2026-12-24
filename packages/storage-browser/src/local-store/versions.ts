@@ -627,8 +627,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       );
     },
 
-    waitingWords: (accountId, workspaceId) =>
-      waitingWords(ctx, accountId, workspaceId),
+    waitingWords: (...args) => waitingWords(ctx, ...args),
 
     readNoteDocument(
       accountId: string,

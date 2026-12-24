@@ -63,7 +63,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - A note now opens for live editing without a wait for a save in the same workspace. The list of published links also does not wait. ([PR 1200](https://github.com/tidynotebook/tidynotebook/pull/1200))
 - After you sign in with a second account, an app tab now syncs while another tab still shows a page with no notes from the first account. Before, the changes of the second account stayed on the device until the other tab closed. ([PR 1201](https://github.com/tidynotebook/tidynotebook/pull/1201))
 - A note that you move or rename in the sidebar directly after you type now stays there. Before, the automatic save of the text could put the note back in its old folder or give it its old name.
-- Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection. Before, they stayed on this device until you opened the same note again. This needs a browser that has Web Locks.
+- Words that you typed directly before a crash of the browser now go to the server when you next open the app with a connection. Before, they stayed on this device until you opened the same note again. This needs a current browser.
 - **Sign out** now also sends the words that you typed last, and it asks you what to do when some of them are not on the server after 2 seconds. Before, it could sign out and not tell you that words were only on this device.
 - **Discard** in **Needs attention** now says that the note keeps its text, and the app sends that text again when you next open the note. Before, when another device had renamed the note, the note could show words that were only on this device until you typed again.
 

@@ -5,15 +5,16 @@
  * keeps the check of the old section: when saves of this workspace have not
  * reached the server, a confirmation offers to keep them on this device for
  * the next sign-in or to remove them. Words that no save holds yet go to the
- * server first, and the same question follows when some stay. A count that this
- * device cannot read is
- * not a count of zero, so that case asks too and offers only the action that
- * keeps the work. The confirmation loads only when needed.
+ * server first, also from an open note, and the same question follows when some
+ * stay. A count that this device cannot read is not a count of zero, so that
+ * case asks too and offers only the action that keeps the work. The
+ * confirmation loads only when needed.
  */
 import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
+import { saveOpenNotes } from '../lib/save-open-notes.ts';
 import { workWaits } from '../lib/waiting-words.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
@@ -23,12 +24,15 @@ import { SignOutDialog } from './sign-out-dialog-entry.tsx';
  */
 export function useSignOut(workspaceId: string): {
   readonly start: () => void;
+  /** Whether `start` still sends the last work. */
+  readonly busy: boolean;
   readonly dialog: ReactNode;
 } {
   const session = useSession();
   const store = useLocalStore();
   const [waiting, setWaiting] = useState<'none' | 'unsent' | 'unknown'>('none');
   const checking = useRef(false);
+  const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
   const accountId = session.account?.accountId ?? null;
 
@@ -40,10 +44,12 @@ export function useSignOut(workspaceId: string): {
     }
     if (checking.current) return;
     checking.current = true;
+    setBusy(true);
     workWaits(
       activeStore,
       { accountId, workspaceId },
       mayWrite && navigator.onLine,
+      saveOpenNotes,
     )
       .then((waits) => {
         if (waits) setWaiting('unsent');
@@ -54,6 +60,7 @@ export function useSignOut(workspaceId: string): {
       })
       .finally(() => {
         checking.current = false;
+        setBusy(false);
       });
   }, [store.store, accountId, workspaceId, session, mayWrite]);
 
@@ -70,5 +77,5 @@ export function useSignOut(workspaceId: string): {
       </Suspense>
     );
 
-  return { start, dialog };
+  return { start, busy, dialog };
 }

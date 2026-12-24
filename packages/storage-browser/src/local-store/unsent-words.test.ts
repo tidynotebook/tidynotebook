@@ -40,7 +40,7 @@ const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
 async function heldText(indexedDB: IDBFactory, text: string): Promise<unknown> {
   const [found] = await indexedDB.databases();
   const database = await answerOf(indexedDB.open(found?.name ?? ''));
-  const rows: Array<{ digest: string; text: string }> = await answerOf(
+  const rows = await answerOf<{ digest: string; text: string }[]>(
     database.transaction('contents').objectStore('contents').getAll(),
   );
   database.close();
@@ -476,3 +476,38 @@ for (const typesAgain of [false, true])
       { fileId: 'note', sendsAtStart: typesAgain },
     ]);
   });
+
+for (const marked of [false, true])
+  await test(`a deletion during a version with nothing new gets a version: ${marked ? 'words wait' : 'no word waits'}`, async (t) => {
+    // The deletion must arrive between two steps of the version, and only one
+    // of these moments is between its read and its write.
+    for (let moment = 0; moment < 40; moment += 1) {
+      const { store, served, draft } = await openNote(t);
+      const append = (text: string) =>
+        store.appendNoteWork(...note, 1, changed(served, text).work, 'other');
+      if (marked) await append('Text');
+      const saving = store.checkpoint(draft('Text'), null, version);
+      for (let step = 0; step < moment; step += 1) await Promise.resolve();
+      const deletion = append('Te');
+      const entry = await saving;
+      await deletion;
+      const waits = await store.waitingWords(...place);
+      assert.ok(
+        entry !== null || waits.length === 1,
+        `lost at moment ${String(moment)}`,
+      );
+    }
+  });
+
+await test('a deletion during a second version of the same words gets a version', async (t) => {
+  const { store, type, save, draft } = await openNote(t);
+  await type('Text a');
+  await save('Text a');
+  const second = store.checkpoint(draft('Text a'), null, version);
+  const deletion = type('Te');
+  const entry = await second;
+  await deletion;
+  const { id } = entry?.input.revisions[0] ?? {};
+  assert.ok(id);
+  assert.equal(await store.readRevisionText(...place, id), 'Te');
+});

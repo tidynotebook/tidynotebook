@@ -1,54 +1,91 @@
 import type { WaitingWords } from '@tidynotebook/sync';
-import { guard } from '../database.ts';
-import { validateAcceptedFile } from '../migrations.ts';
-import { notesWithUnversionedWork, readDocumentRow } from './documents.ts';
+import { guard, partitionRange } from '../database.ts';
+import {
+  validateAcceptedFile,
+  validateDocument,
+  validateDocumentUpdate,
+} from '../migrations.ts';
+import { foldDocumentRow, holdsUnversionedWork } from './documents.ts';
 import type { LocalStoreContext } from './shared.ts';
 
-/** The live notes whose document holds words that no version holds. */
+const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
+
+/** The documents of one read. A key waits for a read, so each one is short. */
+const readSize = 50;
+
+type NoteKey = [string, string, string, string];
+
+/** The words of the notes from `keys`, in one transaction. */
+async function readPart(
+  { tables }: LocalStoreContext,
+  keys: readonly NoteKey[],
+): Promise<WaitingWords[]> {
+  const first = keys[0];
+  const last = keys.at(-1);
+  if (first === undefined || last === undefined) return [];
+  const rows: unknown[] = await tables.documents.bulkGet([...keys]);
+  const updates = (
+    await tables.documentUpdates
+      .where(inNote)
+      .between(first, last, true, true)
+      .toArray()
+  ).map(validateDocumentUpdate);
+  const found: WaitingWords[] = [];
+  for (const [index, key] of keys.entries()) {
+    if (rows[index] === undefined) continue;
+    const row = validateDocument(rows[index]);
+    const own = updates.filter((update) => update.fileId === row.fileId);
+    if (!holdsUnversionedWork(row, own)) continue;
+    const stored: unknown = await tables.acceptedFiles.get(key);
+    if (stored === undefined) continue;
+    const file = validateAcceptedFile(stored);
+    if (file.deleted) continue;
+    // Another device moved the note to Trash, and a version would bring it
+    // back for everyone.
+    const isTrashedElsewhere =
+      file.acceptedHeadRevisionId !== null && file.acceptedPath === null;
+    const isDiscarded = foldDocumentRow(row, row, own)?.discarded === true;
+    found.push({
+      fileId: row.fileId,
+      sendsAtStart: !isTrashedElsewhere && !isDiscarded,
+    });
+  }
+  return found;
+}
+
+/**
+ * The live notes whose document holds words that no version holds, or the note
+ * `fileId` alone.
+ */
 export function waitingWords(
-  { serverOrigin, db, tables }: LocalStoreContext,
+  ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
+  fileId?: string,
 ): Promise<readonly WaitingWords[]> {
-  const read = async (): Promise<WaitingWords[]> => {
-    const found: WaitingWords[] = [];
-    for (const fileId of await notesWithUnversionedWork(
-      tables,
+  const { serverOrigin, db, tables } = ctx;
+  return guard('finding the words with no version', async () => {
+    const { lower, upper } = partitionRange(
       serverOrigin,
       accountId,
       workspaceId,
-    )) {
-      const stored: unknown = await tables.acceptedFiles.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-      ]);
-      if (stored === undefined) continue;
-      const file = validateAcceptedFile(stored);
-      if (file.deleted) continue;
-      // Another device moved the note to Trash, and a version would bring it
-      // back for everyone.
-      const isTrashedElsewhere =
-        file.acceptedHeadRevisionId !== null && file.acceptedPath === null;
-      const row = await readDocumentRow(tables, {
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-      });
-      found.push({
-        fileId,
-        sendsAtStart: !isTrashedElsewhere && row?.discarded !== true,
-      });
-    }
+    );
+    const keys: NoteKey[] =
+      fileId === undefined
+        ? await tables.documents
+            .where(inNote)
+            .between(lower, upper, true, true)
+            .primaryKeys()
+        : [[serverOrigin, accountId, workspaceId, fileId]];
+    const found: WaitingWords[] = [];
+    for (let index = 0; index < keys.length; index += readSize)
+      found.push(
+        ...(await db.transaction(
+          'r',
+          [tables.documents, tables.documentUpdates, tables.acceptedFiles],
+          () => readPart(ctx, keys.slice(index, index + readSize)),
+        )),
+      );
     return found;
-  };
-  return guard('finding the words with no version', () =>
-    db.transaction(
-      'r',
-      [tables.documents, tables.documentUpdates, tables.acceptedFiles],
-      read,
-    ),
-  );
+  });
 }

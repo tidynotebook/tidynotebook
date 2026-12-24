@@ -53,11 +53,15 @@ async function writeVersion(
     note.document === null ||
     note.deleted ||
     note.stale ||
-    !note.unversioned ||
     // Only the open joins the words of such a draft into the document.
     note.text !== readDocumentText(note.document.bytes)
   )
     return false;
+  // Another tab can have saved the words, or Trash can have arrived. This read
+  // follows the read of the note: a deletion after it is newer than the version
+  // that this function writes, so the server keeps the deletion.
+  const [words] = await store.waitingWords(accountId, workspaceId, fileId);
+  if (words?.sendsAtStart !== true) return false;
   const names = await store.listHeldPaths(accountId, workspaceId);
   if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
   const entry = await store.checkpoint(
@@ -105,58 +109,71 @@ export async function saveWaitingWords(
   }
 }
 
-/** Waits until no save goes out and no closed note holds words, or `limitMs`. */
-function allSent(
+/** Whether a save goes out, or a note holds words that can still go. */
+async function isSending(
   store: WordsStore,
   { accountId, workspaceId }: WordsPlace,
-  limitMs: number,
+): Promise<boolean> {
+  // A version moves words from a note to the queue, so the queue comes last.
+  const notes = await store.waitingWords(accountId, workspaceId);
+  const saves = await store.pending(accountId, workspaceId);
+  return (
+    notes.some((note) => note.sendsAtStart) ||
+    saves.some((save) => save.state !== 'conflict')
+  );
+}
+
+/** Waits until nothing is on its way to the server, or until `signal`. */
+async function allSent(
+  store: WordsStore,
+  place: WordsPlace,
+  signal: AbortSignal,
 ): Promise<void> {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  const look = async (): Promise<void> => {
-    const [saves, notes] = await Promise.all([
-      store.pending(accountId, workspaceId),
-      store.waitingWords(accountId, workspaceId),
-    ]);
-    if (
-      saves.every((save) => save.state === 'conflict') &&
-      !notes.some((note) => note.sendsAtStart)
-    )
-      resolve();
-  };
-  const read = (): void => {
-    look().catch(() => resolve());
-  };
-  const timer = setTimeout(resolve, limitMs);
-  const stop = store.subscribe((change) => {
-    if (change.kind === 'queue') read();
-  });
-  read();
-  return promise.finally(() => {
-    clearTimeout(timer);
+  let next = Promise.withResolvers<void>();
+  const wake = (): void => next.resolve();
+  const stop = store.subscribe(wake);
+  signal.addEventListener('abort', wake);
+  try {
+    while (!signal.aborted) {
+      next = Promise.withResolvers<void>();
+      if (!(await isSending(store, place))) return;
+      await next.promise;
+    }
+  } finally {
+    signal.removeEventListener('abort', wake);
     stop();
-  });
+  }
 }
 
 /**
  * Whether work of this workspace waits on this device when the person signs
- * out. With a connection, words with no version go to the server first.
+ * out. With a connection, the work goes to the server first, for `limitMs` at
+ * most.
  */
 export async function workWaits(
   store: WordsStore,
   place: WordsPlace,
   maySend: boolean,
+  saveOpenNotes: () => Promise<void>,
   limitMs = settleLimitMs,
 ): Promise<boolean> {
   const { accountId, workspaceId } = place;
-  if ((await store.pending(accountId, workspaceId)).length > 0) return true;
-  const waiting = await store.waitingWords(accountId, workspaceId);
-  if (waiting.length === 0) return false;
-  if (!maySend || !waiting.some((note) => note.sendsAtStart)) return true;
-  await saveWaitingWords(store, place, () => Promise.resolve(true));
-  await allSent(store, place, limitMs);
-  const [saves, notes] = await Promise.all([
-    store.pending(accountId, workspaceId),
-    store.waitingWords(accountId, workspaceId),
-  ]);
-  return saves.length > 0 || notes.length > 0;
+  const limit = new AbortController();
+  const { signal } = limit;
+  const send = async (): Promise<void> => {
+    await saveOpenNotes();
+    if (!maySend) return;
+    const mayWrite = () => Promise.resolve(!signal.aborted);
+    await saveWaitingWords(store, place, mayWrite);
+    await allSent(store, place, signal);
+  };
+  const { promise: atLimit, resolve } = Promise.withResolvers<void>();
+  const timer = setTimeout(resolve, limitMs);
+  // Work that did not go out stays, and the reads below find it.
+  await Promise.race([send().catch(() => {}), atLimit]);
+  clearTimeout(timer);
+  limit.abort();
+  const notes = await store.waitingWords(accountId, workspaceId);
+  const saves = await store.pending(accountId, workspaceId);
+  return notes.length > 0 || saves.length > 0;
 }
