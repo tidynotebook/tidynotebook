@@ -31,9 +31,6 @@ export const themeNameMaximumLength = 60;
 /** The largest theme file that a person can import, in bytes. */
 export const themeFileMaximumBytes = 64 * 1024;
 
-/** The prefix of the family identifier of an imported theme. */
-export const importedFamilyPrefix = 'custom-';
-
 /** One palette of a theme file. */
 export type ThemePalette = {
   readonly tokens: ThemeTokens;
