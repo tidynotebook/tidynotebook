@@ -1253,6 +1253,26 @@ export type LocalStore = {
   ): Promise<readonly WaitingWords[]>;
 
   /**
+   * The notes whose document stays on this device although it lists no such
+   * note: deleted permanently, or in Trash and left out of a full snapshot.
+   */
+  unlistedDocuments(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly string[]>;
+
+  /**
+   * Removes the document of a note that the server deleted permanently, with
+   * its text. The caller has the answer of the server that proves it. A note
+   * that this device lists keeps its document.
+   */
+  removeDeletedDocument(
+    accountId: string,
+    workspaceId: string,
+    fileId: string,
+  ): Promise<void>;
+
+  /**
    * The live document of one note, as this device holds it.
    *
    * The open editor binds to this document, so the text a person edits and

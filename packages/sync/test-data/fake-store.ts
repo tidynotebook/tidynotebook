@@ -108,6 +108,14 @@ export class FakeStore implements LocalStore {
     return Promise.resolve([]);
   }
 
+  unlistedDocuments(): Promise<readonly string[]> {
+    return Promise.resolve([]);
+  }
+
+  removeDeletedDocument(): Promise<void> {
+    return Promise.resolve();
+  }
+
   readNoteDocument(
     _account: string,
     _workspace: string,

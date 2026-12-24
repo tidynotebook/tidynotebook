@@ -7,6 +7,7 @@
  * during an import.
  */
 import type { LocalStoreContext } from './shared.ts';
+import type { DeletedDocuments } from './deleted-documents.ts';
 import type { DraftsSlice } from './drafts.ts';
 import type { VersionsSlice } from './versions.ts';
 import type { FileActionsSlice } from './file-actions.ts';
@@ -179,6 +180,19 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
   };
 }
 
+function deletedDocumentsOnDemand(ctx: LocalStoreContext): DeletedDocuments {
+  const load = async () =>
+    (await import('./deleted-documents.ts')).createDeletedDocuments(ctx);
+  return {
+    async unlistedDocuments(...args) {
+      return (await load()).unlistedDocuments(...args);
+    },
+    async removeDeletedDocument(...args) {
+      return (await load()).removeDeletedDocument(...args);
+    },
+  };
+}
+
 /** The on-demand part of the port. */
 export function createOnDemandSlices(ctx: LocalStoreContext) {
   return {
@@ -188,5 +202,6 @@ export function createOnDemandSlices(ctx: LocalStoreContext) {
     ...queueOnDemand(ctx),
     ...recoveryOnDemand(ctx),
     ...snapshotOnDemand(ctx),
+    ...deletedDocumentsOnDemand(ctx),
   };
 }
