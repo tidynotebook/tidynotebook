@@ -1,6 +1,7 @@
 # Your first note
 
-Make an account and write your first note. This takes about two minutes.
+Make an account and write your first note. This takes about two minutes. Then
+see where to find your notes, your to-dos and the search.
 
 ## Make an account
 

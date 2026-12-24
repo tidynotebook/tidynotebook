@@ -1,8 +1,8 @@
 # Set up email
 
-Let the app send invitations, sign-up links and password reset links. The app
-also works without email: an invitation then shows its link to you, and you send
-it yourself.
+Let the app send invitations, sign-up links and password reset links through
+your mail server. The app also works without email. An invitation then shows its
+link to you, and you send it yourself.
 
 ## Before you start
 

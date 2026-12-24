@@ -4,7 +4,7 @@
     "title": "Tidy Notebook API",
     "version": "0.1.0",
     "summary": "Application HTTP contract for Tidy Notebook.",
-    "description": "This document is the authoritative HTTP interface of Tidy Notebook. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
+    "description": "This document is the authoritative HTTP interface of Tidy Notebook. It lists each operation with its parameters, its answers and its errors. Every application HTTP call in the web app and the sync engine uses an operation generated from this document. Errors use RFC 9457 problem details with a stable application code.",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -32,11 +32,11 @@
   "tags": [
     {
       "name": "service",
-      "description": "Service state operations used by operators and load balancers."
+      "description": "Service state operations used by operators and load balancers. They say if the server is alive and ready, and which sync protocol it speaks."
     },
     {
       "name": "accounts",
-      "description": "The signed in account and the settings that follow it."
+      "description": "The signed in account and the settings that follow it, such as sessions, API keys, connected apps, themes and notification channels."
     },
     {
       "name": "administration",
@@ -44,15 +44,15 @@
     },
     {
       "name": "tasks",
-      "description": "Workspace tasks, occurrences and reminders."
+      "description": "Workspace tasks, occurrences and reminders. List, create, change, complete and restore tasks, and read which occurrences are complete."
     },
     {
       "name": "workspaces",
-      "description": "Workspace containers for the files of an account."
+      "description": "Workspace containers for the files of an account, with their members, invitations, daily note settings and template settings."
     },
     {
       "name": "files",
-      "description": "Files, their immutable revisions, and the atomic changesets that accept them."
+      "description": "Files, their immutable revisions, and the atomic changesets that accept them. List, change, search, import and export the files of a workspace."
     },
     {
       "name": "publishing",
@@ -72,11 +72,11 @@
     },
     {
       "name": "mcp",
-      "description": "The opt-in remote Model Context Protocol endpoint."
+      "description": "The opt-in remote Model Context Protocol endpoint, where an AI agent connects, and the metadata that tells the agent how to sign in."
     },
     {
       "name": "operator",
-      "description": "Operations of a service of the operator, such as a billing service. They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
+      "description": "Operations of a service of the operator, such as a billing service. They find an account, set its plan and its controls, and read totals. They take the operator token and no session, set no cookie, and never read or write a note, a workspace or a published link."
     }
   ],
   "paths": {

@@ -15,6 +15,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` is no longer in the tool list, because an AI app cannot set a password. An AI app that still calls it gets a message to publish in the app. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - The page that asks for the password of a published link now says that it is the password of the shared page and not of an account. It has the link **Report this page**. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
+- When you open **Publish** for a note or a folder that has an earlier link without a password, the app now tells you that the link is closed. Publish again and send the new link. ([PR 1198](https://github.com/tidynotebook/tidynotebook/pull/1198))
 - An API key no longer opens **Billing**. Only a browser session opens it. ([PR 1186](https://github.com/tidynotebook/tidynotebook/pull/1186))
 
 ### Fixed
@@ -56,6 +57,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - New words in a note that you also moved now reach your other devices together with the move. Before, when you wrote offline in a note with a link and moved it, other devices could miss the new words until they opened the note online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 - A note that you restore from Trash now has its full text on each device. Before, a device that you set up while the note was in Trash showed it empty, also in **Make a copy**, until you opened it online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 - When an AI app saves your notes or tasks and the storage has a short error, the server now sends the same save again. Before, the save failed, and the app had to send it again. ([PR 1197](https://github.com/tidynotebook/tidynotebook/pull/1197))
+- An app tab now syncs while another tab of the same browser shows a page with no notes, such as the page that connects an AI app or an invitation. Before, the app tab could show **Still syncing** and keep its changes on the device until the other tab closed. ([PR 1194](https://github.com/tidynotebook/tidynotebook/pull/1194))
 - A note now opens for live editing without a wait for a save in the same workspace. The list of published links also does not wait. ([PR 1200](https://github.com/tidynotebook/tidynotebook/pull/1200))
 
 ### Operator changes
