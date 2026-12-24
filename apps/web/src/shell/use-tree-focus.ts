@@ -18,7 +18,11 @@ export function useTreeFocus({
   readonly focusKey: string | null;
   readonly place: (key: string | null) => void;
 }) {
-  const waiting = useRef<string | null>(null);
+  const waiting = useRef<{
+    readonly key: string;
+    /** The tree is scrolled to the place of the row already. */
+    readonly revealed: boolean;
+  } | null>(null);
   // The row element that has the focus, so the commit that removes it knows
   // that the focus fell to the page with it, and the order of the rows that
   // the last commit showed, so the place of the tree can follow a row that
@@ -27,15 +31,15 @@ export function useTreeFocus({
   const previousOrder = useRef(order);
 
   // A row that took the focus while it was outside the window takes it once
-  // the window renders it.
+  // the window renders it. The first render keeps such a row next to the old
+  // window and not at its place, so a scroll to the element would go back.
   useLayoutEffect(() => {
-    const element =
-      waiting.current === null
-        ? undefined
-        : elements.current.get(waiting.current);
+    if (waiting.current === null) return;
+    const { key, revealed } = waiting.current;
+    const element = elements.current.get(key);
     if (element === undefined) return;
     waiting.current = null;
-    element.focus();
+    element.focus({ preventScroll: revealed });
   });
 
   /** Moves the focus to one row, and brings it into the window first. */
@@ -48,7 +52,7 @@ export function useTreeFocus({
     }
     const index = indexByKey.get(key);
     if (index === undefined) return;
-    waiting.current = key;
+    waiting.current = { key, revealed: true };
     reveal(index);
   }
 
@@ -89,7 +93,7 @@ export function useTreeFocus({
     focusRow,
     /** Gives the focus to a row that the next render shows. */
     focusWhenShown: (key: string): void => {
-      waiting.current = key;
+      waiting.current = { key, revealed: false };
       focusRow(key);
     },
     returnFocus: useCallback((): void => takeBack.current(), []),
