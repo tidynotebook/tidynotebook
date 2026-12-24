@@ -32,5 +32,17 @@ export const tableCellRules = {
     backgroundColor: 'var(--notes-surface)',
     fontWeight: 'var(--font-weight-note-heading)',
     color: 'var(--notes-text-strong)',
+  }, // The hidden separator between two cells: a real cell that draws nothing and
+  // takes no width (`live-preview/tables.ts`).
+  '.cm-np-table-gap': { display: 'none' },
+  // What stands between the start of a line and the start of its row: the
+  // indentation of a list item and the marks of a quote. A row is a
+  // `display: table-row` box and takes no padding, so this cell is where the
+  // inset of a nested table lives. `live-preview/tables.ts` marks the range.
+  '.cm-np-table-lead': {
+    display: 'block',
+    gridColumn: '1',
+    gridRow: '1',
+    padding: '0',
   },
 };

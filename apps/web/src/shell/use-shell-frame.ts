@@ -19,7 +19,7 @@ import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
-import { recordOpenedNote } from '../lib/opened-notes.ts';
+import type { recordOpenedNote } from '../lib/opened-notes.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import { settingsValueOf } from '../lib/settings-address.ts';
 import { nextThemeChoice } from '../lib/theme-choice.ts';
@@ -96,6 +96,18 @@ function useFolderTree(workspaceId: string, openNotePath: string | null) {
   return { ...useOpenFolders(workspaceId), known, selected, select };
 }
 
+/**
+ * Records an open of a note after the first screen, which does not need the
+ * record. An open that is not recorded changes only the order of two equal
+ * results.
+ */
+function recordOpen(...open: Parameters<typeof recordOpenedNote>): void {
+  import('../lib/opened-notes.ts').then(
+    (module) => module.recordOpenedNote(...open),
+    () => {},
+  );
+}
+
 /** The state of the application frame, which its views share. */
 export function useShellFrame(workspaceId: string) {
   const { pathname, key: navigation } = useLocation();
@@ -150,7 +162,7 @@ export function useShellFrame(workspaceId: string) {
   );
   useEffect(() => {
     if (accountId !== null && fileId !== null && page === 'note')
-      recordOpenedNote(accountId, workspaceId, fileId);
+      recordOpen(accountId, workspaceId, fileId, Date.now());
   }, [accountId, workspaceId, fileId, page]);
   const folders = useFolderTree(workspaceId, openNotePath);
   const revealOwner = useMemo(

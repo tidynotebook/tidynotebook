@@ -53,6 +53,7 @@ import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
+import { pageFonts, textMoved } from './text-metrics.ts';
 import { isEditOfAPerson } from './commands.ts';
 import { contentText } from './heading-text.ts';
 import {
@@ -2203,12 +2204,9 @@ const gridView = ViewPlugin.fromClass(
 
     constructor(view: EditorView) {
       this.view = view;
-      const document = view.dom.ownerDocument;
       this.measure = new TableMeasure(view);
       this.opened = view.state.selection.main;
-      const fonts = 'fonts' in document ? document.fonts : undefined;
-      this.fonts =
-        typeof fonts?.addEventListener === 'function' ? fonts : undefined;
+      this.fonts = pageFonts();
       this.parts = gridParts(
         view.state,
         view.visibleRanges,
@@ -2303,7 +2301,7 @@ const gridView = ViewPlugin.fromClass(
         !measured &&
         (update.docChanged ||
           update.viewportChanged ||
-          update.geometryChanged ||
+          textMoved(update) ||
           syntaxTree(update.startState) !== syntaxTree(update.state) ||
           draftMoved ||
           openedMoved)

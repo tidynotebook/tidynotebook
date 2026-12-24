@@ -4,12 +4,14 @@ import { maxQueryLength } from '@tidynotebook/core';
 import {
   bareFieldClassName,
   Button,
+  ChevronLeftIcon,
   CommandFooter,
   CommandHeader,
   commandLayoutClasses,
   CommandMessage,
   DialogClose,
   EmptyState,
+  IconButton,
   Inline,
   Inset,
   LoadingState,
@@ -35,8 +37,8 @@ export type PaletteKeys = {
   readonly runInTab: () => void;
   /** Lists the actions of the marked note, or answers false for another row. */
   readonly more: () => boolean;
-  /** Leaves a step, or answers false when no step is open. */
-  readonly back: () => boolean;
+  /** Leaves the open step, or `null` when no step is open. */
+  readonly back: (() => void) | null;
 };
 
 export function PaletteField({
@@ -44,7 +46,6 @@ export function PaletteField({
   query,
   onQuery,
   placeholder,
-  shortPlaceholder,
   expanded,
   activeId,
   keys,
@@ -54,14 +55,13 @@ export function PaletteField({
   readonly query: string;
   readonly onQuery: (query: string) => void;
   readonly placeholder: string;
-  /** The words that fit a phone. */
-  readonly shortPlaceholder: string;
   readonly expanded: boolean;
   readonly activeId: string | undefined;
   readonly keys: PaletteKeys;
   readonly onClose: () => void;
 }): ReactNode {
   const sheet = useCommandSheet();
+  const { back } = keys;
   const onKeyDown = (event: React.KeyboardEvent): void => {
     // Enter and the arrows choose a word while an input method is open.
     if (event.nativeEvent.isComposing) return;
@@ -79,21 +79,36 @@ export function PaletteField({
     else if (event.key === 'Tab' && !modified && keys.more()) {
       // The dialog moves the focus with Tab when no note is marked.
       event.stopPropagation();
-    } else if (!(event.key === 'Backspace' && empty && keys.back())) return;
+    } else if (event.key === 'Backspace' && empty && back !== null) back();
+    else return;
     event.preventDefault();
   };
   return (
     <CommandHeader>
-      <span className="inline-flex shrink-0 text-muted" aria-hidden="true">
-        <SearchIcon />
-      </span>
+      {sheet && back !== null ? (
+        // The keyboard of a phone can send no Backspace from an empty field.
+        <IconButton
+          glyph={<ChevronLeftIcon />}
+          size="toolbar"
+          label="Back"
+          onClick={() => {
+            back();
+            inputRef.current?.focus();
+          }}
+        />
+      ) : (
+        <span className="inline-flex shrink-0 text-muted" aria-hidden="true">
+          <SearchIcon />
+        </span>
+      )}
       <input
         ref={inputRef}
         type="text"
         className={`${bareFieldClassName()} ${commandLayoutClasses.field}`}
         value={query}
         maxLength={maxQueryLength}
-        placeholder={sheet ? shortPlaceholder : placeholder}
+        // The whole text of the first list does not fit a phone.
+        placeholder={sheet && back === null ? 'Search' : placeholder}
         aria-label={placeholder}
         role="combobox"
         aria-autocomplete="list"
