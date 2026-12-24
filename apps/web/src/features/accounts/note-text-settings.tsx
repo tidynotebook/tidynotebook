@@ -5,7 +5,7 @@
  * which takes the same custom properties. The account gets it in the
  * background.
  */
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   defaultDisplayPreferences,
   isDefaultDisplay,
@@ -25,18 +25,9 @@ import {
   Stepper,
   TypefaceTile,
 } from '@tidynotebook/ui';
-import { unsentDisplay } from '../../app/display-sync.ts';
-import { useSession } from '../../app/session.ts';
-import {
-  currentDisplay,
-  paintChange,
-  paintedDisplay,
-  watchDisplay,
-  type DisplayChange,
-} from '../../lib/display-settings.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
-import { track } from '../../lib/product-analytics.ts';
 import { SettingRow, SettingsSection } from './settings-section.tsx';
+import { useDisplaySettings } from './use-display-settings.ts';
 
 const typefaces: readonly {
   readonly value: WritingFont;
@@ -61,32 +52,12 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
     { value: 'full', name: 'Full' },
   ];
 
+const textMembers = ['textSize', 'lineWidth', 'writingFont'] as const;
+
 export function NoteTextSettings(): ReactNode {
-  const { account } = useSession();
-  const accountId = account?.accountId;
-  const display =
-    useSyncExternalStore(watchDisplay, paintedDisplay) ??
-    currentDisplay(account?.preferences.display);
-  const waits = useSyncExternalStore(
-    unsentDisplay.watch,
-    () => accountId !== undefined && unsentDisplay.failed(accountId),
-  );
-  const [refused, setRefused] = useState(false);
-  const problem = refused
-    ? 'The text settings could not be stored on this device.'
-    : waits
-      ? 'The text settings are set on this device but not on your account yet. The app sends them again later.'
-      : null;
-
-  const isDefault = isDefaultDisplay(display);
-
-  function choose(change: DisplayChange): void {
-    setRefused(
-      !paintChange(display, change) ||
-        (accountId !== undefined && !unsentDisplay.add(accountId, change)),
-    );
-    track('settings.changed', { setting: 'other' });
-  }
+  const { display, problem, choose } = useDisplaySettings(textMembers);
+  const { accent, ...defaults } = defaultDisplayPreferences;
+  const isDefault = isDefaultDisplay({ ...display, accent });
 
   return (
     <SettingsSection
@@ -99,7 +70,7 @@ export function NoteTextSettings(): ReactNode {
           aria-disabled={isDefault}
           className="aria-disabled:cursor-not-allowed aria-disabled:text-muted"
           onClick={() => {
-            if (!isDefault) choose(defaultDisplayPreferences);
+            if (!isDefault) choose(defaults);
           }}
         >
           Use the defaults
