@@ -57,7 +57,12 @@ function placesOf(
 
 /** Finds a word such as `its` also in a text that has `it's`. */
 const withApostrophe = (word: string): RegExp =>
-  new RegExp(Array.from(word).join("'?"), 'gu');
+  new RegExp(
+    Array.from(word, (letter) =>
+      letter.replace(/[\\^$.*+?()[\]{}|/]/, String.raw`\$&`),
+    ).join("'?"),
+    'gu',
+  );
 
 function placesOfText(
   folded: string,

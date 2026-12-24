@@ -322,6 +322,23 @@ await test('a symbol and a suffix in the path of a note find it', () => {
   assert.deepEqual(found('plan.md rent'), ['c']);
 });
 
+await test('a quoted text with a symbol has its mark in a note with an apostrophe', () => {
+  const file = {
+    fileId: 'symbols',
+    path: 'Symbols.md',
+    revisionId: 'r1',
+    text: "It's `c++ (a [b a.b x\\y` and axb\n",
+  };
+  for (const typed of ['c++', '(a', '[b', 'a.b', 'x\\y', 'x\\'])
+    assert.deepEqual(
+      searchLocal(`"${typed}"`, [file])[0]?.excerpt.filter(
+        (part) => part.marked,
+      ),
+      [{ text: typed, marked: true }],
+      typed,
+    );
+});
+
 await test('a word with an apostrophe has a mark in the excerpt', () => {
   const file = {
     fileId: 'a',
