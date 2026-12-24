@@ -21,6 +21,7 @@ import { createModuleLoad } from '../lib/module-load.ts';
 import { track, viewChanged, viewOfPath } from '../lib/product-analytics.ts';
 import { settingsValueOf } from '../lib/settings-address.ts';
 import { nextThemeChoice } from '../lib/theme-choice.ts';
+import { useFavourites } from './favourites-context.ts';
 import { useFiles } from './files-context.ts';
 import type { FrameDialog } from './frame-dialogs.tsx';
 import { useOpenSettings } from './open-settings.ts';
@@ -168,6 +169,7 @@ export function useShellFrame(workspaceId: string) {
 
   const newNote = useCreateNote(store, accountId, workspaceId);
   const daily = useDailyNotes();
+  const favourites = useFavourites();
   const theme = useTheme();
   const newFolder = (parent: string) =>
     openDialog({ kind: 'new-folder', parent });
@@ -176,6 +178,8 @@ export function useShellFrame(workspaceId: string) {
     newNote: newNote.create,
     newFolder,
     openToday: () => daily.open(today(account?.preferences.tasks?.timeZone)),
+    toggleFavourite: (note) =>
+      favourites.toggle([{ kind: 'note', fileId: note }]),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
     cycleTheme: () => theme.setChoice(nextThemeChoice(theme.choice)),

@@ -18,13 +18,14 @@ const folderTarget = { kind: 'folder', path: 'Work/Reports' } as const;
 
 await test('the menu of a note row holds more than one row', () => {
   // Issue 255: the menu of a note row had one item.
-  const menu = treeMenu([noteTarget]);
+  const menu = treeMenu([noteTarget], false);
   assert.equal(menu.label, 'Actions for the note Plan');
   assert.deepEqual(
     menu.rows.map((row) => row.label),
     [
       'Open',
       'Version history',
+      'Add to favourites',
       'Rename',
       'Move to folder',
       'Make a copy',
@@ -40,11 +41,11 @@ await test('the menu of a note row holds more than one row', () => {
 });
 
 await test('the menu of a folder row names the folder and its actions', () => {
-  const menu = treeMenu([folderTarget]);
+  const menu = treeMenu([folderTarget], false);
   assert.equal(menu.label, 'Actions for the folder Reports');
   assert.deepEqual(
     menu.rows.map((row) => row.id),
-    ['new-note', 'new-folder', 'rename', 'move', 'publish'],
+    ['new-note', 'new-folder', 'favourite', 'rename', 'move', 'publish'],
   );
   assert.deepEqual(
     menu.pinned.map((row) => row.label),
@@ -53,11 +54,11 @@ await test('the menu of a folder row names the folder and its actions', () => {
 });
 
 await test('a selection of several rows offers the actions every row shares', () => {
-  const menu = treeMenu([noteTarget, folderTarget]);
+  const menu = treeMenu([noteTarget, folderTarget], false);
   assert.equal(menu.label, 'Actions for 2 items');
   assert.deepEqual(
     menu.rows.map((row) => row.label),
-    ['Move to folder'],
+    ['Add to favourites', 'Move to folder'],
   );
   assert.deepEqual(
     menu.pinned.map((row) => row.label),
@@ -67,9 +68,9 @@ await test('a selection of several rows offers the actions every row shares', ()
 
 await test('every row names a glyph and one term in sentence case', () => {
   for (const menu of [
-    treeMenu([noteTarget]),
-    treeMenu([folderTarget]),
-    treeMenu([noteTarget, folderTarget]),
+    treeMenu([noteTarget], false),
+    treeMenu([folderTarget], false),
+    treeMenu([noteTarget, folderTarget], false),
   ])
     for (const row of [...menu.rows, ...menu.pinned]) {
       assert.ok(actionIconNames.includes(row.icon), row.id);
@@ -105,18 +106,18 @@ await test('a touch screen reader reaches the menu and the chevron of a row', ()
   assert.equal(note.toggle, null);
   assert.equal(
     note.actions,
-    treeMenu([{ kind: 'note', fileId: 'n', path: 'Plan.md' }]).label,
+    treeMenu([{ kind: 'note', fileId: 'n', path: 'Plan.md' }], false).label,
   );
   assert.equal(note.label, 'Plan, on this device only');
   assert.equal(
     folder.actions,
-    treeMenu([{ kind: 'folder', path: 'Work' }]).label,
+    treeMenu([{ kind: 'folder', path: 'Work' }], false).label,
   );
 });
 
 await test('the role decides which rows of the menu a person gets', () => {
   const allowed = (access: Parameters<typeof treeActionAllowed>[1]) => {
-    const { rows, pinned } = treeMenu([noteTarget]);
+    const { rows, pinned } = treeMenu([noteTarget], false);
     return [...rows, ...pinned]
       .map((row) => row.id)
       .filter((id) => treeActionAllowed(id, access));
@@ -124,6 +125,7 @@ await test('the role decides which rows of the menu a person gets', () => {
   assert.deepEqual(allowed({ readOnly: true, canPublish: false }), [
     'open',
     'history',
+    'favourite',
   ]);
   const editor = allowed({ readOnly: false, canPublish: false });
   assert.equal(editor.includes('publish'), false);

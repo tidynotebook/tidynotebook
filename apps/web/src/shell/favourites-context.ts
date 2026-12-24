@@ -1,0 +1,29 @@
+import { createContext, useContext } from 'react';
+import type { Favorite, FavoriteChange } from '@tidynotebook/core';
+
+export type FavouritesValue = {
+  /** Every favourite in the order of the person, also one with no row now. */
+  readonly list: readonly Favorite[];
+  readonly change: (changes: readonly FavoriteChange[]) => void;
+  /** Whether each of these items is a favourite. */
+  readonly holds: (items: readonly Favorite[]) => boolean;
+  /** Adds the items, or removes them when each one is a favourite. */
+  readonly toggle: (items: readonly Favorite[]) => void;
+  /** Lets the favourite folders follow a folder that this device moved. */
+  readonly followFolder: (from: string, to: string) => void;
+  /** Why the last addition did not happen, or `null`. */
+  readonly problem: string | null;
+};
+
+export const FavouritesContext = createContext<FavouritesValue>({
+  list: [],
+  change: () => {},
+  holds: () => false,
+  toggle: () => {},
+  followFolder: () => {},
+  problem: null,
+});
+
+export function useFavourites(): FavouritesValue {
+  return useContext(FavouritesContext);
+}

@@ -18,12 +18,17 @@ import {
   treeRowClassName,
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
+import { useFavourites } from './favourites-context.ts';
 import { allNotesTitle } from './page-titles.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import type { SidebarTree } from './use-sidebar-tree.ts';
 
 const NoteTree = lazy(async () => ({
   default: (await import('./tree.tsx')).NoteTree,
+}));
+
+const SidebarFavourites = lazy(async () => ({
+  default: (await import('./sidebar-favourites.tsx')).SidebarFavourites,
 }));
 
 /**
@@ -135,8 +140,14 @@ export function SidebarFolders({
   const { workspaceId, fileId, files } = frame;
   const { folders, sidebar, newNote, newFolder } = frame;
   const { drag, nodes } = tree;
+  const hasFavourites = useFavourites().list.length > 0;
   return (
     <>
+      {hasFavourites && (
+        <Suspense fallback={null}>
+          <SidebarFavourites frame={frame} drag={drag} />
+        </Suspense>
+      )}
       <Stack
         as="section"
         gap={0.5}

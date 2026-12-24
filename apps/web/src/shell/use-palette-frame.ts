@@ -7,6 +7,7 @@ import { useTheme } from '../app/theme.ts';
 import { useNoteActions } from '../features/editor/note-actions-context.ts';
 import { useTemplates } from '../features/templates/templates-context.ts';
 import { themeChoices } from '../lib/theme-choice.ts';
+import { useFavourites } from './favourites-context.ts';
 import { useFiles } from './files-context.ts';
 import type { PaletteCommands, PaletteFrame } from './palette-actions.ts';
 
@@ -30,6 +31,9 @@ export function usePaletteFrame(
   const { settings: templates } = useTemplates();
   const { choice } = useTheme();
   const note = useNoteActions();
+  const { holds } = useFavourites();
+  const favourite =
+    note !== null && holds([{ kind: 'note', fileId: note.fileId }]);
   const phone = usePhonePicker();
   const administrator = account?.installationRole === 'administrator';
   const commands = useRef(newest);
@@ -47,6 +51,7 @@ export function usePaletteFrame(
       sidePanel,
       themeIcon: themeChoices[choice].icon,
       note,
+      favourite,
       otherWorkspaces: workspaces.filter(
         (entry) => entry.workspaceId !== workspaceId,
       ),
@@ -64,6 +69,7 @@ export function usePaletteFrame(
       sidePanel,
       choice,
       note,
+      favourite,
       workspaces,
       templates,
       notes,

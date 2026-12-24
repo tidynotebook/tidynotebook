@@ -43,6 +43,7 @@ import {
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { mergeNotes, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
+import { useFavourites } from './favourites-context.ts';
 import {
   type FilesValue,
   FilesContext,
@@ -283,6 +284,16 @@ export function FilesProvider({
     useMemo(() => notes.map((note) => note.path), [notes]),
   );
 
+  const { followFolder } = useFavourites();
+  const { moveEmptyFolders } = empty;
+  const moveFolders = useCallback(
+    (from: string, to: string): void => {
+      moveEmptyFolders(from, to);
+      followFolder(from, to);
+    },
+    [moveEmptyFolders, followFolder],
+  );
+
   const loading = !answered;
   const listUnavailable = answered && serverFiles === null;
 
@@ -295,12 +306,21 @@ export function FilesProvider({
       folders: folderPaths(notes.map((note) => note.path)),
       emptyFolders: empty.emptyFolders,
       addEmptyFolder: empty.addEmptyFolder,
-      moveEmptyFolders: empty.moveEmptyFolders,
+      moveEmptyFolders: moveFolders,
       removeEmptyFolders: empty.removeEmptyFolders,
       limitNotice,
       reload,
     }),
-    [notes, names, loading, listUnavailable, empty, limitNotice, reload],
+    [
+      notes,
+      names,
+      loading,
+      listUnavailable,
+      empty,
+      moveFolders,
+      limitNotice,
+      reload,
+    ],
   );
 
   return (

@@ -14,9 +14,11 @@
  * operation of the local store, Duplicate makes a note, and Copy link writes to
  * the clipboard. The module is pure, so `tree-actions.test.ts` holds every row.
  */
+import type { Favorite } from '@tidynotebook/core';
 import type { DragItem } from './folder-moves.ts';
 import { displayNoteName } from './note-name.ts';
 import {
+  favouriteLabel,
   noteMenuRows,
   noteTrashRow,
   type NoteMenuAction,
@@ -47,6 +49,13 @@ export function dragItemOf(target: TreeTarget): DragItem {
     : { kind: 'folder', folder: target.path };
 }
 
+/** The favourite that one target can be. */
+export function favouriteOf(target: TreeTarget): Favorite {
+  return target.kind === 'note'
+    ? { kind: 'note', fileId: target.fileId }
+    : { kind: 'folder', path: target.path };
+}
+
 /** What one row of a tree menu runs. */
 export type TreeAction =
   NoteMenuAction | 'new-note' | 'new-folder' | 'move-to-trash';
@@ -65,17 +74,25 @@ export type TreeMenu = {
   readonly pinned: readonly TreeActionRow[];
 };
 
+const favouriteRow = (favourite: boolean): TreeActionRow => ({
+  id: 'favourite',
+  label: favouriteLabel(favourite),
+  icon: 'favourite',
+});
+
 /** The rows of the menu of one folder, in the order a person reads them. */
-const folderRows: readonly TreeActionRow[] = [
+const folderRows = (favourite: boolean): readonly TreeActionRow[] => [
   { id: 'new-note', label: 'New note in this folder', icon: 'new-note' },
   { id: 'new-folder', label: 'New folder in this folder', icon: 'new-folder' },
+  favouriteRow(favourite),
   { id: 'rename', label: 'Rename', icon: 'rename' },
   { id: 'move', label: 'Move to folder', icon: 'move' },
   { id: 'publish', label: 'Publish', icon: 'publish' },
 ];
 
 /** The rows of the menu of a selection of several rows. */
-const selectionRows: readonly TreeActionRow[] = [
+const selectionRows = (favourite: boolean): readonly TreeActionRow[] => [
+  favouriteRow(favourite),
   { id: 'move', label: 'Move to folder', icon: 'move' },
 ];
 
@@ -100,29 +117,41 @@ export function treeActionAllowed(
   action: TreeAction,
   { readOnly, canPublish }: TreeAccess,
 ): boolean {
-  if (readOnly) return action === 'open' || action === 'history';
+  if (readOnly)
+    return action === 'open' || action === 'history' || action === 'favourite';
   return action !== 'publish' || canPublish;
 }
 
-/** The menu that an action started from one or more rows opens. */
-export function treeMenu(targets: readonly TreeTarget[]): TreeMenu {
+/**
+ * The menu that an action started from one or more rows opens. `favourite` is
+ * true when each target is a favourite.
+ */
+export function treeMenu(
+  targets: readonly TreeTarget[],
+  favourite: boolean,
+): TreeMenu {
   const pinned = [noteTrashRow];
   const only = targets.length === 1 ? targets[0] : undefined;
   if (only === undefined)
     return {
       label: `Actions for ${itemCount(targets.length)}`,
-      rows: selectionRows,
+      rows: selectionRows(favourite),
       pinned,
     };
   if (only.kind === 'folder')
     return {
       label: `Actions for the folder ${folderName(only.path)}`,
-      rows: folderRows,
+      rows: folderRows(favourite),
       pinned,
     };
   return {
     label: `Actions for the note ${displayNoteName(only.path.split('/').at(-1) ?? only.path)}`,
-    rows: noteMenuRows({ canMove: true, canPublish: true, surface: 'tree' }),
+    rows: noteMenuRows({
+      canMove: true,
+      canPublish: true,
+      favourite,
+      surface: 'tree',
+    }),
     pinned,
   };
 }
