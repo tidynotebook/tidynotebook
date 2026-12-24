@@ -906,31 +906,42 @@ function either(first: Command, second: Command): Command {
 export const insertTable = dispatching(tableSpec);
 
 /**
- * The command that moves the list item of the caret by one place, or the
- * selected lines outside an item.
+ * The command that moves what the caret stands in by one place: a list item,
+ * a row of a table, or a line, a block or a section (`block-move.ts`).
  *
- * Inside an item the move owns the key, so an item that cannot go further
- * stays where it is and never swaps one line with the text beside the list.
- * Outside an item, and for a selection over more than one item, the key
- * keeps the line move of CodeMirror.
+ * The move owns the key, so what cannot go further stays where it is. For a
+ * selection of some items of one list the key keeps the line move of
+ * CodeMirror.
  */
-function itemMove(
-  spec: (state: EditorState) => TransactionSpec | null,
+function moveByOne(
+  up: boolean,
+  itemSpec: (state: EditorState) => TransactionSpec | null,
   lineMove: Command,
 ): Command {
-  const move = dispatching(spec);
+  const move = dispatching((state) => {
+    if (inMovableListItem(state)) return itemSpec(state);
+    if (!tableContextAt(state, state.selection.main.head).bodyRow)
+      return blockMoveSpec(state, up);
+    const row = formatActionOf(up ? 'table-move-row-up' : 'table-move-row-down');
+    return formatActionApplies(row, formatContextOf(state))
+      ? (row.spec?.(state) ?? null)
+      : null;
+  });
   return (view: EditorView): boolean => {
-    if (!inMovableListItem(view.state)) return lineMove(view);
+    if (!inMovableListItem(view.state) && inPartOfList(view.state))
+      return lineMove(view);
     move(view);
     return true;
   };
 }
 
-/** Moves the list item of the caret one place up. */
-export const moveItemUp = itemMove(moveListItemUpSpec, moveLineUp);
+export const moveItemUp = moveByOne(true, moveListItemUpSpec, moveLineUp);
 
-/** Moves the list item of the caret one place down. */
-export const moveItemDown = itemMove(moveListItemDownSpec, moveLineDown);
+export const moveItemDown = moveByOne(
+  false,
+  moveListItemDownSpec,
+  moveLineDown,
+);
 
 /** Every formatting action that a tool or the palette can run. */
 export type FormatActionId =
@@ -1067,8 +1078,8 @@ const tableActionRows: readonly {
  *
  * `inline` marks text and applies everywhere. `block` shapes whole lines, so
  * it does nothing inside a table, whose lines are rows. `table` changes a
- * table and applies only inside one. `item` moves the list item of the caret
- * and applies only where the item can go.
+ * table and applies only inside one. `item` moves the list item, the block or
+ * the section of the caret and applies only where it can go.
  */
 export type FormatScope = 'inline' | 'block' | 'table' | 'item';
 
@@ -1231,14 +1242,14 @@ export const formatActions: readonly FormatAction[] = [
   formatAction('table', 'Table', null, { spec: tableSpec }, 'block'),
   formatAction(
     'move-item-up',
-    'Move item up',
+    'Move up',
     'Alt-ArrowUp',
     { command: moveItemUp },
     'item',
   ),
   formatAction(
     'move-item-down',
-    'Move item down',
+    'Move down',
     'Alt-ArrowDown',
     { command: moveItemDown },
     'item',
@@ -1415,8 +1426,8 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Shift + Tab or Cmd or Ctrl + [',
     description: 'Outdent the list item',
   },
-  { keys: 'Alt + Up arrow', description: 'Move the list item up' },
-  { keys: 'Alt + Down arrow', description: 'Move the list item down' },
+  { keys: 'Alt + Up arrow', description: 'Move the item, block or section up' },
+  { keys: 'Alt + Down arrow', description: 'Move the item, block or section down' },
   { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
   {
     keys: 'Home',

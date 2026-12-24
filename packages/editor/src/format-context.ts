@@ -3,7 +3,7 @@
  *
  * The row, the palette and the menu of a table handle read one context to
  * decide which action applies: the table of the caret and the places that the
- * list item of the caret can move to.
+ * list item or the block of the caret can move to.
  */
 import type { EditorState } from '@codemirror/state';
 import {
@@ -11,13 +11,15 @@ import {
   tableContextAt,
   type TableContext,
 } from './table-context.ts';
+import { canMoveBlock } from './block-move.ts';
 import {
+  inMovableListItem,
   listMoveContextOf,
   outsideListItem,
   type ListMoveContext,
 } from './list-move.ts';
 
-/** Where the caret stands: its table, and where its list item can go. */
+/** Where the caret stands: its table, and where its item or block can go. */
 export type FormatContext = TableContext & ListMoveContext;
 
 /** The format context of a caret in plain text. */
@@ -39,9 +41,17 @@ export function cellFormatContext(
 
 /** The format context of the caret of one state. */
 export function formatContextOf(state: EditorState): FormatContext {
+  const table = tableContextAt(state, state.selection.main.head);
+  // A row of a table has its own two tools, and its header is the whole table.
+  if (table.bodyRow) return { ...table, ...outsideListItem };
   return {
-    ...tableContextAt(state, state.selection.main.head),
-    ...listMoveContextOf(state),
+    ...table,
+    ...(inMovableListItem(state)
+      ? listMoveContextOf(state)
+      : {
+          itemUp: canMoveBlock(state, true),
+          itemDown: canMoveBlock(state, false),
+        }),
   };
 }
 
