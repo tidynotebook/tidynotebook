@@ -35,7 +35,15 @@ const NoteTree = lazy(async () => ({
  * opens.
  */
 function AllNotesRow({
-  frame: { workspaceId, readOnly, folders, sidebar, newNote, newFolder },
+  frame: {
+    workspaceId,
+    readOnly,
+    folders,
+    sidebar,
+    newNote,
+    newFolder,
+    openDialog,
+  },
   drag,
 }: {
   readonly frame: ShellFrameModel;
@@ -115,6 +123,11 @@ function AllNotesRow({
                 id: 'new-folder',
                 label: 'New folder',
                 onSelect: () => newFolder(''),
+              },
+              {
+                id: 'import',
+                label: 'Import notes…',
+                onSelect: () => openDialog({ kind: 'import', folder: '' }),
               },
             ]}
           />

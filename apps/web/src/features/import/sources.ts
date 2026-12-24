@@ -1,7 +1,16 @@
 /** The files of an import, from chosen files, a folder, a drop or an archive. */
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
-import { isZip, readZip, readZipEntry, type ZipEntry } from './zip-reader.ts';
+import {
+  isZip,
+  readZip,
+  readZipEntry,
+  type ZipEntry,
+  ZipRefusedError,
+} from './zip-reader.ts';
+
+const tooManyFiles =
+  'There are too many files for one import. Import one folder at a time.';
 
 /** What a person chose or dropped. */
 export type ImportInput = {
@@ -36,6 +45,14 @@ function fileOf(entry: FileSystemFileEntry): Promise<File> {
   return new Promise((resolve, reject) => entry.file(resolve, reject));
 }
 
+function isFolder(entry: FileSystemEntry): entry is FileSystemDirectoryEntry {
+  return entry.isDirectory;
+}
+
+function isFile(entry: FileSystemEntry): entry is FileSystemFileEntry {
+  return entry.isFile;
+}
+
 /** One page of a folder. The browser gives an empty page after the last one. */
 function nextEntries(
   reader: FileSystemDirectoryReader,
@@ -55,11 +72,9 @@ async function filesOfFolder(
       if (page.length === 0) break;
       for (const entry of page) {
         const path = entry.fullPath.replace(/^\//, '');
-        if (entry.isDirectory) {
-          if (!toolEntry(`${path}/x`))
-            waiting.push(entry as FileSystemDirectoryEntry);
-        } else
-          files.push(ofFile(await fileOf(entry as FileSystemFileEntry), path));
+        if (isFile(entry)) files.push(ofFile(await fileOf(entry), path));
+        else if (isFolder(entry) && !toolEntry(`${path}/x`))
+          waiting.push(entry);
       }
       if (files.length > maxArchiveEntries) return files;
     }
@@ -83,6 +98,7 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
         });
     else files.push(ofFile(file, file.webkitRelativePath || file.name));
   }
+  if (files.length > maxArchiveEntries) throw new ZipRefusedError(tooManyFiles);
   const first =
     input.folders?.[0]?.name ??
     input.files[0]?.webkitRelativePath.split('/')[0] ??

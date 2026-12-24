@@ -10,7 +10,6 @@ import {
   normalizePath,
   type WorkspaceStore,
 } from '@tidynotebook/core';
-import { markdownLimits } from '@tidynotebook/markdown';
 import {
   checkNote,
   markdownLimitCode,
@@ -30,6 +29,7 @@ import {
   archiveLinks,
   entryRole,
   importedNoteText,
+  markdownLimits,
   placedPictures,
   skippedFiles,
   utf8Bytes,

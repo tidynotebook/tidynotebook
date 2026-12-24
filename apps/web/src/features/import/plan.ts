@@ -12,6 +12,7 @@ import {
   skippedKind,
   toolEntry,
 } from '@tidynotebook/markdown';
+import { counted } from '../../lib/import-result.ts';
 import type { SourceFile } from './sources.ts';
 
 /** The largest picture that the workspace takes. */
@@ -52,8 +53,9 @@ export type ImportPlan = {
   readonly sameNames: number;
   /** Each path of the source that has another path in the workspace. */
   readonly moved: ReadonlyMap<string, string>;
-  /** Whether the archive of the person can go on with its own paths. */
-  readonly unchanged: boolean;
+  /** Each name in use after the import, in lower case. */
+  readonly taken: ReadonlySet<string>;
+  readonly bytes: number;
 };
 
 const tasksPath = '.tidynotebook/tasks.json';
@@ -93,8 +95,17 @@ export function storablePath(
   return stored.ok ? stored.value : null;
 }
 
-/** The first free path, with a number before its extension. */
-function freePath(path: string, taken: ReadonlySet<string>): string {
+/** The folder that a person typed, or `null` when no name is near it. */
+export function storableFolder(name: string): string | null {
+  const note = storablePath(`${name.trim()}/note.md`, 'note');
+  return name.trim() === '' || note === null
+    ? null
+    : note.slice(0, note.lastIndexOf('/'));
+}
+
+/** The path when it is free, or one with a number before its extension. */
+export function freePath(path: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(path.toLowerCase())) return path;
   const dot = path.lastIndexOf('.');
   for (let number = 2; ; number += 1) {
     const next = `${path.slice(0, dot)} ${String(number)}${path.slice(dot)}`;
@@ -118,24 +129,26 @@ function wantedOf(
     folder === '' ? path : `${folder}/${path}`;
   if (textEnding.test(from)) {
     if (source.size > markdownLimits.maxInputBytes) return left('size');
-    const path = storablePath(from.replace(textEnding, '.md'), 'note');
+    const path = storablePath(
+      inFolder(from.replace(textEnding, '.md')),
+      'note',
+    );
     return path === null
       ? left('name')
-      : { source, kind: 'note', from, wanted: inFolder(path) };
+      : { source, kind: 'note', from, wanted: path };
   }
   if (attachmentMediaTypeOf(from) === null) return left('kind');
   if (source.size > maxPictureBytes) return left('size');
-  const path = storablePath(from, 'attachment');
-  if (path === null) return left('name');
-  const below = path.startsWith(attachmentsFolder)
-    ? path.slice(attachmentsFolder.length)
-    : path;
-  return {
-    source,
-    kind: 'picture',
-    from,
-    wanted: `${attachmentsFolder}${inFolder(below)}`,
-  };
+  const below = from.startsWith(attachmentsFolder)
+    ? from.slice(attachmentsFolder.length)
+    : from;
+  const path = storablePath(
+    `${attachmentsFolder}${inFolder(below)}`,
+    'attachment',
+  );
+  return path === null
+    ? left('name')
+    : { source, kind: 'picture', from, wanted: path };
 }
 
 export function planImport(
@@ -156,7 +169,7 @@ export function planImport(
   const files: PlannedFile[] = [];
   const moved = new Map<string, string>();
   let sameNames = 0;
-  let unchanged = folder === '';
+  let bytes = 0;
   // A picture that is in `attachments/` already keeps its name before one that
   // moves there.
   const inPlace = ({ from, wanted: path }: Wanted) => (from === path ? 0 : 1);
@@ -165,27 +178,22 @@ export function planImport(
     const exists = held.has(path.toLowerCase());
     if (exists) sameNames += 1;
     const skipped = exists && sameName === 'skip';
-    const to =
-      skipped || !taken.has(path.toLowerCase()) ? path : freePath(path, taken);
+    const to = skipped ? path : freePath(path, taken);
     taken.add(to.toLowerCase());
     if (to !== file.from) moved.set(file.from, to);
-    // The server moves a picture to `attachments/` by the same rule.
-    if (
-      skipped ||
-      (to !== file.from &&
-        !(file.kind === 'picture' && to === `${attachmentsFolder}${file.from}`))
-    )
-      unchanged = false;
     if (skipped) left.push({ path: file.from, reason: 'exists' });
-    else files.push({ ...planned, to });
+    else {
+      files.push({ ...planned, to });
+      bytes += file.source.size;
+    }
   }
-  return { files, left, sameNames, moved, unchanged };
+  return { files, left, sameNames, moved, taken, bytes };
 }
 
 const reasonWords: Readonly<Record<LeftReason, string>> = {
   settings: 'settings of an app',
   kind: 'files that a note cannot hold',
-  tasks: 'the to-dos of an export',
+  tasks: 'the to-dos of an export, which the app cannot import',
   size: 'too large: a note can have 1 MB and an image 20 MB',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',
@@ -205,7 +213,7 @@ export function leftLines(
         ? ` (${[...new Set(files.map((file) => `.${skippedKind(file.path)}`))].sort().slice(0, 12).join(', ')})`
         : '';
     return {
-      text: `${String(files.length)} · ${reasonWords[reason]}${kinds}`,
+      text: `${counted(files.length, 'file', 'files')}: ${reasonWords[reason]}${kinds}`,
       paths: files.map((file) => file.path),
     };
   });

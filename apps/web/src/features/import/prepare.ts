@@ -13,7 +13,13 @@ import {
   type WikiResolver,
 } from '@tidynotebook/markdown';
 import { maxPicturePixels, pictureFacts } from './picture-facts.ts';
-import type { ImportPlan, LeftFile, LeftReason, PlannedFile } from './plan.ts';
+import {
+  freePath,
+  type ImportPlan,
+  type LeftFile,
+  type LeftReason,
+  type PlannedFile,
+} from './plan.ts';
 import { ZipRefusedError } from './zip-reader.ts';
 import { packBytes, writeZip, type PackedFile } from './zip-writer.ts';
 
@@ -83,8 +89,7 @@ export async function prepareImport(
   const left: LeftFile[] = [...plan.left];
   const packed: PackedFile[] = [];
   const moved = new Map(plan.moved);
-  const names = new Set(plan.files.map((file) => file.to.toLowerCase()));
-  let { unchanged } = plan;
+  const names = new Set(plan.taken);
   let done = 0;
   let pause = performance.now();
 
@@ -127,11 +132,9 @@ export async function prepareImport(
     if (facts.pixels > maxPicturePixels) return 'pixels';
     let path = file.to;
     if (attachmentMediaTypeOf(path) !== facts.type) {
-      path = withExtensionOf(path, facts.type);
-      if (names.has(path.toLowerCase())) return 'name';
+      path = freePath(withExtensionOf(path, facts.type), names);
       names.add(path.toLowerCase());
       moved.set(file.from, path);
-      unchanged = false;
     }
     const { entry } = file.source;
     return entry === undefined
@@ -149,7 +152,7 @@ export async function prepareImport(
     const { text, exact } = decodeText(bytes);
     if (utf8Bytes(text) > markdownLimits.maxInputBytes) return 'size';
     if (!withinParseLimits(text)) return 'limits';
-    const next = unchanged ? text : linkedText(text, file.from, moved, resolve);
+    const next = linkedText(text, file.from, moved, resolve);
     const { entry } = file.source;
     return entry !== undefined && exact && next === text
       ? { ...entry, path: file.to }

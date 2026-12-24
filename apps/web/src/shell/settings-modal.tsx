@@ -36,7 +36,6 @@ import {
 } from '../lib/settings-address.ts';
 import { initialOf } from '../lib/initial.ts';
 import { useSession } from '../app/session.ts';
-import type { SettingsImportOutcome } from '../features/accounts/settings-import.tsx';
 import { loadSettingsLoading, preloadSettings } from './settings-modules.ts';
 import {
   returnFocus,
@@ -112,17 +111,13 @@ function writeTab(key: string, value: string): void {
   }
 }
 
-type SettingsImportJob = {
-  readonly accountId: string;
-  readonly workspaceId: string;
-  readonly outcome: SettingsImportOutcome | null;
-};
-
 /** The modal of Settings when the address asks for it, and nothing else. */
 export function SettingsModalHost({
   workspaceId,
+  onImport,
 }: {
   readonly workspaceId: string;
+  readonly onImport: () => void;
 }): ReactNode {
   const location = useLocation();
   const navigate = useNavigate();
@@ -130,26 +125,6 @@ export function SettingsModalHost({
   const value = settingsValueOf(location.search);
   const state: unknown = location.state;
   const restoreLoadingFocus = useRef(false);
-  const [importJob, setImportJob] = useState<SettingsImportJob | null>(null);
-  const runningImport = useRef<SettingsImportJob | null>(null);
-  const accountId = account?.accountId;
-  const accountImport = importJob?.accountId === accountId ? importJob : null;
-
-  function startImport(run: () => Promise<SettingsImportOutcome>): void {
-    if (
-      accountId === undefined ||
-      runningImport.current?.accountId === accountId
-    )
-      return;
-    const job = { accountId, workspaceId, outcome: null };
-    runningImport.current = job;
-    setImportJob(job);
-    void run().then((outcome) => {
-      if (runningImport.current !== job) return;
-      runningImport.current = null;
-      setImportJob({ ...job, outcome });
-    });
-  }
 
   // The last page of the workspace in this tab, where an old Settings link
   // opens the modal. The open section is not a part of it.
@@ -221,13 +196,7 @@ export function SettingsModalHost({
         onChoose={show}
         onClose={close}
         returnFocus={settingsOpenerFocus()}
-        importing={accountImport !== null && accountImport.outcome === null}
-        importOutcome={
-          accountImport?.workspaceId === workspaceId
-            ? accountImport.outcome
-            : null
-        }
-        onImport={startImport}
+        onImport={onImport}
       />
     </Suspense>
   );

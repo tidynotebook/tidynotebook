@@ -18,7 +18,7 @@ export type ImportResult = {
 };
 
 /** A count with its noun, for example `1 note` and `3 notes`. */
-function counted(count: number, one: string, many: string): string {
+export function counted(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 

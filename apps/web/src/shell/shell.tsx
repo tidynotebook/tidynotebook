@@ -178,7 +178,10 @@ function ShellFrame({
               frame={frame.paletteFrame}
             />
           )}
-          <SettingsModalHost workspaceId={workspaceId} />
+          <SettingsModalHost
+            workspaceId={workspaceId}
+            onImport={() => frame.openDialog({ kind: 'import', folder: '' })}
+          />
           <WorkspaceToasts workspaceId={workspaceId} />
           {frame.signOut.dialog}
           {shortcuts.open && shortcuts.View && (

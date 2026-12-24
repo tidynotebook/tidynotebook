@@ -469,27 +469,34 @@ export async function completeWithRetries<T extends ImportAnswer>(
   return answer;
 }
 
-/** A wait on the clock of the browser. */
-function waitFor(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+/** A wait on the clock of the browser, which a stop ends early. */
+function waitFor(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+    signal?.addEventListener('abort', () => resolve(), { once: true });
+  });
 }
 
 async function sendImportWithRetries(
   step: 'part' | 'delete',
   send: () => Promise<ImportAnswer>,
   delays: readonly number[],
+  signal?: AbortSignal,
 ): Promise<ImportAnswer> {
   const attempt = () =>
     send().catch((error: unknown): ImportAnswer => ({ error }));
   let answer = await attempt();
   for (const delay of delays) {
-    if (importResponse(step, answer).action !== 'retry') return answer;
+    if (signal?.aborted || importResponse(step, answer).action !== 'retry')
+      return answer;
     const retry = answer.response?.headers.get('retry-after');
     await waitFor(
       retry && /^\d+$/.test(retry)
         ? Math.min(Number(retry) * 1000, 30_000)
         : delay,
+      signal,
     );
+    if (signal?.aborted) return answer;
     answer = await attempt();
   }
   return answer;
@@ -556,6 +563,18 @@ async function discardImport(
   );
 }
 
+/** Removes the saved parts of an upload that a person gives up. */
+export function cancelImport(
+  workspaceId: string,
+  importId: string,
+): Promise<void> {
+  return discardImport(
+    workspaceId,
+    importId,
+    new Error('The import was cancelled.'),
+  );
+}
+
 /** Retries completion with the upload that already holds the ZIP. */
 export async function resumeImport(
   workspaceId: string,
@@ -565,7 +584,7 @@ export async function resumeImport(
     completeWorkspaceImport({ path: { workspaceId, importId } }).catch(
       (error: unknown) => ({ error, data: undefined }),
     );
-  const answer = await completeWithRetries(complete, waitFor);
+  const answer = await completeWithRetries(complete, (delay) => waitFor(delay));
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
     if (action === 'retry' || action === 'offer-retry')
@@ -592,10 +611,21 @@ export async function resumeImport(
  * completion reads it on the server. A completion that a busy server refused
  * tries again. A temporary part failure keeps the upload so a retry can
  * continue from that part.
+ *
+ * `signal` stops the upload and removes its parts. It has no effect after the
+ * last part, because the server then stores the files.
  */
 export async function importAll(
   workspaceId: string,
-  file: File,
+  file: Blob,
+  {
+    signal,
+    onProgress,
+  }: {
+    readonly signal?: AbortSignal;
+    /** Runs with the bytes that the server has, and with all bytes last. */
+    readonly onProgress?: (sent: number) => void;
+  } = {},
 ): Promise<ImportResult> {
   const started = await startWorkspaceImport({
     path: { workspaceId },
@@ -611,15 +641,22 @@ export async function importAll(
   async function sendFrom(partNumber: number): Promise<ImportResult> {
     for (const part of parts.slice(partNumber - 1)) {
       const body = file.slice(part.start, part.end);
+      onProgress?.(part.start);
       const sent = await sendImportWithRetries(
         'part',
         () =>
           sendWorkspaceImportPart({
             path: { workspaceId, importId, partNumber: part.partNumber },
             body,
+            ...(signal === undefined ? {} : { signal }),
           }),
         [1_000, 2_000, 4_000],
+        signal,
       );
+      if (signal?.aborted) {
+        await cancelImport(workspaceId, importId);
+        signal.throwIfAborted();
+      }
       const { action } = importResponse('part', sent);
       if (action === 'accepted') continue;
       if (action === 'retry')
@@ -633,6 +670,7 @@ export async function importAll(
         await discardImport(workspaceId, importId, refusal);
       throw refusal;
     }
+    onProgress?.(file.size);
     return resumeImport(workspaceId, importId);
   }
   return sendFrom(1);
