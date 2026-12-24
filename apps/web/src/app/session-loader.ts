@@ -3,7 +3,13 @@ import {
   browserSignals,
   connectAnalytics,
 } from '../lib/product-analytics.ts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   getAccount,
   type Account,
@@ -11,10 +17,12 @@ import {
 } from '@tidynotebook/api-client';
 import { waitsForConsent } from '../lib/legal.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
+import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
 import { cachedAccount, rememberAccount } from './kept-account.ts';
+import { isConfirmedAccount, showAccount } from './shown-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
 /**
@@ -40,133 +48,8 @@ export function useProductAnalytics(
   }, [accountId, allows, period]);
 }
 
-/** How long one read of the account again can take. */
-const accountReadLimitMs = 5000;
-
-/** Loads the account once and reloads it whenever `generation` changes. */
-export function useSessionLoader(
-  generation: number,
-  initialAccount: ReturnType<typeof getAccount<false>>,
-): {
-  readonly status: SessionStatus;
-  readonly account: Account | null;
-  readonly error: string | null;
-  readonly adoptPreferences: (preferences: Preferences) => void;
-  readonly adoptProfileName: (name: string) => void;
-  readonly recheck: () => void;
-  /** Moves the session epoch on, so a read that runs is dropped. */
-  readonly invalidate: () => void;
-  readonly reportError: (message: string) => void;
-} {
-  const [status, setStatus] = useState<SessionStatus>('loading');
-  const [account, setAccount] = useState<Account | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // The session epoch. A load of the session and a sign-out move it on, and a
-  // read of the account again that started in an earlier one is dropped.
-  const epoch = useRef(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    epoch.current += 1;
-    async function load(): Promise<void> {
-      setStatus('loading');
-      setError(null);
-      const result = await (generation === 0 ? initialAccount : getAccount());
-      if (cancelled) return;
-      if (result.error !== undefined || result.data === undefined) {
-        const responseStatus = result.response?.status ?? 0;
-        if (responseStatus === 401) {
-          // The sign-in page replaces this address while the module loads.
-          const { pathname, search } = window.location;
-          if (generation === 0 && pathname === sharePath)
-            import('../pwa/shared-item-arrival.ts')
-              .then(({ disownArrival }) => disownArrival(search))
-              .catch(() => {});
-          rememberAccount(null);
-          setAccount(null);
-          setStatus('signed-out');
-          return;
-        }
-        const cached = await cachedAccount();
-        if (cancelled) return;
-        if (
-          cached !== null &&
-          (responseStatus === 0 || responseStatus >= 500)
-        ) {
-          setAccount(cached);
-          setStatus('signed-in');
-          setError('The account is offline. Local notes remain available.');
-          return;
-        }
-        setAccount(null);
-        setStatus('signed-out');
-        setError(problemMessage(result.error));
-        return;
-      }
-      rememberAccount(result.data);
-      setAccount(result.data);
-      setStatus('signed-in');
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [generation, initialAccount]);
-
-  const adoptPreferences = useCallback((preferences: Preferences): void => {
-    setAccount((current) =>
-      current === null ? null : { ...current, preferences },
-    );
-  }, []);
-
-  const adoptProfileName = useCallback((name: string): void => {
-    setAccount((current) => (current === null ? null : { ...current, name }));
-  }, []);
-
-  // The cached account follows the settings that a write returned, so a start
-  // with no connection reads the settings of the last write.
-  useEffect(() => {
-    if (status === 'signed-in' && account !== null) rememberAccount(account);
-  }, [status, account]);
-
-  // One read at a time, and one more for the notices that came while it ran
-  // (`lib/locked.ts`). The recheck lives as long as the application.
-  const [recheck] = useState(() =>
-    createAccountRecheck<Account>({
-      read: async (signal) => {
-        const result = await getAccount({ signal });
-        return {
-          status: result.response?.status ?? 0,
-          account: result.data,
-        };
-      },
-      limit: () => AbortSignal.timeout(accountReadLimitMs),
-      epoch: () => epoch.current,
-      adopt: (read) => {
-        rememberAccount(read);
-        setAccount(read);
-        setStatus('signed-in');
-        setError(null);
-      },
-      signOut: () => {
-        rememberAccount(null);
-        setAccount(null);
-        setStatus('signed-out');
-      },
-    }),
-  );
-
-  // The person can accept the legal documents in another browser, so the
-  // consent page also reads the account again when the person comes back.
-  const rechecksOnFocus =
-    account !== null &&
-    (account.hostedPlan !== undefined || waitsForConsent(account));
-  useEffect(() => {
-    if (!rechecksOnFocus) return;
-    window.addEventListener('focus', recheck);
-    return () => window.removeEventListener('focus', recheck);
-  }, [rechecksOnFocus, recheck]);
-
+/** Reads the account again when its trial ends. */
+function useTrialEnd(account: Account | null, recheck: () => void): void {
   const [trialRecheck] = useState(() => createTrialRecheck(recheck));
   useEffect(() => {
     if (
@@ -194,6 +77,193 @@ export function useSessionLoader(
       window.removeEventListener('focus', check);
     };
   }, [account, trialRecheck]);
+}
+
+/** Tells the client which account the page shows. */
+function useShownAccount(
+  status: SessionStatus,
+  account: Account | null,
+  confirmed: boolean,
+  recheck: () => void,
+): void {
+  const accountId = account?.accountId;
+  // A layout effect, so the screens below read it in their first effect.
+  useLayoutEffect(() => {
+    showAccount(
+      status === 'signed-in' && accountId !== undefined
+        ? { accountId, confirmed, recheck }
+        : null,
+    );
+  }, [status, accountId, confirmed, recheck]);
+}
+
+/**
+ * The account with the answer of a write. Until the server named the account,
+ * the answer can be of the account of the cookie, so it changes nothing.
+ */
+function withAnswer(
+  account: Account | null,
+  answer: Partial<Pick<Account, 'preferences' | 'name'>>,
+): Account | null {
+  return account === null || !isConfirmedAccount(account.accountId)
+    ? account
+    : { ...account, ...answer };
+}
+
+/** How long one read of the account again can take. */
+const accountReadLimitMs = 5000;
+
+/** Loads the account once and reloads it whenever `generation` changes. */
+export function useSessionLoader(
+  generation: number,
+  initialAccount: ReturnType<typeof getAccount<false>>,
+): {
+  readonly status: SessionStatus;
+  readonly account: Account | null;
+  readonly error: string | null;
+  readonly confirmed: boolean;
+  readonly adoptPreferences: (preferences: Preferences) => void;
+  readonly adoptProfileName: (name: string) => void;
+  readonly recheck: () => void;
+  /** Moves the session epoch on, so a read that runs is dropped. */
+  readonly invalidate: () => void;
+  readonly reportError: (message: string) => void;
+} {
+  const [status, setStatus] = useState<SessionStatus>('loading');
+  const [account, setAccount] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  // The session epoch. A load of the session and a sign-out move it on, and a
+  // read of the account again that started in an earlier one is dropped.
+  const epoch = useRef(0);
+  // Counts the answers of a recheck, which are newer than the first read.
+  const rechecked = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    epoch.current += 1;
+    const recheckedBefore = rechecked.current;
+    async function load(): Promise<void> {
+      setStatus('loading');
+      setError(null);
+      setConfirmed(false);
+      const read = generation === 0 ? initialAccount : getAccount();
+      let isOpen = false;
+      if (
+        generation === 0 &&
+        !(await settlesWithin(read, pageWaitMs(performance.now())))
+      ) {
+        const kept = await cachedAccount();
+        if (cancelled) return;
+        if (kept !== null) {
+          setAccount(kept);
+          setStatus('signed-in');
+          isOpen = true;
+        }
+      }
+      const result = await read;
+      if (cancelled || rechecked.current !== recheckedBefore) return;
+      if (result.error !== undefined || result.data === undefined) {
+        const responseStatus = result.response?.status ?? 0;
+        if (responseStatus === 401) {
+          // The sign-in page replaces this address while the module loads.
+          const { pathname, search } = window.location;
+          if (generation === 0 && pathname === sharePath)
+            import('../pwa/shared-item-arrival.ts')
+              .then(({ disownArrival }) => disownArrival(search))
+              .catch(() => {});
+          rememberAccount(null);
+          setAccount(null);
+          setStatus('signed-out');
+          return;
+        }
+        const cached = await cachedAccount();
+        if (cancelled) return;
+        if (
+          cached !== null &&
+          // The person can already type in the notes of the device, so only a
+          // session that ended closes them.
+          (isOpen || responseStatus === 0 || responseStatus >= 500)
+        ) {
+          setAccount(cached);
+          setStatus('signed-in');
+          setError('The account is offline. Local notes remain available.');
+          return;
+        }
+        setAccount(null);
+        setStatus('signed-out');
+        setError(problemMessage(result.error));
+        return;
+      }
+      rememberAccount(result.data);
+      setAccount(result.data);
+      setStatus('signed-in');
+      setConfirmed(true);
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [generation, initialAccount]);
+
+  const adoptPreferences = useCallback((preferences: Preferences): void => {
+    setAccount((current) => withAnswer(current, { preferences }));
+  }, []);
+
+  const adoptProfileName = useCallback((name: string): void => {
+    setAccount((current) => withAnswer(current, { name }));
+  }, []);
+
+  // The cached account follows the settings that a write returned, so a start
+  // with no connection reads the settings of the last write.
+  useEffect(() => {
+    if (status === 'signed-in' && account !== null) rememberAccount(account);
+  }, [status, account]);
+
+  // One read at a time, and one more for the notices that came while it ran
+  // (`lib/locked.ts`). The recheck lives as long as the application.
+  const [recheck] = useState(() =>
+    createAccountRecheck<Account>({
+      read: async (signal) => {
+        const result = await getAccount({ signal });
+        return {
+          status: result.response?.status ?? 0,
+          account: result.data,
+        };
+      },
+      limit: () => AbortSignal.timeout(accountReadLimitMs),
+      epoch: () => epoch.current,
+      adopt: (read) => {
+        rechecked.current += 1;
+        rememberAccount(read);
+        setAccount(read);
+        setStatus('signed-in');
+        setError(null);
+        setConfirmed(true);
+      },
+      signOut: () => {
+        rechecked.current += 1;
+        rememberAccount(null);
+        setAccount(null);
+        setStatus('signed-out');
+      },
+    }),
+  );
+
+  useShownAccount(status, account, confirmed, recheck);
+
+  // The person can accept the legal documents in another browser, so the
+  // consent page also reads the account again when the person comes back.
+  const rechecksOnFocus =
+    account !== null &&
+    (account.hostedPlan !== undefined || waitsForConsent(account));
+  useEffect(() => {
+    if (!rechecksOnFocus) return;
+    window.addEventListener('focus', recheck);
+    return () => window.removeEventListener('focus', recheck);
+  }, [rechecksOnFocus, recheck]);
+
+  useTrialEnd(account, recheck);
 
   const invalidate = useCallback((): void => {
     epoch.current += 1;
@@ -203,6 +273,7 @@ export function useSessionLoader(
     status,
     account,
     error,
+    confirmed,
     adoptPreferences,
     adoptProfileName,
     recheck,

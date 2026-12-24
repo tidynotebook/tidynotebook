@@ -125,6 +125,13 @@ export function PaletteField({
   );
 }
 
+/** One sentence about the list, or nothing for an empty text. */
+export function ListMessage({ text }: { readonly text: string }): ReactNode {
+  return text === '' ? null : (
+    <CommandMessage role="status">{text}</CommandMessage>
+  );
+}
+
 /** What a step of an action shows in place of its choices, or nothing. */
 export function StepState({
   action,
