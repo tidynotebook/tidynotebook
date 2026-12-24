@@ -3,6 +3,7 @@ import { buildNoteTree, showsSameInTree } from '../lib/note-list.ts';
 import { useSameItems } from './use-same-items.ts';
 import { useTreeDrag } from './tree-drag.ts';
 import { useFollowedNote } from './use-followed-note.ts';
+import type { OpenFoldersControl } from './use-open-folders.ts';
 import { useNoteOrder } from './use-note-order.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 
@@ -17,7 +18,12 @@ export function useSidebarTree({
   accountId,
   files,
   folders,
-}: ShellFrameModel) {
+}: Pick<
+  ShellFrameModel,
+  'workspaceId' | 'fileId' | 'openNotePath' | 'store' | 'accountId' | 'files'
+> & {
+  readonly folders: OpenFoldersControl;
+}) {
   const noteOrder = useNoteOrder();
   const { emptyFolders, moveEmptyFolders } = files;
   const notes = useSameItems(files.notes, showsSameInTree(noteOrder.order));

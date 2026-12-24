@@ -3,12 +3,13 @@
  *
  * A save of an open note announces a change several times a minute. A read of
  * every row for each of them takes longer than a frame in a large workspace,
- * so a change that names its file reads only that file.
+ * so a change that names its file reads only that file. One read takes all files
+ * that wait, because each read also goes through the queue and the kept texts.
  */
 import type { LocalChange, LocalWorkspaceFiles } from '@tidynotebook/sync';
 
-/** More changed files than this cost less as one read of the workspace. */
-const mostSingleReads = 8;
+/** More changed files than this read the whole workspace. */
+const mostChangedFiles = 8;
 
 /** The files that changed since the last read, or `'all'`. */
 export type ChangedFiles = ReadonlySet<string> | 'all';
@@ -20,7 +21,7 @@ export function withChange(
 ): ChangedFiles {
   if (waiting === 'all' || change.fileId === null) return 'all';
   if (waiting.has(change.fileId)) return waiting;
-  if (waiting.size === mostSingleReads) return 'all';
+  if (waiting.size === mostChangedFiles) return 'all';
   return new Set([...waiting, change.fileId]);
 }
 
@@ -36,31 +37,27 @@ export function changesFiles(change: Pick<LocalChange, 'kind'>): boolean {
   );
 }
 
-/** The files after a read of one of them, in the order of their paths. */
-export function withFile(
+/** The files after a read of the changed ones, in the order of their paths. */
+export function withFiles(
   all: LocalWorkspaceFiles,
-  fileId: string,
+  changed: ReadonlySet<string>,
   read: LocalWorkspaceFiles,
 ): LocalWorkspaceFiles {
-  const [file] = read.files;
-  const isSamePlace = all.files.some(
-    (entry) => entry.fileId === fileId && entry.path === file?.path,
-  );
-  const files =
-    file !== undefined && isSamePlace
-      ? all.files.map((entry) => (entry.fileId === fileId ? file : entry))
-      : [
-          ...all.files.filter((entry) => entry.fileId !== fileId),
-          ...read.files,
-        ].sort((left, right) =>
-          left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-        );
+  const isOther = (entry: { readonly fileId: string }): boolean =>
+    !changed.has(entry.fileId);
+  const next = new Map(read.files.map((file) => [file.fileId, file]));
+  const before = all.files.filter((entry) => !isOther(entry));
+  const keepsOrder =
+    before.length === next.size &&
+    before.every((entry) => next.get(entry.fileId)?.path === entry.path);
+  const files = keepsOrder
+    ? all.files.map((entry) => next.get(entry.fileId) ?? entry)
+    : [...all.files.filter(isOther), ...read.files].sort((left, right) =>
+        left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+      );
   return {
     files,
-    heldPaths: [
-      ...all.heldPaths.filter((entry) => entry.fileId !== fileId),
-      ...read.heldPaths,
-    ],
+    heldPaths: [...all.heldPaths.filter(isOther), ...read.heldPaths],
     synced: read.synced,
   };
 }

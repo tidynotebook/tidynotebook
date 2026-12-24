@@ -21,13 +21,17 @@ await test('a list is the same only with the same items in the same order', () =
 });
 
 await test('a new time changes the tree only when the time orders it', () => {
-  const later = { ...note, updatedAt: '2026-02-01T00:00:00Z' };
-  assert.ok(showsSameInTree('name-ascending')(note, later));
-  assert.ok(showsSameInTree('created-descending')(note, later));
-  assert.equal(showsSameInTree('updated-descending')(note, later), false);
+  const time = '2026-02-01T00:00:00Z';
+  const saved = { ...note, updatedAt: time };
+  assert.ok(showsSameInTree('name-ascending')(note, saved));
+  assert.ok(showsSameInTree('created-descending')(note, saved));
+  assert.equal(showsSameInTree('updated-descending')(note, saved), false);
+  const made = { ...note, createdAt: time };
+  assert.ok(showsSameInTree('name-ascending')(note, made));
+  assert.ok(showsSameInTree('updated-descending')(note, made));
+  assert.equal(showsSameInTree('created-descending')(note, made), false);
   for (const change of [
     { path: 'Work/b.md' },
-    { createdAt: later.updatedAt },
     { unsent: true },
     { localOnly: true },
   ])

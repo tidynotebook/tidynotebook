@@ -13,7 +13,7 @@ import {
   compareNames,
   compareNotes,
   defaultNoteOrder,
-  ordersByUpdate,
+  orderedTime,
   type NoteOrder,
 } from './note-order.ts';
 
@@ -216,18 +216,21 @@ export type TreeNode =
       readonly children: readonly TreeNode[];
     };
 
-/** Whether a note gives the same row at the same place of the tree. */
+/**
+ * Whether a note gives the same row at the same place of the tree. Each save
+ * changes the update time, and also the creation time of a note that the list
+ * of the server does not have yet.
+ */
 export function showsSameInTree(
   order: NoteOrder,
 ): (one: NoteSummary, other: NoteSummary) => boolean {
-  const byUpdate = ordersByUpdate(order);
+  const time = orderedTime(order);
   return (one, other) =>
     one.fileId === other.fileId &&
     one.path === other.path &&
-    one.createdAt === other.createdAt &&
     one.localOnly === other.localOnly &&
     one.unsent === other.unsent &&
-    (!byUpdate || one.updatedAt === other.updatedAt);
+    (time === null || one[time] === other[time]);
 }
 
 /**

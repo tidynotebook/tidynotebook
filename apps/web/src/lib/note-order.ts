@@ -103,9 +103,13 @@ export function noteOrderLabel(order: NoteOrder): {
   return { label, hint, group: field };
 }
 
-/** Whether the time of the last change orders the notes. */
-export function ordersByUpdate(order: NoteOrder): boolean {
-  return noteOrderRules[order].field === 'updated';
+/** The time of a note that the order compares, or `null` for the name. */
+export function orderedTime(
+  order: NoteOrder,
+): 'createdAt' | 'updatedAt' | null {
+  const { field } = noteOrderRules[order];
+  if (field === 'name') return null;
+  return field === 'created' ? 'createdAt' : 'updatedAt';
 }
 
 /** Tells whether a value is one of the orders. */

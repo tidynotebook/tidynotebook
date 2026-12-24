@@ -5,7 +5,7 @@ import { onWindowReturn } from '../lib/page-return.ts';
 import {
   changesFiles,
   withChange,
-  withFile,
+  withFiles,
   type ChangedFiles,
 } from '../lib/workspace-files.ts';
 
@@ -61,12 +61,11 @@ export function useWorkspaceFiles(
         if (taken === 'all')
           all = await store.readWorkspaceFiles(accountId, workspaceId);
         else
-          for (const fileId of taken)
-            all = withFile(
-              all,
-              fileId,
-              await store.readWorkspaceFiles(accountId, workspaceId, fileId),
-            );
+          all = withFiles(
+            all,
+            taken,
+            await store.readWorkspaceFiles(accountId, workspaceId, [...taken]),
+          );
       } catch {
         // The files on the screen stay, and the next read takes all of them.
         changed = 'all';

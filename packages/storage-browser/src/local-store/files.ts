@@ -160,12 +160,12 @@ function distinctPaths(held: readonly HeldPath[]): readonly HeldPath[] {
   });
 }
 
-/** The accepted rows and the drafts of one file, or of all with no `fileId`. */
+/** The accepted rows and the drafts of the named files, or of all files. */
 async function fileRowsOf(
   { serverOrigin, tables }: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  fileId: string | undefined,
+  fileIds: readonly string[] | undefined,
 ): Promise<readonly [readonly unknown[], readonly unknown[]]> {
   const range = partitionRange(serverOrigin, accountId, workspaceId);
   const accepted = tables.acceptedFiles.where(
@@ -174,11 +174,16 @@ async function fileRowsOf(
   const drafts = tables.drafts.where(
     '[serverOrigin+accountId+workspaceId+fileId]',
   );
-  if (fileId !== undefined) {
-    const key = [serverOrigin, accountId, workspaceId, fileId];
+  if (fileIds !== undefined) {
+    const keys = fileIds.map((id) => [
+      serverOrigin,
+      accountId,
+      workspaceId,
+      id,
+    ]);
     return [
-      await accepted.equals(key).toArray(),
-      await drafts.equals(key).toArray(),
+      await accepted.anyOf(keys).toArray(),
+      await drafts.anyOf(keys).toArray(),
     ];
   }
   return [
@@ -197,7 +202,7 @@ async function localSummaries(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  fileId?: string,
+  fileIds?: readonly string[],
 ): Promise<{
   readonly files: readonly LocalFileSummary[];
   readonly accepted: Iterable<FileRow>;
@@ -206,7 +211,7 @@ async function localSummaries(
     ctx,
     accountId,
     workspaceId,
-    fileId,
+    fileIds,
   );
   const result = new Map<string, LocalFileSummary>();
   const accepted = new Map<string, FileRow>();
@@ -283,19 +288,19 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
     accountId: string,
     workspaceId: string,
     rowsOf: RowsOf,
-    fileId?: string,
+    fileIds?: readonly string[],
   ): Promise<Pick<LocalWorkspaceFiles, 'files' | 'heldPaths'>> => {
     const { files, accepted } = await localSummaries(
       ctx,
       accountId,
       workspaceId,
-      fileId,
+      fileIds,
     );
     const work = await pathsOfWork(ctx, accountId, workspaceId, rowsOf);
     const own =
-      fileId === undefined
+      fileIds === undefined
         ? work
-        : work.filter((entry) => entry.fileId === fileId);
+        : work.filter((entry) => fileIds.includes(entry.fileId));
     return { files, heldPaths: heldPathsOf(files, accepted, own) };
   };
 
@@ -348,7 +353,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
     readWorkspaceFiles(
       accountId: string,
       workspaceId: string,
-      fileId?: string,
+      fileIds?: readonly string[],
     ): Promise<LocalWorkspaceFiles> {
       return guard('reading the note list', () =>
         db.transaction('r', [...pathTables, tables.cursors], async () => {
@@ -364,7 +369,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               accountId,
               workspaceId,
               readableRows,
-              fileId,
+              fileIds,
             )),
             synced: cursor !== null,
           };
