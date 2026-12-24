@@ -107,7 +107,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/notices/gateway.ts",
       "match": "function `createNoticeGateway`",
-      "size": 455
+      "size": 447
     },
     {
       "rule": "max-lines-per-function",
@@ -1195,7 +1195,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/notice-coordinator.ts",
       "match": "function `createNoticeCoordinator`",
-      "size": 179
+      "size": 178
     },
     {
       "rule": "max-lines-per-function",
