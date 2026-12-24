@@ -693,7 +693,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
  * spaces, so the second line stays inside the item. A block quote repeats its
  * marks. Every other line repeats its indentation only.
  */
-function continuationOf(lineText: string): string {
+export function continuationOf(lineText: string): string {
   const parsed = parseListLine(lineText);
   if (parsed !== null)
     return `${parsed.indent}${' '.repeat(parsed.prefixLength - parsed.indent.length)}`;
@@ -1406,7 +1406,7 @@ export const shortcuts: readonly EditorShortcut[] = [
   { keys: 'Cmd or Ctrl + Shift + .', description: 'Block quote' },
   {
     keys: '/',
-    description: 'Open the menu of blocks at the start of a line',
+    description: 'Open the menu of all that you can insert',
   },
   { keys: 'Tab or Cmd or Ctrl + ]', description: 'Indent the list item' },
   {
