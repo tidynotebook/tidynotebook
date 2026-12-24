@@ -10,6 +10,7 @@ import {
   maxPageSize,
   snapshotRevisionBatchBytes,
   type HistoryPage,
+  type HistoryRevision,
   type PageRequest,
   type RevisionRecord,
   type StoredSave,
@@ -32,6 +33,35 @@ function timestampAsText(
 ): (value: string) => unknown {
   if (oid === pg.types.builtins.TIMESTAMPTZ) return (value) => value;
   return pg.types.getTypeParser(oid, format);
+}
+
+function contributorOf(person: {
+  readonly account_id: string | null;
+  readonly display_name: string | null;
+  readonly former_member: boolean;
+  readonly color_slot: number | null;
+}): NonNullable<HistoryRevision['contributors']>[number] {
+  return {
+    accountId: person.account_id,
+    displayName: person.display_name,
+    formerMember: person.former_member,
+    ...(person.color_slot === null ? {} : { colorSlot: person.color_slot }),
+  };
+}
+
+/** The revisions that a connected app made, with the name that the reader may see. */
+async function revisionApps(
+  { client, workspaceId }: RepositoryContext,
+  revisionIds: readonly string[],
+): Promise<ReadonlyMap<string, Pick<HistoryRevision, 'app'>>> {
+  if (revisionIds.length === 0) return new Map();
+  const { rows } = await client.query(
+    'select * from notesapp_revision_apps($1, $2) /* not null: revision_id */',
+    [workspaceId, revisionIds],
+  );
+  return new Map(
+    rows.map((row) => [row.revision_id, { app: { name: row.app_name } }]),
+  );
 }
 
 /** Builds the history slice of the port over one open transaction. */
@@ -318,6 +348,8 @@ export function historyRepository(
         (row) => row.revision_id,
       );
 
+      const apps = await revisionApps(context, revIds);
+
       const parentsByChild = new Map<string, string[]>();
       if (revIds.length > 0) {
         const parentRows = await db
@@ -352,15 +384,9 @@ export function historyRepository(
           size: Number(row.size),
           actorAccountId: row.actorAccountId,
           contributors: (contributorsByRevision.get(row.id) ?? []).map(
-            (person) => ({
-              accountId: person.account_id,
-              displayName: person.display_name,
-              formerMember: person.former_member,
-              ...(person.color_slot === null
-                ? {}
-                : { colorSlot: person.color_slot }),
-            }),
+            contributorOf,
           ),
+          ...apps.get(row.id),
           clientTime: row.clientTime.toISOString(),
           serverTime: row.serverTime.toISOString(),
           message: row.message,

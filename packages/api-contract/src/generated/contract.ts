@@ -17603,6 +17603,24 @@ export const operations: readonly OperationEntry[] = [
                         }
                       }
                     }
+                  },
+                  "app": {
+                    "type": "object",
+                    "description": "The connected app that made this revision for the account that reads it. Absent when no app made it, and for each other reader.",
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 256,
+                        "description": "The name that the app claims, while it has access. Null after its access ends, and when the app gave no name."
+                      }
+                    }
                   }
                 }
               }

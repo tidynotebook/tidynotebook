@@ -168,32 +168,51 @@ const slashWords: Readonly<Partial<Record<FormatActionId, string>>> = {
   'heading-1': 'h1',
   'heading-2': 'h2',
   'heading-3': 'h3',
+  'heading-4': 'h4 title',
+  'heading-5': 'h5 title',
+  'heading-6': 'h6 title',
 };
 
+/** The heading levels that the row does not hold. */
+const smallHeadings = [
+  'heading-4',
+  'heading-5',
+  'heading-6',
+] as const satisfies readonly FormatActionId[];
+
 /**
- * The blocks of the slash menu (issue 259): every tool of the row that
- * shapes whole lines, in the order of the row.
+ * The rows of the slash menu (issue 259) that a format action makes: every
+ * tool of the row that shapes whole lines, in the order of the row, and the
+ * smaller headings for a person who types their name.
  *
  * They come from {@link formatToolbar}, so a block tool that joins the row
  * joins the menu in the same change. `hint` writes the key of a tool as this
- * device shows it, or answers null for a tool with no key.
+ * device shows it.
  */
 export function slashMenuCommands(
   hint: (keys: string) => string,
 ): readonly SlashCommand[] {
-  return formatToolbar
-    .flat()
-    .filter((tool) => formatActionOf(tool.id).scope === 'block')
-    .map((tool) => {
-      const action = formatActionOf(tool.id);
-      return {
-        id: tool.id,
-        keywords: [slashWords[tool.id], paletteWords[tool.id]]
-          .filter((words) => words !== undefined)
-          .join(' '),
-        hint: action.keys === null ? null : hint(action.keys),
-      };
-    });
+  const command = (id: FormatActionId, quiet: boolean): SlashCommand => {
+    const action = formatActionOf(id);
+    return {
+      id,
+      label: action.label,
+      keywords: [slashWords[id], paletteWords[id]]
+        .filter((words) => words !== undefined)
+        .join(' '),
+      hint: action.keys === null ? null : hint(action.keys),
+      group: 'Text',
+      quiet,
+      spec: action.spec,
+    };
+  };
+  return [
+    ...formatToolbar
+      .flat()
+      .filter((tool) => formatActionOf(tool.id).scope === 'block')
+      .map((tool) => command(tool.id, false)),
+    ...smallHeadings.map((id) => command(id, true)),
+  ];
 }
 
 /**

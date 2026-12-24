@@ -621,7 +621,7 @@ export function continueBlockSpec(state: EditorState): TransactionSpec | null {
  * spaces, so the second line stays inside the item. A block quote repeats its
  * marks. Every other line repeats its indentation only.
  */
-function continuationOf(lineText: string): string {
+export function continuationOf(lineText: string): string {
   const parsed = parseListLine(lineText);
   if (parsed !== null)
     return `${parsed.indent}${' '.repeat(parsed.prefixLength - parsed.indent.length)}`;

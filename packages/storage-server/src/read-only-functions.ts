@@ -58,6 +58,7 @@ export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_reminder_instant',
   'notesapp_removal_candidates',
   'notesapp_require_writable',
+  'notesapp_revision_apps',
   'notesapp_revision_contributors',
   'notesapp_scheduled_access_enabled',
   'notesapp_schema_version',
