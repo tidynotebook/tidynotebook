@@ -31,6 +31,21 @@ export function rowFocusTarget(
   );
 }
 
+/** The first row after the rows of these tasks, else the last one before. */
+export function rowAfterRows(tasks: ReadonlySet<string>): HTMLElement | null {
+  const rows = Array.from(
+    document.querySelectorAll<HTMLElement>(`main ${rowSelector}`),
+  );
+  const leaves = (row: HTMLElement) => tasks.has(row.dataset.taskRow ?? '');
+  const last = rows.findLastIndex(leaves);
+  const stays = (row: HTMLElement) => !leaves(row) && !row.closest('[inert]');
+  return (
+    rows.slice(last + 1).find(stays) ??
+    rows.slice(0, Math.max(last, 0)).findLast(stays) ??
+    null
+  );
+}
+
 /** The heading of the page that holds `from`, also after `from` left it. */
 export function pageHeading(from: HTMLElement) {
   return from.closest('main')?.querySelector('h1') ?? null;

@@ -78,16 +78,12 @@ function useFolderTree(
   workspaceId: string,
   openNotePath: string | null,
 ) {
-  const { notes, emptyFolders, loading } = useFiles();
+  const { paths, emptyFolders, loading } = useFiles();
   // Every folder the tree can show: the ones the note paths imply and the
   // ones that hold no note yet.
   const known = useMemo(
-    () =>
-      knownFolderPaths(
-        notes.map((note) => note.path),
-        emptyFolders,
-      ),
-    [notes, emptyFolders],
+    () => knownFolderPaths(paths, emptyFolders),
+    [paths, emptyFolders],
   );
   const [selected, select] = useSelectedFolder({
     workspaceId,

@@ -1,15 +1,12 @@
 import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
-import type {
-  createTaskChanges,
-  InTurn,
-  TaskChangePorts,
-} from './task-changes.ts';
+import type { InTurn, TaskChangePorts } from './task-change-steps.ts';
+import type { createTaskChanges } from './task-changes.ts';
 import type { TaskDatePicker } from './task-date-picker.tsx';
 
-/** The task that waits for its new day, and the control that asked for it. */
+/** The tasks that wait for their new day, and the control that asked for it. */
 export type DateRequest = {
-  readonly task: Task;
+  readonly tasks: readonly Task[];
   readonly opener: HTMLElement | null;
   readonly Picker: typeof TaskDatePicker;
 };
@@ -46,11 +43,11 @@ export function useTaskChanges(ports: TaskChangePorts) {
 
   return {
     asked,
-    askDate: (task: Task, opener: Element | null) => {
+    askDate: (tasks: readonly Task[], opener: Element | null) => {
       import('./task-date-picker.tsx').then(
         ({ TaskDatePicker }) =>
           setAsked({
-            task,
+            tasks,
             opener: opener instanceof HTMLElement ? opener : null,
             Picker: TaskDatePicker,
           }),
@@ -61,15 +58,23 @@ export function useTaskChanges(ports: TaskChangePorts) {
       );
     },
     closeDate: () => setAsked(null),
-    reschedule: (task: Task, date: string | null) =>
-      run((changes) => changes.reschedule(task, date)),
-    prioritize: (task: Task, priority: Task['priority']) =>
-      run((changes) => changes.prioritize(task, priority)),
+    reschedule: (tasks: readonly Task[], date: string | null) =>
+      run((changes) => changes.reschedule(tasks, date)),
+    prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
+      run((changes) => changes.prioritize(tasks, priority)),
+    complete: (
+      tasks: readonly Task[],
+      closed: (tasks: readonly Task[]) => void,
+    ) => run((changes) => changes.complete(tasks, closed)),
     moveToToday: (tasks: readonly Task[]) =>
       run((changes) => changes.moveToToday(tasks)),
-    trash: (task: Task, opener: Element | null, closed: () => void) => {
+    trash: (
+      tasks: readonly Task[],
+      opener: Element | null,
+      closed: (tasks: readonly Task[]) => void,
+    ) => {
       const row = opener?.closest<HTMLElement>('[data-task-row]') ?? null;
-      return run((changes) => changes.trash(task, row, closed));
+      return run((changes) => changes.trash(tasks, row, closed));
     },
   };
 }
