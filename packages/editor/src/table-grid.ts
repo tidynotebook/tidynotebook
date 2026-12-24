@@ -49,6 +49,7 @@ import { getSearchQuery, setSearchQuery } from '@codemirror/search';
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
+import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -189,7 +190,7 @@ function tableFromNode(state: EditorState, table: SyntaxNode): TableBox {
   return { from: table.from, to: table.to, rows };
 }
 
-/** The table that holds `pos`, or null. */
+/** The table that holds `pos`, or null. A draft is text and no grid. */
 export function tableAt(state: EditorState, pos: number): TableBox | null {
   const tree = treeOf(state, pos);
   for (const side of [1, -1] as const)
@@ -198,7 +199,10 @@ export function tableAt(state: EditorState, pos: number): TableBox | null {
       node !== null;
       node = node.parent
     )
-      if (node.name === 'Table') return tableFromNode(state, node);
+      if (node.name === 'Table')
+        return isTableDraft(state, node.from, node.to)
+          ? null
+          : tableFromNode(state, node);
   return null;
 }
 
@@ -244,7 +248,7 @@ function tableTree(state: EditorState, from: number, to: number): Tree {
   }
 }
 
-/** Every table that meets the range from `from` to `to`. */
+/** Every table that meets the range from `from` to `to`, without a draft. */
 export function tablesIn(
   state: EditorState,
   from: number,
@@ -257,7 +261,8 @@ export function tablesIn(
     to,
     enter: (node) => {
       if (node.name !== 'Table') return true;
-      tables.push(tableFromNode(state, node.node));
+      if (!isTableDraft(state, node.from, node.to))
+        tables.push(tableFromNode(state, node.node));
       return false;
     },
   });
@@ -1593,55 +1598,6 @@ function tableEditFilter(
   };
 }
 
-/**
- * Where the caret of a state stands in a table, for the formatting row.
- *
- * `table` is true in a cell. `bodyRow` is true in a row that can be removed,
- * which the header is not, and `columns` counts the columns of the table, so
- * the last one is never offered for removal.
- */
-export type TableContext = {
-  readonly table: boolean;
-  readonly bodyRow: boolean;
-  /** The row of the cell, where 0 is the header, and the count of rows. */
-  readonly row: number;
-  readonly rows: number;
-  /** The column of the cell, and the count of columns. */
-  readonly column: number;
-  readonly columns: number;
-  /** The alignment of the column, which a menu marks as the one in force. */
-  readonly align: ColumnAlign;
-};
-
-/** The table context of a caret outside every table. */
-export const outsideTable: TableContext = {
-  table: false,
-  bodyRow: false,
-  row: 0,
-  rows: 0,
-  column: 0,
-  columns: 0,
-  align: null,
-};
-
-/** The table context of one position of a state. */
-export function tableContextAt(state: EditorState, pos: number): TableContext {
-  if (!inTableCell(state, pos)) return outsideTable;
-  const table = tableAt(state, pos);
-  const cell = table === null ? null : cellAt(table, pos);
-  if (table === null || cell === null) return outsideTable;
-  const data = tableData(state, table);
-  return {
-    table: true,
-    bodyRow: cell.row > 0,
-    row: cell.row,
-    rows: data.body.length + 1,
-    column: cell.column,
-    columns: data.alignments.length,
-    align: data.alignments[cell.column] ?? null,
-  };
-}
-
 /** What the grid adds to the view of the tables it can see. */
 type GridParts = {
   readonly wrappers: ReturnType<typeof BlockWrapper.set>;
@@ -2318,6 +2274,9 @@ const gridView = ViewPlugin.fromClass(
         }
         this.layouts = layouts;
       }
+      const draftMoved =
+        update.startState.field(tableDraft, false) !==
+        update.state.field(tableDraft, false);
       let measured = false;
       for (const effect of update.transactions.flatMap(
         (transaction) => transaction.effects,
@@ -2330,7 +2289,8 @@ const gridView = ViewPlugin.fromClass(
         measured ||
         update.docChanged ||
         update.viewportChanged ||
-        syntaxTree(update.startState) !== syntaxTree(update.state)
+        syntaxTree(update.startState) !== syntaxTree(update.state) ||
+        draftMoved
       )
         this.parts = gridParts(
           update.state,
@@ -2345,6 +2305,7 @@ const gridView = ViewPlugin.fromClass(
           update.viewportChanged ||
           update.geometryChanged ||
           syntaxTree(update.startState) !== syntaxTree(update.state) ||
+          draftMoved ||
           openedMoved)
       )
         this.schedule();
@@ -2526,6 +2487,7 @@ export function tableGridView(): Extension {
 /** How a table is edited: the caret, the protected text, and the input. */
 export function tableGridEditing(): Extension {
   return [
+    tableDraft,
     EditorState.transactionFilter.of(caretFilter),
     EditorState.transactionFilter.of(tableEditFilter),
   ];
