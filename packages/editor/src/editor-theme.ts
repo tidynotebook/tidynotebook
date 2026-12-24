@@ -30,6 +30,7 @@ import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { menuSurfaceStyle } from '@tidynotebook/ui';
 import { linkStyle } from './link-theme.ts';
+import { tableCellRules } from './table-cell-style.ts';
 
 /**
  * Every custom property the adapter reads from the built stylesheet.
@@ -826,10 +827,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
 
     // A table is a grid over its text. A block wrapper of Each table scrolls
     // inside the note. Its shared column tracks come from all source rows, so
-    // viewport changes cannot resize the columns. Hairlines separate the cells,
-    // and no box closes the table: the text is louder than its rules. Each
-    // cell keeps a border of 1 px on all sides, because the measured widths
-    // and heights count it.
+    // viewport changes cannot resize the columns.
     '.cm-np-table': {
       display: 'block',
       overflowX: 'auto',
@@ -849,42 +847,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       fontSize: 'var(--text-note-mono)',
       paddingBlock: '0',
     },
-    // Fixed tracks keep rows aligned while text wraps at word boundaries.
-    '.cm-np-table-cell': {
-      display: 'block',
-      boxSizing: 'border-box',
-      minWidth: 'var(--container-table-cell-min)',
-      maxWidth: 'calc(var(--container-table-cell) + var(--spacing) * 6 + 2px)',
-      minHeight: 'calc(1lh + var(--spacing) * 4 + 2px)',
-      paddingInline: 'calc(var(--spacing) * 3)',
-      paddingBlock: 'calc(var(--spacing) * 2)',
-      verticalAlign: 'top',
-      border: '1px solid transparent',
-      borderBlockEndColor: 'var(--notes-border-subtle)',
-      whiteSpace: 'pre-wrap',
-      overflowWrap: 'anywhere',
-      wordBreak: 'normal',
-    },
-    // The header row takes the chrome fill, the heading weight and the one
-    // strong rule of the table, so the rows below it need hairlines only.
-    '.cm-np-table-head': {
-      display: 'block',
-      boxSizing: 'border-box',
-      minWidth: 'var(--container-table-cell-min)',
-      maxWidth: 'calc(var(--container-table-cell) + var(--spacing) * 6 + 2px)',
-      minHeight: 'calc(1lh + var(--spacing) * 4 + 2px)',
-      paddingInline: 'calc(var(--spacing) * 3)',
-      paddingBlock: 'calc(var(--spacing) * 2)',
-      verticalAlign: 'top',
-      border: '1px solid transparent',
-      borderBlockEndColor: 'var(--notes-border-line)',
-      backgroundColor: 'var(--notes-surface)',
-      fontWeight: 'var(--font-weight-note-heading)',
-      color: 'var(--notes-text-strong)',
-      whiteSpace: 'pre-wrap',
-      overflowWrap: 'anywhere',
-      wordBreak: 'normal',
-    },
+    ...tableCellRules,
     // What stands between the start of a line and the start of its row: the
     // indentation of a list item and the marks of a quote. A row is a
     // `display: table-row` box and takes no padding, so this cell is where the
