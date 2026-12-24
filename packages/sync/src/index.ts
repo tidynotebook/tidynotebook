@@ -46,6 +46,7 @@ export type {
   HeldFile,
   SnapshotFile,
   StagedSnapshot,
+  WaitingWords,
 } from './local-port.ts';
 export {
   accountWide,

@@ -4,13 +4,17 @@
  * Sign out is not a section of Settings. The account menu holds it, and it
  * keeps the check of the old section: when saves of this workspace have not
  * reached the server, a confirmation offers to keep them on this device for
- * the next sign-in or to remove them. A count that this device cannot read is
+ * the next sign-in or to remove them. Words that no save holds yet go to the
+ * server first, and the same question follows when some stay. A count that this
+ * device cannot read is
  * not a count of zero, so that case asks too and offers only the action that
  * keeps the work. The confirmation loads only when needed.
  */
-import { Suspense, useCallback, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
+import { useMayWrite } from '../app/waiting-words.ts';
+import { workWaits } from '../lib/waiting-words.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
@@ -24,6 +28,8 @@ export function useSignOut(workspaceId: string): {
   const session = useSession();
   const store = useLocalStore();
   const [waiting, setWaiting] = useState<'none' | 'unsent' | 'unknown'>('none');
+  const checking = useRef(false);
+  const mayWrite = useMayWrite(workspaceId);
   const accountId = session.account?.accountId ?? null;
 
   const start = useCallback((): void => {
@@ -32,16 +38,24 @@ export function useSignOut(workspaceId: string): {
       session.signOut();
       return;
     }
-    void activeStore
-      .pending(accountId, workspaceId)
-      .then((queue) => {
-        if (queue.length === 0) session.signOut();
-        else setWaiting('unsent');
+    if (checking.current) return;
+    checking.current = true;
+    workWaits(
+      activeStore,
+      { accountId, workspaceId },
+      mayWrite && navigator.onLine,
+    )
+      .then((waits) => {
+        if (waits) setWaiting('unsent');
+        else session.signOut();
       })
       .catch(() => {
         setWaiting('unknown');
+      })
+      .finally(() => {
+        checking.current = false;
       });
-  }, [store.store, accountId, workspaceId, session]);
+  }, [store.store, accountId, workspaceId, session, mayWrite]);
 
   const dialog =
     waiting === 'none' ? null : (

@@ -398,6 +398,17 @@ export type LocalCachedNote = {
   readonly unversioned: boolean;
 };
 
+/** A live note whose document holds words that no version holds. */
+export type WaitingWords = {
+  readonly fileId: string;
+  /**
+   * Whether the next start of the app sends them. Words that a Discard left
+   * wait for an open of the note, and so does a note that another device moved
+   * to Trash.
+   */
+  readonly sendsAtStart: boolean;
+};
+
 /**
  * Immutable content, addressed by its digest inside one partition.
  *
@@ -1234,6 +1245,12 @@ export type LocalStore = {
     workspaceId: string,
     fileId: string,
   ): Promise<LocalCachedNote | null>;
+
+  /** The notes with words that no version holds, as after a crash. */
+  waitingWords(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly WaitingWords[]>;
 
   /**
    * The live document of one note, as this device holds it.

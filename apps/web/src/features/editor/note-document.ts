@@ -15,6 +15,7 @@ import {
   saveCheckpointMessage,
   type Draft,
 } from '@tidynotebook/sync';
+import { holdOpenNote } from '../../lib/open-note-lock.ts';
 import { endClosedNote } from './closing-notes.ts';
 import type { NoteNameState } from './note-name-state.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
@@ -237,6 +238,7 @@ export function createNoteDocument({
     released: () => closed !== null,
     open: (first, last, ended) => {
       const { note: bound, release } = screen.holdNote();
+      const closeNote = holdOpenNote(source().fileId);
       stopClosing();
       closed = null;
       if (bound.startWork !== null) {
@@ -265,7 +267,7 @@ export function createNoteDocument({
         closed = { bound, vector: bound.stateVector() };
         release();
         stopClosing = endClosedNote(source(), {
-          ended: ended(),
+          ended: ended().finally(closeNote),
           giveUp,
           freeze: work.freeze,
         });

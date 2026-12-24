@@ -19,7 +19,7 @@ import {
  * Discard ends the save, and the note keeps its text. Without the mark, a note
  * that no draft leads shows words that the server lacks, and nothing sends them
  * until the next key. The mark makes the next open write a version, as it does
- * after a crash.
+ * after a crash. No start of the app does, because the person gave the save up.
  */
 async function markDiscardedWork(
   ctx: LocalStoreContext,
@@ -79,7 +79,12 @@ async function markDiscardedWork(
     }
     const digest = await Dexie.waitFor(contentDigest(text));
     if (digest !== file.acceptedHeadDigest)
-      await writeDocumentRow(tables, { ...row, unversioned: true });
+      await writeDocumentRow(tables, {
+        ...row,
+        unversioned: true,
+        // Words that no save carried were not in the discarded one.
+        discarded: row.unversioned !== true || row.discarded === true,
+      });
   }
 }
 

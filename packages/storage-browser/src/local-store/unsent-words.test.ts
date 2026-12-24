@@ -314,3 +314,64 @@ await test('a caller that sends the change again gets no mark', async (t) => {
   await store.discardQueueEntry('me', mutationId);
   assert.equal(await unversioned(), false);
 });
+
+await test('only words that no version holds wait for the next start', async (t) => {
+  const { store, type, save, refused } = await openNote(t);
+  const waiting = () => store.waitingWords(...place);
+  assert.deepEqual(await waiting(), []);
+  await type('Text a');
+  assert.deepEqual(await waiting(), [{ fileId: 'note', sendsAtStart: true }]);
+  await save('Text a');
+  assert.deepEqual(await waiting(), []);
+  const mutationId = await refused('Text ab');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  assert.deepEqual(await waiting(), [{ fileId: 'note', sendsAtStart: false }]);
+});
+
+await test('words that a Discard left wait until the person types again', async (t) => {
+  const { store, served, type, refused, feed } = await openNote(t);
+  const waits = async () =>
+    (await store.waitingWords(...place)).map((note) => note.sendsAtStart);
+  const mutationId = await refused('Text a');
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  await feed('other', 'B Text', changed(served, 'B Text').work);
+  assert.deepEqual(await waits(), [false]);
+  await type('Text ab');
+  assert.deepEqual(await waits(), [true]);
+  await feed('again', 'B Text C', changed(served, 'Text C').work);
+  assert.deepEqual(await waits(), [true]);
+});
+
+await test('a Discard does not hold back words that its save never carried', async (t) => {
+  const { store, served, type, refused, feed } = await openNote(t);
+  const mutationId = await refused('Text a');
+  await type('Text ab');
+  await feed('other', 'B Text', changed(served, 'B Text').work);
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+for (const [name, expected] of [
+  ['this device', []],
+  ['another device', [{ fileId: 'note', sendsAtStart: false }]],
+] as const)
+  await test(`no start sends the words of a note that ${name} moved to Trash`, async (t) => {
+    const { store, type, refused, feed } = await openNote(t);
+    await refused('Te');
+    await type('Text a');
+    if (name === 'this device') await store.trashFiles(...place, ['note']);
+    else await feed('trash', '', null);
+    assert.deepEqual(await store.waitingWords(...place), expected);
+  });
+
+await test('words that the server has already stop waiting at the next version', async (t) => {
+  const { store, type, draft, feed } = await openNote(t);
+  const work = await type('Text a');
+  await feed('head-2', 'Text a', work);
+  assert.equal((await store.waitingWords(...place)).length, 1);
+  const last = { ...draft('Text a'), baseRevisionId: 'head-2' };
+  assert.equal(await store.checkpoint(last, null, version), null);
+  assert.deepEqual(await store.waitingWords(...place), []);
+});

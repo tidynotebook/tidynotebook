@@ -10,6 +10,7 @@ import {
   type NoteDocument,
   type QueueEntry,
 } from '@tidynotebook/sync';
+import { whileNoteIsClosed } from '../../lib/open-note-lock.ts';
 import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
@@ -389,7 +390,10 @@ await test('a version after the close writes the whole document when a write fai
 });
 
 /** An editor whose first write failed, with a version that repairs it. */
-async function openRepair(store: Partial<EditorStore> = {}) {
+async function openRepair(
+  store: Partial<EditorStore> = {},
+  input: Partial<NoteSessionInput> = {},
+) {
   const merged = Promise.withResolvers<void>();
   let appends = 0;
   const note = openNote({
@@ -405,6 +409,7 @@ async function openRepair(store: Partial<EditorStore> = {}) {
       },
       ...store,
     },
+    input,
   });
   note.type('Text a');
   await note.session.work.flush();
@@ -426,6 +431,28 @@ await test('the next open waits for the last version of a closed editor', async 
   merged.resolve();
   await opened;
   assert.deepEqual(log.slice(-2), ['version Text ab', 'open']);
+});
+
+await test('a note counts as open until the last version of its editor ends', async () => {
+  const { leave, merged, session } = await openRepair(
+    {},
+    { fileId: 'locked', notesInUse: () => [] },
+  );
+  const isClosed = async (): Promise<boolean> => {
+    let closed = false;
+    await whileNoteIsClosed('locked', async () => {
+      closed = true;
+    });
+    return closed;
+  };
+  assert.equal(await isClosed(), false);
+  leave();
+  await settle();
+  assert.equal(await isClosed(), false);
+  merged.resolve();
+  await session.versions.ended();
+  await settle();
+  assert.equal(await isClosed(), true);
 });
 
 await test('a closed editor that is not done at the limit leaves one draft', async () => {

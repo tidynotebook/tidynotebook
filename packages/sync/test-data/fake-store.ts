@@ -18,6 +18,7 @@ import {
   type RemoteChange,
   type SnapshotFile,
   type SnapshotRevision,
+  type WaitingWords,
 } from '../src/local-port.ts';
 
 /** One staged snapshot of the fake store. */
@@ -102,6 +103,10 @@ export class FakeStore implements LocalStore {
 
   /** The document of each note, as this fake device holds it. */
   readonly noteDocuments = new Map<string, Uint8Array>();
+
+  waitingWords(): Promise<readonly WaitingWords[]> {
+    return Promise.resolve([]);
+  }
 
   readNoteDocument(
     _account: string,
