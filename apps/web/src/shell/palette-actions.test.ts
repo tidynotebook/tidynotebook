@@ -22,6 +22,7 @@ const frame: PaletteFrame = {
   sidePanel: false,
   themeIcon: 'theme-system',
   note: null,
+  favourite: false,
   otherWorkspaces: [],
   templates: { status: 'loading' },
   notes: { notes: [], loading: false, complete: true },
@@ -31,6 +32,7 @@ const frame: PaletteFrame = {
       newNote: call('newNote'),
       newFolder: call('newFolder'),
       openToday: call('openToday'),
+      toggleFavourite: call('toggleFavourite'),
       toggleSidePanel: call('toggleSidePanel'),
       toggleSidebar: call('toggleSidebar'),
       cycleTheme: call('cycleTheme'),
@@ -95,7 +97,7 @@ await test('a note gives only the actions that it offers', () => {
   const none = idsOf({});
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
-    ['history', 'heading-link', 'print-note'],
+    ['history', 'favourite-note', 'heading-link', 'print-note'],
   );
   assert.equal(
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),

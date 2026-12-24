@@ -36,6 +36,17 @@ export function isRemovedDependency(name, dependency) {
   return name === '@sentry/node' && dependency === '@sentry/bundler-plugins';
 }
 
+/**
+ * The dependencies that `packageExtensions` of `pnpm-workspace.yaml` adds to a
+ * package whose manifest does not name them.
+ *
+ * @param {string} name
+ * @returns {readonly string[]}
+ */
+export function addedDependencies(name) {
+  return name === 'sharp' ? ['@img/sharp-wasm32'] : [];
+}
+
 /** @param {string} name */
 function excluded(name) {
   return (
@@ -162,7 +173,16 @@ export async function checkRuntimeDependencies(entry) {
     const peers = group(manifest.peerDependenciesMeta);
     /** @type {Array<['dependency' | 'peer', Record<string, unknown>]>} */
     const groups = [
-      ['dependency', { ...group(manifest.dependencies), ...optional }],
+      [
+        'dependency',
+        {
+          ...group(manifest.dependencies),
+          ...optional,
+          ...Object.fromEntries(
+            addedDependencies(name).map((key) => [key, '']),
+          ),
+        },
+      ],
       ['peer', group(manifest.peerDependencies)],
     ];
     for (const [type, entries] of groups) {

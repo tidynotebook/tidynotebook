@@ -25,6 +25,7 @@ const syntaxOnlyNodes = new Set([
   'HeaderMark',
   'EmphasisMark',
   'StrikethroughMark',
+  'HighlightMark',
   'CodeMark',
   'LinkMark',
   'MathMark',

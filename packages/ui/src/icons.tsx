@@ -14,6 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import { defaultIconSize, iconAttributes } from './icon-grid.ts';
+import { transitionState } from './motion.ts';
 
 /** Common properties for all icons. */
 export type IconProps = {
@@ -403,6 +404,20 @@ export function ChevronDownIcon(props: IconProps): ReactNode {
   );
 }
 
+/** The arrow of a group: it points right when closed and down when open. */
+export function DisclosureIcon({
+  open,
+  className = '',
+  ...props
+}: IconProps & { readonly open: boolean }): ReactNode {
+  return (
+    <ChevronRightIcon
+      {...props}
+      className={`${transitionState} ${open ? 'rotate-90' : ''} ${className}`}
+    />
+  );
+}
+
 /**
  * Two chevrons, one up and one down, for a switcher.
  *
@@ -568,6 +583,17 @@ export function StrikethroughIcon(props: IconProps): ReactNode {
       <path d="M16.5 7.5C15.8 6 14.2 5 12 5 9.2 5 7.5 6.4 7.5 8.3c0 1.5 1 2.6 3.2 3.2" />
       <path d="M4 12h16" />
       <path d="M7.5 16.5C8.2 18 9.8 19 12 19c2.8 0 4.5-1.4 4.5-3.3 0-.9-.3-1.6-1-2.2" />
+    </IconFrame>
+  );
+}
+
+/** A marker pen above a line, for highlighted text. */
+export function HighlightIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M9.5 11.5l6-7.5 4 3.5-6 7.5z" />
+      <path d="M9.5 11.5l-1.5 4 1.5 1.5 4-2" />
+      <path d="M4 20h16" />
     </IconFrame>
   );
 }
@@ -812,6 +838,15 @@ export function TemplateIcon(props: IconProps): ReactNode {
       <rect x="3" y="3" width="18" height="7" rx="1" />
       <rect x="3" y="14" width="9" height="7" rx="1" />
       <rect x="16" y="14" width="5" height="7" rx="1" />
+    </IconFrame>
+  );
+}
+
+/** A star: a favourite of the person. */
+export function StarIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M12 3l2.75 5.8 6.25.85-4.55 4.4 1.1 6.3L12 17.3l-5.55 3.05 1.1-6.3L3 9.65l6.25-.85L12 3z" />
     </IconFrame>
   );
 }

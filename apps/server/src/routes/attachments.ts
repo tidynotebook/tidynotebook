@@ -65,6 +65,22 @@ import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 /** The name of a download whose stored path holds none. */
 const fallbackAttachmentName = 'image';
 
+/** The checked image of an upload. A refusal removes the scratch file. */
+async function inspectUpload(path: string, declaredType: string) {
+  try {
+    const inspection = await inspectImage(path, declaredType);
+    if (inspection.ok) return inspection;
+    if (inspection.error === 'payload_too_large')
+      throw new PayloadTooLargeError(inspection.reason);
+    if (inspection.error === 'unsupported_media_type')
+      throw new UnsupportedMediaTypeError(inspection.reason);
+    throw new InvalidContentError(inspection.reason);
+  } catch (error) {
+    await unlink(path).catch(() => {});
+    throw error;
+  }
+}
+
 /**
  * Builds the attachment operation handlers.
  *
@@ -282,19 +298,7 @@ export function createAttachmentHandlers(
       }
 
       const digest = hasher.digest('hex');
-      const inspection = await inspectImage(tmpPath, declaredMimeType);
-      if (!inspection.ok) {
-        if (existsSync(tmpPath)) {
-          await unlink(tmpPath).catch(() => {});
-        }
-        if (inspection.error === 'payload_too_large') {
-          throw new PayloadTooLargeError(inspection.reason);
-        }
-        if (inspection.error === 'unsupported_media_type') {
-          throw new UnsupportedMediaTypeError(inspection.reason);
-        }
-        throw new InvalidContentError(inspection.reason);
-      }
+      const inspection = await inspectUpload(tmpPath, declaredMimeType);
 
       // The checked bytes reach the store before the row names them, so a
       // row of a temporary object always has its bytes. Bytes with no row go

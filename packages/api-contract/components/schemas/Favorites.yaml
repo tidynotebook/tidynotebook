@@ -1,0 +1,11 @@
+type: object
+description: The favorites of one member in one workspace.
+additionalProperties: false
+required:
+  - items
+properties:
+  items:
+    type: array
+    maxItems: 200
+    items:
+      $ref: './Favorite.yaml'

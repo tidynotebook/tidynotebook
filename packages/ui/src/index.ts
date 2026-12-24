@@ -57,6 +57,7 @@ export {
   toneSurfaceBlend,
   uiContrastMinimum,
 } from './themes/index.ts';
+export { accents, themeAccent, withAccent } from './themes/accents.ts';
 export { devicePaletteCss } from './device-palette.ts';
 export type { ThemeProblem } from './theme-rules.ts';
 export { themeColourLabels, themeProblems } from './theme-rules.ts';
@@ -179,6 +180,8 @@ export {
   transitionPanel,
   transitionPanelScrim,
   transitionRaise,
+  transitionSheet,
+  transitionSheetScrim,
   transitionSurface,
 } from './motion.ts';
 export {
@@ -247,6 +250,7 @@ export {
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
+  DisclosureIcon,
   CloseIcon,
   CodeIcon,
   CollapseAllIcon,
@@ -285,7 +289,9 @@ export {
   SettingsIcon,
   SignOutIcon,
   SortIcon,
+  StarIcon,
   StrikethroughIcon,
+  HighlightIcon,
   SunIcon,
   TableColumnAddIcon,
   TableColumnRemoveIcon,
@@ -418,7 +424,7 @@ export { Viewport, CanvasImage } from './primitives.tsx';
 export { FieldButton } from './controls.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
 export { tileClassName } from './choice-tile-classes.ts';
-export { TypefaceTile } from './choice-tile.tsx';
+export { AccentTile, ColourInput, TypefaceTile } from './choice-tile.tsx';
 export { Stepper } from './stepper.tsx';
 export { FieldGroup } from './controls.tsx';
 export { fieldLabelClassName } from './control-classes.ts';

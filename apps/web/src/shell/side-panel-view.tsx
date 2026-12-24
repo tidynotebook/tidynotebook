@@ -3,6 +3,8 @@ import {
   frameSideClass,
   frameSideSheetClass,
   PhoneSheetHeader,
+  transitionSheet,
+  transitionSheetScrim,
 } from '@tidynotebook/ui';
 import { FrameSeparator } from './frame-separator.tsx';
 import { sidePanelTitle } from './side-panel.ts';
@@ -22,7 +24,7 @@ export function SidePanel({
         <div
           aria-hidden="true"
           data-frame-side-scrim=""
-          className="fixed inset-0 z-30 bg-scrim/70"
+          className={`fixed inset-0 z-30 bg-scrim/70 ${transitionSheetScrim}`}
           onClickCapture={side.dropSecondTap}
           onClick={side.close}
         />
@@ -33,7 +35,7 @@ export function SidePanel({
         inert={sidebar.modal}
         hidden={!side.visible}
         onClickCapture={side.dropSecondTap}
-        className={`${side.overlay ? frameSideSheetClass : frameSideClass} ${side.visible ? 'flex' : 'hidden'}`}
+        className={`${side.overlay ? `${frameSideSheetClass} ${transitionSheet}` : frameSideClass} ${side.visible ? 'flex' : 'hidden'}`}
       >
         {side.overlay && (
           <PhoneSheetHeader

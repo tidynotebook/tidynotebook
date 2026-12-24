@@ -10,7 +10,10 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, record, root } from '../workspace.mjs';
-import { isRemovedDependency } from './runtime-dependencies.mjs';
+import {
+  addedDependencies,
+  isRemovedDependency,
+} from './runtime-dependencies.mjs';
 
 /** @param {unknown} value @returns {string} */
 function text(value) {
@@ -173,7 +176,10 @@ export async function dependencyNotices(entry) {
         notices,
       });
     }
-    const required = record(manifest.dependencies);
+    const required = {
+      ...record(manifest.dependencies),
+      ...Object.fromEntries(addedDependencies(name).map((key) => [key, ''])),
+    };
     const optional = record(manifest.optionalDependencies);
     for (const dependency of Object.keys({ ...required, ...optional }).sort()) {
       if (isRemovedDependency(name, dependency)) continue;
