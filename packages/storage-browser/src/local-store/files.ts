@@ -97,35 +97,56 @@ async function movedPaths(
   return { files, drafts };
 }
 
+/** The paths that some stored rows hold. */
+type RowsOf = (
+  rows: readonly unknown[],
+  read: (row: unknown) => readonly HeldPath[],
+) => readonly HeldPath[];
+
+/** Stops at a row that cannot be read. */
+const everyRow: RowsOf = (rows, read) => rows.flatMap((row) => read(row));
+
+/** Leaves out a row that cannot be read. */
+const readableRows: RowsOf = (rows, read) =>
+  rows.flatMap((row) => {
+    try {
+      return read(row);
+    } catch {
+      return [];
+    }
+  });
+
 /**
  * The paths of the queued saves and the kept texts of one partition. The
  * caller runs inside a transaction that covers the queue and the recovery
- * area.
+ * area. `rowsOf` decides what a row that cannot be read does.
  */
 async function pathsOfWork(
   { serverOrigin, tables }: LocalStoreContext,
   accountId: string,
   workspaceId: string,
+  rowsOf: RowsOf,
 ): Promise<readonly HeldPath[]> {
   const range = partitionRange(serverOrigin, accountId, workspaceId);
-  const held: HeldPath[] = [];
   const queued: unknown[] = await tables.queue
     .where('[serverOrigin+accountId+workspaceId+sequence]')
     .between(range.lower, range.upper, true, true)
     .toArray();
-  for (const row of queued)
-    for (const revision of validateQueueRow(row).input.revisions)
-      if (!revision.deleted)
-        held.push({ fileId: revision.fileId, path: revision.path });
   const kept: unknown[] = await tables.recovery
     .where('[serverOrigin+accountId+workspaceId+recoveryId]')
     .between(range.lower, range.upper, true, true)
     .toArray();
-  for (const row of kept) {
-    const record = validateRecovery(row);
-    held.push({ fileId: record.fileId, path: record.path });
-  }
-  return held;
+  return [
+    ...rowsOf(queued, (row) =>
+      validateQueueRow(row)
+        .input.revisions.filter((revision) => !revision.deleted)
+        .map(({ fileId, path }) => ({ fileId, path })),
+    ),
+    ...rowsOf(kept, (row) => {
+      const { fileId, path } = validateRecovery(row);
+      return [{ fileId, path }];
+    }),
+  ];
 }
 
 /** The entries without a repeat of the same path of the same file. */
@@ -137,6 +158,24 @@ function distinctPaths(held: readonly HeldPath[]): readonly HeldPath[] {
     seen.add(key);
     return true;
   });
+}
+
+/** Every path that the files and the waiting work of one partition hold. */
+function heldPathsOf(
+  files: readonly LocalFileSummary[],
+  accepted: Iterable<FileRow>,
+  work: readonly HeldPath[],
+): readonly HeldPath[] {
+  // A note in Trash holds no live path on the server, and a restore takes a
+  // free one there. While its deletion waits, its accepted path below still
+  // holds the name.
+  const held: HeldPath[] = [];
+  for (const file of files)
+    if (!file.deleted) held.push({ fileId: file.fileId, path: file.path });
+  for (const file of accepted)
+    if (file.acceptedPath !== null)
+      held.push({ fileId: file.fileId, path: file.acceptedPath });
+  return distinctPaths([...held, ...work]);
 }
 
 export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
@@ -218,19 +257,11 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
   const filesWithPaths = async (
     accountId: string,
     workspaceId: string,
+    rowsOf: RowsOf,
   ): Promise<Pick<LocalWorkspaceFiles, 'files' | 'heldPaths'>> => {
     const { files, accepted } = await localSummaries(accountId, workspaceId);
-    // A note in Trash holds no live path on the server, and a restore
-    // takes a free one there. While its deletion waits, its accepted
-    // path below still holds the name.
-    const held: HeldPath[] = [];
-    for (const file of files)
-      if (!file.deleted) held.push({ fileId: file.fileId, path: file.path });
-    for (const file of accepted)
-      if (file.acceptedPath !== null)
-        held.push({ fileId: file.fileId, path: file.acceptedPath });
-    held.push(...(await pathsOfWork(ctx, accountId, workspaceId)));
-    return { files, heldPaths: distinctPaths(held) };
+    const work = await pathsOfWork(ctx, accountId, workspaceId, rowsOf);
+    return { files, heldPaths: heldPathsOf(files, accepted, work) };
   };
 
   return {
@@ -273,7 +304,8 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
         db.transaction(
           'r',
           pathTables,
-          async () => (await filesWithPaths(accountId, workspaceId)).heldPaths,
+          async () =>
+            (await filesWithPaths(accountId, workspaceId, everyRow)).heldPaths,
         ),
       );
     },
@@ -291,7 +323,8 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
             syncProtocolVersion,
           );
           return {
-            ...(await filesWithPaths(accountId, workspaceId)),
+            // One damaged row must not hide every note.
+            ...(await filesWithPaths(accountId, workspaceId, readableRows)),
             synced: cursor !== null,
           };
         }),

@@ -43,3 +43,60 @@ await test('one read gives the files, the held paths and the state of the sync',
   await store.applyRemoteChanges('me', 'old', [], '1', null, 1);
   assert.equal((await store.readWorkspaceFiles('me', 'old')).synced, false);
 });
+
+const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      reject(request.error ?? new Error('The request failed.'));
+    };
+  });
+
+await test('a damaged row of the recovery area does not hide the notes', async (t) => {
+  const indexedDB = new IDBFactory();
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB,
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  await store.cacheServerNote('me', 'area', {
+    fileId: 'kept',
+    path: 'kept.md',
+    kind: 'note',
+    revisionId: 'head',
+    digest: await contentDigest('kept'),
+    text: 'kept',
+    document: startDocument('kept'),
+    epoch: 1,
+  });
+  for (const fileId of ['damaged', 'whole'])
+    await store.addRecovery('me', 'area', {
+      fileId,
+      path: `${fileId}.md`,
+      text: 'words',
+      reason: 'save_refused',
+    });
+
+  const [known] = await indexedDB.databases();
+  const database = await answerOf(indexedDB.open(known?.name ?? ''));
+  const recovery = database
+    .transaction('recovery', 'readwrite')
+    .objectStore('recovery');
+  const rows = await answerOf<{ fileId: string }[]>(recovery.getAll());
+  const damaged = rows.find((row) => row.fileId === 'damaged');
+  await answerOf(recovery.put({ ...damaged, path: 7 }));
+  database.close();
+
+  const read = await store.readWorkspaceFiles('me', 'area');
+  assert.deepEqual(
+    read.files.map(({ path }) => path),
+    ['kept.md'],
+  );
+  assert.deepEqual(
+    read.heldPaths.map(({ path }) => path),
+    ['kept.md', 'whole.md'],
+  );
+  await assert.rejects(store.listHeldPaths('me', 'area'));
+});

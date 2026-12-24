@@ -5,6 +5,7 @@ import {
   ancestorFolders,
   buildNoteTree,
   isListShown,
+  describesNotes,
   listFromDevice,
   mergeNotes,
   namesInUse,
@@ -401,4 +402,10 @@ await test('the list of the device shows the dates of the server and not the tim
     ],
   );
   assert.deepEqual(listFromDevice(null, files), []);
+
+  assert.equal(describesNotes(dates, files), true);
+  assert.equal(describesNotes(dates.slice(0, 1), files), false);
+  assert.equal(describesNotes([], files), false);
+  assert.equal(describesNotes(null, files), false);
+  assert.equal(describesNotes([], []), true);
 });

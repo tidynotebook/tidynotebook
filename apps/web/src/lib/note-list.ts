@@ -88,6 +88,24 @@ export function listFromDevice(
 }
 
 /**
+ * Whether the kept dates describe the notes of this device. A note with no
+ * kept date shows the time of its download, so the dates do not help when most
+ * of the downloaded notes have none.
+ */
+export function describesNotes(
+  dates: readonly ListedDates[] | null,
+  local: readonly LocalFileSummary[],
+): boolean {
+  if (dates === null) return false;
+  const dated = new Set(dates.map((date) => date.fileId));
+  const downloaded = local.filter(
+    (file) => file.kind === 'note' && !file.deleted && !file.localOnly,
+  );
+  const undated = downloaded.filter((file) => !dated.has(file.fileId));
+  return undated.length * 2 <= downloaded.length;
+}
+
+/**
  * Whether the notes can be drawn before the server lists them.
  *
  * A device that synced the workspace holds every note of it, so the list does

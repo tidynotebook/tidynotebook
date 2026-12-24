@@ -6,6 +6,7 @@ import type {
   LocalStore,
 } from '@tidynotebook/sync';
 import {
+  describesNotes,
   listFromDevice,
   mergeNotes,
   type NoteSummary,
@@ -111,5 +112,9 @@ export function useListedNotes(
     () => mergeNotes(listed?.files ?? listFromDevice(dates, local), local),
     [listed, dates, local],
   );
-  return { notes, holdsDates: dates !== null };
+  const holdsDates = useMemo(
+    () => describesNotes(dates, local),
+    [dates, local],
+  );
+  return { notes, holdsDates };
 }
