@@ -95,9 +95,9 @@ export function editorCommands(): Extension {
     // view.
     caretInView(),
     autocompletion({
-      // The list of notes after `[[` and `](`, and the slash menu of the
-      // blocks (issue 259).
-      override: [noteLinkCompletion, slashMenuCompletion],
+      // The list of notes after `[[` and `](`, the tags after `#`, and the
+      // slash menu of the blocks (issue 259).
+      override: [noteLinkCompletion, tagCompletion, slashMenuCompletion],
       icons: false,
       activateOnTyping: true,
       closeOnBlur: true,

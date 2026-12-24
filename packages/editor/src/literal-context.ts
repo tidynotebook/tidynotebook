@@ -26,6 +26,7 @@ export const literalNodes: ReadonlySet<string> = new Set([
   'Autolink',
   'URL',
   'Link',
+  'LinkReference',
   'Image',
   'Frontmatter',
 ]);
