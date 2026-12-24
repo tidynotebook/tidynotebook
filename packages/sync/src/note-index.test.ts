@@ -327,9 +327,10 @@ await test('a quoted text with a symbol has its mark in a note with an apostroph
     fileId: 'symbols',
     path: 'Symbols.md',
     revisionId: 'r1',
-    text: "It's `c++ (a [b a.b x\\y` and axb\n",
+    text: "It's `c++ (a [b a.b x\\y foo( 1* a) $5 [x]` and axb\n",
   };
-  for (const typed of ['c++', '(a', '[b', 'a.b', 'x\\y', 'x\\'])
+  const symbols = ['c++', '(a', '[b', 'a.b', 'x\\y', 'x\\'];
+  for (const typed of [...symbols, 'foo(', '1*', 'a)', '$5', '[x]'])
     assert.deepEqual(
       searchLocal(`"${typed}"`, [file])[0]?.excerpt.filter(
         (part) => part.marked,
@@ -337,6 +338,7 @@ await test('a quoted text with a symbol has its mark in a note with an apostroph
       [{ text: typed, marked: true }],
       typed,
     );
+  assert.equal(searchLocal('"c++', [file]).length, 1);
 });
 
 await test('a word with an apostrophe has a mark in the excerpt', () => {

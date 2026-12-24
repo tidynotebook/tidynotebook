@@ -37,13 +37,15 @@ function placesOf(
   const asTyped = parts.filter(
     (part) => isPreferred(part) && folded.includes(part.text),
   );
-  for (const [part, { text, terms }] of parts.entries()) {
+  for (const [part, { text, terms, exact }] of parts.entries()) {
     // The `c` of `c++` marks nothing by itself when the note holds `c++`.
     if (terms.length > 0 && asTyped.some((typed) => typed.text.includes(text)))
       continue;
     const found = placesOfText(
       folded,
-      terms.length === 1 && folded.includes("'") ? withApostrophe(text) : text,
+      !exact && terms.length === 1 && folded.includes("'")
+        ? withApostrophe(text)
+        : text,
       part,
     );
     places.push(...found);
