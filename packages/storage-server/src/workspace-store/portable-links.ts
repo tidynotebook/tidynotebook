@@ -21,6 +21,7 @@ import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
 import {
+  batchesOf,
   movedPathsOf,
   targetsOf,
   type PreparedNotes,
@@ -66,6 +67,9 @@ async function storedRewrite(
  * statement timeout.
  */
 const linksPerInsert = 10_000;
+
+/** The most text of one insert of search rows, for the same reason. */
+const searchTextPerInsert = 512 * 1024;
 
 /** Replaces search and link rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
@@ -118,17 +122,19 @@ export async function updateAcceptedIndexes(
     const indexed = await parseSearchableNote(text, tip.path);
     linked.push({ tip, body: indexed.body, targets: targetsOf(indexed.links) });
   }
-  await db.insert(searchIndex).values(
-    linked.map(({ tip, body }) => ({
-      workspaceId,
-      fileId: tip.fileId,
-      revisionId: tip.id,
-      path: tip.path,
-      title: noteTitle(tip.path),
-      body,
-      textRule: searchTextRule,
-    })),
-  );
+  const sized = linked.map((note) => ({ ...note, size: note.body.length }));
+  for (const part of batchesOf(sized, searchTextPerInsert))
+    await db.insert(searchIndex).values(
+      part.map(({ tip, body }) => ({
+        workspaceId,
+        fileId: tip.fileId,
+        revisionId: tip.id,
+        path: tip.path,
+        title: noteTitle(tip.path),
+        body,
+        textRule: searchTextRule,
+      })),
+    );
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );

@@ -268,12 +268,15 @@ async function planOf(
   });
 }
 
-/** Splits the notes into reads of a bounded size. */
-function batchesOf(notes: Plan['notes'], batchBytes: number): Plan['notes'][] {
-  const batches: Plan['notes'][number][][] = [];
+/** Splits notes into parts of a bounded size. A larger note is its own part. */
+export function batchesOf<T extends { readonly size: number }>(
+  notes: readonly T[],
+  mostSize: number,
+): T[][] {
+  const batches: T[][] = [];
   let size = Number.POSITIVE_INFINITY;
   for (const note of notes) {
-    if (size + note.size > batchBytes) {
+    if (size + note.size > mostSize) {
       batches.push([]);
       size = 0;
     }
