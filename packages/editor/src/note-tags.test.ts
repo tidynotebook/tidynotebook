@@ -10,9 +10,11 @@ import { extractTags } from '@tidynotebook/markdown';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import {
+  isClick,
   isTypedInFull,
-  matchingTags,
   noteTags,
+  opensOnClick,
+  standsForNoRow,
   tagAt,
   tagCompletion,
   tagsIn,
@@ -28,13 +30,16 @@ const choices: readonly TagChoice[] = [
   { name: 'prose', notes: 1 },
 ];
 
-function stateOf(text: string): EditorState {
+function stateOf(
+  text: string,
+  tags: readonly TagChoice[] = choices,
+): EditorState {
   return parsedWhole(
     EditorState.create({
       doc: text.replace('‸', ''),
       extensions: [
         noteMarkdown(),
-        noteTags({ choices: () => Promise.resolve(choices) }),
+        noteTags({ choices: () => Promise.resolve(tags) }),
       ],
     }),
   );
@@ -54,19 +59,36 @@ function tagsOfNote(text: string): readonly string[] {
   });
 }
 
+function caretState(text: string): EditorState {
+  return stateOf(text).update({ selection: { anchor: text.indexOf('‸') } })
+    .state;
+}
+
 async function complete(
   text: string,
   explicit = false,
+  tags?: readonly string[],
 ): Promise<CompletionResult | null> {
   const position = text.indexOf('‸');
   assert.notEqual(position, -1, 'the source needs a cursor');
   return tagCompletion(
-    new CompletionContext(stateOf(text), position, explicit),
+    new CompletionContext(
+      stateOf(
+        text,
+        tags?.map((name) => ({ name, notes: 1 })),
+      ),
+      position,
+      explicit,
+    ),
   );
 }
 
-async function labels(text: string, explicit = false) {
-  const result = await complete(text, explicit);
+async function labels(
+  text: string,
+  explicit = false,
+  tags?: readonly string[],
+) {
+  const result = await complete(text, explicit, tags);
   return result?.options.map(({ label }) => label) ?? null;
 }
 
@@ -147,6 +169,7 @@ await test('a position on a tag or at its edge finds it', () => {
 
 await test('the list has the best match first, then the most used tag', async () => {
   assert.deepEqual(await labels('A #pro‸'), [
+    '#pro',
     '#Projects',
     '#project',
     '#prose',
@@ -154,7 +177,7 @@ await test('the list has the best match first, then the most used tag', async ()
     '#side-project',
   ]);
   assert.deepEqual(await labels('A #PROJECT‸'), [
-    '#project',
+    '#PROJECT',
     '#Projects',
     '#work/project',
     '#side-project',
@@ -162,22 +185,56 @@ await test('the list has the best match first, then the most used tag', async ()
   assert.equal(await labels('A #nothing‸'), null);
 });
 
-await test('a tag that is complete and alone opens no list', () => {
-  assert.deepEqual(matchingTags(choices, 'home'), []);
-  assert.deepEqual(matchingTags(choices, 'HOME'), []);
+await test('a tag that is complete and alone opens no list', async () => {
+  assert.equal(await labels('A #home‸'), null);
+  assert.equal(await labels('A #HOME‸'), null);
+});
+
+/** The row that Enter takes in the open list, or null for none. */
+async function selectedRow(text: string, explicit = false) {
+  const rows = await labels(text, explicit);
+  assert.notEqual(rows, null, text);
+  return standsForNoRow(caretState(text)) ? null : (rows?.[0] ?? null);
+}
+
+await test('text that is no tag opens no list by itself', async () => {
+  const tags = ['sprint-12', 'staff-fff', 'party'];
+  for (const text of ['Issue #1‸', 'Issue #12‸', 'A #fff‸', 'A #art-‸'])
+    assert.equal(await labels(text, false, tags), null, text);
+  assert.deepEqual(await labels('Issue #1‸', true, tags), ['#sprint-12']);
+  assert.equal(standsForNoRow(caretState('Issue #1‸')), true);
+});
+
+await test('the typed tag is the first row, so Enter keeps it', async () => {
+  assert.deepEqual(await labels('Learn #art‸', false, ['party']), [
+    '#art',
+    '#party',
+  ]);
+  assert.deepEqual(await labels('A #hom‸'), ['#hom', '#home']);
+  assert.equal(await selectedRow('A #hom‸'), '#hom');
+  assert.equal(await selectedRow('A #pro‸ject, more'), '#project');
+  assert.equal(await selectedRow('A #‸'), null);
+  assert.equal(await selectedRow('A #‸budget', true), '#budget');
+});
+
+await test('the first row says whether the notes have the tag', async () => {
+  const detail = async (text: string) =>
+    (await complete(text))?.options[0]?.detail;
+  assert.equal(await detail('A #pro‸'), 'New tag');
+  assert.equal(await detail('A #Project‸'), '3 notes');
 });
 
 await test('a bare mark opens the list, but not at the start of a line', async () => {
   assert.equal((await labels('A #‸'))?.length, choices.length);
   assert.equal(await labels('#‸'), null);
   assert.equal((await labels('#‸', true))?.length, choices.length);
-  assert.deepEqual(await labels('#hom‸'), ['#home']);
-  assert.deepEqual(await labels('A [#hom‸]'), ['#home']);
+  assert.deepEqual(await labels('#hom‸'), ['#hom', '#home']);
+  assert.deepEqual(await labels('A [#hom‸]'), ['#hom', '#home']);
 });
 
 await test('a mark before a word opens no list, so Enter keeps the word', async () => {
   assert.equal(await labels('A #‸budget'), null);
-  assert.equal((await labels('A #‸budget', true))?.length, choices.length);
+  assert.equal((await labels('A #‸budget', true))?.length, choices.length + 1);
 });
 
 await test('literal text opens no list', async () => {
@@ -211,17 +268,13 @@ await test('an editor with no list of tags offers none', async () => {
   );
 });
 
-await test('Enter keeps its new line only after a tag typed in full', () => {
-  const full = (text: string, label: string) => {
-    const caret = text.indexOf('‸');
-    const { state } = stateOf(text).update({ selection: { anchor: caret } });
-    return isTypedInFull(state, label);
-  };
+await test('Enter makes a new line when the row stands in the text', () => {
+  const full = (text: string, label: string) =>
+    isTypedInFull(caretState(text), label);
   assert.equal(full('A #home‸', '#home'), true);
-  assert.equal(full('A #home‸, more', '#home'), true);
+  assert.equal(full('A #ho‸me, more', '#home'), true);
   assert.equal(full('A #hom‸', '#home'), false);
-  assert.equal(full('A #Home‸', '#home'), false, 'a choice corrects the case');
-  assert.equal(full('A #ho‸me', '#home'), false, 'a choice moves the caret');
+  assert.equal(full('A #Home‸', '#home'), false);
   assert.equal(full('`#home‸`', '#home'), false);
 });
 
@@ -231,12 +284,14 @@ await test('the property tags marks its tags and offers the others', async () =>
     tagsOfText(note('title: #no\ntags: [prose, "work/project"]')),
     ['22 prose', '30 work/project', '52 #home'],
   );
-  const list = await complete(note('tags: [prose, hom‸e]'));
-  assert.deepEqual(
-    [list?.from, list?.to, list?.options.map(({ label }) => label)],
-    [18, 22, ['home']],
-  );
-  assert.deepEqual(await labels(note('tags:\n  - hom‸')), ['home']);
+  const list = await complete(note('tags: [prose, pro‸ject]'));
+  assert.deepEqual([list?.from, list?.to], [18, 25]);
+  assert.equal(list?.options[0]?.label, 'project', 'the word that is there');
+  assert.deepEqual(await labels(note('tags:\n  - hom‸')), ['hom', 'home']);
+  const typed = caretState(note('tags:\n  - home‸'));
+  assert.equal(isTypedInFull(typed, 'home'), true);
+  assert.equal(standsForNoRow(typed), false);
+  assert.equal(standsForNoRow(caretState(note('tags: ‸'))), true);
   assert.equal(await labels(note('tags: ‸')), null, 'no letter, no list');
   assert.equal((await labels(note('tags: ‸'), true))?.length, choices.length);
   assert.equal(await labels(note('title: hom‸')), null);
@@ -250,4 +305,23 @@ await test('very long properties are read for no tag', () => {
     tagsOfText(long).map((tag) => tag.split(' ')[1]),
     ['#home'],
   );
+});
+
+await test('a click on a tag opens it, and one beside the caret edits it', () => {
+  const tag = { from: 0, to: 5 };
+  const atStart = caretState('‸#home');
+  assert.equal(opensOnClick(atStart, true, tag), false);
+  assert.equal(opensOnClick(atStart, false, tag), true, 'no focus');
+  assert.equal(opensOnClick(caretState('#home now‸'), true, tag), true);
+  const readOnly = EditorState.create({
+    doc: '#home',
+    extensions: EditorState.readOnly.of(true),
+  });
+  assert.equal(opensOnClick(readOnly, true, tag), true, 'only read');
+});
+
+await test('a drag from a tag is no click', () => {
+  const press = { clientX: 100, clientY: 50 };
+  assert.equal(isClick(press, { clientX: 102, clientY: 51 }), true);
+  assert.equal(isClick(press, { clientX: 130, clientY: 50 }), false);
 });

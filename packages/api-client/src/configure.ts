@@ -19,7 +19,16 @@ import {
 /** Returns the current bearer token, or undefined for a cookie session. */
 export type TokenProvider = () => Promise<string | undefined>;
 
+/** Whether a write to this path must not go now. */
+export type WriteHold = (path: string) => boolean;
+
+/** The code of a write that waits until the server names the account. */
+export const accountUnconfirmedCode = 'account_unconfirmed';
+
+class HeldWriteError extends Error {}
+
 let tokenProvider: TokenProvider | undefined;
+let writeHold: WriteHold | undefined;
 let interceptorsInstalled = false;
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -48,6 +57,14 @@ export function normalizeProblem(
   response: Response | undefined,
 ): ProblemDetails {
   if (isProblemDetails(error)) return error;
+  if (error instanceof HeldWriteError)
+    return {
+      type: 'about:blank',
+      title: 'The server did not name the account yet.',
+      status: 0,
+      code: accountUnconfirmedCode,
+      requestId: '',
+    };
   const aborted = error instanceof Error && error.name === 'AbortError';
   // Headers can say 200 while the body never finishes. That remains a
   // transport failure, rather than a permanent successful-status refusal.
@@ -71,14 +88,18 @@ export function normalizeProblem(
 /**
  * Points the generated client at one origin.
  *
- * The interceptors are installed once. Later calls only replace the base URL
- * and the token provider, so repeated configuration cannot stack handlers.
+ * The interceptors are installed once. Later calls only replace the base URL,
+ * the token provider and the hold, so repeated configuration cannot stack
+ * handlers. A write that `hold` names never reaches the transport, and its
+ * caller gets a problem as for a server that does not answer.
  */
 export function configureClient(
   baseUrl: string,
   token: TokenProvider | undefined,
+  hold?: WriteHold,
 ): void {
   tokenProvider = token;
+  writeHold = hold;
   client.setConfig({ baseUrl, credentials: 'include' });
   if (interceptorsInstalled) return;
   interceptorsInstalled = true;
@@ -86,6 +107,11 @@ export function configureClient(
     responseWithProgress(response, options.signal),
   );
   client.interceptors.request.use(async (request) => {
+    if (
+      request.method !== 'GET' &&
+      writeHold?.(new URL(request.url).pathname) === true
+    )
+      throw new HeldWriteError();
     const value = await tokenProvider?.();
     if (value !== undefined && value !== '')
       request.headers.set('authorization', `Bearer ${value}`);
