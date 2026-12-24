@@ -2,8 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { workspacePresenceColor } from '@tidynotebook/core';
 import {
   Badge,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  DisclosureIcon,
   FileTextIcon,
   FolderIcon,
   FolderOpenIcon,
@@ -142,13 +141,7 @@ function Disclosure({
         event.stopPropagation();
         onToggle();
       }}
-      glyph={
-        row.expanded ? (
-          <ChevronDownIcon className="text-muted" />
-        ) : (
-          <ChevronRightIcon className="text-muted" />
-        )
-      }
+      glyph={<DisclosureIcon open={row.expanded} className="text-muted" />}
     />
   ) : (
     <IconSlot

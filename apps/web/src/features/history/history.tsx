@@ -6,8 +6,7 @@ import {
   Inline,
   Badge,
   Button,
-  ChevronDownIcon,
-  ChevronRightIcon,
+  DisclosureIcon,
   EmptyState,
   HistoryIcon,
   ListRow,
@@ -691,11 +690,7 @@ function HistoryDetail({
                               className="inline-flex shrink-0 items-center text-muted"
                               aria-hidden="true"
                             >
-                              {selected ? (
-                                <ChevronDownIcon />
-                              ) : (
-                                <ChevronRightIcon />
-                              )}
+                              <DisclosureIcon open={selected} />
                             </span>
                             <span className="flex min-w-0 flex-1 flex-col text-left">
                               <span className="truncate text-body text-strong">

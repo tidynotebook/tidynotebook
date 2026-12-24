@@ -1,6 +1,7 @@
 /** A miniature theme uses the same variables as the page. */
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { applyTheme, type Theme } from './theme.ts';
+import type { ReactNode } from 'react';
+import type { Theme } from './theme.ts';
+import { useThemeColours } from './use-theme-colours.ts';
 import { Grid, Stack } from './primitives.tsx';
 /** Keep every family visible, including on a narrow phone. */
 export function ThemeFamilyGrid({
@@ -25,23 +26,12 @@ export function ThemePreview({
   readonly theme: Theme;
   readonly className?: string;
 }): ReactNode {
-  const root = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const element = root.current;
-    if (element)
-      applyTheme(
-        {
-          setAttribute: (name, value) => element.setAttribute(name, value),
-          setProperty: (name, value) => element.style.setProperty(name, value),
-        },
-        theme,
-      );
-  }, [theme]);
+  const root = useThemeColours<HTMLSpanElement>(theme);
   return (
     <span
       ref={root}
       aria-hidden="true"
-      className={`flex h-14 min-w-0 overflow-hidden bg-app ${className}`}
+      className={`flex h-14 min-w-0 overflow-hidden bg-app forced-color-adjust-none ${className}`}
     >
       <Stack
         as="span"

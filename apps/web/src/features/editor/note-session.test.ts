@@ -299,6 +299,104 @@ await test('a pause writes the draft, and a longer pause creates one version', a
   assert.equal(versions.length, 1);
 });
 
+/** Types one more letter each 100 ms and never pauses. */
+async function typeWithNoPause(
+  { type, clock }: Pick<ReturnType<typeof openNote>, 'type' | 'clock'>,
+  start: string,
+  ms: number,
+): Promise<void> {
+  for (let at = 100; at <= ms; at += 100) {
+    type(`${start}${'a'.repeat(at / 100)}`);
+    await clock.pass(100);
+  }
+}
+
+await test('typing with no pause gets a version each ten seconds', async () => {
+  const opened = openNote();
+  const lengths = (): number[] =>
+    opened.versions.map(({ text }) => text.length);
+  await typeWithNoPause(opened, '', 9900);
+  assert.deepEqual(lengths(), []);
+  await typeWithNoPause(opened, '', 25_000);
+  assert.equal(lengths().length, 3);
+  await opened.clock.pass(2500);
+  assert.equal(lengths().length, 4);
+  assert.equal(lengths().at(-1), 250);
+  await opened.clock.pass(60_000);
+  assert.equal(lengths().length, 4);
+});
+
+await test('short pauses give no more versions than before', async () => {
+  const opened = openNote();
+  for (let burst = 1; burst <= 5; burst += 1) {
+    await typeWithNoPause(opened, 'Text ', 3000);
+    await opened.clock.pass(2500);
+    assert.equal(opened.versions.length, burst);
+  }
+});
+
+for (const keyAfter of [true, false])
+  await test(`a heading gives the name at the pause and not during the typing, with a later key: ${keyAfter}`, async () => {
+    const { session, type, clock, versions } = openNote({
+      input: { notesInUse: () => [] },
+    });
+    session.name.adopt('Work/New note.md');
+    for (let at = 0; at < 99; at += 1) {
+      type(`# Plan ${'a'.repeat(at + 1)}`);
+      await clock.pass(100);
+    }
+    type('# Plan b');
+    await clock.pass(100);
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      ['Work/New note.md'],
+    );
+    if (keyAfter) type('# Plan bc');
+    await clock.pass(2500);
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      ['Work/New note.md', `Work/Plan ${keyAfter ? 'bc' : 'b'}.md`],
+    );
+    await clock.pass(60_000);
+    assert.equal(versions.length, 2);
+  });
+
+await test('typing with no pause gets no version in Trash or without the right to write', async () => {
+  const reader = openNote({ input: { readOnly: true } });
+  await typeWithNoPause(reader, 'Text ', 12_000);
+  assert.deepEqual(reader.versions, []);
+  const trashed = openNote();
+  await typeWithNoPause(trashed, 'Text ', 5000);
+  await trashed.session.trash();
+  await trashed.clock.pass(60_000);
+  assert.deepEqual(trashed.versions, []);
+});
+
+await test('work of another person during a version writes the draft after its end', async () => {
+  const { promise: stored, resolve: store } = Promise.withResolvers<void>();
+  const { session, type, clock, log } = openNote({
+    store: {
+      checkpoint: async ({ text }) => {
+        await stored;
+        log.push(`version ${text}`);
+        return null;
+      },
+    },
+  });
+  type('Text a');
+  await clock.pass(2500);
+  log.length = 0;
+  session.received(() => 'Live Text a');
+  await clock.pass(3000);
+  assert.deepEqual(log, []);
+  store();
+  await clock.pass(1000);
+  assert.deepEqual(log, ['version Text a', 'draft Live Text a']);
+  session.received(() => 'More Live Text a');
+  await settle();
+  assert.equal(log.at(-1), 'draft More Live Text a');
+});
+
 await test('a save on demand ends after the version of the last keys', async () => {
   const { promise: stored, resolve: store } = Promise.withResolvers<void>();
   const texts: string[] = [];

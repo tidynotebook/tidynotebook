@@ -1,7 +1,7 @@
 const priorityStyles = {
   1: 'bg-danger',
   2: 'bg-priority-two',
-  3: 'bg-accent',
+  3: 'bg-info',
   4: 'border border-current text-edge',
 };
 
