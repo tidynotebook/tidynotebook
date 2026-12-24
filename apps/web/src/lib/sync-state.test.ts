@@ -104,18 +104,40 @@ await test('every notice that changes the queue reads the queue', () => {
 });
 
 await test('a recovered connection rechecks the account without polling it on every change', () => {
-  assert.equal(noticeRechecksAccount({ kind: 'account-locked' }, true), true);
-  assert.equal(noticeRechecksAccount({ kind: 'connected' }, false), true);
-  assert.equal(noticeRechecksAccount({ kind: 'connected' }, true), false);
+  const rechecks = (
+    notice: SyncNotice,
+    confirmed: boolean,
+    connectedBefore = false,
+  ) => noticeRechecksAccount(notice, { confirmed, connectedBefore });
+  assert.equal(rechecks({ kind: 'account-locked' }, true), true);
+  assert.equal(rechecks({ kind: 'connected' }, false), true);
+  assert.equal(rechecks({ kind: 'connected' }, true), false);
+  assert.equal(rechecks({ kind: 'connected' }, true, true), true);
+  const ended: SyncNotice = { kind: 'paused', reason: 'session' };
+  assert.equal(rechecks(ended, false), true);
+  assert.equal(rechecks(ended, true, true), false);
+  const other: SyncNotice = { kind: 'paused', reason: 'other-account' };
+  assert.equal(rechecks(other, false), true);
+  assert.equal(rechecks(other, true, true), false);
   for (const notice of notices) {
-    if (notice.kind !== 'connected' && !noticeNeedsConsent(notice))
-      assert.equal(noticeRechecksAccount(notice, false), false);
+    if (
+      notice.kind !== 'connected' &&
+      !noticeNeedsConsent(notice) &&
+      !(
+        notice.kind === 'paused' &&
+        (notice.reason === 'session' || notice.reason === 'other-account')
+      )
+    )
+      assert.equal(rechecks(notice, false), false);
   }
 });
 
 await test('a missing consent rechecks the account and never reads as saved', () => {
   const notice: SyncNotice = { kind: 'paused', reason: 'consent' };
-  assert.equal(noticeRechecksAccount(notice, true), true);
+  assert.equal(
+    noticeRechecksAccount(notice, { confirmed: true, connectedBefore: false }),
+    true,
+  );
   assert.deepEqual(notices.filter(noticeNeedsConsent), [notice]);
   const state = syncStateOfNotice(notice);
   assert.deepEqual(state, { kind: 'consent' });
