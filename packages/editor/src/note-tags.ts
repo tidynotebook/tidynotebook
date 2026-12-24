@@ -11,7 +11,10 @@
  */
 import {
   closeCompletion,
+  completionStatus,
+  currentCompletions,
   selectedCompletion,
+  setSelectedCompletion,
   type Completion,
   type CompletionContext,
   type CompletionResult,
@@ -19,8 +22,8 @@ import {
 import { syntaxTree } from '@codemirror/language';
 import {
   Facet,
+  EditorState,
   Prec,
-  type EditorState,
   type Extension,
   type Range,
 } from '@codemirror/state';
@@ -33,6 +36,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import {
+  readTag,
   restOfTag,
   scanTags,
   tagBeingTyped,
@@ -92,20 +96,33 @@ export function tagAt(state: EditorState, position: number): TagMark | null {
   );
 }
 
+/**
+ * Whether a click on a tag opens it. A click on a tag that the caret touches
+ * places the caret, so a tag stays editable. A selection that no person sees,
+ * in a note that they only read or that has no focus, does not count.
+ */
+export function opensOnClick(
+  state: EditorState,
+  focused: boolean,
+  tag: PreviewRange,
+): boolean {
+  const { from, to } = state.selection.main;
+  return !focused || state.readOnly || to < tag.from || from > tag.to;
+}
+
 function tagDecorations(view: EditorView): DecorationSet {
   const { state } = view;
-  const { from: start, to: end } = state.selection.main;
   const opens = state.facet(tagSource).onOpenTag !== undefined;
   const marks: Range<Decoration>[] = tagsIn(state, view.visibleRanges).map(
-    ({ from, to }) =>
+    (tag) =>
       Decoration.mark({
         class:
-          opens && (end < from || start > to)
+          opens && opensOnClick(state, view.hasFocus, tag)
             ? 'cm-np-tag cm-np-tag-opens'
             : 'cm-np-tag',
         // A tag is a name and not a word of a language.
         attributes: { spellcheck: 'false' },
-      }).range(from, to),
+      }).range(tag.from, tag.to),
   );
   return Decoration.set(marks);
 }
@@ -123,6 +140,8 @@ const tagMarks = ViewPlugin.fromClass(
         update.docChanged ||
         update.selectionSet ||
         update.viewportChanged ||
+        update.focusChanged ||
+        update.startState.readOnly !== update.state.readOnly ||
         syntaxTree(update.startState) !== syntaxTree(update.state)
       )
         this.decorations = tagDecorations(update.view);
@@ -134,10 +153,6 @@ const tagMarks = ViewPlugin.fromClass(
 const tagTheme = EditorView.baseTheme({
   '.cm-np-tag': { color: 'var(--notes-accent-text)' },
   '.cm-np-tag-opens': { cursor: 'pointer' },
-  '.cm-np-tag-opens:hover': {
-    textDecorationLine: 'underline',
-    textUnderlineOffset: '3px',
-  },
 });
 
 /** The most tags that the list shows. */
@@ -152,7 +167,7 @@ function rank(key: string, typed: string): number | null {
 }
 
 /** The tags that match the typed text, the best and most used first. */
-export function matchingTags(
+function matchingTags(
   choices: readonly TagChoice[],
   typed: string,
 ): readonly TagChoice[] {
@@ -161,8 +176,6 @@ export function matchingTags(
     const score = rank(tagKey(choice.name), query);
     return score === null ? [] : [{ choice, score }];
   });
-  // A list with only the word that stands there already offers nothing.
-  if (ranked.every(({ score }) => score === 0)) return [];
   return ranked
     .sort(
       (left, right) =>
@@ -174,50 +187,102 @@ export function matchingTags(
     .map(({ choice }) => choice);
 }
 
-function tagOption({ name, notes }: TagChoice): Completion {
+function tagRow(name: string, detail: string): Completion {
+  return { label: `#${name}`, detail, type: 'text' };
+}
+
+function noteCount(notes: number): string {
+  return `${notes.toLocaleString('en')} ${notes === 1 ? 'note' : 'notes'}`;
+}
+
+/** The place of the tag at the caret, also its part after the caret. */
+type TagPlace = PreviewRange & {
+  /** The name up to the caret. */
+  readonly typed: string;
+  /** The full name that stands there. */
+  readonly name: string;
+};
+
+function tagPlace(state: EditorState, pos: number): TagPlace | null {
+  const line = state.doc.lineAt(pos);
+  const typed = tagBeingTyped(line.text.slice(0, pos - line.from));
+  if (typed === null) return null;
+  const from = line.from + typed.from;
+  if (insideLiteral(state, from + 1)) return null;
+  const rest = restOfTag(line.text.slice(pos - line.from));
   return {
-    label: `#${name}`,
-    detail: `${notes.toLocaleString('en')} ${notes === 1 ? 'note' : 'notes'}`,
-    type: 'text',
+    from,
+    to: pos + rest.length,
+    typed: typed.query,
+    name: `${typed.query}${rest}`,
   };
 }
 
 /**
  * Offers the tags of the notes after a `#`.
  *
- * A choice replaces the whole tag, also its part after the caret. The list
- * waits for the first letter in two places: at the start of a line, where a
- * `#` starts a heading as often as a tag, and before a word, where a person
- * makes a tag of that word and Enter must not replace it.
+ * The first row is the tag that stands in the text, so Enter keeps it, and a
+ * person moves to another row to take that one. Text that is no tag, such as
+ * `#1`, opens no list by itself. The list also waits for the first letter in
+ * two places: at the start of a line, where a `#` starts a heading as often as
+ * a tag, and before a word, where a person makes a tag of that word.
  */
 export async function tagCompletion(
   context: CompletionContext,
 ): Promise<CompletionResult | null> {
   const { state, pos } = context;
   const { choices } = state.facet(tagSource);
-  if (choices === undefined) return null;
-  const line = state.doc.lineAt(pos);
-  const typed = tagBeingTyped(line.text.slice(0, pos - line.from));
-  if (typed === null) return null;
-  const rest = restOfTag(line.text.slice(pos - line.from));
-  if (
-    typed.query === '' &&
-    (typed.from === 0 || rest !== '') &&
-    !context.explicit
-  )
-    return null;
-  const from = line.from + typed.from;
-  if (insideLiteral(state, from + 1)) return null;
-  const options = matchingTags(await choices(), typed.query).map(tagOption);
-  if (context.aborted || options.length === 0) return null;
-  return { from, to: pos + rest.length, options, filter: false };
+  const place = choices === undefined ? null : tagPlace(state, pos);
+  if (choices === undefined || place === null) return null;
+  const { from, to, typed, name } = place;
+  const waits =
+    typed === ''
+      ? name !== '' || from === state.doc.lineAt(pos).from
+      : readTag(typed) === null;
+  if (waits && !context.explicit) return null;
+  const known = await choices();
+  if (context.aborted) return null;
+  const key = tagKey(name);
+  const others = matchingTags(known, typed).filter(
+    (choice) => tagKey(choice.name) !== key,
+  );
+  if (others.length === 0) return null;
+  const same = known.find((choice) => tagKey(choice.name) === key);
+  const rows = others.map((choice) =>
+    tagRow(choice.name, noteCount(choice.notes)),
+  );
+  if (readTag(name) !== null)
+    rows.unshift(
+      tagRow(name, same === undefined ? 'New tag' : noteCount(same.notes)),
+    );
+  return { from, to, options: rows, filter: false };
 }
 
-/** Whether the text before the caret is already the tag of a choice. */
+/** Whether the text at the caret is no tag, so no row of a list stands for it. */
+export function standsForNoRow(state: EditorState): boolean {
+  const place = tagPlace(state, state.selection.main.head);
+  return place !== null && readTag(place.name) === null;
+}
+
+/**
+ * Selects no row when the list opens and no row stands for the text, so Enter
+ * takes a row only after a person moved to it.
+ */
+const noRowForNoTag = EditorState.transactionExtender.of(
+  ({ docChanged, startState }) =>
+    !docChanged &&
+    completionStatus(startState) !== null &&
+    currentCompletions(startState).length === 0 &&
+    standsForNoRow(startState)
+      ? { effects: setSelectedCompletion(-1) }
+      : null,
+);
+
+/** Whether the tag at the caret is already the text of a row. */
 export function isTypedInFull(state: EditorState, label: string): boolean {
   const { empty, head } = state.selection.main;
-  const tag = empty ? tagAt(state, head) : null;
-  return tag?.to === head && state.sliceDoc(tag.from, tag.to) === label;
+  const place = empty ? tagPlace(state, head) : null;
+  return place !== null && state.sliceDoc(place.from, place.to) === label;
 }
 
 /**
@@ -239,28 +304,66 @@ export const enterAfterFullTag = Prec.highest(
   ]),
 );
 
+/** The furthest that a pointer moves in a click, in pixels. */
+const clickReach = 4;
+
+type Point = { readonly clientX: number; readonly clientY: number };
+
+/** Whether a press that ends here is a click and no selection of text. */
+export function isClick(press: Point, end: Point): boolean {
+  return (
+    Math.hypot(end.clientX - press.clientX, end.clientY - press.clientY) <=
+    clickReach
+  );
+}
+
 /**
- * Opens the tag that a plain click or tap hits, as a link opens. A click on a
- * tag that the selection touches places the caret, so a tag stays editable.
+ * Opens the tag that a plain click or tap hits, as a link opens.
+ *
+ * The press decides which tag that is, because it moves the caret into the
+ * tag. The tag opens at the end of the click, so a drag from a tag selects
+ * text. A tap leaves the caret and the keyboard of a phone as they are.
  */
-const openTagOnClick = EditorView.domEventHandlers({
-  mousedown: (event, view): boolean => {
-    const { onOpenTag } = view.state.facet(tagSource);
-    if (onOpenTag === undefined || event.button !== 0 || event.shiftKey)
-      return false;
-    if (
-      !(event.target instanceof Element) ||
-      event.target.closest('.cm-np-tag-opens') === null
-    )
-      return false;
-    const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
-    const tag = position === null ? null : tagAt(view.state, position);
-    if (tag === null) return false;
-    onOpenTag(tag.key);
-    event.preventDefault();
-    return true;
+const openTagOnClick = ViewPlugin.fromClass(
+  class {
+    press: (Point & { readonly key: string }) | null = null;
+    touch = false;
   },
-});
+  {
+    eventHandlers: {
+      pointerdown(event): void {
+        this.touch = event.pointerType === 'touch';
+      },
+      mousedown(event, view): boolean {
+        this.press = null;
+        if (
+          event.button !== 0 ||
+          event.shiftKey ||
+          !(event.target instanceof Element) ||
+          event.target.closest('.cm-np-tag-opens') === null
+        )
+          return false;
+        const { clientX, clientY } = event;
+        const position = view.posAtCoords({ x: clientX, y: clientY });
+        const tag = position === null ? null : tagAt(view.state, position);
+        if (tag === null) return false;
+        this.press = { clientX, clientY, key: tag.key };
+        if (this.touch) event.preventDefault();
+        return this.touch;
+      },
+      click(event, view): boolean {
+        const { press } = this;
+        this.press = null;
+        const { onOpenTag } = view.state.facet(tagSource);
+        if (press === null || onOpenTag === undefined || !isClick(press, event))
+          return false;
+        event.preventDefault();
+        onOpenTag(press.key);
+        return true;
+      },
+    },
+  },
+);
 
 const openTagAtCaret = keymap.of([
   {
@@ -281,6 +384,7 @@ export function noteTags(source: NoteTagSource = {}): Extension {
     tagSource.of(source),
     tagMarks,
     tagTheme,
+    noRowForNoTag,
     openTagOnClick,
     openTagAtCaret,
   ];
