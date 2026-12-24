@@ -1,0 +1,68 @@
+get:
+  operationId: listFavorites
+  summary: List the favorites of the signed in member.
+  description: >-
+    Gives the notes and folders that the signed in account put at the top of
+    its sidebar in this workspace, in the order of the account. A favorite can
+    name a note in Trash or a folder that is gone, but not a note that was
+    deleted for good. The favorites of another member are never part of the
+    answer.
+  tags:
+    - workspaces
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/FavoritesAccount.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Favorites.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
+post:
+  operationId: changeFavorites
+  summary: Change the favorites of the signed in member.
+  description: >-
+    Applies the changes in their order to the list of the signed in account in
+    this workspace, and gives the list after them. A change that names an item
+    that is not in the list changes nothing. A batch applies one time, so a
+    device can send it again with the same identifier when its answer was lost.
+    The list holds at most 200 items, and an item after that is not added.
+  tags:
+    - workspaces
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/FavoritesAccount.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/FavoriteChanges.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Favorites.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '422':
+      $ref: '../components/responses/UnprocessableContent.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

@@ -1,5 +1,10 @@
 import { signOut as signOutRequest } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
+import {
+  forgetFavourites,
+  forgetIdleFavourites,
+} from '../lib/forget-favourites.ts';
+import { forgetOpenedNotes } from '../lib/opened-notes.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
@@ -25,7 +30,18 @@ export function revokeSessionViaClient(): Promise<void> {
     });
 }
 
-/** Removes the private data of an account and the shared items it can see. */
+function forgetOpened(accountId: string | null): void {
+  try {
+    forgetOpenedNotes(accountId);
+  } catch {
+    // A browser with no storage holds no record.
+  }
+}
+
+/**
+ * Removes the private data of an account, the shared items it can see, its
+ * opened notes and its favourites, also with a change that waits.
+ */
 export async function clearAccount(
   store: LocalStore | null,
   accountId: string,
@@ -35,6 +51,12 @@ export async function clearAccount(
   } catch {
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.
+  }
+  forgetOpened(accountId);
+  try {
+    forgetFavourites(accountId);
+  } catch {
+    // A page with no local storage holds no favourites.
   }
   await store?.clearPrivateData(accountId);
 }
@@ -100,9 +122,10 @@ export async function signOutKeepingWork(
   revokeSession: () => Promise<void> = revokeSessionViaClient,
 ): Promise<void> {
   await revokeSession();
-  if (store === null) return;
+  forgetOpened(null);
   try {
-    await store.clearIdleAccounts(null);
+    forgetIdleFavourites(null);
+    await store?.clearIdleAccounts(null);
   } catch {
     // Stated above.
   }

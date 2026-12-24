@@ -93,6 +93,7 @@ An iPhone, an iPad and Firefox do not give these functions to web apps.
 On a Mac, press <kbd>Cmd</kbd> in place of <kbd>Ctrl</kbd>.
 
 - <kbd>Ctrl + P</kbd>: search for notes, to-dos and actions
+- <kbd>Ctrl + Alt + N</kbd>: make a new note
 - <kbd>Ctrl + F</kbd>: find words in the open note
 - <kbd>Ctrl + B</kbd> and <kbd>Ctrl + I</kbd>: bold and italic
 - <kbd>Ctrl + K</kbd>: add a link

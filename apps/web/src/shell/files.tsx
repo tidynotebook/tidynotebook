@@ -40,6 +40,7 @@ import {
 import { msUntilRevalidate } from '../lib/revalidate.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
+import { useFavourites } from './favourites-context.ts';
 import {
   type FilesValue,
   FilesContext,
@@ -400,6 +401,7 @@ function useEmptyFolders(
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
   readonly removeEmptyFolders: (folder: string) => void;
 } {
+  const { followFolder } = useFavourites();
   const [remembered, setRemembered] = useState<readonly string[]>(() =>
     readEmptyFolders(workspaceId),
   );
@@ -446,8 +448,9 @@ function useEmptyFolders(
         remember(next);
         return next;
       });
+      followFolder(fromFolder, toFolder);
     },
-    [remember],
+    [remember, followFolder],
   );
 
   const removeEmptyFolders = useCallback(

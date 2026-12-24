@@ -118,6 +118,10 @@ export const treeRowLeadingClassName = 'ui-sidebar-leading';
 export const treeRowNameClassName =
   'ui-sidebar-name cursor-pointer truncate rounded-md border-0 bg-transparent text-left text-inherit no-underline';
 
+/** The text of a name, which can take two lines where a finger uses the row. */
+export const treeNameTextClassName =
+  'min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere coarse:max-md:line-clamp-2';
+
 /** The indent comes from the shared role for every level. */
 export function treeIndentCount(level: number): number {
   return Math.max(0, level - 1);

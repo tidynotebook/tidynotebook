@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NoteScreenActions } from '../features/editor/note-actions-context.ts';
+import { rankActions } from '../lib/palette-ranking.ts';
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
+import { actionRowsOf, markOf } from './use-palette-rows.ts';
 
 const calls: string[] = [];
 const call =
@@ -20,6 +22,7 @@ const frame: PaletteFrame = {
   sidePanel: false,
   themeIcon: 'theme-system',
   note: null,
+  favourite: false,
   otherWorkspaces: [],
   templates: { status: 'loading' },
   notes: { notes: [], loading: false, complete: true },
@@ -29,11 +32,13 @@ const frame: PaletteFrame = {
       newNote: call('newNote'),
       newFolder: call('newFolder'),
       openToday: call('openToday'),
+      toggleFavourite: call('toggleFavourite'),
       toggleSidePanel: call('toggleSidePanel'),
       toggleSidebar: call('toggleSidebar'),
       cycleTheme: call('cycleTheme'),
       openShortcuts: call('openShortcuts'),
       openSettings: call('openSettings'),
+      moveNote: () => calls.push('moveNote'),
     },
   },
 };
@@ -92,7 +97,7 @@ await test('a note gives only the actions that it offers', () => {
   const none = idsOf({});
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
-    ['history', 'heading-link', 'print-note'],
+    ['history', 'favourite-note', 'heading-link', 'print-note'],
   );
   assert.equal(
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),
@@ -108,4 +113,23 @@ await test('an action runs the command that the frame has at that moment', () =>
   for (const { id, run } of actions)
     if (id === 'add-task' || id === 'new-note') run?.();
   assert.deepEqual(calls, ['go /w/w/tasks/today?add=1', 'newest plans']);
+});
+
+await test('Enter runs no guessed action and no move to Trash by itself', () => {
+  const actions = paletteActions({
+    ...frame,
+    note: { ...note, deleteAndLeave: () => {}, moveToFolder: () => {} },
+  });
+  const listed = (query: string) => actionRowsOf(rankActions(query, actions));
+  for (const query of ['remote', 'removed', 'delegate', 'deplete', 'moved']) {
+    const rows = listed(query);
+    assert.equal(markOf(rows, null), -1, query);
+    assert.ok(!rows.some(({ id }) => id.endsWith('move-note-to-trash')), query);
+  }
+  assert.equal(listed('moved')[0]?.id, 'palette-action-move-note');
+  const remove = listed('remove');
+  assert.equal(remove[0]?.id, 'palette-action-move-note-to-trash');
+  assert.equal(markOf(remove, null), -1);
+  assert.equal(markOf(remove, remove[0].id), 0);
+  assert.equal(markOf(listed('new note'), null), 0);
 });
