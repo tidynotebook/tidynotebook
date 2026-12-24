@@ -24,7 +24,8 @@ folder where that app keeps them, or its Markdown export.
 
    The app shows how many notes and pictures come in and which files stay out.
    Nothing changes before you select **Import**. You can choose the folder that
-   gets the notes, or put everything in a new folder.
+   gets the notes, or put everything in a new folder. If your files have one top
+   folder, the new folder takes its place.
 
 4. **Select Import**
 

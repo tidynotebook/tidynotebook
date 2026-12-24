@@ -12,7 +12,11 @@ function source(path: string, content: string | Uint8Array = 'x'): SourceFile {
   return { path, size: bytes.length, read: () => Promise.resolve(bytes) };
 }
 
-const keepBoth = { folder: '', sameName: 'keep-both' } as const;
+const keepBoth = {
+  folder: '',
+  newFolder: false,
+  sameName: 'keep-both',
+} as const;
 
 function paths(
   sources: readonly SourceFile[],
@@ -47,7 +51,7 @@ async function imported(
 await test('a name in use gets a number, or its file stays out', () => {
   assert.deepEqual(paths([source('a.md')], ['A.md']), ['a 2.md']);
   const plan = planImport([source('a.md')], ['A.md'], {
-    folder: '',
+    ...keepBoth,
     sameName: 'skip',
   });
   assert.deepEqual(plan.files, []);
@@ -62,14 +66,43 @@ await test('two files of one import never get one name', () => {
   ]);
 });
 
-await test('a new folder receives the notes and the images', () => {
+await test('a folder receives the notes and the images', () => {
+  const sources = [
+    source('n/a.md'),
+    source('n/attachments/p.png'),
+    source('.obsidian/app.json'),
+  ];
   assert.deepEqual(
-    paths([source('n/a.md'), source('n/p.png')], [], {
-      folder: 'In',
-      sameName: 'skip',
-    }).toSorted(),
-    ['In/n/a.md', 'attachments/In/n/p.png'],
+    paths(sources, [], { ...keepBoth, folder: 'In' }).toSorted(),
+    ['In/n/a.md', 'attachments/In/n/attachments/p.png'],
   );
+  // A new folder takes the place of the single top folder of the files.
+  const inNew = { ...keepBoth, folder: 'In', newFolder: true };
+  assert.deepEqual(paths(sources, [], inNew).toSorted(), [
+    'In/a.md',
+    'attachments/In/p.png',
+  ]);
+  assert.deepEqual(paths([source('n/a.md'), source('b.md')], [], inNew), [
+    'In/n/a.md',
+    'In/b.md',
+  ]);
+});
+
+await test('links hold when a new folder takes the place of the top one', async () => {
+  const texts = await imported(
+    [
+      source('v/a.md', '[b](sub/b.md) [[sub/b]] ![p](media/p.png)'),
+      source('v/sub/b.md', '[a](../a.md)'),
+      source('v/media/p.png', png),
+    ],
+    [],
+    { ...keepBoth, folder: 'In', newFolder: true },
+  );
+  assert.equal(
+    texts['In/a.md'],
+    '[b](sub/b.md) [sub/b](sub/b.md) ![p](../attachments/In/media/p.png)',
+  );
+  assert.equal(texts['In/sub/b.md'], '[a](../a.md)');
 });
 
 await test('a path that leaves its folder stays out', () => {

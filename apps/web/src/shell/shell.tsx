@@ -180,7 +180,11 @@ function ShellFrame({
           )}
           <SettingsModalHost
             workspaceId={workspaceId}
-            onImport={() => frame.openDialog({ kind: 'import', folder: '' })}
+            onImport={
+              frame.readOnly
+                ? undefined
+                : () => frame.openDialog({ kind: 'import', folder: '' })
+            }
           />
           <WorkspaceToasts workspaceId={workspaceId} />
           {frame.signOut.dialog}

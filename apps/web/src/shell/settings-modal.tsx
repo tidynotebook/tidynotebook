@@ -116,7 +116,7 @@ export function SettingsModalHost({
   onImport,
 }: {
   readonly workspaceId: string;
-  readonly onImport: () => void;
+  readonly onImport: (() => void) | undefined;
 }): ReactNode {
   const location = useLocation();
   const navigate = useNavigate();

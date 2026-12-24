@@ -126,6 +126,7 @@ function PreviewStep({
   const folder = folderOf(choices);
   const plan = planImport(source.files, held, {
     folder: folder ?? choices.target,
+    newFolder: choices.inNewFolder,
     sameName,
   });
   const notes = plan.files.filter((file) => file.kind === 'note').length;
@@ -203,7 +204,8 @@ function PreviewStep({
         <Button
           disabled={nothing || folder === null}
           onClick={() => {
-            if (folder !== null) onStart({ folder, sameName });
+            if (folder !== null)
+              onStart({ folder, newFolder: choices.inNewFolder, sameName });
           }}
         >
           Import

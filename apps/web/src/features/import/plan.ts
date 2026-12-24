@@ -43,6 +43,8 @@ export type PlannedFile = {
 export type ImportChoices = {
   /** The folder that receives everything, or an empty text for none. */
   readonly folder: string;
+  /** Whether `folder` is new, and so takes the place of a single top folder. */
+  readonly newFolder: boolean;
   readonly sameName: 'keep-both' | 'skip';
 };
 
@@ -113,24 +115,38 @@ export function freePath(path: string, taken: ReadonlySet<string>): string {
   }
 }
 
+/** The one folder that holds each file, with its slash, or an empty text. */
+function topFolder(sources: readonly SourceFile[]): string {
+  let top: string | null = null;
+  for (const { path } of sources) {
+    if (toolEntry(path)) continue;
+    const own = path.slice(0, path.indexOf('/') + 1);
+    if (own === '' || (top !== null && own !== top)) return '';
+    top = own;
+  }
+  return top ?? '';
+}
+
 type Wanted = Omit<PlannedFile, 'to'> & { readonly wanted: string };
 
 /** What one file becomes, or why it stays out. `null` needs no words. */
 function wantedOf(
   source: SourceFile,
   folder: string,
+  top: string,
 ): Wanted | LeftFile | null {
   const from = source.path.normalize('NFC');
   const left = (reason: LeftReason): LeftFile => ({ path: from, reason });
   if (from === manifestPath) return null;
   if (from === tasksPath) return left('tasks');
   if (toolEntry(from)) return left('settings');
+  const inner = from.slice(top.length);
   const inFolder = (path: string) =>
     folder === '' ? path : `${folder}/${path}`;
   if (textEnding.test(from)) {
     if (source.size > markdownLimits.maxInputBytes) return left('size');
     const path = storablePath(
-      inFolder(from.replace(textEnding, '.md')),
+      inFolder(inner.replace(textEnding, '.md')),
       'note',
     );
     return path === null
@@ -139,9 +155,9 @@ function wantedOf(
   }
   if (attachmentMediaTypeOf(from) === null) return left('kind');
   if (source.size > maxPictureBytes) return left('size');
-  const below = from.startsWith(attachmentsFolder)
-    ? from.slice(attachmentsFolder.length)
-    : from;
+  const below = inner.startsWith(attachmentsFolder)
+    ? inner.slice(attachmentsFolder.length)
+    : inner;
   const path = storablePath(
     `${attachmentsFolder}${inFolder(below)}`,
     'attachment',
@@ -154,14 +170,15 @@ function wantedOf(
 export function planImport(
   sources: readonly SourceFile[],
   heldPaths: readonly string[],
-  { folder, sameName }: ImportChoices,
+  { folder, newFolder, sameName }: ImportChoices,
 ): ImportPlan {
   const held = new Set(heldPaths.map((path) => path.toLowerCase()));
   const taken = new Set(held);
   const left: LeftFile[] = [];
   const wanted: Wanted[] = [];
+  const top = newFolder ? topFolder(sources).normalize('NFC') : '';
   for (const source of sources) {
-    const next = wantedOf(source, folder);
+    const next = wantedOf(source, folder, top);
     if (next === null) continue;
     if ('reason' in next) left.push(next);
     else wanted.push(next);

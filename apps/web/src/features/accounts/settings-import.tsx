@@ -8,7 +8,8 @@ const help =
 export function ImportSettings({
   onImport,
 }: {
-  readonly onImport: () => void;
+  /** Without it, the person can only read the workspace. */
+  readonly onImport: (() => void) | undefined;
 }): ReactNode {
   return (
     <SettingsSection
@@ -20,8 +21,13 @@ export function ImportSettings({
       <SettingActionRow
         label="Import notes…"
         actionLabel="Import"
-        help={help}
-        onClick={onImport}
+        help={
+          onImport === undefined
+            ? 'You can read this workspace, but you cannot add notes to it.'
+            : help
+        }
+        disabled={onImport === undefined}
+        onClick={() => onImport?.()}
       />
     </SettingsSection>
   );

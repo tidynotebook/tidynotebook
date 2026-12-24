@@ -713,7 +713,7 @@ export function SettingsModal({
   readonly onChoose: (page: string) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
-  readonly onImport: () => void;
+  readonly onImport: (() => void) | undefined;
 }): ReactNode {
   const phoneLayout = usePhoneSettings();
   const wideLayout = useSyncExternalStore(

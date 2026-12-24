@@ -86,7 +86,7 @@ function refuse(error: unknown): Error {
  */
 const importRefusals: Readonly<Record<string, string>> = {
   path_conflict:
-    'A note or an image in this workspace has the same name as a file of this import. Import the files again to choose what to do.',
+    'A note or an image in this workspace has the same name as a file of this import. Look at the choices, then import again.',
   unauthenticated: 'Sign in again to import your notes.',
   payload_too_large:
     'These files are too large for one import. Import one folder at a time.',

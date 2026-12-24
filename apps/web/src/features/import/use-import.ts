@@ -174,7 +174,15 @@ export function useImport(
         if (result === undefined) back();
         else {
           requestSync();
-          show({ step: 'done', sentence: importResultSentence(result), left });
+          const sentence = importResultSentence(result);
+          show({
+            step: 'done',
+            sentence:
+              openWorkspace.current === workspaceId
+                ? sentence
+                : `${sentence} They are in the workspace where you started the import.`,
+            left,
+          });
         }
       } catch (error) {
         const problem = transferFailureMessage(error);
