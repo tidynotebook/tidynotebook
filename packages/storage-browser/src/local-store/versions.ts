@@ -302,7 +302,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             db.transaction(
               'r',
               [tables.documents, tables.documentUpdates],
-              () => frozenText(tables, key),
+              async () => frozenText(tables, key),
             ),
           )
         : draft.text;
