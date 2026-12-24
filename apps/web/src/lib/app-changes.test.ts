@@ -11,6 +11,7 @@ import {
   goesOn,
   runStates,
   runText,
+  statesAreKnown,
   undoOf,
   withOlder,
   type AppChangeList,
@@ -303,6 +304,23 @@ await test('a row that goes on on the next page says so, until the page has it',
   assert.ok(late);
   assert.equal(goesOn(late, split), false);
   assert.equal(dayIsRead('2026-12-24', split), true);
+});
+
+await test('an undone row that goes on on the next page asks for that page', () => {
+  const list = (over: object) =>
+    listOf([change('a2', 'a1', { ...today, sameApp: true, ...over })], 'more');
+  assert.equal(statesAreKnown(list({})), true);
+  assert.equal(statesAreKnown(list({ head: 'typed' })), true);
+  const undone = list({ head: 'back', restoredFrom: 'mine' });
+  assert.equal(statesAreKnown(undone), false);
+  const full = withOlder(undone, {
+    changes: [
+      change('a1', 'mine', { ...today, head: 'back', restoredFrom: 'mine' }),
+    ],
+    nextCursor: 'more',
+  });
+  assert.equal(statesAreKnown(full), true);
+  assert.deepEqual(statesOf(full), ['undone']);
 });
 
 await test('an older page brings the present state of a note that is already in the list', () => {

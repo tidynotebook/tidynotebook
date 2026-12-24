@@ -115,6 +115,23 @@ export function goesOn(run: AppRun, list: AppChangeList): boolean {
   return !dayIsRead(changeDays()(run.oldest), list);
 }
 
+/**
+ * Whether the list can tell the state of each row. A note that went back to a
+ * version of the next page is undone, or somebody put it at another version.
+ */
+export function statesAreKnown(list: AppChangeList): boolean {
+  const runs = appRuns(list.changes);
+  const states = runStates(runs, list.carried);
+  return !runs.some((run) => {
+    const { file, revisionId } = run.newest;
+    return (
+      (file.restoredFrom !== null || file.deleted) &&
+      states.get(revisionId) === 'changed' &&
+      goesOn(run, list)
+    );
+  });
+}
+
 /** Whether the page read each change of a day. */
 export function dayIsRead(day: string, list: AppChangeList): boolean {
   const last = list.changes.at(-1);
