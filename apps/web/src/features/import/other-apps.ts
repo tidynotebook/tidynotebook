@@ -1,0 +1,32 @@
+/** Markdown notes from the files of the apps that the import knows. */
+import { maxArchiveEntries } from '@tidynotebook/core';
+import { fromEvernote } from './evernote.ts';
+import { fromHtml } from './html.ts';
+import { fromKeep } from './keep.ts';
+import { fromNotion } from './notion.ts';
+import { tooManyFiles, type SourceFile } from './sources.ts';
+import { ZipRefusedError } from './zip-reader.ts';
+
+/** An export of this app has this file. */
+const ownManifest = /(?:^|\/)\.tidynotebook\/manifest\.json$/;
+
+/**
+ * The files with a note for each note of an app that is known. Each archive
+ * decides for itself, and an export of this app comes back as it was.
+ */
+export async function fromOtherApps(
+  files: readonly SourceFile[],
+): Promise<readonly SourceFile[]> {
+  const converted: SourceFile[] = [];
+  for (const group of Map.groupBy(files, (file) => file.origin).values()) {
+    const own = group.some(({ path }) => ownManifest.test(path));
+    const notes = own
+      ? group
+      : fromNotion(await fromHtml(await fromEvernote(await fromKeep(group))));
+    for (const file of notes) converted.push(file);
+    // One file of Evernote can hold many notes.
+    if (converted.length > maxArchiveEntries)
+      throw new ZipRefusedError(tooManyFiles);
+  }
+  return converted;
+}

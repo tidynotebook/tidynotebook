@@ -5,11 +5,18 @@
  * its files in base64, so it can be very large. It goes through one note at a
  * time. The form of the file is fixed, so no XML reader is necessary.
  */
+import { attachmentMediaTypeOf } from '@tidynotebook/core';
 import { markdownLimits, portableRelativePath } from '@tidynotebook/markdown';
 import { storableName } from '../../lib/shared-text.ts';
-import { bytesOfBase64, markdownOfHtml, pictureOf } from './html.ts';
+import {
+  bytesOfBase64,
+  markdownOfHtml,
+  pictureOf,
+  picturesIn,
+  withPictures,
+} from './html.ts';
 import { md5 } from './md5.ts';
-import { noteProperties } from './note-properties.ts';
+import { localDay, noteProperties } from './note-properties.ts';
 import { maxPictureBytes } from './plan.ts';
 import type { SourceFile } from './sources.ts';
 
@@ -81,17 +88,61 @@ async function* notesOf(file: Blob): AsyncGenerator<string> {
 const checkbox = (done: boolean) =>
   `<input type="checkbox"${done ? ' checked' : ''}>`;
 
+/** Puts each list of tasks at its place, and the others at the end. */
+function withTasks(html: string, facts: string): string {
+  const groups = Map.groupBy(inside(facts, 'task'), (task) =>
+    textIn(task, 'taskGroupNoteLevelID'),
+  );
+  const listOf = (id: string): string => {
+    const tasks = groups.get(id) ?? [];
+    groups.delete(id);
+    const items = tasks
+      .map((task) => ({ task, weight: textIn(task, 'sortWeight') }))
+      .sort((a, b) => (a.weight < b.weight ? -1 : a.weight > b.weight ? 1 : 0))
+      .map(
+        ({ task }) =>
+          `<li>${checkbox(textIn(task, 'taskStatus') === 'completed')}${escaped(textIn(task, 'title'))}</li>`,
+      );
+    return items.length === 0 ? '' : `<ul>${items.join('')}</ul>`;
+  };
+  const parts: string[] = [];
+  const opening = /<div\b[^>]*--en-task-group:\s*true[^>]*>/g;
+  let end = 0;
+  for (let at = opening.exec(html); at !== null; at = opening.exec(html)) {
+    parts.push(
+      html.slice(end, at.index),
+      listOf(/--en-id:\s*([\w-]+)/.exec(at[0])?.[1] ?? ''),
+    );
+    end = endOfDivision(html, opening.lastIndex);
+    opening.lastIndex = end;
+  }
+  parts.push(html.slice(end), ...[...groups.keys()].map(listOf));
+  return parts.join('');
+}
+
+/** Where the division ends whose content starts at `from`. */
+function endOfDivision(html: string, from: number): number {
+  const mark = /<(\/?)div\b[^>]*?(\/?)>/g;
+  mark.lastIndex = from;
+  let open = 1;
+  for (let at = mark.exec(html); at !== null; at = mark.exec(html)) {
+    if (at[1] === '/') open -= 1;
+    else if (at[2] !== '/') open += 1;
+    if (open === 0) return mark.lastIndex;
+  }
+  return html.length;
+}
+
 /** The HTML of a note, with plain elements for the ones of Evernote. */
 function plainHtml(
-  enml: string,
+  html: string,
   fileOf: (hash: string) => string | null,
+  noteAt: (title: string) => string | null,
 ): string {
-  return enml
-    .replace(/^[\s\S]*?<en-note\b[^>]*>/, '')
-    .replace(/<\/en-note>[\s\S]*$/, '')
+  return html
     .replace(
       /<en-crypt\b[^>]*>[\s\S]*?<\/en-crypt>/g,
-      '[encrypted text, which stays in Evernote]',
+      '(encrypted text, which stays in Evernote)',
     )
     .replace(/<\/en-(?:todo|media)>/g, '')
     .replace(
@@ -102,7 +153,7 @@ function plainHtml(
         ) ?? '',
     )
     .replace(
-      /<li\b[^>]*--en-checked:\s*(true|false)[^>]*>/g,
+      /<li\b[^>]*-en-checked:\s*(true|false)[^>]*>/g,
       (_, done: string) => `<li>${checkbox(done === 'true')}`,
     )
     .replace(
@@ -114,106 +165,154 @@ function plainHtml(
     .replace(/<en-todo\b([^>]*)>/g, (_, facts: string) =>
       checkbox(facts.includes('"true"')),
     )
-    .replace(/<a\b[^>]*href="evernote:[^>]*>([\s\S]*?)<\/a>/g, '$1');
+    .replace(
+      /<a\b[^>]*href="evernote:[^>]*>([\s\S]*?)<\/a>/g,
+      (_, words: string) => {
+        const title = decoded(words.replace(/<[^>]*>/g, '')).trim();
+        const address = noteAt(title);
+        return address === null
+          ? words
+          : `<a href="${escaped(address)}">${words}</a>`;
+      },
+    );
 }
 
-function dayOf(note: string): string {
-  const [, year, month, day] =
-    /^(\d{4})(\d\d)(\d\d)T/.exec(textIn(note, 'created')) ?? [];
-  return year === undefined ? '' : `${year}-${month ?? ''}-${day ?? ''}`;
+/** The day of a time such as `20230102T101112Z`. */
+function dayOf(note: string, name: string): string {
+  const time = textIn(note, name).replace(
+    /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/,
+    '$1-$2-$3T$4:$5:$6Z',
+  );
+  return localDay(Date.parse(time));
 }
 
-type Place = { readonly notebook: string; readonly origin: number };
+/** The name and the address of each title in all notebooks. */
+type Titles = Map<string, string | null>;
 
-/** One note, and its files. `number` keeps the paths of two notes apart. */
-function filesOfNote(
-  xml: string,
+type Place = {
+  readonly notebook: string;
+  readonly origin: number;
+  readonly titles: Titles;
+};
+
+const keepsText = /\.(?:md|markdown|txt|html?)$/i;
+
+/** The files of a note, with the element that shows each one by its hash. */
+function resourcesOf(
+  facts: string,
+  note: string,
   { notebook, origin }: Place,
-  number: number,
-): readonly SourceFile[] {
+): {
+  readonly files: readonly SourceFile[];
+  readonly elements: ReadonlyMap<string, string>;
+} {
+  const files: SourceFile[] = [];
+  const elements = new Map<string, string>();
+  for (const [index, resource] of inside(facts, 'resource').entries()) {
+    const [data = ''] = inside(resource, 'data');
+    const [, image] = /^image\/([a-z]+)/.exec(textIn(resource, 'mime')) ?? [];
+    const given = textIn(resource, 'file-name').replace(/[/\\?#]/g, '-');
+    const file =
+      image !== undefined && attachmentMediaTypeOf(given) === null
+        ? `${given || 'image'}.${image.replace('jpeg', 'jpg')}`
+        : given || 'file';
+    const place = {
+      path: `${folderOf(note)}${String(index + 1)}/${file}`,
+      name: `${notebook}/${file}`,
+      origin,
+    };
+    // Base64 needs four letters for three bytes.
+    const size = Math.floor(data.length * 0.7);
+    if (size > maxPictureBytes) {
+      files.push({
+        ...place,
+        size,
+        read: () => Promise.resolve(new Uint8Array()),
+      });
+      continue;
+    }
+    const bytes = bytesOfBase64(data);
+    files.push(pictureOf(bytes, place));
+    const address = escaped(portableRelativePath(note, place.path));
+    elements.set(
+      md5(bytes),
+      image !== undefined
+        ? `<img src="${address}" alt="">`
+        : keepsText.test(file)
+          ? `<a href="${address}">${escaped(file)}</a>`
+          : `<span>${escaped(file)}</span>`,
+    );
+  }
+  return { files, elements };
+}
+
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
+
+/** The text of a note, and the facts beside it. */
+function partsOf(xml: string): {
+  readonly html: string;
+  readonly facts: string;
+} {
   const start = xml.indexOf('<content');
   const end = xml.indexOf('</content>');
-  const content = start < 0 || end < 0 ? '' : xml.slice(start, end);
-  const facts = content === '' ? xml : xml.slice(0, start) + xml.slice(end);
+  if (start < 0 || end < 0) return { html: '', facts: xml };
+  const content = xml.slice(start, end);
   const cdata = content.split('<![CDATA[').slice(1);
   const enml =
     cdata.length === 0
       ? decoded(content.replace(/^<content[^>]*>/, ''))
       : cdata.map((part) => part.slice(0, part.lastIndexOf(']]>'))).join('');
+  return {
+    html: enml
+      .replace(/^[\s\S]*?<en-note\b[^>]*>/, '')
+      .replace(/<\/en-note>[\s\S]*$/, ''),
+    facts: xml.slice(0, start) + xml.slice(end),
+  };
+}
+
+/** One note, and its files. `number` keeps the paths of two notes apart. */
+function filesOfNote(
+  xml: string,
+  place: Place,
+  number: number,
+): readonly SourceFile[] {
+  const { html, facts } = partsOf(xml);
+  const { notebook, origin, titles } = place;
   const title = textIn(facts, 'title');
   const own = storableName(title) ?? 'Untitled';
-  const folder = `${notebook}/${String(number)}`;
-  const path = `${folder}/${own}.md`;
-
-  const pictures: SourceFile[] = [];
-  const elements = new Map<string, string>();
-  for (const [index, resource] of inside(facts, 'resource').entries()) {
-    const [data = ''] = inside(resource, 'data');
-    const type = textIn(resource, 'mime');
-    const ending = type.startsWith('image/')
-      ? type.slice('image/'.length).replace('jpeg', 'jpg')
-      : 'file';
-    const given = textIn(resource, 'file-name').replace(/[/\\]/g, '-');
-    const file = /\.[^.]+$/.test(given)
-      ? given
-      : `${given || 'image'}.${ending}`;
-    const facts = {
-      path: `${folder}/${String(index + 1)}/${file}`,
-      name: `${notebook}/${file}`,
-      origin,
-    };
-    // Base64 needs four letters for three bytes.
-    if (data.length > maxPictureBytes * 1.5) {
-      pictures.push({
-        ...facts,
-        size: Math.floor(data.length * 0.75),
-        read: () => Promise.resolve(new Uint8Array()),
-      });
-      continue;
-    }
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-      bytes = bytesOfBase64(data);
-    } catch {
-      bytes = new Uint8Array();
-    }
-    pictures.push(pictureOf(bytes, facts));
-    elements.set(
-      md5(bytes),
-      type.startsWith('image/')
-        ? `<img src="${escaped(portableRelativePath(path, facts.path))}" alt="">`
-        : `<span>${escaped(file)}</span>`,
-    );
-  }
-
-  const tasks = inside(facts, 'task')
-    .map(
-      (task) =>
-        `<li>${checkbox(textIn(task, 'taskStatus') === 'completed')}${escaped(textIn(task, 'title'))}</li>`,
-    )
-    .join('');
-  const properties = noteProperties(
-    inside(facts, 'tag').map(decoded),
-    dayOf(facts),
-  );
+  const path = `${notebook}/${String(number)}/${own}.md`;
+  titles.set(title, titles.has(title) ? null : path);
+  const note = { path, name: `${notebook}/${own}.md`, origin };
+  const { files, elements } = resourcesOf(facts, path, place);
+  const properties = noteProperties({
+    labels: inside(facts, 'tag').map(decoded),
+    created: dayOf(facts, 'created'),
+    edited: dayOf(facts, 'updated'),
+    source: textIn(facts, 'source-url'),
+  });
   const heading =
     title === '' || title === own ? '' : `<h1>${escaped(title)}</h1>`;
   return [
     {
-      path,
-      name: `${notebook}/${own}.md`,
-      origin,
+      ...note,
       // The Markdown is smaller than the HTML, so its own size decides.
-      size: Math.min(enml.length, markdownLimits.maxInputBytes),
-      read: async () =>
-        new TextEncoder().encode(
-          properties +
-            (await markdownOfHtml(
-              `${heading}${plainHtml(enml, (hash) => elements.get(hash) ?? null)}${tasks === '' ? '' : `<ul>${tasks}</ul>`}`,
-            )),
-        ),
+      size: Math.min(html.length, markdownLimits.maxInputBytes),
+      read: async () => {
+        const plain = plainHtml(
+          withTasks(withPictures(html, note), facts),
+          (hash) => elements.get(hash) ?? null,
+          (wanted) => {
+            const target = titles.get(wanted);
+            return target == null ? null : portableRelativePath(path, target);
+          },
+        );
+        return new TextEncoder().encode(
+          properties + (await markdownOfHtml(heading + plain)),
+        );
+      },
     },
-    ...pictures,
+    ...files,
+    ...picturesIn(html, note),
   ];
 }
 
@@ -222,6 +321,7 @@ export async function fromEvernote(
   files: readonly SourceFile[],
 ): Promise<readonly SourceFile[]> {
   const converted: SourceFile[] = [];
+  const titles: Titles = new Map();
   for (const file of files) {
     if (!/\.enex$/i.test(file.path)) {
       converted.push(file);
@@ -230,6 +330,7 @@ export async function fromEvernote(
     const place = {
       notebook: file.path.replace(/\.enex$/i, ''),
       origin: file.origin,
+      titles,
     };
     let number = 0;
     for await (const note of notesOf(

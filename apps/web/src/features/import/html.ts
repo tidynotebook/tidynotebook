@@ -10,7 +10,7 @@ import { ZipRefusedError } from './zip-reader.ts';
 
 const page = /\.html?$/i;
 const imageInText =
-  /(["'])data:image\/([a-z]+)[^"',]*;base64,([a-z\d+/=\s]+)\1/gi;
+  /(["'])data:image\/([a-z]+)[^"',]*;base64,((?:[a-z\d+/=\s]|&#(?:xA|xD|10|13);)+)\1/gi;
 
 /** A larger page has its images in its text, and goes through one time. */
 const maxPageBytes = 64 * 1024 * 1024;
@@ -28,16 +28,23 @@ export async function markdownOfHtml(html: string): Promise<string> {
   }
 }
 
+/** The bytes, or none when the text is damaged. */
 export function bytesOfBase64(text: string): Uint8Array<ArrayBuffer> {
-  return Uint8Array.from(atob(text.replace(/\s+/g, '')), (character) =>
-    character.charCodeAt(0),
-  );
+  try {
+    return Uint8Array.from(atob(text.replace(/&#\w+;|\s+/g, '')), (character) =>
+      character.charCodeAt(0),
+    );
+  } catch {
+    return new Uint8Array();
+  }
 }
+
+type Facts = Pick<SourceFile, 'path' | 'name' | 'origin'>;
 
 /** A file whose bytes are here already. */
 export function pictureOf(
   bytes: Uint8Array<ArrayBuffer>,
-  facts: Pick<SourceFile, 'path' | 'name' | 'origin'>,
+  facts: Facts,
 ): SourceFile {
   // The browser can keep a Blob on the disk.
   const file = new Blob([bytes]);
@@ -47,6 +54,39 @@ export function pictureOf(
     file,
     read: async () => new Uint8Array(await file.arrayBuffer()),
   };
+}
+
+/** Where the images in the text of a note go. */
+function placeOf({ path, name = path, origin }: Facts) {
+  return (number: number, type: string) => {
+    const ending = `/image ${String(number)}.${type.toLowerCase()}`;
+    return {
+      path: `${path}${ending}`,
+      name: `${name.replace(/\.[^./]+$/, '')}${ending}`,
+      origin,
+    };
+  };
+}
+
+/** The images that stand in the text of a note. */
+export function picturesIn(html: string, note: Facts): readonly SourceFile[] {
+  const place = placeOf(note);
+  return Array.from(
+    html.matchAll(imageInText),
+    ([, , type = '', data = ''], index) =>
+      pictureOf(bytesOfBase64(data), place(index + 1, type)),
+  );
+}
+
+/** The text with the address of each image that `picturesIn` gives. */
+export function withPictures(html: string, note: Facts): string {
+  const place = placeOf(note);
+  let number = 0;
+  return html.replace(imageInText, (_, quote: string, type: string) => {
+    number += 1;
+    const { path } = place(number, type);
+    return `${quote}${portableRelativePath(note.path, path)}${quote}`;
+  });
 }
 
 /** The files with a Markdown note for each page, and its images beside it. */
@@ -60,46 +100,20 @@ export async function fromHtml(
       converted.push(file);
       continue;
     }
+    const note = { path, name: name.replace(page, '.md'), origin };
     const textOf = async () => decodeText(await file.read()).text;
-    const pictures: SourceFile[] = [];
-    const facts = (number: number, type: string) => {
-      const ending = `/image ${String(number)}.${type.toLowerCase()}`;
-      return {
-        path: `${path}${ending}`,
-        name: `${name.replace(page, '')}${ending}`,
-        origin,
-      };
-    };
-    for (const [, , type = '', data = ''] of (
-      await textOf().catch(() => '')
-    ).matchAll(imageInText))
-      pictures.push(
-        pictureOf(bytesOfBase64(data), facts(pictures.length + 1, type)),
-      );
     converted.push(
       {
-        path,
-        name: name.replace(page, '.md'),
-        origin,
+        ...note,
         // The Markdown is smaller than the page, so its own size decides.
         size: Math.min(file.size, markdownLimits.maxInputBytes),
-        read: async () => {
-          let number = 0;
-          const html = (await textOf()).replace(
-            imageInText,
-            (_, quote: string, type: string) => {
-              number += 1;
-              const address = portableRelativePath(
-                path,
-                facts(number, type).path,
-              );
-              return `${quote}${address}${quote}`;
-            },
-          );
-          return new TextEncoder().encode(await markdownOfHtml(html));
-        },
+        read: async () =>
+          new TextEncoder().encode(
+            await markdownOfHtml(withPictures(await textOf(), note)),
+          ),
       },
-      ...pictures,
+      // A page that does not open gives its reason when the import reads it.
+      ...picturesIn(await textOf().catch(() => ''), note),
     );
   }
   return converted;

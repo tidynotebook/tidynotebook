@@ -59,13 +59,18 @@ that is not text stays out, and the report tells you its name.
 ### Notes from Notion
 
 In Notion, export your workspace or a page as **Markdown & CSV**, with the
-subpages. Then choose the zip file that Notion gives you. The app also does
-this:
+subpages. Then choose the zip file that Notion gives you. If there is more than
+one, choose all of them together. The app also does this:
 
 - It removes the long code that Notion adds to each name.
 - It keeps the links between the pages, and the pictures.
 - It changes callouts to quotes.
-- It makes a note with a table from each database. Each row opens its page.
+- It makes a note with a table from each database. Each row opens its page, but
+  a row does not when a different row has the same title.
+
+A database with more than 10,000 cells stays out, and the report names it. The
+pages of its rows come in. A view of a database that Notion does not put in the
+export has a link that does not open.
 
 ### Notes from Evernote
 
@@ -73,23 +78,37 @@ In Evernote, export a notebook in the **ENEX** format. Then choose the `.enex`
 file. You can choose more than one. The app also does this:
 
 - It puts the notes of each file in a folder with the name of that file.
-- It keeps the text styles, lists, tables, pictures and tags, and changes
-  checkboxes and tasks to to-dos.
-- It writes the day when you made each note in the properties of the note.
-- It leaves out PDF files and other files that are not pictures. The note keeps
-  their names. Encrypted text stays in Evernote.
+- It keeps the text styles, highlights, lists, tables, blocks of code, pictures
+  and tags.
+- It changes checkboxes and tasks to to-dos, at their place in the note.
+- It changes a link to another note to a link that works here, when you import
+  the two notes together and only one note has that title.
+- It writes in the properties of the note the days when you made and changed it,
+  and the address of the web page that you clipped.
+
+These parts of a note do not come in: PDF files and other files that are not
+pictures, encrypted text, fonts, the colors of text and highlights, and the
+reminders and due dates of tasks. A note keeps the names of the files. Encrypted
+text stays in Evernote.
 
 ### Notes from Google Keep
 
 On the Google Takeout page, export only **Keep**. Then choose the zip file that
-Google gives you. The app also does this:
+Google gives you. If there is more than one, choose all of them together. The
+app also does this:
 
 - It puts the notes in the folder `Keep`, and the notes from your archive in the
   folder `Archive` below it.
 - It changes your labels to tags, and lists to to-dos with a checkbox.
-- It writes the day when you made each note in the properties of the note.
-- It leaves out the notes in the trash. Colors, reminders and sound recordings
-  do not come in.
+- It keeps the pictures and the links that Keep saved, with their titles.
+- It writes in the properties of the note the days when you made and changed it,
+  and if it was pinned.
+- It leaves out the notes in the trash and their pictures.
+
+These parts of a note do not come in: text styles such as bold, the levels of a
+list, colors and backgrounds, reminders, the people with access, and sound
+recordings. A note keeps the name of a recording or of a picture that is not in
+the export.
 
 ## Export one note
 

@@ -1,10 +1,7 @@
 /** The files of an import, from chosen files, a folder, a drop or an archive. */
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
-import { fromEvernote } from './evernote.ts';
-import { fromHtml } from './html.ts';
-import { fromKeep } from './keep.ts';
-import { fromNotion } from './notion.ts';
+import { fromOtherApps } from './other-apps.ts';
 import {
   readZip,
   readZipEntry,
@@ -12,7 +9,7 @@ import {
   ZipRefusedError,
 } from './zip-reader.ts';
 
-const tooManyFiles =
+export const tooManyFiles =
   'There are too many files for one import. Import one folder at a time.';
 
 /** What a person chose or dropped. */
@@ -109,74 +106,99 @@ async function filesOfFolder(
   return files;
 }
 
+/** The files of an import. It stops at the limit, before a list gets long. */
+class SourceList {
+  readonly files: SourceFile[] = [];
+
+  add(files: Iterable<SourceFile>): void {
+    for (const file of files) {
+      if (this.files.length === maxArchiveEntries)
+        throw new ZipRefusedError(tooManyFiles);
+      this.files.push(file);
+    }
+  }
+}
+
+/** The name of an export in parts. Its files link to each other. */
+const exportInParts = /^(?:(.+)-Part-\d+|(takeout-.+)-\d{3})\.zip$/i;
+
+class Origins {
+  private last = 0;
+  private readonly exports = new Map<string, number>();
+
+  /** A number for the archive, or the one of the first part of its export. */
+  of(path: string): number {
+    const [, notion, takeout] =
+      exportInParts.exec(path.slice(path.lastIndexOf('/') + 1)) ?? [];
+    const name = (notion ?? takeout)?.toLowerCase();
+    const known = name === undefined ? undefined : this.exports.get(name);
+    if (known !== undefined) return known;
+    this.last += 1;
+    if (name !== undefined) this.exports.set(name, this.last);
+    return this.last;
+  }
+}
+
+const isZip = (path: string) => path.toLowerCase().endsWith('.zip');
+
 /**
- * The files of an archive. Notion puts its export into ZIP files inside one ZIP
- * file, so an archive of only ZIP files opens too. The parts of one export link
- * to each other.
+ * Adds the files of an archive. Notion puts its export into ZIP files inside
+ * one ZIP file, so an archive of only ZIP files opens too.
  */
-async function filesOfZip(
+async function addZip(
   zip: Blob,
-  nextOrigin: () => number,
-): Promise<readonly SourceFile[]> {
+  name: string,
+  list: SourceList,
+  origins: Origins,
+): Promise<void> {
   const entries = await readZip(zip);
   const inner = entries.filter(({ path }) => !toolEntry(path));
-  const origin = nextOrigin();
-  if (
-    inner.length === 0 ||
-    inner.some(({ path }) => !path.toLowerCase().endsWith('.zip'))
-  )
-    return entries.map((entry) => ofEntry(entry, origin));
-  const parts = inner.every(({ path }) => /-Part-\d+\.zip$/i.test(path));
-  const files: SourceFile[] = [];
-  for (const [index, entry] of inner.entries()) {
-    const own = parts || index === 0 ? origin : nextOrigin();
+  if (inner.length === 0 || !inner.every(({ path }) => isZip(path))) {
+    const origin = origins.of(name);
+    list.add(entries.map((entry) => ofEntry(entry, origin)));
+    return;
+  }
+  for (const entry of inner) {
+    const origin = origins.of(entry.path);
+    let opened: readonly ZipEntry[];
     try {
-      const opened = await readZip(
+      opened = await readZip(
         entry.method === 0
           ? entry.packed
           : new Blob([await readZipEntry(entry)]),
       );
-      files.push(...opened.map((file) => ofEntry(file, own)));
     } catch (error) {
       if (inner.length === 1 || !(error instanceof ZipRefusedError))
         throw error;
-      files.push({ ...ofEntry(entry, own), refused: 'zip' });
+      list.add([{ ...ofEntry(entry, origin), refused: 'zip' }]);
+      continue;
     }
+    list.add(opened.map((file) => ofEntry(file, origin)));
   }
-  return files;
-}
-
-/** The files with a Markdown note for each note of an app that is known. */
-async function fromOtherApps(
-  files: readonly SourceFile[],
-): Promise<readonly SourceFile[]> {
-  return fromNotion(await fromHtml(await fromEvernote(await fromKeep(files))));
 }
 
 /** Reads the list of the files. The content of each one is read later. */
 export async function readSource(input: ImportInput): Promise<ImportSource> {
-  const files: SourceFile[] = [];
+  const list = new SourceList();
+  const origins = new Origins();
   for (const folder of input.folders ?? [])
-    files.push(...(await filesOfFolder(folder)));
-  let origin = 0;
+    list.add(await filesOfFolder(folder));
   for (const file of input.files) {
     // A ZIP file inside a chosen folder is a file of that folder.
-    if (
-      file.webkitRelativePath !== '' ||
-      !file.name.toLowerCase().endsWith('.zip')
-    ) {
-      files.push(ofFile(file, file.webkitRelativePath || file.name));
+    if (file.webkitRelativePath !== '' || !isZip(file.name)) {
+      list.add([ofFile(file, file.webkitRelativePath || file.name)]);
       continue;
     }
+    const before = list.files.length;
     try {
-      files.push(...(await filesOfZip(file, () => (origin += 1))));
+      await addZip(file, file.name, list, origins);
     } catch (error) {
-      const alone = input.files.length === 1 && files.length === 0;
-      if (alone || !(error instanceof ZipRefusedError)) throw error;
-      files.push({ ...ofFile(file, file.name), refused: 'zip' });
+      const alone = input.files.length === 1 && before === 0;
+      const full = list.files.length === maxArchiveEntries;
+      if (alone || full || !(error instanceof ZipRefusedError)) throw error;
+      list.add([{ ...ofFile(file, file.name), refused: 'zip' }]);
     }
   }
-  if (files.length > maxArchiveEntries) throw new ZipRefusedError(tooManyFiles);
   const first =
     input.folders?.[0]?.name ??
     input.files[0]?.webkitRelativePath.split('/')[0] ??
@@ -187,6 +209,6 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
       (input.files.length === 1
         ? (input.files[0]?.name.replace(/\.[^.]+$/, '') ?? '')
         : ''),
-    files: await fromOtherApps(files),
+    files: await fromOtherApps(list.files),
   };
 }

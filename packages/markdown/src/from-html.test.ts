@@ -34,6 +34,36 @@ const cases: readonly (readonly [string, string, string])[] = [
     '```\na\n  b\n```\n',
   ],
   [
+    'the language of a block of code stays',
+    '<div style="--en-codeblock:true;--en-codeblockLanguage:python;"><div>a</div></div>',
+    '```python\na\n```\n',
+  ],
+  [
+    'a list without an item of its own goes into the item before it',
+    '<ul><li>a</li><ul><li>b</li></ul><li>c</li><li><ul><li>d</li></ul></li></ul>',
+    '- a\n  - b\n- c\n  - d\n',
+  ],
+  [
+    'words that only look bold, italic, struck or marked keep their look',
+    '<span style="font-weight: bold;">a</span> <span style="font-style:italic">b</span> <span style="text-decoration: line-through">c</span> <span style="--en-highlight:yellow;">d</span>',
+    '**a** *b* ~~c~~ ==d==\n',
+  ],
+  [
+    'the spaces at the ends of marked words go out of the marks',
+    'a<b> b </b>c <b><i>d </i></b>e',
+    'a **b** c ***d*** e\n',
+  ],
+  [
+    'a mark around an empty line goes away',
+    '<div>a</div><div><mark><b><br></b></mark></div><div>b<b> </b>c</div>',
+    'a\n\nb c\n',
+  ],
+  [
+    'a link without words shows its address',
+    '<a href="https://a.example/"></a>',
+    '<https://a.example/>\n',
+  ],
+  [
     'no script and no style comes in',
     '<style>a</style><script>b</script>c',
     'c\n',
