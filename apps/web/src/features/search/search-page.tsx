@@ -169,7 +169,7 @@ function NoteResult({
           <Button
             variant="ghost"
             size="compact"
-            aria-label={`${morePlaces(hidden)} in ${name}`}
+            label={`${morePlaces(hidden)} in ${name}`}
             onClick={() => setAll(true)}
           >
             {morePlaces(hidden)}
@@ -259,13 +259,12 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
   const [longer, setLonger] = useState(keptLimit);
   const limit = longer?.address === address ? longer.limit : pageSize;
   const found = useNoteSearch({ query, sort, limit }, workspaceId, notes);
-  const typed = query.trim() !== '';
-  const keepOffset = useKeptOffset(address, typed && !found.pending);
+  const keepOffset = useKeptOffset(address, found.asked && !found.pending);
   const changedAt = useMemo(
     () => new Map(notes.map((note) => [note.fileId, note.updatedAt])),
     [notes],
   );
-  const [startsEmpty] = useState(!typed);
+  const [startsEmpty] = useState(query === '');
   const setQuery = (text: string): void => {
     setSearch({ query: text, sort });
   };
@@ -277,7 +276,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
         server: found.server,
         more: found.more,
       });
-  const status = !typed
+  const status = !found.asked
     ? ''
     : found.pending
       ? 'Searching...'
@@ -330,7 +329,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
           >
             {[status, notice].filter((text) => text !== '').join(' · ')}
           </p>
-          {typed && !found.pending && found.device === 'failed' ? (
+          {found.asked && !found.pending && found.device === 'failed' ? (
             <span>
               <Button variant="secondary" size="compact" onClick={found.retry}>
                 Try again
@@ -338,7 +337,7 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
             </span>
           ) : null}
         </Stack>
-        {!typed ? (
+        {!found.asked ? (
           <EmptyState
             icon={<SearchIcon size={20} />}
             title="Search all your notes"

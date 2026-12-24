@@ -20,6 +20,8 @@ import {
 } from '../../shell/use-palette-search.ts';
 
 export type NoteSearch = {
+  /** False when the query holds no word and no complete filter. */
+  readonly asked: boolean;
   readonly notes: readonly ListedNote[];
   readonly total: number;
   /** True until the answer to this query is complete. */
@@ -159,11 +161,12 @@ export function useNoteSearch(
     }));
   }, [asked, device, list, notes, query, server.hits]);
   return {
+    asked,
     notes: useMemo(
       () => (asked ? [...(list?.notes ?? []), ...others] : []),
       [asked, list, others],
     ),
-    total: (list?.total ?? 0) + others.length,
+    total: asked ? (list?.total ?? 0) + others.length : 0,
     pending: asked && (reading || server.pending),
     device,
     server: server.answered,
