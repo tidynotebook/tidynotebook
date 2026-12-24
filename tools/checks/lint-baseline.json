@@ -143,13 +143,13 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1067
+      "size": 1042
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "function `classifyError`",
-      "size": 337
+      "size": 331
     },
     {
       "rule": "complexity",

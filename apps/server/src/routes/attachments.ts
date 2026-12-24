@@ -46,7 +46,7 @@ import {
   answerAccepted,
   header,
   parseTagList,
-  readOptionalText,
+  readCheckpointMessage,
   readText,
 } from './files.ts';
 import {
@@ -349,7 +349,7 @@ export function createAttachmentHandlers(
       const deviceId = readText(body, 'deviceId');
       const path = readText(body, 'path');
       const digest = readText(body, 'digest').toLowerCase();
-      const message = readOptionalText(body, 'message');
+      const message = readCheckpointMessage(body);
 
       const ifMatchHeader = header(request, 'if-match');
       const tags =
