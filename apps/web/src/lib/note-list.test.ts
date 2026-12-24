@@ -4,6 +4,7 @@ import { freeNotePath } from './new-note-draft.ts';
 import {
   ancestorFolders,
   buildNoteTree,
+  isListShown,
   mergeNotes,
   namesInUse,
   notesInFolder,
@@ -333,5 +334,16 @@ await test('the names in use join the listed notes with the held paths', () => {
       '',
     ),
     'New note 2.md',
+  );
+});
+
+await test('a device that holds the workspace shows its notes before the server answers', () => {
+  const held = { answered: false, holdsWorkspace: true, notes: 3 };
+  assert.equal(isListShown(held), true);
+  assert.equal(isListShown({ ...held, notes: 0 }), false);
+  assert.equal(isListShown({ ...held, holdsWorkspace: false }), false);
+  assert.equal(
+    isListShown({ answered: true, holdsWorkspace: false, notes: 0 }),
+    true,
   );
 });

@@ -265,12 +265,12 @@ export function NotesHomeView(): ReactNode {
       New note
     </Button>
   );
-  const keepOffset = useKeptOffset(workspaceId, !files.loading);
+  const keepOffset = useKeptOffset(workspaceId, files.shown);
 
   return (
     <Page
       emptyState={
-        !files.loading && !unavailable && total === 0 ? (
+        files.shown && !unavailable && total === 0 ? (
           <EmptyState
             icon={<FileTextIcon size={20} />}
             title="No notes yet"
@@ -284,14 +284,14 @@ export function NotesHomeView(): ReactNode {
         ) : null
       }
       sections={
-        files.loading || total === 0 ? undefined : noteGroupSections(groups)
+        !files.shown || total === 0 ? undefined : noteGroupSections(groups)
       }
     >
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader
           title="All notes"
           actions={
-            unavailable || showNewNoteInHeader(files.loading, total)
+            unavailable || showNewNoteInHeader(!files.shown, total)
               ? actions
               : null
           }
@@ -316,7 +316,7 @@ export function NotesHomeView(): ReactNode {
         {newNote.error === null ? null : (
           <Notice tone="problem" message={newNote.error} />
         )}
-        {files.loading ? (
+        {!files.shown ? (
           <NotesLoading />
         ) : total === 0 ? null : (
           <Stack gap={{ fine: 6, coarse: 4 }}>
