@@ -18,6 +18,7 @@ import {
   type RevisionInput,
 } from '../files/model.ts';
 import { normalizePath, type PathKind } from '../files/path.ts';
+import { stableRead } from '../files/permit.ts';
 import type { HistoryPage, WorkspaceStore } from '../files/ports.ts';
 
 /** Default limit for history queries. */
@@ -47,25 +48,30 @@ export async function listHistory(
   fileId: string,
   options?: { readonly cursor?: string | null; readonly limit?: number },
 ): Promise<Result<HistoryPage>> {
-  return store.transact<Result<HistoryPage>>(actor, workspaceId, async (tx) => {
-    const role = await tx.role();
-    if (role === null) return fail('forbidden');
-    const permitted = authorize(actor, workspaceId, role, 'history');
-    if (!permitted.ok) return fail('forbidden');
+  return store.transact<Result<HistoryPage>>(
+    actor,
+    workspaceId,
+    async (tx) => {
+      const role = await tx.role();
+      if (role === null) return fail('forbidden');
+      const permitted = authorize(actor, workspaceId, role, 'history');
+      if (!permitted.ok) return fail('forbidden');
 
-    const purged = await tx.purgedFiles([fileId]);
-    if (purged.length > 0) return fail('purged', [fileId]);
+      const purged = await tx.purgedFiles([fileId]);
+      if (purged.length > 0) return fail('purged', [fileId]);
 
-    const file = await tx.file(fileId);
-    if (file === null) return fail('not_found', [fileId]);
+      const file = await tx.file(fileId);
+      if (file === null) return fail('not_found', [fileId]);
 
-    const limit = historyLimit(options?.limit);
-    const page = await tx.listHistory(fileId, {
-      cursor: options?.cursor ?? null,
-      limit,
-    });
-    return ok(page);
-  });
+      const limit = historyLimit(options?.limit);
+      const page = await tx.listHistory(fileId, {
+        cursor: options?.cursor ?? null,
+        limit,
+      });
+      return ok(page);
+    },
+    stableRead,
+  );
 }
 
 /** Input payload for restoring a revision. */

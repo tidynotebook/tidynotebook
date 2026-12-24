@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+### Added
+
+- The guide has steps to connect Google Antigravity and Gemini on the web to your notes and to-dos. The plugin package now has the files that Antigravity reads. Before, Antigravity installed the package without its connection to Tidy Notebook. ([PR 1190](https://github.com/tidynotebook/tidynotebook/pull/1190))
+
 ### Changed
 
 - Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` is no longer in the tool list, because an AI app cannot set a password. An AI app that still calls it gets a message to publish in the app. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
@@ -40,10 +44,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server now reads a large note for the search and the backlinks in a worker thread. The results are the same as before. ([PR 1177](https://github.com/tidynotebook/tidynotebook/pull/1177))
 - A person who connects an AI app and is not signed in can now use **Continue with Google** on that page, and then chooses the access of the app. Before, a person with only a Google login could not continue there. A new person accepts the terms and then comes back to the same request, also after a sign-in with a password. Before, the request was lost at that step. See [Sign in with Google](docs/guide/google-sign-in.md). ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
 - A person with a locked account who connects an AI app again now sees that the account is locked. Before, an error page showed. ([PR 1181](https://github.com/tidynotebook/tidynotebook/pull/1181))
+- Notes now open at once after a large import. ([PR 1193](https://github.com/tidynotebook/tidynotebook/pull/1193))
 - The first save of a large note after a pause no longer waits for the start of that worker thread. ([PR 1179](https://github.com/tidynotebook/tidynotebook/pull/1179))
+- Notes, their history and sync changes now load without a wait for a save in the same workspace. ([PR 1189](https://github.com/tidynotebook/tidynotebook/pull/1189))
 - A new note or a new daily note now takes your text at once while the app still checks for changes at its start. Before, mostly on a slow device, the first words could be lost, and each space could make one more empty note. ([PR 1182](https://github.com/tidynotebook/tidynotebook/pull/1182))
 - The first words of a new note now stay when the page ends directly after you type them, for example in a crash of the tab. Before, the next open could show the note without these words and remove them. ([PR 1184](https://github.com/tidynotebook/tidynotebook/pull/1184))
+- In rare cases, the last words before a page end could still be lost: in a new note that an older version of the app made, and after a retry of a refused save that stopped early. These words now stay. ([PR 1185](https://github.com/tidynotebook/tidynotebook/pull/1185))
 - A tab whose connection closes while it opens a note now goes back to live editing in a few seconds. Before, it could show **Reconnecting** until you loaded the page again. ([PR 1183](https://github.com/tidynotebook/tidynotebook/pull/1183))
+- Gemini CLI can now connect to the MCP server. Before, the server refused each app that receives its sign-in on your computer and does not say that it is such an app. ([PR 1191](https://github.com/tidynotebook/tidynotebook/pull/1191))
 
 ### Operator changes
 
@@ -60,6 +68,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The field `problemCode` of the log record `http.request.completed` now also has the standard OAuth error code when an OAuth route answers a request with an error status, such as `invalid_grant` from the token endpoint. A code that is not standard shows as `oauth_error_other`. A refusal that the authorization endpoint sends as a redirect, or as an address in an answer with status 200, has no code.
+- New words in a note that you also moved now reach your other devices together with the move. Before, when you wrote offline in a note with a link and moved it, other devices could miss the new words until they opened the note online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
+- A note that you restore from Trash now has its full text on each device. Before, a device that you set up while the note was in Trash showed it empty, also in **Make a copy**, until you opened it online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 
 ## 0.38.40 - 2026-12-22
 

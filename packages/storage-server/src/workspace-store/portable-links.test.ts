@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import type { StoredRevisionInput } from '@tidynotebook/core';
+import {
+  acceptDocumentWork,
+  type RevisionInput,
+  type StoredDocument,
+  type StoredRevisionInput,
+} from '@tidynotebook/core';
 import { createDocumentService } from '../document-service.ts';
+import { portableLinkSources } from '../key-lookup-queries.ts';
 import {
   expandMovedReferences,
   updateAcceptedIndexes,
@@ -96,4 +103,211 @@ await test('the index of many small notes lets other work run', async () => {
     ),
   );
   assert.ok(turns > 1);
+});
+
+const service = createDocumentService();
+const plan = '00000000-0000-4000-8000-00000000000a';
+const other = '00000000-0000-4000-8000-00000000000b';
+
+type StoredNote = {
+  readonly id: string;
+  readonly path: string;
+  readonly text: string;
+};
+
+/** One save of a device that holds `document`. Without a text it only moves. */
+function save(
+  fileId: string,
+  path: string,
+  document: Uint8Array,
+  text?: string,
+): { readonly revision: RevisionInput; readonly document: Uint8Array } {
+  let after = document;
+  if (text !== undefined) {
+    const written = service.replaceText(document, text);
+    assert.ok(written.ok);
+    after = written.value.bytes;
+  }
+  return {
+    document: after,
+    revision: {
+      id: randomUUID(),
+      fileId,
+      parents: [],
+      path,
+      deleted: false,
+      content: {
+        kind: 'markdown',
+        document: {
+          work:
+            text === undefined
+              ? { kind: 'none' }
+              : {
+                  kind: 'update',
+                  update: service.delta(after, service.stateVector(document)),
+                },
+          epoch: 1,
+          observed: service.observe(after),
+        },
+      },
+      clientTime: '2026-12-24T00:00:00.000Z',
+      message: null,
+      restoredFrom: null,
+    },
+  };
+}
+
+/** A connection to a workspace that holds `notes`, all linked to each other. */
+function workspaceOf(
+  notes: readonly StoredNote[],
+  stored: ReadonlyMap<string, StoredDocument>,
+): pg.PoolClient {
+  const query = (
+    input: string | { readonly text: string },
+    given?: readonly unknown[],
+  ) => {
+    const text = typeof input === 'string' ? input : input.text;
+    if (text === portableLinkSources)
+      return Promise.resolve({
+        rows: notes.map(({ id, path, text: body }) => ({
+          fileId: id,
+          path,
+          headRevisionId: id,
+          text: body,
+        })),
+      });
+    if (text.includes('from "note_documents"'))
+      return Promise.resolve({
+        rows: [...stored]
+          .filter(([id]) => given?.includes(id))
+          .map(([, { bytes, epoch }]) => [bytes, epoch]),
+      });
+    if (text.includes('from "note_links"'))
+      return Promise.resolve({ rows: notes.map(({ id }) => [id]) });
+    return Promise.resolve({
+      rows: notes.map(({ id, path }) => [id, path, id, 'markdown', false]),
+    });
+  };
+  return Object.assign(new pg.Client(), { query, release: () => {} });
+}
+
+/**
+ * The text of each note after `saves`, on the server and on a device that held
+ * the stored notes and applies only what the feed sends.
+ */
+async function textsAfter(
+  notes: readonly StoredNote[],
+  savesOf: (
+    documentOf: (fileId: string) => Uint8Array,
+  ) => readonly RevisionInput[],
+): Promise<Record<'server' | 'device', Record<string, string>>> {
+  const stored = new Map(
+    notes.map(({ id, text }) => [id, { bytes: service.start(text), epoch: 1 }]),
+  );
+  const heldBytes = (fileId: string): Uint8Array => {
+    const held = stored.get(fileId);
+    assert.ok(held);
+    return held.bytes;
+  };
+  const accepted = await acceptDocumentWork(
+    service,
+    stored,
+    new Map(),
+    savesOf(heldBytes),
+  );
+  assert.ok(accepted.ok);
+  const client = workspaceOf(notes, stored);
+  const moved = await expandMovedReferences(
+    drizzle({ client }),
+    client,
+    workspaceId,
+    {
+      workspaceId,
+      mutationId: 'move',
+      deviceId: 'test',
+      expectedHeads: {},
+      ...accepted.value,
+    },
+    service,
+  );
+  assert.ok(moved.ok);
+  const server: Record<string, string> = {};
+  const device: Record<string, string> = {};
+  for (const { fileId, bytes, update, state } of moved.value.documents) {
+    const applied = service.apply(heldBytes(fileId), update);
+    assert.ok(applied.ok);
+    assert.deepEqual(applied.value.state, state);
+    server[fileId] = service.readText(bytes);
+    device[fileId] = applied.value.text;
+  }
+  return { server, device };
+}
+
+await test('a device gets the new words of a note that also moves', async () => {
+  const texts = await textsAfter(
+    [{ id: plan, path: 'Plan.md', text: 'Start. [x](Stay.md)' }],
+    (documentOf) => [
+      save(plan, 'Deep/Plan.md', documentOf(plan), 'Start. NEW [x](Stay.md)')
+        .revision,
+    ],
+  );
+  assert.deepEqual(texts.server, { [plan]: 'Start. NEW [x](../Stay.md)' });
+  assert.deepEqual(texts.device, texts.server);
+});
+
+await test('a device gets the words of the save before the move', async () => {
+  const texts = await textsAfter(
+    [{ id: plan, path: 'Plan.md', text: 'Start. [x](Stay.md)' }],
+    (documentOf) => {
+      const words = save(
+        plan,
+        'Plan.md',
+        documentOf(plan),
+        'Start. NEW [x](Stay.md)',
+      );
+      return [
+        words.revision,
+        save(plan, 'Deep/Plan.md', words.document).revision,
+      ];
+    },
+  );
+  assert.deepEqual(texts.server, { [plan]: 'Start. NEW [x](../Stay.md)' });
+  assert.deepEqual(texts.device, texts.server);
+});
+
+await test('a device gets the new words of two moved notes that link to each other', async () => {
+  const texts = await textsAfter(
+    [
+      { id: plan, path: 'Plan.md', text: 'Plan. [x](Other.md)' },
+      { id: other, path: 'Other.md', text: 'Other. [x](Plan.md)' },
+    ],
+    (documentOf) => [
+      save(plan, 'Deep/Plan.md', documentOf(plan), 'Plan. NEW [x](Other.md)')
+        .revision,
+      save(other, 'Far/Other.md', documentOf(other), 'Other. OWN [x](Plan.md)')
+        .revision,
+    ],
+  );
+  assert.deepEqual(texts.server, {
+    [plan]: 'Plan. NEW [x](../Far/Other.md)',
+    [other]: 'Other. OWN [x](../Deep/Plan.md)',
+  });
+  assert.deepEqual(texts.device, texts.server);
+});
+
+await test('a device gets the new link of a note that links to a moved note', async () => {
+  const texts = await textsAfter(
+    [
+      { id: plan, path: 'Plan.md', text: 'Plan.' },
+      { id: other, path: 'Other.md', text: 'Other. [x](Plan.md)' },
+    ],
+    (documentOf) => [
+      save(plan, 'Deep/Plan.md', documentOf(plan), 'Plan. NEW').revision,
+    ],
+  );
+  assert.deepEqual(texts.server, {
+    [plan]: 'Plan. NEW',
+    [other]: 'Other. [x](Deep/Plan.md)',
+  });
+  assert.deepEqual(texts.device, texts.server);
 });

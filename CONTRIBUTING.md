@@ -39,6 +39,12 @@ pnpm exec prettier --write tools/checks/mcp-tool-contract-changes.json
 node tools/checks/check-mcp-contract.mjs
 ```
 
+A migration must not use `TRUNCATE`, or an `ALTER TABLE` that rewrites the table,
+on a table that the application reads. A new type of a column is an example of
+such a rewrite. A `repeatable read` transaction that started before the rewrite
+sees the table as empty after it. Add a new column or a new table, copy the rows
+in batches, and change the readers after that.
+
 ## Open a pull request
 
 Open the PR against `main`. Use a conventional commit title, fill in the PR
