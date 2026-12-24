@@ -68,6 +68,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The server sends no trace of `GET /api/operator/events` to Sentry. ([PR 1175](https://github.com/tidynotebook/tidynotebook/pull/1175))
 - The log record `http.request.completed` of a refused request has the new field `problemCode`, such as `consent_required`. It holds the code only, and no text of the request. A change of the legal documents by an administrator now reaches each open app at once. ([PR 1176](https://github.com/tidynotebook/tidynotebook/pull/1176))
 - The field `problemCode` of the log record `http.request.completed` now also has the standard OAuth error code when an OAuth route answers a request with an error status, such as `invalid_grant` from the token endpoint. A code that is not standard shows as `oauth_error_other`. A refusal that the authorization endpoint sends as a redirect, or as an address in an answer with status 200, has no code.
+- New words in a note that you also moved now reach your other devices together with the move. Before, when you wrote offline in a note with a link and moved it, other devices could miss the new words until they opened the note online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
+- A note that you restore from Trash now has its full text on each device. Before, a device that you set up while the note was in Trash showed it empty, also in **Make a copy**, until you opened it online. ([PR 1195](https://github.com/tidynotebook/tidynotebook/pull/1195))
 
 ## 0.38.40 - 2026-12-22
 
