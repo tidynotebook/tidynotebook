@@ -9,10 +9,12 @@
  * `extractAttachmentRefs` give the references a caller resolves through the
  * generated API operations. `readableText` gives the words a reader sees,
  * the one plain text of a note that search indexes and quotes, and `indexNote`
- * gives the links and that text from one parse. `renderMarkdown` gives
+ * gives the links, the tags and that text from one parse. `extractTags` gives
+ * the tags alone, and `renameTag` changes one. `renderMarkdown` gives
  * sanitized HTML. Every one of them refuses a document that is larger or deeper
- * than `markdownLimits` allows by throwing `MarkdownLimitError`. Nothing in
- * this package performs input or output of any kind.
+ * than `markdownLimits` allows by throwing `MarkdownLimitError`. Only the two
+ * tag functions do not parse, and so do not refuse, a document that can hold no
+ * tag. Nothing in this package performs input or output of any kind.
  */
 export type { Root } from 'mdast';
 export type { AlertTone } from './alerts.ts';
@@ -31,6 +33,19 @@ export {
 } from './parse.ts';
 export type { AttachmentRef, NoteLink, SourceRange } from './links.ts';
 export { extractAttachmentRefs, extractLinks, indexNote } from './links.ts';
+export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';
+export {
+  distinctTags,
+  extractTags,
+  readTag,
+  renameTag,
+  scanTags,
+  tagBeingTyped,
+  tagKey,
+  tagLevels,
+  tagMaxLength,
+  tagWithin,
+} from './tags.ts';
 export type { TextPart } from './autolink-literals.ts';
 export { linkedTextParts } from './autolink-literals.ts';
 export type { MarkdownLimitReason, PartsMeasure } from './limits.ts';
