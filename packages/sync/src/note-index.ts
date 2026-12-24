@@ -21,9 +21,10 @@ import {
   type QueryPart,
   type SearchHit,
 } from '@tidynotebook/core';
-import { readableNote } from '@tidynotebook/markdown';
+import { distinctTags, searchableNote, type Tag } from '@tidynotebook/markdown';
 import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { excerptOf } from './search-excerpt.ts';
+import { tagList, type TagNotes } from './tag-list.ts';
 import { createTermLists } from './term-lists.ts';
 
 /** One accepted or draft note that is safe to search in the active partition. */
@@ -41,6 +42,7 @@ type Entry = RankedNote & {
     readonly text: string;
     readonly folded: string;
     readonly length: number;
+    readonly tags: readonly Tag[];
   } | null;
 };
 
@@ -71,6 +73,8 @@ export type NoteIndex = {
   /** How many notes this index parsed. */
   readonly parses: () => number;
   readonly search: (query: string, limit?: number) => readonly SearchHit[];
+  /** The tags of each parsed note, and the notes of each tag. */
+  readonly tags: () => readonly TagNotes[];
 };
 
 /** The name of a note as a person sees it, without the `.md` suffix. */
@@ -95,18 +99,19 @@ function bodyTerms(folded: string): ReadonlySet<string> {
   return terms;
 }
 
-/** The readable text of a note with its headings. */
+/** The readable text of a note with its headings and its tags. */
 function readableOf(file: LocalSearchFile): {
   readonly text: string;
   readonly headings: readonly string[];
+  readonly tags: readonly Tag[];
 } {
   try {
-    return readableNote(file.text, { title: noteTitle(file.path) });
+    return searchableNote(file.text, { title: noteTitle(file.path) });
   } catch {
     // A text that the grammar refuses, by its size or its depth, is
     // searched as it is, so the device still finds it. Any other failure of
     // one note must not stop the search of all of them.
-    return { text: file.text, headings: [] };
+    return { text: file.text, headings: [], tags: [] };
   }
 }
 
@@ -115,6 +120,25 @@ function sameFile(left: LocalSearchFile, right: LocalSearchFile): boolean {
     left.text === right.text &&
     left.path === right.path &&
     left.revisionId === right.revisionId
+  );
+}
+
+function hitOf({ file, body }: Entry, parts: readonly QueryPart[]): SearchHit {
+  return {
+    fileId: file.fileId,
+    path: file.path,
+    revisionId: file.revisionId,
+    excerpt: body === null ? [] : excerptOf(body.text, body.folded, parts),
+  };
+}
+
+function tagsIn(entries: readonly (Entry | undefined)[]): readonly TagNotes[] {
+  return tagList(
+    entries.flatMap((entry) =>
+      entry === undefined || entry.body === null
+        ? []
+        : [{ fileId: entry.fileId, tags: entry.body.tags }],
+    ),
   );
 }
 
@@ -207,7 +231,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
       if (count !== undefined) counts.set(term, -count);
     }
     lists.addBody(place, counts);
-    entry.body = { text, folded, length: words.length };
+    const tags = distinctTags(readable.tags);
+    entry.body = { text, folded, length: words.length, tags };
     bodies += 1;
     bodyWords += words.length;
   };
@@ -272,12 +297,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
         parts,
         { lists, notes: entries, size, signals, now: now() },
         limit,
-      ).map(({ file, body }) => ({
-        fileId: file.fileId,
-        path: file.path,
-        revisionId: file.revisionId,
-        excerpt: body === null ? [] : excerptOf(body.text, body.folded, parts),
-      }));
+      ).map((entry) => hitOf(entry, parts));
     },
+    tags: () => tagsIn(entries),
   };
 }

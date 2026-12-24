@@ -7,7 +7,6 @@ import {
   Notice,
   Page,
   PageHeader,
-  SectionHeading,
   pageListClassName,
   PlusIcon,
   rowClassName,
@@ -39,14 +38,8 @@ import {
  * The layout frame lives in `shell.tsx`; this file owns the note list screen
  * only.
  */
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { Link, useParams } from 'react-router';
+import { useMemo, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
@@ -57,146 +50,10 @@ import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import { useCreateNote } from './new-note.tsx';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
-import {
-  noteGroupHeadingId,
-  noteGroupSections,
-} from '../../lib/page-sections.ts';
-import { noteRowMeta } from '../../lib/note-row.ts';
-import {
-  preloadNoteOnFocus,
-  preloadNoteOnPointer,
-} from '../../note-modules.ts';
+import { noteGroupSections } from '../../lib/page-sections.ts';
 import { showNewNoteInHeader } from '../../lib/notes-home-action.ts';
-import type { NoteSummary } from '../../lib/note-list.ts';
-import { pinnedIndex } from '../../lib/row-window.ts';
-import { scrollerOf } from '../../shell/row-window.ts';
-import { useContentRowWindow } from '../../shell/content-row-window.ts';
-
-/** The quiet heading of one time band of the list. */
-
-/**
- * Where the list of each workspace was scrolled to, for this session.
- *
- * The frame keeps one box that scrolls for every route, and a note route
- * leaves it at the top, so the offset is kept here and given back when the
- * list mounts again.
- */
-const keptOffsets = new Map<string, number>();
-
-/** Keeps the scroll offset of the list of one workspace while it mounts. */
-function useKeptOffset(
-  scopeKey: string,
-  ready: boolean,
-): (element: HTMLElement | null) => void {
-  const elementRef = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const element = elementRef.current;
-    if (!ready || element === null) return;
-    const scroller = scrollerOf(element);
-    if (scroller === null) return;
-    const kept = keptOffsets.get(scopeKey);
-    scroller.scrollTop = kept ?? 0;
-    /** Keep the list scroll offset for this scope so a return restores it. */
-    const remember = (): void => {
-      keptOffsets.set(scopeKey, scroller.scrollTop);
-    };
-    scroller.addEventListener('scroll', remember, { passive: true });
-    return () => {
-      scroller.removeEventListener('scroll', remember);
-    };
-  }, [scopeKey, ready]);
-  return (element) => {
-    elementRef.current = element;
-  };
-}
-
-/**
- * The rows of one time band, in a window around the view.
- *
- * The list item stays a list item and the router link fills it, the shape
- * that `ListRow` renders for a plain address. This row needs the router and
- * not the platform, so it reads the row recipe directly.
- *
- * The row with the focus stays in the document when a person scrolls it out
- * of the window, as the row of the tree does, so the focus never falls to the
- * page. The list keeps it by its note, because the list sorts again.
- */
-function NoteGroupList({
-  notes,
-  workspaceId,
-  now,
-}: {
-  readonly notes: readonly NoteSummary[];
-  readonly workspaceId: string;
-  readonly now: number;
-}): ReactNode {
-  const [focusedId, setFocusedId] = useState<string | null>(null);
-  const keys = useMemo(() => notes.map((note) => note.fileId), [notes]);
-  const rows = useContentRowWindow(keys, pinnedIndex(keys, focusedId));
-  return (
-    <ul className={pageListClassName()} ref={rows.listRef}>
-      {rows.indexes.map((index) => {
-        const note = notes[index];
-        if (note === undefined) return null;
-        const meta = noteRowMeta(note.path, note.updatedAt, now);
-        return (
-          <li
-            className="flex"
-            key={note.fileId}
-            aria-posinset={index + 1}
-            aria-setsize={notes.length}
-            onFocus={() => setFocusedId(note.fileId)}
-            // A row gives up its place when the focus moves to another
-            // element, and keeps it while the window of the browser is away.
-            onBlur={(event) => {
-              const next = event.relatedTarget;
-              if (next instanceof Node && !event.currentTarget.contains(next))
-                setFocusedId((current) =>
-                  current === note.fileId ? null : current,
-                );
-            }}
-          >
-            <Link
-              className={rowClassName({
-                density: 'pageLink',
-                inset: false,
-                contentEdge: true,
-                className: 'ui-list-row min-w-0 flex-1',
-              })}
-              to={`/w/${workspaceId}/notes/${note.fileId}`}
-              onFocus={preloadNoteOnFocus}
-              onPointerEnter={preloadNoteOnPointer}
-              aria-label={
-                meta.folder === null
-                  ? meta.name
-                  : `${meta.name}, in ${meta.folder}`
-              }
-            >
-              <span
-                className="inline-flex shrink-0 items-center text-muted"
-                aria-hidden="true"
-              >
-                <FileTextIcon />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-body text-strong">
-                {meta.name}
-                {meta.folder === null ? null : (
-                  <span className="align-top text-secondary text-muted">
-                    {' '}
-                    · {meta.folder}
-                  </span>
-                )}
-              </span>
-              <span className="shrink-0 text-secondary text-muted">
-                {meta.when}
-              </span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+import { NoteGroups } from './note-groups.tsx';
+import { useKeptOffset } from './kept-offset.ts';
 
 const placeholderNames = ['w-2/5', 'w-1/3', 'w-1/2', 'w-2/5', 'w-1/4'];
 
@@ -319,27 +176,7 @@ export function NotesHomeView(): ReactNode {
         {!files.shown ? (
           <NotesLoading />
         ) : total === 0 ? null : (
-          <Stack gap={{ fine: 6, coarse: 4 }}>
-            {groups.map((group) => (
-              <Stack
-                as="section"
-                gap={2}
-                className="ui-section"
-                key={group.label}
-                aria-labelledby={noteGroupHeadingId(group.label)}
-              >
-                <SectionHeading
-                  id={noteGroupHeadingId(group.label)}
-                  label={group.label}
-                />
-                <NoteGroupList
-                  notes={group.notes}
-                  workspaceId={workspaceId}
-                  now={now}
-                />
-              </Stack>
-            ))}
-          </Stack>
+          <NoteGroups groups={groups} workspaceId={workspaceId} now={now} />
         )}
       </Stack>
     </Page>
