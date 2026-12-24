@@ -312,7 +312,7 @@ await test('a save on demand ends after the version of the last keys', async () 
     },
   });
   type('Text a');
-  const saved = session.saveNow().then(() => texts.length);
+  const saved = session.save().then(() => texts.length);
   await settle();
   assert.deepEqual(texts, []);
   store();
@@ -339,7 +339,7 @@ await test('a save on demand ends after the draft of a note that gets no version
       },
     });
     type('Text a');
-    await session.saveNow();
+    await session.save();
     assert.equal(session.facts.unwritten(), false);
     assert.deepEqual(versions, []);
     assert.equal(texts.at(-1), 'Text a');
@@ -360,7 +360,7 @@ await test('a save on demand writes the draft that a full device refused before'
   await clock.pass(10_000);
   assert.equal(session.facts.unwritten(), true);
   isFull = false;
-  await session.saveNow();
+  await session.save();
   assert.equal(session.facts.unwritten(), false);
   assert.deepEqual(versions, []);
 });
@@ -380,14 +380,44 @@ await test('a save on demand tells that a full device did not take the words', a
       },
     },
   });
-  await session.saveNow();
-  assert.equal(session.facts.unwritten(), false);
+  await session.save();
+  assert.equal(session.unwritten(), false);
   type('Text a');
-  await session.saveNow();
-  assert.equal(session.facts.unwritten(), true);
+  await session.save();
+  assert.equal(session.unwritten(), true);
   isFull = false;
-  await session.saveNow();
+  await session.save();
+  assert.equal(session.unwritten(), false);
+});
+
+await test('words that only the draft holds are unwritten until a version holds them', async () => {
+  let isFull = true;
+  const whenFree = async (): Promise<void> => {
+    if (isFull) throw new LocalStorageError('quota', 'Full.');
+  };
+  const { session, type, versions } = openNote({
+    store: {
+      appendNoteWork: whenFree,
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await whenFree();
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.save();
   assert.equal(session.facts.unwritten(), false);
+  assert.equal(session.unwritten(), true);
+  isFull = false;
+  await session.save();
+  assert.equal(session.unwritten(), false);
+  assert.deepEqual(
+    versions.map((version) => version.text),
+    ['Text a'],
+  );
+  // The version still holds the words when the store lacks its document.
+  session.work.storeLacksWork();
+  assert.equal(session.unwritten(), false);
 });
 
 await test('leaving the note writes the work before the document closes', async () => {
@@ -1018,7 +1048,7 @@ await test('a note in Trash gets no version, and a refused move lifts that', asy
   refuse = false;
   type('Text ab');
   assert.equal(await session.trash(), 'trashed');
-  await session.saveNow();
+  await session.save();
   await settle();
   assert.equal(versions.length, 1);
 });
