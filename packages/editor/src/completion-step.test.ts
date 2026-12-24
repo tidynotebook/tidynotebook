@@ -4,13 +4,13 @@ import {
   CompletionContext,
   type CompletionSource,
 } from '@codemirror/autocomplete';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type TransactionSpec } from '@codemirror/state';
 import { choicesAsOwnSteps, writeChoice } from './completion-step.ts';
 import { documentHistory } from './history-controls.ts';
 
 await test('a choice closes the undo step before and after it', () => {
   const log: string[] = [];
-  let state = EditorState.create({
+  const state = EditorState.create({
     doc: 'Words #ho',
     extensions: documentHistory.of({
       canUndo: () => true,
@@ -21,14 +21,9 @@ await test('a choice closes the undo step before and after it', () => {
       watch: () => () => {},
     }),
   });
-  const view: Parameters<typeof writeChoice>[0] = {
-    state,
-    dispatch: (...specs: Parameters<EditorState['update']>) => {
-      state = state.update(...specs).state;
-      log.push(state.doc.toString());
-    },
-  };
-  writeChoice(view, { label: '#home' }, '#home', 6, 9);
+  const dispatch = (spec: TransactionSpec) =>
+    log.push(state.update(spec).state.doc.toString());
+  writeChoice({ state, dispatch }, { label: '#home' }, '#home', 6, 9);
   assert.deepEqual(log, ['close', 'Words #home', 'close']);
 });
 

@@ -7,12 +7,18 @@ import {
   type CompletionResult,
   type CompletionSource,
 } from '@codemirror/autocomplete';
-import type { EditorView } from '@codemirror/view';
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { asOwnStep } from './move-by-one.ts';
+
+/** What a choice needs of the view. */
+type ChoiceView = {
+  readonly state: EditorState;
+  readonly dispatch: (spec: TransactionSpec) => void;
+};
 
 /** Writes the text of a row in place of the typed text. */
 export function writeChoice(
-  view: Pick<EditorView, 'state' | 'dispatch'>,
+  view: ChoiceView,
   option: Completion,
   text: string,
   from: number,
