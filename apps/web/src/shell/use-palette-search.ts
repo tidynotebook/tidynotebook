@@ -53,7 +53,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** Asks the server after a pause. A refusal is an answer with no hit. */
-async function askServer(
+export async function askServer(
   workspaceId: string,
   query: string,
   limit: number,
@@ -69,7 +69,7 @@ async function askServer(
 }
 
 /** What a query asks of the device and of the server, which knows no filter. */
-function sourcesOf(query: string) {
+export function sourcesOf(query: string) {
   const { text, filters, open } = readFilters(query);
   const deviceOnly = needsDevice(filters);
   return {
@@ -307,7 +307,7 @@ export function useContentHits(
 }
 
 /** Whether the device search holds each note of the workspace. */
-function deviceStateOf(
+export function deviceStateOf(
   holds: ReadonlyMap<string, string> | undefined,
   notes: readonly PaletteNote[],
 ): DeviceState {
