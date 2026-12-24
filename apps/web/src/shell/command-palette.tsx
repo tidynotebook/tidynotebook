@@ -362,11 +362,9 @@ function PaletteDialog({
     const current = build(query, []);
     return current[markOf(current, null)];
   };
-  const back = (): boolean => {
-    if (note.step !== null) note.back();
-    else if (stepId !== null) setStepId(null);
-    else return false;
-    return true;
+  const back = (): void => {
+    setStepId(null);
+    note.back();
   };
 
   const searching =
@@ -393,7 +391,6 @@ function PaletteDialog({
           setQuery(next);
         }}
         placeholder={placeholder}
-        shortPlaceholder={inStep ? placeholder : 'Search'}
         expanded={rows.length > 0}
         activeId={marked?.id}
         keys={{
@@ -409,7 +406,7 @@ function PaletteDialog({
             else run(row);
           },
           more: () => more(aimed()),
-          back,
+          back: inStep ? back : null,
         }}
         onClose={onClose}
       />

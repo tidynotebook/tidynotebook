@@ -823,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 245
+      "size": 242
     },
     {
       "rule": "max-lines-per-function",
