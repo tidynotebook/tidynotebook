@@ -96,7 +96,7 @@ export const layout: readonly Story[] = [
         </Stack>
       ),
       Disclosure: () => (
-        <ui.DisclosureRow as="button" glyph={<ui.ChevronRightIcon />}>
+        <ui.DisclosureRow as="button" glyph={<ui.DisclosureIcon open={false} />}>
           Plans
         </ui.DisclosureRow>
       ),
