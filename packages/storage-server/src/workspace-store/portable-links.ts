@@ -20,6 +20,11 @@ import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
 import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
+import {
+  movedPathsOf,
+  targetsOf,
+  type PreparedNotes,
+} from './prepared-notes.ts';
 
 function markdownDigest(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
@@ -68,6 +73,7 @@ export async function updateAcceptedIndexes(
   client: pg.PoolClient,
   workspaceId: string,
   acceptedHeads: ReadonlyMap<string, StoredRevisionInput>,
+  prepared: PreparedNotes | null = null,
 ): Promise<void> {
   const fileIds = [...acceptedHeads.keys()];
   if (fileIds.length === 0) return;
@@ -103,14 +109,14 @@ export async function updateAcceptedIndexes(
   for (const tip of searchable) {
     // A turn between two notes lets the server answer other requests.
     if (linked.length > 0) await nextTurn();
+    const known = prepared?.indexed(tip.content.digest, tip.path);
+    if (known) {
+      linked.push({ tip, ...known });
+      continue;
+    }
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = await parseSearchableNote(text, tip.path);
-    const targets = new Set(
-      indexed.links.flatMap((link) =>
-        link.targetPath === null ? [] : [link.targetPath],
-      ),
-    );
-    linked.push({ tip, body: indexed.body, targets });
+    linked.push({ tip, body: indexed.body, targets: targetsOf(indexed.links) });
   }
   await db.insert(searchIndex).values(
     linked.map(({ tip, body }) => ({
@@ -145,6 +151,19 @@ export async function updateAcceptedIndexes(
   }
 }
 
+function preparedRewrite(
+  prepared: PreparedNotes | null,
+  text: string,
+  path: string,
+  movedPaths: ReadonlyMap<string, string>,
+) {
+  if (prepared === null) return null;
+  return prepared.rewrite(
+    { text, digest: markdownDigest(text), path },
+    movedPaths,
+  );
+}
+
 /** Adds note revisions that keep portable links live after a path move. */
 export async function expandMovedReferences(
   db: NodePgDatabase,
@@ -152,6 +171,7 @@ export async function expandMovedReferences(
   workspaceId: string,
   input: AcceptedInput,
   service: DocumentService,
+  prepared: PreparedNotes | null = null,
 ): Promise<Result<AcceptedInput>> {
   const submittedTips = tips(input);
   const submittedIds = [...submittedTips.keys()];
@@ -168,17 +188,7 @@ export async function expandMovedReferences(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, submittedIds)),
     );
   const currentById = new Map(current.map((row) => [row.fileId, row]));
-  const movedPaths = new Map<string, string>();
-  for (const [fileId, tip] of submittedTips) {
-    const before = currentById.get(fileId);
-    if (
-      before !== undefined &&
-      !before.deleted &&
-      !tip.deleted &&
-      before.path !== tip.path
-    )
-      movedPaths.set(before.path, tip.path);
-  }
+  const movedPaths = movedPathsOf(current, submittedTips);
   if (movedPaths.size === 0) return ok(input);
   const inboundRows = await db
     .select({ sourceFileId: noteLinks.sourceFileId })
@@ -211,12 +221,12 @@ export async function expandMovedReferences(
       continue;
     }
     const sourcePath = currentById.get(revision.fileId)?.path ?? revision.path;
-    const changed = await rewriteMovedReferences(
-      revision.content.text,
-      sourcePath,
-      movedPaths,
-    );
-    if (changed.count === 0) {
+    const { text } = revision.content;
+    const changed =
+      preparedRewrite(prepared, text, sourcePath, movedPaths) ??
+      (await rewriteMovedReferences(text, sourcePath, movedPaths));
+    // A folder that moves as a whole keeps the links between its notes.
+    if (changed.text === text) {
       rewritten.push(revision);
       continue;
     }
@@ -232,6 +242,7 @@ export async function expandMovedReferences(
     documents.set(revision.fileId, {
       ...current,
       bytes: edited.value.bytes,
+      changed: true,
       state: edited.value.state,
       update: service.delta(edited.value.bytes, current.vectorBefore),
       vector: service.stateVector(edited.value.bytes),
@@ -255,7 +266,10 @@ export async function expandMovedReferences(
       source.text === null
     )
       continue;
-    const changed = await storedRewrite(source.text, source.path, movedPaths);
+    const { text, path } = source;
+    const changed =
+      preparedRewrite(prepared, text, path, movedPaths) ??
+      (await storedRewrite(text, path, movedPaths));
     if (changed === null || changed.count === 0) continue;
     const stored = await readDocument(db, workspaceId, source.fileId);
     if (stored === null) continue;
@@ -266,6 +280,7 @@ export async function expandMovedReferences(
     documents.set(source.fileId, {
       fileId: source.fileId,
       bytes: edited.value.bytes,
+      changed: true,
       epoch: stored.epoch,
       state: edited.value.state,
       merged: false,

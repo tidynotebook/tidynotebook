@@ -16,6 +16,8 @@ import {
   type MarkdownLimitReason,
   parseMarkdown,
   type ReferenceRewrite,
+  type RelativeReference,
+  relativeReferences,
   rewriteRelativeReferences,
 } from '@tidynotebook/markdown';
 import { searchableNote } from './search-text.ts';
@@ -44,6 +46,11 @@ type NoteRequest =
   | { readonly kind: 'check'; readonly text: string }
   | { readonly kind: 'search'; readonly text: string; readonly path: string }
   | {
+      readonly kind: 'references';
+      readonly text: string;
+      readonly path: string;
+    }
+  | {
       readonly kind: 'rewrite';
       readonly text: string;
       readonly path: string;
@@ -53,6 +60,7 @@ type NoteRequest =
 type NoteResult = {
   readonly searchable?: SearchableNote;
   readonly rewrite?: ReferenceRewrite;
+  readonly references?: readonly RelativeReference[];
 };
 
 type NoteAnswer =
@@ -89,6 +97,8 @@ function parse(request: NoteRequest): NoteResult {
       return {};
     case 'search':
       return { searchable: searchableNote(request.text, request.path) };
+    case 'references':
+      return { references: relativeReferences(request.text, request.path) };
     case 'rewrite':
       return {
         rewrite: rewriteRelativeReferences(
@@ -236,9 +246,16 @@ async function askWorker(request: NoteRequest): Promise<NoteResult> {
   }
 }
 
-/** Parses one note, and a large one in the worker after the notes before it. */
-async function parseNote(request: NoteRequest): Promise<NoteResult> {
-  if (request.text.length < workerNoteLength) return parse(request);
+/**
+ * Parses one note, and a large one in the worker after the notes before it.
+ * With `worker` as the place, a small note also goes to the worker.
+ */
+async function parseNote(
+  request: NoteRequest,
+  place: 'length' | 'worker' = 'length',
+): Promise<NoteResult> {
+  if (place === 'length' && request.text.length < workerNoteLength)
+    return parse(request);
   clearTimeout(idle);
   waiting += 1;
   const turn = queue.then(() => askWorker(request));
@@ -260,11 +277,26 @@ export async function checkNote(text: string): Promise<void> {
 export async function parseSearchableNote(
   text: string,
   path: string,
+  place?: 'worker',
 ): Promise<SearchableNote> {
-  const { searchable } = await parseNote({ kind: 'search', text, path });
+  const { searchable } = await parseNote({ kind: 'search', text, path }, place);
   if (searchable === undefined)
     throw new Error('Tidy Notebook: the note parser gave no search text.');
   return searchable;
+}
+
+/** `relativeReferences`, in the worker for a note of any length. */
+export async function readReferences(
+  text: string,
+  path: string,
+): Promise<readonly RelativeReference[]> {
+  const { references } = await parseNote(
+    { kind: 'references', text, path },
+    'worker',
+  );
+  if (references === undefined)
+    throw new Error('Tidy Notebook: the note parser gave no references.');
+  return references;
 }
 
 /** `rewriteRelativeReferences`, with a large note in the worker. */
