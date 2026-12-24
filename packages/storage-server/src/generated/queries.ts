@@ -512,6 +512,10 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
   };
+  "select folder.path from unnest($2::text[]) as folder(path)\n         where not exists (\n           select 1 from live_paths live\n           where live.workspace_id = $1\n             and starts_with(live.path, folder.path || '/')\n         )": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { path: string | null; };
+  };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];
     row: { statement: string; };

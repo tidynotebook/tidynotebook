@@ -49,7 +49,7 @@ export function favoritesRepository(
     async foldersWithoutNote(
       paths: readonly string[],
     ): Promise<readonly string[]> {
-      const { rows } = await client.query<{ path: string }>(
+      const { rows } = await client.query(
         `select folder.path from unnest($2::text[]) as folder(path)
          where not exists (
            select 1 from live_paths live
@@ -58,7 +58,7 @@ export function favoritesRepository(
          )`,
         [workspaceId, paths],
       );
-      return rows.map((row) => row.path);
+      return rows.flatMap(({ path }) => (path === null ? [] : [path]));
     },
   };
 }
