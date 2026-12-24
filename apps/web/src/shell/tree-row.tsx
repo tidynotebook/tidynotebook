@@ -24,6 +24,7 @@ import {
   sidebarTreeIndentCount,
   treeDisclosureSlotClassName,
   treeItemClassName,
+  treeNameTextClassName,
   treeRowClassName,
 } from '../lib/tree-row.ts';
 import type { ActionableRow, TreeRowEntry } from '../lib/tree-rows.ts';
@@ -233,7 +234,7 @@ function RowName({
     renaming === null ? (
       <span
         data-tree-name
-        className="min-w-0 max-w-full flex-1 truncate max-md:whitespace-normal max-md:wrap-anywhere coarse:whitespace-normal coarse:wrap-anywhere frame-drawer:whitespace-normal frame-drawer:wrap-anywhere coarse:max-md:line-clamp-2"
+        className={treeNameTextClassName}
         data-tooltip={row.name}
       >
         {row.name}

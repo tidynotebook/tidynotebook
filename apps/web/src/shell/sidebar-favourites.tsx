@@ -20,6 +20,7 @@ import {
   rowSpacerClassName,
   treeDisclosureSlotClassName,
   treeListClassName,
+  treeNameTextClassName,
   treeRowClassName,
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
@@ -34,6 +35,9 @@ import {
 } from './use-sidebar-favourites.ts';
 
 const headingId = 'sidebar-favourites';
+
+/** The space around a name of two lines, where a finger uses the row. */
+const namePadding = { fine: 0, coarse: 1 } as const;
 
 /** The notes and folders that the person put above the tree. */
 export function SidebarFavourites({
@@ -152,7 +156,7 @@ function FavouriteName({
   const shared = {
     ref: (element: HTMLElement | null) =>
       list.register(favoriteKey(item), element),
-    className: `${treeRowNameClassName} min-w-0 flex-1 coarse:h-touch-target`,
+    className: `${treeRowNameClassName} min-w-0 flex-1 coarse:min-h-touch-target`,
     onKeyDown(event: KeyboardEvent): void {
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -165,7 +169,7 @@ function FavouriteName({
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
         {item.kind === 'note' ? <FileTextIcon /> : <FolderIcon />}
       </span>
-      <span className="min-w-0 flex-1 truncate" data-tooltip={path}>
+      <span className={treeNameTextClassName} data-tooltip={path}>
         {name}
       </span>
     </>
@@ -174,6 +178,7 @@ function FavouriteName({
     <Inline
       as={Link}
       gap={2}
+      padY={namePadding}
       {...shared}
       draggable={false}
       to={`/w/${workspaceId}/notes/${item.fileId}`}
@@ -188,6 +193,7 @@ function FavouriteName({
     <Inline
       as="button"
       gap={2}
+      padY={namePadding}
       {...shared}
       type="button"
       onClick={() => list.showFolder(item.path)}

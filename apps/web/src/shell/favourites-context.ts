@@ -15,14 +15,17 @@ export type FavouritesValue = {
   readonly problem: string | null;
 };
 
-export const FavouritesContext = createContext<FavouritesValue>({
+/** The favourites before this device read them. */
+export const noFavouritesYet: FavouritesValue = {
   list: [],
   change: () => {},
   holds: () => false,
   toggle: () => {},
   followFolder: () => {},
   problem: null,
-});
+};
+
+export const FavouritesContext = createContext(noFavouritesYet);
 
 export function useFavourites(): FavouritesValue {
   return useContext(FavouritesContext);
