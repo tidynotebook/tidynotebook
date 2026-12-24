@@ -1,30 +1,19 @@
 import { track } from '../lib/product-analytics.ts';
+import { loadUntilReady } from '../lib/load-until-ready.ts';
+import { whenIdle } from '../lib/when-idle.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
 import { isThemeFamilyId } from '@tidynotebook/core';
 import {
   appearanceStorageKey,
-  applyThemeToDocument,
   defaultThemeFamilyId,
   parseAppearanceChoice,
   resolveAppearance,
   themeFamilyStorageKey,
-  themeOfFamily,
   type AppearanceChoice,
-  type ThemeFamily,
 } from '@tidynotebook/ui';
-import {
-  importedPaletteStorageKey,
-  inlineImportedFamily,
-  keptImportedFamily,
-} from '../lib/first-paint.ts';
-import {
-  chooseableFamilies,
-  familyAmong,
-  importedFamilies,
-  isImportedFamilyId,
-} from '../lib/imported-themes.ts';
 import { subscribeToSystemTheme, systemPrefersDark } from '../platform.ts';
+import type { ThemePainter } from './theme-painter.ts';
 import type { ThemeValue } from './theme-context.ts';
 
 /** Reads one local settings value without trusting its shape. */
@@ -68,52 +57,51 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
   const [prefersDark, setPrefersDark] = useState<boolean>(systemPrefersDark);
   const [syncError, setSyncError] = useState<string | null>(null);
   const resolved = resolveAppearance(choice, prefersDark);
-  // Until the account answers, the imported theme that this device chose
-  // stands in for the themes of the account, so the page keeps the palette of
-  // the first paint.
-  const [kept] = useState<ThemeFamily | null>(() =>
-    keptImportedFamily(
-      readSetting(importedPaletteStorageKey),
-      parseFamilySetting(readSetting(themeFamilyStorageKey)),
-    ),
-  );
-  const families = useMemo(
-    () =>
-      chooseableFamilies(
-        stored === null
-          ? kept === null
-            ? []
-            : [kept]
-          : importedFamilies(stored.themes),
-      ),
-    [stored, kept],
-  );
-  const family = familyAmong(families, storedFamilyId);
-  const familyId = family.id;
-  const theme = themeOfFamily(family, resolved);
+  const themes = stored?.themes ?? null;
+  const [first] = useState({ familyId: storedFamilyId, resolved });
+  const [painter, setPainter] = useState<ThemePainter | null>(null);
+  const [shown, setShown] = useState({
+    wanted: storedFamilyId,
+    familyId: storedFamilyId,
+  });
+  // A family that names nothing shows the default family.
+  const familyId =
+    shown.wanted === storedFamilyId ? shown.familyId : storedFamilyId;
 
-  // The script of the first paint reads the chosen imported theme from this
-  // device, because the account arrives after it.
+  // The first paint already shows the choice of this device, so the painter
+  // waits for an idle page. Another choice needs it now.
+  const needsPainter =
+    storedFamilyId !== first.familyId || resolved !== first.resolved;
   useEffect(() => {
-    try {
-      if (isImportedFamilyId(family.id))
-        window.localStorage.setItem(
-          importedPaletteStorageKey,
-          inlineImportedFamily(family),
-        );
-      else window.localStorage.removeItem(importedPaletteStorageKey);
-    } catch {
-      // The palette still applies below. Only the next first paint differs.
-    }
-  }, [family]);
+    if (painter !== null) return;
+    const load = (): (() => void) =>
+      loadUntilReady(
+        () => import('./theme-painter.ts'),
+        ({ createThemePainter }) =>
+          setPainter(() => createThemePainter(first.familyId)),
+      );
+    if (needsPainter) return load();
+    let cancel = whenIdle(() => {
+      cancel = load();
+    });
+    return () => cancel();
+  }, [painter, needsPainter, first]);
+
+  useEffect(() => {
+    if (painter === null) return;
+    setShown({
+      wanted: storedFamilyId,
+      familyId: painter({
+        themes,
+        familyId: storedFamilyId,
+        appearance: resolved,
+      }),
+    });
+  }, [painter, themes, storedFamilyId, resolved]);
 
   useEffect(() => {
     return subscribeToSystemTheme(setPrefersDark);
   }, []);
-
-  useEffect(() => {
-    applyThemeToDocument(theme);
-  }, [theme]);
 
   // The account settings arrive after the first paint. They apply only when
   // this device never chose, so a local choice is never overwritten by an
@@ -169,12 +157,11 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
 
   const setFamily = useCallback(
     (next: string) => {
-      const known = familyAmong(families, next).id;
-      setFamilyState(known);
-      publish(choice, known);
+      setFamilyState(next);
+      publish(choice, next);
       track('settings.changed', { setting: 'theme_family' });
     },
-    [publish, choice, families],
+    [publish, choice],
   );
 
   return useMemo(
@@ -182,21 +169,10 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
       choice,
       resolved,
       familyId,
-      families,
-      theme,
       setChoice,
       setFamily,
       syncError,
     }),
-    [
-      choice,
-      resolved,
-      familyId,
-      families,
-      theme,
-      setChoice,
-      setFamily,
-      syncError,
-    ],
+    [choice, resolved, familyId, setChoice, setFamily, syncError],
   );
 }

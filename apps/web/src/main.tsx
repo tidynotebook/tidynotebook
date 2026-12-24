@@ -9,7 +9,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { configureClient, getAccount } from '@tidynotebook/api-client';
-import { installTooltips, trackFocusInput } from '@tidynotebook/ui';
+import { trackFocusInput } from '@tidynotebook/ui';
 import { AppProviders } from './app.tsx';
 import { keptAccountId } from './app/kept-account.ts';
 import { readWorkspaceList } from './app/workspace-list.ts';
@@ -19,12 +19,19 @@ import { registerServiceWorker } from './pwa/lifecycle.ts';
 import { startSyncTab } from './pwa/sync-tab.ts';
 import './tailwind.css';
 import { askEarly } from './lib/early-list.ts';
+import { loadUntilReady } from './lib/load-until-ready.ts';
 import { askSetupStatus, startsAtSignIn } from './lib/sign-in-start.ts';
 import { removeRetiredWritingTips } from './lib/retired-writing-tips.ts';
 import { scheduleErrorReports } from './lib/error-reports-start.ts';
+import { whenIdle } from './lib/when-idle.ts';
 
 trackFocusInput(document);
-installTooltips();
+whenIdle(() => {
+  loadUntilReady(
+    () => import('./tooltips.ts'),
+    ({ installTooltips }) => installTooltips(),
+  );
+});
 removeRetiredWritingTips();
 configureClient(window.location.origin, undefined);
 const initialAccount = getAccount();

@@ -42,7 +42,7 @@ import {
  *
  * The label carries the focus outline because the radio is visually hidden.
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -51,7 +51,9 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import {
+  chooseableFamilies,
   familyAmong,
+  importedFamilies,
   importedThemeIdOf,
   isImportedFamilyId,
   themeImportBody,
@@ -117,6 +119,19 @@ type Outcome =
       readonly message: string;
       readonly problems: readonly string[];
     };
+
+/** The families that the account can choose, and the one in use. */
+function useFamilies(familyId: string): {
+  readonly families: readonly ThemeFamily[];
+  readonly current: ThemeFamily;
+} {
+  const themes = useSession().account?.preferences.themes;
+  const families = useMemo(
+    () => chooseableFamilies(importedFamilies(themes ?? [])),
+    [themes],
+  );
+  return { families, current: familyAmong(families, familyId) };
+}
 
 export function ThemeSettings(): ReactNode {
   const phone = usePhoneSettings();
@@ -199,7 +214,7 @@ export function ThemeSettings(): ReactNode {
       });
   }
 
-  const current = familyAmong(theme.families, theme.familyId);
+  const { families, current } = useFamilies(theme.familyId);
   const exportCurrent = (): void =>
     save(
       new Blob([themeFileText(current)], { type: 'application/json' }),
@@ -319,8 +334,8 @@ export function ThemeSettings(): ReactNode {
             }
           />
           <ThemeFamilyGrid>
-            {theme.families.map((option) => {
-              const chosen = theme.familyId === option.id;
+            {families.map((option) => {
+              const chosen = current.id === option.id;
               const only = onlyModeOf(option);
               const importedTheme = isImportedFamilyId(option.id);
               return (
