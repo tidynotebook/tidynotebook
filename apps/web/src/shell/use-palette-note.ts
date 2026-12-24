@@ -1,0 +1,192 @@
+/** The steps of the palette that act on one note of its list. */
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import type { LocalStore } from '@tidynotebook/sync';
+import { applyMoves } from '../features/folders/apply-moves.ts';
+import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
+import {
+  paletteNoteLabel,
+  resultCount,
+  type NoteMatch,
+  type PaletteAction,
+} from '../lib/palette-items.ts';
+import {
+  paletteNoteActions,
+  type PaletteNoteAction,
+} from '../lib/palette-note-actions.ts';
+import { renamePlan } from '../lib/tree-rename.ts';
+import { copyText } from '../platform.ts';
+import { useFiles } from './files-context.ts';
+import type { PaletteFrame } from './palette-actions.ts';
+
+type NotePlace = Pick<NoteMatch, 'fileId' | 'path'>;
+
+type NoteStep = {
+  readonly kind: 'actions' | 'rename';
+  readonly note: NotePlace;
+};
+
+/** What the palette lists and says while it acts on a note. */
+export type PaletteNoteStep = {
+  /** The name of the step, which is the name of the list. */
+  readonly label: string;
+  readonly placeholder: string;
+  /** What Enter does with a row of this step. */
+  readonly verb: string;
+  readonly noMatch: string;
+  /** The rows of the step for the text of the field. */
+  readonly actions: (typed: string) => readonly PaletteAction[];
+  /** True when the text of the field is a name and filters no row. */
+  readonly names: boolean;
+};
+
+/** What a screen reader announces when a step on a note opens. */
+export function noteStepAnnouncement(
+  step: PaletteNoteStep | null,
+  rows: number,
+): string {
+  if (step === null) return '';
+  return step.names ? step.label : `${step.placeholder}. ${resultCount(rows)}.`;
+}
+
+export function usePaletteNote({
+  store,
+  accountId,
+  frame,
+  closeThen,
+  onClose,
+  setQuery,
+}: {
+  readonly store: LocalStore | null;
+  readonly accountId: string | null;
+  readonly frame: PaletteFrame;
+  readonly closeThen: (work: () => void) => void;
+  readonly onClose: () => void;
+  readonly setQuery: (query: string) => void;
+}) {
+  const navigate = useNavigate();
+  const files = useFiles();
+  const { workspaceId, readOnly, commands } = frame;
+  const [step, setStep] = useState<NoteStep | null>(null);
+  const [message, setMessage] = useState('');
+
+  const show = (next: NoteStep | null, query: string): void => {
+    setStep(next);
+    setMessage('');
+    setQuery(query);
+  };
+  const openTab = ({ fileId }: NotePlace): void => {
+    window.open(
+      `/w/${workspaceId}/notes/${fileId}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+    onClose();
+  };
+
+  /** The place of the note now: another device can move it at any time. */
+  const placeOf = ({ fileId, path }: NotePlace): NotePlace => ({
+    fileId,
+    path: files.notes.find((note) => note.fileId === fileId)?.path ?? path,
+  });
+
+  async function rename(note: NotePlace, typed: string): Promise<void> {
+    const plan = renamePlan(
+      { kind: 'note', ...placeOf(note) },
+      typed,
+      files,
+      [],
+    );
+    if (plan.kind === 'refused') {
+      setMessage(plan.problem);
+      return;
+    }
+    if (plan.kind === 'rename') {
+      const problem =
+        store === null || accountId === null
+          ? 'Local storage is unavailable, so the name did not change.'
+          : await applyMoves(store, accountId, workspaceId, plan.moves);
+      if (problem !== null) {
+        setMessage(problem);
+        return;
+      }
+    }
+    onClose();
+  }
+
+  function run(action: PaletteNoteAction, note: NotePlace): void {
+    const { fileId, path } = placeOf(note);
+    const address = `/w/${workspaceId}/notes/${fileId}`;
+    switch (action) {
+      case 'open':
+        closeThen(() => void navigate(address));
+        return;
+      case 'open-tab':
+        openTab(note);
+        return;
+      case 'history':
+        closeThen(() => void navigate(`${address}/history`));
+        return;
+      case 'move':
+        closeThen(() =>
+          commands.current.moveNote({ kind: 'note', fileId, path }),
+        );
+        return;
+      case 'rename':
+        show({ kind: 'rename', note }, paletteNoteLabel(path).name);
+        return;
+      case 'copy-link':
+        void copyNoteLink(
+          noteAddress(globalThis.location.origin, workspaceId, fileId),
+          copyText,
+        ).then(setMessage);
+    }
+  }
+
+  const view = ((): PaletteNoteStep | null => {
+    if (step === null) return null;
+    const { name } = paletteNoteLabel(placeOf(step.note).path);
+    if (step.kind === 'actions') {
+      const actions = paletteNoteActions(readOnly, (id) => run(id, step.note));
+      return {
+        label: name,
+        placeholder: `Actions for ${name}`,
+        verb: 'Run',
+        noMatch: 'No actions match.',
+        actions: () => actions,
+        names: false,
+      };
+    }
+    return {
+      label: `Rename ${name}`,
+      placeholder: `New name for ${name}`,
+      verb: 'Rename',
+      noMatch: 'Type a name.',
+      actions: (typed) =>
+        typed.trim() === ''
+          ? []
+          : [
+              {
+                id: 'rename-to',
+                label: `Rename to ${typed.trim()}`,
+                icon: 'rename',
+                run: () => void rename(step.note, typed),
+              },
+            ],
+      names: true,
+    };
+  })();
+  return {
+    step: view,
+    message,
+    openTab,
+    clearMessage: () => setMessage(''),
+    list: (note: NotePlace) => show({ kind: 'actions', note }, ''),
+    /** Goes back one step: from a new name to the actions, then to the notes. */
+    back: () =>
+      show(
+        step?.kind === 'rename' ? { kind: 'actions', note: step.note } : null,
+        '',
+      ),
+  };
+}
