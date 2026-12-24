@@ -1269,6 +1269,15 @@ export type LocalStore = {
   ): Promise<readonly WaitingWords[]>;
 
   /**
+   * The notes with text on this device that it does not list: deleted for good,
+   * or in Trash and left out of a full snapshot.
+   */
+  unlistedNotes(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly string[]>;
+
+  /**
    * The live document of one note, as this device holds it.
    *
    * The open editor binds to this document, so the text a person edits and

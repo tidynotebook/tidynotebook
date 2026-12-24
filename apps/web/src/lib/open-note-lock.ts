@@ -24,15 +24,33 @@ export function holdOpenNote(
 }
 
 /**
- * Runs `run` while no editor has the note open. An open note, and a browser
- * with no locks, run nothing.
+ * Runs `run` one time with those of the notes that no editor has open, and
+ * keeps them closed until it ends. With no such note, and in a browser with no
+ * locks, it does not run.
  */
-export async function whileNoteIsClosed(
+export async function whileNotesAreClosed(
+  fileIds: readonly string[],
+  run: (closed: readonly string[]) => Promise<void>,
+  locks: LockManager | null = browserLocks(),
+): Promise<void> {
+  const closed: string[] = [];
+  const next = async (index: number): Promise<void> => {
+    const fileId = fileIds[index];
+    if (fileId === undefined) {
+      if (closed.length > 0) await run(closed);
+      return;
+    }
+    await locks?.request(lockOf(fileId), { ifAvailable: true }, (lock) => {
+      if (lock !== null) closed.push(fileId);
+      return next(index + 1);
+    });
+  };
+  await next(0);
+}
+
+/** Runs `run` while no editor has the note open, as `whileNotesAreClosed`. */
+export const whileNoteIsClosed = (
   fileId: string,
   run: () => Promise<void>,
   locks: LockManager | null = browserLocks(),
-): Promise<void> {
-  await locks?.request(lockOf(fileId), { ifAvailable: true }, async (lock) => {
-    if (lock !== null) await run();
-  });
-}
+): Promise<void> => whileNotesAreClosed([fileId], run, locks);
