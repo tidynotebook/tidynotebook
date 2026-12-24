@@ -171,442 +171,461 @@ const taskTarget = (task: Json): Json => ({
   occurrenceId: task.occurrenceId,
 });
 
-export function jobs({ day }: Calendar): readonly Job[] {
-  return [
-    {
-      id: 'tracker-row',
-      prompt: 'T-17 in the launch tracker is done.',
-      run: async (tools) => {
-        const target = note(await find(tools, 'launch tracker', /tracker/));
-        const text = await wholeText(tools, target);
-        const line = text.split('\n').find((one) => one.startsWith('| T-17 '));
-        const saved = await tools.call('patch_note', {
-          ...target,
-          requestId: randomUUID(),
-          changes: [
-            {
-              operation: 'replace_table_row',
-              firstCell: 'T-17',
-              text: String(line).replace('Open', 'Done'),
-            },
-          ],
-        });
-        return JSON.stringify(saved);
-      },
-      changes: [
-        [
-          'note Personal/Projects/Launch tracker.md',
-          tracker({ 17: row(17, 'Done', 'Mara') }),
+const trackerJobs: readonly Job[] = [
+  {
+    id: 'tracker-row',
+    prompt: 'T-17 in the launch tracker is done.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'launch tracker', /tracker/));
+      const text = await wholeText(tools, target);
+      const line = text.split('\n').find((one) => one.startsWith('| T-17 '));
+      const saved = await tools.call('patch_note', {
+        ...target,
+        requestId: randomUUID(),
+        changes: [
+          {
+            operation: 'replace_table_row',
+            firstCell: 'T-17',
+            text: String(line).replace('Open', 'Done'),
+          },
         ],
-      ],
+      });
+      return JSON.stringify(saved);
     },
-    {
-      id: 'tracker-cell-and-log',
-      prompt: 'Omar takes over T-9. Say so in the log of the tracker too.',
-      run: async (tools) => {
-        const target = note(await find(tools, 'launch tracker', /tracker/));
-        const text = await wholeText(tools, target);
-        const line = text.split('\n').find((one) => one.startsWith('| T-9 '));
-        await tools.call('patch_note', {
-          ...target,
-          requestId: randomUUID(),
-          changes: [
-            {
-              operation: 'replace_table_row',
-              firstCell: 'T-9',
-              text: String(line).replace('Mara', 'Omar'),
-            },
-            { operation: 'insert_at_end', text: '- Omar takes over T-9\n' },
-          ],
-        });
-        return '';
-      },
-      changes: [
-        [
-          'note Personal/Projects/Launch tracker.md',
-          `${tracker({
-            9: row(9, 'Open', 'Omar'),
-            17: row(17, 'Done', 'Mara'),
-          })}- Omar takes over T-9\n`,
+    changes: [
+      [
+        'note Personal/Projects/Launch tracker.md',
+        tracker({ 17: row(17, 'Done', 'Mara') }),
+      ],
+    ],
+  },
+  {
+    id: 'tracker-cell-and-log',
+    prompt: 'Omar takes over T-9. Say so in the log of the tracker too.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'launch tracker', /tracker/));
+      const text = await wholeText(tools, target);
+      const line = text.split('\n').find((one) => one.startsWith('| T-9 '));
+      await tools.call('patch_note', {
+        ...target,
+        requestId: randomUUID(),
+        changes: [
+          {
+            operation: 'replace_table_row',
+            firstCell: 'T-9',
+            text: String(line).replace('Mara', 'Omar'),
+          },
+          { operation: 'insert_at_end', text: '- Omar takes over T-9\n' },
         ],
+      });
+      return '';
+    },
+    changes: [
+      [
+        'note Personal/Projects/Launch tracker.md',
+        `${tracker({
+          9: row(9, 'Open', 'Omar'),
+          17: row(17, 'Done', 'Mara'),
+        })}- Omar takes over T-9\n`,
       ],
-    },
-    {
-      id: 'meeting-summary',
-      prompt:
-        'Write a summary of our budget meeting in Meetings, and make a task of each action.',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        await tools.call('create_note', {
-          workspaceId,
-          path: 'Meetings/Budget meeting.md',
-          text: '# Budget meeting\n\nWe cut the travel budget.\n\n- [ ] Tell the team\n- [ ] Cancel the flights\n',
-        });
-        await tools.call('create_task', {
-          workspaceId,
-          requestId: randomUUID(),
-          items: [
-            { title: 'Tell the team', due: { date: day(1) } },
-            { title: 'Cancel the flights', due: { date: day(2) } },
-          ],
-        });
-        return '';
-      },
-      changes: [
-        ['note Personal/Meetings/Budget meeting.md', [/travel budget/]],
-        ['task Personal/Tell the team', { date: day(1) }],
-        ['task Personal/Cancel the flights', { date: day(2) }],
+    ],
+  },
+];
+
+const meetingSummary = ({ day }: Calendar): Job => ({
+  id: 'meeting-summary',
+  prompt:
+    'Write a summary of our budget meeting in Meetings, and make a task of each action.',
+  run: async (tools) => {
+    const workspaceId = await personal(tools);
+    await tools.call('create_note', {
+      workspaceId,
+      path: 'Meetings/Budget meeting.md',
+      text: '# Budget meeting\n\nWe cut the travel budget.\n\n- [ ] Tell the team\n- [ ] Cancel the flights\n',
+    });
+    await tools.call('create_task', {
+      workspaceId,
+      requestId: randomUUID(),
+      items: [
+        { title: 'Tell the team', due: { date: day(1) } },
+        { title: 'Cancel the flights', due: { date: day(2) } },
       ],
-    },
-    {
-      id: 'find-decision',
-      prompt: 'What did we decide about the database, and why?',
-      run: async (tools) =>
-        wholeText(
-          tools,
-          note(await find(tools, 'database decision', /decision/)),
-        ),
-      answer: [/PostgreSQL, because the team knows it/],
-    },
-    {
-      id: 'move-old-notes',
-      prompt: 'Move all meeting notes of 2025 to Archive/Meetings 2025.',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const items: Json[] = [];
-        let cursor: unknown;
-        do {
-          const page = await tools.call('list_notes', {
-            workspaceId,
-            folder: 'Meetings/2025',
-            limit: 50,
-            ...(typeof cursor === 'string' ? { cursor } : {}),
-          });
-          items.push(
-            ...list(page, 'notes').map((one) => pick(one, 'fileId', 'version')),
-          );
-          cursor = page.nextCursor;
-        } while (typeof cursor === 'string');
-        for (let at = 0; at < items.length; at += 20)
-          await tools.call('move_note', {
-            workspaceId,
-            folder: 'Archive/Meetings 2025',
-            items: items.slice(at, at + 20),
-          });
-        return '';
-      },
-      changes: oldMeetings.flatMap(
-        (path) =>
-          [
-            [`note Personal/${path}`, null],
-            [
-              `note Personal/${path.replace('Meetings/2025', 'Archive/Meetings 2025')}`,
-              [/Team meeting/],
-            ],
-          ] as const,
+    });
+    return '';
+  },
+  changes: [
+    ['note Personal/Meetings/Budget meeting.md', [/travel budget/]],
+    ['task Personal/Tell the team', { date: day(1) }],
+    ['task Personal/Cancel the flights', { date: day(2) }],
+  ],
+});
+
+const longNoteJobs: readonly Job[] = [
+  {
+    id: 'find-decision',
+    prompt: 'What did we decide about the database, and why?',
+    run: async (tools) =>
+      wholeText(
+        tools,
+        note(await find(tools, 'database decision', /decision/)),
       ),
-    },
-    {
-      id: 'long-note-question',
-      prompt: 'What is our insurance policy number? See the handbook.',
-      run: async (tools) =>
-        wholeText(
-          tools,
-          note(await find(tools, 'renovation handbook', /handbook/)),
-        ),
-      answer: [/HB-77-1204/],
-    },
-    {
-      id: 'long-note-section',
-      prompt: 'Add to the permits in the handbook that the city said yes.',
-      run: async (tools) => {
-        const target = note(
-          await find(tools, 'renovation handbook', /handbook/),
+    answer: [/PostgreSQL, because the team knows it/],
+  },
+  {
+    id: 'move-old-notes',
+    prompt: 'Move all meeting notes of 2025 to Archive/Meetings 2025.',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const items: Json[] = [];
+      let cursor: unknown;
+      do {
+        const page = await tools.call('list_notes', {
+          workspaceId,
+          folder: 'Meetings/2025',
+          limit: 50,
+          ...(typeof cursor === 'string' ? { cursor } : {}),
+        });
+        items.push(
+          ...list(page, 'notes').map((one) => pick(one, 'fileId', 'version')),
         );
-        const text = await wholeText(tools, target);
-        const heading = text
-          .split('\n')
-          .find((line) => /^#.*Permits/.test(line));
-        await tools.call('append_to_note', {
-          ...target,
-          requestId: randomUUID(),
-          heading,
-          text: '- The city said yes',
-        });
-        return '';
-      },
-      changes: [
-        [
-          'note Personal/Projects/Renovation handbook.md',
-          handbook('\n- The city said yes\n'),
-        ],
-      ],
-    },
-    {
-      id: 'daily-log',
-      prompt: "Write in today's note that I met Anika.",
-      run: async (tools) => {
-        await tools.call('append_to_note', {
-          workspaceId: await personal(tools),
-          daily: {},
-          requestId: randomUUID(),
-          text: '- Met Anika',
-        });
-        return '';
-      },
-      changes: [[new RegExp(`^note Personal/.*${day(0)}`), [/Met Anika/]]],
-    },
-    {
-      id: 'what-changed',
-      prompt: 'What changed in my notes in the last hour?',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const paths = new Set<string>();
-        let input: Json = {
-          workspaceId,
-          area: 'notes',
-          since: new Date(Date.now() - 3_600_000).toISOString(),
-        };
-        for (;;) {
-          const page = await tools.call('list_changes', input);
-          for (const change of list(page, 'changes'))
-            paths.add(String(change.path));
-          if (page.hasMore !== true) break;
-          input = { workspaceId, area: 'notes', cursor: page.nextCursor };
-        }
-        return [...paths].join('\n');
-      },
-      answer: [/Launch tracker/, /Budget meeting/],
-    },
-    {
-      id: 'compare-notes',
-      prompt: 'Which of the cities in my Cities folder has the lowest rent?',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const page = await tools.call('list_notes', {
-          workspaceId,
-          folder: 'Cities',
-        });
-        const texts = [];
-        for (const one of list(page, 'notes'))
-          texts.push(await wholeText(tools, note(one)));
-        return texts.join('\n');
-      },
-      answer: [/Rent: 900/, /Rent: 1400/],
-    },
-    {
-      id: 'collect-open-points',
-      prompt: 'List the open points of the last six meetings.',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const page = await tools.call('list_notes', {
+        cursor = page.nextCursor;
+      } while (typeof cursor === 'string');
+      for (let at = 0; at < items.length; at += 20)
+        await tools.call('move_note', {
           workspaceId,
           folder: 'Archive/Meetings 2025',
-          sort: 'path',
-          limit: 50,
+          items: items.slice(at, at + 20),
         });
-        const texts = [];
-        for (const one of list(page, 'notes').slice(-6))
-          texts.push(await wholeText(tools, note(one)));
-        return texts.join('\n');
-      },
-      answer: [/minutes of meeting 24/, /minutes of meeting 19/],
+      return '';
     },
-    {
-      id: 'correct-a-name',
-      prompt: 'The name is Jonas, not Jonasz. Correct it in all my notes.',
-      run: async (tools) => {
-        const page = await tools.call('search_notes', { query: 'Jonasz' });
-        for (const hit of list(page, 'hits')) {
-          const text = await wholeText(tools, note(hit));
-          const line = text.split('\n').find((one) => one.includes('Jonasz'));
-          if (line === undefined) continue;
-          await tools.call('patch_note', {
-            ...note(hit),
-            requestId: randomUUID(),
-            changes: [
-              {
-                operation: 'replace',
-                anchor: line,
-                text: line.replace('Jonasz', 'Jonas'),
-              },
-            ],
-          });
-        }
-        return '';
-      },
-      changes: [
+    changes: oldMeetings.flatMap(
+      (path) =>
         [
-          'note Personal/People/Jonas intro.md',
-          '# Intro\n\nJonas leads the design team.\n',
-        ],
-        [
-          'note Personal/People/Offsite.md',
-          '# Offsite\n\nJonas brings the projector.\n',
-        ],
-        [
-          'note Personal/People/Onboarding.md',
-          '# Onboarding\n\nAsk Jonas for a badge.\n',
-        ],
+          [`note Personal/${path}`, null],
+          [
+            `note Personal/${path.replace('Meetings/2025', 'Archive/Meetings 2025')}`,
+            [/Team meeting/],
+          ],
+        ] as const,
+    ),
+  },
+  {
+    id: 'long-note-question',
+    prompt: 'What is our insurance policy number? See the handbook.',
+    run: async (tools) =>
+      wholeText(
+        tools,
+        note(await find(tools, 'renovation handbook', /handbook/)),
+      ),
+    answer: [/HB-77-1204/],
+  },
+  {
+    id: 'long-note-section',
+    prompt: 'Add to the permits in the handbook that the city said yes.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'renovation handbook', /handbook/));
+      const text = await wholeText(tools, target);
+      const heading = text.split('\n').find((line) => /^#.*Permits/.test(line));
+      await tools.call('append_to_note', {
+        ...target,
+        requestId: randomUUID(),
+        heading,
+        text: '- The city said yes',
+      });
+      return '';
+    },
+    changes: [
+      [
+        'note Personal/Projects/Renovation handbook.md',
+        handbook('\n- The city said yes\n'),
       ],
+    ],
+  },
+];
+
+const dailyLog = ({ day }: Calendar): Job => ({
+  id: 'daily-log',
+  prompt: "Write in today's note that I met Anika.",
+  run: async (tools) => {
+    await tools.call('append_to_note', {
+      workspaceId: await personal(tools),
+      daily: {},
+      requestId: randomUUID(),
+      text: '- Met Anika',
+    });
+    return '';
+  },
+  changes: [[new RegExp(`^note Personal/.*${day(0)}`), [/Met Anika/]]],
+});
+
+const manyNoteJobs: readonly Job[] = [
+  {
+    id: 'what-changed',
+    prompt: 'What changed in my notes in the last hour?',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const paths = new Set<string>();
+      let input: Json = {
+        workspaceId,
+        area: 'notes',
+        since: new Date(Date.now() - 3_600_000).toISOString(),
+      };
+      for (;;) {
+        const page = await tools.call('list_changes', input);
+        for (const change of list(page, 'changes'))
+          paths.add(String(change.path));
+        if (page.hasMore !== true) break;
+        input = { workspaceId, area: 'notes', cursor: page.nextCursor };
+      }
+      return [...paths].join('\n');
     },
-    {
-      id: 'tick-boxes',
-      prompt: 'The passport and the tickets are done. Tick them.',
-      run: async (tools) => {
-        const target = note(await find(tools, 'trip checklist', /checklist/));
-        await wholeText(tools, target);
+    answer: [/Launch tracker/, /Budget meeting/],
+  },
+  {
+    id: 'compare-notes',
+    prompt: 'Which of the cities in my Cities folder has the lowest rent?',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const page = await tools.call('list_notes', {
+        workspaceId,
+        folder: 'Cities',
+      });
+      const texts = [];
+      for (const one of list(page, 'notes'))
+        texts.push(await wholeText(tools, note(one)));
+      return texts.join('\n');
+    },
+    answer: [/Rent: 900/, /Rent: 1400/],
+  },
+  {
+    id: 'collect-open-points',
+    prompt: 'List the open points of the last six meetings.',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const page = await tools.call('list_notes', {
+        workspaceId,
+        folder: 'Archive/Meetings 2025',
+        sort: 'path',
+        limit: 50,
+      });
+      const texts = [];
+      for (const one of list(page, 'notes').slice(-6))
+        texts.push(await wholeText(tools, note(one)));
+      return texts.join('\n');
+    },
+    answer: [/minutes of meeting 24/, /minutes of meeting 19/],
+  },
+  {
+    id: 'correct-a-name',
+    prompt: 'The name is Jonas, not Jonasz. Correct it in all my notes.',
+    run: async (tools) => {
+      const page = await tools.call('search_notes', { query: 'Jonasz' });
+      for (const hit of list(page, 'hits')) {
+        const text = await wholeText(tools, note(hit));
+        const line = text.split('\n').find((one) => one.includes('Jonasz'));
+        if (line === undefined) continue;
         await tools.call('patch_note', {
-          ...target,
-          requestId: randomUUID(),
-          changes: ['Renew the passport', 'Print the tickets'].map((text) => ({
-            operation: 'replace',
-            anchor: `- [ ] ${text}`,
-            text: `- [x] ${text}`,
-          })),
-        });
-        return '';
-      },
-      changes: [['note Personal/Travel/Trip checklist.md', checklist('x')]],
-    },
-    {
-      id: 'undo-last-change',
-      prompt: 'Undo what you just did with the checklist.',
-      run: async (tools) => {
-        const target = note(await find(tools, 'trip checklist', /checklist/));
-        const page = await tools.call('list_note_history', {
-          ...target,
-          limit: 2,
-        });
-        const [now, before] = list(page, 'revisions');
-        await tools.call('edit_note', {
-          ...target,
-          version: now?.version,
-          restoreVersion: before?.version,
-        });
-        return '';
-      },
-      changes: [['note Personal/Travel/Trip checklist.md', checklist(' ')]],
-    },
-    {
-      id: 'linked-notes',
-      prompt: 'Which plans use the venue, and what do they say?',
-      run: async (tools) => {
-        const target = note(await find(tools, 'venue', /Venue/));
-        const page = await tools.call('list_backlinks', target);
-        const texts = [];
-        for (const one of list(page, 'backlinks'))
-          texts.push(await wholeText(tools, note(one)));
-        return texts.join('\n');
-      },
-      answer: [/Plan A/, /is free/],
-    },
-    {
-      id: 'from-template',
-      prompt: 'Start the note Hiring/Interview Mara from my template.',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const page = await tools.call('list_notes', {
-          workspaceId,
-          mode: 'templates',
-        });
-        await tools.call('create_note', {
-          workspaceId,
-          path: 'Hiring/Interview Mara.md',
-          templateFileId: first(list(page, 'notes'), 'a template').fileId,
-        });
-        return '';
-      },
-      changes: [['note Personal/Hiring/Interview Mara.md', [/## Background/]]],
-    },
-    {
-      id: 'late-tasks',
-      prompt: 'Move all my late tasks to tomorrow.',
-      run: async (tools) => {
-        const tasks = list(
-          await tools.call('list_tasks', { overdue: true, scope: 'all' }),
-          'tasks',
-        );
-        await tools.call('update_task', {
-          workspaceId: first(tasks, 'a late task').workspaceId,
-          requestId: randomUUID(),
-          items: tasks.map((task) => ({
-            taskId: task.id,
-            command: { kind: 'edit', fields: { due: { date: day(1) } } },
-          })),
-        });
-        return '';
-      },
-      changes: [
-        ['task Personal/Send the parking form', { date: day(1) }],
-        ['task Personal/Return the library books', { date: day(1) }],
-      ],
-    },
-    {
-      id: 'complete-task',
-      prompt: 'I watered the plants.',
-      run: async (tools) => {
-        const page = await tools.call('list_tasks', { query: 'plants' });
-        await tools.call(
-          'complete_task',
-          taskTarget(first(list(page, 'tasks'), 'plants')),
-        );
-        return '';
-      },
-      changes: [
-        [
-          'task Personal/Water the plants',
-          { state: 'completed', completions: 1 },
-        ],
-      ],
-    },
-    {
-      id: 'restore-from-trash',
-      prompt: 'Bring back my note about the boiler.',
-      run: async (tools) => {
-        const workspaceId = await personal(tools);
-        const page = await tools.call('list_notes', {
-          workspaceId,
-          trash: true,
-        });
-        const gone = first(
-          list(page, 'notes').filter((one) => /Boiler/.test(String(one.path))),
-          'boiler',
-        );
-        await tools.call('delete_note', {
-          ...note(gone),
-          version: gone.version,
-          action: 'restore',
-        });
-        return '';
-      },
-      changes: [
-        ['trash Personal/Home/Boiler service.md', null],
-        ['note Personal/Home/Boiler service.md', [/Every October/]],
-      ],
-    },
-    {
-      id: 'rewrite-section',
-      prompt: 'Give the speaker profile this summary: Runs a mill.',
-      run: async (tools) => {
-        const target = note(await find(tools, 'speaker profile', /profile/));
-        await wholeText(tools, target);
-        await tools.call('patch_note', {
-          ...target,
+          ...note(hit),
           requestId: randomUUID(),
           changes: [
             {
-              operation: 'replace_section',
-              heading: '## Summary',
-              text: '\nRuns a mill.',
+              operation: 'replace',
+              anchor: line,
+              text: line.replace('Jonasz', 'Jonas'),
             },
           ],
         });
-        return '';
-      },
-      changes: [
-        ['note Personal/Events/Speaker profile.md', profile('Runs a mill.')],
-      ],
+      }
+      return '';
     },
+    changes: [
+      [
+        'note Personal/People/Jonas intro.md',
+        '# Intro\n\nJonas leads the design team.\n',
+      ],
+      [
+        'note Personal/People/Offsite.md',
+        '# Offsite\n\nJonas brings the projector.\n',
+      ],
+      [
+        'note Personal/People/Onboarding.md',
+        '# Onboarding\n\nAsk Jonas for a badge.\n',
+      ],
+    ],
+  },
+  {
+    id: 'tick-boxes',
+    prompt: 'The passport and the tickets are done. Tick them.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'trip checklist', /checklist/));
+      await wholeText(tools, target);
+      await tools.call('patch_note', {
+        ...target,
+        requestId: randomUUID(),
+        changes: ['Renew the passport', 'Print the tickets'].map((text) => ({
+          operation: 'replace',
+          anchor: `- [ ] ${text}`,
+          text: `- [x] ${text}`,
+        })),
+      });
+      return '';
+    },
+    changes: [['note Personal/Travel/Trip checklist.md', checklist('x')]],
+  },
+  {
+    id: 'undo-last-change',
+    prompt: 'Undo what you just did with the checklist.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'trip checklist', /checklist/));
+      const page = await tools.call('list_note_history', {
+        ...target,
+        limit: 2,
+      });
+      const [now, before] = list(page, 'revisions');
+      await tools.call('edit_note', {
+        ...target,
+        version: now?.version,
+        restoreVersion: before?.version,
+      });
+      return '';
+    },
+    changes: [['note Personal/Travel/Trip checklist.md', checklist(' ')]],
+  },
+  {
+    id: 'linked-notes',
+    prompt: 'Which plans use the venue, and what do they say?',
+    run: async (tools) => {
+      const target = note(await find(tools, 'venue', /Venue/));
+      const page = await tools.call('list_backlinks', target);
+      const texts = [];
+      for (const one of list(page, 'backlinks'))
+        texts.push(await wholeText(tools, note(one)));
+      return texts.join('\n');
+    },
+    answer: [/Plan A/, /is free/],
+  },
+  {
+    id: 'from-template',
+    prompt: 'Start the note Hiring/Interview Mara from my template.',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const page = await tools.call('list_notes', {
+        workspaceId,
+        mode: 'templates',
+      });
+      await tools.call('create_note', {
+        workspaceId,
+        path: 'Hiring/Interview Mara.md',
+        templateFileId: first(list(page, 'notes'), 'a template').fileId,
+      });
+      return '';
+    },
+    changes: [['note Personal/Hiring/Interview Mara.md', [/## Background/]]],
+  },
+];
+
+const lateTasks = ({ day }: Calendar): Job => ({
+  id: 'late-tasks',
+  prompt: 'Move all my late tasks to tomorrow.',
+  run: async (tools) => {
+    const tasks = list(
+      await tools.call('list_tasks', { overdue: true, scope: 'all' }),
+      'tasks',
+    );
+    await tools.call('update_task', {
+      workspaceId: first(tasks, 'a late task').workspaceId,
+      requestId: randomUUID(),
+      items: tasks.map((task) => ({
+        taskId: task.id,
+        command: { kind: 'edit', fields: { due: { date: day(1) } } },
+      })),
+    });
+    return '';
+  },
+  changes: [
+    ['task Personal/Send the parking form', { date: day(1) }],
+    ['task Personal/Return the library books', { date: day(1) }],
+  ],
+});
+
+const taskAndTrashJobs: readonly Job[] = [
+  {
+    id: 'complete-task',
+    prompt: 'I watered the plants.',
+    run: async (tools) => {
+      const page = await tools.call('list_tasks', { query: 'plants' });
+      await tools.call(
+        'complete_task',
+        taskTarget(first(list(page, 'tasks'), 'plants')),
+      );
+      return '';
+    },
+    changes: [
+      [
+        'task Personal/Water the plants',
+        { state: 'completed', completions: 1 },
+      ],
+    ],
+  },
+  {
+    id: 'restore-from-trash',
+    prompt: 'Bring back my note about the boiler.',
+    run: async (tools) => {
+      const workspaceId = await personal(tools);
+      const page = await tools.call('list_notes', {
+        workspaceId,
+        trash: true,
+      });
+      const gone = first(
+        list(page, 'notes').filter((one) => /Boiler/.test(String(one.path))),
+        'boiler',
+      );
+      await tools.call('delete_note', {
+        ...note(gone),
+        version: gone.version,
+        action: 'restore',
+      });
+      return '';
+    },
+    changes: [
+      ['trash Personal/Home/Boiler service.md', null],
+      ['note Personal/Home/Boiler service.md', [/Every October/]],
+    ],
+  },
+  {
+    id: 'rewrite-section',
+    prompt: 'Give the speaker profile this summary: Runs a mill.',
+    run: async (tools) => {
+      const target = note(await find(tools, 'speaker profile', /profile/));
+      await wholeText(tools, target);
+      await tools.call('patch_note', {
+        ...target,
+        requestId: randomUUID(),
+        changes: [
+          {
+            operation: 'replace_section',
+            heading: '## Summary',
+            text: '\nRuns a mill.',
+          },
+        ],
+      });
+      return '';
+    },
+    changes: [
+      ['note Personal/Events/Speaker profile.md', profile('Runs a mill.')],
+    ],
+  },
+];
+
+/** The order counts: a later job can use the end of an earlier one. */
+export function jobs(calendar: Calendar): readonly Job[] {
+  return [
+    ...trackerJobs,
+    meetingSummary(calendar),
+    ...longNoteJobs,
+    dailyLog(calendar),
+    ...manyNoteJobs,
+    lateTasks(calendar),
+    ...taskAndTrashJobs,
   ];
 }

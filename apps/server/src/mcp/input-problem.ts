@@ -190,6 +190,40 @@ function objectProblems(
   ];
 }
 
+function stringProblem(schema: Fields, value: string): string | null {
+  const format =
+    typeof schema.format === 'string' ? formats[schema.format] : undefined;
+  if (format !== undefined && !format.test.test(value)) return format.example;
+  if (
+    typeof schema.pattern === 'string' &&
+    !new RegExp(schema.pattern, 'u').test(value)
+  )
+    return schema.pattern === '\\.md$'
+      ? 'a path that ends in .md, such as Folder/Name.md'
+      : 'text of the permitted form';
+  if (typeof schema.minLength === 'number' && value.length < schema.minLength)
+    return 'text that is not empty';
+  return typeof schema.maxLength === 'number' && value.length > schema.maxLength
+    ? `text of at most ${String(schema.maxLength)} characters`
+    : null;
+}
+
+function numberProblem(schema: Fields, value: number): string | null {
+  if (typeof schema.minimum === 'number' && value < schema.minimum)
+    return `a number from ${String(schema.minimum)}`;
+  return typeof schema.maximum === 'number' && value > schema.maximum
+    ? `a number of at most ${String(schema.maximum)}`
+    : null;
+}
+
+function arrayProblem(schema: Fields, items: number): string | null {
+  if (typeof schema.minItems === 'number' && items < schema.minItems)
+    return `an array of at least ${String(schema.minItems)}`;
+  return typeof schema.maxItems === 'number' && items > schema.maxItems
+    ? `an array of at most ${String(schema.maxItems)}`
+    : null;
+}
+
 function valueProblem(schema: Fields, value: unknown): string | null {
   const types = Array.isArray(schema.type) ? schema.type : [schema.type];
   const type = typeOf(value);
@@ -199,35 +233,9 @@ function valueProblem(schema: Fields, value: unknown): string | null {
     !(type === 'integer' && types.includes('number'))
   )
     return wanted(schema);
-  if (typeof value === 'string') {
-    const format =
-      typeof schema.format === 'string' ? formats[schema.format] : undefined;
-    if (format !== undefined && !format.test.test(value)) return format.example;
-    if (
-      typeof schema.pattern === 'string' &&
-      !new RegExp(schema.pattern, 'u').test(value)
-    )
-      return schema.pattern === '\\.md$'
-        ? 'a path that ends in .md, such as Folder/Name.md'
-        : 'text of the permitted form';
-    if (typeof schema.minLength === 'number' && value.length < schema.minLength)
-      return 'text that is not empty';
-    if (typeof schema.maxLength === 'number' && value.length > schema.maxLength)
-      return `text of at most ${String(schema.maxLength)} characters`;
-  }
-  if (typeof value === 'number') {
-    if (typeof schema.minimum === 'number' && value < schema.minimum)
-      return `a number from ${String(schema.minimum)}`;
-    if (typeof schema.maximum === 'number' && value > schema.maximum)
-      return `a number of at most ${String(schema.maximum)}`;
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === 'number' && value.length < schema.minItems)
-      return `an array of at least ${String(schema.minItems)}`;
-    if (typeof schema.maxItems === 'number' && value.length > schema.maxItems)
-      return `an array of at most ${String(schema.maxItems)}`;
-  }
-  return null;
+  if (typeof value === 'string') return stringProblem(schema, value);
+  if (typeof value === 'number') return numberProblem(schema, value);
+  return Array.isArray(value) ? arrayProblem(schema, value.length) : null;
 }
 
 function problemsOf(
