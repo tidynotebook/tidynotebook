@@ -19,9 +19,11 @@
  */
 import {
   foldText,
+  inFolder,
   nameScore,
   nameWords,
   queryParts,
+  readFilters,
   signalBoost,
   type ExcerptPart,
   type NameWords,
@@ -225,6 +227,9 @@ export async function searchContent(
  * person wants when they open the palette to move somewhere. A note whose
  * path holds the query as it is typed, but that no search found, comes last:
  * such a note can wait for its text on this device.
+ *
+ * The path of a note answers a filter such as `in:Projects` here. Each other
+ * filter reads what a note holds, so the hits of the device answer it alone.
  */
 export function rankNotes(
   query: string,
@@ -235,12 +240,24 @@ export function rankNotes(
   now: number = Date.now(),
 ): readonly NoteMatch[] {
   const index = noteIndex(notes);
-  if (query.trim() === '') return index.recent.slice(0, limit).map(nameMatch);
+  const { text, filters, open } = readFilters(query, now);
+  const folders = filters.filter((filter) => filter.kind === 'in');
+  if (folders.length < filters.length)
+    return hits.slice(0, limit).map(hitMatch);
+  const inside = (path: string): boolean =>
+    folders.every(({ folder, not }) => inFolder(path, folder) !== not);
+  if (text === '') {
+    if (filters.length === 0 && open.length > 0) return [];
+    return index.recent
+      .filter((note) => folders.length === 0 || inside(foldText(note.path)))
+      .slice(0, limit)
+      .map(nameMatch);
+  }
 
-  const parts = queryParts(query);
+  const parts = queryParts(text);
   const byName: { readonly note: PaletteNote; readonly score: number }[] = [];
-  for (const { note, name } of index.names) {
-    const score = nameScore(parts, name);
+  for (const { note, name, path } of index.names) {
+    const score = inside(path) ? nameScore(parts, name) : null;
     if (score !== null)
       byName.push({
         note,
@@ -255,24 +272,25 @@ export function rankNotes(
   const listed = new Set(byName.map(({ note }) => note.fileId));
   const byContent: NoteMatch[] = [];
   for (const hit of hits) {
-    if (listed.has(hit.fileId)) continue;
+    if (listed.has(hit.fileId) || !inside(foldText(hit.path))) continue;
     listed.add(hit.fileId);
-    byContent.push({
-      fileId: hit.fileId,
-      path: hit.path,
-      excerpt: hit.excerpt,
-    });
+    byContent.push(hitMatch(hit));
   }
   const ranked = [...byName.map(({ note }) => nameMatch(note)), ...byContent];
   if (ranked.length >= limit) return ranked.slice(0, limit);
-  const needle = foldText(query).trim();
+  const needle = foldText(text).trim();
   const byPath = index.names.filter(
-    ({ note, path }) => !listed.has(note.fileId) && path.includes(needle),
+    ({ note, path }) =>
+      !listed.has(note.fileId) && path.includes(needle) && inside(path),
   );
   return [...ranked, ...byPath.map(({ note }) => nameMatch(note))].slice(
     0,
     limit,
   );
+}
+
+function hitMatch({ fileId, path, excerpt }: PaletteHit): NoteMatch {
+  return { fileId, path, excerpt: excerpt.length === 0 ? null : excerpt };
 }
 
 function nameMatch(note: PaletteNote): NoteMatch {
@@ -360,6 +378,7 @@ export const actionIconNames = [
   'delete',
   'duplicate',
   'expand-all',
+  'filter',
   'export',
   'print',
   'heading-one',
@@ -458,6 +477,11 @@ export type PalettePick = {
   /** The sentence when the query matches no choice. */
   readonly noMatch: string;
   readonly choose: (id: string) => void;
+  /**
+   * True when a choice goes into the search field, by its identifier, and the
+   * palette goes back to its list of notes in place of a run of `choose`.
+   */
+  readonly fillsField?: true;
 };
 
 /** What every action states, whether it runs at once or opens a step. */

@@ -87,6 +87,16 @@ export function isEditOfAPerson(transaction: Transaction): boolean {
   );
 }
 
+/** The event of a move of whole blocks, which keeps every table whole. */
+export const blockMoveEvent = 'input.format.move';
+
+/** Whether an edit can reach into a table and break its structure. */
+export function canBreakTable(transaction: Transaction): boolean {
+  return (
+    isEditOfAPerson(transaction) && !transaction.isUserEvent(blockMoveEvent)
+  );
+}
+
 /** A link found at one document position. */
 export type LinkTarget =
   | { readonly kind: 'url'; readonly target: string }

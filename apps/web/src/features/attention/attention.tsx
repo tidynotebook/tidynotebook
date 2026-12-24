@@ -215,7 +215,7 @@ export function ParkedSaveRow({
           <Button
             variant="secondary"
             size="compact"
-            label={`Download kept text of ${save.name}`}
+            label={`Download text of ${save.name}`}
             onClick={() =>
               saveDownload(
                 new Blob([save.text], { type: 'text/markdown' }),

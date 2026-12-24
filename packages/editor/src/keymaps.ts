@@ -54,6 +54,7 @@ import {
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
+import { asOwnStep, keepsLineMove, moveByOneSpec } from './move-by-one.ts';
 import { toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
@@ -64,11 +65,6 @@ import {
 import { closeFenceSpec } from './fence-close.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
 import { writeMarkerSpec } from './typed-markers.ts';
-import {
-  inMovableListItem,
-  moveListItemDownSpec,
-  moveListItemUpSpec,
-} from './list-move.ts';
 
 /** The list shapes this module can toggle. */
 export type ListKind = 'bullet' | 'ordered' | 'task';
@@ -840,31 +836,21 @@ function either(first: Command, second: Command): Command {
 export const insertTable = dispatching(tableSpec);
 
 /**
- * The command that moves the list item of the caret by one place, or the
- * selected lines outside an item.
- *
- * Inside an item the move owns the key, so an item that cannot go further
- * stays where it is and never swaps one line with the text beside the list.
- * Outside an item, and for a selection over more than one item, the key
- * keeps the line move of CodeMirror.
+ * The command that moves what the caret stands in by one place
+ * (`move-by-one.ts`). The move owns the key, so what cannot go further stays
+ * where it is.
  */
-function itemMove(
-  spec: (state: EditorState) => TransactionSpec | null,
-  lineMove: Command,
-): Command {
-  const move = dispatching(spec);
+function moveByOne(up: boolean, lineMove: Command): Command {
+  const move = dispatching((state) => moveByOneSpec(state, up));
   return (view: EditorView): boolean => {
-    if (!inMovableListItem(view.state)) return lineMove(view);
-    move(view);
+    if (keepsLineMove(view.state)) return lineMove(view);
+    asOwnStep(view.state, () => move(view));
     return true;
   };
 }
 
-/** Moves the list item of the caret one place up. */
-export const moveItemUp = itemMove(moveListItemUpSpec, moveLineUp);
-
-/** Moves the list item of the caret one place down. */
-export const moveItemDown = itemMove(moveListItemDownSpec, moveLineDown);
+export const moveItemUp = moveByOne(true, moveLineUp);
+export const moveItemDown = moveByOne(false, moveLineDown);
 
 /** Every formatting action that a tool or the palette can run. */
 export type FormatActionId =
@@ -1002,8 +988,8 @@ const tableActionRows: readonly {
  *
  * `inline` marks text and applies everywhere. `block` shapes whole lines, so
  * it does nothing inside a table, whose lines are rows. `table` changes a
- * table and applies only inside one. `item` moves the list item of the caret
- * and applies only where the item can go.
+ * table and applies only inside one. `item` moves the list item, the block or
+ * the section of the caret and applies only where it can go.
  */
 export type FormatScope = 'inline' | 'block' | 'table' | 'item';
 
@@ -1173,14 +1159,14 @@ export const formatActions: readonly FormatAction[] = [
   formatAction('table', 'Table', null, { spec: tableSpec }, 'block'),
   formatAction(
     'move-item-up',
-    'Move item up',
+    'Move up',
     'Alt-ArrowUp',
     { command: moveItemUp },
     'item',
   ),
   formatAction(
     'move-item-down',
-    'Move item down',
+    'Move down',
     'Alt-ArrowDown',
     { command: moveItemDown },
     'item',

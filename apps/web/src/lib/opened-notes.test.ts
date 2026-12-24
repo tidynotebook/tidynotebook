@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  forgetIdleOpenedNotes,
   forgetOpenedNotes,
   parseOpenedNotes,
   withOpenedNote,
@@ -34,25 +35,45 @@ await test('a damaged record is no record', () => {
   assert.equal(parseOpenedNotes('[["a","x",1],["b",3,1]]').size, 1);
 });
 
-await test('a sign-out forgets the record of its account alone', () => {
-  const kept = new Set([
-    'notesapp.opened-notes:a:one',
-    'notesapp.opened-notes:a:two',
-    'notesapp.opened-notes:ab:one',
-    'notesapp.theme',
-  ]);
-  const storage = {
+function deviceWith(...names: string[]) {
+  const kept = new Set(names);
+  return {
+    kept,
     get length() {
       return kept.size;
     },
     key: (at: number) => [...kept][at] ?? null,
     removeItem: (key: string) => void kept.delete(key),
   };
-  forgetOpenedNotes('a', storage);
+}
+
+const ofTwoAccounts = [
+  'notesapp.opened-notes:a:one',
+  'notesapp.opened-notes:a:two',
+  'notesapp.opened-notes:ab:one',
+  'notesapp.theme',
+];
+
+await test('the removal of an account forgets its record alone', () => {
+  const device = deviceWith(...ofTwoAccounts);
+  forgetOpenedNotes('a', device);
   assert.deepEqual(
-    [...kept],
+    [...device.kept],
     ['notesapp.opened-notes:ab:one', 'notesapp.theme'],
   );
-  forgetOpenedNotes(null, storage);
-  assert.deepEqual([...kept], ['notesapp.theme']);
+});
+
+await test('a sign-in keeps the record of its account alone', () => {
+  const device = deviceWith(...ofTwoAccounts);
+  forgetIdleOpenedNotes('ab', device);
+  assert.deepEqual(
+    [...device.kept],
+    ['notesapp.opened-notes:ab:one', 'notesapp.theme'],
+  );
+});
+
+await test('a sign-out keeps no record', () => {
+  const device = deviceWith(...ofTwoAccounts);
+  forgetIdleOpenedNotes(null, device);
+  assert.deepEqual([...device.kept], ['notesapp.theme']);
 });

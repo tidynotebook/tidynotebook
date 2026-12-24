@@ -31,6 +31,7 @@ import {
   rewriteEmptyFolders,
   withEmptyFolder,
 } from '../lib/empty-folders.ts';
+import { readFolderList, writeFolderList } from '../lib/folder-lists.ts';
 import {
   fileListLimitNotice,
   fileListPageSize,
@@ -38,7 +39,7 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import { isListShown, namesInUse } from '../lib/note-list.ts';
+import { isListShown, namesInUse, type NoteSummary } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
 import { useFavourites } from './favourites-context.ts';
 import {
@@ -314,10 +315,7 @@ export function FilesProvider({
     [listed],
   );
 
-  const empty = useEmptyFolders(
-    workspaceId,
-    useMemo(() => notes.map((note) => note.path), [notes]),
-  );
+  const empty = useEmptyFolders(accountId, workspaceId, notes);
 
   const loading = !answered;
   const shown = isListShown({
@@ -367,23 +365,6 @@ export function FilesProvider({
   );
 }
 
-const emptyFoldersKey = 'notesapp.empty-folders:';
-
-/** Reads the remembered empty folders, without trusting the stored shape. */
-function readEmptyFolders(workspaceId: string): readonly string[] {
-  try {
-    const stored = window.localStorage.getItem(
-      `${emptyFoldersKey}${workspaceId}`,
-    );
-    if (stored === null) return [];
-    const value: unknown = JSON.parse(stored);
-    if (!Array.isArray(value)) return [];
-    return value.filter((entry) => typeof entry === 'string');
-  } catch {
-    return [];
-  }
-}
-
 /**
  * Keeps the folders that hold no note across refreshes and reloads.
  *
@@ -393,8 +374,9 @@ function readEmptyFolders(workspaceId: string): readonly string[] {
  * last note leaves, then it becomes visible without a timing-dependent write.
  */
 function useEmptyFolders(
+  accountId: string | null,
   workspaceId: string,
-  notePaths: readonly string[],
+  notes: readonly NoteSummary[],
 ): {
   readonly emptyFolders: readonly string[];
   readonly addEmptyFolder: (folder: string) => void;
@@ -403,31 +385,28 @@ function useEmptyFolders(
 } {
   const { followFolder } = useFavourites();
   const [remembered, setRemembered] = useState<readonly string[]>(() =>
-    readEmptyFolders(workspaceId),
+    readFolderList('empty-folders', accountId, workspaceId),
   );
 
   useEffect(() => {
-    setRemembered(readEmptyFolders(workspaceId));
-  }, [workspaceId]);
+    setRemembered(readFolderList('empty-folders', accountId, workspaceId));
+  }, [accountId, workspaceId]);
 
   /** Stores the set so a reload keeps the shape of the tree. */
   const remember = useCallback(
     (next: readonly string[]): void => {
-      try {
-        window.localStorage.setItem(
-          `${emptyFoldersKey}${workspaceId}`,
-          JSON.stringify(next),
-        );
-      } catch {
-        // The tree still works when browser preference storage fails.
-      }
+      writeFolderList('empty-folders', accountId, workspaceId, next);
     },
-    [workspaceId],
+    [accountId, workspaceId],
   );
 
   const emptyFolders = useMemo(
-    () => pruneEmptyFolders(remembered, notePaths),
-    [remembered, notePaths],
+    () =>
+      pruneEmptyFolders(
+        remembered,
+        notes.map((note) => note.path),
+      ),
+    [remembered, notes],
   );
 
   const addEmptyFolder = useCallback(
