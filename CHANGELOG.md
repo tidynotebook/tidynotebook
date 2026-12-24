@@ -13,6 +13,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The dialog **Sign out every other device?** now says that connected apps stay connected, and where to disconnect one. The guide says that a new password disconnects all of them.
 - Each published link now needs a password, for a note and for a folder. A published link without a password is closed and shows that it is not available, also for its images. To share the note again, publish it with a password. **Published links** shows which links are closed. An API request `createPublishedLink` without `password` now gets status 400. The MCP tool `publish_note` is no longer in the tool list, because an AI app cannot set a password. An AI app that still calls it gets a message to publish in the app. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - The page that asks for the password of a published link now says that it is the password of the shared page and not of an account. It has the link **Report this page**. ([PR 1192](https://github.com/tidynotebook/tidynotebook/pull/1192))
 - When you open **Publish** for a note or a folder that has an earlier link without a password, the app now tells you that the link is closed. Publish again and send the new link. ([PR 1198](https://github.com/tidynotebook/tidynotebook/pull/1198))

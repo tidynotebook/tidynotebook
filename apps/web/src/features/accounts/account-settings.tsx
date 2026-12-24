@@ -117,6 +117,7 @@ import { useSession, useSpellCheck } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { profileNameProblem, storageLine } from '../../lib/accounts.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
+import { EndOtherSessionsDialog } from './end-other-sessions-dialog.tsx';
 import { LegalLinks } from './legal-links.tsx';
 import { useLegalDocuments } from './use-legal-documents.ts';
 import {
@@ -424,38 +425,20 @@ function SessionsSettings(): ReactNode {
               ) : null}
             </Card>
           </Stack>
-          <Dialog
+          <EndOtherSessionsDialog
             open={endingOthers}
-            title="Sign out every other device?"
-            titleId="end-devices-title"
             onClose={() => setEndingOthers(false)}
-          >
-            <DialogBody>
-              <p className="m-0 text-body text-strong">
-                Every other device must sign in again.
-              </p>
-            </DialogBody>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setEndingOthers(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => {
-                  setEndingOthers(false);
-                  change(async () => {
-                    const ended = await revokeOtherSessions();
-                    return {
-                      error: ended.error,
-                      done: otherSessionsEndedText(ended.data?.revoked ?? 0),
-                    };
-                  });
-                }}
-              >
-                Sign out
-              </Button>
-            </DialogFooter>
-          </Dialog>
+            onConfirm={() => {
+              setEndingOthers(false);
+              change(async () => {
+                const ended = await revokeOtherSessions();
+                return {
+                  error: ended.error,
+                  done: otherSessionsEndedText(ended.data?.revoked ?? 0),
+                };
+              });
+            }}
+          />
         </Stack>
       )}
     </SettingsSection>
