@@ -230,7 +230,7 @@ export const canHoldUnversionedWork = (
  * Whether an earlier release wrote this document with no mark, and it holds
  * words that the server is not known to hold.
  */
-const holdsUnknownWork = (row: DocumentRow): boolean =>
+export const holdsUnmarkedWork = (row: DocumentRow): boolean =>
   row.unversioned === undefined &&
   !stateVectorCovers(coverageAfter(row, []), documentStateVector(row.bytes));
 
@@ -255,7 +255,7 @@ export async function notesWithUnversionedWork(
     .each((stored) => {
       const row = validateDocument(stored);
       const own = updates.filter((update) => update.fileId === row.fileId);
-      if (holdsUnversionedWork(row, own) || holdsUnknownWork(row))
+      if (holdsUnversionedWork(row, own) || holdsUnmarkedWork(row))
         fileIds.push(row.fileId);
     });
   return fileIds;

@@ -415,8 +415,8 @@ export type WaitingWords = {
   readonly fileId: string;
   /**
    * Whether the next start of the app sends them. Words that a Discard left
-   * wait for an open of the note, and so does a note that another device moved
-   * to Trash.
+   * wait for an open of the note, and so do words of an earlier release that
+   * did not mark them, and a note that another device moved to Trash.
    */
   readonly sendsAtStart: boolean;
 };

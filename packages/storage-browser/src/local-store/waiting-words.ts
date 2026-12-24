@@ -1,12 +1,24 @@
+import { Dexie } from 'dexie';
+import { contentDigest } from '@tidynotebook/core';
+import { readDocumentText } from '@tidynotebook/note-document';
 import type { WaitingWords } from '@tidynotebook/sync';
-import { guard, partitionRange } from '../database.ts';
+import {
+  guard,
+  partitionRange,
+  type DocumentRow,
+  type FileRow,
+} from '../database.ts';
 import {
   validateAcceptedFile,
   validateDocument,
   validateDocumentUpdate,
 } from '../migrations.ts';
-import { foldDocumentRow, holdsUnversionedWork } from './documents.ts';
-import type { LocalStoreContext } from './shared.ts';
+import {
+  foldDocumentRow,
+  holdsUnmarkedWork,
+  holdsUnversionedWork,
+} from './documents.ts';
+import { localVersion, type LocalStoreContext } from './shared.ts';
 
 const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 
@@ -15,11 +27,28 @@ const readSize = 50;
 
 type NoteKey = [string, string, string, string];
 
+/**
+ * Whether the document of an earlier release has another text than the version
+ * that the note follows. A save that waits in the queue is such a version.
+ */
+async function differsFromVersion(
+  ctx: LocalStoreContext,
+  row: DocumentRow,
+  file: FileRow,
+): Promise<boolean> {
+  const version = await localVersion(ctx, file);
+  const digest = await Dexie.waitFor(
+    contentDigest(readDocumentText(row.bytes)),
+  );
+  return digest !== (version?.digest ?? file.acceptedHeadDigest);
+}
+
 /** The words of the notes from `keys`, in one transaction. */
 async function readPart(
-  { tables }: LocalStoreContext,
+  ctx: LocalStoreContext,
   keys: readonly NoteKey[],
 ): Promise<WaitingWords[]> {
+  const { tables } = ctx;
   const first = keys[0];
   const last = keys.at(-1);
   if (first === undefined || last === undefined) return [];
@@ -35,11 +64,19 @@ async function readPart(
     if (rows[index] === undefined) continue;
     const row = validateDocument(rows[index]);
     const own = updates.filter((update) => update.fileId === row.fileId);
-    if (!holdsUnversionedWork(row, own)) continue;
+    const isMarked = holdsUnversionedWork(row, own);
+    if (!isMarked && !holdsUnmarkedWork(row)) continue;
     const stored: unknown = await tables.acceptedFiles.get(key);
     if (stored === undefined) continue;
     const file = validateAcceptedFile(stored);
     if (file.deleted) continue;
+    // The person can have given these words up in the earlier release, so only
+    // an open sends them.
+    if (!isMarked) {
+      if (await differsFromVersion(ctx, row, file))
+        found.push({ fileId: row.fileId, sendsAtStart: false });
+      continue;
+    }
     // Another device moved the note to Trash, and a version would bring it
     // back for everyone.
     const isTrashedElsewhere =
@@ -82,7 +119,12 @@ export function waitingWords(
       found.push(
         ...(await db.transaction(
           'r',
-          [tables.documents, tables.documentUpdates, tables.acceptedFiles],
+          [
+            tables.documents,
+            tables.documentUpdates,
+            tables.acceptedFiles,
+            tables.checkpoints,
+          ],
           async () => readPart(ctx, keys.slice(index, index + readSize)),
         )),
       );

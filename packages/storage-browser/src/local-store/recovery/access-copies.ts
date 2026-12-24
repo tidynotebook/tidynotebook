@@ -14,6 +14,7 @@ import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
 import {
   draftHoldsWork,
   matchesPartition,
+  unknownPath,
   type LocalStoreContext,
 } from '../shared.ts';
 
@@ -149,9 +150,14 @@ async function addDocuments(
       workspaceId,
       fileId,
     ]);
-    if (row === null || file === undefined) continue;
-    const accepted = validateAcceptedFile(file);
+    if (row === null) continue;
     const text = readDocumentText(row.bytes);
+    if (file === undefined) {
+      // A full snapshot left the note out, and it took the name.
+      add({ identity: fileId, path: unknownPath, text });
+      continue;
+    }
+    const accepted = validateAcceptedFile(file);
     if (!(await matchesAcceptedText(accepted, accepted.path, text)))
       add({ identity: fileId, path: accepted.path, text });
   }
