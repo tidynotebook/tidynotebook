@@ -168,9 +168,8 @@ export function createNoteIndex(now: () => number = Date.now): NoteIndex {
     ) {
       lists.removeName(at, nameTerms(known));
       const { path } = file;
-      const moved = { ...known, file, path, foldedPath: foldText(path) };
-      entries[at] = moved;
-      lists.addName(at, new Set(moved.name.terms), new Set(folderTerms(path)));
+      entries[at] = { ...known, file, path, foldedPath: foldText(path) };
+      lists.addName(at, new Set(known.name.terms), new Set(folderTerms(path)));
       return;
     }
     remove(file.fileId);
