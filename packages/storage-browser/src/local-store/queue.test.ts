@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
-import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
+import {
+  contentDigest,
+  type AcceptedChangeset,
+  type Task,
+} from '@tidynotebook/core';
 import { startDocument } from '@tidynotebook/note-document';
 import {
   taskCommandDigest,
@@ -547,13 +551,13 @@ const titleOf = (mutationId: string, seenRevision: number, taskId = 'task') =>
     },
   }) satisfies QueuedTaskCommand;
 
-/** Three edits of one task, and the first one used up its tries. */
-async function spentEdit(t: TestContext) {
+/** Edits of one task, and the first one used up its tries. */
+async function spentEdit(t: TestContext, undoOf?: string) {
   const { store } = await savedNote(t);
   const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), undoOf);
   for (const command of [
-    titleOf('one', 4),
-    titleOf('two', 5),
     titleOf('other', 9, 'other-task'),
     titleOf('three', 6),
   ])
@@ -588,6 +592,62 @@ await test('Discard of a task change corrects the revision that the later ones n
   );
   for (const { command, digest } of left)
     assert.equal(digest, await taskCommandDigest(workspaceId, command));
+});
+
+await test('Discard of a task change also removes the undo of it', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  await tasks.resolve(accountId, workspaceId, 'one', null);
+  assert.deepEqual(
+    (await tasks.list(accountId, workspaceId)).map(
+      ({ mutationId, command }) => [
+        mutationId,
+        'seenRevision' in command.body && command.body.seenRevision,
+      ],
+    ),
+    [
+      ['other', 9],
+      ['three', 4],
+    ],
+  );
+});
+
+const task: Task = {
+  id: 'task',
+  title: 'Send the drawings',
+  description: '',
+  workspaceId: 'workspace',
+  position: 'b',
+  occurrenceId: '4a39f077-7946-4cf4-a19b-42b76605a729',
+  revision: 3,
+  state: 'open',
+  assigneeId: null,
+  createdBy: 'owner',
+  createdByGrant: null,
+  due: { date: '2026-12-01' },
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+await test('the undo of a task change goes after Apply again, with the answered revision', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  const [before, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(before && undo);
+  await tasks.resolve(accountId, workspaceId, 'one', before.command);
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [again] = await tasks.list(accountId, workspaceId);
+  assert.ok(again);
+  await tasks.settle(accountId, workspaceId, again, {
+    kind: 'applied',
+    task: { ...task, revision: 8 },
+    conflicts: [],
+  });
+  const released = await tasks.release(accountId, workspaceId, undo);
+  assert.ok(released && 'seenRevision' in released.command.body);
+  assert.equal(released.command.body.seenRevision, 8);
 });
 
 await test('a task change that the server can hold goes again as the same request', async (t) => {

@@ -75,6 +75,7 @@ await test('a lost create answer replays the same body before the next occurrenc
     await pushTaskQueue(
       {
         list: () => Promise.resolve(entries),
+        release: () => Promise.resolve(null),
         settle: (_account, _workspace, entry) => {
           settled.push(entry.mutationId);
           return Promise.resolve();
@@ -120,6 +121,7 @@ await test('a refused task write goes to Needs attention only while the workspac
     const outcome = await pushTaskQueue(
       {
         list: () => Promise.resolve([entry]),
+        release: () => Promise.resolve(null),
         settle: (_account, _workspace, row) => {
           refused.push(row.mutationId);
           return Promise.resolve();
@@ -193,6 +195,7 @@ function taskQueueOf(
     return pushTaskQueue(
       {
         list: () => Promise.resolve([...rows.values()]),
+        release: (_account, _workspace, entry) => Promise.resolve(entry),
         settle: (_account, _workspace, { mutationId }, settled) => {
           const row = rows.get(mutationId);
           if (row && 'kind' in settled && settled.kind === 'refused')
@@ -384,4 +387,80 @@ await test('the changes of a task wait while its creation needs attention', asyn
   await queue.pass();
   assert.deepEqual(queue.sent, []);
   assert.equal(queue.rows.get('new-bad')?.refusal, null);
+});
+
+await test('the undo of a command that the server failed to process waits with it', async () => {
+  const queue = taskQueueOf(
+    [titleOf('task', 'change'), titleOf('task', 'undo')],
+    () => failedWith(500),
+  );
+  const undo = queue.rows.get('undo-task');
+  assert.ok(undo);
+  queue.rows.set('undo-task', { ...undo, follows: 'change-task' });
+  for (const refusal of [null, 'internal_error']) {
+    await queue.pass();
+    assert.equal(queue.sent.includes('undo-task'), false);
+    const change = queue.rows.get('change-task');
+    assert.ok(change?.failed);
+    queue.rows.set('change-task', { ...change, refusal });
+  }
+  assert.equal(queue.rows.size, 2);
+});
+
+await test('a command that follows another one is sent as the store releases it', async () => {
+  const entryOf = (mutationId: string, seenRevision: number) => ({
+    command: {
+      operation: 'restoreTask' as const,
+      taskId: 'task',
+      body: { deviceId: 'device', mutationId, seenRevision },
+    },
+    mutationId,
+    sequence: seenRevision,
+    digest: `${mutationId}-${seenRevision}`,
+    refusal: null,
+    conflicts: [],
+  });
+  const entries: TaskQueueEntry[] = [
+    { ...entryOf('released', 1), follows: 'first' },
+    { ...entryOf('waiting', 2), follows: 'second' },
+    entryOf('alone', 3),
+  ];
+  const sent: unknown[] = [],
+    settled: string[] = [];
+  await pushTaskQueue(
+    {
+      list: () => Promise.resolve(entries),
+      release: (_account, _workspace, { mutationId }) =>
+        Promise.resolve(
+          mutationId === 'released' ? entryOf('released', 7) : null,
+        ),
+      settle: (_account, _workspace, { digest }) => {
+        settled.push(digest);
+        return Promise.resolve();
+      },
+      noteFailedTry: () => Promise.reject(new Error('Unexpected failure')),
+    },
+    'account',
+    'workspace',
+    (command) => {
+      sent.push(command.body);
+      return Promise.resolve({
+        ok: true,
+        value: { kind: 'refused', reason: 'invalid' },
+      });
+    },
+    {
+      signal: new AbortController().signal,
+      random: () => 0,
+      id: () => 'id',
+      sleep: () => Promise.resolve(),
+      announce: () => {},
+    },
+    () => Promise.resolve('done'),
+  );
+  assert.deepEqual(sent, [
+    { deviceId: 'device', mutationId: 'released', seenRevision: 7 },
+    { deviceId: 'device', mutationId: 'alone', seenRevision: 3 },
+  ]);
+  assert.deepEqual(settled, ['released-7', 'alone-3']);
 });

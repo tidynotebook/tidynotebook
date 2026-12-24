@@ -745,7 +745,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 166
+      "size": 163
     },
     {
       "rule": "complexity",
@@ -1021,7 +1021,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 299
+      "size": 315
     },
     {
       "rule": "complexity",

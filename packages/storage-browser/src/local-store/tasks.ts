@@ -9,6 +9,7 @@ import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
@@ -64,7 +65,7 @@ export async function confirmTaskFeed(
 }
 
 /**
- * Adds one command to the queue, at the end or at a free place. The caller
+ * Adds one command to the queue, at the end or at a free `place`. The caller
  * opens the transaction.
  */
 async function insertCommand(
@@ -73,7 +74,7 @@ async function insertCommand(
   workspaceId: string,
   command: QueuedTaskCommand,
   digest: string,
-  place?: number,
+  { place, follows }: { place?: number; follows?: string | undefined } = {},
 ) {
   const { serverOrigin, tables } = ctx;
   const key = [serverOrigin, accountId, workspaceId];
@@ -116,6 +117,7 @@ async function insertCommand(
     digest,
     refusal: null,
     conflicts: [],
+    ...(follows !== undefined && { follows }),
   });
 }
 
@@ -126,7 +128,8 @@ type TaskKey = [string, string, string, string];
  *
  * Each command names the revision that the ones before it lead to. The server
  * never took the discarded one, so it refuses the revision that counts it.
- * None of the later commands was sent, because each waited for this one.
+ * None of the later commands was sent, because each waited for this one. An
+ * undo of the discarded command has nothing to take back, so it goes too.
  */
 async function closeGap(
   { tables }: LocalStoreContext,
@@ -134,6 +137,7 @@ async function closeGap(
     serverOrigin,
     accountId,
     workspaceId,
+    mutationId,
     sequence,
     command,
   }: TaskQueueEntry & TaskPartition,
@@ -146,8 +150,19 @@ async function closeGap(
     workspaceId,
   })
     .filter((row) => row.sequence > sequence && row.refusal === null)
-    .toArray();
+    .sortBy('sequence');
+  let gap = 1;
   for (const row of later) {
+    if (row.follows === mutationId) {
+      gap += 1;
+      await tables.taskQueue.delete([
+        serverOrigin,
+        accountId,
+        workspaceId,
+        row.mutationId,
+      ]);
+      continue;
+    }
     const next = structuredClone(row.command);
     if (
       !('taskId' in next) ||
@@ -156,7 +171,7 @@ async function closeGap(
       next.body.seenRevision <= seen
     )
       continue;
-    next.body.seenRevision -= 1;
+    next.body.seenRevision -= gap;
     const digest = await Dexie.waitFor(taskCommandDigest(workspaceId, next));
     await tables.taskQueue.put({ ...row, command: next, digest });
   }
@@ -187,14 +202,9 @@ async function resolveRefused(
   await tables.taskQueue.delete(key);
   // The later commands of the task build on this one.
   if (replacement && digest)
-    await insertCommand(
-      ctx,
-      accountId,
-      workspaceId,
-      replacement,
-      digest,
-      row.sequence,
-    );
+    await insertCommand(ctx, accountId, workspaceId, replacement, digest, {
+      place: row.sequence,
+    });
   else if (row.failed !== undefined) await closeGap(ctx, row);
 }
 
@@ -413,15 +423,25 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       }
       return view;
     },
-    async enqueue(accountId, workspaceId, input) {
+    async enqueue(accountId, workspaceId, input, follows) {
       const command = structuredClone(input);
       const digest = await taskCommandDigest(workspaceId, command);
       await guard('storing task commands', () =>
         db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          insert(accountId, workspaceId, command, digest),
+          insert(accountId, workspaceId, command, digest, { follows }),
         ),
       );
       changed(accountId, workspaceId);
+    },
+    async release(accountId, workspaceId, entry) {
+      const released = await releaseFollowing(
+        ctx,
+        accountId,
+        workspaceId,
+        entry,
+      );
+      if (released.removed) changed(accountId, workspaceId);
+      return released.entry;
     },
     async settle(accountId, workspaceId, entry, answer) {
       const key: [string, string, string, string] = [
@@ -450,6 +470,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 : 'conflicts' in answer && answer.conflicts.length > 0
                   ? 'field_conflict'
                   : null;
+            const accepted =
+              refusal !== null ||
+              ('kind' in answer && answer.kind === 'refused')
+                ? undefined
+                : answer;
+            const revision = appliedRevision(accepted);
             await tables.taskReceipts.put({
               serverOrigin,
               accountId,
@@ -457,6 +483,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               mutationId: entry.mutationId,
               digest: entry.digest,
               result: 'kind' in answer ? answer.kind : 'emptied',
+              ...(revision !== undefined && { revision }),
             });
             if (refusal !== null)
               await tables.taskQueue.put({
@@ -464,8 +491,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 refusal,
                 conflicts: 'conflicts' in answer ? answer.conflicts : [],
               });
-            else if (!('kind' in answer) || answer.kind !== 'refused')
-              await tables.taskQueue.put({ ...row, accepted: answer });
+            else if (accepted) await tables.taskQueue.put({ ...row, accepted });
           },
         ),
       );

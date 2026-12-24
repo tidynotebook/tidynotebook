@@ -59,6 +59,11 @@ export type TaskQueueEntry = {
   readonly accepted?: AcceptedTaskAnswer;
   /** Absent while the server never failed to process this command. */
   readonly failed?: FailedTries;
+  /**
+   * The mutation ID of the command that this one takes back. It waits for the
+   * answer to that command, and is not sent when that command changed nothing.
+   */
+  readonly follows?: string;
 };
 
 export type TaskDirectoryMember = TaskMember & {
@@ -131,7 +136,17 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
     command: QueuedTaskCommand,
+    follows?: string,
   ): Promise<void>;
+  /**
+   * Gives a command that follows another one the revision of the answer to
+   * that one. Answers `null` when the command must not be sent now.
+   */
+  release(
+    accountId: string,
+    workspaceId: string,
+    entry: TaskQueueEntry,
+  ): Promise<TaskQueueEntry | null>;
   settle(
     accountId: string,
     workspaceId: string,
@@ -243,7 +258,7 @@ function divideCommands(
 
 type TaskQueueWriter = Pick<
   TaskQueueStore,
-  'list' | 'settle' | 'noteFailedTry'
+  'list' | 'release' | 'settle' | 'noteFailedTry'
 >;
 
 /**
@@ -266,8 +281,13 @@ export async function pushTaskQueue(
     store.settle(accountId, workspaceId, entry, { kind: 'refused', reason });
   /** Sends one command, or answers `stop` when the account is locked. */
   const submit = async (
-    entry: TaskQueueEntry,
+    listed: TaskQueueEntry,
   ): Promise<PushOutcome | 'refused' | 'stop'> => {
+    const entry =
+      listed.follows === undefined
+        ? listed
+        : await store.release(accountId, workspaceId, listed);
+    if (entry === null) return 'done';
     const sent = await sendUntilAnswer(ctx, (signal) =>
       send(entry.command, signal),
     );
