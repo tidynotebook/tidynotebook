@@ -57,7 +57,7 @@ export const syncStatusClassNames = {
 export const frameSidebarClass = 'w-frame-sidebar';
 
 export const frameSideClass =
-  'fixed top-frame-header bottom-0 right-0 z-20 w-frame-side flex-col border-l border-edge-line bg-surface';
+  'fixed top-frame-header bottom-0 right-0 z-20 w-frame-side flex-col border-l border-edge-subtle bg-surface';
 
 /** The side panel as a sheet over the lower half of a short screen. */
 export const frameSideSheetClass =

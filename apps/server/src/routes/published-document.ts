@@ -342,10 +342,11 @@ export const noteBodyClasses = [
   '[&_hr]:my-8 [&_hr]:border-edge-line',
   // A table is a grid that sizes to its text and scrolls on its own when it
   // cannot fit, as `.cm-np-table` draws it. The collapsed edges pass to the
-  // rows, and a header cell takes the alignment of its column.
+  // rows, and a header cell takes the alignment of its column. Hairlines
+  // separate the cells, and one stronger rule closes the header.
   'content-table-scroll:my-4 content-table-cell:max-w-table-cell content-table-cell:min-w-table-cell-min [&_table]:border-collapse [&_table]:text-note-mono',
-  '[&_th]:border [&_th]:border-edge-line [&_th]:bg-hover [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
-  '[&_td]:border [&_td]:border-edge-line [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
+  '[&_th]:border-b [&_th]:border-edge-line [&_th]:bg-surface [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:align-top [&_th]:font-note-heading [&_th]:text-strong',
+  '[&_td]:border-b [&_td]:border-edge-subtle [&_:is(th,td)+:is(th,td)]:border-s [&_td+td]:border-s-edge-subtle [&_th+th]:border-s-transparent [&_td]:px-3 [&_td]:py-2 [&_td]:align-top',
   '[&_:is(th,td)[align=center]]:text-center [&_:is(th,td)[align=right]]:text-right [&_:is(th,td)[align=left]]:text-left',
 ].join(' ');
 

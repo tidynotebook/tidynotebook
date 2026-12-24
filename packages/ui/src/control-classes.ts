@@ -882,7 +882,7 @@ export function badgeClassName(): string {
 }
 
 export const railBadgeClassName =
-  'pointer-events-none absolute -top-2 -right-1 min-w-key-cap rounded-full bg-danger-fill text-center text-avatar text-on-danger tabular-nums coarse:top-0 coarse:right-0';
+  'pointer-events-none absolute -top-1 -right-2 min-w-key-cap rounded-full bg-accent-fill text-center text-avatar text-on-accent ring-2 ring-surface tabular-nums coarse:top-0 coarse:right-0';
 
 /** The real fill percentage, clamped to the track. */
 export function meterFillPercent(value: number, max: number): number {
