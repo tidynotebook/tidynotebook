@@ -20,6 +20,7 @@ import {
   themeFileText,
   themeOfFamily,
   UploadIcon,
+  withAccent,
   type AppearanceChoice,
   type ThemeFamily,
 } from '@tidynotebook/ui';
@@ -34,6 +35,8 @@ import {
  * what the screen becomes on selection. A family with one variant says so. A
  * choice applies at once, and the chosen card takes the strong edge and a
  * ring of the same colour and never the accent fill.
+ *
+ * Every card wears the accent in force (`accent-settings.tsx`).
  *
  * An imported theme is one more card, with its own Delete. The file goes
  * through the one reader of a theme file first, so a theme that cannot be
@@ -66,6 +69,8 @@ import {
 } from '../../lib/page-sections.ts';
 import { save } from '../export/export.ts';
 import { SettingActionRow, SettingsSection } from './settings-section.tsx';
+import { AccentSettings } from './accent-settings.tsx';
+import { useDisplaySettings } from './use-display-settings.ts';
 import { usePhoneSettings } from './use-phone-settings.ts';
 
 /** The three appearance choices, with the icon that names each of them. */
@@ -84,11 +89,6 @@ function settingsSection(key: SettingsSectionKey) {
   return sectionOf(settingsSections, key);
 }
 
-/**
- * A small picture of the app in one theme (issue 517, item 6): the sidebar,
- * a title, two lines of text and a link, each painted with a token of the
- * theme registry, so the card shows what the screen becomes on selection.
- */
 /** The mode of a family that has only one, or `null` for both modes. */
 function onlyModeOf(family: ThemeFamily): 'light' | 'dark' | null {
   const modes = new Set(family.variants.map((variant) => variant.appearance));
@@ -128,6 +128,7 @@ export function ThemeSettings(): ReactNode {
   const phone = usePhoneSettings();
   const theme = useTheme();
   const session = useSession();
+  const { display } = useDisplaySettings([]);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'none' });
@@ -211,8 +212,8 @@ export function ThemeSettings(): ReactNode {
       new Blob([themeFileText(current)], { type: 'application/json' }),
       themeFileName(current.name),
     );
-  const light = themeOfFamily(current, 'light');
-  const dark = themeOfFamily(current, 'dark');
+  const light = withAccent(themeOfFamily(current, 'light'), display.accent);
+  const dark = withAccent(themeOfFamily(current, 'dark'), display.accent);
   const onlyMode = onlyModeOf(current);
 
   return (
@@ -308,14 +309,7 @@ export function ThemeSettings(): ReactNode {
                       size="compact"
                       icon={<DownloadIcon />}
                       label={`Export the ${current.name} theme file`}
-                      onClick={() => {
-                        save(
-                          new Blob([themeFileText(current)], {
-                            type: 'application/json',
-                          }),
-                          themeFileName(current.name),
-                        );
-                      }}
+                      onClick={exportCurrent}
                     >
                       Export theme file
                     </Button>
@@ -343,7 +337,10 @@ export function ThemeSettings(): ReactNode {
                       }}
                     />
                     <ThemePreview
-                      theme={themeOfFamily(option, theme.resolved)}
+                      theme={withAccent(
+                        themeOfFamily(option, theme.resolved),
+                        display.accent,
+                      )}
                     />
                     <Inline padY={2} gap={1} padX={2} align="center" as="span">
                       <span className="min-w-0 flex-1 truncate">
@@ -399,6 +396,7 @@ export function ThemeSettings(): ReactNode {
             </Card>
           ) : null}
         </Stack>
+        <AccentSettings theme={themeOfFamily(current, theme.resolved)} />
       </Stack>
       <input
         ref={fileInput}

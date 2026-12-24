@@ -89,6 +89,14 @@ export function familyAmong(
   return found;
 }
 
+/** The family that an account shows for an identifier. */
+export function accountFamily(
+  themes: readonly ImportedTheme[],
+  familyId: string,
+): ThemeFamily {
+  return familyAmong(chooseableFamilies(importedFamilies(themes)), familyId);
+}
+
 /** The theme to paint for a family identifier and an appearance. */
 export function themeAmong(
   families: readonly ThemeFamily[],
