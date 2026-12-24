@@ -37,6 +37,14 @@ await test('one read gives the files, the held paths and the state of the sync',
     'trashed.md',
   ]);
 
+  for (const fileIds of [['kept'], ['moved', 'trashed'], ['unknown'], []]) {
+    const some = await store.readWorkspaceFiles('me', 'area', fileIds);
+    const isNamed = (entry: { readonly fileId: string }) =>
+      fileIds.includes(entry.fileId);
+    assert.deepEqual(some.files, read.files.filter(isNamed));
+    assert.deepEqual(some.heldPaths, read.heldPaths.filter(isNamed));
+  }
+
   assert.equal(read.synced, false);
   await store.applyRemoteChanges('me', 'area', [], '1', null);
   assert.equal((await store.readWorkspaceFiles('me', 'area')).synced, true);

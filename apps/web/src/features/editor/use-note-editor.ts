@@ -25,6 +25,7 @@ import { useAttachmentUrls } from './note-editor-attachments.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
 import { useReportLiveConnection } from './note-save-context.ts';
 import { blocksInput } from './open-note.ts';
+import { useNoteTags } from './use-note-tags.ts';
 import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
@@ -178,6 +179,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     }),
     slashMenu,
     onOpenLink: props.onOpenLink,
+    tags: useNoteTags(store, accountId, workspaceId),
     changed: imageUndo.clear,
     watchHistory: history.watch,
   });

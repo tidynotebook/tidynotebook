@@ -1,26 +1,54 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
 import { Button, PageHeader, PlusIcon } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import type { TaskListModel } from './use-task-list.ts';
 
+type PickActions = ComponentType<{ page: TaskListModel }>;
+
+// The keys do the same, so the list works without the buttons.
+const TaskPickActions = lazy(() =>
+  import('./task-pick-actions.tsx').then(
+    ({ TaskPickActions }): { default: PickActions } => ({
+      default: TaskPickActions,
+    }),
+    (): { default: PickActions } => ({ default: PickActionsMissing }),
+  ),
+);
+
+function PickActionsMissing() {
+  return (
+    <p className="text-secondary text-muted">
+      The buttons could not load. Connect, then reload the page.
+    </p>
+  );
+}
+
 export function TaskListHeader({ page }: { page: TaskListModel }) {
-  const { list, sort, view, add } = page;
+  const { list, sort, view, add, picks } = page;
   const showAdd = !page.completedList && !page.readOnly && !add.open;
   const sortable =
     list.id !== 'completed' && page.rows.length > 0 ? list.id : null;
-  return (
+  const picking = picks.count > 0;
+  const header = (
     <PageHeader
-      title={list.label}
+      title={picking ? `${picks.count} selected` : list.label}
       description={
         list.id === 'today'
-          ? dayLabel(floatingTimeAt(page.now, view.zone).date, true)
+          ? picking
+            ? list.label
+            : dayLabel(floatingTimeAt(page.now, view.zone).date, true)
           : undefined
       }
       actionAlignment="center"
       actionLayout="inline"
       actions={
-        showAdd || sortable ? (
+        picking ? (
+          <Suspense fallback={null}>
+            <TaskPickActions page={page} />
+          </Suspense>
+        ) : showAdd || sortable ? (
           <>
             {sortable && (
               <TaskSortMenu
@@ -46,5 +74,15 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
         ) : undefined
       }
     />
+  );
+  // The header takes the place of the actions, so no row moves with the first
+  // pick, and it stays in view while the person picks rows further down.
+  return (
+    <div className={picking ? 'sticky top-0 z-10 bg-page' : undefined}>
+      {header}
+      <span role="status" className="sr-only">
+        {picking ? `${picks.count} selected` : ''}
+      </span>
+    </div>
   );
 }

@@ -8,6 +8,7 @@ const press = (key: string, held: Partial<TaskRowKey> = {}) =>
     ctrlKey: false,
     metaKey: false,
     altKey: false,
+    shiftKey: false,
     repeat: false,
     ...held,
   });
@@ -29,7 +30,7 @@ await test('each key of a task row has its action', () => {
 await test('a row leaves the keys of the browser and of the page alone', () => {
   assert.equal(press('Backspace'), null);
   assert.equal(press('5'), null);
-  assert.equal(press('x'), null);
+  assert.equal(press('y'), null);
   assert.equal(press('1', { metaKey: true }), null);
   assert.equal(press('t', { ctrlKey: true }), null);
   assert.equal(press('t', { altKey: true }), null);
@@ -39,4 +40,18 @@ await test('a held key moves through the rows and changes none of them', () => {
   assert.equal(press('ArrowDown', { repeat: true }), 'next');
   for (const key of ['Delete', ' ', 't', '1', 'Enter'])
     assert.equal(press(key, { repeat: true }), null);
+});
+
+await test('the keys of the sidebar tree pick many rows', () => {
+  assert.deepEqual(press('x'), { pick: 'toggle' });
+  assert.deepEqual(press('ArrowDown', { shiftKey: true }), { pick: 'next' });
+  assert.deepEqual(press('ArrowUp', { shiftKey: true, repeat: true }), {
+    pick: 'previous',
+  });
+  assert.deepEqual(press('a', { ctrlKey: true }), { pick: 'all' });
+  assert.deepEqual(press('a', { metaKey: true }), { pick: 'all' });
+  assert.deepEqual(press('Escape'), { pick: 'clear' });
+  assert.equal(press('a'), null);
+  assert.equal(press('x', { repeat: true }), null);
+  assert.equal(press('x', { ctrlKey: true }), null);
 });
