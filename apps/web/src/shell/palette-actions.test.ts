@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NoteScreenActions } from '../features/editor/note-actions-context.ts';
+import { rankActions } from '../lib/palette-ranking.ts';
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
+import { actionRowsOf, markOf } from './use-palette-rows.ts';
 
 const calls: string[] = [];
 const call =
@@ -36,6 +38,7 @@ const frame: PaletteFrame = {
       cycleTheme: call('cycleTheme'),
       openShortcuts: call('openShortcuts'),
       openSettings: call('openSettings'),
+      moveNote: () => calls.push('moveNote'),
     },
   },
 };
@@ -110,4 +113,23 @@ await test('an action runs the command that the frame has at that moment', () =>
   for (const { id, run } of actions)
     if (id === 'add-task' || id === 'new-note') run?.();
   assert.deepEqual(calls, ['go /w/w/tasks/today?add=1', 'newest plans']);
+});
+
+await test('Enter runs no guessed action and no move to Trash by itself', () => {
+  const actions = paletteActions({
+    ...frame,
+    note: { ...note, deleteAndLeave: () => {}, moveToFolder: () => {} },
+  });
+  const listed = (query: string) => actionRowsOf(rankActions(query, actions));
+  for (const query of ['remote', 'removed', 'delegate', 'deplete', 'moved']) {
+    const rows = listed(query);
+    assert.equal(markOf(rows, null), -1, query);
+    assert.ok(!rows.some(({ id }) => id.endsWith('move-note-to-trash')), query);
+  }
+  assert.equal(listed('moved')[0]?.id, 'palette-action-move-note');
+  const remove = listed('remove');
+  assert.equal(remove[0]?.id, 'palette-action-move-note-to-trash');
+  assert.equal(markOf(remove, null), -1);
+  assert.equal(markOf(remove, remove[0].id), 0);
+  assert.equal(markOf(listed('new note'), null), 0);
 });

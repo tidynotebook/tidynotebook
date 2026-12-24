@@ -4,6 +4,7 @@ import {
   forgetFavourites,
   forgetIdleFavourites,
 } from '../lib/forget-favourites.ts';
+import { forgetOpenedNotes } from '../lib/opened-notes.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
@@ -29,9 +30,17 @@ export function revokeSessionViaClient(): Promise<void> {
     });
 }
 
+function forgetOpened(accountId: string | null): void {
+  try {
+    forgetOpenedNotes(accountId);
+  } catch {
+    // A browser with no storage holds no record.
+  }
+}
+
 /**
- * Removes the private data of an account, the shared items it can see and its
- * favourites, also with a change that waits.
+ * Removes the private data of an account, the shared items it can see, its
+ * opened notes and its favourites, also with a change that waits.
  */
 export async function clearAccount(
   store: LocalStore | null,
@@ -43,6 +52,7 @@ export async function clearAccount(
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.
   }
+  forgetOpened(accountId);
   try {
     forgetFavourites(accountId);
   } catch {
@@ -112,6 +122,7 @@ export async function signOutKeepingWork(
   revokeSession: () => Promise<void> = revokeSessionViaClient,
 ): Promise<void> {
   await revokeSession();
+  forgetOpened(null);
   try {
     forgetIdleFavourites(null);
     await store?.clearIdleAccounts(null);
