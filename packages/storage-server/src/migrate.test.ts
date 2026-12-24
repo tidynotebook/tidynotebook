@@ -111,15 +111,13 @@ await test('the migration of the index definitions', async (t) => {
           await client.query('begin');
           await client.query(`drop index ${name}`);
           await client.query(make);
-          const answer = await client.query(check).then(
-            () => null,
-            String,
-          );
+          await client.query('set local quote_all_identifiers = on');
+          const answer = await client.query(check).then(() => null, String);
           if (refused)
             assert.match(
               answer ?? '',
               new RegExp(
-                `notesapp: drop the relation ${name}, which is invalid or has another definition, and build it again: CREATE INDEX ${name} ON `,
+                `notesapp: drop the relation ${name}, which is invalid or has another definition, and build it again: CREATE INDEX CONCURRENTLY ${name} ON `,
               ),
             );
           else {

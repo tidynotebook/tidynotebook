@@ -7,6 +7,8 @@ DECLARE
   definition text;
   index_name text;
 BEGIN
+  -- With this setting on, pg_get_indexdef quotes each name.
+  PERFORM set_config('quote_all_identifiers', 'off', true);
   FOREACH definition IN ARRAY ARRAY[
     'CREATE INDEX files_head_revision_idx ON public.files USING btree (workspace_id, head_revision_id) WHERE (head_revision_id IS NOT NULL)',
     'CREATE INDEX tasks_assignee_idx ON public.tasks USING btree (workspace_id, assignee_id) WHERE (assignee_id IS NOT NULL)',
@@ -21,7 +23,8 @@ BEGIN
         WHERE i.indexrelid = to_regclass('public.' || index_name)
           AND i.indisvalid AND i.indisready
           AND regexp_replace(pg_get_indexdef(i.indexrelid), ' WITH \([^)]*\)', '') = definition) THEN
-      RAISE EXCEPTION 'notesapp: drop the relation %, which is invalid or has another definition, and build it again: %', index_name, definition;
+      RAISE EXCEPTION 'notesapp: drop the relation %, which is invalid or has another definition, and build it again: %', index_name,
+        replace(definition, 'CREATE INDEX', 'CREATE INDEX CONCURRENTLY');
     END IF;
   END LOOP;
 END
