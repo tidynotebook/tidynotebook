@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { getAccount } from '@tidynotebook/api-client';
+import {
+  configureClient,
+  type Account,
+  type getAccount,
+} from '@tidynotebook/api-client';
+import { readCachedAccount } from '../lib/cached-account.ts';
+import { isConfirmedAccount } from './kept-account.ts';
 import { useSessionLoader } from './session-loader.ts';
 
 type AccountRead = ReturnType<typeof getAccount<false>>;
@@ -18,6 +24,14 @@ for (const [name, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+function accountOf(accountId: string): Account {
+  const account = readCachedAccount(
+    JSON.stringify({ accountId, preferences: { appearance: 'system' } }),
+  );
+  assert.ok(account);
+  return account;
+}
 
 /** A page that opened from the device, and the late answer of its account. */
 async function openFromDevice(t: TestContext) {
@@ -51,6 +65,16 @@ async function openFromDevice(t: TestContext) {
   assert.equal(session().confirmed, false);
   return {
     session,
+    open: (accountId: string) =>
+      act(async () => {
+        answer.resolve({
+          data: accountOf(accountId),
+          error: undefined,
+          request: new Request('https://notes.example.test/api/account'),
+          response: new Response(),
+        });
+        for (let turn = 0; turn < 10; turn += 1) await settle();
+      }),
     fail: (status: number) =>
       act(async () => {
         answer.resolve({
@@ -85,3 +109,34 @@ await test('a late 401 goes to sign-in', async (t) => {
   assert.equal(tab.session().status, 'signed-out');
   assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
 });
+
+await test('the account of the device counts as confirmed only after the server named it', async (t) => {
+  const tab = await openFromDevice(t);
+  assert.equal(isConfirmedAccount('a'), false);
+  await tab.open('a');
+  assert.equal(tab.session().confirmed, true);
+  assert.equal(isConfirmedAccount('a'), true);
+  assert.equal(isConfirmedAccount('b'), false);
+});
+
+for (const late of ['401', 'account a'])
+  await test(`a first answer of ${late} after a newer read changes nothing`, async (t) => {
+    t.mock.method(globalThis, 'fetch', async () =>
+      Response.json(accountOf('b')),
+    );
+    configureClient('https://notes.example.test', undefined);
+    const tab = await openFromDevice(t);
+    await act(async () => {
+      tab.session().recheck();
+      for (
+        let turn = 0;
+        turn < 100 && tab.session().account?.accountId !== 'b';
+        turn += 1
+      )
+        await settle();
+    });
+    assert.equal(tab.session().account?.accountId, 'b');
+    await (late === '401' ? tab.fail(401) : tab.open('a'));
+    assert.equal(tab.session().account?.accountId, 'b');
+    assert.equal(tab.session().status, 'signed-in');
+  });

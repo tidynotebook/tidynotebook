@@ -272,22 +272,16 @@
       "size": 30
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/app.tsx",
-      "match": "function `AppProviders`",
-      "size": 153
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "async function `load`",
-      "size": 31
+      "size": 30
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "function `useWorkspaceLoader`",
-      "size": 264
+      "size": 253
     },
     {
       "rule": "max-lines-per-function",
@@ -788,12 +782,6 @@
       "file": "apps/web/src/pwa/push.ts",
       "match": "async function `updatePushChannel`",
       "size": 30
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/pwa/task-notifications.tsx",
-      "match": "function `TaskNotifications`",
-      "size": 152
     },
     {
       "rule": "complexity",

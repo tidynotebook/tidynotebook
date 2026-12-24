@@ -169,10 +169,7 @@ export function AppProviders({
     notices,
     recheckAccount,
   );
-  useIdleAccountReset(
-    storeValue.store,
-    session.confirmed ? (session.account?.accountId ?? null) : null,
-  );
+  useIdleAccountReset(storeValue.store, session);
 
   const refresh = useCallback((accountId?: string) => {
     earlyList.current = askEarly(

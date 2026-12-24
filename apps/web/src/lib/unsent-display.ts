@@ -71,6 +71,7 @@ export function createUnsentDisplay({
   read,
   write,
   signedIn,
+  isConfirmed,
   send,
   afterChanges,
   onReturn,
@@ -79,6 +80,8 @@ export function createUnsentDisplay({
   readonly write: (source: string) => boolean;
   /** The account of this browser now, which another tab can change. */
   readonly signedIn: () => string | null;
+  /** Whether the server named the account, so the cookie is of this one. */
+  readonly isConfirmed: (accountId: string) => boolean;
   /** True when the account stored the change. */
   readonly send: (change: DisplayChange) => Promise<boolean>;
   /** Runs the last call after the changes of the person stop. */
@@ -116,6 +119,10 @@ export function createUnsentDisplay({
       const change = waiting(accountId);
       if (Object.keys(change).length === 0) {
         report(accountId, false);
+        break;
+      }
+      if (!isConfirmed(accountId)) {
+        report(accountId, true);
         break;
       }
       newer.delete(accountId);

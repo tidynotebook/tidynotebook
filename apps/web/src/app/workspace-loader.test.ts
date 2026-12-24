@@ -157,15 +157,65 @@ await test('a list that arrives before the account changes nothing of the kept a
   assert.equal(kept.getItem(workspaceListKey('a')), listOfA);
 });
 
-await test('the list counts when the server confirms the kept account', async (t) => {
+await test('the page asks for the list again when the server confirms the kept account', async (t) => {
   const tab = openPage(t);
   await tab.show('a', false, lateList('a', { status: 200, workspaceId: 'a2' }));
   assert.deepEqual(tab.shown(), ['of-a']);
   assert.deepEqual(tab.calls, []);
-  await tab.show('a', true);
-  assert.deepEqual(tab.shown(), ['a2']);
+  await tab.show('a', true, lateList('a', { status: 200, workspaceId: 'a3' }));
+  assert.deepEqual(tab.shown(), ['a3']);
   assert.notDeepEqual(tab.calls, []);
 });
+
+await test('an old list removes no workspace that another tab joined', async (t) => {
+  const tab = openPage(t);
+  await tab.show(
+    'a',
+    false,
+    lateList('a', { status: 200, workspaceId: 'of-a' }),
+  );
+  const joined = JSON.stringify([workspace('of-a'), workspace('two')]);
+  page.localStorage.setItem(workspaceListKey('a'), joined);
+  const answer = lateList('a', { status: 200, workspaceId: 'of-a' });
+  await tab.show('a', true, {
+    ...answer,
+    result: {
+      ...answer.result,
+      result: Promise.resolve({
+        response: new Response(),
+        data: {
+          workspaces: [workspace('of-a'), workspace('two')],
+          nextCursor: null,
+        },
+        error: undefined,
+      }),
+    },
+  });
+  assert.deepEqual(tab.shown(), ['of-a', 'two']);
+  assert.deepEqual(tab.calls, []);
+  assert.equal(page.localStorage.getItem(workspaceListKey('a')), joined);
+});
+
+for (const status of [200, 502])
+  await test(`an early list answer ${status} asks for the ${status === 200 ? 'account' : 'list'} again`, async (t) => {
+    const tab = openPage(t);
+    await tab.show(
+      'a',
+      false,
+      lateList(
+        'a',
+        status === 200 ? { status, workspaceId: 'of-a' } : { status },
+      ),
+    );
+    assert.deepEqual(tab.shown(), ['of-a']);
+    assert.equal(tab.rechecks(), status === 200 ? 1 : 0);
+    await tab.show(
+      'a',
+      true,
+      lateList('a', { status: 200, workspaceId: 'a3' }),
+    );
+    assert.deepEqual(tab.shown(), ['a3']);
+  });
 
 await test('a session that ended reads the account again and keeps the list of the device', async (t) => {
   const tab = openPage(t);

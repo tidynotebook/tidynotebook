@@ -10,8 +10,9 @@ function device(afterChanges = (run: () => void): void => run()) {
   const page: {
     kept: string | null;
     account: string | null;
+    confirmed: string | null;
     returns: (() => void)[];
-  } = { kept: null, account: 'a', returns: [] };
+  } = { kept: null, account: 'a', confirmed: null, returns: [] };
   const start = () =>
     createUnsentDisplay({
       read: () => page.kept,
@@ -20,6 +21,8 @@ function device(afterChanges = (run: () => void): void => run()) {
         return true;
       },
       signedIn: () => page.account,
+      isConfirmed: (accountId) =>
+        page.confirmed === null || page.confirmed === accountId,
       send(change) {
         sent.push(change);
         return new Promise((resolve) => answers.push(resolve));
@@ -67,6 +70,23 @@ await test('a change that waits does not go to the next account', async () => {
   page.account = 'a';
   unsent.resend();
   assert.deepEqual(sent[2], { textSize: 18 });
+});
+
+await test('nothing goes until the server confirmed the account', async () => {
+  const { sent, page, start, answer } = device();
+  page.kept = JSON.stringify({ a: { textSize: 18 } });
+  page.confirmed = 'b';
+  const unsent = start();
+  unsent.resend();
+  unsent.add('a', { accent: 'blue' });
+  assert.deepEqual(sent, []);
+  assert.equal(unsent.failed('a', ['accent']), true);
+  page.confirmed = 'a';
+  unsent.resend();
+  assert.deepEqual(sent, [{ textSize: 18, accent: 'blue' }]);
+  await answer(true);
+  assert.equal(unsent.failed('a', ['accent']), false);
+  assert.equal(page.kept, '{}');
 });
 
 await test('a change that failed goes when the page returns', async () => {

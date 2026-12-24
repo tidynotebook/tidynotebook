@@ -50,15 +50,14 @@ import {
 } from './shared-items.ts';
 import {
   isCacheableAsset,
-  isServerFailure,
   isShare,
   notificationAddress,
   opensShell,
   preloadedResponse,
   servedByWorker,
 } from './routing.ts';
-import { keepBuild, pagePath } from './page-store.ts';
-import { settlesWithin, startWaitMs } from '../lib/start-wait.ts';
+import { servePage } from './navigation.ts';
+import { holdsEarlierPage, keepBuild, pagePath } from './page-store.ts';
 
 /**
  * What this worker uses of its own registration.
@@ -185,18 +184,21 @@ function readMessage(value: unknown): WorkerMessage | null {
  */
 const precacheConcurrency = 3;
 
-/** Stores every injected precache entry in the versioned asset cache. */
-async function precacheShell(): Promise<void> {
+/**
+ * Stores every injected precache entry in the versioned asset cache, and
+ * answers whether the device holds all of them now.
+ */
+async function precacheShell(): Promise<boolean> {
   let cache: Cache;
   try {
     cache = await self.caches.open(appCacheName);
   } catch {
     // Storage can be refused or full. The worker still serves the network,
     // so a missing precache must not fail the install.
-    return;
+    return false;
   }
   try {
-    await keepBuild(precacheUrls, precacheConcurrency, {
+    return await keepBuild(precacheUrls, precacheConcurrency, {
       keep: async (url) => {
         try {
           if ((await cache.match(url)) !== undefined) return true;
@@ -216,6 +218,7 @@ async function precacheShell(): Promise<void> {
     });
   } catch {
     // The next page that opens from the network tries again.
+    return false;
   }
 }
 
@@ -314,6 +317,19 @@ async function cachedShell(): Promise<Response | undefined> {
   }
 }
 
+/**
+ * Installs this build. An update with a missing file fails, so the worker of
+ * the earlier build and its page stay. The browser tries the update again
+ * later, and the files that arrived are already here.
+ */
+async function installBuild(): Promise<void> {
+  if (await precacheShell()) return;
+  const keepsEarlier = await holdsEarlierPage(self.caches, appCacheName).catch(
+    () => false,
+  );
+  if (keepsEarlier) throw new Error('A file of the new version did not load.');
+}
+
 /** Reads what the install of this build missed. */
 async function completeShell(): Promise<void> {
   if ((await cachedShell()) === undefined) await precacheShell();
@@ -340,19 +356,13 @@ async function serveNavigation(event: FetchEvent): Promise<Response> {
   const network = fetchDocument(event);
   // The browser reports a preload that nobody waits for as an error.
   event.waitUntil(network.catch(() => undefined));
-  const isShell = opensShell(event.request, self.location.origin);
-  if (isShell && !(await settlesWithin(network, startWaitMs))) {
-    const shell = await cachedShell();
-    if (shell !== undefined) return shell;
-  }
   try {
-    const answer = await network;
-    if (!isShell || !isServerFailure(answer.status)) {
+    if (!opensShell(event.request, self.location.origin)) return await network;
+    return await servePage(network, {
+      cachedPage: cachedShell,
       // A file that did not load at the install keeps the page off the device.
-      if (isShell && answer.ok) event.waitUntil(completeShell());
-      return answer;
-    }
-    return (await cachedShell()) ?? answer;
+      opened: () => event.waitUntil(completeShell()),
+    });
   } catch {
     // A network error and not a thrown error. The page then reports a lost
     // connection, the way it does for a request this worker never saw.
@@ -407,7 +417,7 @@ async function handleFetch(event: FetchEvent): Promise<Response> {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(precacheShell());
+  event.waitUntil(installBuild());
 });
 
 self.addEventListener('activate', (event) => {

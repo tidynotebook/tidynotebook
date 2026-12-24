@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultClientConditions } from 'vite';
+import { appCachePrefix } from './page-store.ts';
 import {
-  appCachePrefix,
   buildWorker,
   bundleFiles,
   derivePrecache,

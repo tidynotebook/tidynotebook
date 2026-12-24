@@ -39,6 +39,20 @@ type WorkspaceSnapshot = {
   readonly state: WorkspaceState;
 };
 
+/** A new request keeps the list on the screen and clears the last failure. */
+function askedAgain(
+  current: WorkspaceSnapshot,
+  accountId: string,
+): WorkspaceSnapshot {
+  if (current.accountId !== accountId)
+    return { accountId, revision: 0, state: { status: 'loading' } };
+  if (current.state.status !== 'ready')
+    return { ...current, state: { status: 'loading' } };
+  return current.state.failure === null
+    ? current
+    : { ...current, state: { ...current.state, failure: null } };
+}
+
 /** Refreshes and local membership changes use the same choice and revision. */
 function settleWorkspaceList(
   current: WorkspaceSnapshot,
@@ -133,16 +147,15 @@ type Update = (
   change: (current: WorkspaceSnapshot) => WorkspaceSnapshot,
 ) => void;
 
-/** Opens the list of this device, and answers whether it holds one. */
-function openKept(accountId: string, update: Update): boolean {
+/** Opens the list of this device, when it holds one. */
+function openKept(accountId: string, update: Update): void {
   const kept = keptWorkspaces(accountId);
-  if (kept.length === 0) return false;
+  if (kept.length === 0) return;
   update((current) =>
     current.accountId === accountId && current.state.status !== 'ready'
       ? settleWorkspaceList(current, accountId, kept, null, 'fallback')
       : current,
   );
-  return true;
 }
 
 /**
@@ -173,7 +186,9 @@ function openWhenLate(
  * Until the server confirms the account, the page shows the account that the
  * device kept, and the cookie can belong to another one. A list that arrives
  * before that can be the list of the other account. It would remove the notes
- * of this account from the device, so it waits and the list of the device stays.
+ * of this account from the device, so the list of the device stays. The page asks
+ * again after the confirmation, because the account can join a workspace while an
+ * old list waits, and that list would remove the notes of the new workspace.
  */
 export function useWorkspaceLoader(
   { status, account, confirmed, recheck }: LoaderSession,
@@ -207,6 +222,8 @@ export function useWorkspaceLoader(
     readonly retryGeneration: number;
     readonly asked: WorkspaceRead;
     published: boolean;
+    /** The answer came before the server confirmed the account. */
+    isEarly: boolean;
   } | null>(null);
   const state: WorkspaceState =
     status === 'signed-in' && snapshot.accountId === accountId
@@ -241,7 +258,8 @@ export function useWorkspaceLoader(
       read === null ||
       read.mutation !== requestedMutation ||
       read.generation !== generation ||
-      read.retryGeneration !== retryGeneration
+      read.retryGeneration !== retryGeneration ||
+      (confirmed && read.isEarly)
     ) {
       read = {
         mutation: requestedMutation,
@@ -249,26 +267,11 @@ export function useWorkspaceLoader(
         retryGeneration,
         asked: earlyFor(earlyList.current, activeAccount) ?? askWorkspaceList(),
         published: false,
+        isEarly: false,
       };
       earlyList.current = null;
       listRead.current = read;
-      setSnapshot((current) =>
-        current.accountId === activeAccount
-          ? current.state.status === 'ready' && current.state.failure === null
-            ? current
-            : {
-                ...current,
-                state:
-                  current.state.status === 'ready'
-                    ? { ...current.state, failure: null }
-                    : { status: 'loading' },
-              }
-          : {
-              accountId: activeAccount,
-              revision: 0,
-              state: { status: 'loading' },
-            },
-      );
+      setSnapshot((current) => askedAgain(current, activeAccount));
     }
 
     // Opening the local store can enable recovery from this answer. Only a
@@ -284,8 +287,10 @@ export function useWorkspaceLoader(
         setRetryGeneration((current) => current + 1);
         return;
       }
+      request.isEarly = !confirmed;
       if (!confirmed && result.data !== undefined) {
-        if (!openKept(activeAccount, setSnapshot)) recheck();
+        openKept(activeAccount, setSnapshot);
+        recheck();
         return;
       }
       let workspaces: readonly Workspace[] | null;

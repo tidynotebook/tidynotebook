@@ -116,11 +116,17 @@ await test('a recovered connection rechecks the account without polling it on ev
   const ended: SyncNotice = { kind: 'paused', reason: 'session' };
   assert.equal(rechecks(ended, false), true);
   assert.equal(rechecks(ended, true, true), false);
+  const other: SyncNotice = { kind: 'paused', reason: 'other-account' };
+  assert.equal(rechecks(other, false), true);
+  assert.equal(rechecks(other, true, true), false);
   for (const notice of notices) {
     if (
       notice.kind !== 'connected' &&
       !noticeNeedsConsent(notice) &&
-      !(notice.kind === 'paused' && notice.reason === 'session')
+      !(
+        notice.kind === 'paused' &&
+        (notice.reason === 'session' || notice.reason === 'other-account')
+      )
     )
       assert.equal(rechecks(notice, false), false);
   }

@@ -15,7 +15,11 @@ import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
-import { cachedAccount, rememberAccount } from './kept-account.ts';
+import {
+  cachedAccount,
+  confirmAccount,
+  rememberAccount,
+} from './kept-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
 /**
@@ -177,6 +181,12 @@ export function useSessionLoader(
   const adoptProfileName = useCallback((name: string): void => {
     setAccount((current) => (current === null ? null : { ...current, name }));
   }, []);
+
+  useEffect(() => {
+    confirmAccount(
+      status === 'signed-in' && confirmed ? (account?.accountId ?? null) : null,
+    );
+  }, [status, confirmed, account]);
 
   // The cached account follows the settings that a write returned, so a start
   // with no connection reads the settings of the last write.

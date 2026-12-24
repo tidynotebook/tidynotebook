@@ -1,6 +1,7 @@
 import {
   listNotificationChannels,
   updatePreferences,
+  type Account,
 } from '@tidynotebook/api-client';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore } from '../app/store.ts';
@@ -17,8 +18,22 @@ import {
 } from './channel-attention.ts';
 import { syncPushChannel } from './push.ts';
 
+/** Whether the account follows this device, and this device moved. */
+function needsTimeZone(
+  tasks: Account['preferences']['tasks'] | undefined,
+  deviceTimeZone: string,
+): boolean {
+  return (
+    tasks?.timeZoneAutomatic !== false &&
+    (!tasks?.timeZone ||
+      new Intl.DateTimeFormat('en', {
+        timeZone: tasks.timeZone,
+      }).resolvedOptions().timeZone !== deviceTimeZone)
+  );
+}
+
 export default function TaskNotifications() {
-  const { account, status, adoptPreferences } = useSession();
+  const { account, status, confirmed, adoptPreferences } = useSession();
   const { state } = useWorkspace(),
     { store } = useLocalStore();
   const id = account?.accountId,
@@ -30,18 +45,12 @@ export default function TaskNotifications() {
     dateStyle: 'short',
   }).format(instant);
   useEffect(() => {
-    if (!id) return;
+    if (!id || !confirmed) return;
     let current = true;
     async function report() {
       if (document.visibilityState === 'hidden') return;
       const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (
-        preferences?.timeZoneAutomatic !== false &&
-        (!preferences?.timeZone ||
-          new Intl.DateTimeFormat('en', {
-            timeZone: preferences.timeZone,
-          }).resolvedOptions().timeZone !== deviceTimeZone)
-      ) {
+      if (needsTimeZone(preferences, deviceTimeZone)) {
         const answer = await updatePreferences({
           body: {
             tasks: { deviceTimeZone, version: preferences?.version ?? 0 },
@@ -63,6 +72,7 @@ export default function TaskNotifications() {
     };
   }, [
     id,
+    confirmed,
     preferences?.version,
     preferences?.timeZone,
     preferences?.timeZoneAutomatic,
@@ -72,7 +82,7 @@ export default function TaskNotifications() {
     if (status !== 'signed-in') clearChannelAttention();
   }, [status]);
   useEffect(() => {
-    if (!id || status !== 'signed-in') return;
+    if (!id || !confirmed || status !== 'signed-in') return;
     const accountId = id;
     const controller = new AbortController();
     async function read() {
@@ -108,7 +118,7 @@ export default function TaskNotifications() {
       window.removeEventListener('online', renew);
       clearChannelAttention();
     };
-  }, [id, status]);
+  }, [id, confirmed, status]);
   const workspaces = state.status === 'ready' ? state.workspaces : [];
   const membershipKey = workspaces
     .map((w) => w.workspaceId + ':' + w.role)
