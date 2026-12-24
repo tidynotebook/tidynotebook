@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { leftLines, planImport, storableFolder } from './plan.ts';
-import { prepareImport } from './prepare.ts';
+import { drawable, prepareImport } from './prepare.ts';
 import type { SourceFile } from './sources.ts';
 import { readZip, readZipEntry } from './zip-reader.ts';
 
@@ -248,4 +248,105 @@ await test('text of an older editor becomes UTF-8', async () => {
     source('b.txt', new Uint8Array([0x63, 0x61, 0x66, 0xe9])),
   ]);
   assert.deepEqual(texts, { 'a.md': 'hi', 'b.md': 'café' });
+});
+
+/** The files that stay out, when each image can be drawn. */
+async function leftOut(
+  sources: readonly SourceFile[],
+  held: readonly string[] = [],
+  choices: Parameters<typeof planImport>[2] = keepBoth,
+) {
+  const { left } = await prepareImport(
+    planImport(sources, held, choices),
+    new AbortController().signal,
+    () => undefined,
+    () => Promise.resolve(true),
+  );
+  return left;
+}
+
+await test('a text in UTF-16 with no mark comes in, and other bytes stay out', async () => {
+  const little = new Uint8Array(new Uint16Array([0x68, 0x69, 0xe9]).buffer);
+  const big = little.map((_, at) => little[at ^ 1] ?? 0);
+  const texts = await imported([
+    source('a.txt', little),
+    source('b.txt', big),
+    source('c.txt', 'x'),
+  ]);
+  assert.deepEqual(texts, { 'a.md': 'hié', 'b.md': 'hié', 'c.md': 'x' });
+  assert.deepEqual(await leftOut([source('n.md', 'some\0words here')]), [
+    { path: 'n.md', reason: 'damaged' },
+  ]);
+});
+
+await test('a note that only the parse refuses stays out alone', async () => {
+  const deep = `${'<div>'.repeat(120)}\n\ntext`;
+  assert.deepEqual(await leftOut([source('deep.md', deep), source('a.md')]), [
+    { path: 'deep.md', reason: 'limits' },
+  ]);
+});
+
+await test('an image with a corrected ending stays out on the second import', async () => {
+  const sources = [
+    source('a.md', '![p](p.jpg)'),
+    source('p.jpg', png),
+    source('p.png', png),
+  ];
+  const skip = { ...keepBoth, sameName: 'skip' } as const;
+  const first = await imported(sources, [], skip);
+  assert.deepEqual(Object.keys(first).toSorted(), [
+    'a.md',
+    'attachments/p 2.png',
+    'attachments/p.png',
+  ]);
+  const held = ['attachments/p 2.png', 'attachments/p.png'];
+  assert.deepEqual(await imported(sources, held, skip), {
+    'a.md': '![p](attachments/p%202.png)',
+  });
+  assert.deepEqual(await leftOut(sources, held, skip), [
+    { path: 'p.png', reason: 'exists' },
+    { path: 'p.jpg', reason: 'exists' },
+  ]);
+});
+
+await test('a path that a number makes too long stays out', () => {
+  const folder = `${'d'.repeat(200)}/`.repeat(5);
+  const path = `${folder}${'n'.repeat(1024 - folder.length - 3)}.md`;
+  const plan = planImport([source(path), source(path)], [], keepBoth);
+  assert.deepEqual(
+    plan.files.map((file) => file.to),
+    [path],
+  );
+  assert.deepEqual(plan.left, [{ path, reason: 'name' }]);
+});
+
+await test('a drawing that does not end counts as damaged, and a stop ends it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  Object.assign(globalThis, {
+    createImageBitmap: () => new Promise(() => undefined),
+  });
+  t.after(() => Reflect.deleteProperty(globalThis, 'createImageBitmap'));
+  const slow = drawable(new Blob([png]), new AbortController().signal);
+  t.mock.timers.tick(10_000);
+  assert.equal(await slow, false);
+  const stopper = new AbortController();
+  const stopped = drawable(new Blob([png]), stopper.signal);
+  stopper.abort();
+  assert.equal(await stopped, false);
+  assert.equal(await drawable(new Blob([png]), stopper.signal), false);
+});
+
+await test('an image of the disk goes into the archive without a copy', async () => {
+  const file = new File([png], 'p.png');
+  const drawn: Blob[] = [];
+  await prepareImport(
+    planImport([{ ...source('p.png', png), file }], [], keepBoth),
+    new AbortController().signal,
+    () => undefined,
+    (picture) => {
+      drawn.push(picture);
+      return Promise.resolve(true);
+    },
+  );
+  assert.equal(drawn[0], file);
 });

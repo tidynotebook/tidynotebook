@@ -10,11 +10,12 @@ import {
 import {
   convertWikiLinks,
   mapRelativeReferences,
+  MarkdownLimitError,
   markdownLimits,
+  parseMarkdown,
   portableRelativePath,
   utf8Bytes,
   wikiLinkResolver,
-  withinParseLimits,
   type WikiResolver,
 } from '@tidynotebook/markdown';
 import { decodeText } from '../../lib/decode-text.ts';
@@ -75,21 +76,70 @@ export function linkedText(
   }
 }
 
+const maxDrawMs = 10_000;
+
 /**
  * Whether the browser can draw a picture. The server refuses a whole import
  * for one picture that it cannot read.
+ *
+ * A small file can need minutes of work, and nothing can stop a drawing. So a
+ * slow one counts as damaged, and a stop of the import does not wait for it.
  */
-async function drawable(bytes: Uint8Array<ArrayBuffer>, type: string) {
+export async function drawable(
+  picture: Blob,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const drawing = createImageBitmap(picture, {
+    resizeWidth: 1,
+    resizeHeight: 1,
+  }).then(
+    (drawn) => {
+      drawn.close();
+      return true;
+    },
+    () => false,
+  );
+  const settled = new AbortController();
+  const ended = new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => resolve(false), maxDrawMs);
+    const stop = () => resolve(false);
+    signal.addEventListener('abort', stop, { signal: settled.signal });
+    if (signal.aborted) stop();
+    settled.signal.addEventListener('abort', () => clearTimeout(timer));
+  });
   try {
-    const drawn = await createImageBitmap(new Blob([bytes], { type }), {
-      resizeWidth: 1,
-      resizeHeight: 1,
-    });
-    drawn.close();
-    return true;
-  } catch {
-    return false;
+    return await Promise.race([drawing, ended]);
+  } finally {
+    settled.abort();
   }
+}
+
+/** Whether the server can parse a note. */
+function parses(text: string): boolean {
+  try {
+    parseMarkdown(text);
+    return true;
+  } catch (error) {
+    if (error instanceof MarkdownLimitError) return false;
+    throw error;
+  }
+}
+
+/** The names of the pictures whose ending changes. */
+function changedNames({
+  files,
+  links,
+  taken,
+  skips,
+}: ImportPlan): (path: string) => string | null {
+  if (skips.size === 0) return namesFrom(new Set(taken));
+  // The names of the workspace stay free here, so that a picture of an earlier
+  // import finds its name again and stays out.
+  const own = [
+    ...files.map((file) => file.to),
+    ...[...links.values()].flatMap((paths) => [...paths.values()]),
+  ];
+  return namesFrom(new Set(own.map((path) => path.toLowerCase())));
 }
 
 export const tooLarge =
@@ -129,7 +179,7 @@ export async function prepareImport(
   const links = new Map(
     [...plan.links].map(([origin, paths]) => [origin, new Map(paths)]),
   );
-  const freeName = namesFrom(new Set(plan.taken));
+  const nameFor = changedNames(plan);
   let done = 0;
   let pause = performance.now();
 
@@ -170,17 +220,22 @@ export async function prepareImport(
     const facts = pictureFacts(bytes);
     if (facts === null) return 'damaged';
     if (facts.pixels > maxPicturePixels) return 'pixels';
-    if (!(await draws(bytes, facts.type))) return 'damaged';
+    const { entry, origin, file: onDisk } = file.source;
+    const picture = onDisk ?? new Blob([bytes], { type: facts.type });
+    if (!(await draws(picture, signal))) return 'damaged';
     let path = file.to;
     if (attachmentMediaTypeOf(path) !== facts.type) {
-      path = freeName(withExtensionOf(path, facts.type));
-      const paths = links.get(file.source.origin);
+      const name = nameFor(withExtensionOf(path, facts.type));
+      if (name === null) return 'name';
+      const existing = plan.skips.get(name.toLowerCase());
+      path = existing ?? name;
+      const paths = links.get(origin);
       if (paths?.get(file.from) === file.to) paths.set(file.from, path);
+      if (existing !== undefined) return 'exists';
     }
-    const { entry } = file.source;
     return entry !== undefined && packedWell(entry.size, entry.packed)
       ? { ...entry, path }
-      : packBytes(path, bytes, false);
+      : packBytes(path, bytes, false, picture);
   });
 
   const resolvers = new Map(
@@ -192,7 +247,7 @@ export async function prepareImport(
   const notes = await each('note', async (file, bytes) => {
     const { text, exact } = decodeText(bytes);
     if (utf8Bytes(text) > markdownLimits.maxInputBytes) return 'size';
-    if (!withinParseLimits(text)) return 'limits';
+    if (text.includes('\0')) return 'damaged';
     const { entry, origin } = file.source;
     const next = linkedText(
       text,
@@ -200,6 +255,7 @@ export async function prepareImport(
       links.get(origin) ?? new Map(),
       resolvers.get(origin) ?? (() => null),
     );
+    if (!parses(next)) return 'limits';
     return entry !== undefined &&
       exact &&
       next === text &&

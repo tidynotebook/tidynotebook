@@ -29,6 +29,8 @@ export type SourceFile = {
   /** Whether this is a ZIP file that did not open. */
   readonly refused?: true;
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
+  /** The file of the disk, which can go on without a copy in memory. */
+  readonly file?: File;
   /** The entry of an archive, whose packed bytes can go on unchanged. */
   readonly entry?: ZipEntry;
 };
@@ -44,6 +46,7 @@ function ofFile(file: File, path: string): SourceFile {
     path,
     size: file.size,
     origin: 0,
+    file,
     read: async () => new Uint8Array(await file.arrayBuffer()),
   };
 }

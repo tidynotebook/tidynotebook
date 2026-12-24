@@ -66,6 +66,11 @@ export type ImportPlan = {
   readonly links: ReadonlyMap<number, ReadonlyMap<string, string>>;
   /** Each name in use after the import, in lower case. */
   readonly taken: ReadonlySet<string>;
+  /**
+   * The paths that make a file stay out, from their lower case. It is empty
+   * when the person keeps both files.
+   */
+  readonly skips: ReadonlyMap<string, string>;
   readonly bytes: number;
 };
 
@@ -122,9 +127,10 @@ export function storableFolder(name: string): string | null {
 
 /**
  * Gives each path when it is free, or one with a number before its extension,
- * and adds it to the names in use.
+ * and adds it to the names in use. It gives `null` when the workspace cannot
+ * store the new path, because a number makes a path longer.
  */
-export function namesFrom(taken: Set<string>): (path: string) => string {
+export function namesFrom(taken: Set<string>): (path: string) => string | null {
   const numbers = new Map<string, number>();
   return (path) => {
     const key = path.toLowerCase();
@@ -134,6 +140,8 @@ export function namesFrom(taken: Set<string>): (path: string) => string {
     for (; taken.has(free.toLowerCase()); number += 1)
       free = `${path.slice(0, dot)} ${String(number)}${path.slice(dot)}`;
     numbers.set(key, number);
+    const kind = free.endsWith('.md') ? 'note' : 'attachment';
+    if (!normalizePath(free, kind).ok) return null;
     taken.add(free.toLowerCase());
     return free;
   };
@@ -222,6 +230,10 @@ export function planImport(
     if (existing !== undefined) sameNames += 1;
     const skipped = existing !== undefined && sameName === 'skip';
     const to = skipped ? existing : freeName(path);
+    if (to === null) {
+      left.push({ path: file.from, reason: 'name' });
+      continue;
+    }
     const { origin } = file.source;
     const ofOrigin = links.get(origin) ?? new Map<string, string>();
     links.set(origin, ofOrigin);
@@ -233,7 +245,8 @@ export function planImport(
       bytes += file.source.size;
     }
   }
-  return { files, left, sameNames, links, taken, bytes };
+  const skips = sameName === 'skip' ? held : new Map<string, string>();
+  return { files, left, sameNames, links, taken, skips, bytes };
 }
 
 const reasonWords: Readonly<Record<LeftReason, string>> = {

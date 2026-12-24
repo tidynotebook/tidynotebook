@@ -52,8 +52,8 @@ Your notes keep their folders. The app also does this for you:
 An import needs a connection. If the connection stops, select **Retry the
 import** to continue, or **Cancel the import**.
 
-If a note is not plain UTF-8 text, the import stops before it saves a note, and
-tells you the name of that note. Save the note as UTF-8 and import again.
+The app also reads text in UTF-16 and in the older encoding of Windows. A file
+that is not text stays out, and the report tells you its name.
 
 ## Export one note
 

@@ -21,13 +21,18 @@ export function packedWell(size: number, packed: Blob): boolean {
   return packed.size <= size && size <= maxExpansionRatio * packed.size;
 }
 
-/** Packs new content. Text gets smaller, so a small connection sends less. */
+/**
+ * Packs new content. Text gets smaller, so a small connection sends less.
+ *
+ * `stored` has the same bytes. A file of the disk is one, so the browser does
+ * not hold a copy of each image until the end of the import.
+ */
 export async function packBytes(
   path: string,
   bytes: Uint8Array<ArrayBuffer>,
   compress: boolean,
+  stored: Blob = new Blob([bytes]),
 ): Promise<PackedFile> {
-  const stored = new Blob([bytes]);
   const facts = { path, size: bytes.length, crc: crc32(bytes) };
   if (!compress || bytes.length < minimumDeflateBytes)
     return { ...facts, method: 0, packed: stored };
