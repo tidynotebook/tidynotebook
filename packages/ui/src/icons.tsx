@@ -14,6 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import { defaultIconSize, iconAttributes } from './icon-grid.ts';
+import { transitionState } from './motion.ts';
 
 /** Common properties for all icons. */
 export type IconProps = {
@@ -423,6 +424,20 @@ export function ChevronDownIcon(props: IconProps): ReactNode {
     <IconFrame {...props}>
       <polyline points="6 9 12 15 18 9" />
     </IconFrame>
+  );
+}
+
+/** The arrow of a group: it points right when closed and down when open. */
+export function DisclosureIcon({
+  open,
+  className = '',
+  ...props
+}: IconProps & { readonly open: boolean }): ReactNode {
+  return (
+    <ChevronRightIcon
+      {...props}
+      className={`${transitionState} ${open ? 'rotate-90' : ''} ${className}`}
+    />
   );
 }
 

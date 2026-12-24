@@ -2,7 +2,8 @@
  * The tags of many notes, and the notes of each tag.
  *
  * A note with `#area/topic` also belongs to `area`, so each level of a tag is
- * a tag of the list. A tag shows in the spelling that most notes use.
+ * a tag of the list. Each level shows in the spelling that most notes use, so
+ * a tag and the tags below it always start with the same words.
  */
 import { tagKey, tagLevels, type Tag } from '@tidynotebook/markdown';
 
@@ -60,12 +61,18 @@ export function tagList(
           found.set(key, entry);
         }
         entry.fileIds.add(fileId);
-        entry.spellings.set(name, (entry.spellings.get(name) ?? 0) + 1);
+        const level = name.slice(name.lastIndexOf('/') + 1);
+        entry.spellings.set(level, (entry.spellings.get(level) ?? 0) + 1);
       }
+  const usual = new Map(
+    [...found].map(([key, { spellings }]) => [key, usualSpelling(spellings)]),
+  );
   return [...found]
-    .map(([key, { fileIds, spellings }]) => ({
+    .map(([key, { fileIds }]) => ({
       key,
-      name: usualSpelling(spellings),
+      name: tagLevels(key)
+        .map((above) => usual.get(above))
+        .join('/'),
       fileIds: [...fileIds],
     }))
     .sort(byLevel);

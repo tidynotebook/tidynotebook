@@ -28,6 +28,14 @@ await test('a tag shows in the spelling that most notes use', () => {
   );
 });
 
+await test('a tag starts with the words of the tag above it', () => {
+  const notes = [note('a', '#work'), note('b', '#work'), note('c', '#Work/Q1')];
+  assert.deepEqual(
+    tagList(notes).map(({ name }) => name),
+    ['work', 'work/Q1'],
+  );
+});
+
 await test('the order of the notes does not change a name', () => {
   const notes = [note('a', '#work'), note('b', '#Work')];
   assert.equal(tagList(notes)[0]?.name, tagList(notes.toReversed())[0]?.name);
