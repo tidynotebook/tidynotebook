@@ -63,10 +63,7 @@ import {
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
-import {
-  ImportSettings,
-  type SettingsImportOutcome,
-} from './settings-import.tsx';
+import { ImportSettings } from './settings-import.tsx';
 import { ConnectedAppSettings } from './connected-apps.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
@@ -707,8 +704,6 @@ export function SettingsModal({
   onChoose,
   onClose,
   returnFocus,
-  importing,
-  importOutcome,
   onImport,
 }: {
   readonly workspaceId: string;
@@ -720,9 +715,7 @@ export function SettingsModal({
   readonly onChoose: (page: string) => void;
   readonly onClose: () => void;
   readonly returnFocus: (() => void) | undefined;
-  readonly importing: boolean;
-  readonly importOutcome: SettingsImportOutcome | null;
-  readonly onImport: (run: () => Promise<SettingsImportOutcome>) => void;
+  readonly onImport: (() => void) | undefined;
 }): ReactNode {
   const phoneLayout = usePhoneSettings();
   const wideLayout = useSyncExternalStore(
@@ -1008,14 +1001,7 @@ export function SettingsModal({
         )}
       </SettingsSection>
     ),
-    import: (
-      <ImportSettings
-        workspaceId={workspaceId}
-        importing={importing}
-        outcome={importOutcome}
-        onImport={onImport}
-      />
-    ),
+    import: <ImportSettings onImport={onImport} />,
     profile: (
       <>
         <ProfileSettings name={account.name} email={account.email} />

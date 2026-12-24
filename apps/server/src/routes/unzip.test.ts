@@ -6,6 +6,7 @@ import {
   maxArchiveBytes,
   maxArchiveEntries,
   maxArchiveNameBytes,
+  maxExpansionRatio,
   maxFilesPerChangeset,
   maxPathBytes,
 } from '@tidynotebook/core';
@@ -14,7 +15,6 @@ import { zipArchive } from './zip.ts';
 import {
   bufferSource,
   deflatedBound,
-  maxExpansionRatio,
   maxNameBytes,
   readArchiveDirectory,
   readArchiveEntry,
