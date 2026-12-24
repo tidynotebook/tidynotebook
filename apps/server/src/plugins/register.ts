@@ -716,6 +716,7 @@ export function registerOperations(
       operation.protocol === null &&
       (oauthEnabled ||
         (operation.id !== 'listConnectedApps' &&
+          operation.id !== 'listConnectedAppChanges' &&
           operation.id !== 'revokeConnectedApp')),
   );
   const routeOperations = new Map<string, OperationId>();

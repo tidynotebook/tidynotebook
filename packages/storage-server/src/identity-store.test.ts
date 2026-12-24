@@ -6,6 +6,7 @@ import {
   commitChangeset,
   createWorkspace,
   deleteWorkspace,
+  listAppChanges,
   listWorkspaces,
   purgeFiles,
   runWorkspaceErasure,
@@ -14,7 +15,12 @@ import {
   type InviteRole,
   type Role,
 } from '@tidynotebook/core';
-import { actorOf, signUp, type TestAccount } from '../testing/accounts.ts';
+import {
+  actorOf,
+  connectApp,
+  signUp,
+  type TestAccount,
+} from '../testing/accounts.ts';
 import {
   changeNote,
   newNote,
@@ -413,5 +419,95 @@ void test('a client binding can pass a save and cannot pass a permanent deletion
   assert.match(
     await bodyOf('notesapp_purge_files'),
     /DELETE FROM public\.files\b[^]*DELETE FROM public\.note_client_bindings\b/,
+  );
+});
+
+void test('the owner of a grant reads the changes of its app, page by page, until the access ends', async () => {
+  const person = await signUp(database, 'app-owner');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+
+  const plan = await writeNote(store, actor, workspaceId, 'plan.md', 'One');
+  await writeNote(store, actor, workspaceId, 'index.md', '[Plan](plan.md)');
+  const edited = valueOf(
+    await changeNote(store, app, workspaceId, plan, { text: 'Two' }),
+  ).revisions[0];
+  assert.ok(edited);
+  const moved = valueOf(
+    await changeNote(
+      store,
+      app,
+      workspaceId,
+      { ...plan, head: edited.revisionId },
+      { text: 'Two', path: 'Work/plan.md' },
+    ),
+  ).revisions.find((revision) => revision.fileId === plan.fileId);
+  assert.ok(moved);
+  const made = await writeNote(store, app, workspaceId, 'made.md', 'New');
+  const gone = valueOf(
+    await changeNote(store, actor, workspaceId, made, 'delete'),
+  ).revisions[0];
+  assert.ok(gone);
+
+  const read = async (cursor: string | null, limit: number) =>
+    valueOf(
+      await listAppChanges(identities, actor, grantId, { cursor, limit }),
+    );
+  const all = await read(null, 50);
+  assert.equal(all.clientName, 'Paper Boat');
+  assert.equal(all.nextCursor, null);
+  const facts = all.changes.map((change) => [
+    change.before?.path ?? null,
+    change.path,
+    change.linkUpdate,
+    change.file.path,
+    change.file.deleted,
+  ]);
+  assert.deepEqual(facts[0], [null, 'made.md', false, 'made.md', true]);
+  assert.deepEqual(
+    new Set(facts.slice(1, 3).map((fact) => JSON.stringify(fact))),
+    new Set([
+      '["plan.md","Work/plan.md",false,"Work/plan.md",false]',
+      '["index.md","index.md",true,"index.md",false]',
+    ]),
+  );
+  assert.deepEqual(all.changes[3]?.before, {
+    revisionId: plan.head,
+    path: 'plan.md',
+    deleted: false,
+  });
+  assert.equal(all.changes[3]?.file.headRevisionId, moved.revisionId);
+  assert.equal(all.changes.length, 4);
+
+  const paged = [];
+  let cursor: string | null = null;
+  do {
+    const page = await read(cursor, 1);
+    paged.push(...page.changes);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  assert.deepEqual(paged, all.changes);
+
+  const other = await signUp(database, 'app-stranger');
+  const page = { cursor: null, limit: null };
+  assert.equal(
+    refusalOf(
+      await listAppChanges(
+        identities,
+        actorOf(other, other.workspaceId, 'owner'),
+        grantId,
+        page,
+      ),
+    ),
+    'not_found',
+  );
+  await database.admin.query('delete from auth_oauth_consent where id = $1', [
+    grantId,
+  ]);
+  assert.equal(
+    refusalOf(await listAppChanges(identities, actor, grantId, page)),
+    'not_found',
   );
 });

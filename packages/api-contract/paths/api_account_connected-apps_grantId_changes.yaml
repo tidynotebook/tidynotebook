@@ -1,0 +1,56 @@
+get:
+  operationId: listConnectedAppChanges
+  summary: List the changes that a connected app made.
+  description: >-
+    Lists the file versions that one connected app made for this account, in all workspaces of the account, newest first. Another account gets 404, and so does this account after the access of the app ends. Task changes are not in the list. With MCP authorization off, this operation answers 404.
+  tags:
+    - accounts
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - name: grantId
+      in: path
+      required: true
+      style: simple
+      explode: false
+      description: Opaque identifier of the consent of the app.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    - name: cursor
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Position returned in nextCursor by the preceding page.
+      schema:
+        $ref: '../components/schemas/ConnectedAppChangeCursor.yaml'
+    - name: limit
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Largest number of changes to return. Defaults to 50.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+  responses:
+    '200':
+      description: The changes of a connected app.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/ConnectedAppChangePage.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

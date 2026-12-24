@@ -25,6 +25,7 @@ import {
   createApiKey,
   defaultApiKeyDays,
   listApiKeys,
+  listAppChanges,
   listConnectedApps,
   revokeConnectedApp,
   revokeApiKey,
@@ -177,6 +178,27 @@ export function createAccountHandlers(
         mediaType: jsonMediaType,
         headers: [['cache-control', 'no-store']],
         body: { apps },
+      };
+    },
+    listConnectedAppChanges: async (request): Promise<HandlerResult> => {
+      if (!mcpAuthorization) throw new NotFoundError();
+      const cursor = readProperty(request.query, 'cursor');
+      const limit = readProperty(request.query, 'limit');
+      return {
+        status: 200,
+        mediaType: jsonMediaType,
+        headers: [['cache-control', 'no-store']],
+        body: unwrapDomain(
+          await listAppChanges(
+            store,
+            requireActor(request).actor,
+            readParameter(request, 'grantId'),
+            {
+              cursor: typeof cursor === 'string' ? cursor : null,
+              limit: typeof limit === 'number' ? limit : null,
+            },
+          ),
+        ),
       };
     },
     revokeConnectedApp: async (request): Promise<HandlerResult> => {

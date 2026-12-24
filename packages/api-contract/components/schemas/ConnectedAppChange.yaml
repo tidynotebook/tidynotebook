@@ -1,0 +1,71 @@
+type: object
+description: One file version that a connected app made for this account.
+additionalProperties: false
+required:
+  - workspaceId
+  - changesetId
+  - revisionId
+  - fileId
+  - kind
+  - path
+  - deleted
+  - at
+  - before
+  - linkUpdate
+  - file
+properties:
+  workspaceId:
+    $ref: './Uuid.yaml'
+  changesetId:
+    $ref: './Uuid.yaml'
+  revisionId:
+    $ref: './Uuid.yaml'
+  fileId:
+    $ref: './Uuid.yaml'
+  kind:
+    type: string
+    enum: [note, attachment]
+  path:
+    $ref: './FilePath.yaml'
+  deleted:
+    type: boolean
+    description: True when the app moved the file to Trash.
+  at:
+    type: string
+    format: date-time
+  before:
+    description: The version before this one, or null when the app created the file.
+    oneOf:
+      - type: object
+        additionalProperties: false
+        required: [revisionId, path, deleted]
+        properties:
+          revisionId:
+            $ref: './Uuid.yaml'
+          path:
+            $ref: './FilePath.yaml'
+          deleted:
+            type: boolean
+      - type: 'null'
+  linkUpdate:
+    type: boolean
+    description: >-
+      True when the server made this version to keep the links of the file,
+      because the app moved another file in the same change.
+  file:
+    type: object
+    description: The file as it is now.
+    additionalProperties: false
+    required: [headRevisionId, path, deleted, restoredFrom]
+    properties:
+      headRevisionId:
+        $ref: './Uuid.yaml'
+      path:
+        $ref: './FilePath.yaml'
+      deleted:
+        type: boolean
+      restoredFrom:
+        description: The version that the current version brought back, or null.
+        oneOf:
+          - $ref: './Uuid.yaml'
+          - type: 'null'

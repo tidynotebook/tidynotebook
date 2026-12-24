@@ -652,6 +652,13 @@
       "when": 1798142548105,
       "tag": "0092_app_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1798143012172,
+      "tag": "0093_app_change_list",
+      "breakpoints": true
     }
   ]
 }

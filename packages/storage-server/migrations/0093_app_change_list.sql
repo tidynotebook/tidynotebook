@@ -1,0 +1,51 @@
+-- Written by `pnpm db:functions` from packages/storage-server/functions.
+CREATE OR REPLACE FUNCTION public.notesapp_app_changes(p_grant text, p_micros bigint, p_changeset uuid, p_revision uuid, p_limit integer)
+ RETURNS TABLE(micros bigint, at timestamp with time zone, workspace_id uuid, changeset_id uuid, revision_id uuid, file_id uuid, kind text, path text, deleted boolean, before_revision_id uuid, before_path text, before_deleted boolean, link_update boolean, head_revision_id uuid, head_path text, head_deleted boolean, head_restored_from uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+  SELECT (extract(epoch FROM a.at) * 1000000)::bigint, a.at, r.workspace_id, r.changeset_id, r.id, r.file_id,
+    f.kind::text, r.path, r.deleted, b.id, b.path, b.deleted,
+    b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted AND EXISTS (
+      SELECT 1 FROM public.revisions o
+      JOIN public.revision_parents op ON op.workspace_id = o.workspace_id AND op.child_id = o.id
+      JOIN public.revisions ob ON ob.workspace_id = op.workspace_id AND ob.id = op.parent_id
+      WHERE o.workspace_id = r.workspace_id AND o.changeset_id = r.changeset_id AND ob.path <> o.path),
+    f.head_revision_id, f.path, f.deleted, h.restored_from
+  FROM public.app_sources s
+  JOIN public.auth_oauth_consent c ON c.id = s.grant_id
+  JOIN public.account_identities ai ON ai.auth_user_id = c.user_id AND ai.account_id = public.notesapp_current_account()
+  JOIN public.app_changes a ON a.source_id = s.id
+  JOIN public.memberships m ON m.workspace_id = a.workspace_id AND m.account_id = ai.account_id
+  JOIN public.workspaces w ON w.id = a.workspace_id AND w.deleting_at IS NULL
+  JOIN public.revisions r ON r.workspace_id = a.workspace_id AND r.changeset_id = a.changeset_id
+  JOIN public.files f ON f.workspace_id = r.workspace_id AND f.id = r.file_id
+  LEFT JOIN public.revisions h ON h.workspace_id = f.workspace_id AND h.id = f.head_revision_id
+  LEFT JOIN LATERAL (
+    SELECT p.id, p.path, p.deleted FROM public.revision_parents e
+    JOIN public.revisions p ON p.workspace_id = e.workspace_id AND p.id = e.parent_id
+    WHERE e.workspace_id = r.workspace_id AND e.child_id = r.id
+    ORDER BY e.ordinal LIMIT 1
+  ) b ON true
+  WHERE s.grant_id = p_grant
+    AND a.at <= coalesce('epoch'::timestamptz + p_micros * interval '1 microsecond', 'infinity')
+    AND (p_micros IS NULL OR (a.at, a.changeset_id, r.id) < ('epoch'::timestamptz + p_micros * interval '1 microsecond', p_changeset, p_revision))
+  ORDER BY a.at DESC, a.changeset_id DESC, r.id DESC
+  LIMIT p_limit;
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_app_changes(text, bigint, uuid, uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_app_changes(text, bigint, uuid, uuid, integer) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$ SELECT 94; $function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_schema_version() TO notesapp_app;

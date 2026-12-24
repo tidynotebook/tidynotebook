@@ -1,4 +1,8 @@
-import { isOAuthAreaScope, type ConnectedAppRecord } from '@tidynotebook/core';
+import {
+  isOAuthAreaScope,
+  type AppChange,
+  type ConnectedAppRecord,
+} from '@tidynotebook/core';
 
 export type ConnectedAppRow = {
   grant_id: string;
@@ -21,4 +25,62 @@ export function connectedAppOf(row: ConnectedAppRow): ConnectedAppRecord {
     }),
     lastUsedAt: row.last_used_at?.toISOString() ?? null,
   };
+}
+
+export type AppChangeRow = {
+  micros: string;
+  at: Date;
+  workspace_id: string;
+  changeset_id: string;
+  revision_id: string;
+  file_id: string;
+  kind: string;
+  path: string;
+  deleted: boolean;
+  before_revision_id: string | null;
+  before_path: string | null;
+  before_deleted: boolean | null;
+  link_update: boolean;
+  head_revision_id: string;
+  head_path: string;
+  head_deleted: boolean;
+  head_restored_from: string | null;
+};
+
+export function appChangeOf(row: AppChangeRow): AppChange {
+  return {
+    workspaceId: row.workspace_id,
+    changesetId: row.changeset_id,
+    revisionId: row.revision_id,
+    fileId: row.file_id,
+    kind: row.kind === 'markdown' ? 'note' : 'attachment',
+    path: row.path,
+    deleted: row.deleted,
+    at: row.at.toISOString(),
+    before:
+      row.before_revision_id === null || row.before_path === null
+        ? null
+        : {
+            revisionId: row.before_revision_id,
+            path: row.before_path,
+            deleted: row.before_deleted === true,
+          },
+    linkUpdate: row.link_update,
+    file: {
+      headRevisionId: row.head_revision_id,
+      path: row.head_path,
+      deleted: row.head_deleted,
+      restoredFrom: row.head_restored_from,
+    },
+  };
+}
+
+/**
+ * The place of one row in the order of the list. The time keeps its
+ * microseconds, which an ISO time of JavaScript loses.
+ */
+export function appChangeCursor(
+  row: Pick<AppChangeRow, 'micros' | 'changeset_id' | 'revision_id'>,
+): string {
+  return `${row.micros}.${row.changeset_id}.${row.revision_id}`;
 }

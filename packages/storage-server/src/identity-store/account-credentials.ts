@@ -5,7 +5,11 @@ import {
 } from '@tidynotebook/core';
 import type pg from 'pg';
 import { apiKeyOf } from '../api-key-row.ts';
-import { connectedAppOf } from '../connected-app-row.ts';
+import {
+  appChangeCursor,
+  appChangeOf,
+  connectedAppOf,
+} from '../connected-app-row.ts';
 import { setQueryWorkload } from '../pool.ts';
 import { isoOf } from './stored-values.ts';
 
@@ -18,6 +22,7 @@ export function accountCredentials(
   | 'createApiKey'
   | 'revokeApiKey'
   | 'connectedApps'
+  | 'appChanges'
   | 'revokeConnectedApp'
   | 'sessions'
   | 'revokeSession'
@@ -54,6 +59,25 @@ export function accountCredentials(
         'select * from notesapp_account_connected_apps() /* not null: grant_id, client_id, scopes, scopes[] */',
       );
       return rows.rows.map(connectedAppOf);
+    },
+
+    async appChanges(grantId, cursor, limit) {
+      const [micros, changesetId, revisionId] = cursor?.split('.') ?? [];
+      const { rows } = await client.query(
+        'select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, link_update, head_revision_id, head_path, head_deleted */',
+        [
+          grantId,
+          micros ?? null,
+          changesetId ?? null,
+          revisionId ?? null,
+          limit + 1,
+        ],
+      );
+      const last = rows.length > limit ? rows[limit - 1] : undefined;
+      return {
+        changes: rows.slice(0, limit).map(appChangeOf),
+        nextCursor: last === undefined ? null : appChangeCursor(last),
+      };
     },
 
     async revokeConnectedApp(grantId) {

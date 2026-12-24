@@ -1042,6 +1042,64 @@ export type ConnectedApp = {
 };
 
 /**
+ * One file version that a connected app made for this account.
+ */
+export type ConnectedAppChange = {
+    workspaceId: Uuid;
+    changesetId: Uuid;
+    revisionId: Uuid;
+    fileId: Uuid;
+    kind: 'note' | 'attachment';
+    path: FilePath;
+    /**
+     * True when the app moved the file to Trash.
+     */
+    deleted: boolean;
+    at: string;
+    /**
+     * The version before this one, or null when the app created the file.
+     */
+    before: {
+        revisionId: Uuid;
+        path: FilePath;
+        deleted: boolean;
+    } | null;
+    /**
+     * True when the server made this version to keep the links of the file, because the app moved another file in the same change.
+     */
+    linkUpdate: boolean;
+    /**
+     * The file as it is now.
+     */
+    file: {
+        headRevisionId: Uuid;
+        path: FilePath;
+        deleted: boolean;
+        /**
+         * The version that the current version brought back, or null.
+         */
+        restoredFrom: Uuid | null;
+    };
+};
+
+/**
+ * Opaque position in the changes of a connected app.
+ */
+export type ConnectedAppChangeCursor = string;
+
+/**
+ * One page of the changes that a connected app made.
+ */
+export type ConnectedAppChangePage = {
+    /**
+     * The name that the client claims, or null when no name is supplied.
+     */
+    clientName: string | null;
+    changes: Array<ConnectedAppChange>;
+    nextCursor: ConnectedAppChangeCursor | null;
+};
+
+/**
  * The connected apps of this account.
  */
 export type ConnectedAppList = {
@@ -6385,6 +6443,75 @@ export type RevokeConnectedAppResponses = {
 };
 
 export type RevokeConnectedAppResponse = RevokeConnectedAppResponses[keyof RevokeConnectedAppResponses];
+
+export type ListConnectedAppChangesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Opaque identifier of the consent of the app.
+         */
+        grantId: string;
+    };
+    query?: {
+        /**
+         * Position returned in nextCursor by the preceding page.
+         */
+        cursor?: ConnectedAppChangeCursor;
+        /**
+         * Largest number of changes to return. Defaults to 50.
+         */
+        limit?: number;
+    };
+    url: '/api/account/connected-apps/{grantId}/changes';
+};
+
+export type ListConnectedAppChangesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListConnectedAppChangesError = ListConnectedAppChangesErrors[keyof ListConnectedAppChangesErrors];
+
+export type ListConnectedAppChangesResponses = {
+    /**
+     * The changes of a connected app.
+     */
+    200: ConnectedAppChangePage;
+};
+
+export type ListConnectedAppChangesResponse = ListConnectedAppChangesResponses[keyof ListConnectedAppChangesResponses];
 
 export type AcceptLegalDocumentsData = {
     /**
