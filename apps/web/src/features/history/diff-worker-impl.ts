@@ -3,10 +3,10 @@
  *
  * This module is the worker side of history diffs. It runs
  * the editor's jsdiff comparison off the main thread and posts the mapped
- * `DiffHunk` records back. The main thread side in `diff-worker.ts` owns the
- * 500 ms budget and the limit handling; this file only compares and answers.
+ * `DiffHunk` records back. The main thread side in `diff-budget.ts` owns
+ * the 500 ms budget and the limit handling; this file only compares and answers.
  *
- * The request and response shapes live in `diff-worker.ts` and are imported
+ * The request and response shapes live in `diff-budget.ts` and are imported
  * as types only, so the worker bundle shares the protocol without a runtime
  * cycle. The comparison itself comes from `@tidynotebook/editor`, which is safe
  * to load without a document.
@@ -16,7 +16,7 @@ import type {
   DiffWorkerReady,
   DiffWorkerRequest,
   DiffWorkerResponse,
-} from './diff-worker.ts';
+} from './diff-budget.ts';
 
 /** Compares one pair, inside the bound of the comparison. */
 function compareOne(pair: {

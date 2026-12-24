@@ -7,13 +7,27 @@ import type {
 import {
   afterUndo,
   appRuns,
-  runState,
+  dayIsRead,
+  goesOn,
+  runStates,
   runText,
   undoOf,
+  withOlder,
+  type AppChangeList,
   type AppRun,
+  type AppRunState,
 } from './app-changes.ts';
 
-const none = new Map<string, string>();
+const listOf = (
+  changes: readonly ConnectedAppChange[],
+  nextCursor: string | null = null,
+): AppChangeList => ({ changes, carried: new Map(), nextCursor });
+
+function statesOf(list: AppChangeList): readonly (AppRunState | undefined)[] {
+  const runs = appRuns(list.changes);
+  const states = runStates(runs, list.carried);
+  return runs.map((run) => states.get(run.newest.revisionId));
+}
 
 function change(
   revisionId: string,
@@ -21,10 +35,19 @@ function change(
   over: Partial<ConnectedAppChange> & {
     readonly beforePath?: string;
     readonly beforeDeleted?: boolean;
+    readonly sameApp?: boolean;
+    readonly restoredFrom?: string;
     readonly head?: string;
   } = {},
 ): ConnectedAppChange {
-  const { beforePath, beforeDeleted = false, head, ...rest } = over;
+  const {
+    beforePath,
+    beforeDeleted = false,
+    sameApp = false,
+    restoredFrom = null,
+    head,
+    ...rest
+  } = over;
   const path = rest.path ?? 'Plan.md';
   return {
     workspaceId: 'w',
@@ -42,13 +65,14 @@ function change(
             revisionId: before,
             path: beforePath ?? path,
             deleted: beforeDeleted,
+            sameApp,
           },
     linkUpdate: false,
     file: {
       headRevisionId: head ?? revisionId,
       path,
       deleted: rest.deleted ?? false,
-      restoredFrom: null,
+      restoredFrom,
     },
     ...rest,
   };
@@ -85,12 +109,14 @@ function accepted(
 }
 
 await test('versions that follow each other are one row, and an undo goes before the first', () => {
-  const run = only(
-    appRuns([change('a2', 'a1'), change('a1', 'mine', { head: 'a2' })]),
-  );
+  const list = listOf([
+    change('a2', 'a1'),
+    change('a1', 'mine', { head: 'a2' }),
+  ]);
+  const run = only(appRuns(list.changes));
   assert.equal(run.count, 2);
   assert.equal(runText(run), 'Edited, 2 changes');
-  assert.equal(runState(run, none), 'ready');
+  assert.deepEqual(statesOf(list), ['ready']);
   assert.deepEqual(undoOf(run), {
     kind: 'restore',
     revisionId: 'mine',
@@ -99,28 +125,26 @@ await test('versions that follow each other are one row, and an undo goes before
 });
 
 await test('the work of a person between two versions of the app makes two rows', () => {
-  const runs = appRuns([
+  const list = listOf([
     change('a2', 'mine2'),
     change('a1', 'mine1', { head: 'a2' }),
   ]);
-  assert.deepEqual(
-    runs.map((run) => runState(run, none)),
-    ['ready', 'changed'],
-  );
+  assert.deepEqual(statesOf(list), ['ready', 'changed']);
 });
 
 await test('an undo of a new note moves it to Trash, and nothing is left to undo after that', () => {
   const run = only(appRuns([change('a1', null)]));
   assert.equal(runText(run), 'Created');
   assert.deepEqual(undoOf(run), { kind: 'trash' });
-  const gone = only(
-    appRuns([
-      change('a2', 'a1', { deleted: true }),
-      change('a1', null, { head: 'a2' }),
-    ]),
+  const gone = listOf([
+    change('a2', 'a1', { deleted: true }),
+    change('a1', null, { head: 'a2' }),
+  ]);
+  assert.equal(
+    runText(only(appRuns(gone.changes))),
+    'Created, then moved to Trash',
   );
-  assert.equal(runText(gone), 'Created, then moved to Trash');
-  assert.equal(runState(gone, none), 'nothing');
+  assert.deepEqual(statesOf(gone), ['nothing']);
 });
 
 await test('a row says when the note went to Trash, came back, moved or got a new name', () => {
@@ -166,24 +190,140 @@ await test('links that follow a move show on the row of the move', () => {
 });
 
 await test('an undo of a move keeps the rows of the linked notes ready', () => {
-  const list = [move, link, edit];
-  const [moved] = appRuns(list);
+  const list = listOf([move, link, edit]);
+  const [moved] = appRuns(list.changes);
   assert.ok(moved);
-  const back = [
+  const next = afterUndo(list, moved, [
     accepted('plan', 'undo', 'move', 'Plan.md'),
     accepted('index', 'relink', 'link', 'Index.md'),
-  ];
-  const next = afterUndo(list, none, moved, back);
-  assert.deepEqual(
-    appRuns(next.changes).map((run) => runState(run, next.carried)),
-    ['undone', 'ready'],
-  );
-  const typed = afterUndo(list, none, moved, [
+  ]);
+  assert.deepEqual(statesOf(next), ['undone', 'ready']);
+});
+
+await test('a link that an undo wrote on the text of a person keeps that text', () => {
+  const list = listOf([move, link, edit]);
+  const [moved] = appRuns(list.changes);
+  assert.ok(moved);
+  const typed = afterUndo(list, moved, [
     accepted('plan', 'undo', 'move', 'Plan.md'),
     accepted('index', 'relink', 'typed-by-a-person', 'Index.md'),
   ]);
+  assert.deepEqual(statesOf(typed), ['undone', 'changed']);
+  const again = afterUndo(typed, moved, [
+    accepted('plan', 'undo2', 'undo', 'Plan.md'),
+    accepted('index', 'relink2', 'relink', 'Index.md'),
+  ]);
   assert.deepEqual(
-    appRuns(typed.changes).map((run) => runState(run, typed.carried)),
+    statesOf(again),
     ['undone', 'changed'],
+    'A second undo on top does not make the text one of the app.',
   );
+});
+
+await test('an undone row stays undone when a later undo writes its links', () => {
+  const list = listOf([move, link, edit]);
+  const [moved, indexed] = appRuns(list.changes);
+  assert.ok(moved && indexed);
+  const first = afterUndo(list, indexed, [
+    accepted('index', 'back', 'link', 'Index.md'),
+  ]);
+  assert.deepEqual(statesOf(first), ['ready', 'undone']);
+  const second = afterUndo(first, moved, [
+    accepted('plan', 'undo', 'move', 'Plan.md'),
+    accepted('index', 'relink', 'back', 'Index.md'),
+  ]);
+  assert.deepEqual(statesOf(second), ['undone', 'undone']);
+});
+
+const today = { at: '2026-12-24T10:00:00Z' };
+const yesterday = { at: '2026-12-23T10:00:00Z' };
+
+await test('a row ends at the limit of the day, in the time zone of the page', () => {
+  const night = [
+    change('a2', 'a1', { at: '2026-12-24T00:30:00Z' }),
+    change('a1', 'mine', { at: '2026-12-23T23:30:00Z', head: 'a2' }),
+  ];
+  assert.equal(appRuns(night, 'UTC').length, 2);
+  assert.equal(appRuns(night, 'Asia/Kolkata').length, 1);
+});
+
+await test('an undo of today leaves the changes of yesterday, which can be undone next', () => {
+  const list = listOf([
+    change('a2', 'a1', { ...today, sameApp: true }),
+    change('a1', 'mine', { ...yesterday, head: 'a2' }),
+  ]);
+  const [late, early] = appRuns(list.changes);
+  assert.ok(late && early);
+  assert.deepEqual(undoOf(late), {
+    kind: 'restore',
+    revisionId: 'a1',
+    path: 'Plan.md',
+  });
+  assert.deepEqual(statesOf(list), ['ready', 'changed']);
+  const first = afterUndo(list, late, [
+    accepted('plan', 'undo', 'a2', 'Plan.md'),
+  ]);
+  assert.deepEqual(statesOf(first), ['undone', 'ready']);
+  const second = afterUndo(first, early, [
+    accepted('plan', 'undo2', 'undo', 'Plan.md'),
+  ]);
+  assert.deepEqual(statesOf(second), ['undone', 'undone']);
+});
+
+await test('versions of one note join in each order of the list', () => {
+  const run = only(
+    appRuns([change('a1', 'mine', { head: 'a2' }), change('a2', 'a1')]),
+  );
+  assert.equal(run.newest.revisionId, 'a2');
+  assert.equal(run.count, 2);
+});
+
+await test('a row that goes on on the next page says so, until the page has it', () => {
+  const list = listOf(
+    [change('a2', 'a1', { ...today, sameApp: true })],
+    'more',
+  );
+  const run = only(appRuns(list.changes));
+  assert.equal(goesOn(run, list), true);
+  assert.equal(dayIsRead('2026-12-24', list), false);
+
+  const full = withOlder(list, {
+    changes: [change('a1', null, { ...today, head: 'a2' })],
+    nextCursor: 'more',
+  });
+  const joined = only(appRuns(full.changes));
+  assert.equal(goesOn(joined, full), false);
+  assert.deepEqual(undoOf(joined), { kind: 'trash' });
+
+  const split = withOlder(list, {
+    changes: [change('a1', null, { ...yesterday, head: 'a2' })],
+    nextCursor: 'more',
+  });
+  const [late] = appRuns(split.changes);
+  assert.ok(late);
+  assert.equal(goesOn(late, split), false);
+  assert.equal(dayIsRead('2026-12-24', split), true);
+});
+
+await test('an older page brings the present state of a note that is already in the list', () => {
+  const list = listOf([change('a2', 'mine2')], 'more');
+  const next = withOlder(list, {
+    changes: [change('a1', 'mine1', { ...yesterday, head: 'typed' })],
+    nextCursor: null,
+  });
+  assert.deepEqual(statesOf(next), ['changed', 'changed']);
+});
+
+await test('a note that a person moved after an undo is not ready', () => {
+  const list = listOf([
+    change('a1', 'mine', {
+      file: {
+        headRevisionId: 'back',
+        path: 'Elsewhere.md',
+        deleted: false,
+        restoredFrom: 'a1',
+      },
+    }),
+  ]);
+  assert.deepEqual(statesOf(list), ['changed']);
 });

@@ -1063,6 +1063,10 @@ export type ConnectedAppChange = {
         revisionId: Uuid;
         path: FilePath;
         deleted: boolean;
+        /**
+         * True when this app made that version too. The list then has it, on this page or on a later one.
+         */
+        sameApp: boolean;
     } | null;
     /**
      * True when the server made this version to keep the links of the file, because the app moved another file in the same change.

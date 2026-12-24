@@ -40,6 +40,7 @@ export type AppChangeRow = {
   before_revision_id: string | null;
   before_path: string | null;
   before_deleted: boolean | null;
+  before_same_app: boolean;
   link_update: boolean;
   head_revision_id: string;
   head_path: string;
@@ -64,6 +65,7 @@ export function appChangeOf(row: AppChangeRow): AppChange {
             revisionId: row.before_revision_id,
             path: row.before_path,
             deleted: row.before_deleted === true,
+            sameApp: row.before_same_app,
           },
     linkUpdate: row.link_update,
     file: {

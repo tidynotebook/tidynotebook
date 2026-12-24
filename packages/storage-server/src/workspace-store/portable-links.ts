@@ -19,7 +19,13 @@ import {
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
-import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
+import {
+  files,
+  noteDocuments,
+  noteLinks,
+  revisions,
+  searchIndex,
+} from '../schema.ts';
 import {
   batchesOf,
   movedPathsOf,
@@ -170,6 +176,46 @@ function preparedRewrite(
   );
 }
 
+/**
+ * The path of each version that the changeset brings back. The links of its
+ * text start at that path, and not at the path that the note has now.
+ */
+async function restoredPaths(
+  db: NodePgDatabase,
+  workspaceId: string,
+  input: AcceptedInput,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = input.revisions.flatMap(({ restoredFrom }) => restoredFrom ?? []);
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: revisions.id, path: revisions.path })
+    .from(revisions)
+    .where(
+      and(eq(revisions.workspaceId, workspaceId), inArray(revisions.id, ids)),
+    );
+  return new Map(rows.map(({ id, path }) => [id, path]));
+}
+
+/** Where the links of a version start, and the moves that they follow. */
+function linkOrigin(
+  revision: StoredRevisionInput,
+  currentPath: string | undefined,
+  pathOfVersion: ReadonlyMap<string, string>,
+  movedPaths: ReadonlyMap<string, string>,
+): { sourcePath: string; moves: ReadonlyMap<string, string> } {
+  const written = pathOfVersion.get(revision.restoredFrom ?? '');
+  if (written === undefined || written === revision.path)
+    return {
+      sourcePath: written ?? currentPath ?? revision.path,
+      moves: movedPaths,
+    };
+  // A version can come back at a third path, so its own move counts too.
+  return {
+    sourcePath: written,
+    moves: new Map([...movedPaths, [written, revision.path]]),
+  };
+}
+
 /** Adds note revisions that keep portable links live after a path move. */
 export async function expandMovedReferences(
   db: NodePgDatabase,
@@ -196,6 +242,7 @@ export async function expandMovedReferences(
   const currentById = new Map(current.map((row) => [row.fileId, row]));
   const movedPaths = movedPathsOf(current, submittedTips);
   if (movedPaths.size === 0) return ok(input);
+  const pathOfVersion = await restoredPaths(db, workspaceId, input);
   const inboundRows = await db
     .select({ sourceFileId: noteLinks.sourceFileId })
     .from(noteLinks)
@@ -226,11 +273,16 @@ export async function expandMovedReferences(
       rewritten.push(revision);
       continue;
     }
-    const sourcePath = currentById.get(revision.fileId)?.path ?? revision.path;
+    const { sourcePath, moves } = linkOrigin(
+      revision,
+      currentById.get(revision.fileId)?.path,
+      pathOfVersion,
+      movedPaths,
+    );
     const { text } = revision.content;
     const changed =
-      preparedRewrite(prepared, text, sourcePath, movedPaths) ??
-      (await rewriteMovedReferences(text, sourcePath, movedPaths));
+      preparedRewrite(prepared, text, sourcePath, moves) ??
+      (await rewriteMovedReferences(text, sourcePath, moves));
     // A folder that moves as a whole keeps the links between its notes.
     if (changed.text === text) {
       rewritten.push(revision);

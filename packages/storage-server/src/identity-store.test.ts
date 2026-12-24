@@ -9,6 +9,7 @@ import {
   listAppChanges,
   listWorkspaces,
   purgeFiles,
+  restoreRevision,
   runWorkspaceErasure,
   searchFiles,
   startSnapshot,
@@ -17,6 +18,7 @@ import {
 } from '@tidynotebook/core';
 import {
   actorOf,
+  addMember,
   connectApp,
   signUp,
   type TestAccount,
@@ -477,7 +479,13 @@ void test('the owner of a grant reads the changes of its app, page by page, unti
     revisionId: plan.head,
     path: 'plan.md',
     deleted: false,
+    sameApp: false,
   });
+  assert.equal(
+    all.changes.find(({ revisionId }) => revisionId === moved.revisionId)
+      ?.before?.sameApp,
+    true,
+  );
   assert.equal(all.changes[3]?.file.headRevisionId, moved.revisionId);
   assert.deepEqual(
     all.changes.map((change) => change.kind),
@@ -513,4 +521,117 @@ void test('the owner of a grant reads the changes of its app, page by page, unti
     refusalOf(await listAppChanges(identities, actor, grantId, page)),
     'not_found',
   );
+});
+
+void test('the changes of an app stay with its owner, and only in workspaces that the owner is in', async () => {
+  const person = await signUp(database, 'app-member');
+  const host = await signUp(database, 'app-host');
+  await addMember(database, host.workspaceId, person, 'editor');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = (workspaceId: string) => ({
+    ...actorOf(person, workspaceId, 'editor'),
+    appGrantId: grantId,
+  });
+  await writeNote(
+    store,
+    app(person.workspaceId),
+    person.workspaceId,
+    'own.md',
+    'Own',
+  );
+  await writeNote(
+    store,
+    app(host.workspaceId),
+    host.workspaceId,
+    'shared.md',
+    'Shared',
+  );
+
+  /** Asks the function itself, which must not trust its caller. */
+  const pathsFor = async (accountId: string) => {
+    const client = new pg.Client({ connectionString: database.appUrl });
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query("select set_config('notesapp.account_id', $1, true)", [
+        accountId,
+      ]);
+      const { rows } = await client.query<{ path: string }>(
+        'select path from notesapp_app_changes($1, null, null, null, 50)',
+        [grantId],
+      );
+      return rows.map(({ path }) => path).sort();
+    } finally {
+      await client.end();
+    }
+  };
+  assert.deepEqual(await pathsFor(person.accountId), ['own.md', 'shared.md']);
+  assert.deepEqual(await pathsFor(host.accountId), []);
+
+  await database.admin.query(
+    'delete from memberships where workspace_id = $1 and account_id = $2',
+    [host.workspaceId, person.accountId],
+  );
+  assert.deepEqual(await pathsFor(person.accountId), ['own.md']);
+});
+
+void test('a version that comes back at its old path keeps its links', async () => {
+  const person = await signUp(database, 'link-keeper');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  await writeNote(store, actor, workspaceId, 'X.md', 'X');
+  const text = '[X](X.md) and [me](Plan.md)';
+  const plan = await writeNote(store, actor, workspaceId, 'Plan.md', text);
+  const read = async () => {
+    const { rows } = await database.admin.query<{ path: string; text: string }>(
+      `select f.path, c.markdown as text from files f
+         join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+         join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+        where f.id = $1`,
+      [plan.fileId],
+    );
+    return rows[0];
+  };
+  const back = async (head: string, path: string) => {
+    const mutationId = randomUUID();
+    const saved = valueOf(
+      await restoreRevision(
+        store,
+        actor,
+        {
+          workspaceId,
+          fileId: plan.fileId,
+          targetRevisionId: plan.head,
+          expectedHead: head,
+          revisionId: randomUUID(),
+          path,
+          message: null,
+          ids: {
+            mutationId,
+            deviceId: randomUUID(),
+            clientTime: new Date().toISOString(),
+          },
+        },
+        mutationId,
+      ),
+    ).revisions.find(({ fileId }) => fileId === plan.fileId);
+    assert.ok(saved);
+    return saved.revisionId;
+  };
+  const moved = valueOf(
+    await changeNote(store, actor, workspaceId, plan, {
+      text,
+      path: 'Work/Plan.md',
+    }),
+  ).revisions.find(({ fileId }) => fileId === plan.fileId);
+  assert.ok(moved);
+  assert.equal((await read())?.text, '[X](../X.md) and [me](Plan.md)');
+
+  const head = await back(moved.revisionId, 'Plan.md');
+  assert.deepEqual(await read(), { path: 'Plan.md', text });
+  await back(head, 'Old/Plan.md');
+  assert.deepEqual(await read(), {
+    path: 'Old/Plan.md',
+    text: '[X](../X.md) and [me](Plan.md)',
+  });
 });

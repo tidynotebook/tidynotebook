@@ -38,7 +38,7 @@ properties:
     oneOf:
       - type: object
         additionalProperties: false
-        required: [revisionId, path, deleted]
+        required: [revisionId, path, deleted, sameApp]
         properties:
           revisionId:
             $ref: './Uuid.yaml'
@@ -46,6 +46,11 @@ properties:
             $ref: './FilePath.yaml'
           deleted:
             type: boolean
+          sameApp:
+            type: boolean
+            description: >-
+              True when this app made that version too. The list then has it, on
+              this page or on a later one.
       - type: 'null'
   linkUpdate:
     type: boolean

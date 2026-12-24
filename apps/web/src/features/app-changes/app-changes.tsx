@@ -5,7 +5,7 @@
  * does. An undo writes a new version and removes none, so version history has
  * the way back from an undo too. Tasks have no versions, so they are not here.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import {
   Button,
@@ -25,7 +25,13 @@ import {
   Stack,
 } from '@tidynotebook/ui';
 import { useWorkspace } from '../../app/workspace.ts';
-import { appRuns, runState, type AppRun } from '../../lib/app-changes.ts';
+import {
+  appRuns,
+  changeDays,
+  runStates,
+  type AppChangeList,
+  type AppRun,
+} from '../../lib/app-changes.ts';
 import { appChangesTitle } from '../../lib/connected-apps.ts';
 import {
   clockOf,
@@ -36,7 +42,7 @@ import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { useOnline } from '../editor/use-online.ts';
 import { RunRow } from './run-row.tsx';
-import { useAppChanges, type AppList } from './use-app-changes.ts';
+import { useAppChanges } from './use-app-changes.ts';
 
 const headingId = (day: HistoryDay): string => `app-changes-${day.key}`;
 
@@ -76,22 +82,28 @@ export function AppChangesView(): ReactNode {
 
 function AppChangeList({
   list,
+  name,
   failure,
   notice,
   reading,
   busy,
   undo,
+  readRow,
+  readDay,
   readMore,
 }: Omit<ReturnType<typeof useAppChanges>, 'list'> & {
-  readonly list: AppList;
+  readonly list: AppChangeList;
 }): ReactNode {
   const [openId, setOpenId] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<readonly AppRun[] | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const now = useNow();
   const online = useOnline();
   const { state } = useWorkspace();
   const workspaces = state.status === 'ready' ? state.workspaces : [];
-  const runs = appRuns(list.changes);
+  const { runs, states } = useMemo(() => {
+    const joined = appRuns(list.changes);
+    return { runs: joined, states: runStates(joined, list.carried) };
+  }, [list.changes, list.carried]);
   const runById = new Map(runs.map((run) => [run.newest.revisionId, run]));
   const days = historyDays(
     runs.map(({ newest }) => ({ id: newest.revisionId, instant: newest.at })),
@@ -99,10 +111,15 @@ function AppChangeList({
   );
   const workspaceOf = (run: AppRun) =>
     workspaces.find((held) => held.workspaceId === run.newest.workspaceId);
+  const stateOf = (run: AppRun) =>
+    states.get(run.newest.revisionId) ?? 'nothing';
   const undoable = (run: AppRun): boolean =>
-    runState(run, list.carried) === 'ready' &&
-    workspaceOf(run)?.role !== 'viewer';
-  const disabled = busy || !online;
+    stateOf(run) === 'ready' && workspaceOf(run)?.role !== 'viewer';
+  const dayOf = changeDays();
+  const confirmed = runs.filter(
+    (run) => dayOf(run.newest) === confirming && undoable(run),
+  );
+  const disabled = busy || reading || !online;
   const messages = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (failure !== '') messages.current?.scrollIntoView({ block: 'nearest' });
@@ -123,7 +140,7 @@ function AppChangeList({
     >
       <PageHeader
         title={appChangesTitle}
-        description={`What the app that calls itself “${list.name}” changed in your notes. Undo puts a note back as it was before.`}
+        description={`What the app that calls itself “${name}” changed in your notes. Undo puts a note back as it was before.`}
       />
       <Stack gap={4} as="div">
         <div
@@ -143,22 +160,19 @@ function AppChangeList({
           const ready = rows.filter(undoable);
           return (
             <section key={day.key} aria-labelledby={headingId(day)}>
-              <Inline gap={2} align="center" justify="between">
-                <h2 className={pageGroupLabelClassName()} id={headingId(day)}>
-                  {day.label}
-                </h2>
-                {ready.length < 2 ? null : (
-                  <Button
-                    variant="ghost"
-                    size="compact"
-                    disabled={disabled}
-                    label={`Undo all changes, ${day.label}`}
-                    onClick={() => setConfirming(ready)}
-                  >
-                    Undo all
-                  </Button>
-                )}
-              </Inline>
+              <DayHeading
+                day={day}
+                undoAll={ready.length > 1}
+                disabled={disabled}
+                onUndoAll={() => {
+                  const [first] = ready;
+                  if (first === undefined) return;
+                  const wanted = dayOf(first.newest);
+                  void readDay(wanted).then((read) => {
+                    if (read) setConfirming(wanted);
+                  });
+                }}
+              />
               <ol className={pageListClassName()}>
                 {rows.map((run) => {
                   const id = run.newest.revisionId;
@@ -172,11 +186,14 @@ function AppChangeList({
                           ? (workspaceOf(run)?.name ?? null)
                           : null
                       }
-                      state={runState(run, list.carried)}
+                      state={stateOf(run)}
                       undoable={undoable(run)}
                       disabled={disabled}
                       open={id === openId}
-                      onToggle={() => setOpenId(id === openId ? null : id)}
+                      onToggle={() => {
+                        setOpenId(id === openId ? null : id);
+                        if (id !== openId) void readRow(run);
+                      }}
                       onUndo={() => {
                         void undo([run]);
                       }}
@@ -201,15 +218,46 @@ function AppChangeList({
         )}
       </Stack>
       <UndoAllDialog
-        count={confirming?.length ?? null}
+        count={confirming === null ? null : confirmed.length}
         onClose={() => setConfirming(null)}
         onConfirm={() => {
           setConfirming(null);
-          if (confirming !== null)
-            void undo(confirming).then(() => messages.current?.focus());
+          void undo(confirmed).then(() => messages.current?.focus());
         }}
       />
     </Page>
+  );
+}
+
+function DayHeading({
+  day,
+  undoAll,
+  disabled,
+  onUndoAll,
+}: {
+  readonly day: HistoryDay;
+  /** Whether the day has enough rows for one Undo of all of them. */
+  readonly undoAll: boolean;
+  readonly disabled: boolean;
+  readonly onUndoAll: () => void;
+}): ReactNode {
+  return (
+    <Inline gap={2} align="center" justify="between">
+      <h2 className={pageGroupLabelClassName()} id={headingId(day)}>
+        {day.label}
+      </h2>
+      {undoAll ? (
+        <Button
+          variant="ghost"
+          size="compact"
+          disabled={disabled}
+          label={`Undo all changes, ${day.label}`}
+          onClick={onUndoAll}
+        >
+          Undo all
+        </Button>
+      ) : null}
+    </Inline>
   );
 }
 

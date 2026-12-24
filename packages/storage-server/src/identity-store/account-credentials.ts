@@ -64,7 +64,7 @@ export function accountCredentials(
     async appChanges(grantId, cursor, limit) {
       const [micros, changesetId, revisionId] = cursor?.split('.') ?? [];
       const { rows } = await client.query(
-        'select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, link_update, head_revision_id, head_path, head_deleted */',
+        'select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, before_same_app, link_update, head_revision_id, head_path, head_deleted */',
         [
           grantId,
           micros ?? null,

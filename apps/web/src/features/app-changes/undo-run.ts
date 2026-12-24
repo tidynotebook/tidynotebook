@@ -13,10 +13,33 @@ import { problemCode } from '../../lib/problem-text.ts';
 
 export type UndoOutcome =
   | { readonly ok: true; readonly revisions: readonly AcceptedRevision[] }
-  | { readonly ok: false; readonly stale: boolean; readonly message: string };
+  | {
+      readonly ok: false;
+      /** The page does not show the present state of the note. */
+      readonly stale: boolean;
+      /** No answer came, so the server can have saved the undo or not. */
+      readonly unanswered?: boolean;
+      readonly message: string;
+    };
+
+const unanswered = {
+  ok: false,
+  stale: true,
+  unanswered: true,
+  message:
+    'The server did not answer, so it is not known if the undo is saved. Look at the list, then try again.',
+} as const;
+
+/** The codes that the client gives when no answer of the server came. */
+const lostAnswers = new Set([
+  'transport_failed',
+  'unexpected_response',
+  'request_aborted',
+]);
 
 function refused(error: unknown): UndoOutcome {
   const code = problemCode(error);
+  if (code === null || lostAnswers.has(code)) return unanswered;
   if (code === 'path_conflict')
     return {
       ok: false,
@@ -45,10 +68,11 @@ const changedMeanwhile = {
  * The request names the version that the page shows, so the server refuses it
  * when somebody changed the note after that.
  */
-export async function undoRun(
-  run: AppRun,
-  deviceId: string,
-): Promise<UndoOutcome> {
+export function undoRun(run: AppRun, deviceId: string): Promise<UndoOutcome> {
+  return sendUndo(run, deviceId).catch(() => unanswered);
+}
+
+async function sendUndo(run: AppRun, deviceId: string): Promise<UndoOutcome> {
   const undo = undoOf(run);
   if (undo === null) return changedMeanwhile;
   const { workspaceId, fileId, file } = run.newest;

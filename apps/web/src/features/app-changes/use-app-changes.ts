@@ -1,29 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  listConnectedAppChanges,
-  type ConnectedAppChange,
-} from '@tidynotebook/api-client';
+import { listConnectedAppChanges } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import {
-  afterUndo,
   appRuns,
-  runName,
+  dayIsRead,
+  goesOn,
+  type AppChangeList,
   type AppRun,
-  type CarriedHeads,
 } from '../../lib/app-changes.ts';
 import { problemStatus } from '../../lib/problem-text.ts';
-import { undoRun, type UndoOutcome } from './undo-run.ts';
+import { readPages } from './read-pages.ts';
+import { undoRun } from './undo-run.ts';
+import { undoRuns } from './undo-runs.ts';
 
-export type AppList = {
-  readonly name: string;
-  readonly changes: readonly ConnectedAppChange[];
-  readonly carried: CarriedHeads;
-  readonly nextCursor: string | null;
-};
-
-const noHeads: CarriedHeads = new Map();
+/** The largest page of the operation, for changes that an undo must know. */
+const fullPage = 100;
 
 function undoneText(names: readonly string[]): string {
   if (names.length === 0) return '';
@@ -34,9 +27,20 @@ function undoneText(names: readonly string[]): string {
   return `${what} undone. Version history has the earlier versions.`;
 }
 
+const rowsOf = (list: AppChangeList | null): number =>
+  list === null ? 0 : appRuns(list.changes).length;
+
+/** Whether the list holds each change of these rows. */
+function holdsAll(list: AppChangeList, ids: ReadonlySet<string>): boolean {
+  return !appRuns(list.changes).some(
+    (run) => ids.has(run.newest.revisionId) && goesOn(run, list),
+  );
+}
+
 /** The changes of one app, and the undo of some of them. */
 export function useAppChanges(grantId: string) {
-  const [list, setList] = useState<AppList | null>(null);
+  const [list, setList] = useState<AppChangeList | null>(null);
+  const [name, setName] = useState('');
   const [gone, setGone] = useState(false);
   const [failure, setFailure] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,92 +49,117 @@ export function useAppChanges(grantId: string) {
   const requestSync = useRequestSync();
   const deviceId = useLocalStore().store?.deviceId ?? 'web-device';
 
-  /** Reads the page after the held list, or the first page. */
+  /** Reads older pages until the list has enough. Null tells of a failure. */
   const read = useCallback(
-    async (held: AppList | null): Promise<void> => {
+    async (
+      from: AppChangeList | null,
+      enough: (list: AppChangeList) => boolean,
+      limit?: number,
+    ): Promise<AppChangeList | null> => {
       setReading(true);
       try {
-        const { data, error } = await listConnectedAppChanges({
-          path: { grantId },
-          query: held?.nextCursor == null ? {} : { cursor: held.nextCursor },
-        });
-        if (data === undefined) {
-          if (problemStatus(error) === 404) setGone(true);
-          else setFailure(problemMessage(error));
-          return;
-        }
-        setList({
-          name: data.clientName?.trim() || 'Unnamed app',
-          changes: [...(held?.changes ?? []), ...data.changes],
-          carried: held?.carried ?? noHeads,
-          nextCursor: data.nextCursor,
-        });
+        return await readPages(
+          from,
+          enough,
+          async (cursor) => {
+            const { data, error } = await listConnectedAppChanges({
+              path: { grantId },
+              query: {
+                ...(cursor === null ? {} : { cursor }),
+                ...(limit === undefined ? {} : { limit }),
+              },
+            });
+            if (data === undefined) {
+              if (problemStatus(error) === 404) setGone(true);
+              else setFailure((text) => joinText(text, problemMessage(error)));
+              return null;
+            }
+            setName(data.clientName?.trim() || 'Unnamed app');
+            return data;
+          },
+          setList,
+        );
       } catch {
-        setFailure('The changes could not be read. Try again.');
+        setFailure((text) =>
+          joinText(text, 'The changes could not be read. Try again.'),
+        );
+        return null;
       } finally {
         setReading(false);
       }
     },
     [grantId],
   );
+  const readFirst = useCallback(
+    () => read(null, (held) => rowsOf(held) > 0),
+    [read],
+  );
   useEffect(() => {
-    void read(null);
-  }, [read]);
+    void readFirst();
+  }, [readFirst]);
 
-  /** Undoes the rows one after the other, because one undo can move links. */
+  /** Reads the rest of one row, so that it shows all that the app did. */
+  async function readRow(run: AppRun): Promise<void> {
+    if (list === null || busy || reading) return;
+    setFailure('');
+    const ids = new Set([run.newest.revisionId]);
+    await read(list, (held) => holdsAll(held, ids), fullPage);
+  }
+
+  /** Reads the rest of one day, and tells if the list has all of it. */
+  async function readDay(day: string): Promise<boolean> {
+    if (list === null || busy || reading) return false;
+    setFailure('');
+    const full = await read(list, (held) => dayIsRead(day, held), fullPage);
+    return full !== null;
+  }
+
   async function undo(chosen: readonly AppRun[]): Promise<void> {
-    if (list === null || busy) return;
+    if (list === null || busy || reading) return;
     setBusy(true);
     setFailure('');
     setNotice('');
-    let held = list;
-    let stale = false;
-    const undone: string[] = [];
-    const problems: string[] = [];
-    for (const { newest } of chosen) {
-      const run = appRuns(held.changes).find(
-        (item) => item.newest.revisionId === newest.revisionId,
+    const ids = chosen.map(({ newest }) => newest.revisionId);
+    const known = new Set(ids);
+    const full = await read(list, (held) => holdsAll(held, known), fullPage);
+    if (full !== null) {
+      const { undone, problems, stale } = await undoRuns(
+        full,
+        ids,
+        (run) => undoRun(run, deviceId),
+        setList,
       );
-      if (run === undefined) continue;
-      const outcome = await undoRun(run, deviceId).catch((): UndoOutcome => ({
-        ok: false,
-        stale: true,
-        message: 'The server did not answer. Try again.',
-      }));
-      if (!outcome.ok) {
-        problems.push(`${runName(run)}: ${outcome.message}`);
-        stale ||= outcome.stale;
-        continue;
-      }
-      undone.push(runName(run));
-      held = {
-        ...held,
-        ...afterUndo(held.changes, held.carried, run, outcome.revisions),
-      };
-      setList(held);
+      if (undone.length > 0) requestSync();
+      setNotice(undoneText(undone));
+      setFailure(problems.join(' '));
+      if (stale) await readFirst();
     }
-    if (undone.length > 0) requestSync();
-    setNotice(undoneText(undone));
-    setFailure(problems.join(' '));
-    if (stale) await read(null);
     setBusy(false);
   }
 
   return {
     list,
+    name,
     gone,
     failure,
     notice,
     reading,
     busy,
     undo,
+    readRow,
+    readDay,
     readFirst: () => {
       setFailure('');
-      void read(null);
+      void readFirst();
     },
     readMore: () => {
+      const rows = rowsOf(list);
       setFailure('');
-      void read(list);
+      void read(list, (held) => rowsOf(held) > rows);
     },
   };
+}
+
+function joinText(...parts: readonly string[]): string {
+  return parts.filter((part) => part !== '').join(' ');
 }

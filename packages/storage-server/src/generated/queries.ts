@@ -268,9 +268,9 @@ export type Queries = {
     values: readonly [string | null];
     row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; email: string; name: string; };
   };
-  "select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, link_update, head_revision_id, head_path, head_deleted */": {
+  "select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, before_same_app, link_update, head_revision_id, head_path, head_deleted */": {
     values: readonly [string | null, string | number | bigint | null, string | null, string | null, number | null];
-    row: { micros: string; at: Date; workspace_id: string; changeset_id: string; revision_id: string; file_id: string; kind: string; path: string; deleted: boolean; before_revision_id: string | null; before_path: string | null; before_deleted: boolean | null; link_update: boolean; head_revision_id: string; head_path: string; head_deleted: boolean; head_restored_from: string | null; };
+    row: { micros: string; at: Date; workspace_id: string; changeset_id: string; revision_id: string; file_id: string; kind: string; path: string; deleted: boolean; before_revision_id: string | null; before_path: string | null; before_deleted: boolean | null; before_same_app: boolean; link_update: boolean; head_revision_id: string; head_path: string; head_deleted: boolean; head_restored_from: string | null; };
   };
   "select * from notesapp_cleanup_sync($1, $2)": {
     values: readonly [Date | string | null, Date | string | null];

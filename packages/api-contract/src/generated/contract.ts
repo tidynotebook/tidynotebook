@@ -17231,7 +17231,8 @@ export const operations: readonly OperationEntry[] = [
                         "required": [
                           "revisionId",
                           "path",
-                          "deleted"
+                          "deleted",
+                          "sameApp"
                         ],
                         "properties": {
                           "revisionId": {
@@ -17242,6 +17243,10 @@ export const operations: readonly OperationEntry[] = [
                           },
                           "deleted": {
                             "type": "boolean"
+                          },
+                          "sameApp": {
+                            "type": "boolean",
+                            "description": "True when this app made that version too. The list then has it, on this page or on a later one."
                           }
                         }
                       },

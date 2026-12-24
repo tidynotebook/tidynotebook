@@ -1,12 +1,15 @@
 -- Written by `pnpm db:functions` from packages/storage-server/functions.
 CREATE OR REPLACE FUNCTION public.notesapp_app_changes(p_grant text, p_micros bigint, p_changeset uuid, p_revision uuid, p_limit integer)
- RETURNS TABLE(micros bigint, at timestamp with time zone, workspace_id uuid, changeset_id uuid, revision_id uuid, file_id uuid, kind text, path text, deleted boolean, before_revision_id uuid, before_path text, before_deleted boolean, link_update boolean, head_revision_id uuid, head_path text, head_deleted boolean, head_restored_from uuid)
+ RETURNS TABLE(micros bigint, at timestamp with time zone, workspace_id uuid, changeset_id uuid, revision_id uuid, file_id uuid, kind text, path text, deleted boolean, before_revision_id uuid, before_path text, before_deleted boolean, before_same_app boolean, link_update boolean, head_revision_id uuid, head_path text, head_deleted boolean, head_restored_from uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
   SELECT (extract(epoch FROM a.at) * 1000000)::bigint, a.at, r.workspace_id, r.changeset_id, r.id, r.file_id,
     f.kind::text, r.path, r.deleted, b.id, b.path, b.deleted,
+    EXISTS (
+      SELECT 1 FROM public.app_changes s
+      WHERE s.workspace_id = r.workspace_id AND s.changeset_id = b.changeset_id AND s.source_id = a.source_id),
     b.path IS NOT DISTINCT FROM r.path AND NOT r.deleted AND EXISTS (
       SELECT 1 FROM public.revisions o
       JOIN public.revision_parents op ON op.workspace_id = o.workspace_id AND op.child_id = o.id
@@ -17,7 +20,7 @@ AS $function$
     -- The page comes from the index first. One more change than the page fills
     -- the place of the change that the cursor names. The conditions are not
     -- joins, because a join reads all the changes of the app.
-    SELECT c.at, c.workspace_id, c.changeset_id FROM public.app_changes c
+    SELECT c.at, c.workspace_id, c.changeset_id, c.source_id FROM public.app_changes c
     WHERE c.source_id = (
         SELECT s.id FROM public.app_sources s
         JOIN public.auth_oauth_consent g ON g.id = s.grant_id
@@ -38,7 +41,7 @@ AS $function$
   JOIN public.files f ON f.workspace_id = r.workspace_id AND f.id = r.file_id
   LEFT JOIN public.revisions h ON h.workspace_id = f.workspace_id AND h.id = f.head_revision_id
   LEFT JOIN LATERAL (
-    SELECT p.id, p.path, p.deleted FROM public.revision_parents e
+    SELECT p.id, p.path, p.deleted, p.changeset_id FROM public.revision_parents e
     JOIN public.revisions p ON p.workspace_id = e.workspace_id AND p.id = e.parent_id
     WHERE e.workspace_id = r.workspace_id AND e.child_id = r.id
     ORDER BY e.ordinal LIMIT 1

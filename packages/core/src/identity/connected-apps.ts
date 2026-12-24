@@ -44,6 +44,8 @@ export type AppChange = {
     readonly revisionId: string;
     readonly path: string;
     readonly deleted: boolean;
+    /** This app made that version too, so it is in this list as well. */
+    readonly sameApp: boolean;
   } | null;
   /** The server made it to keep the links after the app moved another note. */
   readonly linkUpdate: boolean;
