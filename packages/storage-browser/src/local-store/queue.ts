@@ -76,6 +76,24 @@ function acceptedPathOf(
   return revision?.path ?? checkpoint.path;
 }
 
+/** One version once the server accepted it, at the path that it stored. */
+const acceptedRow = (
+  result: AcceptedChangeset,
+  checkpoint: CheckpointRow,
+): CheckpointRow => ({
+  ...checkpoint,
+  path: acceptedPathOf(result, checkpoint) ?? checkpoint.path,
+  accepted: true,
+});
+
+/** The change that tells every tab to read the queue of one entry again. */
+const queueChange = (entry: QueueRow): LocalChange => ({
+  accountId: entry.accountId,
+  workspaceId: entry.workspaceId,
+  fileId: entry.input.revisions[0]?.fileId ?? null,
+  kind: 'queue',
+});
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -166,7 +184,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     for (const row of rows) {
       const checkpoint = validateCheckpoint(row);
       if (!accepted.has(checkpoint.revisionId)) continue;
-      await tables.checkpoints.put({ ...checkpoint, accepted: true });
+      await tables.checkpoints.put(acceptedRow(result, checkpoint));
       const seen = newest.get(checkpoint.fileId);
       if (seen === undefined || checkpoint.sequence > seen.sequence)
         newest.set(checkpoint.fileId, checkpoint);
@@ -442,6 +460,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     async discardQueueEntry(
       accountId: string,
       mutationId: string,
+      name: 'keep' | 'drop' = 'keep',
     ): Promise<void> {
       const changes: LocalChange[] = [];
       await guard('discarding a queued mutation', () =>
@@ -470,15 +489,10 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
                 workspaceId,
                 entry.mutationId,
                 entry.input.revisions,
-                'follow',
+                name === 'drop' ? 'drop name' : 'follow',
               )),
+              queueChange(entry),
             );
-            changes.push({
-              accountId,
-              workspaceId,
-              fileId: entry.input.revisions[0]?.fileId ?? null,
-              kind: 'queue',
-            });
           },
         ),
       );

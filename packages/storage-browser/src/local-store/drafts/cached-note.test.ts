@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { contentDigest } from '@tidynotebook/core';
+import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
 import {
   applyDocumentUpdate,
   documentStateVector,
@@ -9,7 +9,12 @@ import {
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import { createNote, type Draft } from '@tidynotebook/sync';
+import {
+  createNote,
+  type Draft,
+  type LocalStore,
+  type QueueEntry,
+} from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { openLocalStore } from '../index.ts';
 
@@ -74,7 +79,12 @@ async function openNote(t: TestContext, text = 'Text', head = text) {
       return [cached?.text, cached?.unversioned];
     },
     /** Brings a revision of another device through the feed. */
-    feed: async (to: string, work: Uint8Array | null, cursor: string) => {
+    feed: async (
+      to: string,
+      work: Uint8Array | null,
+      cursor: string,
+      path = 'Plan.md',
+    ) => {
       const from = await store.readCursor('me', 'area');
       const applied = await store.applyRemoteChanges(
         'me',
@@ -83,7 +93,7 @@ async function openNote(t: TestContext, text = 'Text', head = text) {
           {
             file: {
               fileId: 'note',
-              path: 'Plan.md',
+              path,
               fileKind: 'note',
               deleted: false,
               revisionId: `head-${cursor}`,
@@ -173,6 +183,370 @@ await test('a head that is newer than the document is no work of this device', a
   const joined = applyDocumentUpdate(other, content.document.work.update);
   assert.ok(joined.ok);
   assert.match(joined.value.text, /of another device/);
+});
+
+/** The answer of a server that took the one revision of a save at `path`. */
+function acceptedAt(entry: QueueEntry, path: string): AcceptedChangeset {
+  const [revision] = entry.input.revisions;
+  assert.ok(revision);
+  return {
+    mutationId: entry.input.mutationId,
+    revisionIds: [revision.id],
+    cursor: '1',
+    superseded: [],
+    revisions: [
+      {
+        revisionId: revision.id,
+        fileId: revision.fileId,
+        parents: revision.parents,
+        path,
+        deleted: revision.deleted,
+        digest: '',
+        size: 0,
+        actorAccountId: 'me',
+        serverTime: revision.clientTime,
+        message: null,
+        epoch: 1,
+        acceptedState: null,
+        merged: false,
+      },
+    ],
+  };
+}
+
+/** A note whose head moved while a draft waited, and whose draft is gone. */
+async function movedUnderDraft(
+  t: TestContext,
+  order: 'text' | 'together' | 'text first' | 'name first' = 'text',
+) {
+  const { store, served, change, draft, feed, read } = await openNote(t);
+  const { document, work } = changed(served, 'A Text');
+  const renamed = 'Work/Renamed.md';
+  const save = async (text: string) => {
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    const documentVector = documentStateVector(held.bytes);
+    await store.saveDraft({ ...draft(text, 1), documentVector });
+  };
+  await store.appendNoteWork(...note, 1, change('Text mine'), 'copy');
+  await save('Text mine');
+  if (order === 'name first') await feed('Text', null, '0', renamed);
+  await feed(
+    'A Text',
+    work,
+    '1',
+    order === 'together' || order === 'name first' ? renamed : 'Plan.md',
+  );
+  // The open editor joined the work of the other device.
+  await save('A Text mine');
+  assert.deepEqual(await read(), ['A Text mine', true]);
+  assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+  if (order === 'text first') await feed('A Text', null, '2', renamed);
+  return { store, document, draft, feed, read };
+}
+
+/** The one revision that waits for the server, and the text it gives there. */
+async function sentOver(store: LocalStore, document: Uint8Array) {
+  const [entry, ...more] = await store.pending('me', 'area');
+  assert.equal(more.length, 0);
+  const revision = entry?.input.revisions[0];
+  assert.ok(entry && revision?.content.kind === 'markdown');
+  const { work } = revision.content.document;
+  let text = readDocumentText(document);
+  if (work.kind === 'update') {
+    const joined = applyDocumentUpdate(document, work.update);
+    assert.ok(joined.ok);
+    text = joined.value.text;
+  }
+  const { parents, path, deleted } = revision;
+  return { entry, sent: { parents, path, deleted, text } };
+}
+
+await test('a note whose head moved while a draft waited stays readable', async (t) => {
+  const { store, draft, read } = await movedUnderDraft(t);
+  assert.deepEqual(await read(), ['A Text mine', true]);
+  await store.checkpoint(
+    { ...draft('A Text mine', 2), baseRevisionId: 'head-1' },
+    null,
+    version,
+  );
+  const [entry] = await store.pending('me', 'area');
+  assert.deepEqual(entry?.input.revisions[0]?.parents, ['head-1']);
+  assert.deepEqual(await read(), ['A Text mine', false]);
+});
+
+await test('a note whose head moved while a draft waited can move and go to Trash', async (t) => {
+  const moved = await movedUnderDraft(t);
+  await moved.store.moveFiles('me', 'area', [
+    { fileId: 'note', toPath: 'Work/Plan.md' },
+  ]);
+  // A move states no text work, so the words wait for the next version.
+  assert.deepEqual((await sentOver(moved.store, moved.document)).sent, {
+    parents: ['head-1'],
+    path: 'Work/Plan.md',
+    deleted: false,
+    text: 'A Text',
+  });
+  assert.deepEqual(await moved.read(), ['A Text mine', true]);
+  const trashed = await movedUnderDraft(t);
+  const [entry] = await trashed.store.trashFiles('me', 'area', ['note']);
+  assert.equal(entry?.input.revisions[0]?.deleted, true);
+});
+
+for (const order of ['together', 'text first', 'name first'] as const)
+  await test(`a rename elsewhere stays when a draft waited: ${order}`, async (t) => {
+    const { store, document, draft } = await movedUnderDraft(t, order);
+    const path = 'Work/Renamed.md';
+    const cached = await store.readCachedNote(...note);
+    assert.deepEqual([cached?.path, cached?.text], [path, 'A Text mine']);
+    assert.equal((await store.readFileSaveSnapshot(...note)).path, path);
+    const [listed] = await store.listLocalFiles('me', 'area');
+    assert.equal(listed?.path, path);
+    // The old name is free for another note.
+    assert.deepEqual(await store.listHeldPaths('me', 'area'), [
+      { fileId: 'note', path },
+    ]);
+    const baseRevisionId = cached?.baseRevisionId ?? null;
+    await store.checkpoint(
+      { ...draft('A Text mine', 2), baseRevisionId, path },
+      null,
+      version,
+    );
+    const { sent } = await sentOver(store, document);
+    const parents = [order === 'text first' ? 'head-2' : 'head-1'];
+    const text = 'A Text mine';
+    assert.deepEqual(sent, { parents, path, deleted: false, text });
+  });
+
+await test('a note takes its old name back when this device asks for it', async (t) => {
+  const { store, draft } = await movedUnderDraft(t, 'together');
+  const back = { ...draft('A Text mine', 2), baseRevisionId: 'head-1' };
+  await store.saveDraft(back);
+  assert.equal((await store.readCachedNote(...note))?.path, 'Plan.md');
+  assert.equal((await store.readFileSaveSnapshot(...note)).path, 'Plan.md');
+  const entry = await store.checkpoint(back, null, version);
+  assert.equal(entry?.input.revisions[0]?.path, 'Plan.md');
+});
+
+await test('Trash and a restore keep a rename elsewhere', async (t) => {
+  const { store, document, feed, read } = await movedUnderDraft(t, 'together');
+  const path = 'Work/Renamed.md';
+  await store.trashFiles('me', 'area', ['note']);
+  const { entry, sent } = await sentOver(store, document);
+  assert.deepEqual([sent.path, sent.deleted], [path, true]);
+  await store.acknowledge('me', [acceptedAt(entry, path)]);
+  await feed('A Text', null, '3', path);
+  assert.deepEqual(await read(), ['A Text mine', true]);
+  assert.equal((await store.readCachedNote(...note))?.path, path);
+});
+
+/** A version that the server placed at the name of another device. */
+async function placedElsewhere(t: TestContext) {
+  const { store, change, draft } = await openNote(t);
+  const path = 'Work/Renamed.md';
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  const entry = await store.checkpoint(draft('Text a', 1), null, version);
+  const revision = entry?.input.revisions[0];
+  assert.ok(entry && revision);
+  await store.acknowledge('me', [acceptedAt(entry, path)]);
+  return { store, change, draft, path };
+}
+
+await test('a rename elsewhere stays when the person types on', async (t) => {
+  const { store, change, draft, path } = await placedElsewhere(t);
+  // The editor took the name of the server, and nothing is new.
+  const same = { ...draft('Text a', 2), path };
+  assert.equal(await store.checkpoint(same, null, version), null);
+  const saved = await store.readFileSaveSnapshot(...note);
+  assert.equal(saved.hasUncheckpointedDraft, false);
+  // The older name with the same words is no unsaved work.
+  await store.saveDraft(draft('Text a', 2));
+  const older = await store.readFileSaveSnapshot(...note);
+  assert.equal(older.hasUncheckpointedDraft, false);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  await store.saveDraft(draft('Text ab', 3));
+  assert.equal((await store.readFileSaveSnapshot(...note)).path, path);
+  assert.equal((await store.readCachedNote(...note))?.path, path);
+  const next = await store.checkpoint(draft('Text ab', 3), null, version);
+  assert.equal(next?.input.revisions[0]?.path, path);
+});
+
+await test('a save on an earlier version keeps the name that it had there', async (t) => {
+  const { store, change, draft } = await placedElsewhere(t);
+  await store.appendNoteWork(...note, 1, change('Text abc'), 'other');
+  const early = { ...draft('Text abc', 1), workingCopyId: 'other' };
+  // The server finds `Plan.md` on this head and sees that it was only carried.
+  const entry = await store.checkpoint(early, null, version);
+  assert.equal(entry?.input.revisions[0]?.path, 'Plan.md');
+  assert.equal(entry.input.expectedHeads.note, 'head');
+});
+
+/** A placed version, words that follow it, and a newer head elsewhere. */
+async function placedUnderNewerHead(t: TestContext, sameWords = false) {
+  const { store, served, change, draft, feed } = await openNote(t);
+  const path = 'Work/Renamed.md';
+  await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+  const entry = await store.checkpoint(draft('Text a', 1), null, version);
+  assert.ok(entry);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  const held = await store.readNoteDocument(...note);
+  assert.ok(held);
+  const documentVector = documentStateVector(held.bytes);
+  await store.saveDraft({ ...draft('Text ab', 2), documentVector });
+  await store.acknowledge('me', [acceptedAt(entry, path)]);
+  if (sameWords) await feed('Text ab', null, '1', path);
+  else await feed('B Text a', changed(served, 'B Text').work, '1', path);
+  return { store, change, draft, path };
+}
+
+await test('one rename elsewhere stays when the feed brings a newer head too', async (t) => {
+  const typed = await placedUnderNewerHead(t);
+  const { store, path } = typed;
+  assert.equal((await store.readFileSaveSnapshot(...note)).path, path);
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, path);
+  // The words of the draft wait after a crash of the tab.
+  const cached = await store.readCachedNote(...note);
+  assert.deepEqual([cached?.path, cached?.text], [path, 'B Text ab']);
+  const next = await store.checkpoint(typed.draft('Text ab', 2), null, version);
+  assert.equal(next?.input.revisions[0]?.path, path);
+  const own = await placedUnderNewerHead(t);
+  const mine = { ...own.draft('Text ab', 3), path: 'Mine.md' };
+  const renamed = await own.store.checkpoint(mine, null, version);
+  assert.equal(renamed?.input.revisions[0]?.path, 'Mine.md');
+  const trashed = await placedUnderNewerHead(t);
+  const [gone] = await trashed.store.trashFiles('me', 'area', ['note']);
+  assert.equal(gone?.input.revisions[0]?.path, path);
+  // The other device wrote the same words, so no draft leads any more.
+  const same = await placedUnderNewerHead(t, true);
+  await same.store.readCachedNote(...note);
+  assert.equal(await same.store.readDraft('me', 'area', 'copy'), null);
+  assert.equal((await same.store.readFileSaveSnapshot(...note)).path, path);
+  const [listed] = await same.store.listLocalFiles('me', 'area');
+  assert.equal(listed?.path, path);
+});
+
+await test('the file list has the name that the editor has', async (t) => {
+  const { store, change, draft, path } = await placedElsewhere(t);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  await store.saveDraft(draft('Text ab', 2));
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, path);
+  await store.saveDraft({ ...draft('Text ab', 3), path: 'Mine.md' });
+  assert.equal((await store.listLocalFiles('me', 'area'))[0]?.path, 'Mine.md');
+});
+
+await test('a discarded name leaves the draft, and a retry keeps it', async (t) => {
+  const refused = async () => {
+    const opened = await openNote(t);
+    const { store, change, draft } = opened;
+    await store.appendNoteWork(...note, 1, change('Text a'), 'copy');
+    const taken = { ...draft('Text a', 1), path: 'Taken.md' };
+    const entry = await store.checkpoint(taken, null, version);
+    assert.ok(entry);
+    const { mutationId } = entry.input;
+    await store.markConflict('me', mutationId, { errorCode: 'path_conflict' });
+    return { ...opened, taken, mutationId };
+  };
+  const names = async (store: LocalStore) => [
+    (await store.readCachedNote(...note))?.path,
+    (await store.readFileSaveSnapshot(...note)).path,
+    (await store.listLocalFiles('me', 'area'))[0]?.path,
+  ];
+  const dropped = await refused();
+  await dropped.store.discardQueueEntry('me', dropped.mutationId, 'drop');
+  assert.deepEqual(await names(dropped.store), [
+    'Plan.md',
+    'Plan.md',
+    'Plan.md',
+  ]);
+  const later = await refused();
+  await later.store.saveDraft({ ...later.taken, sequence: 2, path: 'New.md' });
+  await later.store.discardQueueEntry('me', later.mutationId, 'drop');
+  assert.deepEqual(await names(later.store), ['New.md', 'New.md', 'New.md']);
+  // A later save still sends the name, so the draft agrees with it.
+  const waits = await refused();
+  await waits.store.appendNoteWork(...note, 1, waits.change('Text ab'), 'copy');
+  const typed = { ...waits.taken, text: 'Text ab', sequence: 2 };
+  assert.ok(await waits.store.checkpoint(typed, null, version));
+  await waits.store.discardQueueEntry('me', waits.mutationId, 'drop');
+  assert.deepEqual(await names(waits.store), [
+    'Taken.md',
+    'Taken.md',
+    'Taken.md',
+  ]);
+  const kept = await refused();
+  await kept.store.discardQueueEntry('me', kept.mutationId);
+  assert.equal((await kept.store.readCachedNote(...note))?.path, 'Taken.md');
+});
+
+await test('Trash keeps a rename elsewhere while the person types', async (t) => {
+  const { store, change, draft, path } = await placedElsewhere(t);
+  await store.appendNoteWork(...note, 1, change('Text ab'), 'copy');
+  await store.saveDraft(draft('Text ab', 2));
+  const [entry] = await store.trashFiles('me', 'area', ['note']);
+  assert.equal(entry?.input.revisions[0]?.path, path);
+});
+
+await test('an open with nothing new writes no version after a rename elsewhere', async (t) => {
+  const { store, served, draft, feed, read } = await openNote(t);
+  const path = 'Work/Renamed.md';
+  await store.saveDraft(draft('Text mine', 1));
+  await feed('A Text', changed(served, 'A Text').work, '1', path);
+  await store.saveDraft(draft('A Text', 2));
+  assert.deepEqual(await read(), ['A Text', false]);
+  const opened = { ...draft('A Text', 3), baseRevisionId: 'head-1', path };
+  assert.equal(await store.checkpoint(opened, null, version), null);
+  const saved = await store.readFileSaveSnapshot(...note);
+  assert.equal(saved.hasUncheckpointedDraft, false);
+});
+
+await test('the text that a person keeps does not undo a rename elsewhere', async (t) => {
+  const { store, draft, feed } = await openNote(t);
+  await store.saveDraft(draft('Text mine', 1));
+  await feed('A Text', null, '1', 'Work/Renamed.md');
+  assert.equal((await store.readCachedNote(...note))?.stale, true);
+  await store.rebaseDraft('me', 'area', 'copy');
+  const kept = await store.readCachedNote(...note);
+  assert.deepEqual([kept?.path, kept?.text], ['Work/Renamed.md', 'Text mine']);
+});
+
+await test('a rename of this device stays while it waits', async (t) => {
+  const own = async () => {
+    const opened = await openNote(t);
+    await opened.store.appendNoteWork(
+      ...note,
+      1,
+      opened.change('Text a'),
+      'copy',
+    );
+    return {
+      ...opened,
+      mine: { ...opened.draft('Text a', 1), path: 'Mine.md' },
+    };
+  };
+  const pathNow = async (store: LocalStore) => [
+    (await store.readCachedNote(...note))?.path,
+    (await store.readFileSaveSnapshot(...note)).path,
+    (await store.listLocalFiles('me', 'area'))[0]?.path,
+  ];
+  const stays = ['Mine.md', 'Mine.md', 'Mine.md'];
+  const renamed = 'Work/Renamed.md';
+  const drafted = await own();
+  await drafted.store.saveDraft(drafted.mine);
+  await drafted.feed('Text', null, '1', renamed);
+  assert.deepEqual(await pathNow(drafted.store), stays);
+  const queued = await own();
+  const entry = await queued.store.checkpoint(queued.mine, null, version);
+  assert.ok(entry);
+  await queued.feed('Text', null, '1', renamed);
+  assert.deepEqual(await pathNow(queued.store), stays);
+  // A retry drops the parked save and writes its name and text again.
+  await queued.store.discardQueueEntry('me', entry.input.mutationId);
+  const again = await queued.store.checkpoint(
+    { ...queued.mine, workingCopyId: 'again', baseRevisionId: 'head-1' },
+    null,
+    version,
+  );
+  assert.equal(again?.input.revisions[0]?.path, 'Mine.md');
 });
 
 await test('a head in another form than its document is no work', async (t) => {
