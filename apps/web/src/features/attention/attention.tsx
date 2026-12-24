@@ -53,16 +53,77 @@ import { parkedSaveLines, type ParkedSave } from '../../lib/parked-saves.ts';
 import {
   discardParked,
   keepParkedAsNote,
+  noteStays,
   retryParked,
   type ParkedPlace,
 } from './parked-actions.ts';
 import { useNow } from '../../shell/now.ts';
 
-/** What Discard did. A kept text of no save can belong to a deleted note. */
-const discardedWords = ({ name, mutationId }: ParkedSave): string =>
-  mutationId === null
-    ? `The kept text of ${name} is discarded.`
-    : `The refused save of ${name} is discarded. The note keeps its text.`;
+type DiscardProps = {
+  readonly save: ParkedSave;
+  /** Whether the note stays live when its save is discarded. */
+  readonly stays: (save: ParkedSave) => Promise<boolean>;
+  readonly onDiscard: (save: ParkedSave) => void;
+};
+
+/** Discard, which asks before it removes the kept text. */
+function DiscardAction({ save, stays, onDiscard }: DiscardProps): ReactNode {
+  const [confirming, setConfirming] = useState(false);
+  const [keepsText, setKeepsText] = useState(false);
+  if (!confirming)
+    return (
+      <Button
+        variant="ghost"
+        size="compact"
+        tone="danger"
+        icon={actionIcon(deleteGlyph)}
+        label={`Discard the kept text of ${save.name}`}
+        onClick={() => {
+          void stays(save)
+            .catch(() => false)
+            .then((keeps) => {
+              setKeepsText(keeps);
+              setConfirming(true);
+            });
+        }}
+      >
+        Discard
+      </Button>
+    );
+  return (
+    <>
+      <Inline gap={2} wrap align="center" as="div">
+        {keepsText ? (
+          <span className="text-secondary text-muted">
+            The note keeps its text.
+          </span>
+        ) : null}
+        <Button
+          variant="danger"
+          size="compact"
+          icon={actionIcon(deleteGlyph)}
+          label={`Confirm discard of the kept text of ${save.name}`}
+          onClick={() => {
+            setConfirming(false);
+            onDiscard(save);
+          }}
+        >
+          Confirm discard
+        </Button>
+      </Inline>
+      <Button
+        variant="ghost"
+        size="compact"
+        label={`Keep the text of ${save.name}`}
+        onClick={() => {
+          setConfirming(false);
+        }}
+      >
+        Keep
+      </Button>
+    </>
+  );
+}
 
 /** One row of the list with its four actions. */
 function ParkedSaveRow({
@@ -71,19 +132,17 @@ function ParkedSaveRow({
   onRetry,
   onSaveAsNew,
   onDiscard,
+  stays,
   localDownload,
   upgrade,
 }: {
-  readonly save: ParkedSave;
   readonly now: Date;
   readonly onRetry: (save: ParkedSave) => void;
   readonly onSaveAsNew: (save: ParkedSave) => void;
-  readonly onDiscard: (save: ParkedSave) => void;
   readonly localDownload: boolean;
   readonly upgrade: boolean;
-}): ReactNode {
+} & DiscardProps): ReactNode {
   const [copied, setCopied] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const lines = parkedSaveLines(save, now);
 
   return (
@@ -164,50 +223,7 @@ function ParkedSaveRow({
             Download text
           </Button>
         ) : null}
-        {confirming ? (
-          <>
-            {save.mutationId === null ? null : (
-              <span className="text-secondary text-muted">
-                The note keeps its text.
-              </span>
-            )}
-            <Button
-              variant="danger"
-              size="compact"
-              icon={actionIcon(deleteGlyph)}
-              label={`Confirm discard of the kept text of ${save.name}`}
-              onClick={() => {
-                setConfirming(false);
-                onDiscard(save);
-              }}
-            >
-              Confirm discard
-            </Button>
-            <Button
-              variant="ghost"
-              size="compact"
-              label={`Keep the text of ${save.name}`}
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
-              Keep
-            </Button>
-          </>
-        ) : (
-          <Button
-            variant="ghost"
-            size="compact"
-            tone="danger"
-            icon={actionIcon(deleteGlyph)}
-            label={`Discard the kept text of ${save.name}`}
-            onClick={() => {
-              setConfirming(true);
-            }}
-          >
-            Discard
-          </Button>
-        )}
+        <DiscardAction save={save} stays={stays} onDiscard={onDiscard} />
       </Inline>
     </ListRow>
   );
@@ -284,10 +300,7 @@ export function AttentionRoute(): ReactNode {
   };
 
   const onDiscard = (save: ParkedSave): void => {
-    act(async () => {
-      await discardParked(place, save);
-      return discardedWords(save);
-    }, 'The discard');
+    act(() => discardParked(place, save), 'The discard');
   };
 
   return (
@@ -342,6 +355,7 @@ export function AttentionRoute(): ReactNode {
                   onRetry={onRetry}
                   onSaveAsNew={onSaveAsNew}
                   onDiscard={onDiscard}
+                  stays={(parked) => noteStays(place, parked)}
                   upgrade={save.managedQuota && canUpgrade}
                   localDownload={
                     save.managedQuota ||

@@ -551,7 +551,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/attention/attention.tsx",
       "match": "function `AttentionRoute`",
-      "size": 205
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",

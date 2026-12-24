@@ -49,8 +49,8 @@ device.
 3. Choose what to do:
 
    - **Retry** sends the change again.
-   - **Save as new note** puts your text in a new note. The other note does not
-     change.
+   - **Save as new note** puts your text in a new note. The first note keeps the
+     text too, and the app sends it again when you next open that note.
    - **Copy text** or **Download text** gives you a copy.
    - **Discard** removes the refused save. You cannot undo this. The note keeps
      its text, and the app sends that text again when you next open the note.

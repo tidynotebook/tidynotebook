@@ -106,11 +106,11 @@ async function openNote(t: TestContext) {
       await store.markConflict('me', mutationId, { errorCode: 'quota' });
       return mutationId;
     },
-    /** Brings a version of the server through the feed. */
+    /** Brings a version of the server through the feed. No work is Trash. */
     feed: async (
       revisionId: string,
       text: string,
-      work: Uint8Array,
+      work: Uint8Array | null,
       path = 'Plan.md',
     ) => {
       const from = await store.readCursor(...place);
@@ -118,11 +118,14 @@ async function openNote(t: TestContext) {
         fileId: 'note',
         path,
         fileKind: 'note' as const,
-        deleted: false,
+        deleted: work === null,
         revisionId,
         digest: await contentDigest(text),
         text: null,
-        document: { kind: 'update' as const, bytes: work, epoch: 1 },
+        document:
+          work === null
+            ? null
+            : { kind: 'update' as const, bytes: work, epoch: 1 },
       };
       assert.ok(
         await store.applyRemoteChanges(
@@ -210,6 +213,16 @@ for (const [name, other] of [
       await store.discardQueueEntry('me', mutationId, 'drop');
       assert.equal(await unversioned(), true);
     });
+
+await test('a restore keeps the mark of a note that was in Trash at Discard', async (t) => {
+  const { store, served, refused, feed, unversioned } = await openNote(t);
+  const mutationId = await refused('Text a');
+  await feed('trash', '', null);
+  await store.discardQueueEntry('me', mutationId, 'drop');
+  await feed('restored', 'Text', changed(served, 'Text').work);
+  assert.equal(await unversioned(), true);
+  assert.equal((await store.readCachedNote(...note))?.text, 'Text a');
+});
 
 await test('Discard marks nothing when a later save holds the words', async (t) => {
   const { store, type, save, refused, unversioned } = await openNote(t);
