@@ -102,17 +102,20 @@
         document.documentElement.setAttribute('data-theme', 'dark');
         document.documentElement.style.colorScheme = 'dark';
       }
-      // `src/lib/display-settings.ts` keeps the size, the measure and the
-      // typeface of note text here, so a note opens without a second layout.
+      // `src/lib/display-settings.ts` keeps the text settings of a note here,
+      // so a note opens without a second layout, and the accent of each theme
+      // that it was shown on.
       try {
         var display = JSON.parse(localStorage.getItem('notesapp.display'));
-        for (var name in display.properties)
-          document.documentElement.style.setProperty(
-            name,
-            display.properties[name],
-          );
+        var accents = display.accents || {};
+        [display.properties, accents[theme && theme.id]].forEach(
+          function (values) {
+            for (var name in values)
+              document.documentElement.style.setProperty(name, values[name]);
+          },
+        );
       } catch (error) {
-        // The stylesheet holds the default values.
+        // The stylesheet and the theme hold the default values.
       }
     </script>
     <script>

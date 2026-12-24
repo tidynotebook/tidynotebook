@@ -1,6 +1,7 @@
-import { updatePreferences } from '@tidynotebook/api-client';
-import type { DisplayPreferences } from '@tidynotebook/core';
-import { followAccountDisplay } from '../lib/display-settings.ts';
+import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
+import { afterLast } from '../lib/after-last.ts';
+import { showDisplay } from '../lib/display-settings.ts';
+import { accountFamily } from '../lib/imported-themes.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { createUnsentDisplay } from '../lib/unsent-display.ts';
 import { keptAccountId } from './kept-account.ts';
@@ -27,14 +28,15 @@ export const unsentDisplay = createUnsentDisplay({
         signal: AbortSignal.timeout(15_000),
       })
     ).data !== undefined,
+  afterChanges: afterLast(300),
   onReturn: onPageReturn,
 });
 
-/**
- * Paints the settings of the account and sends it what waits here. An account
- * that this device kept for a start with no connection has no settings.
- */
-export function syncDisplay(stored: DisplayPreferences | undefined): void {
-  if (stored !== undefined) followAccountDisplay(stored);
+/** Paints the settings in force on a family and sends what waits here. */
+export function syncDisplay(
+  { display, themes }: Preferences,
+  familyId: string,
+): void {
+  showDisplay(display, accountFamily(themes, familyId));
   unsentDisplay.resend();
 }
