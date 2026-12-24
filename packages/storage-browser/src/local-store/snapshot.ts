@@ -90,11 +90,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           ],
           async (): Promise<boolean> => {
             const place = { serverOrigin, accountId, workspaceId };
-            await endChoicesOfLiveNotes(
-              tables,
-              place,
-              (fileId) => fileId === note.fileId,
-            );
+            const served = [{ fileId: note.fileId, deleted: false }];
+            await endChoicesOfLiveNotes(tables, place, served);
             const known: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               accountId,
@@ -210,9 +207,6 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
-      const hasFiles = changes.some(
-        (change) => change.file !== null || change.purgedFileId !== null,
-      );
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -222,20 +216,6 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.cursors,
             ...(hasTasks ? [tables.tasks, tables.completions] : []),
             ...(hasTasks || taskAnswers.length > 0 ? [tables.taskQueue] : []),
-            ...(hasFiles
-              ? [
-                  tables.contents,
-                  tables.acceptedFiles,
-                  tables.drafts,
-                  tables.queue,
-                  tables.checkpoints,
-                  tables.recovery,
-                  tables.documents,
-                  tables.documentUpdates,
-                  tables.reviews,
-                  tables.preferences,
-                ]
-              : []),
             ...deleted.tablesFor(changes),
           ],
           async () => {
@@ -247,15 +227,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               fromCursor === null ? undefined : syncVersion,
             );
             if (stored !== fromCursor) return null;
-            const live = new Set(
-              changes.map(({ file }) =>
-                file === null || file.deleted ? null : file.fileId,
-              ),
-            );
-            if (hasFiles)
-              await endChoicesOfLiveNotes(tables, partition, (fileId) =>
-                live.has(fileId),
-              );
+            const served = changes.flatMap((change) => change.file ?? []);
+            if (served.length > 0)
+              await endChoicesOfLiveNotes(tables, partition, served);
             for (const change of changes) {
               if (change.taskRecord) {
                 await applyTaskRecord(tables, partition, change.taskRecord);

@@ -1027,43 +1027,37 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 287
+      "size": 284
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function `activateSnapshot`",
-      "size": 341
+      "size": 339
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function",
-      "size": 311
+      "size": 309
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function `createSnapshotDownload`",
-      "size": 365
+      "size": 363
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 197
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/snapshot.ts",
-      "match": "function",
-      "size": 155
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 344
+      "size": 337
     },
     {
       "rule": "max-lines-per-function",

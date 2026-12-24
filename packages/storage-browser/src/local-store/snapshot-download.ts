@@ -180,16 +180,9 @@ export function createSnapshotDownload(
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
-            await endChoicesOfLiveNotes(
-              tables,
-              { serverOrigin, accountId, workspaceId },
-              (fileId) => byFile.get(fileId)?.deleted === false,
-            );
-            await writeSnapshotDocuments(
-              tables,
-              { serverOrigin, accountId, workspaceId },
-              byFile.values(),
-            );
+            const partition = { serverOrigin, accountId, workspaceId };
+            await endChoicesOfLiveNotes(tables, partition, byFile.values());
+            await writeSnapshotDocuments(tables, partition, byFile.values());
             const draftKeys = await tables.drafts
               .where('[serverOrigin+accountId+workspaceId+fileId]')
               .between(range.lower, range.upper, true, true)
@@ -367,7 +360,6 @@ export function createSnapshotDownload(
             }
             let taskAnswersRemoved = 0;
             if (plan.syncVersion === 2) {
-              const partition = { serverOrigin, accountId, workspaceId };
               await replaceTaskMirror(
                 tables,
                 partition,

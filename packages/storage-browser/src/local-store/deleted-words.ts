@@ -60,8 +60,8 @@ const textBreak = '\n\n---\n\n';
 /** The name of a kept text when this device knows no name of its note. */
 const unknownPath = 'Deleted note.md';
 
-/** The tables that `forgetDeletedFile` reads and writes. */
-export const deletedFileTables = (tables: Tables) => [
+/** The tables that a change of a file reads and writes. */
+const changedFileTables = (tables: Tables) => [
   tables.acceptedFiles,
   tables.checkpoints,
   tables.contents,
@@ -72,6 +72,11 @@ export const deletedFileTables = (tables: Tables) => [
   tables.queue,
   tables.recovery,
   tables.reviews,
+];
+
+/** The tables that `forgetDeletedFile` reads and writes. */
+export const deletedFileTables = (tables: Tables) => [
+  ...changedFileTables(tables),
   tables.snapshotItems,
 ];
 
@@ -90,23 +95,26 @@ const choiceKey = (
 ];
 
 /**
- * Ends the choice to delete each of these notes, because the server gave this
- * device a live version of it. Words that the person types after a restore are
- * not part of the choice.
+ * Ends the choice to delete each live note of `served`, which the server gave
+ * this device. Words that the person types after a restore are not part of the
+ * choice.
  */
 export async function endChoicesOfLiveNotes(
   tables: Pick<Tables, 'preferences'>,
   key: WorkspaceKey,
-  isLive: (fileId: string) => boolean,
+  served: Iterable<{ readonly fileId: string; readonly deleted: boolean }>,
 ): Promise<void> {
   const [first, last] = ['', '\uffff'].map((id) => choiceKey(key, id));
   const chosen = await tables.preferences
     .where('[serverOrigin+accountId+workspaceId+name]')
     .between(first, last)
     .primaryKeys();
-  const prefix = choiceKey(key, '')[3].length;
+  if (chosen.length === 0) return;
+  const live = new Set<string>();
+  for (const { fileId, deleted } of served)
+    if (!deleted) live.add(choiceKey(key, fileId)[3]);
   await tables.preferences.bulkDelete(
-    chosen.filter(([, , , name]) => isLive(name.slice(prefix))),
+    chosen.filter(([, , , name]) => live.has(name)),
   );
 }
 
@@ -406,11 +414,14 @@ export function createDeletedFiles(
   const deleted = new Map<string, boolean>();
   const digests = new Set<string>();
   return {
-    /** The tables that a transaction over `changes` needs for `forget`. */
-    tablesFor: (changes: readonly RemoteChange[]) =>
-      changes.some((change) => change.purgedFileId !== null)
-        ? deletedFileTables(ctx.tables)
-        : [],
+    /** The tables that a transaction needs for the files of `changes`. */
+    tablesFor: (changes: readonly RemoteChange[]) => {
+      if (changes.some((change) => change.purgedFileId !== null))
+        return deletedFileTables(ctx.tables);
+      return changes.some((change) => change.file !== null)
+        ? changedFileTables(ctx.tables)
+        : [];
+    },
     /**
      * Forgets one note, inside a transaction over `deletedFileTables`. A change
      * that names no deleted note forgets nothing.
