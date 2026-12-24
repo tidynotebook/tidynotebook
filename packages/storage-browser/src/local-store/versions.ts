@@ -142,7 +142,7 @@ async function freezing(
       await db.transaction(
         'r',
         [tables.documents, tables.documentUpdates],
-        read,
+        async () => read(),
       ),
     ),
   );
