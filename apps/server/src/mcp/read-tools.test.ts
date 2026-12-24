@@ -466,7 +466,17 @@ await test('a section page starts at its Markdown heading and includes child sec
       { workspaceId, fileId, heading: '# Missing' },
       call,
     ),
-    /exact Markdown heading/,
+    /headings: "Tracker", "## Child", "# Next"/,
+  );
+  assert.equal(
+    (await invoke('read_note', { workspaceId, fileId, heading: 'child' }, call))
+      .text,
+    '## Child\r\nChild text\r\n',
+  );
+  assert.match(
+    await fails('read_note', { workspaceId, fileId, heading: '# Child' }, call),
+    /No heading of the note matches/,
+    'A heading with markers names its level.',
   );
 });
 

@@ -55,21 +55,24 @@ const widths: readonly { readonly value: LineWidth; readonly name: string }[] =
 export function NoteTextSettings(): ReactNode {
   const { display, problem, choose } = useDisplaySettings();
   const { accent, ...defaults } = defaultDisplayPreferences;
+  const isDefault = isDefaultDisplay({ ...display, accent });
 
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'note-text')}
       grouped
       action={
-        isDefaultDisplay({ ...display, accent }) ? undefined : (
-          <Button
-            variant="ghost"
-            size="compact"
-            onClick={() => choose(defaults)}
-          >
-            Use the defaults
-          </Button>
-        )
+        <Button
+          variant="ghost"
+          size="compact"
+          aria-disabled={isDefault}
+          className="aria-disabled:cursor-not-allowed aria-disabled:text-muted"
+          onClick={() => {
+            if (!isDefault) choose(defaults);
+          }}
+        >
+          Use the defaults
+        </Button>
       }
     >
       <Stack gap={4}>

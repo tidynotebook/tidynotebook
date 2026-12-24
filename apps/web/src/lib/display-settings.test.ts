@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Preferences } from '@tidynotebook/api-client';
 import {
   defaultDisplayPreferences,
   type DisplayPreferences,
@@ -63,35 +62,34 @@ await test('the kept accent holds only the colours that it changes', () => {
 /** A queue whose requests answer when the test says so. */
 function heldSync() {
   const sent: DisplayChange[] = [];
-  const answers: ((stored: Preferences | undefined) => void)[] = [];
+  const answers: (() => void)[] = [];
   const problems: (string | null)[] = [];
-  const sync = displaySync((change) => {
-    sent.push(change);
-    return new Promise((resolve) => {
-      answers.push(resolve);
-    });
-  });
-  return {
-    sent,
-    problems,
-    choose: (change: DisplayChange) =>
-      sync(change, {
-        onStored: () => {},
-        onProblem: (message) => problems.push(message),
-      }),
-    async fail() {
-      answers.shift()?.(undefined);
-      await new Promise(setImmediate);
+  const choose = displaySync(
+    () => {},
+    (message) => problems.push(message),
+    (change) => {
+      sent.push(change);
+      return new Promise((resolve) => {
+        answers.push(() => resolve(undefined));
+      });
     },
+  );
+  const fail = async (): Promise<void> => {
+    answers.shift()?.();
+    await new Promise(setImmediate);
   };
+  return { sent, problems, choose, fail };
 }
 
-await test('quick choices send the first and the last one only', async () => {
+await test('the changes between two requests go together', async () => {
   const { sent, problems, choose, fail } = heldSync();
-  for (const textSize of [17, 18, 19]) choose({ textSize });
+  choose({ textSize: 17 });
+  choose({ textSize: 18 });
+  choose({ lineWidth: 'wide' });
+  choose({ textSize: 19 });
   assert.deepEqual(sent, [{ textSize: 17 }]);
   await fail();
-  assert.deepEqual(sent, [{ textSize: 17 }, { textSize: 19 }]);
+  assert.deepEqual(sent[1], { textSize: 19, lineWidth: 'wide' });
   assert.deepEqual(problems, []);
   await fail();
   assert.equal(problems.length, 1);
@@ -103,5 +101,5 @@ await test('a change that did not arrive goes again with the next one', async ()
   choose({ textSize: 18 });
   await fail();
   choose({ accent: 'blue' });
-  assert.deepEqual(sent.at(-1), { textSize: 18, accent: 'blue' });
+  assert.deepEqual(sent[1], { textSize: 18, accent: 'blue' });
 });

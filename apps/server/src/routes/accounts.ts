@@ -46,6 +46,7 @@ import {
   secretDigest,
 } from '../auth/publication-secrets.ts';
 import { accountMonthBody, controlsBody } from './account-controls.ts';
+import { administratorPlan, hostedAccountBody } from './hosted-plan-label.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -56,12 +57,6 @@ import {
 
 /** Media type of every answer in this module. */
 const jsonMediaType = 'application/json';
-
-const administratorPlan = {
-  id: 'manual',
-  state: 'active',
-  actions: [],
-} as const;
 
 /**
  * Turns a domain result into a value or the matching problem.
@@ -161,8 +156,11 @@ export function createAccountHandlers(
   legalDocuments: (
     stored?: StoredInstallationSettings,
   ) => Promise<LegalDocuments | null>,
-  /** The account portal of the operator, or `null`. */
-  accountPortal: string | null,
+  /** The account portal of the operator and the help page, or `null`. */
+  {
+    accountPortal,
+    supportUrl,
+  }: Readonly<Record<'accountPortal' | 'supportUrl', string | null>>,
   /** The counts and the closures of the month. */
   usage: Pick<UsageMeter, 'accountMonth'>,
   mcpAuthorization = false,
@@ -293,22 +291,16 @@ export function createAccountHandlers(
       );
       const month = await usage.accountMonth(resolved.actor.accountId);
       const showPlan = hostedPlans !== undefined && resolved.sessionId !== null;
-      const isAdministrator = standing.role === 'administrator';
-      const plan =
-        showPlan && !isAdministrator
-          ? await hostedPlans.hostedPlan(
-              resolved.actor,
-              standing.controls.revision,
-            )
-          : null;
-      const planActions = readProperty(plan, 'actions');
-      const planLabel = {
-        id: isAdministrator
-          ? administratorPlan.id
-          : (readProperty(plan, 'id') ?? 'unavailable'),
-        canUpgrade:
-          Array.isArray(planActions) && planActions.includes('upgrade'),
-      };
+      const { role, controls } = standing;
+      const hosted = showPlan
+        ? hostedAccountBody(
+            controls,
+            role === 'administrator'
+              ? administratorPlan
+              : await hostedPlans.hostedPlan(resolved.actor, controls.revision),
+            supportUrl,
+          )
+        : {};
       return {
         status: 200,
         mediaType: jsonMediaType,
@@ -332,7 +324,7 @@ export function createAccountHandlers(
           // it until the next month.
           month: accountMonthBody(month),
           accountPortal: accountPortal !== null,
-          ...(showPlan ? { hostedPlan: planLabel } : {}),
+          ...hosted,
           mcpAuthorization,
         },
       };

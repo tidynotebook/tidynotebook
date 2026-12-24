@@ -11,6 +11,8 @@ for (const [line, expected] of [
   ],
   ['Pay the parking fine fri 6pm p1', ['fri 6pm', 'p1']],
   ['Call fri before lunch at 6pm', ['fri', 'at 6pm']],
+  ['Read every morning', ['every morning']],
+  ['Read every day at 6pm', ['every day', 'at 6pm']],
   ['Review the budget', []],
 ] as const) {
   await test(line, () => {

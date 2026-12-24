@@ -156,9 +156,6 @@ function apply(kept: KeptDisplay, family: ThemeFamily): boolean {
     root.style.setProperty(name, value);
   painted = display;
   for (const changed of watchers) changed();
-  // An open editor measures its lines again on a resize and on nothing that a
-  // change of a custom property causes.
-  if (moved.length > 0) window.dispatchEvent(new Event('resize'));
   try {
     window.localStorage.setItem(
       displayStorageKey,
@@ -223,37 +220,33 @@ export function paintChange(
   );
 }
 
-/** Where the section that made a change hears how it went. */
-export type DisplayReport = {
-  readonly onStored: (preferences: Preferences) => void;
-  readonly onProblem: (message: string | null) => void;
-};
-
 /**
  * Sends the changes to the account, one request at a time.
  *
- * A person steps through sizes faster than a request answers. The last choice
- * is the one that counts, so the choices between two requests are not sent.
- * Only the changed members go, so a device that keeps its own text size does
- * not replace the one of the account when the person changes the accent. A
- * change that did not arrive goes again with the next one.
+ * A person steps through sizes faster than a request answers, so the changes
+ * between two requests go together and the last value of each member counts.
+ * Only the changed members go: a browser can hold the choices of another
+ * person, and they do not belong to this account. A change that did not arrive
+ * goes again with the next one.
  */
 export function displaySync(
-  send: (change: DisplayChange) => Promise<Preferences | undefined>,
-): (change: DisplayChange, report: DisplayReport) => void {
-  let unsent: DisplayChange = {};
-  let waiting: DisplayReport | null = null;
+  onStored: (preferences: Preferences) => void,
+  onProblem: (message: string | null) => void,
+  send: (
+    change: DisplayChange,
+  ) => Promise<Preferences | undefined> = sendDisplay,
+): (change: DisplayChange) => void {
+  let unsent: DisplayChange | null = null;
+  let failed: DisplayChange = {};
   let running = false;
   async function run(): Promise<void> {
     running = true;
-    while (waiting !== null) {
-      const { onStored, onProblem }: DisplayReport = waiting;
-      const change = unsent;
-      waiting = null;
-      unsent = {};
+    while (unsent !== null) {
+      const change: DisplayChange = { ...failed, ...unsent };
+      unsent = null;
       const stored = await send(change).catch(() => undefined);
-      if (stored === undefined) unsent = { ...change, ...unsent };
-      if (waiting !== null) continue;
+      failed = stored === undefined ? change : {};
+      if (unsent !== null) continue;
       if (stored !== undefined) onStored(stored);
       onProblem(
         stored === undefined
@@ -263,15 +256,15 @@ export function displaySync(
     }
     running = false;
   }
-  return (change, report) => {
+  return (change) => {
     unsent = { ...unsent, ...change };
-    waiting = report;
     if (!running) void run();
   };
 }
 
-/** The one queue of the app, because two sections change the same record. */
-export const syncDisplay = displaySync(async (display) => {
+async function sendDisplay(
+  display: DisplayChange,
+): Promise<Preferences | undefined> {
   const { data } = await updatePreferences({ body: { display } });
   return data;
-});
+}

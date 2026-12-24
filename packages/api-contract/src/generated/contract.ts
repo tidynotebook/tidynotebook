@@ -10734,6 +10734,25 @@ export const operations: readonly OperationEntry[] = [
                   "type": "boolean"
                 }
               }
+            },
+            "supportLock": {
+              "type": "object",
+              "readOnly": true,
+              "description": "Present only when support locked the account of a hosted service, so billing cannot unlock it.",
+              "additionalProperties": false,
+              "required": [
+                "url"
+              ],
+              "properties": {
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 2048,
+                  "description": "The help page of the installation, or null when none is set."
+                }
+              }
             }
           }
         }

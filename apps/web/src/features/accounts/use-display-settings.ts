@@ -1,12 +1,12 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { DisplayPreferences } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import {
   currentDisplay,
+  displaySync,
   paintChange,
   paintedDisplay,
-  syncDisplay,
   watchDisplay,
   type DisplayChange,
 } from '../../lib/display-settings.ts';
@@ -26,6 +26,10 @@ export function useDisplaySettings(): {
     useSyncExternalStore(watchDisplay, paintedDisplay) ??
     currentDisplay(account?.preferences.display);
   const [problem, setProblem] = useState<string | null>(null);
+  const sync = useMemo(
+    () => displaySync(adoptPreferences, setProblem),
+    [adoptPreferences],
+  );
 
   return {
     display,
@@ -33,10 +37,7 @@ export function useDisplaySettings(): {
     choose(change) {
       track('settings.changed', { setting: 'other' });
       if (paintChange(display, change, familyAmong(families, familyId)))
-        syncDisplay(change, {
-          onStored: adoptPreferences,
-          onProblem: setProblem,
-        });
+        sync(change);
       else setProblem('The change could not be stored on this device.');
     },
   };

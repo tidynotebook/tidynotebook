@@ -9,8 +9,10 @@ import {
   ActionGroup,
   Stack,
   Button,
+  buttonClassName,
   Checkbox,
   DownloadIcon,
+  ExternalLinkIcon,
   LoadingState,
   Notice,
   TextField,
@@ -82,10 +84,11 @@ export { RequireSession } from './require-session.tsx';
  * The one screen of a locked account.
  *
  * When the installation names an account portal, the one filled action opens
- * it, and the portal unlocks the account. The person can also export the
- * notes, delete the account, or sign out. The stream of the account says
- * when it changes, and the screen reads it again then and when the person
- * comes back to the tab, so an unlock opens the application with no reload.
+ * it, and the portal unlocks the account. After a lock by support, the filled
+ * action opens the help page instead. The person can also export the notes,
+ * delete the account, or sign out. The stream of the account says when it
+ * changes, and the screen reads it again then and when the person comes back
+ * to the tab, so an unlock opens the application with no reload.
  */
 export function LockedPage(): ReactNode {
   const session = useSession();
@@ -151,9 +154,21 @@ export function LockedPage(): ReactNode {
         </Inset>
       ))}
       {error === '' ? null : <Notice tone="problem" message={error} />}
+      {account.supportLock?.url == null ? null : (
+        <a
+          className={`w-full ${buttonClassName({ variant: 'primary' })}`}
+          href={account.supportLock.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Contact support
+          <ExternalLinkIcon />
+        </a>
+      )}
       {account.accountPortal ? (
         <Button
           className="w-full"
+          variant={account.supportLock === undefined ? 'primary' : 'secondary'}
           disabled={busy}
           onClick={() => {
             setExportError('');
