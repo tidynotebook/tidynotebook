@@ -26,6 +26,15 @@ function shown(entries: readonly TaskQueueEntry[]) {
   );
 }
 
+/** The revision of a task after one more waiting change. */
+const countOf = (
+  { revision, counted = [] }: ShownTask,
+  mutationId: string,
+) => ({
+  revision: revision + 1,
+  counted: [...counted, mutationId],
+});
+
 export function applyPendingTasks(
   tasks: readonly Task[],
   completions: readonly TaskCompletion[],
@@ -157,8 +166,7 @@ export function applyPendingTasks(
     // when the server answers that a change did nothing.
     byId.set(task.id, {
       ...('task' in result ? result.task : task),
-      revision: task.revision + 1,
-      counted: [...(task.counted ?? []), mutationId],
+      ...countOf(task, mutationId),
     });
     if (
       result.kind === 'applied' &&

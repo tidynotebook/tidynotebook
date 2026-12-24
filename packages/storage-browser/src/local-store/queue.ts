@@ -9,16 +9,12 @@
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
-import {
-  observedOf,
-  type LocalChange,
-  type LocalConflict,
-  type LocalStore,
-  type ObservedSave,
-  type ParkedWork,
-  type QueueEntry,
+import type {
+  LocalChange,
+  LocalConflict,
+  LocalStore,
+  QueueEntry,
 } from '@tidynotebook/sync';
-import { observeDocument, observedCovers } from '@tidynotebook/note-document';
 import {
   accountRange,
   guard,
@@ -36,7 +32,6 @@ import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
-  readDocumentRow,
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
@@ -44,6 +39,7 @@ import {
   dropSupersededSaves,
   moveChildrenOffParked,
   queueRowsOf,
+  readParkedWork,
 } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -562,59 +558,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const change of changes) publish(change);
     },
 
-    parkedWork(
-      accountId: string,
-      workspaceId: string,
-      mutationId: string,
-      fileId: string,
-    ): Promise<ParkedWork> {
-      return guard('reading the work of a parked save', () =>
-        db.transaction(
-          'r',
-          [tables.queue, tables.documents, tables.documentUpdates],
-          async () => {
-            const entry = await queueEntryOf(accountId, mutationId);
-            if (
-              entry === null ||
-              entry.workspaceId !== workspaceId ||
-              entry.state !== 'conflict'
-            )
-              return { kind: 'text' };
-            const revisions = entry.input.revisions.filter(
-              (revision) => revision.fileId === fileId,
-            );
-            if (revisions.at(-1)?.deleted === true) return { kind: 'deletion' };
-            const row = await readDocumentRow(tables, {
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId,
-            });
-            if (row === null || revisions.length === 0)
-              return { kind: 'text' };
-            const { epoch } = row;
-            if (
-              revisions.every(
-                ({ content }) =>
-                  content.kind === 'markdown' &&
-                  content.document.work.kind === 'none',
-              )
-            )
-              return { kind: 'name', epoch };
-            const held: ObservedSave = {
-              epoch,
-              state: observeDocument(row.bytes),
-            };
-            return revisions.every((revision) => {
-              const saved = observedOf(revision);
-              return saved !== null && observedCovers(held, saved);
-            })
-              ? { kind: 'document', epoch }
-              : { kind: 'text' };
-          },
-        ),
-      );
-    },
+    parkedWork: (...args) => readParkedWork(ctx, ...args),
 
     async reparentQueueEntry(
       accountId: string,

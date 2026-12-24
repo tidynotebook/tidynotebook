@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { contentDigest } from '@tidynotebook/core';
 import { openBoundNote } from '@tidynotebook/editor';
-import { readDocumentText } from '@tidynotebook/note-document';
-import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
+import {
+  openLocalStore,
+  readDocumentText,
+  startDocument,
+} from '@tidynotebook/storage-browser';
 import {
   LocalStorageError,
   type LocalAcceptedFile,
@@ -279,7 +282,8 @@ await test('Retry of a refused name keeps the words that came after it', async (
 for (const [name, change] of [
   [
     'move to Trash',
-    ({ store }: { store: LocalStore }) => store.trashFiles('me', 'area', ['note']),
+    ({ store }: { store: LocalStore }) =>
+      store.trashFiles('me', 'area', ['note']),
   ],
   [
     'name',
