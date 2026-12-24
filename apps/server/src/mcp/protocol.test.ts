@@ -416,7 +416,11 @@ await test('all registered note and task handlers send no notification before or
           {
             ...tool,
             run: (input, context) => {
-              assert.deepEqual(Object.keys(context), ['call', 'grantId']);
+              assert.deepEqual(Object.keys(context), [
+                'call',
+                'grantId',
+                'clientLeft',
+              ]);
               assert.equal(Object.isFrozen(context), true);
               return tool.run(input, context);
             },

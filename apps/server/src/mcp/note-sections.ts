@@ -1,5 +1,8 @@
 import {
+  headingLinkPrefix,
+  headingLinks,
   headingSlug,
+  linkedHeadings,
   parseMarkdown,
   MarkdownLimitError,
 } from '@tidynotebook/markdown';
@@ -70,6 +73,19 @@ type Heading = {
   readonly line: string;
 };
 
+/** The start of the line of a position, after a leading BOM. */
+function lineStart(source: string, position: number): number {
+  let start = position;
+  const first = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (
+    start > first &&
+    source[start - 1] !== '\n' &&
+    source[start - 1] !== '\r'
+  )
+    start -= 1;
+  return start;
+}
+
 function headingsOf(
   source: string,
   root: MarkdownNode,
@@ -81,18 +97,12 @@ function headingsOf(
   function addHeading(node: MarkdownNode) {
     if (node.type !== 'heading' || node.depth === undefined) return;
     const { start, end } = bounds(node, bomUnits);
-    let lineStart = start;
-    while (
-      lineStart > bomUnits &&
-      source[lineStart - 1] !== '\n' &&
-      source[lineStart - 1] !== '\r'
-    )
-      lineStart -= 1;
+    const from = lineStart(source, start);
     headings.push({
-      start: lineStart,
+      start: from,
       end,
       depth: node.depth,
-      line: source.slice(lineStart, end),
+      line: source.slice(from, end),
     });
   }
   if (includeNested) visit(root, addHeading);
@@ -255,9 +265,43 @@ function selectTableRow(
   return match;
 }
 
+/** Finds the heading of a link that the app copied, or of its slug. */
+function linkedSection(
+  source: string,
+  root: ReturnType<typeof markdown>,
+  fragment: string,
+) {
+  const headings = linkedHeadings(source, root);
+  const name = slugOf(fragment.slice(1));
+  const matches = fragment.startsWith(headingLinkPrefix)
+    ? headingLinks(headings)
+        .filter((entry) => entry.fragment === fragment)
+        .map(({ heading }) => heading)
+    : headings.filter(({ slug }) => name !== '' && oneDash(slug) === name);
+  const [match] = matches;
+  if (match === undefined || matches.length > 1) return null;
+  const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const start = lineStart(source, match.start + bomUnits);
+  const next = headingsOf(source, root, false).find(
+    (item) => item.start > start && item.depth <= match.level,
+  );
+  return { start, end: next?.start ?? source.length };
+}
+
+const oneDash = (slug: string): string => slug.replace(/-+/g, '-');
+
+/** The slug of an address fragment, which can have letters with accents. */
+function slugOf(fragment: string): string {
+  try {
+    return oneDash(headingSlug(decodeURIComponent(fragment)));
+  } catch {
+    return oneDash(headingSlug(fragment));
+  }
+}
+
 /** Reads the note once for all changes of one call. */
 export function noteSelections(source: string) {
-  let root: MarkdownNode | undefined;
+  let root: ReturnType<typeof markdown> | undefined;
   let find: ReturnType<typeof sectionFinder> | undefined;
   let tableRows: readonly Row[] | undefined;
   const parsed = () => (root ??= markdown(source));
@@ -270,15 +314,8 @@ export function noteSelections(source: string) {
     section,
     outline,
     /** The section of an address fragment, or null when no single one matches. */
-    fragment: (slug: string) => {
-      const matches = outline().filter(
-        ({ heading }) => headingSlug(headingName(heading) ?? '') === slug,
-      );
-      const [match] = matches;
-      return match === undefined || matches.length > 1
-        ? null
-        : section(match.heading);
-    },
+    fragment: (fragment: string) =>
+      linkedSection(source, parsed(), `#${fragment}`),
     tableRow: (firstCell: string, heading?: string, occurrence?: number) =>
       selectTableRow(
         (tableRows ??= rowsOf(source, parsed())),

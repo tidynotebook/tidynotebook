@@ -35,6 +35,8 @@ export type ContractCall = (
 export type ToolContext = {
   readonly call: ContractCall;
   readonly grantId?: string | undefined;
+  /** Whether nobody waits for the answer any more. */
+  readonly clientLeft?: (() => boolean) | undefined;
 };
 export type McpTool = {
   readonly definition: Tool;
@@ -148,6 +150,7 @@ export function runTool(
   input: unknown,
   call: ContractCall,
   grantId?: string,
+  clientLeft?: () => boolean,
 ): Promise<CallToolResult> {
-  return tool.run(input, Object.freeze({ call, grantId }));
+  return tool.run(input, Object.freeze({ call, grantId, clientLeft }));
 }

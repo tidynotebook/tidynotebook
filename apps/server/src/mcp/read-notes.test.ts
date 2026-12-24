@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import {
+  headingLinks,
+  linkedHeadings,
+  parseMarkdown,
+} from '@tidynotebook/markdown';
+import { maxHeadingUnits } from './read-notes.ts';
 import { createMcpTools, runTool, type ContractCall } from './registry.ts';
 import { maxToolResultBytes, record, rows, text } from './read-support.ts';
 
@@ -61,6 +67,9 @@ function workspace(notes: Readonly<Record<string, string>>) {
   };
   return { call, file, reads };
 }
+
+const addressOf = ({ fileId }: { readonly fileId: string }) =>
+  `https://notes.example/w/${workspaceId}/notes/${fileId}`;
 
 async function read(input: unknown, call: ContractCall) {
   const answer = await runTool(readNotes, input, call);
@@ -223,4 +232,137 @@ await test('an outline that does not fit says how many headings it leaves out', 
   const shown = rows(note, 'headings').length;
   assert.ok(shown > 100);
   assert.equal(note.headingsOmitted, 3000 - shown);
+});
+
+await test('a heading link that the app copied selects its section', async () => {
+  for (const source of [plan, `\ufeff${plan}`]) {
+    const { call, file } = workspace({ 'Two.md': source });
+    const address = addressOf(file('Two.md'));
+    const links = headingLinks(linkedHeadings(source, parseMarkdown(source)));
+    const results = await read(
+      { items: links.map(({ fragment }) => ({ link: address + fragment })) },
+      call,
+    );
+    assert.deepEqual(
+      results.map(({ note }) => record(note).text),
+      [
+        plan,
+        '## Costs\n\nTen\n\n### Paint\n\nTwo\n\n',
+        '### Paint\n\nTwo\n\n',
+        '## Notes\n\nA\n\n',
+        '## Notes\n\nB\n',
+      ],
+    );
+    assert.ok(results.every(({ note }) => record(note).message === undefined));
+  }
+});
+
+await test('the words of a heading in an address match without their case', async () => {
+  const source = '# Plan\n\n## Été à Paris\n\nA\n\n## Costs\n\nTen\n';
+  const { call, file } = workspace({ 'Two.md': source });
+  const address = addressOf(file('Two.md'));
+  const results = await read(
+    {
+      items: [
+        { link: `${address}#Costs` },
+        { link: `${address}#${encodeURIComponent('été-à-paris')}` },
+      ],
+    },
+    call,
+  );
+  assert.deepEqual(
+    results.map(({ note }) => record(note).text),
+    ['## Costs\n\nTen\n', '## Été à Paris\n\nA\n\n'],
+  );
+});
+
+await test('an address with a heading that the note does not have says so', async () => {
+  const { call, file } = workspace({ 'Two.md': plan });
+  const address = addressOf(file('Two.md'));
+  const results = await read(
+    {
+      items: ['#gone', '#notes', '#heading-2-zzz-1', '#%E0%A4%A'].flatMap(
+        (fragment) => [
+          { link: address + fragment },
+          { link: address + fragment, outline: true },
+        ],
+      ),
+    },
+    call,
+  );
+  assert.equal(results.length, 8);
+  for (const { note } of results) {
+    assert.match(String(record(note).message), /not in the note/);
+    assert.ok(record(note).text === plan || record(note).characters);
+  }
+  const [clear] = await read({ items: [{ link: address }] }, call);
+  assert.equal(record(clear?.note).message, undefined);
+});
+
+await test('many wrong headings do not take the good notes away', async () => {
+  const headings = Array.from(
+    { length: 60 },
+    (_, index) => `## ${String(index)} ${'Long heading '.repeat(12)}`,
+  );
+  const { call } = workspace({
+    'Good.md': 'Good',
+    'Many.md': headings.join('\n\n'),
+  });
+  const wrong = Array.from({ length: 19 }, () => ({
+    path: 'Many.md',
+    heading: '## Gone',
+  }));
+  const results = await read(
+    { workspaceId, items: [{ path: 'Good.md' }, ...wrong] },
+    call,
+  );
+  assert.equal(record(results[0]?.note).text, 'Good');
+  assert.equal(results.length, 20);
+  for (const { error } of results.slice(1))
+    assert.match(String(error), /^No heading of the note matches/);
+});
+
+await test('one call looks for headings in a limited quantity of text', async () => {
+  const long = `# Plan\n\n${'word '.repeat(maxHeadingUnits / 8)}`;
+  const { call, reads } = workspace({
+    'One.md': long,
+    'Two.md': long,
+    'Small.md': plan,
+  });
+  const results = await read(
+    {
+      workspaceId,
+      items: [
+        { path: 'One.md', outline: true },
+        { path: 'One.md', heading: '# Plan' },
+        { path: 'Two.md', outline: true },
+        { path: 'Small.md', heading: '## Costs' },
+        { path: 'Two.md' },
+      ],
+    },
+    call,
+  );
+  assert.deepEqual(
+    results.map(({ error }) => error === undefined),
+    [true, true, false, true, true],
+  );
+  assert.match(String(results[2]?.error), /Call read_notes again/);
+  assert.deepEqual(reads, ['One.md', 'Two.md', 'Small.md']);
+  const [alone] = await read(
+    { workspaceId, items: [{ path: 'Two.md', outline: true }] },
+    call,
+  );
+  assert.equal(alone?.error, undefined);
+});
+
+await test('a call stops when nobody waits for its answer', async () => {
+  const { call, reads } = workspace({ 'A.md': 'A', 'B.md': 'B', 'C.md': 'C' });
+  await runTool(
+    readNotes,
+    { workspaceId, items: ['A', 'B', 'C'].map((path) => ({ path })) },
+    call,
+    undefined,
+    () => reads.length === 2,
+  );
+  assert.deepEqual(reads, ['A.md', 'B.md']);
 });

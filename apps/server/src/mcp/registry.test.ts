@@ -309,7 +309,7 @@ await test('a registered handler gets no notification, progress or logging conte
     scope: 'notes:read',
     operations: ['listWorkspaces'],
     run: async (_input, context) => {
-      assert.deepEqual(Object.keys(context), ['call', 'grantId']);
+      assert.deepEqual(Object.keys(context), ['call', 'grantId', 'clientLeft']);
       assert.equal(Object.isFrozen(context), true);
       for (const name of [
         'mcpReq',

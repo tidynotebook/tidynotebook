@@ -177,3 +177,9 @@ export {
   utf8Bytes,
 } from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
+export type { LinkedHeading } from './heading-link.ts';
+export {
+  headingLinkPrefix,
+  headingLinks,
+  linkedHeadings,
+} from './heading-link.ts';

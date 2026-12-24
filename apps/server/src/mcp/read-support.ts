@@ -224,6 +224,7 @@ export function readTool(
   run: (
     input: Record<string, unknown>,
     call: ContractCall,
+    clientLeft: () => boolean,
   ) => Promise<Record<string, unknown>>,
   invalidInput?: string | ((input: unknown) => string | undefined),
   scope: 'notes:read' | 'tasks:read' = 'notes:read',
@@ -263,7 +264,11 @@ export function readTool(
                 : invalidInput,
             ),
           );
-        const body = await run(input, context.call);
+        const body = await run(
+          input,
+          context.call,
+          context.clientLeft ?? (() => false),
+        );
         if (!validateOutput(body))
           throw new Error('The tool answer does not match its schema.');
         if (!fits(body)) tooLarge();
