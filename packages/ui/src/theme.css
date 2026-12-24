@@ -532,6 +532,11 @@
     --notes-row-text-accent,
     var(--notes-accent-text, #6fa8f5)
   );
+  /* The own accent of the theme, which the accent of a person never moves. */
+  --color-info: var(
+    --notes-info-text,
+    var(--notes-row-text-accent, var(--notes-accent-text, #6fa8f5))
+  );
   --color-accent-fill: var(--notes-accent-fill, #ececea);
   --color-accent-fill-hover: var(--notes-accent-fill-hover, #eeeeed);
   --color-on-accent: var(--notes-accent-on-fill, #141414);
@@ -546,6 +551,7 @@
     var(--color-accent) 65%,
     var(--task-match-contrast-base, #000)
   );
+  --color-mark-surface: var(--notes-mark-surface, #2c3849);
   --color-success: var(
     --notes-row-text-success,
     var(--notes-success-text, #59b871)
@@ -671,6 +677,8 @@
 @custom-variant content-h5 (& h5);
 @custom-variant content-h6 (& h6);
 @custom-variant content-emphasis (& :is(strong, b));
+@custom-variant content-mark (& mark);
+@custom-variant content-mark-link (& mark a);
 @custom-variant content-th (& th);
 @custom-variant content-ul (& ul);
 @custom-variant content-task-list-item (& .task-list-item);

@@ -7,6 +7,7 @@ import {
   treeActionAllowed,
   treeMenu,
   treeRowControls,
+  waitsForList,
 } from './tree-actions.ts';
 
 const noteTarget = {
@@ -15,6 +16,15 @@ const noteTarget = {
   path: 'Work/Plan.md',
 } as const;
 const folderTarget = { kind: 'folder', path: 'Work/Reports' } as const;
+
+await test('a folder waits for the complete list before its notes move', () => {
+  for (const action of ['rename', 'move', 'move-to-trash'] as const) {
+    assert.ok(waitsForList(action, [noteTarget, folderTarget], false));
+    assert.equal(waitsForList(action, [noteTarget], false), false);
+    assert.equal(waitsForList(action, [folderTarget], true), false);
+  }
+  assert.equal(waitsForList('new-note', [folderTarget], false), false);
+});
 
 await test('the menu of a note row holds more than one row', () => {
   // Issue 255: the menu of a note row had one item.

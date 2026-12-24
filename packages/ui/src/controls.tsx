@@ -50,7 +50,7 @@ import {
 import {
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
+  DisclosureIcon,
   SearchIcon,
   PlusIcon,
 } from './icons.tsx';
@@ -776,7 +776,7 @@ export function CollapsibleSection({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onToggle(!open)}
-        glyph={open ? <ChevronDownIcon /> : <ChevronRightIcon />}
+        glyph={<DisclosureIcon open={open} />}
       >
         <span data-disclosure-label="" className="flex-1 text-left text-muted">
           {title}

@@ -279,6 +279,8 @@ overrides:
   drizzle-orm>@electric-sql/pglite: '-'
   better-auth>drizzle-kit: '-'
 
+packageExtensionsChecksum: sha256-jJLGXPWd/BZN+myx9xILipK1xrrAGeXRn2paqQDDu5w=
+
 patchedDependencies:
   mermaid@12.4.1: 513693d6f689c6d89194faf7fb1d401a38276711747cf63cdfc073b96ec92276
   micromark@4.0.3: 6d5c0b5926a0654dd9f759d28c3e3deaf68f44132b970d5561c22385e2566d3c
@@ -4820,7 +4822,6 @@ snapshots:
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.8.1
-    optional: true
 
   '@esbuild-kit/core-utils@3.3.2':
     dependencies:
@@ -5177,7 +5178,6 @@ snapshots:
   '@img/sharp-wasm32@0.35.6':
     dependencies:
       '@emnapi/runtime': 1.11.3
-    optional: true
 
   '@img/sharp-webcontainers-wasm32@0.35.6':
     dependencies:
@@ -7525,6 +7525,7 @@ snapshots:
   sharp@0.35.6(@types/node@26.6.12):
     dependencies:
       '@img/colour': 1.1.0
+      '@img/sharp-wasm32': 0.35.6
       detect-libc: 2.1.2
       semver: 7.8.6
     optionalDependencies:
