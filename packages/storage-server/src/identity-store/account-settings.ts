@@ -127,7 +127,8 @@ export function accountSettings(
         `update account_preferences set theme=$2, theme_family=$3, spell_check=$4,
             time_zone=$5, time_zone_automatic=$6, automatic_reminder_minutes=$7,
             task_all_workspaces=$8, task_show_name=$9, task_list_sorts=$10,
-            start_view=$11, usage_analytics=$12, updated_at=now() where account_id=$1`,
+            start_view=$11, usage_analytics=$12, display=display || $13::jsonb,
+            updated_at=now() where account_id=$1`,
         [
           accountId,
           preferences.appearance,
@@ -141,6 +142,7 @@ export function accountSettings(
           preferences.tasks.listSorts,
           preferences.startView,
           preferences.usageAnalytics,
+          preferences.display,
         ],
       );
       return true;

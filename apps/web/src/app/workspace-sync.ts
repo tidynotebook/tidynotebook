@@ -6,11 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  createSyncEngine,
-  type LocalStore,
-  type SyncNotice,
-} from '@tidynotebook/sync';
+import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { watchPageAway } from '../lib/page-away.ts';
@@ -19,6 +15,7 @@ import {
   noticeNeedsConsent,
   noticeReadsQueue,
   noticeRechecksAccount,
+  notLoadedSyncState,
   startingSyncState,
   syncQueueOf,
   syncStateOfNotice,
@@ -30,12 +27,32 @@ import {
 import { useCopyCheck } from './copy-check.ts';
 import { useInputHold } from './input-hold.ts';
 import { SessionContext } from './session-context.ts';
-import { type SyncValue, NoticesContext } from './sync-context.ts';
+import {
+  type SyncValue,
+  NoticesContext,
+  SyncLoadFailedContext,
+} from './sync-context.ts';
 import { useSyncSession } from './sync.ts';
 import { useWaitingWords } from './waiting-words.ts';
 
 const isOnline = (): boolean =>
   typeof navigator === 'undefined' || navigator.onLine;
+
+/** Follows the connection of the browser, also before the engine loads. */
+function useConnection(): boolean {
+  const [online, setOnline] = useState(isOnline);
+  useEffect(() => {
+    const follow = (): void => setOnline(isOnline());
+    follow();
+    window.addEventListener('online', follow);
+    window.addEventListener('offline', follow);
+    return () => {
+      window.removeEventListener('online', follow);
+      window.removeEventListener('offline', follow);
+    };
+  }, []);
+  return online;
+}
 
 /**
  * What the engine of one workspace reported.
@@ -70,13 +87,17 @@ export function useWorkspaceSync(
   accountId: string | null,
   workspaceId: string | null,
 ): SyncValue {
-  const { state, setState, noteName, setNoteName } = useSyncReport(workspaceId);
-  const [online, setOnline] = useState(isOnline);
+  const report = useSyncReport(workspaceId);
+  const { setState, noteName, setNoteName } = report;
+  const online = useConnection();
+  const notices = useContext(NoticesContext);
+  const loadFailed = useContext(SyncLoadFailedContext) && online;
+  const state =
+    notices === null && loadFailed ? notLoadedSyncState : report.state;
   const { check, freshness } = useCopyCheck(online, state);
   const hold = useInputHold(store, accountId, workspaceId, online, state);
   const savingWords = useWaitingWords(store, accountId, workspaceId);
   const syncSession = useSyncSession();
-  const notices = useContext(NoticesContext);
   const { recheck: recheckAccount, error: accountProblem } =
     useContext(SessionContext);
   const accountConfirmed = useRef(false);
@@ -84,22 +105,20 @@ export function useWorkspaceSync(
   const wake = useRef<() => void>(() => {});
 
   useEffect(() => {
-    if (
-      store === null ||
-      accountId === null ||
-      workspaceId === null ||
-      notices === null
-    ) {
+    const isOpen = store !== null && accountId !== null && workspaceId !== null;
+    // The copy is on the screen before the engine loads, so its check starts
+    // here, together with the hold of its input.
+    if (isOpen) check.open({ store, accountId, workspaceId }, hold.read);
+    else check.clear();
+    if (!isOpen || notices === null) {
       setState(startingSyncState);
       setNoteName(null);
-      check.clear();
       return;
     }
     const activeStore = store;
     const activeAccount = accountId;
     const activeWorkspace = workspaceId;
     const controller = new AbortController();
-    check.open({ store, accountId, workspaceId }, hold.read);
     // The tab that holds the lease reads the feed for this one, and it can
     // rest for minutes on a healthy stream, so the check asks it for a pass.
     notices.requestPull(activeWorkspace);
@@ -138,7 +157,7 @@ export function useWorkspaceSync(
       if (noticeReadsQueue(notice)) readQueue();
       if (notice.kind === 'current') check.read();
     };
-    const engine = createSyncEngine(store, accountId, workspaceId, {
+    const engine = notices.createEngine(store, accountId, workspaceId, {
       announce: savingWords(onNotice, controller.signal),
       ownerId: syncSession.ownerId,
       lease: notices.gate,
@@ -197,13 +216,11 @@ export function useWorkspaceSync(
       }
     });
     const onOnline = (): void => {
-      setOnline(true);
       setState(syncStateOnline);
       readQueue();
       requestSync();
     };
     const onOffline = (): void => {
-      setOnline(false);
       setState({ kind: 'waiting' });
     };
     const back = createCopyReturn({
