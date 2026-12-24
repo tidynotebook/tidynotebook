@@ -1,5 +1,5 @@
 /**
- * The text settings of a note and the accent of the app.
+ * The text settings of a note, the accent of the app and the space in lists.
  *
  * The choice is kept on this device first, with the custom properties that it
  * sets, so the script of `apps/web/index.html` applies them before the first
@@ -14,6 +14,7 @@ import {
   displayPreferencesOf,
   type DisplayPreferences,
   type LineWidth,
+  type ListSpacing,
   type WritingFont,
 } from '@tidynotebook/core';
 import { infoTextProperty } from './first-paint.ts';
@@ -41,6 +42,15 @@ const families: Readonly<Record<WritingFont, string>> = {
   mono: 'var(--font-mono)',
 };
 
+/** The space above and below the text of a row, in steps of `--spacing`. */
+const rows: Readonly<
+  Record<ListSpacing, { readonly tree: number; readonly list: number }>
+> = {
+  compact: { tree: 0.5, list: 1 },
+  standard: { tree: 1, list: 2 },
+  roomy: { tree: 1.5, list: 3 },
+};
+
 /**
  * The custom properties of a choice.
  *
@@ -51,11 +61,14 @@ export function displayProperties(
 ): Readonly<Record<string, string>> {
   const scale = display.textSize / defaultDisplayPreferences.textSize;
   const measure = measures[display.lineWidth];
+  const { tree, list } = rows[display.listSpacing];
   return {
     '--text-note': `${String(scale)}rem`,
     '--container-note':
       measure === null ? '100%' : `${String(measure * scale)}rem`,
     '--font-note': families[display.writingFont],
+    '--spacing-tree-row': `calc(${String(tree)} * var(--spacing))`,
+    '--spacing-list-row': `calc(${String(list)} * var(--spacing))`,
   };
 }
 
@@ -88,6 +101,8 @@ type KeptDisplay = {
   readonly chosen: boolean;
   /** True when the person chose the accent on this device. */
   readonly accentChosen: boolean;
+  /** True when the person chose the space in lists on this device. */
+  readonly spacingChosen: boolean;
 };
 
 /** Reads the kept choice, or `null` when this device holds none. */
@@ -101,6 +116,7 @@ export function keptDisplay(source: string | null): KeptDisplay | null {
       display: displayPreferencesOf(members.get('display')),
       chosen: members.get('chosen') === true,
       accentChosen: members.get('accentChosen') === true,
+      spacingChosen: members.get('spacingChosen') === true,
     };
   } catch {
     return null;
@@ -124,6 +140,9 @@ export function followedDisplay(
   return {
     ...(kept.chosen ? kept.display : stored),
     accent: kept.accentChosen ? kept.display.accent : stored.accent,
+    listSpacing: kept.spacingChosen
+      ? kept.display.listSpacing
+      : stored.listSpacing,
   };
 }
 
@@ -195,6 +214,7 @@ export function showDisplay(
     {
       chosen: kept?.chosen === true,
       accentChosen: kept?.accentChosen === true,
+      spacingChosen: kept?.spacingChosen === true,
       display:
         stored === undefined && kept !== null
           ? kept.display
@@ -223,12 +243,13 @@ export function paintChange(
   family: ThemeFamily,
 ): boolean {
   const kept = readKept();
-  const { accent, ...text } = change;
+  const { accent, listSpacing, ...text } = change;
   return apply(
     {
       display: { ...current, ...kept?.display, ...change },
       chosen: kept?.chosen === true || Object.keys(text).length > 0,
       accentChosen: kept?.accentChosen === true || accent !== undefined,
+      spacingChosen: kept?.spacingChosen === true || listSpacing !== undefined,
     },
     family,
   );

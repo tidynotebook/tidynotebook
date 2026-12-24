@@ -3,10 +3,11 @@ import type { Task } from '@tidynotebook/core';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
-import { focusOrHeading, pageHeading, rowFocusTarget } from './row-focus.ts';
+import { rowFocusTarget } from './row-focus.ts';
 import type { TaskCommands } from './task-commands.ts';
 import type { RowActions } from './task-list-row.tsx';
 import { taskPanelFieldId } from './task-panel-field.ts';
+import type { TaskChangeActions } from './use-task-changes.ts';
 import type { useTaskSelection } from './use-task-selection.ts';
 
 /**
@@ -20,7 +21,7 @@ export function useRowActions({
   complete,
   startEdit,
   focused,
-  addButton,
+  changes,
   fail,
 }: {
   commands: TaskCommands;
@@ -29,7 +30,7 @@ export function useRowActions({
   complete: RowActions['complete'];
   startEdit: RowActions['edit'];
   focused: RowActions['focused'];
-  addButton: () => HTMLElement | null;
+  changes: TaskChangeActions;
   fail: (message?: string) => void;
 }) {
   const side = useContext(FrameSideTarget);
@@ -44,25 +45,6 @@ export function useRowActions({
     } catch {
       fail('The copy could not be saved on this device.');
     }
-  }
-
-  async function trash(task: Task, trigger: Element | null) {
-    const opener = trigger instanceof HTMLElement ? trigger : null;
-    const row = opener?.closest('[data-task-row]');
-    const next = opener && (rowFocusTarget(opener, 1, 'task') ?? addButton());
-    const heading = opener && pageHeading(opener);
-    try {
-      await commands.trash(task);
-    } catch {
-      fail();
-      return;
-    }
-    if (selected && taskKey(selected) === taskKey(task)) selection.close();
-    if (
-      row?.contains(document.activeElement) ||
-      (row && !row.isConnected && document.activeElement === document.body)
-    )
-      focusOrHeading(next, heading);
   }
 
   const rowActions: RowActions = {
@@ -85,7 +67,12 @@ export function useRowActions({
     },
     focused,
     copy,
-    trash,
+    reschedule: changes.askDate,
+    prioritize: changes.prioritize,
+    trash: (task, opener) =>
+      changes.trash(task, opener, () => {
+        if (selected && taskKey(selected) === taskKey(task)) selection.close();
+      }),
   };
   const actions = useRef(rowActions);
   useLayoutEffect(() => {

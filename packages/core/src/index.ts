@@ -299,14 +299,7 @@ export { isOperationalError, OperationalError } from './files/ports.ts';
 export * from './files/commit.ts';
 export { answeredRevisions } from './files/held-saves.ts';
 export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
-export {
-  archiveBytesAllowed,
-  archiveEntriesAllowed,
-  archiveNamesAllowed,
-  maxArchiveBytes,
-  maxArchiveEntries,
-  maxArchiveNameBytes,
-} from './files/archive.ts';
+export * from './files/archive.ts';
 export {
   importPartBytes,
   importPartRanges,
@@ -594,10 +587,9 @@ export {
   isTemplatePath,
   templateFolderProblem,
 } from './templates/model.ts';
-export {
-  readTemplateSettings,
-  updateTemplateSettings,
-} from './templates/settings.ts';
+export * from './templates/settings.ts';
+export * from './favorites/model.ts';
+export * from './favorites/service.ts';
 export type {
   DailyNoteLayout,
   DailyNoteLayoutProblem,
@@ -845,6 +837,7 @@ export type {
 
 export {
   defaultTaskPreferences,
+  taskPreferencesOf,
   type TaskPreferences,
   type TaskPreferencesChange,
 } from './tasks/preferences.ts';
@@ -855,7 +848,6 @@ export {
   taskListSorts,
   type SortableTaskList,
   type TaskListSort,
-  type TaskListSorts,
 } from './tasks/sort-choice.ts';
 
 export type {

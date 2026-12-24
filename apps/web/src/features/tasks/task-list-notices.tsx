@@ -5,7 +5,7 @@ import type { TaskListModel } from './use-task-list.ts';
 // A change message is rare, so the toast loads with the first one and stays
 // off the first screen of Tasks.
 const ChangeToast = lazy(async () => ({
-  default: (await import('./change-toast.ts')).ChangeToast,
+  default: (await import('./change-toast.tsx')).ChangeToast,
 }));
 const TaskRefusalNotice = lazy(() => import('./task-refusal-notice.tsx'));
 
@@ -14,9 +14,9 @@ export function TaskListNotices({ page }: { page: TaskListModel }) {
   const { workspaceId, scope, change, open, failure, linkMessage } = page;
   return (
     <>
-      {change.text && (
+      {change.notice && (
         <Suspense fallback={null}>
-          <ChangeToast message={change.text} onDismiss={change.dismiss} />
+          <ChangeToast notice={change.notice} dismiss={change.dismiss} />
         </Suspense>
       )}
       {open.refused && (

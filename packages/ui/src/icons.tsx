@@ -610,6 +610,17 @@ export function StrikethroughIcon(props: IconProps): ReactNode {
   );
 }
 
+/** A marker pen above a line, for highlighted text. */
+export function HighlightIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M9.5 11.5l6-7.5 4 3.5-6 7.5z" />
+      <path d="M9.5 11.5l-1.5 4 1.5 1.5 4-2" />
+      <path d="M4 20h16" />
+    </IconFrame>
+  );
+}
+
 /** Two angle brackets, for inline code. */
 export function CodeIcon(props: IconProps): ReactNode {
   return (
@@ -680,65 +691,6 @@ export function TableIcon(props: IconProps): ReactNode {
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M3 10h18" />
       <path d="M12 4v16" />
-    </IconFrame>
-  );
-}
-
-/** A table with a plus under it, for a new row. */
-export function TableRowAddIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <rect x="3" y="3" width="18" height="11" rx="2" />
-      <path d="M3 8.5h18" />
-      <path d="M12 17v4" />
-      <path d="M10 19h4" />
-    </IconFrame>
-  );
-}
-
-/** A table with a minus under it, for the removal of a row. */
-export function TableRowRemoveIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <rect x="3" y="3" width="18" height="11" rx="2" />
-      <path d="M3 8.5h18" />
-      <path d="M10 19h4" />
-    </IconFrame>
-  );
-}
-
-/** A table with a cross at its corner, for the removal of the whole table. */
-export function TableRemoveIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <rect x="3" y="3" width="14" height="14" rx="2" />
-      <path d="M3 8.5h14" />
-      <path d="M10 3v14" />
-      <path d="m17 17 4 4" />
-      <path d="m21 17-4 4" />
-    </IconFrame>
-  );
-}
-
-/** A table with a plus beside it, for a new column. */
-export function TableColumnAddIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <rect x="3" y="3" width="11" height="18" rx="2" />
-      <path d="M8.5 3v18" />
-      <path d="M17 12h4" />
-      <path d="M19 10v4" />
-    </IconFrame>
-  );
-}
-
-/** A table with a minus beside it, for the removal of a column. */
-export function TableColumnRemoveIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <rect x="3" y="3" width="11" height="18" rx="2" />
-      <path d="M8.5 3v18" />
-      <path d="M17 12h4" />
     </IconFrame>
   );
 }
@@ -850,6 +802,15 @@ export function TemplateIcon(props: IconProps): ReactNode {
       <rect x="3" y="3" width="18" height="7" rx="1" />
       <rect x="3" y="14" width="9" height="7" rx="1" />
       <rect x="16" y="14" width="5" height="7" rx="1" />
+    </IconFrame>
+  );
+}
+
+/** A star: a favourite of the person. */
+export function StarIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M12 3l2.75 5.8 6.25.85-4.55 4.4 1.1 6.3L12 17.3l-5.55 3.05 1.1-6.3L3 9.65l6.25-.85L12 3z" />
     </IconFrame>
   );
 }

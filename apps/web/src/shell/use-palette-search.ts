@@ -22,25 +22,8 @@ import {
   type PaletteHit,
   type PaletteNote,
 } from '../lib/palette-items.ts';
-import type { DeviceAnswer, DeviceNotes } from './device-search.ts';
-
-/**
- * The search of the device reads the plain text of each note through the
- * Markdown parser, which the first screen does not need, so it loads with
- * the first open of the palette.
- */
-let deviceSearch: Promise<typeof import('./device-search.ts')> | null = null;
-export function loadDeviceSearch(): Promise<
-  typeof import('./device-search.ts')
-> {
-  deviceSearch ??= import('./device-search.ts');
-  return deviceSearch;
-}
-
-/** Forgets the notes of the device search, when a palette loaded it. */
-export function closeLoadedDeviceSearch(): void {
-  void deviceSearch?.then((loaded) => loaded.closeDeviceSearch());
-}
+import type { DeviceAnswer } from './device-search.ts';
+import { deviceNotesOf, loadDeviceSearch } from './device-search-loader.ts';
 
 /**
  * How long the palette waits after a keystroke before it asks the server.
@@ -297,22 +280,6 @@ export function useTagsToType(
     };
   }, [wanted, store, accountId, workspaceId]);
   return found?.workspaceId === workspaceId ? found.tags : noTags;
-}
-
-/** The notes of one workspace, as the search of the device reads them. */
-export function deviceNotesOf(
-  store: LocalStore,
-  accountId: string,
-  workspaceId: string,
-): DeviceNotes {
-  return {
-    key: `${accountId}\u0000${workspaceId}`,
-    accountId,
-    workspaceId,
-    subscribe: (listener) => store.subscribe(listener),
-    read: (fileIds) =>
-      store.listSearchFiles(accountId, workspaceId, false, fileIds),
-  };
 }
 
 /**

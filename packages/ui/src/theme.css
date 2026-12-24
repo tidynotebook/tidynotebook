@@ -297,6 +297,11 @@
   --spacing-menu-row: var(--spacing);
   /* Centers the 1 px sheet rule in the 12 px footer inset, an optical position. */
   --spacing-footer-rule: calc(1.5 * var(--spacing));
+  /*
+   * The space above and below the text of a row, which a person can set
+   * (`apps/web/src/lib/display-settings.ts`). A menu keeps its own.
+   */
+  --spacing-tree-row: var(--spacing);
   --spacing-list-row: calc(2 * var(--spacing));
   /*
    * A 1 px optical offset: it keeps a small label, such as a code span or the
@@ -551,6 +556,7 @@
     var(--color-accent) 65%,
     var(--task-match-contrast-base, #000)
   );
+  --color-mark-surface: var(--notes-mark-surface, #2c3849);
   --color-success: var(
     --notes-row-text-success,
     var(--notes-success-text, #59b871)
@@ -676,6 +682,8 @@
 @custom-variant content-h5 (& h5);
 @custom-variant content-h6 (& h6);
 @custom-variant content-emphasis (& :is(strong, b));
+@custom-variant content-mark (& mark);
+@custom-variant content-mark-link (& mark a);
 @custom-variant content-th (& th);
 @custom-variant content-ul (& ul);
 @custom-variant content-task-list-item (& .task-list-item);

@@ -19,4 +19,7 @@ export const linkStyle = {
   // the source, so the cursor and the click cannot disagree.
   '.cm-np-link-open': { cursor: 'text' },
   '.cm-np-link .cm-np-bold': { color: 'inherit' },
+  // The accent text is too weak on the fill of a mark, so a link in a mark
+  // takes the ink and keeps its underline.
+  '.cm-np-html-mark .cm-np-link': { color: 'inherit' },
 };

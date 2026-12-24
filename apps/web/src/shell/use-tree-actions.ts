@@ -9,11 +9,13 @@ import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import type { PathMove } from '../lib/folder-moves.ts';
 import {
   dragItemOf,
+  favouriteOf,
   type TreeAction,
   type TreeTarget,
 } from '../lib/tree-actions.ts';
 import type { TreeMessage } from '../lib/tree-state.ts';
 import { copyText } from '../platform.ts';
+import { useFavourites } from './favourites-context.ts';
 import { useFiles } from './files-context.ts';
 import { createTreeCommands, type TreeDevice } from './tree-commands.ts';
 import type { NoteTreeProps } from './use-note-tree.ts';
@@ -58,6 +60,7 @@ export function useTreeActions({
   const navigate = useNavigate();
   const { store } = useLocalStore();
   const files = useFiles();
+  const favourites = useFavourites();
   const requestSync = useRequestSync();
   const { announce } = useDeleteNotice();
   const device = useMemo((): TreeDevice | null => {
@@ -152,6 +155,8 @@ export function useTreeActions({
       const first = targets[0];
       if (first === undefined) return;
       if (action === 'move-to-trash') void trash(targets);
+      else if (action === 'favourite')
+        favourites.toggle(targets.map(favouriteOf));
       else if (action === 'move') onMove(targets.map(dragItemOf), returnFocus);
       else if (first.kind === 'note')
         runOnNote(action, first.fileId, first.path);

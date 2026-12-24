@@ -1,0 +1,5 @@
+description: The favorites of the signed in member, in their order.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/Favorites.yaml'

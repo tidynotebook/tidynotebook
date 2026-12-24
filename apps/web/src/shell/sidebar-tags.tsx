@@ -1,8 +1,7 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { HashIcon, IconSlot, Inline, ListRow } from '@tidynotebook/ui';
 import { useSession } from '../app/session.ts';
-import { useLocalStore } from '../app/store.ts';
 import { tagsTitle } from '../lib/tags-title.ts';
 import { tagsAddress } from '../lib/tags.ts';
 import {
@@ -12,10 +11,9 @@ import {
   treeRowNameClassName,
 } from '../lib/tree-row.ts';
 import { useHasTags } from './tag-knowledge.ts';
-import { NoteTree } from './tree.tsx';
 
 /** The way to the tags, in a workspace that has some. */
-function TagsRow({
+export function SidebarTags({
   workspaceId,
   onNavigate,
 }: {
@@ -23,9 +21,8 @@ function TagsRow({
   readonly onNavigate: () => void;
 }): ReactNode {
   const { pathname } = useLocation();
-  const { store } = useLocalStore();
   const accountId = useSession().account?.accountId ?? null;
-  const hasTags = useHasTags(store, accountId, workspaceId);
+  const hasTags = useHasTags(accountId, workspaceId);
   const address = tagsAddress(workspaceId);
   const open = pathname === address;
   if (!hasTags && !open) return null;
@@ -63,17 +60,5 @@ function TagsRow({
         </Inline>
       </Inline>
     </ListRow>
-  );
-}
-
-/** What stands below All notes: the way to the tags, then the tree. */
-export function SidebarNotes(
-  props: ComponentProps<typeof NoteTree>,
-): ReactNode {
-  return (
-    <>
-      <TagsRow workspaceId={props.workspaceId} onNavigate={props.onNavigate} />
-      <NoteTree {...props} />
-    </>
   );
 }

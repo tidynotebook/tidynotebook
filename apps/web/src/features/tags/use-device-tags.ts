@@ -6,7 +6,7 @@ import { tellHasTags } from '../../shell/tag-knowledge.ts';
 import {
   deviceNotesOf,
   loadDeviceSearch,
-} from '../../shell/use-palette-search.ts';
+} from '../../shell/device-search-loader.ts';
 
 export type TagsState =
   | { readonly kind: 'reading' }

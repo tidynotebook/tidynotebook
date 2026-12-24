@@ -6,7 +6,9 @@ import { memberSettingsKey } from '../lib/member-settings.ts';
 import {
   decodeTagKnowledge,
   encodeTagKnowledge,
+  type TagKnowledge,
 } from '../lib/tag-knowledge.ts';
+import { createTagLook } from '../lib/tag-look.ts';
 import { whenIdle } from '../lib/when-idle.ts';
 import { staleness } from './device-search-protocol.ts';
 
@@ -15,17 +17,23 @@ const listeners = new Set<() => void>();
 const keyOf = (accountId: string, workspaceId: string): string =>
   memberSettingsKey('has-tags', accountId, workspaceId);
 
+const knownOf = (key: string): TagKnowledge =>
+  decodeTagKnowledge(readStored(key), Date.now());
+
 /** Keeps the answer for the sidebar of this tab and of the other tabs. */
+function keep(key: string, knowledge: TagKnowledge): void {
+  const next = encodeTagKnowledge(knowledge, Date.now());
+  if (readStored(key) === next) return;
+  writeStored(key, next);
+  for (const listener of [...listeners]) listener();
+}
+
 export function tellHasTags(
   accountId: string,
   workspaceId: string,
   hasTags: boolean,
 ): void {
-  const key = keyOf(accountId, workspaceId);
-  const next = encodeTagKnowledge(hasTags, Date.now());
-  if (readStored(key) === next) return;
-  writeStored(key, next);
-  for (const listener of [...listeners]) listener();
+  keep(keyOf(accountId, workspaceId), hasTags ? 'yes' : 'no');
 }
 
 function subscribe(listener: () => void): () => void {
@@ -37,86 +45,68 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** A change waits for the changes of the same burst, such as a download. */
-const changeLookMs = 800;
-
-/**
- * Looks for a first tag until the device finds one: one time in every note,
- * and then only in the notes that change.
- */
-function lookForTags(
-  store: LocalStore,
-  accountId: string,
-  workspaceId: string,
-): () => void {
-  const changed = new Set<string>();
-  const key = keyOf(accountId, workspaceId);
-  let all = decodeTagKnowledge(readStored(key), Date.now()) === 'unknown';
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let ended = false;
-  const look = async (): Promise<void> => {
-    const every = all;
-    const fileIds = [...changed];
-    if (!every && fileIds.length === 0) return;
-    all = false;
-    changed.clear();
-    try {
-      const { holdsTag } = await import('./find-tags.ts');
-      const files = await store.listSearchFiles(
-        accountId,
-        workspaceId,
-        false,
-        every ? undefined : fileIds,
-      );
-      const found = await holdsTag(files, () => ended);
-      if (!ended && (found || every))
-        tellHasTags(accountId, workspaceId, found);
-    } catch {
-      all ||= every;
-      for (const fileId of fileIds) changed.add(fileId);
-    }
-  };
-  const plan = (): void => {
-    timer ??= setTimeout(() => {
-      timer = null;
-      void look();
-    }, changeLookMs);
-  };
-  const cancelFirstLook = all ? whenIdle(() => void look()) : null;
-  const unsubscribe = store.subscribe((change) => {
-    if (
-      change.accountId !== accountId ||
-      (change.workspaceId !== workspaceId && change.kind !== 'reset')
-    )
-      return;
-    const made = staleness(change);
-    if (made === 'none') return;
-    if (made === 'all') all = true;
-    else if (change.fileId !== null) changed.add(change.fileId);
-    plan();
-  });
-  return () => {
-    ended = true;
-    cancelFirstLook?.();
-    unsubscribe();
-    if (timer !== null) clearTimeout(timer);
-  };
-}
-
 /** Whether this workspace has tags, as far as this device knows. */
 export function useHasTags(
-  store: LocalStore | null,
   accountId: string | null,
   workspaceId: string,
 ): boolean {
-  const has = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
     () =>
-      accountId !== null && readStored(keyOf(accountId, workspaceId)) === 'yes',
+      accountId !== null && knownOf(keyOf(accountId, workspaceId)) === 'yes',
   );
+}
+
+function later(waitMs: number, work: () => void): () => void {
+  let cancel: () => void;
+  const timer = setTimeout(() => {
+    cancel = whenIdle(work);
+  }, waitMs);
+  cancel = () => clearTimeout(timer);
+  return () => cancel();
+}
+
+/**
+ * Looks for a first tag in the open workspace. The frame runs this on every
+ * page and from its start, because a tag can come from any page and from the
+ * first download. Only the code that reads a note loads later.
+ */
+export function useTagLook(
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+): void {
+  const has = useHasTags(accountId, workspaceId);
   useEffect(() => {
     if (store === null || accountId === null || has) return;
-    return lookForTags(store, accountId, workspaceId);
+    const key = keyOf(accountId, workspaceId);
+    const look = createTagLook({
+      known: () => knownOf(key),
+      keep: (knowledge) => keep(key, knowledge),
+      holdsTag: async (fileIds, ended) => {
+        const { holdsTag } = await import('./find-tags.ts');
+        const files = await store.listSearchFiles(
+          accountId,
+          workspaceId,
+          false,
+          fileIds ?? undefined,
+        );
+        return holdsTag(files, ended);
+      },
+      later,
+    });
+    const unsubscribe = store.subscribe((change) => {
+      if (
+        change.accountId !== accountId ||
+        (change.workspaceId !== workspaceId && change.kind !== 'reset')
+      )
+        return;
+      const made = staleness(change);
+      if (made !== 'none') look.changed(made === 'all' ? null : change.fileId);
+    });
+    return () => {
+      unsubscribe();
+      look.end();
+    };
   }, [store, accountId, workspaceId, has]);
-  return has;
 }

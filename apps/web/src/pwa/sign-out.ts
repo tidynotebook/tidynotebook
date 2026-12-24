@@ -1,5 +1,9 @@
 import { signOut as signOutRequest } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
+import {
+  forgetFavourites,
+  forgetIdleFavourites,
+} from '../lib/forget-favourites.ts';
 import { forgetOpenedNotes } from '../lib/opened-notes.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
@@ -34,7 +38,10 @@ function forgetOpened(accountId: string | null): void {
   }
 }
 
-/** Removes the private data of an account and the shared items it can see. */
+/**
+ * Removes the private data of an account, the shared items it can see, its
+ * opened notes and its favourites, also with a change that waits.
+ */
 export async function clearAccount(
   store: LocalStore | null,
   accountId: string,
@@ -46,6 +53,11 @@ export async function clearAccount(
     // belongs to its account, so no other person sees it.
   }
   forgetOpened(accountId);
+  try {
+    forgetFavourites(accountId);
+  } catch {
+    // A page with no local storage holds no favourites.
+  }
   await store?.clearPrivateData(accountId);
 }
 
@@ -111,9 +123,9 @@ export async function signOutKeepingWork(
 ): Promise<void> {
   await revokeSession();
   forgetOpened(null);
-  if (store === null) return;
   try {
-    await store.clearIdleAccounts(null);
+    forgetIdleFavourites(null);
+    await store?.clearIdleAccounts(null);
   } catch {
     // Stated above.
   }

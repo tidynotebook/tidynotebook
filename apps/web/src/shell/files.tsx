@@ -19,11 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
-import type {
-  HeldPath,
-  LocalFileSummary,
-  LocalStore,
-} from '@tidynotebook/sync';
+import type { LocalStore, LocalWorkspaceFiles } from '@tidynotebook/sync';
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
@@ -42,13 +38,15 @@ import {
   type BoundedFiles,
 } from '../lib/file-load.ts';
 import { msUntilRevalidate } from '../lib/revalidate.ts';
-import { mergeNotes, namesInUse } from '../lib/note-list.ts';
+import { isListShown, namesInUse } from '../lib/note-list.ts';
 import { folderPaths } from '../lib/note-name.ts';
+import { useFavourites } from './favourites-context.ts';
 import {
   type FilesValue,
   FilesContext,
   LocalLinkNotes,
 } from './files-context.ts';
+import { useListedNotes, type ListedArea } from './use-listed-notes.ts';
 
 /**
  * The live notes of the area, in the order of the folder tree, up to the
@@ -84,42 +82,48 @@ const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
   reachedLimit: false,
 };
 
-type LocalFiles = {
+/** The files of this device, with the store and the area that they came from. */
+type LocalFiles = LocalWorkspaceFiles & {
   readonly store: LocalStore | null;
   readonly accountId: string | null;
   readonly workspaceId: string;
-  readonly files: readonly LocalFileSummary[];
 };
 
-const emptyLocalFiles: LocalFiles = {
+const noLocalFiles: LocalFiles = {
   store: null,
   accountId: null,
   workspaceId: '',
   files: [],
+  heldPaths: [],
+  synced: false,
 };
 const noLinkNotes: readonly NoteChoice[] = [];
 
-/** Whether the notes of this device are read, and the notes that a link takes. */
+/** Whether the notes of this device are of this area or not readable, and the notes that a link takes. */
 function useLocalRead(
   { value, status }: LocalQueryState<LocalFiles>,
   store: LocalStore | null,
   accountId: string | null,
   workspaceId: string,
 ) {
-  const matches =
+  const isLocalCurrent =
     value.accountId === accountId &&
     value.workspaceId === workspaceId &&
     value.store === store;
   const linkNotes = useMemo(
     () =>
-      matches
+      isLocalCurrent
         ? value.files.flatMap((file) =>
             file.kind === 'note' && !file.deleted ? [{ path: file.path }] : [],
           )
         : noLinkNotes,
-    [value.files, matches],
+    [value.files, isLocalCurrent],
   );
-  return { localRead: matches || status === 'error', linkNotes };
+  return {
+    isLocalCurrent,
+    localRead: isLocalCurrent || status === 'error',
+    linkNotes,
+  };
 }
 
 /** How long work that needs the complete list waits for the server. */
@@ -148,8 +152,9 @@ export function FilesProvider({
   const session = useSession();
   const store = useLocalStore();
   const accountId = session.account?.accountId ?? null;
-  const [serverFiles, setServerFiles] =
-    useState<BoundedFiles<WorkspaceFileSummary> | null>(null);
+  const [serverFiles, setServerFiles] = useState<
+    (BoundedFiles<WorkspaceFileSummary> & ListedArea) | null
+  >(null);
   // The list of this area has been read at least once. Only the first read
   // shows a placeholder; every later read is a background refresh that keeps
   // the rows a person is looking at.
@@ -166,29 +171,13 @@ export function FilesProvider({
       activeStore: LocalStore,
       accountId: string,
       activeWorkspace: string,
-    ) => ({
+    ): Promise<LocalFiles> => ({
+      ...(await activeStore.readWorkspaceFiles(accountId, activeWorkspace)),
       store: activeStore,
       accountId,
       workspaceId: activeWorkspace,
-      files: await activeStore.listLocalFiles(accountId, activeWorkspace),
     }),
-    emptyLocalFiles,
-    (change) =>
-      change.kind === 'draft' ||
-      change.kind === 'queue' ||
-      change.kind === 'file' ||
-      change.kind === 'purge' ||
-      change.kind === 'reset',
-  );
-
-  const emptyHeldPaths = useMemo<readonly HeldPath[]>(() => [], []);
-  const heldPaths = useLocalQuery(
-    store.store,
-    accountId,
-    workspaceId,
-    (activeStore: LocalStore, accountId: string, activeWorkspace: string) =>
-      activeStore.listHeldPaths(accountId, activeWorkspace),
-    emptyHeldPaths,
+    noLocalFiles,
     (change) =>
       change.kind === 'draft' ||
       change.kind === 'queue' ||
@@ -280,7 +269,7 @@ export function FilesProvider({
     lastReadAt.current = Date.now();
     void loadFiles(workspaceId)
       .then((loaded) => {
-        if (!cancelled) setServerFiles(loaded);
+        if (!cancelled) setServerFiles({ ...loaded, workspaceId });
       })
       .catch(() => {
         // Keep the last successful list and the local rows.
@@ -297,19 +286,24 @@ export function FilesProvider({
   }, [workspaceId, generation]);
 
   const listed = serverFiles ?? noServerFiles;
-  const notes = useMemo(
-    () => mergeNotes(listed.files, localFiles.value.files),
-    [listed.files, localFiles.value.files],
-  );
-  const names = useMemo(
-    () => namesInUse(notes, heldPaths.value),
-    [notes, heldPaths.value],
-  );
-  const { localRead, linkNotes } = useLocalRead(
+  const local = localFiles.value;
+  const { isLocalCurrent, localRead, linkNotes } = useLocalRead(
     localFiles,
     store.store,
     accountId,
     workspaceId,
+  );
+  const { notes, holdsDates } = useListedNotes(
+    store.store,
+    accountId,
+    workspaceId,
+    serverFiles,
+    local.files,
+    isLocalCurrent && local.synced,
+  );
+  const names = useMemo(
+    () => namesInUse(notes, local.heldPaths),
+    [notes, local.heldPaths],
   );
 
   // The notice counts the server rows only. A note that this device holds and
@@ -326,6 +320,12 @@ export function FilesProvider({
   );
 
   const loading = !answered;
+  const shown = isListShown({
+    answered,
+    holdsWorkspace: isLocalCurrent && local.synced,
+    holdsDates,
+    notes: notes.length,
+  });
   const complete = useAnsweredInTime(answered, workspaceId) && localRead;
   const listUnavailable = answered && serverFiles === null;
 
@@ -334,6 +334,7 @@ export function FilesProvider({
       notes,
       namesInUse: names,
       loading,
+      shown,
       complete,
       listUnavailable,
       folders: folderPaths(notes.map((note) => note.path)),
@@ -348,6 +349,7 @@ export function FilesProvider({
       notes,
       names,
       loading,
+      shown,
       complete,
       listUnavailable,
       empty,
@@ -399,6 +401,7 @@ function useEmptyFolders(
   readonly moveEmptyFolders: (fromFolder: string, toFolder: string) => void;
   readonly removeEmptyFolders: (folder: string) => void;
 } {
+  const { followFolder } = useFavourites();
   const [remembered, setRemembered] = useState<readonly string[]>(() =>
     readEmptyFolders(workspaceId),
   );
@@ -445,8 +448,9 @@ function useEmptyFolders(
         remember(next);
         return next;
       });
+      followFolder(fromFolder, toFolder);
     },
-    [remember],
+    [remember, followFolder],
   );
 
   const removeEmptyFolders = useCallback(

@@ -1,4 +1,4 @@
-/** A template preview uses the same sanitized Markdown renderer as published notes. */
+/** A preview uses the same sanitized Markdown renderer as published notes. */
 import '../../lib/markdown.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { classifyUrl, renderMarkdown } from '@tidynotebook/markdown';
@@ -10,19 +10,31 @@ import {
   Notice,
   observeInlineMathScroll,
 } from '@tidynotebook/ui';
-import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';
+import { useAttachmentUrls } from './note-editor-attachments.ts';
 
 const noUploads: ReadonlyMap<string, string> = new Map();
+const noHighlights: readonly string[] = [];
 
-/** Draws inert note content and marks filled template values only in this preview. */
-export default function TemplatePreview({
+/** Takes the addresses out of a document, so that it sends no request. */
+function withoutAddresses(parsed: Document): void {
+  for (const link of parsed.querySelectorAll('a[href]'))
+    link.removeAttribute('href');
+  for (const image of parsed.querySelectorAll('img'))
+    image.replaceWith(image.alt === '' ? 'Picture' : image.alt);
+}
+
+/** Draws inert note content, and marks the given words only in this preview. */
+export default function NotePreview({
   store,
   accountId,
   workspaceId,
   path,
   text,
   label,
-  highlights,
+  emptyText,
+  failedText,
+  highlights = noHighlights,
+  plain = false,
   fill = false,
   expandOnPhone = false,
 }: {
@@ -32,23 +44,29 @@ export default function TemplatePreview({
   readonly path: string;
   readonly text: string;
   readonly label: string;
-  readonly highlights: readonly string[];
+  readonly emptyText: string;
+  readonly failedText: string;
+  readonly highlights?: readonly string[];
+  /** No surface, address, picture or scroll of its own, for a small card. */
+  readonly plain?: boolean;
   readonly fill?: boolean;
   readonly expandOnPhone?: boolean;
 }): ReactNode {
   const host = useRef<HTMLDivElement | null>(null);
   const pathRef = useRef(path);
   pathRef.current = path;
+  // A card names a picture and does not load it.
+  const scannedText = plain ? '' : text;
   const { attachmentUrls, scan } = useAttachmentUrls(
     store,
     accountId,
     workspaceId,
     pathRef,
-    text,
+    scannedText,
     noUploads,
   );
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  useEffect(() => scan(text), [scan, text, path]);
+  useEffect(() => scan(scannedText), [scan, scannedText, path]);
   useEffect(() => {
     let active = true;
     let stopObservingMath: (() => void) | undefined;
@@ -70,14 +88,14 @@ export default function TemplatePreview({
         // Only the shared sanitizer output enters this inert document. Import
         // its nodes instead of writing HTML into the application document.
         const parsed = new DOMParser().parseFromString(html, 'text/html');
+        if (plain) withoutAddresses(parsed);
         if (
           (parsed.body.textContent ?? '').trim() === '' &&
           parsed.body.querySelector('img, hr, pre, table, input') === null
         ) {
           const empty = parsed.createElement('p');
           empty.className = 'text-muted';
-          empty.textContent =
-            'This template is empty. New notes will start blank.';
+          empty.textContent = emptyText;
           parsed.body.replaceChildren(empty);
         }
         const values = [...new Set(highlights)]
@@ -129,19 +147,17 @@ export default function TemplatePreview({
       active = false;
       stopObservingMath?.();
     };
-  }, [text, path, highlights, attachmentUrls]);
+  }, [text, path, highlights, attachmentUrls, emptyText, plain]);
   return (
     <Stack fill={fill}>
       {state === 'loading' ? (
         <LoadingState shape="note" label="Loading preview" />
       ) : null}
       {state === 'failed' ? (
-        <Notice
-          tone="problem"
-          message="The preview could not be shown. Choose the template again."
-        />
+        <Notice tone="problem" message={failedText} />
       ) : null}
       <PreviewSurface
+        plain={plain}
         fill={fill}
         expandOnPhone={expandOnPhone}
         ref={host}
