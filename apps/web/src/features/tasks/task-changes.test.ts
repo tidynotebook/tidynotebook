@@ -231,6 +231,23 @@ await test('a second press does not complete the next occurrence', async () => {
   await reopenEach(device);
 });
 
+await test('a drag does not move the next occurrence', async () => {
+  const next = {
+    ...daily,
+    occurrenceId: '0c7e4d0b-2b0a-4f6e-9a39-0f8f0a7f2d11',
+    due: { date: '2030-12-03' },
+  };
+  const device = await setUp([task, next]);
+  await device.changes.reschedule([daily], '2030-12-05');
+  assert.equal(device.shown.length, 0);
+  assert.equal((await device.queue()).length, 0);
+  await device.changes.reschedule([task, daily], '2030-12-05');
+  assert.deepEqual(
+    (await device.queue()).map(({ taskId }) => taskId),
+    ['a'],
+  );
+});
+
 await test('a second press of a day keeps the undo of the first', async () => {
   const device = await setUp([task, daily]);
   await device.changes.reschedule([task, daily], '2030-12-05');

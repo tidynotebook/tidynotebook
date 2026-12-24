@@ -1,20 +1,14 @@
 import { useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { floatingTimeAt, parseCalendarDate } from '@tidynotebook/core';
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  HeaderSlot,
-  IconButton,
-  Inline,
-  Stack,
-  weekDayClassName,
-} from '@tidynotebook/ui';
+import { Inline, Stack, weekDayClassName } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import { counted, rowsForList } from './lists.ts';
 import { useDayDrop, type TaskDrag } from './use-task-drag.ts';
 import type { TaskListModel } from './use-task-list.ts';
+import { WeekPages } from './week-pages.tsx';
 import {
+  countOfToday,
   stripDays,
   stripTitle,
   tasksPerDay,
@@ -60,7 +54,7 @@ function Day({
 }: {
   day: StripDay;
   today: boolean;
-  /** Unknown while the tasks load. */
+  /** Unknown while the tasks load, and for today in all workspaces. */
   count: number | undefined;
   /** Whether a press moves the selected tasks to the day. */
   moving: boolean;
@@ -119,19 +113,20 @@ export function WeekStrip({ page }: { page: TaskListModel }) {
   const days = stripDays(today, week);
   const todayDate = stripDays(today, 0)[0]?.date;
   const counts = tasksPerDay([...(page.openGroups ?? page.groups)]);
-  const countOf = (date: string) =>
-    page.loading
-      ? undefined
-      : date === todayDate
-        ? rowsForList(
-            'today',
-            [...page.known.tasks.values()],
-            [],
-            page.accountId,
-            page.now,
-            view.zoneOf,
-          ).length
-        : (counts.get(date) ?? 0);
+  const countOf = (date: string) => {
+    if (page.loading) return undefined;
+    const upcoming = counts.get(date) ?? 0;
+    if (date !== todayDate) return upcoming;
+    const today = rowsForList(
+      'today',
+      [...page.known.tasks.values()],
+      [],
+      page.accountId,
+      page.now,
+      view.zoneOf,
+    ).length;
+    return countOfToday({ today, upcoming, allWorkspaces: page.scope.all });
+  };
   const moved = drag.tasks?.length ?? picks.count;
   const tabStop = days.some(({ date }) => date === focusedDay)
     ? focusedDay
@@ -157,25 +152,7 @@ export function WeekStrip({ page }: { page: TaskListModel }) {
         >
           {moved ? `Move ${counted(moved)} to a day` : stripTitle(days, today)}
         </span>
-        <HeaderSlot targetWidth>
-          <IconButton
-            size="header"
-            variant="ghost"
-            label="Previous week"
-            disabled={week === 0}
-            glyph={<ChevronLeftIcon />}
-            onClick={() => setWeek(week - 1)}
-          />
-        </HeaderSlot>
-        <HeaderSlot targetWidth>
-          <IconButton
-            size="header"
-            variant="ghost"
-            label="Next week"
-            glyph={<ChevronRightIcon />}
-            onClick={() => setWeek(week + 1)}
-          />
-        </HeaderSlot>
+        <WeekPages week={week} show={setWeek} />
       </Inline>
       <div role="toolbar" aria-label="Days" className="grid grid-cols-7">
         {days.map((day) => {

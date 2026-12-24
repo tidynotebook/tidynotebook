@@ -14,6 +14,7 @@ import {
   createUndo,
   focusKeeper,
   named,
+  openOccurrencesNow,
   openTasksNow,
   shown,
   tasksNow,
@@ -91,10 +92,14 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
 
   return {
     async reschedule(pressed: readonly Task[], date: string | null) {
-      const edits = (await openTasksNow(ports, pressed)).flatMap((task) => {
-        const due = dueOn(task, date);
-        return due?.date === task.due?.date ? [] : [{ task, fields: { due } }];
-      });
+      const edits = (await openOccurrencesNow(ports, pressed)).flatMap(
+        (task) => {
+          const due = dueOn(task, date);
+          return due?.date === task.due?.date
+            ? []
+            : [{ task, fields: { due } }];
+        },
+      );
       const [first] = edits;
       if (!first) return;
       const day =

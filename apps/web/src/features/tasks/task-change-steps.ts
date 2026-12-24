@@ -69,6 +69,23 @@ export async function openTasksNow(
   });
 }
 
+const occurrenceKey = (task: Task) => `${taskKey(task)} ${task.occurrenceId}`;
+
+/**
+ * The open tasks of these that are still on the same occurrence. A task that
+ * repeats is open again after its completion, so a press or a drag that
+ * started before it must not change the next occurrence.
+ */
+export async function openOccurrencesNow(
+  ports: TaskChangePorts,
+  tasks: readonly Task[],
+) {
+  const occurrences = new Set(tasks.map(occurrenceKey));
+  return (await openTasksNow(ports, tasks)).filter((task) =>
+    occurrences.has(occurrenceKey(task)),
+  );
+}
+
 /** Waits until the page shows the last write. */
 export async function shown(ports: TaskChangePorts) {
   await ports.lastRead.current;
