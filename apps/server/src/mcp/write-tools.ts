@@ -21,7 +21,7 @@ import {
   MarkdownLimitError,
   portableRelativePath,
 } from '@tidynotebook/markdown';
-import type { Tool } from '@modelcontextprotocol/server';
+import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
@@ -154,6 +154,10 @@ function unchanged(
   };
 }
 
+export function refusal(text: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text }] };
+}
+
 export function writeTool(
   definition: Tool,
   operations: readonly OperationId[],
@@ -164,12 +168,12 @@ export function writeTool(
   ) => Promise<Record<string, unknown>>,
   scope: 'notes:write' | 'tasks:write' = 'notes:write',
   invalidInput?: string,
+  /** A wider input than the definition says, for what models send anyway. */
+  acceptedInput: Tool['inputSchema'] = definition.inputSchema,
 ): McpTool {
   const outputSchema: NonNullable<Tool['outputSchema']> =
     definition.outputSchema ?? writeOutput;
-  const validateInput = compileSchema<Record<string, unknown>>(
-    definition.inputSchema,
-  );
+  const validateInput = compileSchema<Record<string, unknown>>(acceptedInput);
   const { $schema, ...schema } = outputSchema;
   const validateOutput = compileSchema<Record<string, unknown>>({
     ...schema,
@@ -195,27 +199,20 @@ export function writeTool(
       try {
         if (!validateInput(input))
           throw new ToolFailure(
-            refusedInput(definition.inputSchema, input, invalidInput),
+            refusedInput(acceptedInput, input, invalidInput),
           );
         const body = await run(input, context.call, context.grantId);
         if (!validateOutput(body) || !fits(body))
           throw new Error('The tool answer is not valid.');
         return result(body);
       } catch (error) {
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text',
-              text:
-                error instanceof ToolFailure
-                  ? error.message
-                  : scope === 'tasks:write'
-                    ? 'The server cannot change the task. Try again later.'
-                    : 'The server cannot change the note. Try again later.',
-            },
-          ],
-        };
+        return refusal(
+          error instanceof ToolFailure
+            ? error.message
+            : scope === 'tasks:write'
+              ? 'The server cannot change the task. Try again later.'
+              : 'The server cannot change the note. Try again later.',
+        );
       }
     },
   };
