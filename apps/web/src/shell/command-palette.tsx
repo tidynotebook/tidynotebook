@@ -61,11 +61,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { paletteActions, type PaletteFrame } from './palette-actions.ts';
 import { PaletteField, PaletteStatus, StepState } from './palette-parts.tsx';
 import { PaletteRow, type Row } from './palette-row.tsx';
-import {
-  activeRowIndex,
-  pickAnnouncement,
-  type PaletteNote,
-} from '../lib/palette-items.ts';
+import { pickAnnouncement, type PaletteNote } from '../lib/palette-items.ts';
 
 import { track } from '../lib/product-analytics.ts';
 import {
@@ -73,8 +69,8 @@ import {
   useContentHits,
   useDeviceNotes,
 } from './use-palette-search.ts';
-import { usePaletteNote } from './use-palette-note.ts';
-import { groupLabel, usePaletteRows } from './use-palette-rows.ts';
+import { noteStepAnnouncement, usePaletteNote } from './use-palette-note.ts';
+import { groupLabel, markOf, usePaletteRows } from './use-palette-rows.ts';
 
 /** What the palette passes to the body of its open dialog. */
 type PaletteProps = {
@@ -195,17 +191,6 @@ function useSearchReport(
         track('search.performed', { results: countBucket(found.current) });
     },
     [],
-  );
-}
-
-/** The mark of a list: the row a person chose, or the first good row. */
-function markOf(list: readonly Row[], chosen: string | null): number {
-  // A suggested task needs a selection before Enter can open it, so the mark
-  // starts on the first row that is not a suggestion.
-  return activeRowIndex(
-    list.findIndex((row) => row.id === chosen),
-    list.length,
-    list.findIndex((row) => row.kind !== 'action' || row.suggested !== true),
   );
 }
 
@@ -374,7 +359,7 @@ function PaletteDialog({
   const emptyMessage = inStep || searching ? '' : emptyResults(typed, rows);
   const announcement =
     step === null || stepAction === null || stepChoices === null
-      ? (note.step?.label ?? '')
+      ? noteStepAnnouncement(note.step, rows.length)
       : pickAnnouncement(stepAction.label, step, stepChoices, rows.length);
   const placeholder =
     step?.placeholder ??

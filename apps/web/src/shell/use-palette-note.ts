@@ -6,6 +6,7 @@ import { applyMoves } from '../features/folders/apply-moves.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
 import {
   paletteNoteLabel,
+  resultCount,
   type NoteMatch,
   type PaletteAction,
 } from '../lib/palette-items.ts';
@@ -38,6 +39,15 @@ export type PaletteNoteStep = {
   /** True when the text of the field is a name and filters no row. */
   readonly names: boolean;
 };
+
+/** What a screen reader announces when a step on a note opens. */
+export function noteStepAnnouncement(
+  step: PaletteNoteStep | null,
+  rows: number,
+): string {
+  if (step === null) return '';
+  return step.names ? step.label : `${step.placeholder}. ${resultCount(rows)}.`;
+}
 
 export function usePaletteNote({
   store,
@@ -74,8 +84,19 @@ export function usePaletteNote({
     onClose();
   };
 
+  /** The place of the note now: another device can move it at any time. */
+  const placeOf = ({ fileId, path }: NotePlace): NotePlace => ({
+    fileId,
+    path: files.notes.find((note) => note.fileId === fileId)?.path ?? path,
+  });
+
   async function rename(note: NotePlace, typed: string): Promise<void> {
-    const plan = renamePlan({ kind: 'note', ...note }, typed, files, []);
+    const plan = renamePlan(
+      { kind: 'note', ...placeOf(note) },
+      typed,
+      files,
+      [],
+    );
     if (plan.kind === 'refused') {
       setMessage(plan.problem);
       return;
@@ -94,7 +115,7 @@ export function usePaletteNote({
   }
 
   function run(action: PaletteNoteAction, note: NotePlace): void {
-    const { fileId, path } = note;
+    const { fileId, path } = placeOf(note);
     const address = `/w/${workspaceId}/notes/${fileId}`;
     switch (action) {
       case 'open':
@@ -124,7 +145,7 @@ export function usePaletteNote({
 
   const view = ((): PaletteNoteStep | null => {
     if (step === null) return null;
-    const { name } = paletteNoteLabel(step.note.path);
+    const { name } = paletteNoteLabel(placeOf(step.note).path);
     if (step.kind === 'actions') {
       const actions = paletteNoteActions(readOnly, (id) => run(id, step.note));
       return {

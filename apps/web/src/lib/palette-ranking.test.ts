@@ -76,3 +76,16 @@ await test('a viewer cannot rename or move a note', () => {
     ['rename', 'move'],
   );
 });
+
+await test('an action that takes a note away answers to whole words alone', () => {
+  const trash = {
+    ...action('Move this note to Trash', 'delete trash remove'),
+    careful: true as const,
+  };
+  const labels = (query: string) =>
+    rankActions(query, [trash]).actions.map(({ label }) => label);
+  for (const query of ['remote', 'removed', 'delegate', 'rem', 'mtnt'])
+    assert.deepEqual(labels(query), [], query);
+  for (const query of ['remove', 'delete', 'move this note'])
+    assert.deepEqual(labels(query), [trash.label], query);
+});
