@@ -15,7 +15,13 @@ import {
 export const bindingConflict = Symbol('bindingConflict');
 export const collaborationDisabled = Symbol('collaboration disabled');
 
-/** Reads the access to a note, and its document when the head is not known. */
+/**
+ * Reads the access to a note, and its document when the head is not known.
+ *
+ * It takes no workspace lock, so a check does not wait for a save, and a write
+ * can commit between two of its statements. The notice of that write starts a
+ * new check, which corrects an older answer.
+ */
 export async function readNote(
   state: LiveState,
   connection: LiveConnection,
@@ -46,8 +52,15 @@ export async function readNote(
             current.writable &&
             current.role !== 'viewer')) &&
         !(await tx.bindNoteClient(note.fileId, note.epoch, note.clientId))
-      )
-        return bindingConflict;
+      ) {
+        // The binding also refuses when the access or the live collaboration
+        // ended after the reads above.
+        if ((await tx.liveEnabled?.()) === false) return collaborationDisabled;
+        const now = await tx.liveNoteAccess(note.fileId);
+        return now === null || now.epoch !== note.epoch
+          ? null
+          : bindingConflict;
+      }
       if (options.knownHead === current.head)
         return { ...current, bytes: null };
       const document = await tx.liveNote(note.fileId);
@@ -55,6 +68,7 @@ export async function readNote(
         ? null
         : document;
     },
+    { workspaceLock: false },
   );
 }
 
@@ -101,6 +115,20 @@ export function consentCurrent(state: LiveState, peer: Peer): boolean {
   if (peer.consentKey === consentKey(state)) return true;
   stopPeer(state, peer, 'forbidden');
   return false;
+}
+
+/** Reads the head of a room again, after the earlier steps of the room. */
+export function refreshRoom(state: LiveState, room: Room): void {
+  if (room.refreshing) return;
+  room.refreshing = true;
+  void serial(room, async () => {
+    room.refreshing = false;
+    for (const peer of room.members) {
+      if (await currentPeer(state, peer)) break;
+    }
+  }).catch(() => {
+    for (const peer of room.members) stopPeer(state, peer, 'unavailable');
+  });
 }
 
 /** Reads the access of a peer again, and stops the peer that lost it. */
