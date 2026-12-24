@@ -125,9 +125,9 @@ export function useNoteSaving(
 
   useEffect(
     () =>
-      registerOpenNote(() => {
-        session.flush();
-        return session.versions.ended();
+      registerOpenNote({
+        save: session.saveNow,
+        unwritten: session.facts.unwritten,
       }),
     [session],
   );

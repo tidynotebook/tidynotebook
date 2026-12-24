@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { registerOpenNote, saveOpenNotes } from './save-open-notes.ts';
+import {
+  hasUnwrittenWords,
+  registerOpenNote,
+  saveOpenNotes,
+} from './save-open-notes.ts';
 
 const channelName = 'notesapp-save-open-notes';
 
+const register = (save: () => Promise<void>): (() => void) =>
+  registerOpenNote({ save, unwritten: () => false });
+
 await test('each open note saves, and a failed save stops no other', async () => {
   const saved: string[] = [];
-  const closeFailing = registerOpenNote(() => Promise.reject(new Error('no')));
-  const closeOpen = registerOpenNote(async () => void saved.push('open'));
-  const closeClosed = registerOpenNote(async () => void saved.push('closed'));
+  const closeFailing = register(() => Promise.reject(new Error('no')));
+  const closeOpen = register(async () => void saved.push('open'));
+  const closeClosed = register(async () => void saved.push('closed'));
   closeClosed();
   await saveOpenNotes();
   assert.deepEqual(saved, ['open']);
@@ -27,8 +34,21 @@ await test('a note that another tab has open saves too', async (t) => {
   await heard;
 
   const { promise: saved, resolve: save } = Promise.withResolvers<void>();
-  const close = registerOpenNote(async () => save());
+  const close = register(async () => save());
   t.after(close);
   otherTab.postMessage(null);
   await saved;
+});
+
+await test('a note tells that this device does not hold its words', () => {
+  let isWritten = true;
+  const save = (): Promise<void> => Promise.resolve();
+  const closeWritten = register(save);
+  const close = registerOpenNote({ save, unwritten: () => !isWritten });
+  assert.equal(hasUnwrittenWords(), false);
+  isWritten = false;
+  assert.equal(hasUnwrittenWords(), true);
+  close();
+  assert.equal(hasUnwrittenWords(), false);
+  closeWritten();
 });

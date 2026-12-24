@@ -300,16 +300,94 @@ await test('a pause writes the draft, and a longer pause creates one version', a
 });
 
 await test('a save on demand ends after the version of the last keys', async () => {
-  const { session, type, clock, versions } = openNote();
+  const { promise: stored, resolve: store } = Promise.withResolvers<void>();
+  const texts: string[] = [];
+  const { session, type, clock } = openNote({
+    store: {
+      checkpoint: async ({ text }) => {
+        await stored;
+        texts.push(text);
+        return null;
+      },
+    },
+  });
   type('Text a');
-  session.flush();
-  await session.versions.ended();
-  assert.deepEqual(
-    versions.map(({ text }) => text),
-    ['Text a'],
-  );
+  const saved = session.saveNow().then(() => texts.length);
+  await settle();
+  assert.deepEqual(texts, []);
+  store();
+  assert.equal(await saved, 1);
+  assert.equal(session.facts.unwritten(), false);
+  assert.deepEqual(texts, ['Text a']);
   await clock.pass(10_000);
-  assert.equal(versions.length, 1);
+  assert.equal(texts.length, 1);
+});
+
+await test('a save on demand ends after the draft of a note that gets no version', async () => {
+  for (const input of [
+    { readOnly: true },
+    { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
+  ]) {
+    const texts: string[] = [];
+    const { session, type, versions } = openNote({
+      input,
+      store: {
+        saveDraft: async ({ text }) => {
+          await new Promise((done) => setTimeout(done, 20));
+          texts.push(text);
+        },
+      },
+    });
+    type('Text a');
+    await session.saveNow();
+    assert.equal(session.facts.unwritten(), false);
+    assert.deepEqual(versions, []);
+    assert.equal(texts.at(-1), 'Text a');
+  }
+});
+
+await test('a save on demand writes the draft that a full device refused before', async () => {
+  let isFull = true;
+  const { session, type, clock, versions } = openNote({
+    input: { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
+    store: {
+      saveDraft: async () => {
+        if (isFull) throw new LocalStorageError('quota', 'Full.');
+      },
+    },
+  });
+  type('Text a');
+  await clock.pass(10_000);
+  assert.equal(session.facts.unwritten(), true);
+  isFull = false;
+  await session.saveNow();
+  assert.equal(session.facts.unwritten(), false);
+  assert.deepEqual(versions, []);
+});
+
+await test('a save on demand tells that a full device did not take the words', async () => {
+  let isFull = true;
+  const whenFree = async (): Promise<void> => {
+    if (isFull) throw new LocalStorageError('quota', 'Full.');
+  };
+  const { session, type } = openNote({
+    store: {
+      appendNoteWork: whenFree,
+      saveDraft: whenFree,
+      checkpoint: async () => {
+        await whenFree();
+        return null;
+      },
+    },
+  });
+  await session.saveNow();
+  assert.equal(session.facts.unwritten(), false);
+  type('Text a');
+  await session.saveNow();
+  assert.equal(session.facts.unwritten(), true);
+  isFull = false;
+  await session.saveNow();
+  assert.equal(session.facts.unwritten(), false);
 });
 
 await test('leaving the note writes the work before the document closes', async () => {
@@ -940,7 +1018,7 @@ await test('a note in Trash gets no version, and a refused move lifts that', asy
   refuse = false;
   type('Text ab');
   assert.equal(await session.trash(), 'trashed');
-  session.flush();
+  await session.saveNow();
   await settle();
   assert.equal(versions.length, 1);
 });
