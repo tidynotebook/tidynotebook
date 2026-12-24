@@ -123,6 +123,13 @@ export function ApplicationNotices({
         onFlushDrafts={flushNoteDraft}
         onStopQueue={syncSession.stop}
       />
+      {sync.state.kind === 'not-loaded' && (
+        <FailureNotice
+          message="Sync did not load. Your work is on this device. Reload to send it."
+          action="Reload"
+          run={() => window.location.reload()}
+        />
+      )}
       <Suspense fallback={null}>
         <SharedItemNotice frame={frame} />
       </Suspense>

@@ -83,6 +83,7 @@ export function syncProblemLine(input: SaveFacts): string | null {
       return 'Download paused';
     case 'consent':
     case 'delete-refused':
+    case 'not-loaded':
     case 'stopped':
       return 'Upload paused';
     default:

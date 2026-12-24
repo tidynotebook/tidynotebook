@@ -1,4 +1,8 @@
 import type { WorkspaceIcon } from './icon.ts';
+import type {
+  DisplayPreferences,
+  DisplayPreferencesChange,
+} from './display-preferences.ts';
 import type { AccountChannels } from '../tasks/channels.ts';
 import type {
   TaskPreferences,
@@ -58,6 +62,7 @@ export type Preferences = {
    */
   readonly usageAnalyticsPeriod?: string;
   readonly startView: StartView | null;
+  readonly display: DisplayPreferences;
 };
 
 /**
@@ -108,6 +113,7 @@ export type PreferencesChange = {
   readonly spellCheck?: boolean | undefined;
   readonly usageAnalytics?: boolean | undefined;
   readonly startView?: string | undefined;
+  readonly display?: DisplayPreferencesChange;
 };
 
 /** What an account reads about itself besides its settings. */
