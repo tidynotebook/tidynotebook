@@ -14,8 +14,8 @@ BEGIN
     JOIN public.auth_oauth_consent c ON c.id = s.grant_id
     JOIN public.account_identities ai ON ai.auth_user_id = c.user_id
     WHERE s.grant_id = p_grant AND ai.account_id = account;
-  IF source IS NULL THEN
-    -- A grant that ends at this moment gets no source, and the save does not wait for it.
+  -- A save waits for no other save and for no end of a grant. It has no source then.
+  IF source IS NULL AND pg_try_advisory_xact_lock(hashtextextended('notesapp:app-source:' || p_grant, 0)) THEN
     PERFORM 1 FROM public.auth_oauth_consent c
       JOIN public.account_identities ai ON ai.auth_user_id = c.user_id
       WHERE c.id = p_grant AND ai.account_id = account

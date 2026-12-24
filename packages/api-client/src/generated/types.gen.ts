@@ -1610,11 +1610,11 @@ export type HistoryRevisionItem = {
      */
     contributors?: Array<RevisionContributor>;
     /**
-     * The connected app that made this revision for an account. Absent when a person made it in the application or with an API key.
+     * The connected app that made this revision for the account that reads it. Absent when no app made it, and for each other reader.
      */
     app?: {
         /**
-         * The name that the app claims. Only the account that connected the app gets it, and only while the app has access. Null for each other reader, and when the app gave no name.
+         * The name that the app claims, while it has access. Null after its access ends, and when the app gave no name.
          */
         name: string | null;
     };

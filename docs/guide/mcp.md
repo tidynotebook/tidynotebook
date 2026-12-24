@@ -128,8 +128,8 @@ Each version that an agent made for you shows **through** and the name that the
 agent gives itself. Select a version to see the change, or select **Restore** to
 go back to an older version.
 
-Only you see the name. Other members of the workspace see **through a connected
-app**. After you disconnect the agent, you see that text too.
+Only you see this mark. Other members of the workspace see only your name. After
+you disconnect the agent, you see **through a connected app**, without its name.
 
 A version from before Tidy Notebook kept this mark shows nothing.
 

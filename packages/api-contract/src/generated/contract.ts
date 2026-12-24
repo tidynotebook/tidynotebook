@@ -17606,7 +17606,7 @@ export const operations: readonly OperationEntry[] = [
                   },
                   "app": {
                     "type": "object",
-                    "description": "The connected app that made this revision for an account. Absent when a person made it in the application or with an API key.",
+                    "description": "The connected app that made this revision for the account that reads it. Absent when no app made it, and for each other reader.",
                     "additionalProperties": false,
                     "required": [
                       "name"
@@ -17618,7 +17618,7 @@ export const operations: readonly OperationEntry[] = [
                           "null"
                         ],
                         "maxLength": 256,
-                        "description": "The name that the app claims. Only the account that connected the app gets it, and only while the app has access. Null for each other reader, and when the app gave no name."
+                        "description": "The name that the app claims, while it has access. Null after its access ends, and when the app gave no name."
                       }
                     }
                   }

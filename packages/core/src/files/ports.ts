@@ -531,8 +531,8 @@ export type HistoryRevision = {
     readonly colorSlot?: number | undefined;
   }[];
   /**
-   * Present when a connected app wrote this revision. Only the account that
-   * connected the app reads its name, and only while the app has access.
+   * Present when a connected app wrote this revision for the account that
+   * reads it. The name is present only while the app has access.
    */
   readonly app?: { readonly name: string | null };
 

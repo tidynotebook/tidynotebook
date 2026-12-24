@@ -47,8 +47,8 @@ BEGIN
     JOIN public.auth_oauth_consent c ON c.id = s.grant_id
     JOIN public.account_identities ai ON ai.auth_user_id = c.user_id
     WHERE s.grant_id = p_grant AND ai.account_id = account;
-  IF source IS NULL THEN
-    -- A grant that ends at this moment gets no source, and the save does not wait for it.
+  -- A save waits for no other save and for no end of a grant. It has no source then.
+  IF source IS NULL AND pg_try_advisory_xact_lock(hashtextextended('notesapp:app-source:' || p_grant, 0)) THEN
     PERFORM 1 FROM public.auth_oauth_consent c
       JOIN public.account_identities ai ON ai.auth_user_id = c.user_id
       WHERE c.id = p_grant AND ai.account_id = account
@@ -77,14 +77,16 @@ BEGIN
   END IF;
   RETURN QUERY SELECT r.id, own.name
     FROM public.revisions r
-    JOIN public.app_changes a ON a.workspace_id = r.workspace_id AND a.changeset_id = r.changeset_id
+    JOIN public.changesets ch ON ch.workspace_id = r.workspace_id AND ch.id = r.changeset_id
+      AND ch.actor_account_id = public.notesapp_current_account()
+    JOIN public.app_changes a ON a.workspace_id = ch.workspace_id AND a.changeset_id = ch.id
     LEFT JOIN LATERAL (
       SELECT nullif(left(btrim(cl.name), 256), '') AS name
       FROM public.app_sources s
       JOIN public.auth_oauth_consent c ON c.id = s.grant_id
       JOIN public.auth_oauth_client cl ON cl.client_id = c.client_id
       JOIN public.account_identities ai ON ai.auth_user_id = c.user_id
-      WHERE s.id = a.source_id AND ai.account_id = public.notesapp_current_account()
+      WHERE s.id = a.source_id AND ai.account_id = ch.actor_account_id
     ) own ON true
     WHERE r.workspace_id = p_workspace AND r.id = ANY(p_revisions);
 END $function$;

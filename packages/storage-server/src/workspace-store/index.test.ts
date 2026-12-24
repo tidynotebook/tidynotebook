@@ -76,7 +76,7 @@ void test('a retry of a save answers the first save, and writes nothing', async 
   );
 });
 
-void test('history names the app of a save only to its owner, until its access ends', async () => {
+void test('history marks the save of an app only for its owner, with a name until its access ends', async () => {
   const person = await owner();
   const { actor, workspaceId } = person;
   const member = await signUp(database, 'reader');
@@ -100,7 +100,7 @@ void test('history names the app of a save only to its owner, until its access e
     ).revisions.map(({ text, app: writer }) => [text, writer]);
   assert.deepEqual(await marks(actor), [['One', { name: 'Paper Boat' }]]);
   assert.deepEqual(await marks(actorOf(member, workspaceId, 'editor')), [
-    ['One', { name: null }],
+    ['One', undefined],
   ]);
 
   await database.admin.query('delete from auth_oauth_consent where id = $1', [
