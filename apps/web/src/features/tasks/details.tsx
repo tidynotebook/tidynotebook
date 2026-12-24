@@ -29,6 +29,7 @@ import { TaskFieldRow } from './task-choices.tsx';
 import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
+import { sourceNote } from './note-source.ts';
 import { TaskSource } from './source.tsx';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
 import { SetupHint } from '../setup-hints/setup-hint.tsx';
@@ -316,6 +317,7 @@ export function TaskDetails({
             <div id={taskPanelFieldId('source')}>
               <TaskSource
                 url={task.source?.url ?? null}
+                note={sourceNote(task)}
                 readOnly={readOnly}
                 editRequest={0}
                 save={(url) => edit({ source: { url } })}

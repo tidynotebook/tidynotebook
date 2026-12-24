@@ -27,6 +27,7 @@ import {
 } from './note-actions-context.ts';
 import { useNoteActionsForRole } from './note-actions-for-role.ts';
 import type { NoteSession } from './note-session.ts';
+import { useMakeTask } from './use-make-task.tsx';
 import { useHeadingLinks } from './use-heading-links.tsx';
 import { usePrintNote } from './use-print-note.ts';
 
@@ -101,6 +102,7 @@ export function useNoteCommands({
   });
   const copy = useCopyNote(viewRef, workspaceId, fileId);
   const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
+  const makeTask = useMakeTask(viewRef, source, inputBlocked);
   const printNote = usePrintNote(
     { ...source, recentAttachments },
     textRef,
@@ -153,6 +155,7 @@ export function useNoteCommands({
       deleteAndLeave,
       moveToFolder: () => onMoveToFolder?.(),
       duplicate,
+      makeTask: makeTask.run,
       attachImage: () => fileInputRef.current?.click(),
       exportMarkdown: () => {
         void downloadNote(workspaceId, fileId).catch((failure: unknown) => {
@@ -183,6 +186,7 @@ export function useNoteCommands({
       printNote,
       copy.run,
       headingLinks.action,
+      makeTask.run,
       insertTemplate,
       setNotice,
       viewRef,
@@ -204,6 +208,6 @@ export function useNoteCommands({
     },
     nameInputRef,
     fileInputRef,
-    toast: headingLinks.toast ?? copy.toast,
+    toast: makeTask.toast ?? headingLinks.toast ?? copy.toast,
   };
 }

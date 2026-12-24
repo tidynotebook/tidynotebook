@@ -104,6 +104,7 @@ export {
 } from './live-preview/delimiter-row.ts';
 export type { PreviewNode } from './live-preview/structure.ts';
 export { contentText, headingLevel } from './heading-text.ts';
+export { taskLines } from './task-lines.ts';
 export type {
   DiagramHandle,
   ImageOpenRequest,
