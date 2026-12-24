@@ -202,7 +202,9 @@ export default function ConsentPage({
         <ConsentFooter
           email={account.email}
           disabled={busy}
-          onSignOut={session.signOut}
+          onSignOut={() => {
+            void session.signOut();
+          }}
         />
       }
     >

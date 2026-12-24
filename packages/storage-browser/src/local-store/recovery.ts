@@ -95,7 +95,7 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
       entry: RecoveryInput,
     ): Promise<RecoveryRecord> {
       const record = await guard('keeping a recovery copy', () =>
-        db.transaction('rw', tables.recovery, () =>
+        db.transaction('rw', tables.recovery, async () =>
           writeRecovery(ctx, accountId, workspaceId, entry),
         ),
       );

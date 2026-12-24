@@ -7,6 +7,7 @@
  * during an import.
  */
 import type { LocalStoreContext } from './shared.ts';
+import type { DeletedWords } from './deleted-words.ts';
 import type { DraftsSlice } from './drafts.ts';
 import type { VersionsSlice } from './versions.ts';
 import type { FileActionsSlice } from './file-actions.ts';
@@ -55,6 +56,9 @@ function versionsOnDemand(ctx: LocalStoreContext): VersionsSlice {
     },
     async readRevisionText(...args) {
       return (await load()).readRevisionText(...args);
+    },
+    async waitingWords(...args) {
+      return (await load()).waitingWords(...args);
     },
     async readNoteDocument(...args) {
       return (await load()).readNoteDocument(...args);
@@ -176,6 +180,15 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
   };
 }
 
+function deletedWordsOnDemand(ctx: LocalStoreContext): DeletedWords {
+  return {
+    async setDeletedHere(...args) {
+      const { createDeletedWords } = await import('./deleted-words.ts');
+      return createDeletedWords(ctx).setDeletedHere(...args);
+    },
+  };
+}
+
 /** The on-demand part of the port. */
 export function createOnDemandSlices(ctx: LocalStoreContext) {
   return {
@@ -185,5 +198,6 @@ export function createOnDemandSlices(ctx: LocalStoreContext) {
     ...queueOnDemand(ctx),
     ...recoveryOnDemand(ctx),
     ...snapshotOnDemand(ctx),
+    ...deletedWordsOnDemand(ctx),
   };
 }

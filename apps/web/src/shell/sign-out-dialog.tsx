@@ -13,20 +13,30 @@ import {
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
+import type { WaitingWork } from '../lib/waiting-words.ts';
 import {
   signOut as endSession,
   revokeSessionViaClient,
 } from '../pwa/sign-out.ts';
 
 /** What Sign out found waiting on this device. */
-export type Waiting = 'unsent' | 'unknown';
+export type Waiting = Exclude<WaitingWork, 'none'>;
 
-/** The text of the confirmation for one state of the waiting saves. */
-function signOutQuestion(waiting: Waiting): string {
-  return waiting === 'unsent'
-    ? 'Some saves have not reached the server yet. Keep them on this device for the next sign-in, or remove them now.'
-    : 'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.';
-}
+/** The text of the confirmation for each state of the waiting saves. */
+const questions: Record<Waiting, string> = {
+  unsent:
+    'Some changes are only on this device. Keep them here for the next sign-in, or remove them now.',
+  unwritten:
+    'This device did not store the last words of the open note yet. A sign-out can remove them. Copy them to a safe place first.',
+  unknown:
+    'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.',
+};
+
+const signOutLabels: Record<Waiting, string> = {
+  unsent: 'Sign out and keep them',
+  unwritten: 'Sign out anyway',
+  unknown: 'Sign out',
+};
 
 /** Asks how to sign out while saves wait, then signs out. */
 export function SignOutDialog({
@@ -53,7 +63,7 @@ export function SignOutDialog({
     const activeStore = store.store;
     if (!discard || activeStore === null || accountId === null) {
       onClose();
-      session.signOut();
+      void session.signOut();
       return;
     }
     const online = typeof navigator === 'undefined' ? true : navigator.onLine;
@@ -84,7 +94,7 @@ export function SignOutDialog({
       align="center"
     >
       <DialogBody>
-        <p className="m-0 text-body text-strong">{signOutQuestion(waiting)}</p>
+        <p className="m-0 text-body text-strong">{questions[waiting]}</p>
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
       <DialogFooter>
@@ -103,12 +113,13 @@ export function SignOutDialog({
           </Button>
         ) : null}
         <Button
-          variant="primary"
+          variant={waiting === 'unwritten' ? 'secondary' : 'primary'}
+          {...(waiting === 'unwritten' ? { tone: 'danger' } : {})}
           onClick={() => {
             finish(false);
           }}
         >
-          {waiting === 'unsent' ? 'Sign out and keep them' : 'Sign out'}
+          {signOutLabels[waiting]}
         </Button>
       </DialogFooter>
     </Dialog>

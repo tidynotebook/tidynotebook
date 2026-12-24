@@ -21,11 +21,17 @@ import { createHeadingName } from './heading-name.ts';
 import { createNoteNameState, type NamedNote } from './note-name-state.ts';
 import {
   createNoteSaveFacts,
+  type NoteSaveFacts,
   type NoteSaveFactsPorts,
 } from './note-save-facts.ts';
 import { createNoteStoreReads } from './note-store-reads.ts';
-import { createNoteVersions, type NoteTimers } from './note-versions.ts';
+import {
+  createNoteVersions,
+  type NoteTimers,
+  type NoteVersions,
+} from './note-versions.ts';
 import { createNoteTrash } from './note-trash.ts';
+import type { NoteWork } from './note-work.ts';
 import type { NoteSource, OpenNote } from './open-note.ts';
 import type { ScreenNote } from './screen-note.ts';
 
@@ -67,6 +73,48 @@ export type NoteSessionOptions<Token> = {
 };
 
 export type NoteSession = ReturnType<typeof createNoteSession>;
+
+/**
+ * Writes everything that waits, and settles after the last write. A note that
+ * gets no version has only its draft, and no timer repeats a refused draft.
+ */
+async function saveNow(
+  flush: () => void,
+  versions: NoteVersions,
+  facts: NoteSaveFacts,
+): Promise<void> {
+  flush();
+  await versions.ended();
+  if (facts.unwritten()) await versions.saveDraft();
+}
+
+/**
+ * Whether the screen shows words that the document on this device lacks. A
+ * draft alone goes to the server only after the note opens again, so its words
+ * count too. Words that a version holds do not.
+ */
+function hasUnwrittenWords(
+  { sequence }: OpenNote,
+  { openedSequence }: NoteSource,
+  work: NoteWork,
+  facts: NoteSaveFacts,
+): boolean {
+  const held = work.versionedSequence() ?? openedSequence;
+  return facts.unwritten() || (work.lost() && sequence.current > held);
+}
+
+/** Writes the draft now, or throws when the device did not take it. */
+async function keepDraftNow(
+  work: NoteWork,
+  versions: NoteVersions,
+): Promise<void> {
+  versions.cancel();
+  await work.flush();
+  if (!(await versions.saveDraft()))
+    throw new Error(
+      'The open draft could not be stored. Keep this tab open and try again.',
+    );
+}
 
 export function createNoteSession<Token>({
   latest,
@@ -181,15 +229,7 @@ export function createNoteSession<Token>({
     versions.flush();
   };
 
-  /** Writes the draft now, or throws when the device did not take it. */
-  const keepDraft = async (): Promise<void> => {
-    versions.cancel();
-    await work.flush();
-    if (!(await versions.saveDraft()))
-      throw new Error(
-        'The open draft could not be stored. Keep this tab open and try again.',
-      );
-  };
+  const keepDraft = () => keepDraftNow(work, versions);
 
   return {
     name,
@@ -226,7 +266,8 @@ export function createNoteSession<Token>({
       if (outcome === 'renamed') changed();
       return outcome !== 'refused';
     },
-    flush,
+    save: () => saveNow(flush, versions, facts),
+    unwritten: () => hasUnwrittenWords(note, latest(), work, facts),
     /** Writes everything that waits, for a page that is hidden or `ends`. */
     leavePage: (ends: boolean): void => {
       work.leavePage(ends);

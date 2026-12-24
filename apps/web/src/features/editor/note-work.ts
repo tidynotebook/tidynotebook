@@ -157,12 +157,21 @@ function createWriteGate(stop: () => void) {
   };
 }
 
-/** The whole document, with the losses and the changes that it holds. */
-const wholeDocument = (ports: NoteWorkPorts, losses: number) => ({
-  whole: ports.wholeWork(),
-  losses,
-  sequence: ports.sequence(),
-});
+/**
+ * The whole document, with the losses and the changes that it holds. It holds
+ * the work that waits too, so that work is taken with it. A second write of it
+ * after the version would look like words that no version holds.
+ */
+const wholeDocument = (ports: NoteWorkPorts, losses: number) => {
+  const whole = ports.wholeWork();
+  ports.takeWork();
+  return {
+    whole,
+    losses,
+    sequence: ports.sequence(),
+    vector: ports.stateVector(),
+  };
+};
 
 /** The writes of rows, which remove a row that came after the note left. */
 const undoingLateWrites = (
@@ -193,6 +202,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   let losses = 0;
   let repaired = 0;
   const isLost = (): boolean => losses > repaired;
+  const countLoss = (): void => void (losses += 1);
   let taken: Uint8Array | null = null;
   let cancelFrame: (() => void) | null = null;
   let versioned: number | null = null;
@@ -225,7 +235,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
         // A version would freeze a document without this work. The next
         // version writes the whole document first, which merges in every
         // missing change.
-        losses += 1;
+        countLoss();
       },
     );
     appends = Promise.all([appends, written]).then(() => undefined);
@@ -240,9 +250,8 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
   const flush = (): Promise<void> => {
     stop();
     // After a loss the work waits in the editor, because it can build on
-    // the work that the store lacks. The whole document of the next version
-    // holds it, and the next take after that writes it again, which changes
-    // nothing that the store already holds.
+    // the work that the store lacks. The next version takes it with the whole
+    // document.
     if (frozen() || isLost()) return appends;
     const work = ports.takeWork();
     if (work === null) return appends;
@@ -319,16 +328,21 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       await settled;
       await ports.started();
       if (gone()) return { kind: 'skipped' };
-      const repairs = isLost();
-      if (repairs) {
+      // A document that was read is always written, because the read took the
+      // work that waited.
+      const repair = known ?? (isLost() ? wholeNow() : null);
+      if (repair !== null) {
         try {
-          const repair = known ?? wholeNow();
           await ports.merge(repair.whole);
           repaired = Math.max(repaired, repair.losses);
+          if (!isLost()) taken = repair.vector;
           // The whole document holds every change up to its read, so this
           // version claims them.
           claimed = repair.sequence;
         } catch (failure: unknown) {
+          // The read took the work that waited, and another version can have
+          // repaired the loss that this one read.
+          countLoss();
           ports.draftOwed();
           return { kind: 'failed', failure };
         }
@@ -346,7 +360,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
         versioned = claimed;
         // No write took a key that arrived during a repair, and the draft of
         // this version replaced the draft of that key.
-        if (isLost() || (repairs && ports.sequence() !== claimed))
+        if (isLost() || (repair !== null && ports.sequence() !== claimed))
           ports.draftOwed();
         return { kind: 'written', entry, draft };
       } catch (failure: unknown) {
@@ -358,11 +372,9 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
     lost: isLost,
     takenMark: () => taken,
     readStored: (stored, mark) => {
-      if (mark !== null && !ports.holds(stored, mark)) losses += 1;
+      if (mark !== null && !ports.holds(stored, mark)) countLoss();
     },
-    storeLacksWork: () => {
-      losses += 1;
-    },
+    storeLacksWork: countLoss,
     settled: () => Promise.allSettled([appends, ...drafts]),
     stop,
   };

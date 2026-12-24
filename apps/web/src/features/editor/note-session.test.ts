@@ -10,6 +10,7 @@ import {
   type NoteDocument,
   type QueueEntry,
 } from '@tidynotebook/sync';
+import { whileNoteIsClosed } from '../../lib/open-note-lock.ts';
 import { closedNotesEnd } from './closing-notes.ts';
 import type { SessionDocument } from './note-document.ts';
 import { createNoteSession, type NoteSessionInput } from './note-session.ts';
@@ -298,6 +299,127 @@ await test('a pause writes the draft, and a longer pause creates one version', a
   assert.equal(versions.length, 1);
 });
 
+await test('a save on demand ends after the version of the last keys', async () => {
+  const { promise: stored, resolve: store } = Promise.withResolvers<void>();
+  const texts: string[] = [];
+  const { session, type, clock } = openNote({
+    store: {
+      checkpoint: async ({ text }) => {
+        await stored;
+        texts.push(text);
+        return null;
+      },
+    },
+  });
+  type('Text a');
+  const saved = session.save().then(() => texts.length);
+  await settle();
+  assert.deepEqual(texts, []);
+  store();
+  assert.equal(await saved, 1);
+  assert.equal(session.facts.unwritten(), false);
+  assert.deepEqual(texts, ['Text a']);
+  await clock.pass(10_000);
+  assert.equal(texts.length, 1);
+});
+
+await test('a save on demand ends after the draft of a note that gets no version', async () => {
+  for (const input of [
+    { readOnly: true },
+    { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
+  ]) {
+    const texts: string[] = [];
+    const { session, type, versions } = openNote({
+      input,
+      store: {
+        saveDraft: async ({ text }) => {
+          await new Promise((done) => setTimeout(done, 20));
+          texts.push(text);
+        },
+      },
+    });
+    type('Text a');
+    await session.save();
+    assert.equal(session.facts.unwritten(), false);
+    assert.deepEqual(versions, []);
+    assert.equal(texts.at(-1), 'Text a');
+  }
+});
+
+await test('a save on demand writes the draft that a full device refused before', async () => {
+  let isFull = true;
+  const { session, type, clock, versions } = openNote({
+    input: { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
+    store: {
+      saveDraft: async () => {
+        if (isFull) throw new LocalStorageError('quota', 'Full.');
+      },
+    },
+  });
+  type('Text a');
+  await clock.pass(10_000);
+  assert.equal(session.facts.unwritten(), true);
+  isFull = false;
+  await session.save();
+  assert.equal(session.facts.unwritten(), false);
+  assert.deepEqual(versions, []);
+});
+
+await test('a save on demand tells that a full device did not take the words', async () => {
+  let isFull = true;
+  const whenFree = async (): Promise<void> => {
+    if (isFull) throw new LocalStorageError('quota', 'Full.');
+  };
+  const { session, type } = openNote({
+    store: {
+      appendNoteWork: whenFree,
+      saveDraft: whenFree,
+      checkpoint: async () => {
+        await whenFree();
+        return null;
+      },
+    },
+  });
+  await session.save();
+  assert.equal(session.unwritten(), false);
+  type('Text a');
+  await session.save();
+  assert.equal(session.unwritten(), true);
+  isFull = false;
+  await session.save();
+  assert.equal(session.unwritten(), false);
+});
+
+await test('words that only the draft holds are unwritten until a version holds them', async () => {
+  let isFull = true;
+  const whenFree = async (): Promise<void> => {
+    if (isFull) throw new LocalStorageError('quota', 'Full.');
+  };
+  const { session, type, versions } = openNote({
+    store: {
+      appendNoteWork: whenFree,
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes) => {
+        await whenFree();
+        return { bytes, epoch };
+      },
+    },
+  });
+  type('Text a');
+  await session.save();
+  assert.equal(session.facts.unwritten(), false);
+  assert.equal(session.unwritten(), true);
+  isFull = false;
+  await session.save();
+  assert.equal(session.unwritten(), false);
+  assert.deepEqual(
+    versions.map((version) => version.text),
+    ['Text a'],
+  );
+  // The version still holds the words when the store lacks its document.
+  session.work.storeLacksWork();
+  assert.equal(session.unwritten(), false);
+});
+
 await test('leaving the note writes the work before the document closes', async () => {
   const { type, leave, log, session } = openNote();
   type('Text a');
@@ -388,8 +510,30 @@ await test('a version after the close writes the whole document when a write fai
   );
 });
 
+await test('a repair whose version fails is stored as work of the person', async () => {
+  const merges: (boolean | undefined)[] = [];
+  const { type, session } = openNote({
+    store: {
+      appendNoteWork: () =>
+        Promise.reject(new LocalStorageError('quota', 'full')),
+      mergeNoteWork: async (_account, _area, _file, epoch, bytes, isOwn) => {
+        merges.push(isOwn);
+        return { bytes, epoch };
+      },
+      checkpoint: () => Promise.reject(new LocalStorageError('quota', 'full')),
+    },
+  });
+  type('Text a');
+  await session.work.flush();
+  await session.save();
+  assert.deepEqual(new Set(merges), new Set([true]));
+});
+
 /** An editor whose first write failed, with a version that repairs it. */
-async function openRepair(store: Partial<EditorStore> = {}) {
+async function openRepair(
+  store: Partial<EditorStore> = {},
+  input: Partial<NoteSessionInput> = {},
+) {
   const merged = Promise.withResolvers<void>();
   let appends = 0;
   const note = openNote({
@@ -405,6 +549,7 @@ async function openRepair(store: Partial<EditorStore> = {}) {
       },
       ...store,
     },
+    input,
   });
   note.type('Text a');
   await note.session.work.flush();
@@ -426,6 +571,28 @@ await test('the next open waits for the last version of a closed editor', async 
   merged.resolve();
   await opened;
   assert.deepEqual(log.slice(-2), ['version Text ab', 'open']);
+});
+
+await test('a note counts as open until the last version of its editor ends', async () => {
+  const { leave, merged, session } = await openRepair(
+    {},
+    { fileId: 'locked', notesInUse: () => [] },
+  );
+  const isClosed = async (): Promise<boolean> => {
+    let closed = false;
+    await whileNoteIsClosed('locked', async () => {
+      closed = true;
+    });
+    return closed;
+  };
+  assert.equal(await isClosed(), false);
+  leave();
+  await settle();
+  assert.equal(await isClosed(), false);
+  merged.resolve();
+  await session.versions.ended();
+  await settle();
+  assert.equal(await isClosed(), true);
 });
 
 await test('a closed editor that is not done at the limit leaves one draft', async () => {
@@ -900,7 +1067,7 @@ await test('a note in Trash gets no version, and a refused move lifts that', asy
   refuse = false;
   type('Text ab');
   assert.equal(await session.trash(), 'trashed');
-  session.flush();
+  await session.save();
   await settle();
   assert.equal(versions.length, 1);
 });

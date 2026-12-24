@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { timerSchedule, type LocalStore } from '@tidynotebook/sync';
 import { webLogger } from '../logging.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
+import { openTabCheck } from '../pwa/sync-tab.ts';
 import {
   startTabNotices,
   type TabChannel,
@@ -53,6 +54,7 @@ export function useTabNotices(
       store,
       accountId,
       tabId: syncSession.ownerId,
+      isOpen: openTabCheck(navigator.locks),
       channel: browserChannel,
       loadStream: () =>
         import('../pwa/notice-stream.ts').then(

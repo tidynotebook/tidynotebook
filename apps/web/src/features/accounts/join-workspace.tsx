@@ -279,7 +279,7 @@ export function JoinWorkspacePage(): ReactNode {
             variant="primary"
             onClick={() => {
               setSwitching(true);
-              session.signOut();
+              void session.signOut();
             }}
           >
             Sign out and continue

@@ -15,6 +15,7 @@ import {
   saveCheckpointMessage,
   type Draft,
 } from '@tidynotebook/sync';
+import { holdOpenNote } from '../../lib/open-note-lock.ts';
 import { endClosedNote } from './closing-notes.ts';
 import type { NoteNameState } from './note-name-state.ts';
 import { createNoteWork, type NoteWork } from './note-work.ts';
@@ -97,6 +98,23 @@ async function removeLateDraft(
   }
 }
 
+/** Merges work into the stored document. `isOwn` as in `mergeNoteWork`. */
+async function mergeWork(
+  { store, accountId, workspaceId, fileId }: NoteSource,
+  epoch: number,
+  bytes: Uint8Array,
+  isOwn: boolean,
+): Promise<void> {
+  await store.mergeNoteWork(
+    accountId,
+    workspaceId,
+    fileId,
+    epoch,
+    bytes,
+    isOwn,
+  );
+}
+
 export function createNoteDocument({
   note,
   source,
@@ -120,17 +138,6 @@ export function createNoteDocument({
   // A write at the end of the page cannot check that this device holds the
   // document of the note, so the editor knows it from its own start.
   let stored = source().openedStored;
-
-  const merge = async (bytes: Uint8Array): Promise<void> => {
-    const { store, accountId, workspaceId, fileId } = source();
-    await store.mergeNoteWork(
-      accountId,
-      workspaceId,
-      fileId,
-      note.epoch,
-      bytes,
-    );
-  };
 
   const draftNow = (deleted: boolean): Draft => {
     const { accountId, workspaceId, workingCopyId, fileId } = source();
@@ -185,7 +192,7 @@ export function createNoteDocument({
       );
     },
     stored: () => stored,
-    merge,
+    merge: (bytes) => mergeWork(source(), note.epoch, bytes, true),
     saveDraft: (draft) => source().store.saveDraft(draft),
     remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
@@ -237,12 +244,13 @@ export function createNoteDocument({
     released: () => closed !== null,
     open: (first, last, ended) => {
       const { note: bound, release } = screen.holdNote();
+      const closeNote = holdOpenNote(source().fileId);
       stopClosing();
       closed = null;
       if (bound.startWork !== null) {
         const draft = stating(draftNow(false), bound.stateVector());
         startEnded = false;
-        started = merge(bound.startWork).then(
+        started = mergeWork(source(), note.epoch, bound.startWork, false).then(
           () => {
             stored = true;
             startEnded = true;
@@ -265,7 +273,7 @@ export function createNoteDocument({
         closed = { bound, vector: bound.stateVector() };
         release();
         stopClosing = endClosedNote(source(), {
-          ended: ended(),
+          ended: ended().finally(closeNote),
           giveUp,
           freeze: work.freeze,
         });

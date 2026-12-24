@@ -164,7 +164,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     },
     readList(accountId, workspaceId, list) {
       return guard('reading a cached task list', () =>
-        db.transaction('r', tables.tasks, tables.taskLists, () =>
+        db.transaction('r', tables.tasks, tables.taskLists, async () =>
           readList(accountId, workspaceId, list),
         ),
       );
@@ -269,7 +269,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     },
     read(accountId, workspaceId) {
       return guard('reading local tasks', () =>
-        db.transaction('r', tables.tasks, tables.completions, () =>
+        db.transaction('r', tables.tasks, tables.completions, async () =>
           readTasks([serverOrigin, accountId, workspaceId]),
         ),
       );
@@ -329,7 +329,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       const command = structuredClone(input);
       const digest = await taskCommandDigest(workspaceId, command);
       await guard('storing task commands', () =>
-        db.transaction('rw', tables.taskQueue, tables.taskReceipts, () =>
+        db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
           insert(accountId, workspaceId, command, digest),
         ),
       );

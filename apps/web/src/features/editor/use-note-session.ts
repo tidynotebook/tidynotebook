@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from 'react';
 import { createFactStore } from '../../lib/fact-store.ts';
+import { registerOpenNote } from '../../lib/save-open-notes.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteAcceptance } from './live-note-join.ts';
@@ -121,6 +122,8 @@ export function useNoteSaving(
   useEffect(() => {
     if (!readOnly) session.versions.resume();
   }, [session, readOnly]);
+
+  useEffect(() => registerOpenNote(session), [session]);
 
   // The window shortcut also saves when the note name field has focus.
   useEffect(() => {

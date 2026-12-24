@@ -170,6 +170,18 @@ export type LocalChange = {
   readonly accessReset?: 'viewer' | 'removed';
 };
 
+/** The stored sync worker lease. */
+export type LeaseState = {
+  readonly ownerId: string;
+  /** Milliseconds since the Unix epoch, on the clock of the device. */
+  readonly expiresAt: number;
+  /**
+   * Whether the browser can tell that the page of the owner ended. A lease
+   * without it lasts until its end time.
+   */
+  readonly provable: boolean;
+};
+
 /** One file as it must appear in local navigation. */
 export type LocalFileSummary = {
   readonly fileId: string;
@@ -396,6 +408,17 @@ export type LocalCachedNote = {
    * and a text that differs from the head are not such work.
    */
   readonly unversioned: boolean;
+};
+
+/** A live note whose document holds words that no version holds. */
+export type WaitingWords = {
+  readonly fileId: string;
+  /**
+   * Whether the next start of the app sends them. Words that a Discard left
+   * wait for an open of the note, and so does a note that another device moved
+   * to Trash.
+   */
+  readonly sendsAtStart: boolean;
 };
 
 /**
@@ -1236,6 +1259,16 @@ export type LocalStore = {
   ): Promise<LocalCachedNote | null>;
 
   /**
+   * The notes with words that no version holds, as after a crash, or the note
+   * `fileId` alone.
+   */
+  waitingWords(
+    accountId: string,
+    workspaceId: string,
+    fileId?: string,
+  ): Promise<readonly WaitingWords[]>;
+
+  /**
    * The live document of one note, as this device holds it.
    *
    * The open editor binds to this document, so the text a person edits and
@@ -1307,7 +1340,8 @@ export type LocalStore = {
    * note writes its start work here, and an editor whose append failed writes
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
-   * it.
+   * it. `isOwn` states that the person typed the work, so it waits as an
+   * append does until a version holds it.
    */
   mergeNoteWork(
     accountId: string,
@@ -1315,6 +1349,7 @@ export type LocalStore = {
     fileId: string,
     epoch: number,
     update: Uint8Array,
+    isOwn?: boolean,
   ): Promise<NoteDocument>;
 
   /**
@@ -1427,10 +1462,7 @@ export type LocalStore = {
   ): Promise<readonly string[]>;
 
   /** The current sync worker lease, or `null` when none is stored. */
-  readLeaseState(): Promise<{
-    readonly ownerId: string;
-    readonly expiresAt: number;
-  } | null>;
+  readLeaseState(): Promise<LeaseState | null>;
 
   /**
    * Takes the single sync worker lease of this store.
@@ -1440,8 +1472,20 @@ export type LocalStore = {
    * or when this owner already holds it. Returns `false` when another owner
    * holds a live lease. A worker whose lease expired without renewal has
    * failed, so another worker may take over.
+   *
+   * `provable` goes into the row (see `LeaseState`). `from` names a live lease
+   * of an owner that is gone. This worker takes it only while the row still
+   * holds that owner and that end time, so of two workers only one gets it, and
+   * an owner that came back keeps it.
    */
-  acquireLease(ownerId: string, expiresAt: number): Promise<boolean>;
+  acquireLease(
+    ownerId: string,
+    expiresAt: number,
+    options?: {
+      readonly provable?: boolean;
+      readonly from?: LeaseState | undefined;
+    },
+  ): Promise<boolean>;
 
   /**
    * Gives up the sync worker lease.
@@ -1574,18 +1618,30 @@ export type LocalStore = {
   ): Promise<boolean>;
 
   /**
-   * Forgets every local trace of files that the server purged.
+   * Forgets files that the server deleted for good.
    *
-   * A permanently deleted file leaves no row on the server, so a client that
-   * still holds its accepted metadata, its drafts, its checkpoints, its queued
-   * mutations, or its recovery copies would keep the note in the tree or revive
-   * it on the next re-send. This removes all of them for the named files in one
-   * transaction. Content bodies stay, because one body can back several files.
+   * Such a file leaves no row on the server, so any local record of it would
+   * keep the note in the tree or send it again. Words that only this device
+   * holds go to the recovery area with the reason `purged`, one text for each
+   * file, unless `setDeletedHere` names the file.
    */
   forgetPurgedFiles(
     accountId: string,
     workspaceId: string,
     fileIds: readonly string[],
+  ): Promise<void>;
+
+  /**
+   * Notes that the person deletes these files for good on this device, or that
+   * the server refused it. The words of such a file are not kept. The note
+   * comes before the request, because the feed can bring the deletion before
+   * the answer, and another tab can read that feed.
+   */
+  setDeletedHere(
+    accountId: string,
+    workspaceId: string,
+    fileIds: readonly string[],
+    isDeleted: boolean,
   ): Promise<void>;
 
   /** Closes the database connection. A schema upgrade needs every tab to. */

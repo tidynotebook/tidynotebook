@@ -9,11 +9,13 @@
  */
 import {
   deletionSave,
+  foldDocumentRow,
   foldTextIntoDocument,
   freezeDocument,
   frozenText,
   generationOf,
   holdsUnsentWork,
+  holdsUnversionedWork,
   pendingDocumentUpdates,
   pendingUpdatesPassBound,
   readDocumentRow,
@@ -47,6 +49,7 @@ import {
   type CheckpointRow,
   type DocumentRow,
   type FileRow,
+  type Tables,
 } from '../database.ts';
 import {
   validateAcceptedFile,
@@ -66,6 +69,7 @@ import {
   pathOfSave,
   type LocalStoreContext,
 } from './shared.ts';
+import { waitingWords } from './waiting-words.ts';
 
 export type VersionsSlice = Pick<
   LocalStore,
@@ -73,6 +77,7 @@ export type VersionsSlice = Pick<
   | 'listCheckpoints'
   | 'readRevisionText'
   | 'readNoteDocument'
+  | 'waitingWords'
   | 'mergeNoteWork'
   | 'appendNoteWork'
 >;
@@ -139,6 +144,97 @@ async function keepDraft(
   return null;
 }
 
+/**
+ * Takes the mark off a document with no work that the server lacks. Answers
+ * `moved` when the document changed after the read of `text`.
+ */
+async function endWaiting(
+  tables: Tables,
+  key: DocumentKey,
+  text: string,
+): Promise<null | 'moved'> {
+  const updates = await pendingDocumentUpdates(tables, key);
+  const stored = await readStoredDocumentRow(tables, key);
+  if (!holdsUnversionedWork(stored, updates)) return null;
+  const row = foldDocumentRow(key, stored, updates);
+  if (row !== null && readDocumentText(row.bytes) !== text) return 'moved';
+  await writeVersionedRow(tables, row);
+  return null;
+}
+
+/** Ends a version that has nothing new for the server. */
+async function endUnchanged(
+  ctx: LocalStoreContext,
+  draft: Draft,
+  source: CheckpointSource,
+  version: {
+    readonly file: FileRow | null;
+    readonly hasDraft: boolean;
+    readonly previous: PreviousVersion | null;
+    readonly lastCheckpointId: string | null;
+    readonly text: string;
+    readonly digest: string;
+  },
+): Promise<null | 'moved'> {
+  const { file, previous, text } = version;
+  const { accountId, workspaceId, fileId } = draft;
+  if (source !== 'text' && !draft.deleted && file !== null) {
+    const key = {
+      serverOrigin: ctx.serverOrigin,
+      accountId,
+      workspaceId,
+      fileId,
+    };
+    const accepted = file.acceptedHeadRevisionId;
+    if (
+      file.localHeadRevisionId === accepted &&
+      file.acceptedHeadDigest === version.digest &&
+      (await endWaiting(ctx.tables, key, text)) === 'moved'
+    )
+      return 'moved';
+    // Leaving an accepted document needs no recovery row. A draft that already
+    // exists still needs the receipt of its version.
+    if (
+      !version.hasDraft &&
+      previous !== null &&
+      file.localHeadRevisionId === previous.revisionId &&
+      accepted === previous.revisionId &&
+      draft.baseRevisionId === previous.revisionId &&
+      text === draft.text
+    )
+      return null;
+  }
+  return keepDraft(ctx, draft, source, {
+    text,
+    revisionId: previous?.revisionId ?? version.lastCheckpointId,
+  });
+}
+
+/**
+ * Refuses work of an editor that started its own document for a note that the
+ * server holds. It would start that note from Markdown on this device. The
+ * working copy keeps the text.
+ */
+async function refuseStartOfServerNote(
+  tables: Tables,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+): Promise<void> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  if (
+    stored !== undefined &&
+    validateAcceptedFile(stored).acceptedHeadRevisionId !== null
+  )
+    throw new LocalStorageError(
+      'stale',
+      'this device does not hold the document of this note yet',
+    );
+}
+
 export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
   const { serverOrigin, deviceId, db, tables, nowIso, newId, publish } = ctx;
 
@@ -170,27 +266,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
     epoch: number,
     update: Uint8Array,
     row: DocumentRow | null,
+    isOwn: boolean,
   ): Promise<NoteDocument> => {
     refuseOtherGeneration(row, epoch);
-    if (row === null) {
-      // Work of an editor that started its own document for a note that the
-      // server holds would start that note from Markdown on this device. The
-      // working copy keeps the text.
-      const stored: unknown = await tables.acceptedFiles.get([
-        key.serverOrigin,
-        key.accountId,
-        key.workspaceId,
-        key.fileId,
-      ]);
-      if (
-        stored !== undefined &&
-        validateAcceptedFile(stored).acceptedHeadRevisionId !== null
-      )
-        throw new LocalStorageError(
-          'stale',
-          'this device does not hold the document of this note yet',
-        );
-    }
+    if (row === null) await refuseStartOfServerNote(tables, key);
     const before = row?.bytes ?? startDocument('');
     const applied = applyDocumentUpdate(before, update);
     if (!applied.ok)
@@ -207,6 +286,8 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       // The work of this device is not accepted work, so the state the
       // server holds does not move.
       appliedVector: row?.appliedVector ?? documentStateVector(before),
+      unversioned: isOwn || row?.unversioned === true,
+      discarded: !isOwn && row?.discarded === true,
     });
     return { bytes: written.bytes, epoch: written.epoch };
   };
@@ -231,7 +312,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             db.transaction(
               'r',
               [tables.documents, tables.documentUpdates],
-              () => frozenText(tables, key),
+              async () => frozenText(tables, key),
             ),
           )
         : draft.text;
@@ -353,23 +434,13 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
               source === 'text' ||
               !(await holdsUnsentWork(tables, key)))
           ) {
-            // Leaving an accepted document needs no recovery row. A draft
-            // that already exists still needs the receipt of its version.
-            if (
-              current === null &&
-              source !== 'text' &&
-              !draft.deleted &&
-              file !== null &&
-              previous !== null &&
-              file.localHeadRevisionId === previous.revisionId &&
-              file.acceptedHeadRevisionId === previous.revisionId &&
-              draft.baseRevisionId === previous.revisionId &&
-              revisionText === draft.text
-            )
-              return null;
-            return keepDraft(ctx, { ...draft, path }, source, {
+            return endUnchanged(ctx, { ...draft, path }, source, {
+              file,
+              hasDraft: current !== null,
+              previous,
+              lastCheckpointId,
               text: revisionText,
-              revisionId: previous?.revisionId ?? lastCheckpointId,
+              digest,
             });
           }
 
@@ -566,6 +637,8 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       );
     },
 
+    waitingWords: (...args) => waitingWords(ctx, ...args),
+
     readNoteDocument(
       accountId: string,
       workspaceId: string,
@@ -634,6 +707,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       fileId: string,
       epoch: number,
       update: Uint8Array,
+      isOwn = false,
     ): Promise<NoteDocument> {
       const key = { serverOrigin, accountId, workspaceId, fileId };
       const merged = await guard('writing the document of a note', () =>
@@ -641,8 +715,10 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           'rw',
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
           // A peer can write against our live text before a checkpoint folds it.
-          async () =>
-            mergeWork(key, epoch, update, await readDocumentRow(tables, key)),
+          async () => {
+            const row = await readDocumentRow(tables, key);
+            return mergeWork(key, epoch, update, row, isOwn);
+          },
         ),
       );
       publish({ accountId, workspaceId, fileId, kind: 'document' });
