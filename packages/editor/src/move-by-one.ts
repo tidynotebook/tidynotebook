@@ -4,6 +4,8 @@
  */
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { blockMoveSpec, inPartOfList } from './block-move.ts';
+import { markdownGrammarOn } from './grammar-gate.ts';
+import { documentHistory } from './history-controls.ts';
 import {
   inMovableListItem,
   moveListItemDownSpec,
@@ -12,9 +14,23 @@ import {
 import { tableContextAt } from './table-context.ts';
 import { moveRowDownEdit, moveRowUpEdit, tableEditSpec } from './table-grid.ts';
 
-/** Whether the selection holds some items of a list, which move as lines. */
+/**
+ * Whether the line move of CodeMirror applies: to some items of a list, and to
+ * a note over a limit of the Markdown grammar, which has no blocks.
+ */
 export function keepsLineMove(state: EditorState): boolean {
-  return !inMovableListItem(state) && inPartOfList(state);
+  return (
+    !markdownGrammarOn(state) ||
+    (!inMovableListItem(state) && inPartOfList(state))
+  );
+}
+
+/** Runs a move as an undo step of its own, apart from the text typed near it. */
+export function asOwnStep(state: EditorState, move: () => void): void {
+  const steps = state.facet(documentHistory);
+  steps?.closeStep();
+  move();
+  steps?.closeStep();
 }
 
 export function moveByOneSpec(

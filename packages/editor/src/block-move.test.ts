@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { history, undo } from '@codemirror/commands';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
+import { withinParseLimits } from '@tidynotebook/markdown';
 import { canMoveBlock, inPartOfList } from './block-move.ts';
 import { editingTransaction } from './commands.ts';
 import { formatContextOf } from './format-context.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
+import { gatedMarkdown, markdownGrammarOn } from './grammar-gate.ts';
+import { documentHistory } from './history-controls.ts';
 import { inMovableListItem } from './list-move.ts';
 import { orderedListNumbering } from './list-numbering.ts';
-import { keepsLineMove, moveByOneSpec } from './move-by-one.ts';
+import { asOwnStep, keepsLineMove, moveByOneSpec } from './move-by-one.ts';
 import { tableContextAt } from './table-context.ts';
 import { tableGridEditing } from './table-grid.ts';
 
@@ -28,6 +31,7 @@ function stateOf(source: string): EditorState {
         noteMarkdown(),
         orderedListNumbering(),
         tableGridEditing(),
+        EditorState.allowMultipleSelections.of(true),
         history({ newGroupDelay: 0 }),
       ],
     }),
@@ -145,6 +149,103 @@ await test('a selection moves every block that it touches', () => {
   );
 });
 
+await test('a selection of whole lines stays on the lines that move', () => {
+  assert.equal(moved('«one\n‸\ntwo\n\nend', false), 'two\n\n«one\n‸\nend');
+  assert.equal(moved('«one\n‸\ntwo', false), 'two\n\n«one‸');
+  assert.equal(
+    moved('one\n\ntwo\n\n«three\n‸', true),
+    'one\n\n«three\n‸\ntwo\n',
+  );
+  assert.equal(moved('«a\n‸b\nc', false), 'b\n«a\n‸c');
+  assert.equal(moved('# B\n\n«# A\n‸\ntext', true), '«# A\n‸\ntext\n\n# B');
+});
+
+await test('a selection that starts above a paragraph moves only its lines', () => {
+  for (const above of ['| a |\n| - |\n| 1 |', '- a', '> a'])
+    assert.equal(
+      moved(`${above}\n«\none‸\ntwo`, false),
+      `${above}\n\ntwo\n«one‸`,
+    );
+  assert.equal(
+    moved('---\ntitle: a\n«tags: [x]\n---\n\nfirst‸\nsecond', false),
+    '---\ntitle: a\ntags: [x]\n---\n\nsecond\n«first‸',
+  );
+});
+
+await test('the other carets stay in their text', () => {
+  const doc = 'one\n\ntwo\n\nend';
+  const state = stateOf(`‸${doc}`);
+  const carets = EditorSelection.create(
+    [2, 6, 12].map((at) => EditorSelection.cursor(at)),
+  );
+  const spec = moveByOneSpec(state.update({ selection: carets }).state, false);
+  assert.ok(spec !== null);
+  const after = state.update(spec).state;
+  assert.equal(after.doc.toString(), 'two\n\none\n\nend');
+  assert.deepEqual(
+    after.selection.ranges.map(({ head }) => head),
+    [1, 7, 12],
+  );
+});
+
+await test('a move of a long section sends the short part beside it', () => {
+  const long = `# Lo‸ng\n\n${'A line of text.\n\n'.repeat(500)}`;
+  for (const [source, up] of [
+    [`${long}# Short`, false],
+    [`# Short\n\n${long}`, true],
+  ] as const) {
+    const state = stateOf(source);
+    const spec = moveByOneSpec(state, up);
+    assert.ok(spec !== null);
+    const { changes } = state.update(spec);
+    let sent = 0;
+    changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
+      sent += inserted.length;
+    });
+    assert.ok(sent < 20, String(sent));
+  }
+});
+
+await test('a note over a Markdown limit keeps the line move', () => {
+  const doc = 'a ==b== '.repeat(200);
+  const marks = EditorState.create({
+    doc,
+    extensions: gatedMarkdown(noteMarkdown(), withinParseLimits(doc)),
+  });
+  assert.equal(markdownGrammarOn(marks), false);
+  assert.equal(keepsLineMove(marks), true);
+  assert.equal(keepsLineMove(stateOf('one‸\n\ntwo')), false);
+});
+
+await test('a move is an undo step of its own beside typed text', () => {
+  const steps: string[] = [];
+  const state = EditorState.create({
+    extensions: documentHistory.of({
+      canUndo: () => true,
+      canRedo: () => false,
+      undo: () => true,
+      redo: () => false,
+      closeStep: () => void steps.push('close'),
+      watch: () => () => undefined,
+    }),
+  });
+  asOwnStep(state, () => void steps.push('move'));
+  assert.deepEqual(steps, ['close', 'move', 'close']);
+});
+
+await test('an indented block does not go into an item of a list', () => {
+  assert.equal(moved('  pa‸ra\n\n- a\n- b', false), null);
+  assert.equal(moved('- a\n- b\n\nend\n\n   pa‸ra', true), null);
+  assert.equal(moved('  pa‸ra\n\n1. a', false), '1. a\n\n  pa‸ra');
+  assert.equal(moved(' pa‸ra\n\n- a', false), '- a\n\n pa‸ra');
+});
+
+await test('an HTML block does not take in the block after a move', () => {
+  assert.equal(moved('# H\n<br>‸', true), '<br>‸\n\n# H');
+  assert.equal(moved('    co‸de\n\n<br>', false), '<br>\n\n    co‸de');
+  assert.equal(moved('    co‸de\n<div>', false), '<div>\n\n    co‸de');
+});
+
 await test('some items of a list move as lines, and a whole list as a block', () => {
   assert.equal(keepsLineMove(stateOf('- «a\n- b‸\n- c')), true);
   assert.equal(inPartOfList(stateOf('- «a\n- b‸\n\ntext')), false);
@@ -217,19 +318,30 @@ await test('no move loses or changes a line of a note', () => {
       () => pieces[next(pieces.length)],
     ).join('\n');
     const at = next(doc.length + 1);
-    const state = stateOf(`${doc.slice(0, at)}‸${doc.slice(at)}`);
+    const caret = stateOf(`${doc.slice(0, at)}‸${doc.slice(at)}`);
+    const isRange = next(3) === 0;
+    const state = isRange
+      ? caret.update({ selection: { anchor: next(doc.length + 1), head: at } })
+          .state
+      : caret;
     // An item of a list and a row of a table have their own moves.
-    if (inMovableListItem(state) || tableContextAt(state, at).bodyRow) continue;
+    if (
+      keepsLineMove(state) ||
+      inMovableListItem(state) ||
+      tableContextAt(state, at).bodyRow
+    )
+      continue;
     const up = next(2) === 0;
     const spec = moveByOneSpec(state, up);
+    assert.equal(canMoveBlock(state, up), spec !== null, JSON.stringify(doc));
     if (spec === null) continue;
     moves += 1;
-    assert.equal(canMoveBlock(state, up), true, JSON.stringify(doc));
     const after = state.update(editingTransaction(spec)).state;
     const label = JSON.stringify([doc, at, up, after.doc.toString()]);
     assert.deepEqual(lines(after.doc.toString()), lines(doc), label);
-    const caret = after.doc.lineAt(after.selection.main.head);
-    assert.equal(caret.text, state.doc.lineAt(at).text, label);
+    if (isRange) continue;
+    const line = after.doc.lineAt(after.selection.main.head);
+    assert.equal(line.text, state.doc.lineAt(at).text, label);
   }
   assert.ok(moves > 300, String(moves));
 });

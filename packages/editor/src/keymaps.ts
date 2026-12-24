@@ -54,7 +54,7 @@ import {
   type TableEdit,
 } from './table-grid.ts';
 import type { FormatContext } from './format-context.ts';
-import { keepsLineMove, moveByOneSpec } from './move-by-one.ts';
+import { asOwnStep, keepsLineMove, moveByOneSpec } from './move-by-one.ts';
 import { toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
@@ -844,7 +844,7 @@ function moveByOne(up: boolean, lineMove: Command): Command {
   const move = dispatching((state) => moveByOneSpec(state, up));
   return (view: EditorView): boolean => {
     if (keepsLineMove(view.state)) return lineMove(view);
-    move(view);
+    asOwnStep(view.state, () => move(view));
     return true;
   };
 }

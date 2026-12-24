@@ -13,10 +13,10 @@
  * would take the other in. A move that would still change what a block is
  * does nothing, such as one that puts an open code fence above other text.
  */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, language, syntaxTree } from '@codemirror/language';
 import {
+  countColumn,
   EditorSelection,
-  type ChangeSet,
   type ChangeSpec,
   type EditorState,
   type Line,
@@ -129,6 +129,8 @@ function isOpen(state: EditorState, node: SyntaxNode): boolean {
 
 /** Whether two blocks stay two blocks with no blank line between them. */
 function standApart(left: SyntaxNode, right: SyntaxNode): boolean {
+  // Only an empty line ends most HTML blocks.
+  if (left.name === 'HTMLBlock') return false;
   return (
     left.name.startsWith('ATXHeading') ||
     right.name.startsWith('ATXHeading') ||
@@ -141,11 +143,25 @@ function standApart(left: SyntaxNode, right: SyntaxNode): boolean {
   );
 }
 
-const takesIndentedCode = new Set([
-  'BulletList',
-  'OrderedList',
-  footnoteDefinitionNode,
-]);
+const isList = (node: SyntaxNode): boolean =>
+  node.name === 'BulletList' || node.name === 'OrderedList';
+
+/** The column from which a list or a footnote takes in the block below it. */
+function takesFrom({ doc }: EditorState, node: SyntaxNode): number {
+  if (node.name === footnoteDefinitionNode) return 4;
+  const item = isList(node) ? node.lastChild : null;
+  if (item === null) return Infinity;
+  const { text } = doc.lineAt(item.from);
+  const [, marker = '', space = ''] =
+    /^(\s*(?:[-*+]|\d+[.)]))(\s*)/.exec(text) ?? [];
+  // More than four spaces after the marker are the indent of code in the item.
+  const isPlain = space !== '' && space.length <= 4 && marker + space !== text;
+  return countColumn(isPlain ? marker + space : `${marker} `, 4);
+}
+
+function indentOf({ doc }: EditorState, node: SyntaxNode): number {
+  return countColumn(/^\s*/.exec(doc.lineAt(node.from).text)?.[0] ?? '', 4);
+}
 
 /** The move of two neighbouring spans, or null when it changes a block. */
 function swapBlocks(
@@ -176,8 +192,7 @@ function swapBlocks(
     isCut = false,
   ): boolean => {
     if (left === null || right === null) return false;
-    if (right.name === 'CodeBlock' && takesIndentedCode.has(left.name))
-      allowed = false;
+    if (indentOf(state, right) >= takesFrom(state, left)) allowed = false;
     return isCut || (gap.split('\n').length < 3 && !standApart(left, right));
   };
   const breaks = {
@@ -210,8 +225,7 @@ function swapBlocks(
 export function inPartOfList(state: EditorState): boolean {
   const [start, end] = selectedLines(state);
   const list = blocksNode(syntaxTree(state)).childAfter(start.from);
-  if (list === null || !/^(?:Bullet|Ordered)List$/.test(list.name))
-    return false;
+  if (list === null || !isList(list)) return false;
   const span = spanOf(state, list);
   return span.from <= start.from && end.to <= span.to
     ? span.from < start.from || end.to < span.to
@@ -229,11 +243,6 @@ function blockMoveOf(
   return move?.lower.last.nextSibling === null && tree.length < state.doc.length
     ? null
     : move;
-}
-
-/** Whether the caret or the selection can move up or down, for the tools. */
-export function canMoveBlock(state: EditorState, up: boolean): boolean {
-  return blockMoveOf(state, up, syntaxTree(state)) !== null;
 }
 
 function inOrder(
@@ -305,7 +314,13 @@ function moveIn(
   }
 
   const block = spanOf(state, first, last);
-  const lines = { from: start.from, to: end.to, first, last };
+  // A selection can start above the paragraph, or end below it.
+  const lines = {
+    from: Math.max(start.from, block.from),
+    to: Math.min(end.to, block.to),
+    first,
+    last,
+  };
   const code = isOneBlock ? codeAround(state, lines) : null;
   if (code !== null) return lineMoveIn(state, lines, up, code);
   const isText = isOneBlock && first.name === 'Paragraph';
@@ -326,14 +341,29 @@ function moveIn(
 /** The time that a move can wait for the parser in a very long note. */
 const parseMs = 200;
 
+/** The most text that the tools check, because they ask at each key press. */
+const maxCheckedLength = 8192;
+
+/** The parts of the text after a move, in their new order. */
+function movedParts({ doc }: EditorState, { upper, lower, breaks }: BlockMove) {
+  const line = (needed: boolean): string => (needed ? '\n' : '');
+  return {
+    before: line(breaks.before),
+    lower: doc.sliceString(lower.from, lower.to),
+    gap: doc.sliceString(upper.to, lower.from) + line(breaks.between),
+    upper: doc.sliceString(upper.from, upper.to),
+    after: line(breaks.after),
+  };
+}
+
 /**
- * The blocks of a range for a comparison, without its paragraphs, which a line
- * can leave or join. Two lists that meet become one, so lists count once.
+ * The blocks from one block on for a comparison, without the paragraphs, which
+ * a line can leave or join. Two lists that meet become one, so lists count
+ * once.
  */
-function blocksIn(tree: Tree, from: number, to: number): string {
+function blocksFrom(start: SyntaxNode | null, to = Infinity): string {
   const names: string[] = [];
-  let node = blocksNode(tree).childAfter(from);
-  for (; node !== null && node.from < to; node = node.nextSibling)
+  for (let node = start; node && node.from < to; node = node.nextSibling)
     if (node.name !== 'Paragraph') names.push(node.name);
   return names
     .sort()
@@ -341,65 +371,99 @@ function blocksIn(tree: Tree, from: number, to: number): string {
     .join(' ');
 }
 
-/** Whether a move keeps each block there, and the two beside it, what it is. */
+/**
+ * Whether a move keeps each block there, and the two beside it, what it is.
+ * It parses the text of these blocks alone, or answers `null` when that text
+ * is longer than `maxLength`.
+ */
 function keepsBlocks(
   state: EditorState,
-  tree: Tree,
-  { upper, lower }: BlockMove,
-  changes: ChangeSet,
-): boolean {
-  const from = (upper.first.prevSibling ?? upper.first).from;
-  const to = (lower.last.nextSibling ?? lower.last).to;
-  const moved = state.update({ changes, filter: false }).state;
-  const movedTo = to + moved.doc.length - state.doc.length;
-  const after = ensureSyntaxTree(moved, movedTo, parseMs);
-  // A block that is too long for the parser keeps the checks of `swapBlocks`.
-  return (
-    after === null ||
-    blocksIn(after, from, movedTo) === blocksIn(tree, from, to)
-  );
+  move: BlockMove,
+  maxLength = Infinity,
+): boolean | null {
+  const parser = state.facet(language)?.parser;
+  const { upper, lower } = move;
+  const start = upper.first.prevSibling ?? upper.first;
+  const end = lower.last.nextSibling ?? lower.last;
+  const { from } = spanOf(state, start);
+  const { to } = spanOf(state, end);
+  if (parser === undefined || to - from > maxLength) return null;
+  const parts = movedParts(state, move);
+  // Three dashes open front matter only at the start of the note.
+  const text = [
+    from === 0 ? '' : '\n',
+    state.doc.sliceString(from, upper.from),
+    parts.before,
+    parts.lower,
+    parts.gap,
+    parts.upper,
+    parts.after,
+    state.doc.sliceString(lower.to, to),
+  ].join('');
+  const moved = blocksNode(parser.parse(text)).firstChild;
+  return blocksFrom(moved) === blocksFrom(start, to);
 }
 
-/** The transaction of a move. Only the moved text leaves and enters. */
+/** Whether the caret or the selection can move up or down, for the tools. */
+export function canMoveBlock(state: EditorState, up: boolean): boolean {
+  const move = blockMoveOf(state, up, syntaxTree(state));
+  return move !== null && keepsBlocks(state, move, maxCheckedLength) !== false;
+}
+
+/**
+ * The transaction of a move.
+ *
+ * The smaller of the two parts leaves and enters, whichever part the person
+ * moves, so another device receives a small change for a long section too.
+ */
 export function blockMoveSpec(
   state: EditorState,
   up: boolean,
 ): TransactionSpec | null {
   const tree = ensureSyntaxTree(state, state.doc.length, parseMs);
   const move = blockMoveOf(state, up, tree ?? syntaxTree(state));
-  if (move === null) return null;
-  const { upper, lower, breaks } = move;
-  const unit = up ? lower : upper;
-  const { doc } = state;
-  const line = (needed: boolean): string => (needed ? '\n' : '');
-  const text = doc.sliceString(unit.from, unit.to);
-  const gap = doc.sliceString(upper.to, lower.from) + line(breaks.between);
-  const before = line(breaks.before);
-  const after = line(breaks.after);
-  const changes: ChangeSpec[] = up
-    ? [
-        { from: upper.from, insert: before + text + gap },
-        { from: upper.to, to: lower.to, insert: after },
-      ]
-    : [
-        { from: upper.from, to: lower.from, insert: before },
-        { from: lower.to, insert: gap + text + after },
-      ];
-  const place =
-    upper.from + before.length + (up ? 0 : lower.to - lower.from + gap.length);
+  if (move === null || keepsBlocks(state, move) === false) return null;
+  const { upper, lower } = move;
+  const parts = movedParts(state, move);
+  const lengthOf = ({ from, to }: Span): number => to - from;
+  const changes: ChangeSpec[] =
+    lengthOf(lower) < lengthOf(upper)
+      ? [
+          { from: upper.from, insert: parts.before + parts.lower + parts.gap },
+          { from: upper.to, to: lower.to, insert: parts.after },
+        ]
+      : [
+          { from: upper.from, to: lower.from, insert: parts.before },
+          { from: lower.to, insert: parts.gap + parts.upper + parts.after },
+        ];
   const set = state.changes(changes);
-  if (tree !== null && !keepsBlocks(state, tree, move, set)) return null;
-  const placeOf = (at: number): number =>
-    at >= unit.from && at <= unit.to
-      ? place + at - unit.from
-      : set.mapPos(at, up ? 1 : -1);
+
+  const lowerPlace = upper.from + parts.before.length;
+  const upperPlace = lowerPlace + lengthOf(lower) + parts.gap.length;
+  const [unit, unitPlace, beside, besidePlace] = up
+    ? [lower, lowerPlace, upper, upperPlace]
+    : [upper, upperPlace, lower, lowerPlace];
+  // A selection of whole lines ends after the line break of the last one.
+  const inUnit = (at: number): number =>
+    Math.min(
+      unitPlace + Math.min(Math.max(at, unit.from), unit.to + 1) - unit.from,
+      set.newLength,
+    );
+  const placeOf = (at: number): number => {
+    if (at >= beside.from && at <= beside.to)
+      return besidePlace + at - beside.from;
+    if (at < upper.from) return at;
+    return at > lower.to ? at + set.newLength - set.length : inUnit(at);
+  };
+  const { main, mainIndex, ranges } = state.selection;
   return {
     changes: set,
     selection: EditorSelection.create(
-      state.selection.ranges.map(({ anchor, head }) =>
-        EditorSelection.range(placeOf(anchor), placeOf(head)),
-      ),
-      state.selection.mainIndex,
+      ranges.map((range) => {
+        const place = range === main ? inUnit : placeOf;
+        return EditorSelection.range(place(range.anchor), place(range.head));
+      }),
+      mainIndex,
     ),
     userEvent: blockMoveEvent,
   };
