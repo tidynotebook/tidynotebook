@@ -501,13 +501,14 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     //
     // The blank line that the person wrote above the heading already carries
     // one line height of space, so the padding here is the step that makes
-    // the space above larger than the space below and nothing more. A
-    // heading with no blank line under it keeps the smaller step, so the
-    // title never sits on the first word of its own text.
+    // the space above larger than the space below and nothing more. The space
+    // below is the blank line alone.
     '.cm-np-heading': {
-      paddingTop: 'calc(var(--spacing) * 3)',
-      paddingBottom: 'calc(var(--spacing) * 1)',
+      paddingTop: 'calc(var(--spacing) * 4)',
+      paddingBottom: '0',
     },
+    // A chapter of the note starts after a longer pause than its parts.
+    '.cm-np-h1, .cm-np-h2': { paddingTop: 'calc(var(--spacing) * 6)' },
     // The first line of a note has no block above it to separate from, and
     // `.cm-content` already holds the space under the note name. A heading
     // that opens a note therefore starts at the top of the text, which is
@@ -825,7 +826,10 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
 
     // A table is a grid over its text. A block wrapper of Each table scrolls
     // inside the note. Its shared column tracks come from all source rows, so
-    // viewport changes cannot resize the columns.
+    // viewport changes cannot resize the columns. Hairlines separate the cells,
+    // and no box closes the table: the text is louder than its rules. Each
+    // cell keeps a border of 1 px on all sides, because the measured widths
+    // and heights count it.
     '.cm-np-table': {
       display: 'block',
       overflowX: 'auto',
@@ -855,13 +859,14 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingInline: 'calc(var(--spacing) * 3)',
       paddingBlock: 'calc(var(--spacing) * 2)',
       verticalAlign: 'top',
-      border: '1px solid var(--notes-border-line)',
+      border: '1px solid transparent',
+      borderBlockEndColor: 'var(--notes-border-subtle)',
       whiteSpace: 'pre-wrap',
       overflowWrap: 'anywhere',
       wordBreak: 'normal',
     },
-    // The header row takes the hover fill and the heading weight, so the head
-    // of the table differs by fill before it differs by a line.
+    // The header row takes the chrome fill, the heading weight and the one
+    // strong rule of the table, so the rows below it need hairlines only.
     '.cm-np-table-head': {
       display: 'block',
       boxSizing: 'border-box',
@@ -871,8 +876,9 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingInline: 'calc(var(--spacing) * 3)',
       paddingBlock: 'calc(var(--spacing) * 2)',
       verticalAlign: 'top',
-      border: '1px solid var(--notes-border-line)',
-      backgroundColor: 'var(--notes-surface-hover)',
+      border: '1px solid transparent',
+      borderBlockEndColor: 'var(--notes-border-line)',
+      backgroundColor: 'var(--notes-surface)',
       fontWeight: 'var(--font-weight-note-heading)',
       color: 'var(--notes-text-strong)',
       whiteSpace: 'pre-wrap',
@@ -897,7 +903,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       content: 'var(--notes-table-tail-content, none)',
       gridColumn: 'var(--notes-table-tail, 1) / -1',
       gridRow: '1',
-      border: '1px solid var(--notes-border-line)',
+      border: '1px solid transparent',
+      borderBlockEndColor: 'var(--notes-border-subtle)',
       display: 'block',
     },
     '.cm-np-table-quoted-1': {
