@@ -10,7 +10,11 @@
 import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord } from './task-mirror.ts';
 import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
-import { createDeletedFiles, deletedFileTables } from './deleted-words.ts';
+import {
+  createDeletedFiles,
+  deletedFileTables,
+  endChoicesOfLiveNotes,
+} from './deleted-words.ts';
 import { applyServerWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
@@ -82,8 +86,15 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             tables.contents,
             tables.documents,
             tables.documentUpdates,
+            tables.preferences,
           ],
           async (): Promise<boolean> => {
+            const place = { serverOrigin, accountId, workspaceId };
+            await endChoicesOfLiveNotes(
+              tables,
+              place,
+              (fileId) => fileId === note.fileId,
+            );
             const known: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               accountId,
@@ -222,6 +233,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   tables.documents,
                   tables.documentUpdates,
                   tables.reviews,
+                  tables.preferences,
                 ]
               : []),
             ...deleted.tablesFor(changes),
@@ -235,6 +247,15 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               fromCursor === null ? undefined : syncVersion,
             );
             if (stored !== fromCursor) return null;
+            const live = new Set(
+              changes.map(({ file }) =>
+                file === null || file.deleted ? null : file.fileId,
+              ),
+            );
+            if (hasFiles)
+              await endChoicesOfLiveNotes(tables, partition, (fileId) =>
+                live.has(fileId),
+              );
             for (const change of changes) {
               if (change.taskRecord) {
                 await applyTaskRecord(tables, partition, change.taskRecord);
@@ -351,6 +372,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 });
               }
             }
+            await deleted.finish();
             const matched = await confirmTaskFeed(
               tables,
               partition,
@@ -415,6 +437,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       await guard('forgetting purged files', () =>
         db.transaction('rw', deletedFileTables(tables), async () => {
           for (const fileId of fileIds) await deleted.forget(fileId);
+          await deleted.finish();
         }),
       );
       deleted.announce();

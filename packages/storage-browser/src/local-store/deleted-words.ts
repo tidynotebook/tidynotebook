@@ -29,7 +29,6 @@ import {
 import {
   validateAcceptedFile,
   validateCheckpoint,
-  validatePreference,
   validateRecovery,
   validateSnapshotItem,
 } from '../migrations.ts';
@@ -77,13 +76,39 @@ export const deletedFileTables = (tables: Tables) => [
 ];
 
 type PreferenceKey = [string, string, string, string];
+type WorkspaceKey = Omit<DocumentKey, 'fileId'>;
 
-const deletedHereKey = (key: DocumentKey): PreferenceKey => [
-  key.serverOrigin,
-  key.accountId,
-  key.workspaceId,
-  `deleted-for-good:${key.fileId}`,
+/** The choice of the person to delete a note for good on this device. */
+const choiceKey = (
+  { serverOrigin, accountId, workspaceId }: WorkspaceKey,
+  fileId: string,
+): PreferenceKey => [
+  serverOrigin,
+  accountId,
+  workspaceId,
+  `deleted-for-good:${fileId}`,
 ];
+
+/**
+ * Ends the choice to delete each of these notes, because the server gave this
+ * device a live version of it. Words that the person types after a restore are
+ * not part of the choice.
+ */
+export async function endChoicesOfLiveNotes(
+  tables: Pick<Tables, 'preferences'>,
+  key: WorkspaceKey,
+  isLive: (fileId: string) => boolean,
+): Promise<void> {
+  const [first, last] = ['', '\uffff'].map((id) => choiceKey(key, id));
+  const chosen = await tables.preferences
+    .where('[serverOrigin+accountId+workspaceId+name]')
+    .between(first, last)
+    .primaryKeys();
+  const prefix = choiceKey(key, '')[3].length;
+  await tables.preferences.bulkDelete(
+    chosen.filter(([, , , name]) => isLive(name.slice(prefix))),
+  );
+}
 
 const fileOf = (tables: Tables, key: DocumentKey): Promise<FileRow | null> =>
   tables.acceptedFiles
@@ -91,24 +116,6 @@ const fileOf = (tables: Tables, key: DocumentKey): Promise<FileRow | null> =>
     .then((stored: unknown) =>
       stored === undefined ? null : validateAcceptedFile(stored),
     );
-
-/**
- * Whether the person deleted this note for good on this device.
- *
- * A restore ends that choice, and it gives the note a new head. A live note
- * with the head of the choice was not restored: this device has not heard yet
- * that the note is in Trash.
- */
-async function wasDeletedHere(
-  tables: Tables,
-  key: DocumentKey,
-  file: FileRow | null,
-): Promise<boolean> {
-  const stored: unknown = await tables.preferences.get(deletedHereKey(key));
-  if (stored === undefined) return false;
-  if (file === null || file.deleted || file.acceptedPath === null) return true;
-  return validatePreference(stored).value === file.acceptedHeadRevisionId;
-}
 
 /** The texts of the queued saves of one note, and whether `row` holds each. */
 async function queuedTexts(
@@ -225,6 +232,8 @@ type UnsentWords = {
   readonly texts: readonly string[];
   /** Those of the drafts that no document holds. */
   readonly draftTexts: readonly string[];
+  /** The text of the accepted head, when this device holds it. */
+  readonly accepted: string | null;
   readonly path: string;
 };
 
@@ -276,16 +285,21 @@ async function unsentWords(
   return {
     texts,
     draftTexts: draftTexts.filter((text) => texts.includes(text)),
+    accepted,
     path: file?.path ?? drafts[0]?.path ?? copies[0]?.path ?? unknownPath,
   };
 }
 
-/** Removes the stored texts of `digests` that no row of the workspace names. */
+/**
+ * Removes the stored texts of `digests` that no row of the workspace names. It
+ * reads every file of the workspace, so it runs once for all deleted notes.
+ */
 async function removeUnusedTexts(
   tables: Tables,
-  { serverOrigin, accountId, workspaceId }: DocumentKey,
-  digests: Iterable<string>,
+  { serverOrigin, accountId, workspaceId }: WorkspaceKey,
+  digests: ReadonlySet<string>,
 ): Promise<void> {
+  if (digests.size === 0) return;
   const place = [serverOrigin, accountId, workspaceId] as const;
   const { lower, upper } = partitionRange(...place);
   const used = new Set<string | null>();
@@ -305,14 +319,18 @@ async function removeUnusedTexts(
     .between(lower, upper, true, true)
     .toArray();
   for (const row of staged) used.add(validateSnapshotItem(row).digest);
-  for (const digest of digests)
-    if (!used.has(digest)) await tables.contents.delete([...place, digest]);
+  await tables.contents.bulkDelete(
+    [...digests]
+      .filter((digest) => !used.has(digest))
+      .map((digest) => [...place, digest]),
+  );
 }
 
-/** Removes one note with its document and each text that only it used. */
+/** Removes one note with its document. Adds its texts to `digests`. */
 async function removeFile(
   ctx: LocalStoreContext,
   key: DocumentKey,
+  digests: Set<string>,
 ): Promise<void> {
   const { tables } = ctx;
   const place = [
@@ -321,7 +339,6 @@ async function removeFile(
     key.workspaceId,
     key.fileId,
   ] as const;
-  const digests = new Set<string>();
   const accepted = (await fileOf(tables, key))?.acceptedHeadDigest;
   if (accepted != null) digests.add(accepted);
   const versions: unknown[] = await tables.checkpoints
@@ -335,12 +352,12 @@ async function removeFile(
     .where(inNote)
     .equals([...place])
     .delete();
-  await removeUnusedTexts(tables, key, digests);
 }
 
 /**
  * Forgets one note that is deleted for good, and keeps the words of it that
- * only this device holds. Answers whether it kept words.
+ * only this device holds. Answers whether it kept words, and adds each text
+ * that the note used to `digests`.
  *
  * The caller runs inside a transaction that covers `deletedFileTables`.
  */
@@ -349,14 +366,14 @@ async function forgetDeletedFile(
   accountId: string,
   workspaceId: string,
   fileId: string,
+  digests: Set<string>,
 ): Promise<boolean> {
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
-  const file = await fileOf(tables, key);
-  const isDeletedHere = await wasDeletedHere(tables, key, file);
-  await tables.preferences.delete(deletedHereKey(key));
-  if (isDeletedHere) {
-    await removeFile(ctx, key);
+  const choice = choiceKey(key, fileId);
+  if ((await tables.preferences.get(choice)) !== undefined) {
+    await tables.preferences.delete(choice);
+    await removeFile(ctx, key, digests);
     return false;
   }
   const { texts, path } = await unsentWords(ctx, key);
@@ -367,7 +384,7 @@ async function forgetDeletedFile(
   const earlier = (await keptCopies(tables, key)).find(
     ({ reason }) => reason === 'purged',
   );
-  await removeFile(ctx, key);
+  await removeFile(ctx, key, digests);
   await writeRecovery(ctx, accountId, workspaceId, {
     fileId,
     path,
@@ -387,6 +404,7 @@ export function createDeletedFiles(
   workspaceId: string,
 ) {
   const deleted = new Map<string, boolean>();
+  const digests = new Set<string>();
   return {
     /** The tables that a transaction over `changes` needs for `forget`. */
     tablesFor: (changes: readonly RemoteChange[]) =>
@@ -401,8 +419,14 @@ export function createDeletedFiles(
       if (fileId === null) return;
       deleted.set(
         fileId,
-        await forgetDeletedFile(ctx, accountId, workspaceId, fileId),
+        await forgetDeletedFile(ctx, accountId, workspaceId, fileId, digests),
       );
+    },
+    /** Removes the texts that only the forgotten notes used, after the last one. */
+    finish: (): Promise<void> => {
+      const { serverOrigin, tables } = ctx;
+      const key = { serverOrigin, accountId, workspaceId };
+      return removeUnusedTexts(tables, key, digests);
     },
     /**
      * Tells the open screens after the transaction. A screen of the note closes
@@ -433,23 +457,24 @@ export async function forgetUnlisted(
 ): Promise<void> {
   const { serverOrigin, tables } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
-  const { texts, draftTexts, path } = await unsentWords(ctx, key);
+  const { draftTexts, accepted, path } = await unsentWords(ctx, key);
   const copies = await keptCopies(tables, key);
   await forgetFileRows(ctx, accountId, workspaceId, fileId);
   await tables.recovery.bulkPut(copies);
-  for (const text of draftTexts)
+  if (draftTexts.length > 0)
     await writeRecovery(ctx, accountId, workspaceId, {
       fileId,
       path,
-      text,
+      text: draftTexts.join(textBreak),
       reason: 'save_refused',
       code: 'not_found',
     });
-  if (texts.length > 0) return;
   // The accepted head goes, and without it nothing tells later that the marked
-  // work of this device has no words that the server lacks.
+  // work of this device changes nothing. Work that only removes text stays
+  // marked, so that it goes to the server after a restore.
   const row = await readDocumentRow(tables, key);
-  if (row !== null) await writeDocumentRow(tables, row, true);
+  if (row !== null && readDocumentText(row.bytes) === accepted)
+    await writeDocumentRow(tables, row, true);
 }
 
 export type DeletedWords = Pick<LocalStore, 'setDeletedHere'>;
@@ -462,27 +487,14 @@ export function createDeletedWords({
   return {
     setDeletedHere: (accountId, workspaceId, fileIds, isDeleted) =>
       guard('noting a permanent deletion of this device', () =>
-        db.transaction(
-          'rw',
-          tables.preferences,
-          tables.acceptedFiles,
-          async () => {
-            for (const fileId of fileIds) {
-              const key = { serverOrigin, accountId, workspaceId, fileId };
-              const [, , , name] = deletedHereKey(key);
-              if (isDeleted)
-                await tables.preferences.put({
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  name,
-                  value:
-                    (await fileOf(tables, key))?.acceptedHeadRevisionId ?? '',
-                });
-              else await tables.preferences.delete(deletedHereKey(key));
-            }
-          },
-        ),
+        db.transaction('rw', tables.preferences, async () => {
+          const place = { serverOrigin, accountId, workspaceId };
+          const keys = fileIds.map((fileId) => choiceKey(place, fileId));
+          if (!isDeleted) return tables.preferences.bulkDelete(keys);
+          await tables.preferences.bulkPut(
+            keys.map(([, , , name]) => ({ ...place, name, value: '' })),
+          );
+        }),
       ),
   };
 }

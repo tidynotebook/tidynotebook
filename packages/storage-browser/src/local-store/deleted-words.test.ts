@@ -4,10 +4,16 @@ import { contentDigest } from '@tidynotebook/core';
 import {
   documentStateVector,
   encodeDocumentDelta,
+  readDocumentText,
   replaceDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import type { Draft, LocalChange, LocalStore } from '@tidynotebook/sync';
+import type {
+  Draft,
+  LocalChange,
+  LocalStore,
+  ServerNote,
+} from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { openLocalStore } from './index.ts';
 
@@ -64,7 +70,7 @@ async function device(t: TestContext) {
   const store = await open();
   const served = startDocument('Text');
   let sequence = 0;
-  await store.cacheServerNote(...place, {
+  const live = async (): Promise<ServerNote> => ({
     fileId: 'note',
     path: 'Plan.md',
     kind: 'note',
@@ -74,6 +80,7 @@ async function device(t: TestContext) {
     document: served,
     epoch: 1,
   });
+  await store.cacheServerNote(...place, await live());
   const draft = (text: string, extra: Partial<Draft> = {}): Draft => ({
     accountId: 'me',
     workspaceId: 'area',
@@ -159,6 +166,32 @@ async function device(t: TestContext) {
           await from.readCursor(...place),
         ),
       );
+    },
+    /** The note as the server holds it. */
+    live,
+    /** Brings a full snapshot that names the note. */
+    list: async (): Promise<void> => {
+      const from = await store.readCursor(...place);
+      const token = 'listed';
+      const engine = 'engine';
+      await store.stageSnapshot(
+        ...place,
+        token,
+        ['head'],
+        '8',
+        from,
+        engine,
+        [],
+      );
+      await store.storeSnapshotRevision(...place, {
+        ...(await live()),
+        token,
+        deleted: false,
+        serverTime: null,
+        document: served,
+        epoch: 1,
+      });
+      await store.activateSnapshot(token);
     },
     /** Brings a full snapshot that does not name the note. */
     leaveOut: async (): Promise<void> => {
@@ -393,8 +426,13 @@ for (const [name, undo] of [
     (d: Device) => d.store.setDeletedHere(...place, ['note'], false),
   ],
   [
-    'another device restored the note',
+    'the feed brings a restore',
     (d: Device) => d.feed('back', 'Text', changed(d.served, 'Text').work),
+  ],
+  ['a full snapshot brings a restore', (d: Device) => d.list()],
+  [
+    'a read of the server brings a restore',
+    async (d: Device) => d.store.cacheServerNote(...place, await d.live()),
   ],
 ] as const)
   await test(`a choice to delete here ends when ${name}`, async (t) => {
@@ -404,10 +442,37 @@ for (const [name, undo] of [
       await d.store.setDeletedHere(...place, ['note'], true);
       await undo(d);
       await d.type('Text mine');
+      // Another device moves the note to Trash again and deletes it.
+      if (heardOfTrash) await d.feed('trash-2', '', null);
       await d.deleted();
       assert.deepEqual(await d.kept(), keptAs('Text mine'));
     }
   });
+
+await test('the answer of the server removes each text of the notes', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.save('Text mine');
+  const twin = { fileId: 'twin', path: 'Twin.md' };
+  await d.store.cacheServerNote(...place, { ...(await d.live()), ...twin });
+  await d.store.setDeletedHere(...place, ['note', 'twin'], true);
+  await d.store.forgetPurgedFiles(...place, ['note', 'twin']);
+  assert.deepEqual(await d.kept(), []);
+  assert.doesNotMatch(await d.onDevice(), /Text/);
+});
+
+await test('a live version of another note ends no choice', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.store.setDeletedHere(...place, ['note'], true);
+  await d.store.cacheServerNote(...place, {
+    ...(await d.live()),
+    fileId: 'twin',
+    path: 'Twin.md',
+  });
+  await d.deleted();
+  assert.deepEqual(await d.kept(), []);
+});
 
 await test('two tabs and a repeated start keep one record', async (t) => {
   const d = await device(t);
@@ -531,6 +596,38 @@ for (const words of ['document', 'draft', 'none'] as const)
       (await d.kept()).map(({ reason, text }) => [reason, text]),
       words === 'none' ? [] : [['purged', 'Text mine']],
     );
+  });
+
+await test('two drafts of a note that a full snapshot leaves out are one record', async (t) => {
+  const d = await device(t);
+  await d.store.saveDraft(d.draft('Text one', { workingCopyId: 'one' }));
+  await d.store.saveDraft(d.draft('Text two', { workingCopyId: 'two' }));
+  await d.leaveOut();
+  const [kept, ...others] = await d.kept();
+  assert.deepEqual(others, []);
+  assert.match(kept?.text ?? '', /Text one/);
+  assert.match(kept?.text ?? '', /Text two/);
+});
+
+for (const [name, restore] of [
+  [
+    'the feed',
+    (d: Device) => d.feed('back', 'Text', changed(d.served, 'Text').work),
+  ],
+  [
+    'a read of the server',
+    async (d: Device) => d.store.cacheServerNote(...place, await d.live()),
+  ],
+] as const)
+  await test(`a removal of text still waits after a full snapshot and a restore by ${name}`, async (t) => {
+    const d = await device(t);
+    await d.type('Te');
+    await d.leaveOut();
+    await restore(d);
+    const held = await d.store.readNoteDocument(...note);
+    assert.equal(readDocumentText(held?.bytes ?? d.served), 'Te');
+    const [words] = await d.store.waitingWords(...place);
+    assert.deepEqual(words, { fileId: 'note', sendsAtStart: true });
   });
 
 await test('a full snapshot keeps the refused text of a note that it leaves out', async (t) => {

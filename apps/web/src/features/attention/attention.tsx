@@ -127,7 +127,7 @@ function DiscardAction({ save, stays, onDiscard }: DiscardProps): ReactNode {
 }
 
 /** One row of the list with its four actions. */
-function ParkedSaveRow({
+export function ParkedSaveRow({
   save,
   now,
   onRetry,

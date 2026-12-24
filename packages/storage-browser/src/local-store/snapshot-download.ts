@@ -20,7 +20,7 @@ import {
   validateSnapshot,
   validateSnapshotItem,
 } from '../migrations.ts';
-import { forgetUnlisted } from './deleted-words.ts';
+import { endChoicesOfLiveNotes, forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
@@ -85,6 +85,7 @@ export function createSnapshotDownload(
             tables.legacySaves,
             tables.reviews,
             tables.receipts,
+            tables.preferences,
           ],
           async () => {
             const plans = (await tables.stagedSnapshots.toArray()).map(
@@ -179,6 +180,11 @@ export function createSnapshotDownload(
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
+            await endChoicesOfLiveNotes(
+              tables,
+              { serverOrigin, accountId, workspaceId },
+              (fileId) => byFile.get(fileId)?.deleted === false,
+            );
             await writeSnapshotDocuments(
               tables,
               { serverOrigin, accountId, workspaceId },
