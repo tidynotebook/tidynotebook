@@ -733,7 +733,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 163
+      "size": 153
     },
     {
       "rule": "complexity",
@@ -805,7 +805,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/files.tsx",
       "match": "function `FilesProvider`",
-      "size": 179
+      "size": 158
     },
     {
       "rule": "max-lines-per-function",
@@ -949,7 +949,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 351
+      "size": 312
     },
     {
       "rule": "complexity",

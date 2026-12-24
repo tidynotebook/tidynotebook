@@ -8,7 +8,14 @@ import {
 import { TaskCompletionToast } from './completion-toast.tsx';
 import { taskLists } from './lists.ts';
 import { TaskListContent } from './task-list-content.tsx';
+import { useChangeNotice, type ChangeNotices } from './use-change-notice.ts';
 import { useTasks } from './use-tasks.ts';
+
+// A change message is rare, so the toast loads with the first one and stays
+// off the first screen of Tasks.
+const ChangeToast = lazy(async () => ({
+  default: (await import('./change-toast.tsx')).ChangeToast,
+}));
 
 const CompletedTaskHistory = lazy(async () => ({
   default: (await import('./completed.ts')).CompletedTaskHistory,
@@ -26,6 +33,11 @@ export function TasksView() {
     ),
   );
   useEffect(() => () => feedback.clear(), [feedback]);
+  // The messages stay when the person opens another list, with their undo. The
+  // page shows one toast at a time.
+  const change = useChangeNotice(() => {
+    if (feedback.notice) feedback.dismiss(feedback.notice);
+  });
   return (
     <>
       <TaskListPage
@@ -33,7 +45,13 @@ export function TasksView() {
         workspaceId={workspaceId}
         list={list}
         feedback={feedback}
+        change={change}
       />
+      {change.notice && (
+        <Suspense fallback={null}>
+          <ChangeToast notice={change.notice} dismiss={change.dismiss} />
+        </Suspense>
+      )}
       <TaskCompletionToast feedback={feedback} />
     </>
   );
@@ -43,6 +61,7 @@ function TaskListPage(props: {
   workspaceId: string;
   list: (typeof taskLists)[number];
   feedback: CompletionFeedback;
+  change: ChangeNotices;
 }) {
   const view = useTasks(props.workspaceId);
   if (props.list.id !== 'completed')

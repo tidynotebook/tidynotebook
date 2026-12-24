@@ -78,6 +78,8 @@ function ListItem({
         .get(task.workspaceId)
         ?.find((member) => member.accountId === task.assigneeId)}
       selected={!!selected && taskKey(selected) === taskKey(task)}
+      picked={!completion && page.picks.has(task)}
+      picking={page.picks.count > 0}
       tabStop={page.tabStop === taskRowKey(row)}
       canComplete={
         scope.roles.get(task.workspaceId) !== 'viewer' &&
