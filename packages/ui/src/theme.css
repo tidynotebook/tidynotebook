@@ -20,9 +20,9 @@
 @source inline("narrow-coarse:{gap-x,gap-y,p,px,py,gap}-{0,0.5,1,2,3,4,6,8,12}");
 
 /*
- * The one vendored face of the product, and its monospace sibling.
+ * The vendored face of the product, and its monospace sibling.
  *
- * The whole product is in Geist and its code is in Geist Mono. This stylesheet is
+ * The interface is in Geist and its code is in Geist Mono. This stylesheet is
  * the one file that may declare a face, and no module names a family: the editor
  * adapter reads `--font-sans` and `--font-mono` like every other value, and
  * `tools/checks/check-design-rules.mjs` refuses a family name anywhere else.
@@ -106,6 +106,123 @@
 }
 
 /*
+ * The typefaces that a person can choose for the text of a note.
+ *
+ * A browser fetches a face only when text on the page uses it, so a device
+ * loads no file of a face that the person did not choose. The installed worker
+ * leaves them out of its precache for the same reason. A specimen file holds
+ * the two letters of the card in Settings and nothing more, so the choice shows
+ * each face without its text files.
+ */
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/literata-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/literata-latin-italic.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/literata-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Literata';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/literata-latin-ext-italic.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Literata Specimen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/writing/literata-specimen.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/atkinson-hyperlegible-next-latin.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/atkinson-hyperlegible-next-latin-italic.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/atkinson-hyperlegible-next-latin-ext.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/writing/atkinson-hyperlegible-next-latin-ext-italic.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Specimen';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/writing/atkinson-hyperlegible-next-specimen.woff2')
+    format('woff2');
+}
+
+/*
  * The central theme variables that are emitted as real custom properties.
  *
  * Utilities can read a value through `@theme inline`, but a typed adapter
@@ -137,14 +254,26 @@
   --font-mono:
     'Geist Mono', ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo,
     Consolas, monospace;
+  --font-writing-serif:
+    'Literata', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-writing-legible: 'Atkinson Hyperlegible Next', Verdana, sans-serif;
+  --font-specimen-serif: 'Literata Specimen', Georgia, serif;
+  --font-specimen-legible:
+    'Atkinson Hyperlegible Next Specimen', Verdana, sans-serif;
+  /*
+   * The typeface, the size and the measure of a note are the three values that
+   * a person can set (`apps/web/src/lib/display-settings.ts`). Every other
+   * length of the text follows them, so none of these names a fixed size.
+   */
+  --font-note: var(--font-sans);
 
   --spacing: 0.25rem;
   --spacing-header: 2.75rem;
   --spacing-frame-header: var(--spacing-header);
   --spacing-touch-target: 2.75rem;
-  --spacing-note-list-marker: calc(4 * var(--spacing));
+  --spacing-note-list-marker: var(--text-note);
   /* The gap between a list marker and its text follows the type, not the layout scale. */
-  --spacing-note-list-gap: calc(1.5 * var(--spacing));
+  --spacing-note-list-gap: calc(0.375 * var(--text-note));
   --spacing-note-list-indent: calc(
     var(--spacing-note-list-marker) + var(--spacing-note-list-gap)
   );
@@ -160,8 +289,8 @@
     (1lh - var(--spacing-note-list-marker)) / 2
   );
   --leading-note-list: 1.55;
-  /* Center the 16 px checklist mark on the letters beside it. */
-  --alignment-note-task: calc(0.5cap - 2 * var(--spacing));
+  /* Center the checklist mark, one body size tall, on the letters beside it. */
+  --alignment-note-task: calc(0.5cap - 0.5 * var(--text-note));
   --spacing-touch-header: calc(
     var(--spacing-touch-target) + 3 * var(--spacing)
   );
@@ -301,8 +430,8 @@
   --text-note-script: 0.75em;
   --text-note-script--line-height: 0;
   --text-note-small: 0.8em;
-  --text-note-reference: 0.8125rem;
-  --text-note-definition: 0.875rem;
+  --text-note-reference: calc(0.8125 * var(--text-note));
+  --text-note-definition: calc(0.875 * var(--text-note));
   --text-note-h1: 1.75em;
   --text-note-h1--line-height: 1.2;
   --text-note-h2: 1.375em;
@@ -682,7 +811,8 @@
   --spacing-frame-sidebar: min(var(--frame-sidebar-width), 100vw);
   --spacing-frame-hint: var(--drag-hint-offset);
   --spacing-frame-side: min(var(--frame-side-width), 100vw);
-  --spacing-frame-measure: var(--container-note);
+  /* The default measure: a wider line never moves the side region. */
+  --spacing-frame-measure: 40rem;
   --grid-template-columns-frame-side: minmax(0, 1fr) var(--frame-side-width);
   --grid-template-columns-frame-both: var(--frame-sidebar-width) minmax(0, 1fr)
     var(--frame-side-width);

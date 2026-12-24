@@ -40,6 +40,7 @@ import { tableCellRules } from './table-cell-style.ts';
  */
 export const editorThemeVariables: readonly string[] = [
   '--font-sans',
+  '--font-note',
   '--font-mono',
   '--spacing',
   '--radius-sm',
@@ -453,7 +454,11 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // The text takes no focus ring, whatever key moved the focus there. The
     // caret states where a person is, and a ring round the whole note while
     // they type only distracts.
+    //
+    // The typeface that the person chose is on the text alone. The controls
+    // that float over it are beside this element and keep the interface face.
     '.cm-content': {
+      fontFamily: 'var(--font-note)',
       caretColor: 'var(--notes-focus)',
       outline: 'none',
       width: '100%',
@@ -846,19 +851,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingBlock: '0',
     },
     ...tableCellRules,
-    // What stands between the start of a line and the start of its row: the
-    // indentation of a list item and the marks of a quote. A row is a
-    // `display: table-row` box and takes no padding, so this cell is where the
-    // inset of a nested table lives. `live-preview/tables.ts` marks the range.
-    // The hidden separator between two cells: a real cell that draws
-    // nothing and takes no width (`live-preview/tables.ts`).
-    '.cm-np-table-gap': { display: 'none' },
-    '.cm-np-table-lead': {
-      display: 'block',
-      gridColumn: '1',
-      gridRow: '1',
-      padding: '0',
-    },
     '.cm-np-table-line > br': { display: 'none' },
     '.cm-np-table-line::after': {
       content: 'var(--notes-table-tail-content, none)',
@@ -1188,7 +1180,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
     // diagram that did not draw. It is a control, so it rests on the divider
     // and carries the radius of a control.
     '.cm-np-widget-action': {
-      font: 'inherit',
+      fontFamily: 'var(--font-sans)',
       marginBlockStart: 'calc(var(--spacing) * 2)',
       fontSize: 'var(--text-body)',
       marginInlineStart: 'calc(var(--spacing) * 2)',

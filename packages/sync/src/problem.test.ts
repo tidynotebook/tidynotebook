@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toProblem } from './problem.ts';
-import { transportFailedCode } from './queue.ts';
+import { transportFailedCode } from './failure-codes.ts';
 
 await test('a refused note keeps the limit that the server names', () => {
   // Every limit of the grammar answers one code, so the device reads the limit

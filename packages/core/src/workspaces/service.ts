@@ -17,6 +17,7 @@ import { actionsForRole, authorize } from '../identity/actor.ts';
 import type { ControlStanding } from '../identity/controls.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
+import { changedDisplayPreferences } from './display-preferences.ts';
 import { holdsFamily, settingsOf } from './themes.ts';
 import { customIconPart, type WorkspaceIcon } from './icon.ts';
 import type {
@@ -301,8 +302,14 @@ export function updatePreferences(
         ? current.tasks
         : changedTaskPreferences(current.tasks, change.tasks);
     if (tasks === null) return fail<AccountSettings>('forbidden');
+    const display =
+      change.display === undefined
+        ? current.display
+        : changedDisplayPreferences(current.display, change.display);
+    if (display === null) return fail<AccountSettings>('forbidden');
     if (
       tasks === current.tasks &&
+      display === current.display &&
       appearance === current.appearance &&
       themeFamily === current.themeFamily &&
       startView === current.startView &&
@@ -318,6 +325,7 @@ export function updatePreferences(
       spellCheck: change.spellCheck ?? current.spellCheck,
       usageAnalytics: change.usageAnalytics ?? current.usageAnalytics,
       startView,
+      display,
     };
     if (!(await tx.savePreferences(checked)))
       return fail<AccountSettings>('forbidden');

@@ -15,6 +15,7 @@
  * such as the build step and the sandboxed diagram frame, reads the palette
  * from here.
  */
+import { defaultThemeFamilyId } from '../appearance.ts';
 import type { Appearance, Theme, ThemeFamily } from '../theme.ts';
 
 export type {
@@ -59,6 +60,7 @@ export {
   toneSurfaceBlend,
   uiContrastMinimum,
 } from '../theme.ts';
+export { defaultThemeFamilyId } from '../appearance.ts';
 import { catppuccin } from './catppuccin.ts';
 import { defaultFamily } from './default.ts';
 import { dracula } from './dracula.ts';
@@ -90,14 +92,6 @@ export const themeFamilies: readonly ThemeFamily[] = [
 export const themes: readonly Theme[] = themeFamilies.flatMap(
   (family) => family.variants,
 );
-
-/**
- * The family a new installation starts with.
- *
- * Default states no taste, so a person who has not chosen meets a neutral
- * surface.
- */
-export const defaultThemeFamilyId = 'default';
 
 /** The family of one identifier, or `null` when nothing matches. */
 export function findThemeFamily(id: string): ThemeFamily | null {

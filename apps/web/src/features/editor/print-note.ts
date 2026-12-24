@@ -124,7 +124,7 @@ export async function printNote(
   });
   const article = document.createElement('article');
   article.dataset.notePrint = '';
-  article.className = 'text-note';
+  article.className = 'font-note text-note';
   const disposeDiagrams: (() => void)[] = [];
   const cleanup = (): void => {
     reader.stop();

@@ -5,6 +5,7 @@ import {
   checkStaleAfterMs,
   currentFreshness,
   freshnessOf,
+  isSameCopy,
   keepsProof,
   type CopyProof,
   type Freshness,
@@ -52,10 +53,13 @@ export function useCopyCheck(
     };
     return {
       open: (copy, readCurrentAt) => {
+        const isOpen =
+          opened.current !== null && isSameCopy(opened.current, copy);
         opened.current = copy;
         // A cold open and a new workspace show the local copy at once, and
-        // they check it against the server before it counts as current.
-        if (!keepsProof(proof.current, copy, Date.now())) {
+        // they check it against the server before it counts as current. A copy
+        // that is open already keeps its check and its deadline.
+        if (!isOpen && !keepsProof(proof.current, copy, Date.now())) {
           restart();
           setCurrentAt(null);
         }

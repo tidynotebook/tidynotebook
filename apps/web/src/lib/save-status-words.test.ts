@@ -64,6 +64,7 @@ await test('a paused sync keeps its footer line and no header control', () => {
     [{ kind: 'download-limit' }, 'Download paused'],
     [{ kind: 'delete-refused', path: 'a.md' }, 'Upload paused'],
     [{ kind: 'stopped' }, 'Upload paused'],
+    [{ kind: 'not-loaded' }, 'Upload paused'],
   ];
   for (const [state, line] of lines) {
     assert.equal(syncProblemLine({ state, failed: false }), line);

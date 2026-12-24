@@ -305,7 +305,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 177
+      "size": 175
     },
     {
       "rule": "max-lines-per-function",
@@ -317,7 +317,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 79
+      "size": 74
     },
     {
       "rule": "exhaustive-deps",
@@ -373,7 +373,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1386
+      "size": 1380
     },
     {
       "rule": "max-lines-per-function",
@@ -391,7 +391,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 771
+      "size": 763
     },
     {
       "rule": "complexity",
@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 884
+      "size": 883
     },
     {
       "rule": "complexity",
@@ -907,13 +907,13 @@
       "rule": "max-lines",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "File",
-      "size": 835
+      "size": 830
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 578
+      "size": 572
     },
     {
       "rule": "max-lines",
@@ -961,7 +961,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 2002
+      "size": 2000
     },
     {
       "rule": "max-lines",
@@ -1039,13 +1039,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 185
+      "size": 183
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 337
+      "size": 335
     },
     {
       "rule": "max-lines-per-function",
@@ -1093,7 +1093,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1945
+      "size": 1944
     },
     {
       "rule": "max-lines-per-function",
@@ -1183,7 +1183,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createOperations`",
-      "size": 238
+      "size": 224
     },
     {
       "rule": "max-lines-per-function",
