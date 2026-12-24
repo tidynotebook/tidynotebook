@@ -198,6 +198,17 @@ async function restoredPaths(
   return new Map(rows.map(({ id, path }) => [id, path]));
 }
 
+/** Whether a version comes back at another path than it was written at. */
+function bringsLinks(
+  input: AcceptedInput,
+  pathOfVersion: ReadonlyMap<string, string>,
+): boolean {
+  return input.revisions.some(({ restoredFrom, path }) => {
+    const written = pathOfVersion.get(restoredFrom ?? '');
+    return written !== undefined && written !== path;
+  });
+}
+
 /** The list of the changes of an app knows such a version by this message. */
 const linkUpdateMessage = 'Keep links after move.';
 
@@ -218,6 +229,32 @@ function linkOrigin(
   if (written === revision.path) moves.delete(written);
   else moves.set(written, revision.path);
   return { sourcePath: written, moves };
+}
+
+/** The notes with a link to a path that moves. */
+async function linkingNotes(
+  db: NodePgDatabase,
+  client: pg.PoolClient,
+  workspaceId: string,
+  movedPaths: ReadonlyMap<string, string>,
+) {
+  if (movedPaths.size === 0) return [];
+  const inboundRows = await db
+    .select({ sourceFileId: noteLinks.sourceFileId })
+    .from(noteLinks)
+    .where(
+      and(
+        eq(noteLinks.workspaceId, workspaceId),
+        inArray(noteLinks.targetPath, [...movedPaths.keys()]),
+      ),
+    );
+  const sourceIds = new Set(inboundRows.map((row) => row.sourceFileId));
+  if (sourceIds.size === 0) return [];
+  const { rows } = await client.query(portableLinkSources, [
+    workspaceId,
+    [...sourceIds],
+  ]);
+  return rows;
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
@@ -251,26 +288,9 @@ export async function expandMovedReferences(
     submittedTips,
   );
   const pathOfVersion = await restoredPaths(db, workspaceId, input);
-  const versionMoves = input.revisions.some(({ restoredFrom, path }) => {
-    const written = pathOfVersion.get(restoredFrom ?? '');
-    return written !== undefined && written !== path;
-  });
-  if (movedPaths.size === 0 && !versionMoves) return ok(input);
-  const inboundRows = await db
-    .select({ sourceFileId: noteLinks.sourceFileId })
-    .from(noteLinks)
-    .where(
-      and(
-        eq(noteLinks.workspaceId, workspaceId),
-        inArray(noteLinks.targetPath, [...movedPaths.keys()]),
-      ),
-    );
-  const sourceIds = new Set(inboundRows.map((row) => row.sourceFileId));
-  const sourceRows =
-    sourceIds.size === 0
-      ? []
-      : (await client.query(portableLinkSources, [workspaceId, [...sourceIds]]))
-          .rows;
+  if (movedPaths.size === 0 && !bringsLinks(input, pathOfVersion))
+    return ok(input);
+  const sourceRows = await linkingNotes(db, client, workspaceId, movedPaths);
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
   // document that the changeset already accepted, so the two never disagree.
