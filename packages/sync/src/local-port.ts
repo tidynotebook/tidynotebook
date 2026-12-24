@@ -625,6 +625,11 @@ export type ServerDocumentWork = {
   readonly kind: 'update' | 'document';
   readonly bytes: Uint8Array;
   readonly epoch: number;
+  /**
+   * The state of the document at the server after an `update`. A device that
+   * lacks a part of it missed earlier work.
+   */
+  readonly stateVector?: Uint8Array | null;
 };
 
 /**

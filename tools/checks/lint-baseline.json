@@ -1051,13 +1051,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 185
+      "size": 183
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 337
+      "size": 335
     },
     {
       "rule": "max-lines-per-function",
@@ -1201,7 +1201,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createOperations`",
-      "size": 238
+      "size": 224
     },
     {
       "rule": "max-lines-per-function",
