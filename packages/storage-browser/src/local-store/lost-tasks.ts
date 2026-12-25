@@ -17,7 +17,12 @@ import type {
   SnapshotFacts,
   TaskQueueEntry,
 } from '@tidynotebook/sync';
-import { guard, type TaskRow, type Tables } from '../database.ts';
+import {
+  guard,
+  type LostTaskState,
+  type TaskRow,
+  type Tables,
+} from '../database.ts';
 import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { followReturn } from './task-gaps.ts';
@@ -50,14 +55,19 @@ async function currentAt(
   return cursor?.currentAt ?? null;
 }
 
+const without = (
+  rows: readonly TaskCompletion[] = [],
+  others: readonly TaskCompletion[] = [],
+): readonly TaskCompletion[] => {
+  const ids = new Set(others.map(({ id }) => id));
+  return rows.filter(({ id }) => !ids.has(id));
+};
+
 const newest = (task: Task, served: Task | undefined): Task =>
   served !== undefined && served.revision > task.revision ? served : task;
 
-type HeldTask = {
-  readonly task: Task;
-  readonly knownAt: string | null;
+type HeldTask = Omit<LostTaskState, 'completionIds'> & {
   readonly waits: boolean;
-  readonly isRefused: boolean;
 };
 
 /** What this device holds, with the answers that the feed did not bring. */
@@ -78,7 +88,6 @@ class DeviceTasks {
       task,
       knownAt: later(knownAt, acceptedAt ?? null),
       waits: true,
-      isRefused: false,
     });
     if (accepted.kind === 'completed')
       this.completions.set(accepted.completion.id, accepted.completion);
@@ -126,10 +135,8 @@ async function keepLostTasks(
     .equals(key)
     .toArray())
     device.tasks.set(task.id, {
-      task: lost?.task ?? task,
-      knownAt: lost === undefined ? at : lost.knownAt,
+      ...(lost ?? { task, knownAt: at }),
       waits: lost !== undefined,
-      isRefused: lost?.isRefused === true,
     });
   for (const { completion } of await tables.completions
     .where(partitionIndex)
@@ -139,19 +146,27 @@ async function keepLostTasks(
   for (const entry of answers ?? []) device.addAnswer(entry, at);
 
   const servedTasks = new Map(served.map(({ task }) => [task.id, task]));
-  const servedCompletions = new Set(
-    served.flatMap((item) => item.completions.map(({ id }) => id)),
+  const servedCompletions = Map.groupBy(
+    served.flatMap((item) => item.completions),
+    ({ taskId }) => taskId,
   );
   const completionsOf = device.completionsOf();
   const rows: TaskRow[] = [];
   const kept: TaskCompletion[] = [];
-  for (const { task, knownAt, waits, isRefused } of device.tasks.values()) {
+  for (const { waits, ...lost } of device.tasks.values()) {
+    const { task } = lost;
     // A to-do in Trash is not sent again.
     if ((answers === null && !waits) || task.trashedAt !== null) continue;
     const now = servedTasks.get(task.id);
-    const completions = (completionsOf.get(task.id) ?? []).filter(
-      ({ id }) => !servedCompletions.has(id),
+    const [ours, theirs] = [completionsOf, servedCompletions].map(
+      (rows) => rows.get(task.id) ?? [],
     );
+    const completions = without(ours, theirs);
+    // Later snapshots can hold completions that this device did not see.
+    const reopenedIds = new Set([
+      ...(lost.reopenedIds ?? []),
+      ...(answers === null ? [] : without(theirs, ours).map(({ id }) => id)),
+    ]);
     if (
       now !== undefined &&
       completions.length === 0 &&
@@ -163,10 +178,9 @@ async function keepLostTasks(
       ...partition,
       task: newest(task, now),
       lost: {
-        task,
+        ...lost,
         completionIds: completions.map(({ id }) => id),
-        knownAt,
-        ...(isRefused && { isRefused }),
+        ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
       },
     });
   }
@@ -196,13 +210,16 @@ export async function keepLostAnswers(
     const known = row?.lost?.task ?? row?.task;
     if ((known?.revision ?? 0) >= task.revision) continue;
     const completionIds = new Set(row?.lost?.completionIds);
+    const reopenedIds = new Set(row?.lost?.reopenedIds);
     if (accepted.kind === 'completed') {
       const { completion } = accepted;
       completionIds.add(completion.id);
+      reopenedIds.delete(completion.id);
       await tables.completions.put({ ...partition, completion });
     }
     if (accepted.kind === 'reopened') {
       completionIds.delete(accepted.completionId);
+      reopenedIds.add(accepted.completionId);
       await tables.completions.delete(keyOf(partition, accepted.completionId));
     }
     if (task.trashedAt !== null) continue;
@@ -212,6 +229,7 @@ export async function keepLostAnswers(
       lost: {
         task,
         completionIds: [...completionIds],
+        ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
         knownAt: later(at, acceptedAt ?? null),
       },
     });
@@ -240,6 +258,7 @@ export function readLostTasks(
         found.push({
           task: lost.task,
           knownAt: lost.knownAt,
+          reopened: lost.reopenedIds ?? [],
           completions: rows
             .flatMap((row) => row?.completion ?? [])
             .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1)),
@@ -270,7 +289,8 @@ async function settleOne(
       .delete();
     return;
   }
-  if (result === 'refused' || task === undefined) {
+  // Only this device has the words of a to-do that the server did not take.
+  if (task === undefined) {
     await tables.tasks.put({ ...rest, lost: { ...lost, isRefused: true } });
     return;
   }
@@ -291,9 +311,12 @@ async function settleOne(
   await tables.tasks.put({
     ...rest,
     task: isNewer ? row.task : task,
-    ...(completionIds.length > 0 && { lost: { ...lost, task, completionIds } }),
+    // The next request names the same revision, or its completions look old.
+    ...(completionIds.length > 0 && {
+      lost: { ...lost, completionIds, stored: task },
+    }),
   });
-  await followReturn(tables, partition, lost.task, task);
+  await followReturn(tables, partition, lost.stored ?? lost.task, task);
 }
 
 export async function settleLostTasks(

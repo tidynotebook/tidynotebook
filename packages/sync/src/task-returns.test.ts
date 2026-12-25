@@ -44,6 +44,7 @@ const taskOf = (id: string): Task => ({
 });
 
 const lostOf = (id: string, completions = 0): LostTask => ({
+  reopened: [`${id}-back`],
   task: taskOf(id),
   knownAt: new Date(now - 60_000).toISOString(),
   completions: Array.from(
@@ -191,6 +192,7 @@ await test('lost to-dos go before the waiting commands, and the notice counts th
   const [first] = run.bodies[0]?.tasks ?? [];
   assert.equal(run.bodies[0]?.deviceId, 'device-test');
   assert.equal(first?.knownFor, 60_000);
+  assert.deepEqual(first.reopened, ['a-back']);
   assert.deepEqual(Object.keys(first?.completions[0] ?? {}), [
     'id',
     'occurrenceId',

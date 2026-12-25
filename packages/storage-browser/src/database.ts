@@ -349,6 +349,10 @@ export type LostTaskState = {
   readonly task: Task;
   /** The completions of this to-do that the server lost. */
   readonly completionIds: readonly string[];
+  /** The completions that the server has, and that were taken back. */
+  readonly reopenedIds?: readonly string[];
+  /** The state after the first request, when not all completions fitted in it. */
+  readonly stored?: Task;
   /** When this device last knew that the state was the newest one. */
   readonly knownAt: string | null;
   /** The server cannot take the state, so only this device keeps it. */

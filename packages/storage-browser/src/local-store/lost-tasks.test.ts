@@ -334,6 +334,7 @@ await test('an accepted change that the feed does not bring is kept', async (t) 
     {
       task: call,
       completions: [completionOf('end', 'call')],
+      reopened: [],
       knownAt: at(3),
     },
   ]);
@@ -350,12 +351,19 @@ await test('with the option off, the snapshot replaces the to-dos', async (t) =>
 
 await test('a to-do that the server cannot take stays on the device', async (t) => {
   const { store } = await openDevice(t);
-  await takeSnapshot(store, '9', [itemOf(taskOf('odd'))]);
+  await takeSnapshot(store, '9', [
+    itemOf(taskOf('odd')),
+    itemOf(taskOf('old')),
+  ]);
   await takeSnapshot(store, '3', [], { isRestored: true });
-  await settle(store, { taskId: 'odd', result: 'refused' });
+  await settle(
+    store,
+    { taskId: 'odd', result: 'refused' },
+    { taskId: 'old', result: 'expired' },
+  );
   assert.deepEqual(await store.tasks.lost(...place), []);
   await takeSnapshot(store, '4', [], { isRestored: false });
-  assert.deepEqual((await shownOf(store)).titles, ['odd']);
+  assert.deepEqual((await shownOf(store)).titles, ['odd', 'old']);
   assert.deepEqual(await store.tasks.lost(...place), []);
 });
 
@@ -375,15 +383,32 @@ await test('completions over the limit of one request go with the next one', asy
   await store.tasks.settleLost(
     ...place,
     [sent],
-    [{ taskId: 'run', result: 'returned', task, completionIds: [taken] }],
+    [
+      {
+        taskId: 'run',
+        result: 'returned',
+        task: { ...task, revision: 8 },
+        completionIds: [taken],
+      },
+    ],
   );
   const left = ids.filter((id) => !sent.completions.some((c) => c.id === id));
   assert.deepEqual(
-    (await store.tasks.lost(...place)).map(({ completions }) =>
+    (await store.tasks.lost(...place)).map(({ completions, ...rest }) => [
+      rest.task.revision,
       completions.map(({ id }) => id),
-    ),
-    [left],
+    ]),
+    [[4, left]],
   );
+  // A command counts from the first answer, and not two times.
+  await store.tasks.enqueue(...place, edit('later', 'run', 8, { title: 'R' }));
+  await settle(store, {
+    taskId: 'run',
+    result: 'returned',
+    task: { ...task, revision: 9 },
+    completionIds: left,
+  });
+  assert.deepEqual(await seenOf(store), [9]);
   assert.deepEqual((await shownOf(store)).completions, [taken, ...left].sort());
 });
 
@@ -397,4 +422,28 @@ await test('a sign-out keeps the to-dos that only this device has', async (t) =>
     copies.map(({ path }) => path),
     ['only here'],
   );
+});
+
+await test('the device names the completions that were taken back before the loss', async (t) => {
+  const { store } = await openDevice(t);
+  const [early, wrong] = ['early', 'wrong'].map((id) =>
+    completionOf(id, 'water'),
+  );
+  assert.ok(early && wrong);
+  await takeSnapshot(store, '9', [
+    itemOf(taskOf('water', { revision: 5 }), early),
+  ]);
+  const older = itemOf(taskOf('water', { revision: 3 }), early, wrong);
+  await takeSnapshot(store, '4', [older], { isRestored: true });
+  const reopened = async () =>
+    (await store.tasks.lost(...place)).map((lost) => lost.reopened);
+  assert.deepEqual(await reopened(), [['wrong']]);
+  // A completion that somebody makes after the restore is not one of them.
+  await takeSnapshot(
+    store,
+    '6',
+    [{ ...older, completions: [early, wrong, completionOf('next', 'water')] }],
+    { isRestored: false },
+  );
+  assert.deepEqual(await reopened(), [['wrong']]);
 });

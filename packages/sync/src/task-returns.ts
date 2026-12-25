@@ -7,6 +7,7 @@
  */
 import { returnTasks, type ReturnTasksData } from '@tidynotebook/api-client';
 import {
+  returnedCompletionLimit as completionLimit,
   taskReturnLimit,
   type RepeatRule,
   type Task,
@@ -31,6 +32,8 @@ export type LostTask = {
   readonly task: Task;
   /** The completions that the server lost. The newest ones go first. */
   readonly completions: readonly TaskCompletion[];
+  /** The completions that the server has, and that were taken back. */
+  readonly reopened: readonly string[];
   /** When this device last knew that the state was the newest one. */
   readonly knownAt: string | null;
 };
@@ -41,9 +44,6 @@ export type TaskReturnSender = (
   body: ReturnTasksBody,
   signal: AbortSignal,
 ) => Promise<ServiceOutcome<readonly TaskReturnResult[]>>;
-
-/** The most completions that the server takes with one to-do. */
-const completionLimit = 100;
 
 /** The longest `knownFor` of the contract, in milliseconds. */
 const longestTime = 1_000_000_000_000;
@@ -87,7 +87,7 @@ function writableRepeat({ pattern, ...rule }: RepeatRule) {
 }
 
 function bodyOf(
-  { task, completions, knownAt }: LostTask,
+  { task, completions, reopened, knownAt }: LostTask,
   now: number,
 ): ReturnTasksBody['tasks'][number] {
   const elapsed = knownAt === null ? longestTime : now - Date.parse(knownAt);
@@ -112,6 +112,7 @@ function bodyOf(
       due,
       completedAt,
     })),
+    reopened: reopened.slice(0, completionLimit),
     knownFor: Math.min(Math.max(elapsed, 0), longestTime),
   };
 }

@@ -913,7 +913,7 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 52
+      "size": 51
     },
     {
       "rule": "max-lines-per-function",
@@ -943,19 +943,19 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 167
+      "size": 164
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 326
+      "size": 323
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 276
+      "size": 271
     },
     {
       "rule": "complexity",
