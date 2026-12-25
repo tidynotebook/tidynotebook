@@ -110,7 +110,7 @@ export async function saveOfAction(
     };
   const frozen =
     file?.deleted === true && file.localHeadRevisionId === restored.localHead
-      ? await freezeDocument(tables, key, text, noteExists, restored.epoch)
+      ? await freezeDocument(tables, key, text, noteExists, restored)
       : null;
   if (frozen === null)
     throw new LocalStorageError(

@@ -5,6 +5,7 @@
  * that into rows, and it loads with the palette. The palette builds the rows
  * when it opens, so the formatting tools follow the caret of that moment.
  */
+import { holdComingTask } from '../features/tasks/hold-coming-task.ts';
 import type { RefObject } from 'react';
 import type { Workspace } from '@tidynotebook/api-client';
 import type { TemplateSettings } from '@tidynotebook/core';
@@ -34,11 +35,15 @@ import {
 import { focusMode } from '../lib/view-switch.ts';
 import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
-import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
+import {
+  newNoteKeys,
+  settingsKeys,
+  shortcutsKeys,
+  sidePanelKeys,
+} from './frame-keys.ts';
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
-const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
 
 /** What an action of the palette runs in the frame. */
 export type PaletteCommands = {
@@ -60,7 +65,7 @@ export type PaletteCommands = {
 /** What the frame shows while the palette is open. */
 export type PaletteFrame = {
   readonly workspaceId: string;
-  /** The open task list, or `undefined` on another page. */
+  /** The open list that takes new tasks, or `undefined` on another page. */
   readonly taskList: string | undefined;
   readonly readOnly: boolean;
   readonly administrator: boolean;
@@ -82,6 +87,12 @@ export type PaletteFrame = {
   readonly commands: RefObject<PaletteCommands>;
 };
 
+/** Opens the add line of the task list at `path`. */
+export const addTask = (
+  { commands }: Pick<PaletteFrame, 'commands'>,
+  path: string,
+): void => holdComingTask(path, () => commands.current.go(path));
+
 /** The rows that a person who can write reads first. */
 function createActions({
   workspaceId,
@@ -97,7 +108,8 @@ function createActions({
       keywords: 'create new reminder deadline',
       icon: 'new-note',
       run: () =>
-        commands.current.go(
+        addTask(
+          { commands },
           `/w/${workspaceId}/tasks/${taskList ?? 'today'}?add=1`,
         ),
     },

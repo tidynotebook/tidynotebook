@@ -18,9 +18,9 @@ import { planActionPath } from '../lib/hosted-plan.ts';
 import { syncStateIsQuiet } from '../lib/sync-state.ts';
 import { pageInput } from '../pwa/input-hold.ts';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
-import { storeAndHold, UpdateFailedError } from '../pwa/update.ts';
-import { UpdateNotice } from './pwa-notices.tsx';
+import { storeAndHold, UpdateFailedError } from '../pwa/store-text.ts';
 import { usePersistentStorage } from './use-persistent-storage.ts';
+import { UpdateNotice } from './update-notice.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 
 const TrialNotice = lazy(async () => ({

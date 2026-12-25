@@ -23,7 +23,8 @@ import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
 import { waitsForConsent } from './lib/legal-wait.ts';
 import { isLocked } from './lib/locked.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
-import { keptAccountId, rememberAccount } from './app/kept-account.ts';
+import { keptAccountId } from './app/kept-account.ts';
+import { useOpenAccount } from './app/open-account.ts';
 import { type SessionValue, SessionContext } from './app/session-context.ts';
 import { useProductAnalytics, useSessionLoader } from './app/session-loader.ts';
 import {
@@ -36,6 +37,8 @@ import {
 } from './app/workspace-list.ts';
 import { useWorkspaceLoader } from './app/workspace-loader.ts';
 import { StoreContext } from './app/store-context.ts';
+import { leaveComingTask } from './features/tasks/coming-task.ts';
+import { keepTasksOf } from './features/tasks/unsaved-tasks.ts';
 import { useStoreLoader, useIdleAccountReset } from './app/store-loader.ts';
 import { ThemeContext } from './app/theme-context.ts';
 import { useThemeLoader } from './app/theme-loader.ts';
@@ -182,12 +185,12 @@ export function AppProviders({
 
   const signedOutStore = storeValue.store;
   const { invalidate: invalidateSession, reportError } = session;
+  useOpenAccount(session, refresh);
   const doSignOut = useCallback(() => {
     async function end(): Promise<void> {
       const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
       await signOutKeepingWork(signedOutStore);
       invalidateSession();
-      rememberAccount(null);
       earlyList.current = null;
       setGeneration((current) => current + 1);
     }
@@ -281,5 +284,9 @@ function SessionScope({
   readonly accountKey: string;
   readonly children: ReactNode;
 }): ReactNode {
+  useEffect(() => {
+    leaveComingTask();
+    keepTasksOf(accountKey);
+  }, [accountKey]);
   return <Fragment key={accountKey}>{children}</Fragment>;
 }
