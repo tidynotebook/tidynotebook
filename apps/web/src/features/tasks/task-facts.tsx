@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import {
   BellIcon,
   CalendarIcon,
-  CheckCircleIcon,
   CheckIcon,
   FileTextIcon,
   Inline,
@@ -19,7 +18,7 @@ import {
   type Task,
   type TaskCompletion,
 } from '@tidynotebook/core';
-import { taskSteps } from '../../lib/task-steps.ts';
+import { stepCount } from '../../lib/task-step-count.ts';
 import { NoteSourceName } from './note-source-name.tsx';
 import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
@@ -116,20 +115,19 @@ export function TaskPanelMarks({
   linkNote?: boolean;
   open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
 }) {
-  const steps = taskSteps(task.description);
-  const done = steps.filter((step) => step.done).length;
+  const steps = stepCount(task.description);
   const source = sourceAddress(task.source?.url);
   const note = sourceNote(task);
   return (
     <>
-      {!!steps.length && (
+      {!!steps.total && (
         <PanelMark
           field="steps"
           open={open}
-          label={`${done} of ${steps.length} steps done`}
+          label={`${steps.done} of ${steps.total} steps done`}
         >
-          <CheckCircleIcon className="size-icon-property shrink-0" />
-          {done}/{steps.length}
+          <CheckIcon className="size-icon-property shrink-0" />
+          {steps.done}/{steps.total}
         </PanelMark>
       )}
       {!!task.reminders.length && (

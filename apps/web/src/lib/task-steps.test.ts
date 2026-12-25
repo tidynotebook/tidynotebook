@@ -3,12 +3,12 @@ import test from 'node:test';
 import {
   addSteps,
   descriptionBlocks,
-  descriptionWords,
   setStepDone,
   setStepText,
   taskSteps,
   type TaskStep,
 } from './task-steps.ts';
+import { descriptionWords, stepCount } from './task-step-count.ts';
 
 const description = [
   'For the spring party.',
@@ -37,9 +37,28 @@ await test('each Markdown check box is a step, and other lines are words', () =>
     ),
     ['For the spring party.', 2, 'Then:', 1],
   );
-  assert.equal(descriptionWords(description), 'For the spring party.\nThen:');
   for (const words of ['[ ] no bullet', '- [] no space', '- [a] note', '-[ ]x'])
     assert.deepEqual(taskSteps(words), []);
+});
+
+await test('a row counts the same steps as the side panel, and shows the other words', () => {
+  for (const text of [
+    description,
+    description.replaceAll('\n', '\r\n'),
+    '- [ ]\n- [x]\t\n* [X] Pay [x] now\n- [ ] Not [x] yet',
+    '[ ] no bullet\n- [] no space\n- [a] note\n-[ ]x\n- [ ]x',
+  ]) {
+    const steps = taskSteps(text);
+    assert.deepEqual(stepCount(text), {
+      total: steps.length,
+      done: steps.filter((step) => step.done).length,
+    });
+  }
+  assert.match(
+    descriptionWords(description),
+    /^For the spring party\.\s+Then:$/,
+  );
+  assert.equal(descriptionWords('- [ ] One\n- [x] Two'), '');
 });
 
 await test('a change of a step keeps each other character', () => {

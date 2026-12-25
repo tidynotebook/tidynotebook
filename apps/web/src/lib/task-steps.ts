@@ -62,13 +62,6 @@ export function descriptionBlocks(
   return blocks;
 }
 
-/** The description with no steps, for a place that counts them. */
-export function descriptionWords(description: string): string {
-  return descriptionBlocks(description)
-    .flatMap((block) => (block.kind === 'text' ? block.text : []))
-    .join('\n');
-}
-
 /**
  * Changes the line of a step. The description can be newer than the step, so
  * the line is found by its words when it moved. A step that is gone changes

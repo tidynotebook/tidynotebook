@@ -22,7 +22,7 @@ import {
   type TaskPickStep,
   type TaskRowKeyIntent,
 } from '../../lib/task-row-keys.ts';
-import { descriptionWords } from '../../lib/task-steps.ts';
+import { descriptionWords } from '../../lib/task-step-count.ts';
 import { TaskActionMenu } from './action-menu.tsx';
 import { TaskAvatar } from './task-avatar.tsx';
 import { TaskCheck, TaskFacts } from './task-facts.tsx';
