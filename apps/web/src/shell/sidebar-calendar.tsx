@@ -5,9 +5,12 @@ import {
   type ReactNode,
 } from 'react';
 import { dailyNoteDate } from '@tidynotebook/core';
-import { LoadingState } from '@tidynotebook/ui';
+import { LoadingState, Stack } from '@tidynotebook/ui';
 import { today } from '../features/daily-notes/account-day.ts';
-import { SidebarCalendar } from '../features/daily-notes/calendar-entry.tsx';
+import {
+  DailyTemplateHint,
+  SidebarCalendar,
+} from '../features/daily-notes/calendar-entry.tsx';
 import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 import type { CalendarMonth } from '../lib/calendar-month.ts';
 import { daysWithNotes } from '../lib/daily-note.ts';
@@ -50,16 +53,19 @@ export function SidebarCalendarView({
           <LoadingState shape="list" rows={3} label="Loading calendar" />
         }
       >
-        <TodayCalendar
-          zone={frame.session.account?.preferences.tasks?.timeZone}
-          openNoteDate={
-            frame.openNotePath === null || layout === null
-              ? null
-              : dailyNoteDate(frame.openNotePath, layout)
-          }
-          daysWithNotes={markedDays}
-          onOpen={(date) => void daily.open(date)}
-        />
+        <Stack gap={2} as="div">
+          <TodayCalendar
+            zone={frame.session.account?.preferences.tasks?.timeZone}
+            openNoteDate={
+              frame.openNotePath === null || layout === null
+                ? null
+                : dailyNoteDate(frame.openNotePath, layout)
+            }
+            daysWithNotes={markedDays}
+            onOpen={(date) => void daily.open(date)}
+          />
+          <DailyTemplateHint workspaceId={frame.workspaceId} />
+        </Stack>
       </Suspense>
       {daily.openProblem === null ? null : (
         <p

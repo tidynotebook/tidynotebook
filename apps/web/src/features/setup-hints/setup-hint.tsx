@@ -2,6 +2,7 @@ import { CloseIcon, IconButton, Notice } from '@tidynotebook/ui';
 import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app/session.ts';
+import { closeHint, isHintClosed } from '../../lib/hint-memory.ts';
 import { searchWithSettings } from '../../lib/settings-address.ts';
 import { useOpenSettings } from '../../shell/open-settings.ts';
 
@@ -10,22 +11,6 @@ const guide = 'https://docs.tidynotebook.com/';
 
 const linkClass =
   'inline-flex h-compact-control items-center whitespace-nowrap text-secondary no-underline hover:underline coarse:h-touch-target';
-
-function dismissed(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) === 'dismissed';
-  } catch {
-    return false;
-  }
-}
-
-function dismiss(key: string): void {
-  try {
-    window.localStorage.setItem(key, 'dismissed');
-  } catch {
-    // The hint stays closed on this page if storage is unavailable.
-  }
-}
 
 const headingRegions = 'section, [role="dialog"], aside, main';
 
@@ -62,15 +47,17 @@ export function SetupHint({
   message,
   settings,
   docs,
+  once = false,
 }: {
   readonly id: string;
   readonly message: string;
   readonly settings: { readonly page: string; readonly label: string };
   readonly docs?: { readonly path: string; readonly label: string };
+  /** The link closes the hint too, from the next time that its place opens. */
+  readonly once?: boolean;
 }): ReactNode {
   const accountId = useSession().account?.accountId ?? '';
-  const key = `notesapp.setup-hint.${id}.${accountId}`;
-  const [closed, setClosed] = useState(() => dismissed(key));
+  const [closed, setClosed] = useState(() => isHintClosed(id, accountId));
   const openSettings = useOpenSettings();
   const { pathname, search } = useLocation();
   if (closed) return null;
@@ -85,6 +72,7 @@ export function SetupHint({
             href={`${pathname}${searchWithSettings(search, settings.page)}`}
             className={`${linkClass} text-accent`}
             onClick={(event) => {
+              if (once) closeHint(id, accountId);
               if (
                 event.metaKey ||
                 event.ctrlKey ||
@@ -123,7 +111,7 @@ export function SetupHint({
           if (heading && !heading.hasAttribute('tabindex'))
             heading.setAttribute('tabindex', '-1');
           heading?.focus({ preventScroll: true });
-          dismiss(key);
+          closeHint(id, accountId);
           setClosed(true);
         }}
       />
