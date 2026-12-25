@@ -372,6 +372,21 @@ await test('a press after the save of the words goes to these words', async () =
   assert.deepEqual(page.shown(), ['One by Mia', 'Mine', 'Two']);
 });
 
+await test('a message stays until the person starts another action', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  const two = page.fieldAt(1).field;
+  page.field.type('Mine');
+  page.sync('- [ ] One by Mia\n- [ ] Two');
+  page.list.hold();
+  await page.field.leave();
+  await two.press();
+  page.list.release();
+  assert.match(page.message() ?? '', /Your words are now a new step/);
+  page.list.hold();
+  await two.press();
+  assert.equal(page.message(), undefined);
+});
+
 await test('the rows stay in their places while a pointer is down', async () => {
   const page = setUp('- [ ] One\n- [ ] Two\n- [ ] Three');
   const two = page.fieldAt(1);

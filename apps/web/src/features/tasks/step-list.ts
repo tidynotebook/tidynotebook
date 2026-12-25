@@ -96,6 +96,8 @@ export function createStepList(first: string) {
   /** How many presses of a pointer keep the rows. */
   let holds = 0;
   let next: string | undefined;
+  /** The last message, until this person starts another action. */
+  let told: string | undefined;
   let last: Promise<unknown> = Promise.resolve();
   let pending = 0;
   let view: readonly StepListBlock[] = [];
@@ -189,23 +191,27 @@ export function createStepList(first: string) {
    */
   async function run(
     operation: (before: Known) => Known & { message?: string | undefined },
-    options: Parameters<ChangeDescription>[1],
+    words?: string,
     id?: number,
   ): Promise<Outcome> {
     const results = new Map<string, StepChange>();
     let arrived = arrivals;
-    const result = await save?.((description) => {
-      arrived = arrivals;
-      const done = results.get(description);
-      if (done) return done;
-      const changed = operation({ description, ids: idsOf(description) });
-      known.set(changed.description, changed.ids);
-      const { message } = changed;
-      const change = { description: changed.description, message };
-      results.set(description, change);
-      return change;
-    }, options);
+    const result = await save?.(
+      (description) => {
+        arrived = arrivals;
+        const done = results.get(description);
+        if (done) return done;
+        const changed = operation({ description, ids: idsOf(description) });
+        known.set(changed.description, changed.ids);
+        const { message } = changed;
+        const change = { description: changed.description, message };
+        results.set(description, change);
+        return change;
+      },
+      { words, told },
+    );
     if (!result) return null;
+    told = result.message ?? told;
     // A description that came during the save already has this change.
     if (arrived !== arrivals) return result;
     take(result.description);
@@ -301,9 +307,7 @@ export function createStepList(first: string) {
     draft.saving = inTurn(async () => {
       const text = stepWords(words);
       const result =
-        text === start.text
-          ? {}
-          : await run(setWords(id, draft), { words }, id);
+        text === start.text ? {} : await run(setWords(id, draft), words, id);
       start.saves -= 1;
       draft.saving = undefined;
       if (result) {
@@ -333,6 +337,7 @@ export function createStepList(first: string) {
     /** Keeps the rows in their places while a pointer is down. */
     hold() {
       holds += 1;
+      told = undefined;
     },
     release: () => {
       holds -= 1;
@@ -346,6 +351,7 @@ export function createStepList(first: string) {
       const start = starts.get(id) ?? { text, done, saves: 0 };
       starts.set(id, start);
       drafts.set(id, { words, start });
+      told = undefined;
       render();
     },
     /** Takes back the typed words. Answers false when there are none. */
@@ -372,7 +378,7 @@ export function createStepList(first: string) {
       return inTurn(async () => {
         const saved = await words;
         if (saved && !isRemoved)
-          await run(setDone(id, { text, done }), { told: saved.message }, id);
+          await run(setDone(id, { text, done }), undefined, id);
         const { count = 1, done: last = done } = presses.get(id) ?? {};
         if (count > 1) presses.set(id, { done: last, count: count - 1 });
         else presses.delete(id);
@@ -385,7 +391,7 @@ export function createStepList(first: string) {
         async () =>
           !!(await run(
             (before) => splice(before, addSteps(before.description, text)),
-            { words: text },
+            text,
           )),
       ),
   };
