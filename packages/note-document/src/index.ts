@@ -49,6 +49,8 @@ export type {
   RecoveryOutcome,
 } from './recovery.ts';
 export { recoverLegacyText } from './recovery.ts';
+export type { TextInsert } from './place.ts';
+export { insertAtPlace, offsetOfPlace, placeAt } from './place.ts';
 export type { TextSlot } from './written-character.ts';
 
 export {
