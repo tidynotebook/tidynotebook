@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
@@ -20,6 +21,66 @@ import {
   withImages,
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
+
+/** How long after a key the typed words go to the storage of the item. */
+const keepEditMs = 400;
+
+/** Keeps the typed words with the item, so a reload does not lose them. */
+function useKeptEdit(
+  { item, first }: SharedDraft,
+  name: string,
+  text: string,
+): void {
+  const { id, saved } = item;
+  const kept = useRef(first);
+  useEffect(() => {
+    if (kept.current.name === name && kept.current.text === text) return;
+    const keep = (): void => {
+      if (kept.current.name === name && kept.current.text === text) return;
+      kept.current = { name, text };
+      const edit = { saved, name, text };
+      updateSharedItem(window.caches, id, { edit }).catch(() => {
+        // The page still shows the words.
+      });
+    };
+    const onHidden = (): void => {
+      if (document.visibilityState === 'hidden') keep();
+    };
+    const timer = window.setTimeout(keep, keepEditMs);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
+  }, [id, saved, name, text]);
+}
+
+/** What the page says while the images of an item go up. */
+function sendingLine(sent: number, all: number): string {
+  if (all === 1) return 'Saving the image.';
+  return `Saving image ${String(Math.min(sent + 1, all))} of ${String(all)}.`;
+}
+
+/** Sends the images that `sent` lacks. Answers why one did not go, or `null`. */
+async function sendImages(
+  store: LocalStore,
+  workspaceId: string,
+  images: readonly File[],
+  sent: Map<File, UploadedImage>,
+  say: (line: string) => void,
+): Promise<string | null> {
+  for (const file of images) {
+    if (sent.has(file)) continue;
+    say(sendingLine(sent.size, images.length));
+    const answer = await uploadImage(store, workspaceId, file).catch(() => ({
+      problem:
+        'The images did not reach the server. Check the connection and try again.',
+    }));
+    if ('problem' in answer) return answer.problem;
+    sent.set(file, answer);
+  }
+  return null;
+}
 
 function taskWords(
   name: string,
@@ -45,6 +106,8 @@ export function useSaveShared(
   heard: {
     /** The item is in no storage now. */
     readonly gone: () => void;
+    /** The person does not want the item. */
+    readonly discarded: () => void;
     /** A save stopped after this many notes of the item. */
     readonly stopped: (saved: number, problem: string) => void;
   },
@@ -59,32 +122,14 @@ export function useSaveShared(
   const [text, setText] = useState(draft.first.text);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  useKeptEdit(draft, name, text);
+  const [sending, setSending] = useState('');
   const discarded = useRef(false);
   const uploaded = useRef(new Map<File, UploadedImage>());
   const accountId = session.account?.accountId ?? null;
   const { item, images, others } = draft;
   const noteName = storableName(name);
   const waitsForNetwork = images.length > 0 && !online;
-
-  /** The pictures in the workspace. A second try sends only what is missing. */
-  async function sendImages(
-    open: NonNullable<typeof store>,
-  ): Promise<readonly UploadedImage[] | null> {
-    for (const file of images) {
-      if (uploaded.current.has(file)) continue;
-      const answer = await uploadImage(open, workspaceId, file).catch(() => ({
-        problem:
-          'The images did not reach the server. Check the connection and try again.',
-      }));
-      if ('problem' in answer) {
-        setProblem(answer.problem);
-        return null;
-      }
-      uploaded.current.set(file, answer);
-    }
-    if (images.length > 0) requestSync();
-    return images.flatMap((file) => uploaded.current.get(file) ?? []);
-  }
 
   async function save(
     write: (
@@ -108,9 +153,22 @@ export function useSaveShared(
         window.caches,
         item.id,
         async () => {
-          const sent = await sendImages(store);
-          if (sent !== null && !discarded.current)
-            await write(store, accountId, sent);
+          const sent = uploaded.current;
+          const refusal = await sendImages(
+            store,
+            workspaceId,
+            images,
+            sent,
+            setSending,
+          );
+          if (images.length > 0) requestSync();
+          if (refusal !== null) setProblem(refusal);
+          else if (!discarded.current)
+            await write(
+              store,
+              accountId,
+              images.flatMap((file) => sent.get(file) ?? []),
+            );
         },
       );
       if (answer === 'busy')
@@ -120,6 +178,7 @@ export function useSaveShared(
       setProblem(saveProblem(failure));
     } finally {
       setBusy(false);
+      setSending('');
     }
   }
 
@@ -185,6 +244,8 @@ export function useSaveShared(
     setText,
     noteName,
     busy,
+    /** The line about the images on their way, or an empty one. */
+    sending,
     waitsForNetwork,
     problem: problem || daily.openProblem || '',
     saveNote: () => void saveNote(),
@@ -194,7 +255,7 @@ export function useSaveShared(
     discard: () => {
       discarded.current = true;
       daily.cancel();
-      void finishSharedItem(item.id).then(heard.gone);
+      void finishSharedItem(item.id).then(heard.discarded);
     },
   };
 }
