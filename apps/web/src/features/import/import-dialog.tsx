@@ -318,10 +318,11 @@ function RunningStep({
     tasks: `Adding the to-dos: ${String(done)} of ${String(total)}`,
     stop: 'Stopping the import',
   }[phase];
+  const canStop = phase !== 'store' && phase !== 'stop';
   return (
     <>
       <DialogBody>
-        {phase === 'prepare' || phase === 'send' || phase === 'tasks' ? (
+        {canStop ? (
           <Meter
             kind="progress"
             label="Import"
@@ -337,7 +338,7 @@ function RunningStep({
           until the import ends.
         </p>
       </DialogBody>
-      {phase === 'prepare' || phase === 'send' ? (
+      {canStop ? (
         <DialogFooter>
           <Button variant="secondary" onClick={onStop}>
             Stop the import
