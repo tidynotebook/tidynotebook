@@ -362,6 +362,11 @@ export type Tables = {
        * change in its task, and another device can have made the same change.
        */
       isAssumed?: true;
+      /**
+       * The last revision of each edited field whose value the person can know.
+       * A change that counts this one names no newer revision for the field.
+       */
+      known?: Readonly<Partial<Record<string, number>>>;
     },
     [string, string, string, string]
   >;
