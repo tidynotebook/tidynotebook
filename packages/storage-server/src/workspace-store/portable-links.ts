@@ -19,7 +19,7 @@ import {
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
-import { noteTitle, searchTextRule } from '../search-text.ts';
+import { mayHoldOldLink, noteTitle, searchTextRule } from '../search-text.ts';
 import { tagRow } from '../note-tags.ts';
 import { noteTags } from '../note-tags-schema.ts';
 import type { NoteTerms } from '../note-terms.ts';
@@ -174,6 +174,8 @@ export async function updateAcceptedIndexes(
         title: noteTitle(tip.path),
         body,
         textRule: searchTextRule,
+        oldLinks:
+          tip.content.kind === 'markdown' && mayHoldOldLink(tip.content.text),
       })),
     );
   await writeTags(client, workspaceId, linked);

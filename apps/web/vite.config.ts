@@ -603,7 +603,7 @@ export default defineConfig(({ command }) => ({
           groups: [
             {
               name: 'task-commands',
-              test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model)\.js$/,
+              test: /\/packages\/core\/dist\/tasks\/(?:lifecycle|occurrence|model)\.js$/,
               includeDependenciesRecursively: false,
             },
             {
@@ -622,6 +622,13 @@ export default defineConfig(({ command }) => ({
             {
               name: 'ui-frame',
               test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
+            },
+            // The start needs none of these parts, and a note needs most of
+            // them. One file saves a note six small requests.
+            {
+              name: 'ui-page',
+              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|field-classes|note-classes|page-icons|strip-classes)\.js$/,
+              includeDependenciesRecursively: false,
             },
             // Every start loads the static imports of the entry, so one file
             // for the libraries and one for the application code cost no

@@ -278,6 +278,9 @@ type TaskQueueWriter = Pick<
 /**
  * Sends the queued task commands in order. A command that the server fails to
  * process waits with the later commands of its task, and the others go.
+ *
+ * `isCut` can end the run between two commands. Each run sends at least one,
+ * so it always comes to its end.
  */
 export async function pushTaskQueue(
   store: TaskQueueWriter,
@@ -287,6 +290,7 @@ export async function pushTaskQueue(
   ctx: SyncContext,
   confirmRead: () => Promise<PushOutcome>,
   failures: PassFailures = createPassFailures(),
+  isCut: () => Promise<boolean> = () => Promise.resolve(false),
 ): Promise<PushOutcome> {
   const clock = ctx.clock ?? Date.now;
   const divide = async (): Promise<DividedQueue<TaskQueueEntry>> =>
@@ -353,6 +357,7 @@ export async function pushTaskQueue(
       const tasks = tasksOf(entry.command);
       // An answer can change the later commands of its task in the store.
       if (tasks.some((task) => changed.has(task))) break;
+      if (passed.size > 0 && (await isCut())) return pushed;
       for (const task of tasks) changed.add(task);
       passed.add(entry.mutationId);
       const sent = await submit(entry);

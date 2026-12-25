@@ -17,13 +17,25 @@ import { holdsOf, noteTerms, type NoteTerms } from './note-terms.ts';
 export { noteTitle };
 
 /**
- * The version of the rule that makes the body of a row.
+ * The version of the rule by which the server reads a note for its row.
  *
- * Raise it when `readableText` of `@tidynotebook/markdown` changes what it keeps.
- * `src/search-index-migration.ts` then makes every row of an earlier rule
- * again, before the server serves.
+ * Raise it when `readableText` of `@tidynotebook/markdown` changes what it
+ * keeps, or when each note needs another read. `src/note-refresh.ts` then reads
+ * every note with a row of an earlier rule again, while the server serves.
  */
-export const searchTextRule = 4;
+export const searchTextRule = 6;
+
+/**
+ * The marks of a link of version 0.1.0 in the source of a note, which is
+ * `/notes/<id>` or `/attachments/<id>`. A character of the address can also be
+ * a character reference or an escape, so those count too.
+ */
+const oldLinkMark = /\/(?:notes|attachments)\/|&#|&sol;|\\\//;
+
+/** Whether a note can hold a link of version 0.1.0. A `false` is certain. */
+export function mayHoldOldLink(text: string): boolean {
+  return oldLinkMark.test(text);
+}
 
 /**
  * The note links, the tags, the searchable text and the words of one note, from

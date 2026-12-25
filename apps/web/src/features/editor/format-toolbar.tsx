@@ -47,7 +47,7 @@ import {
   formatToolbarLabel,
   formatToolGroupClassName,
   formatToolTitle,
-  formatToolbar,
+  formatToolbarFor,
   pressKeepsTextFocus,
   toolApplies,
   toolbarFocusTarget,
@@ -60,6 +60,14 @@ import { signsOf } from './tool-slash-commands.ts';
 function titleOf(id: FormatActionId): string {
   const action = formatActionOf(id);
   return formatToolTitle(action.label, signsOf(action.keys), appleKeyboard);
+}
+
+/** The groups of the row on this device. */
+function useToolGroups(): ReturnType<typeof formatToolbarFor> {
+  const [touch] = useState(
+    () => window.matchMedia('(pointer: coarse)').matches,
+  );
+  return formatToolbarFor(touch);
 }
 
 /** The row of formatting tools of one open note. */
@@ -90,7 +98,7 @@ export function FormatToolbar({
         focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }, []);
-  const groups = formatToolbar;
+  const groups = useToolGroups();
   const enabled = [
     true,
     true,

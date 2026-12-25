@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   treeKeyIntent,
-  treeShortcuts,
   type TreeKey,
   type TreeKeyIntent,
 } from './tree-keys.ts';
+import { treeShortcuts } from './tree-shortcuts.ts';
 
 /** One key press with no modifier unless the case names one. */
 function press(key: string, modifiers: Partial<TreeKey> = {}): TreeKey {

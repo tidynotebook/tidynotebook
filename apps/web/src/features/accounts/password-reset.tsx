@@ -23,17 +23,21 @@ import {
  */
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { requestPasswordReset, resetPassword } from '@tidynotebook/api-client';
+import {
+  requestPasswordReset,
+  resetPassword,
+  type LegalDocuments,
+} from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
 import { useSession } from '../../app/session.ts';
-import { forgotPasswordRoute, resetTokenOf } from '../../lib/accounts.ts';
+import { resetTokenOf } from '../../lib/accounts.ts';
+import { forgotPasswordRoute } from '../../lib/account-routes.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { passwordProblem, passwordRule } from '../../lib/password-policy.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AuthFrame } from './accounts.tsx';
 import { AccountFeature } from './account-feature.tsx';
-import type { LegalDocuments } from '@tidynotebook/api-client';
 import { useAuthValidationFocus } from './auth-validation-focus.ts';
 
 /** The one sentence of a reset link that opens nothing. */

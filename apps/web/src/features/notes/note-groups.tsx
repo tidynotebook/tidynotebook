@@ -9,11 +9,12 @@ import {
 import type { NoteGroup } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
-import { noteGroupHeadingId } from '../../lib/page-sections.ts';
+import { noteGroupHeadingId } from '../../lib/note-group-sections.ts';
 import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,
 } from '../../note-modules.ts';
+import { NoteRowName } from './note-row-name.tsx';
 import { PageRows } from './page-rows.tsx';
 
 /**
@@ -63,15 +64,7 @@ function NoteGroupList({
             >
               <FileTextIcon />
             </span>
-            <span className="min-w-0 flex-1 truncate text-body text-strong">
-              {meta.name}
-              {meta.folder === null ? null : (
-                <span className="align-top text-secondary text-muted">
-                  {' '}
-                  · {meta.folder}
-                </span>
-              )}
-            </span>
+            <NoteRowName name={meta.name} folder={meta.folder} />
             <span className="shrink-0 text-secondary text-muted">
               {meta.when}
             </span>

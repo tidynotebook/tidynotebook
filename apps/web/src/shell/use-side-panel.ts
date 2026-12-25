@@ -89,7 +89,7 @@ export function useSidePanel({
   useLayoutEffect(() => {
     setOpenedOn(null);
     forget();
-  }, [band, forget]);
+  }, [band, geometry.panelsHidden, forget]);
 
   /** Closes the panel of this screen. The caller moves the focus. */
   const dismiss = useCallback(() => {

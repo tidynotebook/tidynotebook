@@ -19,6 +19,7 @@ import {
   type TableEdit,
   addColumnEdit,
   addRowEdit,
+  alignColumnEdit,
   removeColumnEdit,
   tableAt,
   tableEditSpec,
@@ -77,6 +78,8 @@ const pairs: readonly (readonly [string, TableEdit, TableEdit])[] = [
   ['add column and add row', addColumnEdit, addRowEdit],
   ['add column and add column', addColumnEdit, addColumnEdit],
   ['delete column and add row', removeColumnEdit, addRowEdit],
+  ['align column and add row', alignColumnEdit('right'), addRowEdit],
+  ['center column and add column', alignColumnEdit('center'), addColumnEdit],
 ];
 
 for (const [name, first, second] of pairs)

@@ -57,7 +57,7 @@ import { normalizeEmail, workspacePresenceColor } from '@tidynotebook/core';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
-import { portalRoute } from '../../lib/portal.ts';
+import { portalRoute } from '../../lib/portal-route.ts';
 import {
   retainInviteSeatQuote,
   splitInviteAddresses,

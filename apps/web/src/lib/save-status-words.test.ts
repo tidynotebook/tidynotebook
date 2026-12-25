@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { saveProblem, syncProblemLine } from './save-status-words.ts';
+import { syncProblemLine } from './save-status-words.ts';
+import { saveProblem } from './save-problem.ts';
 import type { SyncState } from './sync-state.ts';
 
 const quiet = [

@@ -61,9 +61,11 @@ function FailureNotice({
 function StorageNotice({
   frame,
   sync,
+  noteOpen,
 }: {
   readonly frame: ShellFrameModel;
   readonly sync: ReturnType<typeof useWorkspaceSync>;
+  readonly noteOpen: boolean;
 }) {
   const online = useOnline();
   // Work that the server does not have yet: a note made on this device, or a
@@ -74,8 +76,10 @@ function StorageNotice({
     unsentWork: frame.files.notes.some((note) => note.localOnly || note.unsent),
     sending: online && syncStateIsQuiet(sync.state),
   });
+  // The browser answers after the first save of a note. The notice would then
+  // move the text of that note, so it waits for the next page.
   if (notice.kind === 'quiet')
-    return (
+    return noteOpen ? null : (
       <Notice tone="info" message={notice.message} compact>
         <IconButton
           glyph={<CloseIcon />}
@@ -100,10 +104,10 @@ export function ApplicationNotices({
   const { session, theme, portal, palette, shortcuts } = frame;
   const syncSession = useSyncSession();
   const flushNoteDraft = useFlushNoteDraft();
-  const noteOpen = useNoteActions() !== null;
+  const noteOpen = useNoteActions() !== null && frame.page === 'note';
   const trial = session.account?.controls.trialState ?? 'none';
   return (
-    <FrameNotices note={frame.page === 'note' && noteOpen}>
+    <FrameNotices note={noteOpen}>
       {trial !== 'none' && (
         <Suspense fallback={null}>
           <TrialNotice />
@@ -151,7 +155,7 @@ export function ApplicationNotices({
           run={shortcuts.dismissFailure}
         />
       )}
-      <StorageNotice frame={frame} sync={sync} />
+      <StorageNotice frame={frame} sync={sync} noteOpen={noteOpen} />
     </FrameNotices>
   );
 }

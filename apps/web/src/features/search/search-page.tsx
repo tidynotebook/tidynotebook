@@ -39,11 +39,8 @@ import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
 import { filterChoices, openFilterHint } from '../../lib/palette-filters.ts';
 import { placeOfExcerpt } from '../../lib/place-in-note.ts';
-import {
-  searchAddress,
-  searchOfHash,
-  searchTitle,
-} from '../../lib/search-address.ts';
+import { searchAddress, searchOfHash } from '../../lib/search-address.ts';
+import { searchTitle } from '../../lib/search-title.ts';
 import { morePlaces, searchNotice } from '../../lib/search-words.ts';
 import { noteCount } from '../../lib/tags.ts';
 import {
@@ -55,6 +52,7 @@ import { useFiles } from '../../shell/files-context.ts';
 import { useNow } from '../../shell/now.ts';
 import { useTagsToType } from '../../shell/use-palette-search.ts';
 import { useKeptOffset } from '../notes/kept-offset.ts';
+import { NoteRowName } from '../notes/note-row-name.tsx';
 import { useNoteSearch } from './use-note-search.ts';
 
 /** How many notes the page lists at first, and with each press for more. */
@@ -210,15 +208,7 @@ function NoteResult({
         >
           <FileTextIcon />
         </span>
-        <span className="min-w-0 flex-1 truncate text-body text-strong">
-          {name}
-          {folder === null ? null : (
-            <span className="align-top text-secondary text-muted">
-              {' '}
-              · {folder}
-            </span>
-          )}
-        </span>
+        <NoteRowName name={name} folder={folder} />
         {updatedAt === null ? null : (
           <span className="shrink-0 text-secondary text-muted">{when}</span>
         )}

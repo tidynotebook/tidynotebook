@@ -22,100 +22,132 @@ REVOKE ALL ON FUNCTION public.notesapp_note_folders(uuid) FROM PUBLIC, notesapp_
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_note_folders(uuid) TO notesapp_app;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_search_candidates(p_workspace_id uuid, p_match text, p_name text[], p_whole_name text[], p_letters integer, p_first text, p_ranks text[], p_rarity double precision[], p_average double precision, p_starts text[], p_words text[], p_texts text[], p_together text, p_folders text[], p_changed_from timestamp with time zone, p_changed_to timestamp with time zone, p_holds text[], p_tags text[], p_other_tags text[], p_limit integer)
+CREATE OR REPLACE FUNCTION public.notesapp_search_candidates(p_workspace_id uuid, p_match text, p_without text, p_name text[], p_whole_name text[], p_letters integer, p_first text, p_ranks text[], p_rarity double precision[], p_average double precision, p_starts text[], p_words text[], p_texts text[], p_together text, p_folders text[], p_changed_from timestamp with time zone, p_changed_to timestamp with time zone, p_holds text[], p_tags text[], p_other_tags text[], p_limit integer)
  RETURNS TABLE(file_id uuid, path text, revision_id uuid, changed_at timestamp with time zone, length integer, terms json, held text[], body text)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
- SET plan_cache_mode TO 'force_custom_plan'
 AS $function$
 DECLARE
-  weights constant real[] := '{0.1, 0.3, 0.6, 1.0}';
-  most_body constant integer := 100000;
-  ranks constant tsquery[] := p_ranks;
-  whole_name constant tsquery[] := p_whole_name;
-  in_name constant tsquery := nullif(array_to_string(p_name, ' & '), '');
   texts constant text[] := coalesce(p_texts, '{}');
-  steps constant boolean[] := CASE
-    WHEN in_name IS NULL THEN '{NULL}'
-    ELSE '{true, false}'
-  END::boolean[];
-  named boolean;
+  in_name constant text := nullif(array_to_string(p_name, ' & '), '');
+  -- What a word counts in a text, in a folder, in a heading and in a name.
+  weights constant text := '{0.1, 0.3, 0.6, 1.0}';
+  most_body constant integer := 100000;
+  conditions text := '';
+  typed text := 'true';
+  bodies text := '';
+  ranks text := '';
+  score text := '0';
+  name_score text;
+  step text;
+  steps text[];
   given integer;
   room integer := p_limit;
 BEGIN
   IF NOT public.notesapp_is_member(p_workspace_id) THEN
     RETURN;
   END IF;
-  FOREACH named IN ARRAY steps LOOP
-    RETURN QUERY
+
+  IF p_without IS NOT NULL THEN
+    conditions := conditions || format(' AND t.terms @@ %L::tsquery', p_without);
+  END IF;
+  IF p_folders IS NOT NULL THEN
+    conditions := conditions || ' AND substring(f.path FROM ''^(?:.*/)?'') = ANY ($4)';
+  END IF;
+  IF p_changed_from IS NOT NULL THEN
+    conditions := conditions || format(' AND f.updated_at >= %L', p_changed_from);
+  END IF;
+  IF p_changed_to IS NOT NULL THEN
+    conditions := conditions || format(' AND f.updated_at < %L', p_changed_to);
+  END IF;
+  IF p_holds IS NOT NULL THEN
+    conditions := conditions || ' AND array_to_string(t.holds, '' '') = ANY ($5)';
+  END IF;
+  IF p_tags IS NOT NULL OR p_other_tags IS NOT NULL THEN
+    conditions := conditions || ' AND EXISTS (
+      SELECT FROM public.note_tags g
+       WHERE g.workspace_id = t.workspace_id AND g.file_id = t.file_id
+         AND g.revision_id = t.revision_id
+         AND g.keys @> $6 AND NOT g.keys && $7)';
+  END IF;
+
+  IF texts <> '{}' THEN
+    -- The collation of the database can make this read two times as long.
+    bodies := '
+      JOIN public.search_index s ON s.workspace_id = t.workspace_id
+       AND s.file_id = t.file_id AND s.revision_id = t.revision_id
+      CROSS JOIN LATERAL (
+        SELECT lower(s.body COLLATE pg_c_utf8) AS body, lower(f.path COLLATE pg_c_utf8) AS path OFFSET 0
+      ) low';
+    SELECT string_agg(format('(strpos(low.body, %1$L) > 0 OR strpos(low.path, %1$L) > 0)', text), ' AND ')
+      INTO typed FROM unnest(texts) AS text;
+  END IF;
+
+  FOR at IN 1 .. coalesce(cardinality(p_ranks), 0) LOOP
+    ranks := ranks || format(', ts_rank(%L::real[], t.terms, %L::tsquery) AS r%s', weights, p_ranks[at], at);
+    score := score || format(
+      ' + %1$L::float8 * CASE WHEN m.r%2$s > 0.17 THEN m.r%2$s + 0.05::float8 * m.part ELSE m.r%2$s * m.part END',
+      p_rarity[at], at);
+  END LOOP;
+  SELECT format('4 * least(1, %s::float8 / greatest(1, length(regexp_replace(m.name, ''[^[:alnum:]]'', '''', ''g''))))
+                 + (m.name ^@ %L)::integer + 2.0 * (%s) / %s',
+                p_letters, p_first,
+                string_agg(format('(m.names @@ %L::tsquery)::integer', word), ' + '), count(*))
+    INTO name_score FROM unnest(p_whole_name) AS word;
+
+  steps := CASE WHEN in_name IS NULL THEN '{all}' ELSE '{named, other}' END;
+  FOREACH step IN ARRAY steps LOOP
+    RETURN QUERY EXECUTE format('
       WITH matching AS (
         SELECT t.file_id, f.path, t.revision_id, f.updated_at, t.length, t.terms, t.names,
-               1 + 0.12 * power(2, extract(epoch FROM f.updated_at - now()) / (45 * 86400)) AS boost,
-               CASE WHEN texts = '{}' THEN true ELSE (
-                 SELECT bool_and(strpos(lower(s.body), text) > 0 OR strpos(lower(f.path), text) > 0)
-                   FROM public.search_index s, unnest(texts) AS text
-                  WHERE s.workspace_id = t.workspace_id AND s.file_id = t.file_id
-               ) END AS typed
+               1::float8 + 0.12::float8 * exp(least(0, extract(epoch FROM f.updated_at - now())::float8) * ln(2::float8) / 3888000) AS boost,
+               2.2::float8 / (1.4::float8 + 0.8::float8 * t.length / $2) AS part,
+               %1$s AS typed %2$s
           FROM public.note_terms t
           JOIN public.files f
             ON f.workspace_id = t.workspace_id AND f.id = t.file_id
            AND f.head_revision_id = t.revision_id AND NOT f.deleted
-         WHERE t.workspace_id = p_workspace_id
-           AND (p_match IS NULL OR t.terms @@ p_match::tsquery)
-           AND (named IS NULL OR (t.names @@ in_name) = named)
-           AND (p_folders IS NULL OR substring(f.path FROM '^(?:.*/)?') = ANY (p_folders))
-           AND (p_changed_from IS NULL OR f.updated_at >= p_changed_from)
-           AND (p_changed_to IS NULL OR f.updated_at < p_changed_to)
-           AND (p_holds IS NULL OR array_to_string(t.holds, ' ') = ANY (p_holds))
-           AND (p_tags IS NULL AND p_other_tags IS NULL OR EXISTS (
-             SELECT FROM public.note_tags g
-              WHERE g.workspace_id = t.workspace_id AND g.file_id = t.file_id
-                AND g.revision_id = t.revision_id
-                AND g.keys @> coalesce(p_tags, '{}')
-                AND NOT g.keys && coalesce(p_other_tags, '{}')
-           ))
+          %3$s
+         WHERE t.workspace_id = $1 %4$s %5$s
+        OFFSET 0
       ), best AS MATERIALIZED (
-        SELECT m.*
-          FROM matching m
-         WHERE named IS NOT NULL OR m.typed
-         ORDER BY m.typed DESC,
-                  m.boost * CASE
-                    WHEN named THEN (
-                      SELECT 4 * least(1, p_letters::float8 / greatest(1, length(regexp_replace(title.text, '[^[:alnum:]]', '', 'g'))))
-                             + 2 * (SELECT avg((m.names @@ word)::integer) FROM unnest(whole_name) AS word)
-                             + (title.text ^@ p_first)::integer
-                        FROM (SELECT lower(substring(m.path FROM '([^/]*?)(?:\.md)?$')) AS text) AS title
-                    )
-                    WHEN NOT named THEN (
-                      SELECT sum(word.rarity * CASE
-                               WHEN word.rank > 0.17 THEN word.rank + 0.05 * short.part
-                               ELSE word.rank * short.part
-                             END)
-                        FROM (SELECT 2.2 / (1.4 + 0.8 * m.length / greatest(1, p_average)) AS part) AS short,
-                             LATERAL (
-                               SELECT ts_rank(weights, m.terms, asked.rank) AS rank, asked.rarity
-                                 FROM unnest(ranks, p_rarity) AS asked(rank, rarity)
-                             ) AS word
-                    )
-                    ELSE 0
-                  END DESC,
-                  m.updated_at DESC, m.path
-         LIMIT room
+        SELECT * FROM matching m %6$s
+         ORDER BY m.typed DESC, %7$s m.updated_at DESC, m.path
+         LIMIT $3
       )
       SELECT best.file_id, best.path, best.revision_id, best.updated_at, best.length,
              (SELECT json_agg(json_build_array(l.lexeme, l.positions, l.weights))
                 FROM unnest(best.terms) AS l
-               WHERE l.lexeme ^@ ANY (p_starts) OR l.lexeme = ANY (p_words)),
-             ARRAY(SELECT text FROM unnest(array_append(texts, p_together)) AS text
-                    WHERE strpos(lower(s.body), text) > 0 OR strpos(lower(best.path), text) > 0),
-             CASE WHEN (texts <> '{}' OR p_together IS NOT NULL)
-                   AND octet_length(s.body) <> char_length(s.body)
-                  THEN left(s.body, most_body) END
+               WHERE l.lexeme ^@ ANY ($8) OR l.lexeme = ANY ($9)),
+             ARRAY(SELECT text FROM unnest($10) AS text
+                    WHERE strpos(lower(s.body COLLATE pg_c_utf8), text) > 0 OR strpos(lower(best.path), text) > 0),
+             CASE WHEN $10 <> ''{}'' AND octet_length(s.body) <> char_length(s.body)
+                  THEN left(s.body, $11) END
         FROM best
         LEFT JOIN public.search_index s
-          ON s.workspace_id = p_workspace_id AND s.file_id = best.file_id
-         AND s.revision_id = best.revision_id;
+          ON s.workspace_id = $1 AND s.file_id = best.file_id
+         AND s.revision_id = best.revision_id',
+      typed,
+      CASE step
+        WHEN 'named' THEN ', lower(substring(f.path FROM ''([^/]*?)(?:\.md)?$'')) AS name'
+        WHEN 'other' THEN ranks
+      END,
+      bodies,
+      CASE step
+        -- A name that holds each word needs no read of the other words.
+        WHEN 'named' THEN format('AND t.names @@ %L::tsquery', in_name)
+        WHEN 'other' THEN format('AND t.terms @@ %L::tsquery AND NOT t.names @@ %L::tsquery', p_match, in_name)
+      END,
+      conditions,
+      CASE WHEN step = 'all' THEN 'WHERE m.typed' END,
+      CASE step
+        WHEN 'named' THEN 'm.boost * (' || name_score || ') DESC,'
+        WHEN 'other' THEN 'm.boost * (' || score || ') DESC,'
+      END)
+      USING p_workspace_id, greatest(1, p_average), room, p_folders, p_holds,
+            coalesce(p_tags, '{}'), coalesce(p_other_tags, '{}'), p_starts, p_words,
+            array_remove(array_append(texts, p_together), NULL), most_body;
     GET DIAGNOSTICS given = ROW_COUNT;
     room := room - given;
     EXIT WHEN room <= 0;
@@ -123,9 +155,9 @@ BEGIN
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_search_candidates(uuid, text, text[], text[], integer, text, text[], double precision[], double precision, text[], text[], text[], text, text[], timestamp with time zone, timestamp with time zone, text[], text[], text[], integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_search_candidates(uuid, text, text, text[], text[], integer, text, text[], double precision[], double precision, text[], text[], text[], text, text[], timestamp with time zone, timestamp with time zone, text[], text[], text[], integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_search_candidates(uuid, text, text[], text[], integer, text, text[], double precision[], double precision, text[], text[], text[], text, text[], timestamp with time zone, timestamp with time zone, text[], text[], text[], integer) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_search_candidates(uuid, text, text, text[], text[], integer, text, text[], double precision[], double precision, text[], text[], text[], text, text[], timestamp with time zone, timestamp with time zone, text[], text[], text[], integer) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_search_state(p_workspace_id uuid)
  RETURNS TABLE(notes integer, read integer, average_length double precision)
@@ -242,7 +274,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 99; $function$;
+AS $function$ SELECT 100; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

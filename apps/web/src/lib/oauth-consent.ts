@@ -8,8 +8,8 @@ import {
 } from '@tidynotebook/core';
 import { oauthInvalidMessage, oauthSignInAddress } from './oauth-entry.ts';
 import { queryValue, queryValues } from './address-query.ts';
-import { waitsForConsent } from './legal.ts';
-import { unlockSentence } from './locked.ts';
+import { waitsForConsent } from './legal-wait.ts';
+import { unlockSentence } from './locked-words.ts';
 import { signInRoute } from './sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from './sign-up-ref.ts';
 

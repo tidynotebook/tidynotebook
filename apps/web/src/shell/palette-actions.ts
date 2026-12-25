@@ -10,7 +10,7 @@ import type { Workspace } from '@tidynotebook/api-client';
 import type { TemplateSettings } from '@tidynotebook/core';
 import type { NoteScreenActions } from '../features/editor/note-actions-context.ts';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
-import { accountsTitle } from '../lib/accounts.ts';
+import { accountsTitle } from '../lib/account-routes.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';
@@ -28,6 +28,7 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
+import { focusMode } from '../lib/view-switch.ts';
 import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
@@ -236,6 +237,7 @@ function noteActions(
 /** The rows that change what the frame shows. */
 function viewActions({
   phone,
+  note,
   sidePanel,
   themeIcon,
   commands,
@@ -266,6 +268,14 @@ function viewActions({
       icon: 'sidebar',
       keys: sidebarKeys,
       run: () => commands.current.toggleSidebar(),
+    });
+  if (note !== null)
+    actions.push({
+      id: 'toggle-focus-mode',
+      label: focusMode.read() ? 'Turn off focus mode' : 'Turn on focus mode',
+      keywords: 'zen distraction free writing typewriter hide panels quiet',
+      icon: 'sidebar',
+      run: () => focusMode.set(!focusMode.read()),
     });
   actions.push({
     id: 'toggle-theme',
