@@ -56,7 +56,7 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
-import { startPass } from './engine-pass.ts';
+import { startPass, type EnginePass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
@@ -383,8 +383,8 @@ export function createSyncEngine(
     }
   }
 
-  const untilSave = (passStart: number): Promise<number> =>
-    msUntilNextSave(local, accountId, workspaceId, passStart, clock());
+  const untilSave = ({ startedAt }: EnginePass): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, startedAt, clock());
 
   /** A failed pass uses the polling rest even with a live notice stream. */
   const retryRest = (signal: AbortSignal): Promise<boolean> =>
@@ -597,10 +597,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(
-                  Math.min(interval(), await untilSave(pass.startedAt)),
-                  signal,
-                )))
+              : rest(Math.min(interval(), await untilSave(pass)), signal)))
           )
             return;
         } catch (error: unknown) {
