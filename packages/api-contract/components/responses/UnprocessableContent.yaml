@@ -6,7 +6,8 @@ description: >-
   insertion or a deletion the document lacks, and document_unsupported
   for work that writes anything other than the text of the note, and
   unrenderable_note for a note over a limit of the Markdown grammar, with
-  the limit in noteRefusal. Each of them leaves the accepted state exactly
+  the limit in noteRefusal. New lines for a section add heading_not_found.
+  Each of them leaves the accepted state exactly
   as it was.
 content:
   application/problem+json:

@@ -272,6 +272,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_attachments_revisionId.yaml'
   /api/workspaces/{workspaceId}/files/{fileId}/history:
     $ref: './paths/api_workspaces_workspaceId_files_fileId_history.yaml'
+  /api/workspaces/{workspaceId}/files/{fileId}/append:
+    $ref: './paths/api_workspaces_workspaceId_files_fileId_append.yaml'
   /api/workspaces/{workspaceId}/files/{fileId}/restore:
     $ref: './paths/api_workspaces_workspaceId_files_fileId_restore.yaml'
   /api/workspaces/{workspaceId}/purge/preview:
@@ -324,6 +326,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_publications.yaml'
   /api/workspaces/{workspaceId}/publications/{publicationId}:
     $ref: './paths/api_workspaces_workspaceId_publications_publicationId.yaml'
+  /api/workspaces/{workspaceId}/daily-note/append:
+    $ref: './paths/api_workspaces_workspaceId_daily-note_append.yaml'
   /api/workspaces/{workspaceId}/daily-note-settings:
     $ref: './paths/api_workspaces_workspaceId_daily-note-settings.yaml'
   /api/workspaces/{workspaceId}/template-settings:

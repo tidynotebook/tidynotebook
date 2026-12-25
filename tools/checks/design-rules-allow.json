@@ -12,6 +12,11 @@
       "reason": "The build writes the one built stylesheet of the application into the sandboxed diagram frame, because the frame has an opaque origin and cannot load a file of the origin. The element holds the output of apps/web/src/tailwind.css and no style of its own."
     },
     {
+      "file": "apps/web/src/features/share-note/note-page.ts",
+      "rule": "inline-style",
+      "reason": "The HTML file of a note leaves the application, so it cannot load a stylesheet. The element holds the rules of the built stylesheet that the note uses and the colours of the default theme, and no style of its own."
+    },
+    {
       "file": "packages/ui/src/control-classes.ts",
       "rule": "stateful-edge",
       "reason": "The checkbox box and switch track recipes are two of the five controls that the component edge is reserved for. A person reads the state of a checkbox from its shape alone, so its edge must meet the 3 to 1 non text minimum that theme.test.ts holds `border` to."

@@ -124,6 +124,13 @@ to read, open **Settings**, then **Appearance and editor**, and turn on **Show t
 reading time**. This choice is for the device that you use. A note of less than
 115 words shows no reading time.
 
+## See the number of notes in a folder
+
+Open **Settings**, then **Appearance and editor**, and turn on **Show the number
+of notes in folders**. Each folder in the sidebar then shows its number of notes,
+with the notes of the folders below it. This choice is for the device that you
+use.
+
 ## Make your own theme
 
 1. Open **Settings**, then **Appearance and editor**. Select a theme that is
