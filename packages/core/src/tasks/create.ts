@@ -1,10 +1,10 @@
 import {
-  validTask,
   reminderForOccurrence,
   type Task,
   type TaskFields,
   type TaskReminder,
 } from './model.ts';
+import { validTask } from './valid-task.ts';
 import { actionsForRole, type Role } from '../identity/actor.ts';
 
 export interface CreateTask extends Partial<Omit<TaskFields, 'title'>> {
