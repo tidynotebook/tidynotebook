@@ -982,7 +982,7 @@ const revisionOf = (answer?: TaskAnswer): number =>
 await test('random work with failures loses and replaces no words', async (t) => {
   const seeds = Number(process.env['SEEDS'] ?? 20);
   // Each day closes its store, so the memory does not grow with the days.
-  // The last days replaced unseen values before each field had its own number.
+  // The last days replaced unseen values in earlier versions.
   for (const seed of [
     ...Array.from({ length: seeds }, (_, day) => day + 1),
     ...[5208, 10484, 20495, 50300, 50417, 51703],
