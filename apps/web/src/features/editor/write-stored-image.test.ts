@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { contentDigest } from '@tidynotebook/core';
 import { openBoundNote } from '@tidynotebook/editor';
-import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
+import {
+  openLocalStore,
+  readDocumentText,
+  startDocument,
+} from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { configureClient } from '@tidynotebook/api-client';
@@ -51,6 +55,11 @@ async function deviceWith(t: TestContext, text: string) {
     write: (place: Uint8Array | null) =>
       writeStoredImage(store, note, image, place),
     text: async () => (await store.readCachedNote(...area, fileId))?.text,
+    /** The words that a note in Trash keeps for a Restore. */
+    keptText: async () => {
+      const kept = await store.readCachedNote(...area, fileId);
+      return kept?.document && readDocumentText(kept.document.bytes);
+    },
     saves: async () => {
       const found: (string | null)[] = [];
       for (const { input } of await store.pending(...area))
@@ -207,7 +216,7 @@ async function trashElsewhere(
 }
 
 await test('a refused save and a Trash on another device keep the note in Trash', async (t) => {
-  const { store, fileId, document, write, text, saves } = await deviceWith(
+  const { store, fileId, document, write, keptText, saves } = await deviceWith(
     t,
     'one',
   );
@@ -238,11 +247,11 @@ await test('a refused save and a Trash on another device keep the note in Trash'
     canRetry: true,
   });
   assert.deepEqual(await saves(), []);
-  assert.equal(await text(), 'one two');
+  assert.equal(await keptText(), 'one two');
 });
 
 await test('an image waits in a note that goes to Trash while it is written', async (t) => {
-  const { store, fileId, text, saves } = await deviceWith(t, 'one');
+  const { store, fileId, keptText, saves } = await deviceWith(t, 'one');
   const late: typeof store = {
     ...store,
     appendNoteWork: async (...input) => {
@@ -254,7 +263,7 @@ await test('an image waits in a note that goes to Trash while it is written', as
   const note = { accountId: 'me', workspaceId: 'area', fileId, name: 'Plan' };
   assert.ok('place' in (await writeStoredImage(late, note, image, null)));
   assert.deepEqual(await saves(), []);
-  assert.equal(await text(), `one\n\n${markdown}\n`);
+  assert.equal(await keptText(), `one\n\n${markdown}\n`);
   assert.deepEqual(await store.waitingWords(...area), [
     { fileId, sendsAtStart: false },
   ]);
