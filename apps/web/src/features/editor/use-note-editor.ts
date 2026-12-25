@@ -24,7 +24,7 @@ import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
 import { useReportLiveConnection } from './note-save-hooks.ts';
-import { noteFolds } from './note-folds.ts';
+import { noteMemory, useNotePlace } from './note-memory.ts';
 import { blocksInput } from './open-note.ts';
 import { useNoteTags } from './use-note-tags.ts';
 import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
@@ -181,7 +181,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     slashMenu,
     onOpenLink: props.onOpenLink,
     tags: useNoteTags(store, accountId, workspaceId),
-    folds: noteFolds(accountId, workspaceId, fileId),
+    folds: noteMemory('closed-sections', accountId, workspaceId, fileId),
+    place: useNotePlace(source, props.initialPath),
     changed: removalUndo.clear,
     watchHistory: history.watch,
   });

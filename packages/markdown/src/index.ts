@@ -196,6 +196,7 @@ export {
   headingLinkPrefix,
   headingLinks,
   linkedHeadings,
+  shortHash,
 } from './heading-link.ts';
 
 /** Loads the converter from HTML, whose libraries only an import needs. */
