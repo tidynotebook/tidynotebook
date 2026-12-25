@@ -14,7 +14,6 @@ import {
   createDeletedFiles,
   dropUnsentNote,
   forgetPurgedFiles,
-  deletedFileTables,
   endChoicesOfLiveNotes,
 } from './deleted-words.ts';
 import { applyServerWork, feedWork, writeDocumentRow } from './documents.ts';
