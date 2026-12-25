@@ -52,12 +52,15 @@ export {
   renameTag,
   restOfTag,
   scanTags,
+  frontMatterTagAt,
+  frontMatterTags,
   tagBeingTyped,
   tagKey,
   tagLevels,
   tagMaxLength,
   tagWithin,
 } from './tags.ts';
+export { frontMatterLines, isPlainTagValue } from './tag-property.ts';
 export type { TextPart } from './autolink-literals.ts';
 export { linkedTextParts } from './autolink-literals.ts';
 export type { MarkdownLimitReason, PartsMeasure } from './limits.ts';

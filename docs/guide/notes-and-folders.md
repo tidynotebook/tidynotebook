@@ -68,8 +68,9 @@ the notes.
 - **Make a tag below another tag:** put `/` between the words, for example
   `#recipe/dinner`. The tag `#recipe` then also shows the notes of
   `#recipe/dinner`.
-- **Keep tags out of the text:** put them in a list at the start of the note,
-  between two lines of `---`, for example `tags: [recipe, family]`.
+- **Keep tags out of the text:** type `/` and choose **Properties**. This makes
+  a small block at the start of the note, between two lines of `---`. Write the
+  tags there, for example `tags: [recipe, family]`.
 - **Remove a tag:** delete it from the notes. A tag with no notes goes away.
 
 Capital letters do not make a different tag. A number such as `#12`, a colour
