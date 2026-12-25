@@ -766,7 +766,7 @@ await test('the bin reaches a screen only through its owner, by any name', () =>
   // as the move to Trash, so a screen could draw it with no label module.
   for (const source of [
     "icon: actionIcon('delete'),",
-    "emptyStateIcon('trash')",
+    "everyActionIcon('trash')",
     'icon={<TrashIcon />}',
   ])
     assert.equal(
@@ -776,7 +776,7 @@ await test('the bin reaches a screen only through its owner, by any name', () =>
     );
   assert.deepEqual(
     fileRules['trash-label'](
-      "export const deleteGlyph: ActionIconName = 'delete';",
+      "export const deleteGlyph: FrameIconName = 'delete';",
       deleteLabelModule,
     ),
     [],

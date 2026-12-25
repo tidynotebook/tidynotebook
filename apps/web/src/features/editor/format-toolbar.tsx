@@ -52,7 +52,7 @@ import {
   toolApplies,
   toolbarFocusTarget,
 } from '../../lib/format-toolbar.ts';
-import { actionIcon } from '../../shell/action-icons.tsx';
+import { everyActionIcon } from '../../shell/every-action-icon.tsx';
 import { appleKeyboard } from '../../shell/modifier-key.ts';
 import { signsOf } from './tool-slash-commands.ts';
 
@@ -235,7 +235,7 @@ export function FormatToolbar({
                     compact
                     label={formatActionOf(tool.id).label}
                     tooltip={titleOf(tool.id)}
-                    glyph={actionIcon(tool.icon)}
+                    glyph={everyActionIcon(tool.icon)}
                     tabIndex={at === tabStop ? 0 : -1}
                     disabled={enabled[at] !== true}
                     onClick={() => onFormat(tool.id)}
