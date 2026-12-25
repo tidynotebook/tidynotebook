@@ -1,6 +1,7 @@
 /** The tables of the renames of a tag in all notes of a workspace. */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   customType,
   foreignKey,
@@ -50,6 +51,8 @@ export const tagRenames = pgTable(
     /** The step that works now, so two of them never work at one time. */
     stepId: uuid('step_id'),
     stepUntil: timestamp('step_until', { withTimezone: true }),
+    /** The bytes that the rename paid and its undo can use in a full account. */
+    undoRoom: bigint('undo_room', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.id] }),
@@ -77,6 +80,8 @@ export const tagRenameNotes = pgTable(
     /** The work that puts the old names back, for `undo_epoch` alone. */
     undoWork: bytes('undo_work'),
     undoEpoch: integer('undo_epoch'),
+    /** The places that the rename changed, so an undo of fewer is not one. */
+    places: integer('places'),
   },
   (table) => [
     primaryKey({

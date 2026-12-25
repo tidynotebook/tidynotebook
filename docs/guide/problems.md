@@ -305,6 +305,14 @@ A newer rename changed the same tag in the same notes.
 
 Undo the newer rename first. Then undo this one.
 
+### `tag_rename_storage`
+
+The storage is full, and this undo needs more than its rename used.
+
+The notes are much larger now than at the time of the rename. Free some storage,
+or get more. Then go on with the undo. The notes that have the old tag again
+keep it.
+
 ### `tags_unread`
 
 The server did not read the tags of each note yet.

@@ -8607,7 +8607,7 @@
       "post": {
         "operationId": "startTagRename",
         "summary": "Start the rename of a tag in all notes.",
-        "description": "Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 20 renames that can be undone. The start needs room for the bytes that the preview gives.",
+        "description": "Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 10 renames that can be undone. The start needs room for the bytes that the preview gives.",
         "tags": [
           "files"
         ],
@@ -8726,7 +8726,7 @@
       "post": {
         "operationId": "stepTagRename",
         "summary": "Do the next step of a rename or of its undo.",
-        "description": "Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them.",
+        "description": "Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them. In a full storage, an undo can use as many bytes as its rename used. When the notes are much larger now, the answer has the code tag_rename_storage. Free some storage, and send the step again.",
         "tags": [
           "files"
         ],
@@ -23321,14 +23321,14 @@
       },
       "TagRenameReason": {
         "type": "string",
-        "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. edited: a later edit changed a renamed tag. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
+        "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
         "enum": [
           "too-long",
           "unclear",
           "front-matter",
           "too-many",
           "in-trash",
-          "edited",
+          "changed",
           "busy",
           "refused"
         ]

@@ -305,7 +305,7 @@ void test('the undo keeps later edits, and leaves a note whose tag was edited', 
   assert.equal(now[1], 'Two #fields');
   assert.equal(now[3], 'Four #area');
   assert.deepEqual(await exceptions(), [
-    '1.md left edited',
+    '1.md left changed',
     '2.md left in-trash',
   ]);
 });
@@ -915,6 +915,14 @@ const leaveRoom = (workspaceId: string, bytes: number) =>
     [workspaceId, bytes],
   );
 
+const usedBytes = async (workspaceId: string): Promise<number> => {
+  const { rows } = await database.admin.query<{ bytes_used: string }>(
+    'select bytes_used from workspace_usage where workspace_id = $1',
+    [workspaceId],
+  );
+  return Number(rows[0]?.bytes_used);
+};
+
 const reserve = 1024 * 1024;
 
 void test('a rename starts only with room for all its notes', async () => {
@@ -970,6 +978,34 @@ void test('a full storage stops a rename and never its undo', async () => {
     ),
     'quota',
   );
+});
+
+void test('the undos of a full account add no more than its renames paid', async () => {
+  const names = Array.from({ length: 11 }, (_, at) => `name${String(at)}`);
+  const opened = await open(
+    Array.from({ length: 3 }, () => `#${names[0] ?? ''} `.repeat(20)),
+  );
+  const { actor, workspaceId, notes, next, texts } = opened;
+  const before = await usedBytes(workspaceId);
+  const renames = [];
+  for (const [at, name] of names.slice(1).entries())
+    renames.push(await next(names[at] ?? '', name));
+  const paid = (await usedBytes(workspaceId)) - before;
+  for (const note of notes)
+    await editNote(actor, workspaceId, await opened.head(note), [
+      { offset: 0, length: 0, text: 'word '.repeat(60_000) },
+    ]);
+  await leaveRoom(workspaceId, 0);
+  const full = await usedBytes(workspaceId);
+  const newest = renames.at(-1) ?? assert.fail();
+  const long = await texts();
+  assert.equal(refusalOf(await newest.step('undo')), 'tag_rename_storage');
+  assert.ok((await usedBytes(workspaceId)) - full <= paid);
+  assert.deepEqual(await texts(), long);
+  await leaveRoom(workspaceId, 30_000_000);
+  for (const rename of renames.toReversed())
+    assert.equal((await rename.run('undo')).undone, 3);
+  assert.ok((await texts()).every((text) => text.includes('#name0 #name0')));
 });
 
 void test('an undo waits for the undo of a newer rename of the same tag', async () => {

@@ -6,7 +6,9 @@ post:
     state is renamed or undone. Each note is one save with its own version in
     the history. A step that does not fit the state changes nothing. After a
     failure, such as a full storage, the notes before it stay changed, and the
-    next step goes on after them.
+    next step goes on after them. In a full storage, an undo can use as many
+    bytes as its rename used. When the notes are much larger now, the answer has
+    the code tag_rename_storage. Free some storage, and send the step again.
   tags:
     - files
   parameters:

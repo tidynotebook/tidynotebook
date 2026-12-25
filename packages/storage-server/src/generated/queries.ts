@@ -620,9 +620,9 @@ export type Queries = {
     values: readonly [readonly (Date | string | null)[] | null, readonly (string | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null];
     row: { notesapp_add_monthly_usage: string | null; };
   };
-  "select notesapp_add_undo_usage($1, $2, $3, $4::bigint)": {
-    values: readonly [string | null, string | null, string | null, string | number | bigint | null];
-    row: { notesapp_add_undo_usage: string | null; };
+  "select notesapp_add_undo_room($1, $2, $3::bigint)": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { notesapp_add_undo_room: string | null; };
   };
   "select notesapp_add_usage($1, $2::bigint, $3::bigint)": {
     values: readonly [string | null, string | number | bigint | null, string | number | bigint | null];
@@ -903,6 +903,10 @@ export type Queries = {
   "select notesapp_use_challenge($1, $2) as first": {
     values: readonly [string | null, Date | string | null];
     row: { first: boolean | null; };
+  };
+  "select notesapp_use_undo_room($1, $2, $3::bigint) as used\n         /* not null: used */": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { used: boolean; };
   };
   "select notesapp_workspace_invitation_enabled($1) as enabled": {
     values: readonly [string | null];

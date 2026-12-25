@@ -93,14 +93,20 @@ curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
 To put the old name back, send `{"action":"undo"}` until the `state` is
 `undone`. You can do this for 7 days, see `undoUntil`. Later edits of the notes
 stay. A note where a person changed the tag after the rename keeps the new name.
+The same can happen after many renames where one name is a part of the other, for
+example from `area` to `area2`, and then to `area2/home`.
 `/tag-renames/your-new-uuid/notes` lists these notes.
 
 A note stays as it is when its property `tags` has the tag and the old or the
 new name has only one character. Change the tag in that note yourself.
 
-A workspace keeps at most 20 renames that can be undone. When a newer rename
+A workspace keeps at most 10 renames that can be undone. When a newer rename
 changed the same tag again, undo the newer one first. A rename starts only when
-the owner has room for `storageBytes` of the preview. An undo needs no room.
+the owner has room for `storageBytes` of the preview.
+
+In a full storage, an undo can use as many bytes as its rename used. When the
+notes are much larger now, the answer has the code `tag_rename_storage`. Free
+some storage, and send the step again.
 
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.

@@ -2456,7 +2456,7 @@ export const listTagRenames = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Start the rename of a tag in all notes.
  *
- * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 20 renames that can be undone. The start needs room for the bytes that the preview gives.
+ * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 10 renames that can be undone. The start needs room for the bytes that the preview gives.
  */
 export const startTagRename = <ThrowOnError extends boolean = false>(options: Options<StartTagRenameData, ThrowOnError>): RequestResult<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError>({
     security: [{
@@ -2498,7 +2498,7 @@ export const listTagRenameNotes = <ThrowOnError extends boolean = false>(options
 /**
  * Do the next step of a rename or of its undo.
  *
- * Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them.
+ * Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them. In a full storage, an undo can use as many bytes as its rename used. When the notes are much larger now, the answer has the code tag_rename_storage. Free some storage, and send the step again.
  */
 export const stepTagRename = <ThrowOnError extends boolean = false>(options: Options<StepTagRenameData, ThrowOnError>): RequestResult<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError>({
     security: [{

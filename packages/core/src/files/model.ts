@@ -246,10 +246,14 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   /** The server made this changeset to update links. No request can say so. */
   readonly linkUpdate?: boolean;
   /**
-   * The rename of a tag that this changeset undoes in one note. Such a save is
-   * possible in a full account too. No request can say so.
+   * The rename of a tag that this changeset does or undoes in one note. What a
+   * rename pays is the room of its undo in a full account. No request can say
+   * so.
    */
-  readonly undoOfRename?: string;
+  readonly tagRename?: {
+    readonly renameId: string;
+    readonly action: 'rename' | 'undo';
+  };
 };
 
 /**
@@ -338,7 +342,8 @@ export type HeldSaves = {
  * is not complete. `tags_unread` refuses it while the server did not read the
  * tags of each note yet, and `tag_rename_limit` while the workspace has too many
  * renames that can still be undone. `tag_rename_newer` refuses an undo until a
- * newer rename of the same tag is undone.
+ * newer rename of the same tag is undone, and `tag_rename_storage` one that
+ * needs more than its rename paid while the account is full.
  *
  * `account_locked` refuses an operation of a locked account that is not on its
  * list, and a write to a workspace whose owner is locked. `controls_changed`
@@ -418,6 +423,7 @@ export type DomainErrorCode =
   | 'tag_rename_open'
   | 'tag_rename_limit'
   | 'tag_rename_newer'
+  | 'tag_rename_storage'
   | 'tags_unread';
 
 /**
