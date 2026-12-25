@@ -29,6 +29,7 @@ const place = ['account-1', 'workspace-1'] as const;
 const lostTask: LostTask = {
   knownAt: null,
   completions: [],
+  reopened: [],
   task: {
     id: 'call',
     workspaceId: place[1],
