@@ -268,7 +268,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   trash: 'notes in the trash of the other app',
   word: 'files in the old format of Word. Save each one as .docx, then import it',
   password:
-    'Word files with a password. Remove the password, then import each one',
+    'files with a password. Remove the password in the other app, then import again',
   large: 'Word files that are too large to open',
   'no-text':
     'Word files with no text for a note, only parts such as text boxes or comments',

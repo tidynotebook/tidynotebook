@@ -92,6 +92,33 @@ function decodeName(bytes: Uint8Array): string {
   return name.replaceAll('\\', '/');
 }
 
+/**
+ * The numbers of an entry. A tool that does not know the size of its files at
+ * the start, such as the one of Bear, puts each number in a ZIP64 record and a
+ * mark at its usual place. The record has only the marked ones, in this order.
+ */
+function largeNumbers(
+  directory: DataView,
+  numbers: readonly number[],
+  from: number,
+  to: number,
+): readonly number[] {
+  if (!numbers.includes(0xffffffff)) return numbers;
+  let at = from;
+  while (at + 4 <= to && directory.getUint16(at, true) !== 1)
+    at += 4 + directory.getUint16(at + 2, true);
+  check(at + 4 <= to);
+  const end = Math.min(to, at + 4 + directory.getUint16(at + 2, true));
+  at += 4;
+  return numbers.map((number) => {
+    if (number !== 0xffffffff) return number;
+    check(at + 8 <= end);
+    const large = Number(directory.getBigUint64(at, true));
+    at += 8;
+    return large;
+  });
+}
+
 /** The files of an archive, checked, without the folders. */
 export async function readZip(file: Blob): Promise<readonly ZipEntry[]> {
   check(archiveBytesAllowed(file.size), tooLarge);
@@ -112,20 +139,22 @@ export async function readZip(file: Blob): Promise<readonly ZipEntry[]> {
     const flags = directory.getUint16(at + 8, true);
     const method = directory.getUint16(at + 10, true);
     const crc = directory.getUint32(at + 16, true);
-    const packedSize = directory.getUint32(at + 20, true);
-    const size = directory.getUint32(at + 24, true);
     const nameLength = directory.getUint16(at + 28, true);
-    const next =
-      at +
-      46 +
-      nameLength +
-      directory.getUint16(at + 30, true) +
-      directory.getUint16(at + 32, true);
+    const extra = at + 46 + nameLength;
+    const extraEnd = extra + directory.getUint16(at + 30, true);
+    const next = extraEnd + directory.getUint16(at + 32, true);
     check(next <= length);
+    const [size = 0, packedSize = 0, offset = 0] = largeNumbers(
+      directory,
+      [at + 24, at + 20, at + 42].map((place) =>
+        directory.getUint32(place, true),
+      ),
+      extra,
+      extraEnd,
+    );
     const path = decodeName(
       new Uint8Array(directory.buffer, at + 46, nameLength),
     );
-    const offset = directory.getUint32(at + 42, true);
     at = next;
     if (path.endsWith('/')) continue;
     check(
