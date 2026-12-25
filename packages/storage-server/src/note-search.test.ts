@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { searchFiles, type Actor, type SearchHit } from '@tidynotebook/core';
+import {
+  defaultSearchLimit,
+  searchFiles,
+  type Actor,
+  type SearchHit,
+} from '@tidynotebook/core';
 import type pg from 'pg';
 import { actorOf, addMember, signUp } from '../testing/accounts.ts';
 import { changeNote, valueOf, writeNote } from '../testing/content.ts';
@@ -8,6 +13,13 @@ import { openTestDatabase, type TestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
 import { searchNotes } from './note-search.ts';
 import { openPool } from './pool.ts';
+import {
+  endWords,
+  lastKind,
+  markStopped,
+  startWords,
+  takeMarks,
+} from './search-state.ts';
 import { postgresFailure } from './workspace-store/errors.ts';
 import { workspaceTransactions } from './workspace-store/index.ts';
 
@@ -198,6 +210,52 @@ void test('a search reads only the live notes of a workspace of the person', asy
   assert.notEqual(account.accountId, other.account.accountId);
 });
 
+void test('a phrase and a sign find the note behind more than 200 others', async () => {
+  const { actor, workspaceId, found } = await openWorkspace({
+    'Voyage.md': 'Le voyage en train était très beau.',
+    'Answer.md': 'I don\u2019t know yet.',
+    'my_rules.md': 'Some rules.',
+  });
+  for (let at = 0; at < 210; at += 1)
+    await writeNote(
+      store,
+      actor,
+      workspaceId,
+      `n${String(at)}.md`,
+      `La réunion était longue. Point très utile. We don\u2019t meet. I know the plan. A \`foo_bar\` ${String(at)}.`,
+    );
+  await database.admin.query(
+    `update files set updated_at = '2020-01-01'
+     where workspace_id = $1 and path !~ '^n[0-9]'`,
+    [workspaceId],
+  );
+  assert.deepEqual(await found('"était très"'), ['Voyage']);
+  assert.deepEqual(await found('"etait tres"'), ['Voyage']);
+  assert.deepEqual(await found('"don\'t know"'), ['Answer']);
+  assert.equal((await found('_'))[0], 'my_rules');
+});
+
+void test('one query cannot ask the database for too much', async () => {
+  const { actor, workspaceId } = await openWorkspace({ 'a.md': 'Harbour.' });
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query("select set_config('notesapp.account_id', $1, true)", [
+      actor.accountId,
+    ]);
+    const { rows } = await client.query(
+      `select count(*)::integer as words
+       from notesapp_search_words($1, array_fill('harb'::text, '{5000}'),
+         array_fill(false, '{5000}'), array_fill(true, '{5000}'), 1)`,
+      [workspaceId],
+    );
+    assert.deepEqual(rows, [{ words: 256 }]);
+  } finally {
+    await client.query('rollback');
+    client.release();
+  }
+});
+
 void test('the text index answers after the time limit', async () => {
   const { actor, workspaceId, found } = await openWorkspace({
     'a.md': 'The harbour.',
@@ -210,6 +268,8 @@ void test('the text index answers after the time limit', async () => {
   );
   assert.equal(stopped, null);
   assert.deepEqual((await found('harbour')).toSorted(), ['a', 'b']);
+  assert.deepEqual(takeMarks(workspaceId), { stopped: true, stale: false });
+  assert.deepEqual(takeMarks(workspaceId), { stopped: false, stale: false });
   // The workspace rests, so the database does not get the search again.
   const statements: string[] = [];
   const next = await searchWith(actor, workspaceId, 'harbour', (text) => {
@@ -232,7 +292,56 @@ void test('the text index answers while a note has no words', async () => {
     [workspaceId],
   );
   assert.equal(await searchWith(actor, workspaceId, 'harbour'), null);
+  assert.deepEqual(takeMarks(workspaceId), { stopped: false, stale: true });
   assert.deepEqual((await found('harbour')).toSorted(), ['a', 'b']);
+});
+
+void test('the filters work while the text index answers', async () => {
+  const { workspaceId, found } = await openWorkspace({
+    'Home/Kitchen.md': '- [ ] Buy an oven #house/kitchen\n',
+    'Home/Garden.md': 'The oven of the garden. #house\n',
+    'Work/Notes.md': '![A chart](chart.png) and the drafts of an oven\n',
+    'Top.md': 'An oven too.\n',
+  });
+  markStopped(workspaceId);
+  const names = async (query: string) => (await found(query)).toSorted();
+  const all = ['Garden', 'Kitchen', 'Notes', 'Top'];
+  assert.deepEqual(await names('oven'), all);
+  assert.deepEqual(await names('in:/ oven'), all);
+  assert.deepEqual(await names('oven in:home'), ['Garden', 'Kitchen']);
+  assert.deepEqual(await names('oven -in:home'), ['Notes', 'Top']);
+  assert.deepEqual(await names('tag:house'), ['Garden', 'Kitchen']);
+  assert.deepEqual(await names('oven -tag:house'), ['Notes', 'Top']);
+  assert.deepEqual(await names('is:todo'), ['Kitchen']);
+  assert.deepEqual(await names('has:image'), ['Notes']);
+  assert.deepEqual(await names('oven -"garden"'), ['Kitchen', 'Notes', 'Top']);
+  assert.deepEqual(await names('oven -"of the"'), ['Kitchen', 'Notes', 'Top']);
+  assert.deepEqual(await names('oven after:2999-01-01'), []);
+});
+
+void test('the pages of one search come from the same kind of search', async () => {
+  const { workspaceId, found } = await openWorkspace({
+    'a.md': 'The harbour.',
+    'b.md': 'A lighthouse.',
+  });
+  // Only the search by words finds the typing error.
+  assert.deepEqual(await found('harbuor'), ['a']);
+  markStopped(workspaceId);
+  assert.deepEqual(await found('harbuor'), ['a']);
+  assert.deepEqual(await found('lighthuose'), []);
+  assert.equal(lastKind(workspaceId, 'lighthuose', defaultSearchLimit), 'text');
+});
+
+void test('many searches at the same time leave the words to the first ones', async () => {
+  const { found } = await openWorkspace({ 'a.md': 'The harbour.' });
+  assert.deepEqual(await found('harbuor'), ['a']);
+  const places = Array.from({ length: 5 }, () => startWords(false));
+  assert.deepEqual(places, [true, true, true, true, false]);
+  assert.deepEqual(await found('habrour'), []);
+  // The next page of a search comes from the same kind of search.
+  assert.deepEqual(await found('harbuor'), ['a']);
+  for (const place of places) if (place) endWords();
+  assert.deepEqual(await found('harbor'), ['a']);
 });
 
 void test('a failure of the search names no word', async () => {
@@ -241,9 +350,9 @@ void test('a failure of the search names no word', async () => {
     searchWith(actor, workspaceId, 'harbour', (text) =>
       text.includes('notesapp_search_candidates')
         ? `select * from notesapp_search_candidates('${workspaceId}',
-             '''harbour'' &', null, '{harbour}', '{harbour}', 7, 'harbour',
-             '{harbour}', '{1}', 1, '{harbour}', '{}', '{}', '{}', '{}', null,
-             null, null, null, null, null, null, 20)`
+             array['''harbour'' &'], null, '{harbour}', '{harbour}', 7,
+             'harbour', '{harbour}', 1, 1, '{harbour}', '{}', '{}', '{}',
+             '{}', null, null, null, null, null, null, null, 20)`
         : text,
     ),
     (error) => {

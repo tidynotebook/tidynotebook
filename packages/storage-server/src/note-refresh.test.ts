@@ -187,6 +187,19 @@ void test('a finished read is not done again', async () => {
   assert.deepEqual([first.writes(), next.writes()], [1, 0]);
 });
 
+void test('a stale note that a search found is read soon', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One']);
+  const server = openServer({ againMs: 60_000, retryMs: 0 });
+  await server.refreshNotes(actor, workspaceId);
+  await setRule(workspaceId, 4);
+  assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  await server.refreshNotes(actor, workspaceId, true);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  const next = openServer({ againMs: 60_000, retryMs: 60_000 });
+  await next.refreshNotes(actor, workspaceId);
+  assert.equal(next.refreshNotes(actor, workspaceId, true), undefined);
+});
+
 void test('a new rule makes each body again', async () => {
   const { workspaceId, actor } = await openWorkspace(['A ==marked== word']);
   await setRule(workspaceId, 3, 'old');
