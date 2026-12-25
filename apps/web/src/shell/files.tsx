@@ -14,12 +14,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
-import { problemMessage } from '../app/problem-message.ts';
+import type { WorkspaceFileSummary } from '@tidynotebook/api-client';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import {
@@ -29,13 +27,7 @@ import {
   withEmptyFolder,
 } from '../lib/empty-folders.ts';
 import { readFolderList, writeFolderList } from '../lib/folder-lists.ts';
-import {
-  fileListLimitNotice,
-  fileListPageSize,
-  loadNoteList,
-  type BoundedFiles,
-} from '../lib/file-load.ts';
-import { msUntilRevalidate } from '../lib/revalidate.ts';
+import { fileListLimitNotice, type BoundedFiles } from '../lib/file-load.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
 import { useSameItems } from './use-same-items.ts';
 import { useFavourites } from './favourites-context.ts';
@@ -44,36 +36,9 @@ import {
   FilesContext,
   LocalLinkNotes,
 } from './files-context.ts';
-import { useListedNotes, type ListedArea } from './use-listed-notes.ts';
+import { useListedNotes } from './use-listed-notes.ts';
+import { useServerList } from './use-server-list.ts';
 import { useWorkspaceFiles } from './use-workspace-files.ts';
-
-/**
- * The live notes of the area, in the order of the folder tree, up to the
- * bound.
- *
- * The server sorts and pages the listing, so each page continues the
- * previous one through its cursor instead of scanning from the front. The
- * sidebar shows a folder tree, so it asks for the path order.
- *
- * The loop reads every page, because the tree and All notes render a window
- * of their rows. `loadNoteList` holds the one bound, which only stops a server
- * that never ends its pages.
- */
-function loadFiles(
-  workspaceId: string,
-): Promise<BoundedFiles<WorkspaceFileSummary>> {
-  return loadNoteList<WorkspaceFileSummary>(async (cursor) => {
-    const page: { readonly cursor?: string } =
-      cursor === null ? {} : { cursor };
-    const result = await listFiles({
-      path: { workspaceId },
-      query: { ...page, limit: fileListPageSize, sort: 'path' },
-    });
-    if (result.error !== undefined || result.data === undefined)
-      throw new Error(problemMessage(result.error));
-    return { files: result.data.files, nextCursor: result.data.nextCursor };
-  });
-}
 
 /** The list before the first answer of the server, and after a failure. */
 const noServerFiles: BoundedFiles<WorkspaceFileSummary> = {
@@ -107,61 +72,12 @@ export function FilesProvider({
   const session = useSession();
   const store = useLocalStore();
   const accountId = session.account?.accountId ?? null;
-  const [serverFiles, setServerFiles] = useState<
-    (BoundedFiles<WorkspaceFileSummary> & ListedArea) | null
-  >(null);
-  // The list of this area has been read at least once. Only the first read
-  // shows a placeholder; every later read is a background refresh that keeps
-  // the rows a person is looking at.
-  const [answered, setAnswered] = useState(false);
-  const [generation, setGeneration] = useState(0);
-  const lastReadAt = useRef<number | null>(null);
-  // The timer of a read that the quiet period holds, or `null` when none.
-  const heldRead = useRef<number | null>(null);
+  const {
+    listed: serverFiles,
+    answered,
+    reload,
+  } = useServerList(store.store, accountId, workspaceId);
   const local = useWorkspaceFiles(store.store, accountId, workspaceId);
-
-  /** Reads the accepted server list again. */
-  const reload = useCallback(() => {
-    setGeneration((current) => current + 1);
-  }, []);
-
-  /**
-   * Reads the server list again, at most once per quiet period.
-   *
-   * A window focus and a reconnect both arrive as often as a person switches
-   * windows, so the rule in `lib/revalidate.ts` bounds them. A read that the
-   * period holds is not lost: it runs when the period ends, because the
-   * person switched to this window once and no second event is coming.
-   */
-  const revalidate = useCallback(() => {
-    const wait = msUntilRevalidate(lastReadAt.current, Date.now());
-    if (wait === 0) {
-      reload();
-      return;
-    }
-    if (heldRead.current !== null) return;
-    heldRead.current = window.setTimeout(() => {
-      heldRead.current = null;
-      reload();
-    }, wait);
-  }, [reload]);
-
-  // One held read at a time, and none after this screen goes away.
-  useEffect(
-    () => () => {
-      if (heldRead.current !== null) window.clearTimeout(heldRead.current);
-      heldRead.current = null;
-    },
-    [],
-  );
-
-  // The area changed, so nothing that is on screen describes it. This is the
-  // one moment the list is emptied and the placeholder comes back.
-  useEffect(() => {
-    setAnswered(false);
-    setServerFiles(null);
-    lastReadAt.current = null;
-  }, [workspaceId]);
 
   // A purge removes the local row that could mask an old server list. Read
   // the server list again when the store reports that exact transition. A
@@ -176,47 +92,8 @@ export function FilesProvider({
       )
         reload();
     });
-    // A tab that becomes visible again reads the list, because a browser
-    // gives that tab the visibility event and not always a window focus.
-    const onVisible = (): void => {
-      if (document.visibilityState === 'visible') revalidate();
-    };
-    window.addEventListener('focus', revalidate);
-    window.addEventListener('online', revalidate);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      unsubscribe?.();
-      window.removeEventListener('focus', revalidate);
-      window.removeEventListener('online', revalidate);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [store.store, accountId, workspaceId, reload, revalidate]);
-
-  // The read itself. It never empties the list first and it never puts the
-  // placeholder back, so a person who returns to the window keeps reading the
-  // tree while the refresh runs behind it. A failed refresh keeps the rows
-  // this device already had, because an empty tree is not what a lost
-  // connection means.
-  useEffect(() => {
-    let cancelled = false;
-    lastReadAt.current = Date.now();
-    void loadFiles(workspaceId)
-      .then((loaded) => {
-        if (!cancelled) setServerFiles({ ...loaded, workspaceId });
-      })
-      .catch(() => {
-        // Keep the last successful list and the local rows.
-      })
-      .finally(() => {
-        if (!cancelled) {
-          lastReadAt.current = Date.now();
-          setAnswered(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceId, generation]);
+    return unsubscribe;
+  }, [store.store, accountId, workspaceId, reload]);
 
   const listed = serverFiles ?? noServerFiles;
   const { notes, paths, folders, holdsDates } = useListedNotes(
