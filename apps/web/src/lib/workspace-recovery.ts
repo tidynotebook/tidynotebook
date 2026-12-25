@@ -106,7 +106,7 @@ export async function homeFor(
   const { locks } = navigator;
   return locks == null
     ? find()
-    : locks.request(`notesapp:recovery-home:${accountId}`, find);
+    : locks.request(`notesapp:workspace-access:${accountId}`, find);
 }
 
 const keptText = ({ text }: AccessRecoveryCopy): Promise<string> =>
