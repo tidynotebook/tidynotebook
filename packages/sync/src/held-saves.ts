@@ -38,6 +38,46 @@ export function announceSuperseded(
   }
 }
 
+export type OpenedFile = { readonly fileId: string; readonly path: string };
+
+/** What an accepted change means for the apps that the person connected. */
+export type AppAccessNews = {
+  /** The files that apps can change now, with their new paths. */
+  readonly opened: readonly OpenedFile[];
+  /** The new folders that apps can only read. */
+  readonly markedFolders: readonly string[];
+};
+
+/** The news in one answer of the server, or `null` when it has none. */
+export function appAccessNews({
+  revisions,
+  appAccess,
+}: Pick<AcceptedChangeset, 'appAccess'> & {
+  readonly revisions: readonly OpenedFile[];
+}): AppAccessNews | null {
+  if (appAccess === undefined) return null;
+  const paths = new Map(revisions.map(({ fileId, path }) => [fileId, path]));
+  return {
+    opened: appAccess.openedFileIds.map((fileId) => ({
+      fileId,
+      path: paths.get(fileId) ?? '',
+    })),
+    markedFolders: appAccess.markedFolders,
+  };
+}
+
+/**
+ * Announces the news before the queue drops the saves. If the page closes in
+ * between, the saves go again and the repeated answer has the same news.
+ */
+export function announceAppAccess(
+  ctx: SyncContext,
+  accepted: AcceptedChangeset,
+): void {
+  const news = appAccessNews(accepted);
+  if (news !== null) ctx.announce({ kind: 'app-access', news });
+}
+
 /** Applies the one answer of a batch to each of its entries. */
 export async function acknowledgeBatch(
   local: LocalStore,
@@ -63,6 +103,7 @@ export async function acknowledgeBatch(
       ),
     };
   });
+  announceAppAccess(ctx, accepted);
   await local.acknowledge(accountId, results);
   announceSuperseded(ctx, body, accepted);
   ctx.announce({
