@@ -10,6 +10,7 @@ import {
   firstScreenCeilingBytes,
   firstScreenBudgetBytes,
   firstScreenGzipBytes,
+  tasksScreenFileLimit,
   withinFirstScreenBudget,
 } from './bundle-policy.ts';
 
@@ -32,6 +33,7 @@ async function measure(chunks) {
 const notes = await measure(firstScreenChunks);
 const tasks = await measure(tasksScreenChunks);
 const gzipBytes = Math.max(notes.gzipBytes, tasks.gzipBytes);
+const withinFileLimit = tasks.files.length <= tasksScreenFileLimit;
 const report = {
   environment: {
     node: process.version,
@@ -43,7 +45,13 @@ const report = {
   gzipBytes,
   budgetBytes,
   ceilingBytes,
-  status: withinFirstScreenBudget(gzipBytes) ? 'pass' : 'fail',
+  tasksScreenFileLimit,
+  status:
+    withinFirstScreenBudget(gzipBytes) && withinFileLimit ? 'pass' : 'fail',
 };
 process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+if (!withinFileLimit)
+  process.stderr.write(
+    `The page of tasks loads ${String(tasks.files.length)} script files, and the limit is ${String(tasksScreenFileLimit)}. Find the new small file in "tasks" above. If it holds a module of a package, add the module to taskRowsPart or framePart in apps/web/vite.config.ts.\n`,
+  );
 if (report.status === 'fail') process.exitCode = 1;

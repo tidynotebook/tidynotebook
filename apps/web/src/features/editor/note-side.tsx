@@ -59,12 +59,15 @@ export function NoteSide({
   workspaceId,
   fileId,
   text,
+  restoring,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
   readonly text: string;
+  /** Whether the server does not have the restore of the note yet. */
+  readonly restoring: boolean;
 }): ReactNode {
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [tasksOpen, setTasksOpen] = useState(true);
@@ -112,6 +115,7 @@ export function NoteSide({
               accountId={accountId}
               workspaceId={workspaceId}
               fileId={fileId}
+              restoring={restoring}
             />
           </CollapsibleSection>
           <RelatedPlace

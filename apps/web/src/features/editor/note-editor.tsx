@@ -163,7 +163,11 @@ const NoteEditorBody = memo(function NoteEditorBody(
         />
         <div className={noteRowClassName()}>
           <NoteFrame note={note} linkNotice={props.linkNotice} />
-          <NoteSide {...source} text={note.initialText} />
+          <NoteSide
+            {...source}
+            text={note.initialText}
+            restoring={note.restoring}
+          />
         </div>
       </div>
       {note.toast}
