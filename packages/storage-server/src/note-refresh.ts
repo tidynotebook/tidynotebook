@@ -34,6 +34,7 @@ import { settleSome } from './search-words.ts';
 import {
   DatabaseFailure,
   WorkspaceUnavailableError,
+  isDatabaseTimeout,
   isDatabaseUnavailable,
   operational,
 } from './workspace-store/errors.ts';
@@ -276,6 +277,18 @@ function endsWork(error: unknown): boolean {
   );
 }
 
+/**
+ * Moves the new words to the list. The hourly upkeep does what this run leaves,
+ * so a failure here does not hold up the notes that wait.
+ */
+async function settleWords({ client, report }: Work): Promise<void> {
+  try {
+    await settleSome(client);
+  } catch (error) {
+    if (!isDatabaseTimeout(error)) report();
+  }
+}
+
 /** Reads one batch, and gives its last note or `null` at the end. */
 async function refreshBatch(
   work: Work,
@@ -300,7 +313,7 @@ async function refreshBatch(
   }
   for (const part of batchesOf(rows, limits.writeLength))
     await writeEach(work, part);
-  if (rows.length > 0) await settleSome(work.client);
+  if (rows.length > 0) await settleWords(work);
   return { last: notes.at(-1)?.file_id ?? null };
 }
 

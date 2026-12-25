@@ -33,23 +33,28 @@ const stateOf = (text: string): EditorState =>
 
 function randomTable(
   random: ReturnType<typeof seededRandom>,
-  padded: boolean,
+  dashes: string | null,
 ): string {
   const columns = 2 + random.below(4);
   const header = Array.from({ length: columns }, (_, index) => `H${index}`);
   const body = Array.from({ length: 2 + random.below(6) }, () =>
     header.map(() => random.pick(words)),
   );
-  if (padded)
+  if (dashes === null)
     return writeTable({
       alignments: header.map(() => null),
       header,
       body,
       lead: '',
     }).text;
-  return [header, header.map(() => '---'), ...body]
-    .map((cells) => `| ${cells.join(' | ')} |`)
-    .join('\n');
+  const space = dashes.startsWith(' ') ? ' ' : '';
+  const line = (cells: readonly string[]): string =>
+    `|${cells.map((cell) => `${space}${cell}${space}`).join('|')}|`;
+  return [
+    line(header),
+    `|${header.map(() => dashes).join('|')}|`,
+    ...body.map(line),
+  ].join('\n');
 }
 
 function edited(
@@ -83,11 +88,11 @@ const pairs: readonly (readonly [string, TableEdit, TableEdit])[] = [
 ];
 
 for (const [name, first, second] of pairs)
-  for (const padded of [true, false])
-    void test(`${name} of two people keep a table ${padded ? 'with' : 'without'} padding`, () => {
+  for (const dashes of [null, ' --- ', ' - ', '---', '-'])
+    void test(`${name} of two people keep a table with ${dashes === null ? 'aligned columns' : `|${dashes}|`}`, () => {
       const random = seededRandom(5);
       for (let round = 0; round < 60; round++) {
-        const source = `T\n\n${randomTable(random, padded)}\n\nEnd`;
+        const source = `T\n\n${randomTable(random, dashes)}\n\nEnd`;
         const state = stateOf(source);
         const spots = (tableAt(state, 3)?.rows ?? [])
           .filter((row) => row.kind !== 'delimiter')

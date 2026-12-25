@@ -75,7 +75,6 @@ export type ImportPlan = {
   readonly bytes: number;
 };
 
-const tasksPath = '.tidynotebook/tasks.json';
 const manifestPath = '.tidynotebook/manifest.json';
 const textEnding = /\.(?:md|markdown|txt)$/i;
 const maxSegmentBytes = 200;
@@ -172,7 +171,6 @@ function wantedOf(
   const left = (reason: LeftReason): LeftFile => ({ path: from, reason });
   if (source.refused !== undefined) return left(source.refused);
   if (from === manifestPath) return null;
-  if (from === tasksPath) return left('tasks');
   if (toolEntry(from)) return left('settings');
   const named = (source.name ?? source.path).normalize('NFC');
   const inner = named.slice(top.length);
@@ -254,7 +252,7 @@ export function planImport(
 const reasonWords: Readonly<Record<LeftReason, string>> = {
   settings: 'settings of an app',
   kind: 'files that a note cannot hold',
-  tasks: 'the to-dos of an export, which the app cannot import',
+  tasks: 'the to-dos of an export, which did not open',
   size: 'larger than 1 MB for a note or 20 MB for an image',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',

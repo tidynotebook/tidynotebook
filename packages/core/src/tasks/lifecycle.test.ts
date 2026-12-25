@@ -5,7 +5,7 @@ import { taskDueState } from './model.ts';
 import { reminderInstant } from './reminder.ts';
 import { reopenTask } from './lifecycle.ts';
 import { completeTask, emptyTaskTrash } from './complete.ts';
-import { followingOccurrenceId } from './occurrence.ts';
+import { followingOccurrenceId, importedTaskId } from './occurrence.ts';
 import { applyTaskCommand } from './commands.ts';
 import { parseTaskInput } from './parse/parse.ts';
 
@@ -48,6 +48,14 @@ await test('advancing an occurrence gives the standard UUID v5 value', () => {
     followingOccurrenceId(original, '2026-12-08'),
     'b3aa1394-a5a1-5d0e-8707-75795006f2f3',
   );
+});
+await test('an imported task has one identity in each workspace', () => {
+  const task = '10000000-0000-4000-8000-00000000000A';
+  const id = '3f488f79-6598-5e7f-bdbc-e5b5d4aa0b9e';
+  assert.equal(importedTaskId(original, task), id);
+  assert.equal(importedTaskId(original, task.toLowerCase()), id);
+  assert.notEqual(importedTaskId(task, original), id);
+  assert.throws(() => importedTaskId(original, 'task'), RangeError);
 });
 await test('retries of Complete and Reopen cannot undo later work', () => {
   const task = example();

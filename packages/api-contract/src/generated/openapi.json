@@ -608,9 +608,14 @@
       "post": {
         "operationId": "createApiKey",
         "summary": "Create an API key.",
-        "description": "Makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
+        "description": "A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
         "tags": [
           "accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -1787,9 +1792,14 @@
       "patch": {
         "operationId": "updateAccount",
         "summary": "Change the role, the state, the limit, or the controls of one account.",
-        "description": "Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.",
+        "description": "Only a signed-in administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3676,9 +3686,14 @@
       "put": {
         "operationId": "updateMailSettings",
         "summary": "Set the mail transport of the installation.",
-        "description": "Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
+        "description": "Only a signed-in administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3724,9 +3739,14 @@
       "delete": {
         "operationId": "removeMailSettings",
         "summary": "Remove the mail transport of the installation.",
-        "description": "Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.",
+        "description": "Only a signed-in administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -3842,9 +3862,14 @@
       "post": {
         "operationId": "createInvitation",
         "summary": "Invite one address to make an account.",
-        "description": "Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.",
+        "description": "Only a signed-in administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.",
         "tags": [
           "administration"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
         ],
         "parameters": [
           {
@@ -8325,6 +8350,9 @@
             "$ref": "#/components/parameters/SyncCursor"
           },
           {
+            "$ref": "#/components/parameters/SyncCursorMark"
+          },
+          {
             "$ref": "#/components/parameters/SyncLimit"
           },
           {
@@ -11368,6 +11396,17 @@
           ]
         }
       },
+      "SyncCursorMark": {
+        "name": "cursorMark",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "The mark that came with the cursor, or none when the client has no mark of it. With this parameter, the answer carries the mark of the next cursor, and a cursor of a history that the server no longer has answers 410 with the code history_replaced. Send it only to a server that states cursorMarks in its sync protocol.",
+        "schema": {
+          "$ref": "#/components/schemas/SyncCursorMark"
+        }
+      },
       "ExportPart": {
         "name": "part",
         "in": "query",
@@ -12721,7 +12760,7 @@
         }
       },
       "SnapshotRequired": {
-        "description": "The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.",
+        "description": "The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -21114,7 +21153,7 @@
                 "type": "null"
               }
             ],
-            "description": "The historic revision that this one restores, or null."
+            "description": "The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note."
           }
         }
       },
@@ -21668,6 +21707,15 @@
             "maxLength": 32,
             "pattern": "^[0-9]+$"
           },
+          "cursorMark": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncCursorMark"
+              }
+            ],
+            "readOnly": true,
+            "description": "The mark of the cursor. It is absent when the server no longer has the record of this position."
+          },
           "itemCount": {
             "type": "integer",
             "readOnly": true,
@@ -21825,8 +21873,24 @@
             ],
             "readOnly": true,
             "description": "The cursor the client sends to continue."
+          },
+          "nextCursorMark": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncCursorMark"
+              }
+            ],
+            "readOnly": true,
+            "description": "The mark of nextCursor. It is present when the request had a cursorMark and the server still has the record of this position."
           }
         }
+      },
+      "SyncCursorMark": {
+        "type": "string",
+        "description": "An opaque value that belongs to one position in the feed of a workspace. A client stores it with the position and sends both back. It has no other meaning.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_-]+$"
       },
       "SyncCursorValue": {
         "type": "string",
@@ -22188,6 +22252,11 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether this server supports batch reads of snapshot revisions."
+          },
+          "cursorMarks": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server reads and answers the marks of feed cursors."
           },
           "liveNotificationProtocol": {
             "allOf": [
@@ -22654,6 +22723,17 @@
             "minLength": 20,
             "maxLength": 64,
             "format": "date-time"
+          },
+          "checkedSteps": {
+            "description": "The numbers of the checked steps that the next occurrence starts without. The first step of the description is 0. Absent when no check was removed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10000,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            }
           }
         },
         "required": [

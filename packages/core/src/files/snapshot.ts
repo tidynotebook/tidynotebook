@@ -20,6 +20,7 @@ import { permitRead, stableRead } from './permit.ts';
 import type {
   SnapshotPage,
   SyncAreas,
+  SyncChangeFeed,
   SnapshotRevisionRecord,
   SnapshotStart,
   SyncPage,
@@ -101,6 +102,30 @@ export function parseSyncCursor(value: string): bigint | null {
   }
 }
 
+/** How each cursor mark of this build starts. */
+const cursorMarkForm = '1-';
+
+const markOf = (digest: string | null): string | null =>
+  digest === null ? null : cursorMarkForm + digest;
+
+/**
+ * Whether a cursor belongs to a history that the server no longer has.
+ *
+ * A database that comes back from a backup gives later commits the cursors of
+ * the lost ones. The mark tells the two apart, because it comes from the time
+ * of the commit. Without a record of the cursor, or with a mark that this
+ * build did not write, the answer is not known, and the cursor counts as good.
+ */
+function isOfLostHistory(
+  after: bigint,
+  mark: string,
+  { highWater, marks }: SyncChangeFeed,
+): boolean {
+  if (after > BigInt(highWater)) return true;
+  const stored = markOf(marks?.requested ?? null);
+  return stored !== null && mark.startsWith(cursorMarkForm) && mark !== stored;
+}
+
 /** Writes a commit ordered cursor as its decimal text. */
 export function formatSyncCursor(value: bigint): string {
   return value.toString();
@@ -162,13 +187,12 @@ export async function startSnapshot(
       if (role === null) return fail('forbidden');
       const permitted = authorize(actor, workspaceId, role, 'read');
       if (!permitted.ok) return fail('forbidden');
-      return ok(
-        await tx.startSnapshot({
-          syncVersion: options.syncVersion,
-          ...(options.areas && { areas: options.areas }),
-          pageSize: snapshotPageSize(options.pageSize),
-        }),
-      );
+      const started = await tx.startSnapshot({
+        syncVersion: options.syncVersion,
+        ...(options.areas && { areas: options.areas }),
+        pageSize: snapshotPageSize(options.pageSize),
+      });
+      return ok({ ...started, cursorMark: markOf(started.cursorMark) });
     },
     { isolation: 'repeatable-read', workload: 'bulkRead' },
   );
@@ -243,6 +267,11 @@ export type SyncChangesOptions = {
   readonly version?: number;
   readonly areas?: SyncAreas;
   readonly cursor: string;
+  /**
+   * The mark that the client holds of the cursor. A client that sends one, or
+   * a text that is no mark, understands `history_replaced`.
+   */
+  readonly cursorMark?: string | undefined;
   readonly limit?: number | null;
 };
 
@@ -253,7 +282,9 @@ export type SyncChangesOptions = {
  * because the records between the cursor and the retained window are gone and
  * the client cannot prove that nothing was missed. A backlog that is cheaper
  * to read as a snapshot answers the same. An empty answer carries the current
- * high-water cursor, so the client polls with it. The port answers whole commits
+ * high-water cursor, so the client polls with it. A cursor of a history that
+ * a restored database lost answers `history_replaced`, only to a client that
+ * sends a mark: another client would replace its notes in silence. The port answers whole commits
  * only, so the cursor of the last change passes no record of a commit that the page
  * did not hold.
  */
@@ -280,12 +311,19 @@ export async function getChanges(
         syncLimit(options.limit),
         options.version,
         options.areas,
+        options.cursorMark !== undefined,
       );
+      const nextCursorMark = markOf(feed.marks?.next ?? null);
       const high = BigInt(feed.highWater);
       const oldest =
         feed.oldestRetained === null ? null : BigInt(feed.oldestRetained);
       // The client missed records that cleanup already removed.
       if (oldest !== null && after < oldest) return fail('snapshot_required');
+      if (
+        options.cursorMark !== undefined &&
+        isOfLostHistory(after, options.cursorMark, feed)
+      )
+        return fail('history_replaced');
       if (feed.changes.length === 0) {
         // No record after the cursor, yet the cursor is behind the high-water
         // mark: the records in between are gone, so this is a restart, not an
@@ -294,6 +332,7 @@ export async function getChanges(
         return ok({
           changes: [],
           nextCursor: after > high ? formatSyncCursor(after) : feed.highWater,
+          nextCursorMark,
         });
       }
       const last = feed.changes[feed.changes.length - 1];
@@ -303,7 +342,11 @@ export async function getChanges(
         feed.backlog.changes > catchUpReplayLimit(feed.backlog.files)
       )
         return fail('snapshot_required');
-      return ok({ changes: feed.changes, nextCursor: last.cursor });
+      return ok({
+        changes: feed.changes,
+        nextCursor: last.cursor,
+        nextCursorMark,
+      });
     },
     stableRead,
   );

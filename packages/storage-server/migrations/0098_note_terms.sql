@@ -1,3 +1,7 @@
+-- A save locks its workspace and its file before the tables of the search. The
+-- foreign keys below take these locks later, so they come first here.
+LOCK TABLE public.workspaces, public.files IN SHARE ROW EXCLUSIVE MODE;
+--> statement-breakpoint
 CREATE TABLE "note_terms" (
 	"workspace_id" uuid NOT NULL,
 	"file_id" uuid NOT NULL,
@@ -8,6 +12,10 @@ CREATE TABLE "note_terms" (
 	"names" "tsvector" GENERATED ALWAYS AS (ts_filter(terms, '{a,b}')) STORED NOT NULL,
 	CONSTRAINT "note_terms_workspace_id_file_id_pk" PRIMARY KEY("workspace_id","file_id")
 );
+--> statement-breakpoint
+-- A search reads the words of many notes, and it reads them faster when they are
+-- not compressed.
+ALTER TABLE public.note_terms ALTER COLUMN terms SET STORAGE EXTERNAL;
 --> statement-breakpoint
 CREATE TABLE "search_word_changes" (
 	"workspace_id" uuid NOT NULL,
@@ -164,6 +172,36 @@ END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_drop_deleted_terms()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  most_notes constant integer := 200;
+  removed integer;
+BEGIN
+  WITH deleted AS MATERIALIZED (
+    SELECT file.workspace_id, file.id
+      FROM public.files file
+      JOIN public.note_terms held
+        ON held.workspace_id = file.workspace_id AND held.file_id = file.id
+     WHERE file.deleted
+     LIMIT most_notes
+       FOR UPDATE OF file SKIP LOCKED
+  )
+  DELETE FROM public.note_terms held USING deleted
+   WHERE held.workspace_id = deleted.workspace_id AND held.file_id = deleted.id;
+  GET DIAGNOSTICS removed = ROW_COUNT;
+  RETURN removed = most_notes;
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_drop_deleted_terms() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_drop_deleted_terms() TO notesapp_app;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_fill_search_rows(p_workspace_id uuid, p_notes json)
  RETURNS integer
  LANGUAGE plpgsql
@@ -277,28 +315,44 @@ $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_queue_search_words() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_settle_search_words(p_limit integer)
+CREATE OR REPLACE FUNCTION public.notesapp_settle_search_words(p_words integer)
  RETURNS boolean
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
 AS $function$
 DECLARE
-  taken integer;
+  most_words constant integer := least(greatest(coalesce(p_words, 1), 1), 20000);
+  most_changes constant integer := 300;
+  change record;
+  words integer := 0;
+  workspaces uuid[] := '{}';
+  positions bigint[] := '{}';
+  more boolean := false;
 BEGIN
   IF NOT pg_try_advisory_xact_lock(hashtextextended('notesapp:search-words', 0)) THEN
     RETURN false;
   END IF;
-  WITH first AS MATERIALIZED (
-    SELECT change.workspace_id, change.position
-      FROM public.search_word_changes change
-     ORDER BY change.workspace_id, change.position
-     LIMIT p_limit
-  ), changes AS (
-    DELETE FROM public.search_word_changes change USING first
-     WHERE change.workspace_id = first.workspace_id
-       AND change.position = first.position
-    RETURNING change.workspace_id, change.added, change.removed
+  FOR change IN
+    SELECT waiting.workspace_id, waiting.position,
+           cardinality(waiting.added) + cardinality(waiting.removed) AS words
+      FROM public.search_word_changes waiting
+     ORDER BY waiting.workspace_id, waiting.position
+     LIMIT most_changes + 1
+  LOOP
+    words := words + change.words;
+    more := cardinality(positions) = most_changes
+      OR (cardinality(positions) > 0 AND words > most_words);
+    EXIT WHEN more;
+    workspaces := workspaces || change.workspace_id;
+    positions := positions || change.position;
+  END LOOP;
+  WITH changes AS (
+    DELETE FROM public.search_word_changes waiting
+     USING unnest(workspaces, positions) AS taken(workspace_id, position)
+     WHERE waiting.workspace_id = taken.workspace_id
+       AND waiting.position = taken.position
+    RETURNING waiting.workspace_id, waiting.added, waiting.removed
   ), counted AS (
     SELECT changes.workspace_id, changed.word, sum(changed.notes)::integer AS notes
       FROM changes
@@ -309,18 +363,22 @@ BEGIN
       ) changed
      GROUP BY changes.workspace_id, changed.word
     HAVING sum(changed.notes) <> 0
-  ), merged AS (
-    MERGE INTO public.search_words held USING counted
-       ON held.workspace_id = counted.workspace_id AND held.word = counted.word
-     WHEN MATCHED AND held.notes + counted.notes <= 0 THEN DELETE
-     WHEN MATCHED THEN UPDATE SET notes = held.notes + counted.notes
-     WHEN NOT MATCHED AND counted.notes > 0 THEN
-       INSERT (workspace_id, word, notes)
-       VALUES (counted.workspace_id, counted.word, counted.notes)
-    RETURNING 1
+  ), totals AS MATERIALIZED (
+    SELECT counted.workspace_id, counted.word,
+           counted.notes + coalesce(held.notes, 0) AS notes
+      FROM counted
+      LEFT JOIN public.search_words held
+        ON held.workspace_id = counted.workspace_id AND held.word = counted.word
+  ), gone AS (
+    DELETE FROM public.search_words held USING totals
+     WHERE held.workspace_id = totals.workspace_id AND held.word = totals.word
+       AND totals.notes <= 0
   )
-  SELECT count(*) INTO taken FROM first;
-  RETURN taken = p_limit;
+  INSERT INTO public.search_words (workspace_id, word, notes)
+  SELECT totals.workspace_id, totals.word, totals.notes
+    FROM totals WHERE totals.notes > 0
+  ON CONFLICT (workspace_id, word) DO UPDATE SET notes = EXCLUDED.notes;
+  RETURN more;
 END
 $function$;
 --> statement-breakpoint
