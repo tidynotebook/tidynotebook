@@ -146,6 +146,7 @@ await test('a piece of bold text loses the mark, and the text beside it keeps it
   assert.equal(toggled('**«a» b**'), '«a» **b**');
   assert.equal(toggled('**a «b»**'), '**a** «b»');
   assert.equal(toggled('- **a «b**\n- **c»**'), '- **a** «b\n- c»');
+  assert.equal(toggled('«- **one**\n- **tw»o**'), '«- one\n- tw»**o**');
 });
 
 await test('italic and bold on the same text stay apart', () => {
