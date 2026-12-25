@@ -1,5 +1,6 @@
 /**
- * The open folders and the empty folders of the sidebar, on this device.
+ * The open folders and the empty folders of the sidebar, and the last targets
+ * of a move, on this device.
  *
  * Each list belongs to one account in one workspace. No server has them, so
  * an empty folder lives only here. The folder moves that wait for the server
@@ -7,11 +8,11 @@
  */
 import { memberSettingsKey } from './member-settings.ts';
 
-type ListName = 'open-folders' | 'empty-folders';
+type ListName = 'open-folders' | 'empty-folders' | 'recent-folders';
 
 /** The older keys name the workspace alone: `notesapp.open-folders:<workspace>`. */
 const listKey =
-  /^notesapp\.(open-folders|empty-folders|folder-moves):([^:]+)(:[^:]+)?$/;
+  /^notesapp\.(open-folders|empty-folders|recent-folders|folder-moves):([^:]+)(:[^:]+)?$/;
 
 type ListStorage = Pick<
   Storage,

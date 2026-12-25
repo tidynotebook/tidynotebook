@@ -9,6 +9,7 @@ import { ImportDialog } from '../features/import/import-dialog-entry.tsx';
 import type { ImportInput } from '../features/import/sources.ts';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import type { DragItem } from '../lib/folder-moves.ts';
+import type { SavedSearch } from '../lib/saved-search.ts';
 import { workspaceAfterRemoval } from '../lib/workspace-choice.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
 import {
@@ -19,6 +20,10 @@ import {
 
 const StartNoteDialog = lazy(async () => ({
   default: (await import('./start-note-dialog.tsx')).StartNoteDialog,
+}));
+
+const RenameSearchDialog = lazy(async () => ({
+  default: (await import('./rename-search-dialog.tsx')).RenameSearchDialog,
 }));
 
 /**
@@ -36,6 +41,7 @@ export type FrameDialog =
   /** `parent` is the folder that receives the new one. */
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
+  | { readonly kind: 'rename-search'; readonly search: SavedSearch }
   | { readonly kind: 'app-access'; readonly folder: string }
   | {
       readonly kind: 'import';
@@ -117,6 +123,14 @@ export function FrameDialogs({
           <StartNoteDialog
             onClose={() => closeDialog('start-note')}
             onStart={frame.newNote.create}
+          />
+        </Suspense>
+      )}
+      {dialog?.kind === 'rename-search' && (
+        <Suspense fallback={null}>
+          <RenameSearchDialog
+            search={dialog.search}
+            onClose={() => closeDialog('rename-search')}
           />
         </Suspense>
       )}
