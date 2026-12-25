@@ -9,6 +9,7 @@ import { createFactStore } from '../../lib/fact-store.ts';
 import { registerOpenNote } from '../../lib/save-open-notes.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
+import type { NoteAcceptanceState } from './device-note.ts';
 import type { NoteAcceptance } from './live-note-join.ts';
 import {
   useNoteSavePublisher,
@@ -31,6 +32,8 @@ export type OpenNoteSession = {
   readonly session: NoteSession;
   readonly screen: ScreenNote;
   readonly accepted: NoteAcceptance;
+  /** Whether the server has a version of the note, also one in Trash. */
+  readonly onServer: () => boolean;
   /** The root of the note, which states the save state for automation. */
   readonly rootRef: RefObject<HTMLDivElement | null>;
 };
@@ -38,7 +41,9 @@ export type OpenNoteSession = {
 /** Builds the session of the mounted editor once and gives it each render. */
 export function useNoteSession(
   input: Omit<NoteSessionInput, 'dailyLayout' | 'announceText'>,
-  opened: NoteSessionOptions<number>['opened'] & { readonly accepted: boolean },
+  opened: NoteSessionOptions<number>['opened'] & {
+    readonly acceptance: NoteAcceptanceState;
+  },
 ): OpenNoteSession {
   const daily = useDailyNotes().settings;
   const { announce } = useActiveNoteControl();
@@ -55,7 +60,7 @@ export function useNoteSession(
   const leavePage = useRef((): void => {});
   const guardReload = useUnsafeReloadGuard(leavePage);
   const [accepted] = useState(() =>
-    createFactStore(opened.accepted, Object.is),
+    createFactStore(opened.acceptance === 'accepted', Object.is),
   );
   const [session] = useState(() =>
     createNoteSession({
@@ -89,7 +94,9 @@ export function useNoteSession(
     session.leavePage(true);
   };
   useLayoutEffect(() => session.facts.mount(), [session]);
-  return { session, screen, accepted, rootRef };
+  const onServer = (): boolean =>
+    opened.acceptance !== 'unsent' || accepted.get();
+  return { session, screen, accepted, onServer, rootRef };
 }
 
 /**

@@ -49,6 +49,8 @@ export type NoteLoadStatus =
       readonly text: string;
       readonly headRevisionId: string | null;
       readonly acceptedRevisionId: string | null;
+      /** Whether a restore of this device did not reach the server yet. */
+      readonly awaitsRestore?: boolean | undefined;
       readonly workingCopyId?: string | undefined;
       readonly sequence: number;
       /** An older local draft needs a choice before an editor can save it. */

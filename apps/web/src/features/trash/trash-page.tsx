@@ -67,13 +67,16 @@ import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { openToWrite } from '../../lib/open-to-write.ts';
 import {
+  emptyTrashText,
   mergeTrash,
   trashListClassName,
   type TrashItem,
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
+import { useDeleteNotice } from './delete-notice-context.ts';
 import { restoreNote } from './restore-note.ts';
 import { TrashRowText } from './trash-row-text.tsx';
+import { useRowFocus } from './use-row-focus.ts';
 import { useUnsentText } from './use-unsent-text.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
@@ -88,6 +91,30 @@ type TrashConfirmation =
     }
   | { readonly kind: 'task'; readonly task: Task }
   | null;
+
+/** The place of the row that the dialog deletes, with the tasks last. */
+const rowOf = (
+  target: NonNullable<TrashConfirmation>,
+  items: readonly TrashItem[],
+  tasks: readonly Task[],
+): number =>
+  target.kind === 'task'
+    ? items.length + tasks.indexOf(target.task)
+    : target.kind === 'all'
+      ? 0
+      : items.findIndex(({ fileId }) => fileId === target.fileId);
+
+function confirmationText(
+  confirming: TrashConfirmation,
+  items: readonly TrashItem[],
+): string {
+  if (confirming?.kind === 'all')
+    return emptyTrashText(items.length, confirming.entries.length);
+  if (confirming?.kind === 'task')
+    return `This deletes ${confirming.task.title}. You cannot undo this.`;
+  const item = items.find(({ fileId }) => fileId === confirming?.fileId);
+  return `"${displayNoteName(item?.path ?? '')}" and its versions go for good. You cannot undo this.`;
+}
 
 /** Reads every page of the deleted notes of one workspace. */
 async function loadDeletedFiles(
@@ -261,6 +288,8 @@ function TrashList({
   const isEmpty =
     !loading && failure === null && deletedTasks.length + items.length === 0;
   const now = useNow();
+  const { restored } = useDeleteNotice();
+  const leaveRow = useRowFocus(items.length + deletedTasks.length);
   const unsent = useUnsentText(store, accountId, workspaceId, items);
 
   /** Restore one note and report the result. */
@@ -279,6 +308,7 @@ function TrashList({
         setFailure(done.message);
         return;
       }
+      restored(item.fileId);
       requestSync();
       void navigate(`/w/${workspaceId}/notes/${item.fileId}`, {
         state: openToWrite,
@@ -388,11 +418,7 @@ function TrashList({
       >
         <DialogBody>
           <p className="m-0 text-body text-strong">
-            {confirming?.kind === 'all'
-              ? `This deletes ${items.length} notes with their versions and ${confirming.entries.length} tasks. You cannot undo this.`
-              : confirming?.kind === 'task'
-                ? `This deletes ${confirming.task.title}. You cannot undo this.`
-                : `"${displayNoteName(items.find((item) => item.fileId === (confirming?.kind === 'one' ? confirming.fileId : ''))?.path ?? '')}" and its versions go for good. You cannot undo this.`}
+            {confirmationText(confirming, items)}
           </p>
         </DialogBody>
         <DialogFooter>
@@ -405,6 +431,7 @@ function TrashList({
             onClick={() => {
               if (!confirming) return;
               const target = confirming;
+              leaveRow(rowOf(target, items, deletedTasks));
               if (target.kind === 'one') {
                 deleteForever(
                   items.filter((item) => item.fileId === target.fileId),

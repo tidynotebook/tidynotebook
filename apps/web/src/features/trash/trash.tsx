@@ -10,6 +10,7 @@ import {
 import {
   type DeleteNotice,
   DeleteNoticeContext,
+  noticeWithout,
   useDeleteNotice,
 } from './delete-notice-context.ts';
 
@@ -29,9 +30,12 @@ export function DeleteNoticeProvider({
   const dismiss = useCallback((): void => {
     setNotice(null);
   }, []);
+  const restored = useCallback((fileId: string): void => {
+    setNotice((current) => noticeWithout(current, fileId));
+  }, []);
   const value = useMemo(
-    () => ({ notice, announce: setNotice, dismiss }),
-    [notice, dismiss],
+    () => ({ notice, announce: setNotice, dismiss, restored }),
+    [notice, dismiss, restored],
   );
   return (
     <DeleteNoticeContext.Provider value={value}>

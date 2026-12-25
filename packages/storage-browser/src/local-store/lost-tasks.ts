@@ -446,7 +446,7 @@ async function settleOne(
       },
     }),
   });
-  await followReturn(tables, partition, lost.stored ?? lost.task, task);
+  await followReturn(tables, partition, lost, task);
   // Each later request for the same to-do gets the same answer.
   if (conflicts && lost.stored === undefined)
     await keepReplacedTexts(tables, partition, lost.task, task, {

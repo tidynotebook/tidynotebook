@@ -191,6 +191,20 @@ await test('a restore follows a deletion that still waits', async (t) => {
   );
 });
 
+await test('the save state tells that the server does not have the restore', async (t) => {
+  const { store, accept, trash, restore } = await heldNote(t);
+  const awaits = async () =>
+    (await store.readFileSaveSnapshot(...note)).awaitsRestore;
+  assert.equal(await awaits(), false);
+  const deletion = await trash();
+  const back = await restore();
+  assert.equal(await awaits(), true);
+  await accept(deletion);
+  assert.equal(await awaits(), true);
+  await accept(back);
+  assert.equal(await awaits(), false);
+});
+
 await test('words of before the deletion and after the restore both go', async (t) => {
   const { store, draft, type, accept, trash, restore, shown } =
     await heldNote(t);

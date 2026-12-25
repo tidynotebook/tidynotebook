@@ -264,6 +264,12 @@ export type FileSaveSnapshot = {
   readonly latestMutationId: string | null;
   readonly queueState: QueueState | null;
   readonly acceptedHeadRevisionId: string | null;
+  /**
+   * Whether the server has the file in Trash, or gets its deletion from this
+   * device first. A restore of this device can wait, and `deleted` is then
+   * false.
+   */
+  readonly awaitsRestore: boolean;
   readonly localHeadRevisionId: string | null;
   readonly hasUncheckpointedDraft: boolean;
 };

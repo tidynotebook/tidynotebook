@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pageListClassName } from '@tidynotebook/ui';
 import {
+  emptyTrashText,
   mergeTrash,
   trashActionLayerClassName,
   trashActionSlotClassName,
@@ -166,4 +167,17 @@ await test('a header slot follows the header, and a row slot holds its end', () 
   assert.ok(
     trashActionSlotClassName('row').split(' ').includes('justify-items-end'),
   );
+});
+
+await test('Empty Trash names only what it deletes', () => {
+  const texts = [
+    emptyTrashText(2, 0),
+    emptyTrashText(1, 1),
+    emptyTrashText(0, 3),
+  ];
+  assert.deepEqual(texts, [
+    'This deletes 2 notes with their versions. You cannot undo this.',
+    'This deletes 1 note with its versions and 1 task. You cannot undo this.',
+    'This deletes 3 tasks. You cannot undo this.',
+  ]);
 });

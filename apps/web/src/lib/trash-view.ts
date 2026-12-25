@@ -34,6 +34,19 @@ export type LocalTrashFile = {
   readonly localHeadRevisionId: string | null;
 };
 
+/** What **Empty Trash** deletes. */
+export function emptyTrashText(notes: number, tasks: number): string {
+  const parts = [
+    notes === 0
+      ? ''
+      : notes === 1
+        ? '1 note with its versions'
+        : `${String(notes)} notes with their versions`,
+    tasks === 0 ? '' : tasks === 1 ? '1 task' : `${String(tasks)} tasks`,
+  ].filter((part) => part !== '');
+  return `This deletes ${parts.join(' and ')}. You cannot undo this.`;
+}
+
 /**
  * The list of deleted notes, which is the list of every page: its rows line up
  * with the page and stand apart by the distance of that list.
