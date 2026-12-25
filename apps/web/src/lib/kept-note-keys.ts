@@ -1,6 +1,6 @@
 /**
  * What this device keeps of the notes that a person had open, by account and
- * workspace: the closed sections and the last place.
+ * workspace: the closed sections, the last place, and the second notes of a day.
  *
  * Each record stays in the browser: no server reads it, and it holds keys and
  * no words of a note (`fold-memory.ts` and `place-memory.ts` of the editor).
@@ -12,9 +12,9 @@ import { memberSettingsKey } from './member-settings.ts';
 /** The keys by file, the last changed note first. */
 export type KeptNoteKeys = ReadonlyMap<string, readonly string[]>;
 
-export type KeptNoteRecord = 'closed-sections' | 'note-places';
+const records = ['closed-sections', 'note-places', 'second-day-notes'] as const;
 
-const records: readonly KeptNoteRecord[] = ['closed-sections', 'note-places'];
+export type KeptNoteRecord = (typeof records)[number];
 
 const mostNotes = 100;
 

@@ -919,7 +919,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 321
+      "size": 308
     },
     {
       "rule": "max-lines-per-function",
