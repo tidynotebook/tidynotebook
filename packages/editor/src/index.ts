@@ -25,6 +25,7 @@ export {
   createEditor,
   emptyNoteHint,
   livePreviewExtensions,
+  setEditorFocusMode,
   setEditorReadOnly,
   setEditorRich,
   setEditorSpellCheck,

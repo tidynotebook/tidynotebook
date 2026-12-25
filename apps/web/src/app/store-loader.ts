@@ -34,21 +34,28 @@ export function useStoreLoader(origin: string): StoreValue {
   return useMemo(() => ({ origin, store, error }), [origin, store, error]);
 }
 
+/** Whether no other tab changed the account of this browser. */
+function isStillOpen(accountId: string): boolean {
+  const keptNow = keptAccountId();
+  return keptNow === null || keptNow === accountId;
+}
+
 /**
  * Deletes the idle data of every account except the confirmed one.
  *
  * Another tab can change the account while this one waits, and the data of the
  * new account must stay. The device keeps the name of the account that is open
- * now, so another name stops the removal.
+ * now, so another name stops the removal. The store asks for it immediately
+ * before the removal, because the code of the removal loads first.
  */
 export async function clearOtherAccounts(
   store: Pick<LocalStore, 'clearIdleAccounts'>,
   confirmedAccountId: string,
-  keptNow: string | null,
 ): Promise<void> {
-  if (keptNow !== null && keptNow !== confirmedAccountId) return;
   try {
-    await store.clearIdleAccounts(confirmedAccountId);
+    await store.clearIdleAccounts(confirmedAccountId, () =>
+      isStillOpen(confirmedAccountId),
+    );
   } catch {
     // The data stays until the next sign-in tries again. A failed reset takes
     // nothing from the person who is signed in.
@@ -74,7 +81,7 @@ export function useIdleAccountReset(
     // The reset locks every table, so it waits until the page has read what it
     // shows.
     return whenIdle(() => {
-      void clearOtherAccounts(store, confirmedAccountId, keptAccountId());
+      void clearOtherAccounts(store, confirmedAccountId);
       void Promise.all([
         import('../lib/forget-favourites.ts'),
         import('../lib/opened-notes.ts'),
@@ -86,8 +93,7 @@ export function useIdleAccountReset(
             { forgetIdleOpenedNotes },
             { forgetIdleFolderLists },
           ]) => {
-            const keptNow = keptAccountId();
-            if (keptNow !== null && keptNow !== confirmedAccountId) return;
+            if (!isStillOpen(confirmedAccountId)) return;
             forgetIdleFavourites(confirmedAccountId);
             forgetIdleOpenedNotes(confirmedAccountId);
             forgetIdleFolderLists(confirmedAccountId);

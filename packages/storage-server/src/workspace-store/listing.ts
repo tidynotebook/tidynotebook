@@ -6,7 +6,7 @@
  * same cursor shape, so the cursor decode, the keyset bound, the order, and
  * the next-page cursor live here once.
  */
-import { and, asc, desc, eq, gt, lt, or, sql, type SQL } from 'drizzle-orm';
+import { asc, sql, type SQL } from 'drizzle-orm';
 import {
   OperationalError,
   decodeFileCursor,
@@ -55,26 +55,29 @@ export function listingCursor(page: {
  */
 export function listingBound(cursor: FileCursor | null): SQL | undefined {
   if (cursor === null) return undefined;
+  // One comparison of the pair, because an index can start at its position. An
+  // `or` of the two columns reads every row before the page.
   if (cursor.sort === 'path')
-    return or(
-      gt(files.path, cursor.key),
-      and(eq(files.path, cursor.key), gt(files.id, cursor.fileId)),
-    );
+    return sql`(${files.path}, ${files.id}) > (${cursor.key}, ${cursor.fileId}::uuid)`;
   // The bound is compared as a timestamp, not as a JavaScript instant: the
   // column keeps microseconds, and a value rounded to milliseconds would
   // match no row and would drop the whole rest of the listing.
-  const instant = sql`${cursor.key}::timestamptz`;
-  return or(
-    lt(files.updatedAt, instant),
-    and(eq(files.updatedAt, instant), lt(files.id, cursor.fileId)),
-  );
+  return sql`(${files.updatedAt}, ${files.id}) < (${cursor.key}::timestamptz, ${cursor.fileId}::uuid)`;
 }
 
-/** The order of a file listing: newest change first, or path ascending. */
+/**
+ * The order of a file listing: newest change first, or path ascending.
+ *
+ * `files_recent_idx` holds its columns with nulls last. PostgreSQL uses it only
+ * for the same order, also when a column has no nulls.
+ */
 export function listingOrder(sort: FileSort): readonly SQL[] {
   return sort === 'path'
     ? [asc(files.path), asc(files.id)]
-    : [desc(files.updatedAt), desc(files.id)];
+    : [
+        sql`${files.updatedAt} desc nulls last`,
+        sql`${files.id} desc nulls last`,
+      ];
 }
 
 /**

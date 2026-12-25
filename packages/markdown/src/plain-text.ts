@@ -295,8 +295,23 @@ export function headingsOf(tree: Root): readonly string[] {
   );
 }
 
+/** The scripts that put no space between two words. */
+const unspacedScript =
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+function wordsInRun(run: string): number {
+  let count = 0;
+  for (const { isWordLike } of words.segment(run))
+    if (isWordLike === true) count += 1;
+  return count;
+}
+
 /** Count content words without counting generated block separators or syntax. */
 export function markdownWordCount(source: string): number {
   const text = textOf(parseMarkdown(source), null, ' ');
-  return text.match(/\S+/gu)?.length ?? 0;
+  let count = 0;
+  for (const [run] of text.matchAll(/\S+/gu))
+    count += unspacedScript.test(run) ? wordsInRun(run) : 1;
+  return count;
 }
