@@ -209,6 +209,9 @@ export function SidebarFolders({
                   onPublish={(scope) =>
                     frame.openDialog({ kind: 'publish', scope })
                   }
+                  onAppAccess={(folder) =>
+                    frame.openDialog({ kind: 'app-access', folder })
+                  }
                   onMove={(items, returnFocus) =>
                     frame.openDialog({ kind: 'move', items, returnFocus })
                   }

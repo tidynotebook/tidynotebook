@@ -7,7 +7,11 @@ import type { applyPendingTasks } from './pending-commands.ts';
  * read, plus one for each change in `counted`: the mutation IDs of the changes
  * that waited for the server at that time.
  */
-export type ShownTask = Task & { readonly counted?: readonly string[] };
+export type ShownTask = Task & {
+  readonly counted?: readonly string[];
+  /** The description before the first waiting change of it. */
+  readonly startDescription?: string;
+};
 
 export function unappliedTaskChecks(queue: readonly TaskQueueEntry[]) {
   const byTask = new Map<string, Set<string>>();

@@ -6401,6 +6401,12 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 1024,
             "description": "The path of the folder, without a slash at the start or the end. The folder can be empty."
+          },
+          "movedFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
           }
         }
       },
@@ -28506,6 +28512,14 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   }
                 },
+                "reopened": {
+                  "type": "array",
+                  "description": "Completions that the server has, and that somebody took back before the server lost its newer state.",
+                  "maxItems": 100,
+                  "items": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                  }
+                },
                 "knownFor": {
                   "type": "integer",
                   "description": "How many milliseconds ago the device last knew that this state was the newest one.",
@@ -28528,6 +28542,7 @@ export const operations: readonly OperationEntry[] = [
                 "source",
                 "reminders",
                 "completions",
+                "reopened",
                 "knownFor"
               ]
             }
@@ -28560,11 +28575,12 @@ export const operations: readonly OperationEntry[] = [
                   },
                   "result": {
                     "type": "string",
-                    "description": "`purged` means that somebody deleted the task for good.",
+                    "description": "`purged` means that somebody deleted the task for good. `expired` means that the server does not have the task, and that the device read it too long ago to know if somebody deleted it. `refused` means that the server cannot store the task. The device keeps the task in these two cases.",
                     "enum": [
                       "returned",
                       "unchanged",
                       "purged",
+                      "expired",
                       "refused"
                     ]
                   },

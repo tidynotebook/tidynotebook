@@ -284,6 +284,26 @@ async function nextChange(
   }
 }
 
+/** A return can mute a reminder, and only for the time that it had then. */
+async function planAgain(
+  { client, workspaceId }: RepositoryContext,
+  task: Task,
+  previous: Task,
+) {
+  if (
+    task.reminders.every(({ kind }) => kind === 'absolute') ||
+    (previous.occurrenceId === task.occurrenceId &&
+      previous.assigneeId === task.assigneeId &&
+      JSON.stringify(previous.due) === JSON.stringify(task.due))
+  )
+    return;
+  await client.query(
+    `update task_reminders set spent = false
+      where workspace_id = $1 and task_id = $2 and kind <> 'absolute' and spent`,
+    [workspaceId, task.id],
+  );
+}
+
 export async function persistTask(
   ctx: RepositoryContext,
   task: Task,
@@ -331,6 +351,7 @@ export async function persistTask(
       createdByGrant: task.createdByGrant,
     });
   }
+  if (previous) await planAgain(ctx, task, previous.task);
   if (!changed.includes('reminders')) return;
   const kept = new Set(task.reminders.map((r) => r.id));
   const removed =

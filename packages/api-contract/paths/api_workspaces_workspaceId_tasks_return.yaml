@@ -136,6 +136,14 @@ post:
                           maxLength: 64
                           format: date-time
                       required: [id, occurrenceId, due, completedAt]
+                  reopened:
+                    type: array
+                    description: >-
+                      Completions that the server has, and that somebody took
+                      back before the server lost its newer state.
+                    maxItems: 100
+                    items:
+                      $ref: ../components/schemas/Uuid.yaml
                   knownFor:
                     type: integer
                     description: >-
@@ -158,6 +166,7 @@ post:
                   - source
                   - reminders
                   - completions
+                  - reopened
                   - knownFor
   responses:
     '200':
@@ -182,7 +191,12 @@ post:
                       type: string
                       description: >-
                         `purged` means that somebody deleted the task for good.
-                      enum: [returned, unchanged, purged, refused]
+                        `expired` means that the server does not have the task,
+                        and that the device read it too long ago to know if
+                        somebody deleted it. `refused` means that the server
+                        cannot store the task. The device keeps the task in
+                        these two cases.
+                      enum: [returned, unchanged, purged, expired, refused]
                     task:
                       $ref: ../components/schemas/WorkspaceTask.yaml
                     completionIds:
