@@ -694,13 +694,6 @@
       "when": 1798182072901,
       "tag": "0098_note_terms",
       "breakpoints": true
-    },
-    {
-      "idx": 99,
-      "version": "7",
-      "when": 1798185011623,
-      "tag": "0099_tag_renames",
-      "breakpoints": true
     }
   ]
 }
