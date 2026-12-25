@@ -17,7 +17,7 @@ await test('an image check with no time answers 503 and is no fault of the serve
     throw new UnavailableNowError('No space now.');
   });
   const faults = (): number =>
-    memory.records().filter(({ event }) => event === 'http.request.failed')
+    memory.records.filter(({ event }) => event === 'http.request.failed')
       .length;
 
   const check = await app.inject('/check');
