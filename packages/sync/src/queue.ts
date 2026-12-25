@@ -133,6 +133,15 @@ export type SyncNotice =
       readonly fileId: string;
       readonly path: string;
     }
+  /**
+   * This device made the note `fileId` of a day that has a note already, so the
+   * note has another name now. `path` is the one that it had.
+   */
+  | {
+      readonly kind: 'second-day-note';
+      readonly fileId: string;
+      readonly path: string;
+    }
   | {
       readonly kind: 'retry';
       readonly attempt: number;
@@ -212,6 +221,24 @@ export type ServerHistory = {
   readonly mayWrite?: (() => boolean | undefined) | undefined;
 };
 
+/** The notes whose name is a day. A day has one such note. */
+export type DayNotes = {
+  readonly isDayPath: (path: string) => boolean;
+  /**
+   * The text that the app itself wrote in a note of a day when it made it, or
+   * `null` when this device cannot tell.
+   */
+  readonly firstText: (path: string, madeAt: string) => Promise<string | null>;
+  /**
+   * Runs `remove` while no editor of this browser has the note open. It does not
+   * run for a note that the person chose to keep, such as a favourite.
+   */
+  readonly whileUnused: (
+    fileId: string,
+    remove: () => Promise<void>,
+  ) => Promise<void>;
+};
+
 /** What submission and download need from their environment. */
 export type SyncContext = {
   readonly syncVersion?: number;
@@ -234,11 +261,8 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
-  /**
-   * Whether the name of a note says what the note is, as the date of a daily
-   * note does. Such a note never takes another name by itself.
-   */
-  readonly keepsName?: ((path: string) => boolean) | undefined;
+  /** Loads what the app knows about the notes of a day. */
+  readonly dayNotes?: (() => Promise<DayNotes>) | undefined;
   /**
    * Present when the engine follows a server that can go back to an earlier
    * state.
@@ -736,8 +760,9 @@ export async function pushQueue(
       entry,
       failures,
     );
-    if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done' && sent !== 'changed') return sent;
+    if (sent === 'changed') failures.tried.delete(entry.input.mutationId);
+    else if (sent === 'held') pushed = 'held';
+    else if (sent !== 'done') return sent;
   }
 }
 

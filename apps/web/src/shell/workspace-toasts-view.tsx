@@ -3,15 +3,19 @@ import { Link } from 'react-router';
 import { buttonClassName, Toast, ToastStack } from '@tidynotebook/ui';
 import { hasReturnedWork, type ReturnedWork } from '../lib/returned-notes.ts';
 import { returnedWorkMessage } from '../lib/returned-work-message.ts';
+import { SecondDayToast } from './second-day-toast.tsx';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 
 export function WorkspaceToastsView({
   workspaceId,
+  dayNotes,
   dismissRoleChange,
   returned,
 }: {
   readonly workspaceId: string;
+  /** The second notes of a day, as this device keeps them. */
+  readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
   readonly returned: {
     readonly work: ReturnedWork;
@@ -27,6 +31,9 @@ export function WorkspaceToastsView({
           onDismiss={dismissRoleChange}
         />
       ) : null}
+      {dayNotes === '' ? null : (
+        <SecondDayToast workspaceId={workspaceId} stored={dayNotes} />
+      )}
       {!hasReturnedWork(returned.work) ? null : (
         <Toast
           message={returnedWorkMessage(returned.work)}

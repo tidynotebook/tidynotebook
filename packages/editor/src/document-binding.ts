@@ -33,7 +33,9 @@ import {
   documentStateVector,
   encodeDocumentDelta,
   mergeDocumentUpdates,
+  offsetOfPlace,
   openDocumentSession,
+  placeAt,
   readDocumentText,
   replaceDocumentText,
   startDocument,
@@ -282,6 +284,10 @@ export type BoundNote = {
    * every change of this view again before a save freezes the store.
    */
   clientId(): number;
+  /** The place at an offset, which stays right while the text changes. */
+  placeAt(offset: number): Uint8Array;
+  /** The offset of a place now, or `null` when the note never had it. */
+  offsetOf(place: Uint8Array): number | null;
   liveDelta(vector: Uint8Array): Uint8Array;
   applyLive(update: Uint8Array): void;
   onLiveLocal(listener: (update: Uint8Array) => void): () => void;
@@ -369,6 +375,8 @@ export function openBoundNote(
     work: () => released ?? session.encode(),
     stateVector: () => session.stateVector(),
     clientId,
+    placeAt: (offset) => placeAt(session, offset),
+    offsetOf: (place) => offsetOfPlace(session, place),
     liveDelta: (vector) => session.encodeSince(vector),
     applyLive: (update) => {
       binding.applyRemote(update);

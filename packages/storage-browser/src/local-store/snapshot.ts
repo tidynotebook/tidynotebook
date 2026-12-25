@@ -12,7 +12,8 @@ import { applyTaskRecord } from './task-mirror.ts';
 import { confirmPage } from './task-answers.ts';
 import {
   createDeletedFiles,
-  deletedFileTables,
+  dropUnsentNote,
+  forgetPurgedFiles,
   endChoicesOfLiveNotes,
 } from './deleted-words.ts';
 import {
@@ -50,6 +51,7 @@ export type SnapshotSlice = RestoredServerChecks &
     | 'applyRemoteChanges'
     | 'readCurrentAt'
     | 'forgetPurgedFiles'
+    | 'dropUnsentNote'
     | 'cacheServerNote'
   >;
 
@@ -106,11 +108,14 @@ async function acceptWork(
       );
 }
 
-const loadAnswerKeeper = () =>
-  guard(
-    'loading the code for lost tasks',
-    async () => (await import('./lost-tasks.ts')).keepLostAnswers,
-  );
+/** The code that looks for lost tasks, when it is needed and it loads. */
+const answerKeeper = async (isNeeded: boolean) =>
+  isNeeded
+    ? guard(
+        'loading the code for lost tasks',
+        async () => (await import('./lost-tasks.ts')).keepLostAnswers,
+      ).catch(() => undefined)
+    : undefined;
 
 /** The checks after a restore of the server, whose code loads on demand. */
 function checksOnDemand(
@@ -296,9 +301,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
-      const keepLost = keepsLostTasks
-        ? await loadAnswerKeeper().catch(() => undefined)
-        : undefined;
+      const keepLost = await answerKeeper(keepsLostTasks);
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -466,20 +469,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       return true;
     },
 
-    async forgetPurgedFiles(
-      accountId: string,
-      workspaceId: string,
-      fileIds: readonly string[],
-    ): Promise<void> {
-      if (fileIds.length === 0) return;
-      const deleted = createDeletedFiles(ctx, accountId, workspaceId);
-      await guard('forgetting purged files', () =>
-        db.transaction('rw', deletedFileTables(tables), async () => {
-          for (const fileId of fileIds) await deleted.forget(fileId);
-          await deleted.finish();
-        }),
-      );
-      deleted.announce();
-    },
+    forgetPurgedFiles: (...args) => forgetPurgedFiles(ctx, ...args),
+    dropUnsentNote: (...args) => dropUnsentNote(ctx, ...args),
   };
 }

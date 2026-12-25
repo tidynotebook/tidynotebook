@@ -109,6 +109,86 @@ await test('a note that the server holds, and a parked save, keep their names', 
   assert.deepEqual(await paths(), parked);
 });
 
+for (const { holds, texts, madeText, isDropped } of [
+  { holds: 'no words', texts: [''], madeText: null, isDropped: true },
+  {
+    holds: 'the text of its template',
+    texts: ['# Plan'],
+    madeText: '# Plan',
+    isDropped: true,
+  },
+  {
+    holds: 'words after its template',
+    texts: ['# Plan', '# Plan\nMilk'],
+    madeText: '# Plan',
+    isDropped: false,
+  },
+  {
+    holds: 'a template that the app cannot read',
+    texts: ['# Plan'],
+    madeText: null,
+    isDropped: false,
+  },
+  {
+    holds: 'an older version with words of the person',
+    texts: ['# Plan', '# Plan\nMilk', '# Plan'],
+    madeText: '# Plan',
+    isDropped: false,
+  },
+  {
+    holds: 'no text now, and words in an older version',
+    texts: ['Milk', ''],
+    madeText: null,
+    isDropped: false,
+  },
+])
+  await test(`an unsent note with ${holds} ${isDropped ? 'goes away' : 'stays'}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    for (const [index, text] of texts.entries())
+      await store.checkpoint(draft(text, index + 1), null, 'text');
+    const before = (await store.pending(...place)).length;
+    assert.equal(
+      await store.dropUnsentNote(...place, {
+        fileId: 'new',
+        path: 'Plan.md',
+        madeText,
+      }),
+      isDropped,
+    );
+    const files = await store.listLocalFiles(...place);
+    assert.equal(files.length, isDropped ? 0 : 1);
+    assert.equal(
+      (await store.pending(...place)).length,
+      isDropped ? 0 : before,
+    );
+    assert.deepEqual(await store.recover(...place), []);
+  });
+
+await test('an empty note that has another name now stays', async (t) => {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  await store.checkpoint(draft('', 1), null, 'text');
+  const note = { fileId: 'new', path: 'Day.md', madeText: null };
+  assert.equal(await store.dropUnsentNote(...place, note), false);
+  assert.equal((await store.listLocalFiles(...place)).length, 1);
+});
+
+await test('typed words that no version holds keep an unsent note', async (t) => {
+  const { store } = await newNote(t);
+  await store.saveDraft(draft('One two three', 3));
+  const note = { fileId: 'new', path: 'Plan.md', madeText: 'One two' };
+  assert.equal(await store.dropUnsentNote(...place, note), false);
+  const cached = await store.readCachedNote(...place, 'new');
+  assert.equal(cached?.text, 'One two three');
+});
+
 await test('only the change of a save on its way says that it is no new work', async (t) => {
   const { store } = await newNote(t);
   const heard: unknown[] = [];
