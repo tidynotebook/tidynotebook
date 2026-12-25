@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { markdownFromHtml } from './from-html.ts';
+import { visit } from 'unist-util-visit';
 import { MarkdownLimitError } from './limits.ts';
+import { parseMarkdown } from './parse.ts';
 
 const cases: readonly (readonly [string, string, string])[] = [
   [
@@ -121,9 +123,20 @@ const cases: readonly (readonly [string, string, string])[] = [
     'Map (image)\n',
   ],
   [
-    'an amount is no formula, and two equals signs are no mark',
-    'Cost $5/day or US$10, A$B and a ==b== c',
-    'Cost $5/day or US$10, A\\$B and a ==b\\== c\n',
+    'amounts are no formula, and two equals signs are no mark',
+    'Cost $5/day, A$B and a ==b== c',
+    'Cost \\$5/day, A\\$B and a \\=\\=b\\=\\= c\n',
+  ],
+  ['one amount keeps its look', 'Cost $5/day', 'Cost $5/day\n'],
+  [
+    'a line break at the end of a mark goes out',
+    '<b>Title<br></b><div><mark>a<br> </mark>b</div>',
+    '**Title**\n\n==a==  \nb\n',
+  ],
+  [
+    'a checkbox before a block keeps its state',
+    '<div><input type="checkbox" checked><div>a</div></div><div>b</div>',
+    '- [x] a\n\nb\n',
   ],
   [
     'a line at the start opens no properties, and a comment goes away',
@@ -159,4 +172,29 @@ await test('a page that asks for too much is refused in a short time', () => {
   ])
     assert.throws(() => markdownFromHtml(html), MarkdownLimitError);
   assert.ok(performance.now() - started < 20_000);
+});
+
+await test('no text becomes a formula or a highlight', () => {
+  const parts =
+    '$ $$ $$$ == === = a B 5 10 \\ / . , ( ) " <b>x</b> <code>a$b</code> <a href="https://a.example/$x$">l</a> <br>'.split(
+      /(?<!<a) /,
+    );
+  // The same numbers each time, so that a failure comes back.
+  let seed = 7;
+  const next = (below: number) => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % below;
+  };
+  for (let run = 0; run < 2000; run += 1) {
+    const html = Array.from(
+      { length: 2 + next(9) },
+      () => `${parts[next(parts.length)] ?? ''}${next(3) === 0 ? ' ' : ''}`,
+    ).join('');
+    const kinds = new Set<string>();
+    visit(parseMarkdown(markdownFromHtml(html)), (node) => {
+      kinds.add(node.type);
+    });
+    for (const kind of ['inlineMath', 'math', 'highlight'])
+      assert.ok(!kinds.has(kind), `${kind}: ${html}`);
+  }
 });

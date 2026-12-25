@@ -406,11 +406,14 @@ await test('a notebook that stops inside a note is named as damaged', async () =
   const { texts, left } = await imported(
     await zipOf({
       'Cut.enex': `<en-export>${enexNote('One', '1')}${enexNote('Two', '2').slice(0, -20)}`,
-      'Whole.enex': `<en-export>${enexNote('Three', '3')}`,
+      'Between.enex': `<en-export>${enexNote('Three', '3')}`,
     }),
   );
-  assert.deepEqual(texts, { 'Cut/One.md': '1\n', 'Whole/Three.md': '3\n' });
-  assert.deepEqual(left, [{ path: 'Cut.enex', reason: 'damaged' }]);
+  assert.deepEqual(texts, { 'Cut/One.md': '1\n', 'Between/Three.md': '3\n' });
+  assert.deepEqual(left, [
+    { path: 'Cut.enex', reason: 'damaged' },
+    { path: 'Between.enex', reason: 'damaged' },
+  ]);
 });
 
 await test('the checkboxes of Evernote make to-dos in each form', async () => {
@@ -430,21 +433,27 @@ await test('the checkboxes of Evernote make to-dos in each form', async () => {
   });
 });
 
-await test('a file of Evernote with a wrong hash keeps its place', async () => {
+await test('a place of Evernote with no file shows no other file', async () => {
   const media = (hash: string) =>
-    `<div><en-media type="image/png" hash="${hash}"/></div>`;
-  const { texts } = await imported(
+    `<div>Contract: <en-media type="image/png" hash="${hash}"/></div>`;
+  const large = enexFile('application/pdf', 'big.pdf', 'A'.repeat(31_000_000));
+  const picture = enexFile('image/png', 'selfie.png', base64);
+  const { texts, left } = await imported(
     await zipOf({
-      'A.enex': `<en-export>${enexNote(
-        'One',
-        `${media(id('0'))}${media(id('1'))}${media(id('2'))}`,
-        `${enexFile('image/png', 'a.png', base64)}${enexFile('image/heic', 'IMG.HEIC', btoa('heic'))}`,
-      )}</en-export>`,
+      'A.enex': `<en-export>${enexNote('One', media(id('0')), picture + enexFile('image/heic', 'IMG.HEIC', btoa('heic')) + large)}${enexNote('Two', media(md5(png)), picture + large)}</en-export>`,
     }),
   );
   assert.equal(
     texts['A/One.md'],
-    '![](../attachments/A/a.png)\n\nIMG.HEIC\n\n(a file that is not in the export)\n',
+    'Contract: (a file of this note that did not match)\n\n[selfie.png](../attachments/A/selfie.png)\n\nIMG.HEIC\n\nbig.pdf\n',
+  );
+  assert.equal(
+    texts['A/Two.md'],
+    'Contract: ![](../attachments/A/selfie%202.png)\n\nbig.pdf\n',
+  );
+  assert.deepEqual(
+    left.map(({ path }) => path),
+    ['A/1/2/IMG.HEIC', 'A/1/3/big.pdf', 'A/2/2/big.pdf'],
   );
 });
 
@@ -464,6 +473,10 @@ await test('a page keeps the letters of its encoding', () => {
   );
   assert.equal(page('<meta charset="windows-1251">', 0xc3, 0xa9), 'é');
   assert.equal(page('<meta charset="no-such-name">', 0xe9), 'é');
+  const marked = new TextEncoder().encode(
+    '\uFEFF<meta charset="windows-1252">Café',
+  );
+  assert.equal(textOfPage(marked), '<meta charset="windows-1252">Café');
 });
 
 await test('base64 gives the same bytes with and without the browser', () => {
@@ -481,7 +494,7 @@ await test('base64 gives the same bytes with and without the browser', () => {
 });
 
 await test('images with no quotes come in, and the ones of a style do not', () => {
-  const html = `<style>a{background:url("data:image/png;base64,QUJD")}</style><img src=data:image/png;base64,QUJD alt=a>`;
+  const html = `<style>a{background:url("data:image/png;base64,QUJD")}</style><pre>&lt;img src="data:image/png;base64,QUJD"&gt;</pre><img src=data:image/png;base64,QUJD alt=a>`;
   const note = { path: 'a.html', name: 'a.md', origin: 0 };
   assert.equal(picturesIn(html, note).length, 1);
   assert.ok(
@@ -501,12 +514,18 @@ await test('an export of Notion with files in HTML is still known', async () => 
       [`Data ${id('b')}.html`]: '<p>d</p>',
       [`Data ${id('b')}.csv`]: 'a,b\n1,2\n',
     }),
+    await zipOf({
+      [`Page ${id('c')}.html`]: '<p>p</p>',
+      [`Page ${id('c')}/notes.md`]: 'n',
+    }),
   );
   assert.deepEqual(Object.keys(texts).sort(), [
     'Data.md',
     'Home.md',
     'Home/r.md',
     'Home/s.md',
+    'Page.md',
+    'Page/notes.md',
     'index.md',
   ]);
   assert.deepEqual(left, [{ path: `Data ${id('b')}.csv`, reason: 'kind' }]);

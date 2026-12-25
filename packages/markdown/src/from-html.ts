@@ -9,6 +9,7 @@ import { raw } from 'hast-util-raw';
 import { defaultHandlers, toMdast, type Handle } from 'hast-util-to-mdast';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { defaultHandlers as writers, toMarkdown } from 'mdast-util-to-markdown';
+import type { Nodes as MarkdownRoot } from 'mdast';
 import { visit } from 'unist-util-visit';
 import type { Highlight } from './highlight.ts';
 import { MarkdownLimitError } from './limits.ts';
@@ -59,6 +60,14 @@ function converted(html: string): string {
       children: node.children,
     };
   });
+  const text = written(tree, false);
+  // One dollar makes no formula, so one price keeps its look.
+  return text.indexOf('$') === text.lastIndexOf('$')
+    ? text
+    : written(tree, true);
+}
+
+function written(tree: MarkdownRoot, dollars: boolean): string {
   return toMarkdown(tree, {
     bullet: '-',
     // Three hyphens at the start of a note open its properties.
@@ -67,24 +76,22 @@ function converted(html: string): string {
     extensions: [
       gfmToMarkdown({ tablePipeAlign: false }),
       {
-        // The parser of a note reads a formula and a highlight too. Only the
-        // signs that can end one need a backslash, so a price has none.
+        // The parser of a note reads a formula and a highlight too.
         unsafe: [
-          {
-            character: '$',
-            before: '[^\\s$]',
-            after: '\\D',
-            inConstruct: 'phrasing',
-          },
-          { character: '$', after: '\\$', inConstruct: 'phrasing' },
-          {
-            character: '=',
-            before: '[^\\s=]',
-            after: '=',
-            inConstruct: 'phrasing',
-          },
+          ...(dollars
+            ? [{ character: '$', inConstruct: 'phrasing' as const }]
+            : []),
+          { character: '=', after: '=', inConstruct: 'phrasing' },
+          { character: '=', before: '=', inConstruct: 'phrasing' },
         ],
         handlers: {
+          // The writer leaves some signs of a run without a backslash.
+          text: (...facts: Parameters<typeof writers.text>) =>
+            writers
+              .text(...facts)
+              .replace(/(?:\\?=){2,}/g, (run) =>
+                '\\='.repeat(run.split('=').length - 1),
+              ),
           // Two spaces are not visible in the note, and a backslash is.
           break: (...facts: Parameters<typeof writers.break>) =>
             writers.break(...facts).replace('\\', '  '),

@@ -99,21 +99,28 @@ function joinLists(nodes: readonly RootContent[]): RootContent[] {
 export function withToDos(nodes: readonly RootContent[]): RootContent[] {
   const found: RootContent[] = [];
   let line: RootContent[] = [];
+  /** The item of a checkbox whose words come in the next block. */
+  let open: Element | null = null;
   const endLine = () => {
     if (!line.some(holdsBox)) for (const node of line) found.push(node);
     else
       for (const { box, words } of piecesOf(line))
-        if (box !== null)
-          found.push(
-            elementOf('ul', [itemOf(box, words)], { className: [linesClass] }),
-          );
-        else if (!words.every(isBlank)) found.push(elementOf('div', words));
+        if (box !== null) {
+          const item = itemOf(box, words);
+          open = words.every(isBlank) ? item : null;
+          found.push(elementOf('ul', [item], { className: [linesClass] }));
+        } else if (!words.every(isBlank)) {
+          open = null;
+          found.push(elementOf('div', words));
+        }
     line = [];
   };
   for (const node of nodes)
     if (isBlock(node)) {
       endLine();
-      found.push(node);
+      if (open === null || isList(node)) found.push(node);
+      else open.children.push(node);
+      open = null;
     } else line.push(node);
   endLine();
   return joinLists(found);

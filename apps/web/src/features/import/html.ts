@@ -11,7 +11,7 @@ import { ZipRefusedError } from './zip-reader.ts';
 
 const page = /\.html?$/i;
 const imageInText =
-  /\bsrc\s*=\s*(["']?)data:image\/([a-z]+)[^"',\s>]*;base64,/gi;
+  /<img\b[^<>]*?[\s"']src\s*=\s*(["']?)data:image\/([a-z]+)[^"',\s>]*;base64,/gi;
 
 /** A larger page has its images in its text, and goes through one time. */
 const maxPageBytes = 64 * 1024 * 1024;
@@ -84,8 +84,10 @@ export function textOfPage(bytes: Uint8Array): string {
       start,
     )?.[1];
   const { text, exact } = decodeText(bytes);
+  const [first, second, third] = bytes;
+  const marked = first === 0xef && second === 0xbb && third === 0xbf;
   // A page that is correct UTF-8 is not in the other encoding that it names.
-  const known = exact && /[\u0080-\uffff]/.test(text);
+  const known = marked || (exact && /[\u0080-\uffff]/.test(text));
   if (name === undefined || known || /^utf/i.test(name)) return text;
   try {
     return new TextDecoder(name).decode(bytes);
@@ -144,7 +146,7 @@ function* imagesIn(html: string): Generator<ImageInText> {
     const data = index + start.length;
     to = quote === '' ? endOfWord(html, data) : html.indexOf(quote, data);
     if (to < 0) return;
-    const from = data - (start.length - start.search(/data:/i));
+    const from = index + start.toLowerCase().lastIndexOf('data:image/');
     yield { type, from, data, to };
   }
 }

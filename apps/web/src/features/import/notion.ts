@@ -294,7 +294,7 @@ function isExport(notes: readonly SourceFile[]): boolean {
   // An export has notes of one kind, and the others are attachments.
   return (
     mostCoded(notes.filter(({ path }) => path.endsWith('.md'))) ||
-    (pages.length * 2 > notes.length &&
+    (pages.length * 2 >= notes.length &&
       mostCoded(pages.filter(({ path }) => !/(?:^|\/)index\.html$/.test(path))))
   );
 }

@@ -78,18 +78,47 @@ export const isBlank = (node: RootContent): boolean =>
 
 const space = (): ElementContent => ({ type: 'text', value: ' ' });
 
+/** Takes the spaces and the line breaks from one end of marked words. */
+function takeEnd(
+  words: ElementContent[],
+  spaces: RegExp,
+  take: () => ElementContent | undefined,
+  put: (node: ElementContent) => void,
+): ElementContent[] {
+  const taken: ElementContent[] = [];
+  while (words.length > 0) {
+    const node = take();
+    if (node === undefined) break;
+    if (isElement(node, /^br$/)) taken.push(node);
+    else if (node.type === 'text' && spaces.test(node.value)) {
+      taken.push(space());
+      const value = node.value.replace(spaces, '');
+      if (value === '') continue;
+      put({ ...node, value });
+      break;
+    } else {
+      put(node);
+      break;
+    }
+  }
+  return taken;
+}
+
 /** The spaces at the ends of marked words go out, as Markdown needs it. */
 export function trimmed(element: Element): readonly ElementContent[] {
-  const placed: ElementContent[] = [element];
-  const last = element.children.at(-1);
-  if (last?.type === 'text' && /\s$/.test(last.value)) {
-    last.value = last.value.trimEnd();
-    placed.push(space());
-  }
-  const [first] = element.children;
-  if (first?.type === 'text' && /^\s/.test(first.value)) {
-    first.value = first.value.trimStart();
-    placed.unshift(space());
-  }
-  return placed;
+  const words = [...element.children];
+  const before = takeEnd(
+    words,
+    /^\s+/,
+    () => words.shift(),
+    (node) => words.unshift(node),
+  );
+  const after = takeEnd(
+    words,
+    /\s+$/,
+    () => words.pop(),
+    (node) => words.push(node),
+  );
+  element.children = words;
+  return [...before, element, ...after.reverse()];
 }

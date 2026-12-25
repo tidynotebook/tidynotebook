@@ -67,7 +67,7 @@ function inside(xml: string, name: string): readonly string[] {
 const textIn = (xml: string, name: string) =>
   copied(decoded(inside(xml, name)[0] ?? '').trim());
 
-/** Each note of the file, and `null` when the file stops inside of one. */
+/** Each note of the file, and `null` when the file stops before its end. */
 async function* notesOf(
   file: Blob,
   signal: AbortSignal | undefined,
@@ -92,7 +92,8 @@ async function* notesOf(
     parts.push(chunk.slice(0, chunk.length - keep));
     tail = chunk.slice(chunk.length - keep);
   }
-  if (/<note[\s>]/.test(parts.join('') + tail)) yield null;
+  const rest = parts.join('') + tail;
+  if (/<note[\s>]/.test(rest) || !/<\/en-export\s*>/.test(rest)) yield null;
 }
 
 const checkbox = (done: boolean) =>
@@ -171,19 +172,16 @@ const hashIn = (facts: string) =>
 /** The HTML of a note, with plain elements for the ones of Evernote. */
 function plainHtml(
   html: string,
-  { byHash, unnamed }: Elements,
+  { byHash, tooLarge }: Elements,
   noteAt: (title: string) => string | null,
 ): string {
   const used = new Set(
     Array.from(html.matchAll(mediaIn), ([, facts = '']) => hashIn(facts)),
   );
-  // A place with a wrong hash shows the next file that has no place.
-  const others = [
-    ...[...byHash].flatMap(([hash, element]) =>
-      used.has(hash) ? [] : [element],
-    ),
-    ...unnamed,
-  ].values();
+  // A guess can show a wrong picture, so the files with no place go to the end.
+  const others = [...used].every((hash) => byHash.has(hash))
+    ? []
+    : [...byHash].flatMap(([hash, { name }]) => (used.has(hash) ? [] : [name]));
   const text = replaceParts(
     html,
     /<en-crypt\b[^<>]*>/g,
@@ -194,14 +192,13 @@ function plainHtml(
     .replace(
       mediaIn,
       (_, facts: string) =>
-        byHash.get(hashIn(facts)) ??
-        others.next().value ??
-        '(a file that is not in the export)',
+        byHash.get(hashIn(facts))?.shown ??
+        '(a file of this note that did not match)',
     )
     .replace(/<en-todo\b([^<>]*)>/g, (_, facts: string) =>
       checkbox(/checked\s*=\s*["']true/.test(facts)),
     );
-  return replaceParts(
+  const linked = replaceParts(
     text,
     /<a\b[^<>]*href="evernote:[^<>]*>/g,
     '</a>',
@@ -213,6 +210,10 @@ function plainHtml(
         : `<a href="${escaped(address)}">${words}</a>`;
     },
   );
+  return [
+    linked,
+    ...[...others, ...tooLarge].map((name) => `<div>${name}</div>`),
+  ].join('');
 }
 
 /** The day of a time such as `20230102T101112Z`. */
@@ -237,9 +238,12 @@ const keepsText = /\.(?:md|markdown|txt|html?)$/i;
 
 /** The HTML that shows each file of a note. */
 type Elements = {
-  readonly byHash: ReadonlyMap<string, string>;
-  /** The files that are too large to read here, so their hash is not known. */
-  readonly unnamed: readonly string[];
+  readonly byHash: ReadonlyMap<
+    string,
+    { readonly shown: string; readonly name: string }
+  >;
+  /** The names of the files that stay out, whose hash is not known. */
+  readonly tooLarge: readonly string[];
 };
 
 /** The name of a file, with the ending of its type when it has none. */
@@ -261,8 +265,8 @@ function resourcesOf(
   { notebook, origin }: Place,
 ): { readonly files: readonly SourceFile[]; readonly elements: Elements } {
   const files: SourceFile[] = [];
-  const byHash = new Map<string, string>();
-  const unnamed: string[] = [];
+  const byHash = new Map<string, { shown: string; name: string }>();
+  const tooLarge: string[] = [];
   for (const [index, resource] of inside(facts, 'resource').entries()) {
     const [data = ''] = inside(resource, 'data');
     const file = fileName(resource);
@@ -279,22 +283,23 @@ function resourcesOf(
         size,
         read: () => Promise.resolve(new Uint8Array()),
       });
-      unnamed.push(`<span>${escaped(file)}</span>`);
+      tooLarge.push(escaped(file));
       continue;
     }
     const bytes = bytesOfBase64(data);
     files.push(pictureOf(bytes, place));
     const address = escaped(portableRelativePath(note, place.path));
-    byHash.set(
-      md5(bytes),
-      attachmentMediaTypeOf(file) !== null
-        ? `<img src="${address}" alt="">`
-        : keepsText.test(file)
-          ? `<a href="${address}">${escaped(file)}</a>`
-          : `<span>${escaped(file)}</span>`,
-    );
+    const picture = attachmentMediaTypeOf(file) !== null;
+    const name =
+      picture || keepsText.test(file)
+        ? `<a href="${address}">${escaped(file)}</a>`
+        : `<span>${escaped(file)}</span>`;
+    byHash.set(md5(bytes), {
+      shown: picture ? `<img src="${address}" alt="">` : name,
+      name,
+    });
   }
-  return { files, elements: { byHash, unnamed } };
+  return { files, elements: { byHash, tooLarge } };
 }
 
 const folderOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
