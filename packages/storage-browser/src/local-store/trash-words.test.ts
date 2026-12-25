@@ -28,16 +28,19 @@ async function device(t: TestContext) {
   };
   const store = await open();
   const served = startDocument('Text');
-  await store.cacheServerNote(...place, {
-    fileId: 'note',
-    path: 'Plan.md',
-    kind: 'note',
-    revisionId: 'head',
-    digest: await contentDigest('Text'),
-    text: 'Text',
-    document: served,
-    epoch: 1,
-  });
+  /** A screen reads the live note from the server. */
+  const readFromServer = async (revisionId: string): Promise<void> =>
+    store.cacheServerNote(...place, {
+      fileId: 'note',
+      path: 'Plan.md',
+      kind: 'note',
+      revisionId,
+      digest: await contentDigest('Text'),
+      text: 'Text',
+      document: served,
+      epoch: 1,
+    });
+  await readFromServer('head');
   let sequence = 0;
   const draft = (text: string, extra: Partial<Draft> = {}): Draft => ({
     accountId: 'me',
@@ -110,6 +113,7 @@ async function device(t: TestContext) {
   return {
     store,
     open,
+    readFromServer,
     draft,
     type,
     save,
@@ -257,6 +261,28 @@ await test('a note that this device reads as live leaves the list only when its 
   assert.deepEqual(await d.store.waitingWords(...place), [
     { fileId: 'note', sendsAtStart: true },
   ]);
+});
+
+await test('a restored note that a person opens before the feed arrives keeps the words', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.store.keepInTrash(...place, ['note'], true);
+  await d.type('Text mine more');
+  await d.readFromServer('restored');
+  assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine more');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('a restore of this device ends only the deletion that it names', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.restoreFile(...note);
+  await d.feed('trash of another device', true);
+  await d.store.keepInTrash(...place, ['note'], false);
+  await d.assertWaits('Text mine');
 });
 
 await test('keys that arrive after the deletion wait too, and a draft does not hold the note in Trash', async (t) => {

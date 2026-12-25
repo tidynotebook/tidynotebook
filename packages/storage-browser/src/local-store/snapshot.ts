@@ -18,6 +18,7 @@ import {
 import {
   applyServerWork,
   feedWork,
+  readDocumentRow,
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
@@ -113,6 +114,32 @@ async function acceptWork(
   return { text, document };
 }
 
+/**
+ * Writes the document of a note that a screen read from the server. This device
+ * can keep unsent words of a note that it does not list, because the note was in
+ * Trash. The work of the server joins these words and does not replace them.
+ */
+async function writeServedDocument(
+  { tables }: LocalStoreContext,
+  key: DocumentKey,
+  note: ServerNote,
+): Promise<void> {
+  const document = note.document ?? null;
+  if (document === null) return;
+  const epoch = note.epoch ?? 1;
+  const held = await readDocumentRow(tables, key);
+  const keepsWords = held?.epoch === epoch && held.unversioned !== false;
+  const { row } = await applyServerWork(
+    tables,
+    key,
+    epoch,
+    keepsWords
+      ? { kind: 'update', update: document }
+      : { kind: 'document', document },
+  );
+  await writeDocumentRow(tables, row);
+}
+
 /** The checks after a restore of the server, whose code loads on demand. */
 function checksOnDemand(
   load: () => Promise<RestoredServerChecks>,
@@ -176,6 +203,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           ],
           async (): Promise<boolean> => {
             const place = { serverOrigin, accountId, workspaceId };
+            const key = { ...place, fileId: note.fileId };
             const served = [{ fileId: note.fileId, deleted: false }];
             await endChoicesOfLiveNotes(tables, place, served);
             const known: unknown = await tables.acceptedFiles.get([
@@ -196,15 +224,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 workspaceId,
                 note.fileId,
               ]);
-              const served = note.document ?? null;
-              if (held !== undefined || served === null) return false;
-              const applied = await applyServerWork(
-                tables,
-                { serverOrigin, accountId, workspaceId, fileId: note.fileId },
-                note.epoch ?? 1,
-                { kind: 'document', document: served },
-              );
-              await writeDocumentRow(tables, applied.row);
+              if (held !== undefined || (note.document ?? null) === null)
+                return false;
+              await writeServedDocument(ctx, key, note);
               return true;
             }
             await tables.contents.put({
@@ -232,21 +254,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             });
             // The document of the workspace comes with the read, so the
             // editor that opens next merges instead of starting again.
-            const document = note.document ?? null;
-            if (document !== null) {
-              const applied = await applyServerWork(
-                tables,
-                {
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  fileId: note.fileId,
-                },
-                note.epoch ?? 1,
-                { kind: 'document', document },
-              );
-              await writeDocumentRow(tables, applied.row);
-            }
+            await writeServedDocument(ctx, key, note);
             return true;
           },
         ),
