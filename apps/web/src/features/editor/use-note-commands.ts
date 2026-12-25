@@ -11,6 +11,7 @@ import {
   type EditorView,
   type FormatActionId,
   type FormatContext,
+  runFoldAction,
 } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 import { formatPaletteRows } from '../../lib/format-toolbar.ts';
@@ -169,6 +170,9 @@ export function useNoteCommands({
       // key of the action runs.
       format: (id) => {
         if (viewRef.current !== null) runFormatAction(viewRef.current, id);
+      },
+      fold: (action) => {
+        if (viewRef.current !== null) runFoldAction(viewRef.current, action);
       },
       // The palette reads the rows when it opens, so a move of the caret
       // registers nothing, and the frame imports no editor code.

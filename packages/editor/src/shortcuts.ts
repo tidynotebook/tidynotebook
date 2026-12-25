@@ -77,6 +77,16 @@ export const shortcuts: readonly EditorShortcut[] = [
     keys: 'Alt + Down arrow',
     description: 'Move the item, block or section down',
   },
+  {
+    keys: 'Ctrl + Shift + [',
+    apple: 'Cmd + Alt + [',
+    description: 'Fold the section of the cursor',
+  },
+  {
+    keys: 'Ctrl + Shift + ]',
+    apple: 'Cmd + Alt + ]',
+    description: 'Open the folded section on this line',
+  },
   { keys: 'Shift + Enter', description: 'Start a new line in the same item' },
   {
     keys: 'Home',
