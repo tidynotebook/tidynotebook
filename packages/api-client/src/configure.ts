@@ -22,6 +22,12 @@ export type TokenProvider = () => Promise<string | undefined>;
 /** Whether a write to this path must not go now. */
 export type WriteHold = (path: string) => boolean;
 
+/**
+ * What must end before a request to this path goes out. A refusal stops the
+ * request, and its caller gets a problem as for a server that does not answer.
+ */
+export type RequestGate = (path: string) => Promise<void>;
+
 /** The code of a write that waits until the server names the account. */
 export const accountUnconfirmedCode = 'account_unconfirmed';
 
@@ -29,6 +35,7 @@ class HeldWriteError extends Error {}
 
 let tokenProvider: TokenProvider | undefined;
 let writeHold: WriteHold | undefined;
+let requestGate: RequestGate | undefined;
 let interceptorsInstalled = false;
 
 /** Reads one property of an unknown value without asserting its shape. */
@@ -89,7 +96,7 @@ export function normalizeProblem(
  * Points the generated client at one origin.
  *
  * The interceptors are installed once. Later calls only replace the base URL,
- * the token provider and the hold, so repeated configuration cannot stack
+ * the token provider, the hold and the gate, so repeated configuration cannot stack
  * handlers. A write that `hold` names never reaches the transport, and its
  * caller gets a problem as for a server that does not answer.
  */
@@ -97,9 +104,11 @@ export function configureClient(
   baseUrl: string,
   token: TokenProvider | undefined,
   hold?: WriteHold,
+  gate?: RequestGate,
 ): void {
   tokenProvider = token;
   writeHold = hold;
+  requestGate = gate;
   client.setConfig({ baseUrl, credentials: 'include' });
   if (interceptorsInstalled) return;
   interceptorsInstalled = true;
@@ -107,10 +116,9 @@ export function configureClient(
     responseWithProgress(response, options.signal),
   );
   client.interceptors.request.use(async (request) => {
-    if (
-      request.method !== 'GET' &&
-      writeHold?.(new URL(request.url).pathname) === true
-    )
+    const path = new URL(request.url).pathname;
+    await requestGate?.(path);
+    if (request.method !== 'GET' && writeHold?.(path) === true)
       throw new HeldWriteError();
     const value = await tokenProvider?.();
     if (value !== undefined && value !== '')
