@@ -1,0 +1,31 @@
+type: object
+description: The live notes of one tag in the order of their paths.
+additionalProperties: false
+required:
+  - notes
+  - nextCursor
+  - notesToRead
+properties:
+  notes:
+    type: array
+    readOnly: true
+    maxItems: 100
+    items:
+      $ref: './TaggedNote.yaml'
+  nextCursor:
+    type: [string, 'null']
+    readOnly: true
+    maxLength: 4096
+    description: The position for the next page, or null at the end of the list.
+  notesToRead:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: >-
+      How many live notes of the workspace this answer leaves out, because the
+      server did not read their tags yet. These are notes that a server of an
+      earlier release saved. A request for the tags starts this work, and it
+      goes on after the answer, so send the request again later. Only 0 means
+      that the answer covers all notes, with at most 200 tags of each note. A
+      note over this limit does not count here. Wait for 0 before you rely on
+      a tag or a note that is not in the answer.

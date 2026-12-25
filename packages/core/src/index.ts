@@ -316,13 +316,8 @@ export {
 export { acceptDocumentWork, acceptWithDocuments } from './files/documents.ts';
 export type { TextSlot } from './files/task-boxes.ts';
 export { doubledTaskBoxes } from './files/task-boxes.ts';
-export {
-  listBacklinks,
-  listBacklinksPage,
-  maxBacklinkPageSize,
-  type Backlink,
-  type BacklinkBoundary,
-} from './files/backlinks.ts';
+export * from './files/backlinks.ts';
+export * from './files/tags.ts';
 export type {
   CreateFileInput,
   FolderMember,

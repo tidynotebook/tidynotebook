@@ -30,6 +30,7 @@ import {
   moveReferences,
   type ReferenceRewrite,
   type RelativeReference,
+  type Tag,
 } from '@tidynotebook/markdown';
 import {
   livePathsOfRevisions,
@@ -40,10 +41,11 @@ import { parseSearchableNote, readReferences } from '../note-parser.ts';
 import { files, noteDocuments, noteLinks } from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
-/** The rows that the search index and the links of one note need. */
+/** The rows that the search index, the links and the tags of one note need. */
 export type IndexedNote = {
   readonly body: string;
   readonly targets: ReadonlySet<string>;
+  readonly tags: readonly Tag[];
 };
 
 /** The results of a preparation, by the digest of a text and its path. */
@@ -119,7 +121,7 @@ const leastBytes = 100_000;
  */
 const mostReferences = 2000;
 
-/** The estimate of the memory of one link beside its strings. */
+/** The estimate of the memory of one link or tag beside its strings. */
 const referenceBytes = 100;
 
 function digestOf(text: string): string {
@@ -412,11 +414,13 @@ async function prepareNote(
   const targets = targetsOf(indexed.links);
   results.notes.set(
     keyOf(moved.count === 0 ? digest : digestOf(moved.text), nextPath),
-    { body: indexed.body, targets },
+    { body: indexed.body, targets, tags: indexed.tags },
   );
   results.bytes += memoryOf(indexed.body);
   for (const target of targets)
     results.bytes += referenceBytes + memoryOf(target);
+  for (const { key, name } of indexed.tags)
+    results.bytes += referenceBytes + memoryOf(key) + memoryOf(name);
 }
 
 /** The paths that the links of a note name. */

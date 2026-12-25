@@ -26,6 +26,7 @@ import type {
   PublicationStore,
   Result,
   WorkspaceStore,
+  TagFill,
   WorkspaceTransaction,
   WelcomeNoteStore,
   WelcomeNoteTransaction,
@@ -52,6 +53,8 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { createTagFill } from '../tag-fill.ts';
+import { tagsRepository } from './tags-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
@@ -173,7 +176,8 @@ export type PublishedLinkStore = {
 
 /** A workspace store and the calls that a process needs to manage its pool. */
 export type WorkspaceStoreHandle = WorkspaceStore &
-  NotePreparation & {
+  NotePreparation &
+  TagFill & {
     pendingWelcomeNote: WelcomeNoteStore['pendingWelcomeNote'];
     welcomeNote: WelcomeNoteStore['welcomeNote'];
     /**
@@ -287,6 +291,7 @@ function createTransaction(
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),
     ...favoritesRepository(context),
+    ...tagsRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
     ...trashRepository(context),
@@ -379,6 +384,25 @@ function preparingStore(
   };
 }
 
+/** Opens one connection of the pool for a call that is not a transaction. */
+function clientsOf(pool: pg.Pool) {
+  return async <T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    let client: pg.PoolClient;
+    try {
+      client = await pool.connect();
+    } catch (error) {
+      throw operational(error);
+    }
+    try {
+      return await run(client);
+    } catch (error) {
+      throw operational(error);
+    } finally {
+      client.release();
+    }
+  };
+}
+
 /** Opens a workspace store over one PostgreSQL connection pool. */
 export function openWorkspaceStore(
   databaseUrl: string,
@@ -408,27 +432,18 @@ export function openWorkspaceStore(
     query_timeout: 400,
   });
 
-  /** Opens one connection of the pool for a call that is not a transaction. */
-  const withClient = async <T>(
-    run: (client: pg.PoolClient) => Promise<T>,
-  ): Promise<T> => {
-    let client: pg.PoolClient;
-    try {
-      client = await pool.connect();
-    } catch (error) {
-      throw operational(error);
-    }
-    try {
-      return await run(client);
-    } catch (error) {
-      throw operational(error);
-    } finally {
-      client.release();
-    }
-  };
+  const withClient = clientsOf(pool);
+  const content = preparingStore(
+    pool,
+    documents,
+    recordRevisionContributors,
+    options,
+  );
+  const tagFill = createTagFill(content, withClient);
 
   return {
-    ...preparingStore(pool, documents, recordRevisionContributors, options),
+    ...content,
+    fillTags: tagFill.fillTags,
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(
@@ -603,6 +618,7 @@ export function openWorkspaceStore(
     },
 
     async close(): Promise<void> {
+      await tagFill.stop();
       await Promise.all([pool.end(), readinessPool.end()]);
     },
   };

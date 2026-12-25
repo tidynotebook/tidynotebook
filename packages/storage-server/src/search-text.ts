@@ -5,7 +5,8 @@
  * `text_rule` names the version of the rule that made it. Every writer of a
  * row reads this module, so a row always states the rule it follows.
  */
-import { indexNote, type NoteLink } from '@tidynotebook/markdown';
+import { indexNote, type NoteLink, type Tag } from '@tidynotebook/markdown';
+import { indexedTags } from './note-tags.ts';
 
 /**
  * The version of the rule that makes the body of a row.
@@ -23,7 +24,7 @@ export function noteTitle(path: string): string {
 }
 
 /**
- * The note links and the searchable text of one note, from one parse.
+ * The note links, the tags and the searchable text of one note, from one parse.
  *
  * It throws `MarkdownLimitError` for a note over the limits of the grammar,
  * so a note that the renderer refuses writes no row.
@@ -31,9 +32,17 @@ export function noteTitle(path: string): string {
 export function searchableNote(
   text: string,
   path: string,
-): { readonly links: readonly NoteLink[]; readonly body: string } {
+): {
+  readonly links: readonly NoteLink[];
+  readonly tags: readonly Tag[];
+  readonly body: string;
+} {
   // The excerpt is shown under the name of the note, so a first block that
   // repeats the name is no part of the text.
   const indexed = indexNote(text, path, { title: noteTitle(path) });
-  return { links: indexed.links, body: indexed.text };
+  return {
+    links: indexed.links,
+    tags: indexedTags(indexed.tags),
+    body: indexed.text,
+  };
 }

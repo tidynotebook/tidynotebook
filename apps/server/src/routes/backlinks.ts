@@ -1,32 +1,16 @@
 /** HTTP adapter for the accepted path-based backlink index. */
 import {
-  decodeFileCursor,
-  encodeFileCursor,
   listBacklinks,
   listBacklinksPage,
   maxBacklinkPageSize,
-  normalizePath,
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { requireActor } from '../auth/actor.ts';
-import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
+import { unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { readProperty } from '../values.ts';
 import { readOptionalText, readText } from './files.ts';
-
-function readPosition(cursor: string, prefix: string) {
-  const position = cursor.startsWith(prefix)
-    ? decodeFileCursor(cursor.slice(prefix.length), 'path')
-    : null;
-  if (position === null || !normalizePath(position.key).ok)
-    throw new RequestContractError('query', [
-      {
-        path: '/cursor',
-        message: 'Use the next cursor from the backlink list for this file.',
-      },
-    ]);
-  return { path: position.key, fileId: position.fileId };
-}
+import { readPathCursor, writePathCursor } from './path-cursor.ts';
 
 /** Builds the backlink operation handler. */
 export function createBacklinkHandlers(store: WorkspaceStore): HandlerMap {
@@ -55,18 +39,17 @@ export function createBacklinkHandlers(store: WorkspaceStore): HandlerMap {
           workspaceId,
           fileId,
           typeof limit === 'number' ? limit : maxBacklinkPageSize,
-          cursor === null ? undefined : readPosition(cursor, prefix),
+          cursor === null
+            ? undefined
+            : readPathCursor(
+                prefix,
+                cursor,
+                'Use the next cursor from the backlink list for this file.',
+              ),
         ),
       );
       const nextCursor =
-        page.next === null
-          ? null
-          : prefix +
-            encodeFileCursor({
-              sort: 'path',
-              key: page.next.path,
-              fileId: page.next.fileId,
-            });
+        page.next === null ? null : writePathCursor(prefix, page.next);
       return {
         status: 200,
         mediaType: 'application/json',

@@ -4056,6 +4056,56 @@ export type SyncUpdateRecord = {
 };
 
 /**
+ * One tag and how many live notes have it or a tag below it.
+ */
+export type TagCount = {
+    /**
+     * The spelling that most of these notes use, with no number sign.
+     */
+    readonly name: string;
+    readonly notes: number;
+};
+
+/**
+ * The tags of the live notes in the order of their keys.
+ */
+export type TagList = {
+    readonly tags: Array<TagCount>;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+    /**
+     * How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer.
+     */
+    readonly notesToRead: number;
+};
+
+/**
+ * One live note that has the requested tag or a tag below it.
+ */
+export type TaggedNote = {
+    readonly fileId: Uuid;
+    readonly path: FilePath;
+    readonly revisionId: Uuid;
+};
+
+/**
+ * The live notes of one tag in the order of their paths.
+ */
+export type TaggedNoteList = {
+    readonly notes: Array<TaggedNote>;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+    /**
+     * How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer.
+     */
+    readonly notesToRead: number;
+};
+
+/**
  * One completed occurrence and its deadline at completion.
  */
 export type TaskCompletion = {
@@ -15111,6 +15161,148 @@ export type GetSnapshotPageResponses = {
 };
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
+
+export type ListTagsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: {
+        /**
+         * Largest number of tags to return. The default is 500.
+         */
+        limit?: number;
+        /**
+         * The opaque cursor from the previous page of this workspace.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tags';
+};
+
+export type ListTagsErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTagsError = ListTagsErrors[keyof ListTagsErrors];
+
+export type ListTagsResponses = {
+    /**
+     * The tags of the live notes of a workspace.
+     */
+    200: TagList;
+};
+
+export type ListTagsResponse = ListTagsResponses[keyof ListTagsResponses];
+
+export type ListTaggedNotesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query: {
+        /**
+         * The tag to find, with or without its number sign.
+         */
+        tag: string;
+        /**
+         * Largest number of notes to return. The default is 100.
+         */
+        limit?: number;
+        /**
+         * The opaque cursor from the previous page for this tag.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tags/notes';
+};
+
+export type ListTaggedNotesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTaggedNotesError = ListTaggedNotesErrors[keyof ListTaggedNotesErrors];
+
+export type ListTaggedNotesResponses = {
+    /**
+     * The live notes that have one tag.
+     */
+    200: TaggedNoteList;
+};
+
+export type ListTaggedNotesResponse = ListTaggedNotesResponses[keyof ListTaggedNotesResponses];
 
 export type ListTasksData = {
     body?: never;

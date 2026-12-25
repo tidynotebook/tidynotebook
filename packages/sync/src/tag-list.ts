@@ -51,10 +51,14 @@ export function tagList(
   }>,
 ): readonly TagNotes[] {
   const found = new Map<string, Found>();
-  for (const { fileId, tags } of notes)
+  for (const { fileId, tags } of notes) {
+    // The server counts the first spelling of a note too, see `notesapp_tags`.
+    const counted = new Set<string>();
     for (const tag of tags)
       for (const name of tagLevels(tag.name)) {
         const key = tagKey(name);
+        if (counted.has(key)) continue;
+        counted.add(key);
         let entry = found.get(key);
         if (entry === undefined) {
           entry = { fileIds: new Set(), spellings: new Map() };
@@ -64,6 +68,7 @@ export function tagList(
         const level = name.slice(name.lastIndexOf('/') + 1);
         entry.spellings.set(level, (entry.spellings.get(level) ?? 0) + 1);
       }
+  }
   const usual = new Map(
     [...found].map(([key, { spellings }]) => [key, usualSpelling(spellings)]),
   );

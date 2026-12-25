@@ -36,6 +36,33 @@ await test('a tag starts with the words of the tag above it', () => {
   );
 });
 
+await test('a note counts one time for the spelling of a tag', () => {
+  // The same notes and names as in the test of `notesapp_tags`.
+  const notes = [
+    note('a', '#Area/Topic #Area/Topic #Area/Other'),
+    note('b', '#area/topic'),
+    note('c', '#area/new'),
+    note('d', '#Zeta/Low'),
+    note('e', '#zeta/low'),
+    note('f', '#Émile'),
+    note('g', '#émile'),
+  ];
+  assert.deepEqual(
+    tagList(notes)
+      .map(({ name, fileIds }) => `${name} ${String(fileIds.length)}`)
+      .toSorted(),
+    [
+      'Zeta 2',
+      'Zeta/Low 2',
+      'area 3',
+      'area/Other 1',
+      'area/Topic 2',
+      'area/new 1',
+      'Émile 2',
+    ],
+  );
+});
+
 await test('the order of the notes does not change a name', () => {
   const notes = [note('a', '#work'), note('b', '#Work')];
   assert.equal(tagList(notes)[0]?.name, tagList(notes.toReversed())[0]?.name);
