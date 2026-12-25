@@ -37,9 +37,7 @@ import {
   notificationWorkerRole,
   notificationWorkerPassword,
 } from './notification-worker-role.ts';
-import { migratePortableMarkdown } from './portable-markdown-migration.ts';
 import { migrateNoteDocuments } from './note-document-migration.ts';
-import { migrateSearchIndex } from './search-index-migration.ts';
 import { postgresFailure } from './workspace-store/errors.ts';
 
 /** The name of the runtime role that the migration creates. */
@@ -61,7 +59,7 @@ export const authRole = 'notesapp_auth';
  * `migrations/meta/_journal.json`. The readiness probe compares its answer
  * with this constant, so one value describes the required set.
  */
-export const requiredSchemaVersion = 97;
+export const requiredSchemaVersion = 98;
 
 /**
  * One PostgreSQL advisory lock serializes every migration run.
@@ -265,9 +263,7 @@ export async function runMigrations(run: MigrationRun): Promise<void> {
         notificationWorkerPassword(run.runtimePassword),
       );
 
-    await migratePortableMarkdown(client, run.documents);
     await migrateNoteDocuments(client, run.documents);
-    await migrateSearchIndex(client);
     if (worker.rows[0]?.installed) await migrateTaskTimeZones(client);
   });
 }
