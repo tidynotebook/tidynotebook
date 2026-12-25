@@ -11,8 +11,9 @@
  * tool that joins or leaves the row therefore joins or leaves the palette in
  * the same change, and no second list can drift from the first.
  *
- * The row holds five groups: the headings, the marks of
- * a word, the shapes of a block, the table, and the move of a list item. Every
+ * The row holds six groups: the headings, the marks of
+ * a word, the shapes of a block, the table, the depth of a list item on a
+ * touch screen, and its move. Every
  * tool is a button of the row at every width. A row wider than the screen
  * scrolls sideways, so a new tool is one more entry here and never a menu that
  * covers the text.
@@ -35,6 +36,8 @@ import { tableActionRows } from './table-menu.ts';
 export type FormatTool = {
   readonly id: FormatActionId;
   readonly icon: ActionIconName;
+  /** A tool that a keyboard has a key for and a touch screen has not. */
+  readonly touchOnly?: true;
 };
 
 /** A tool of the row. */
@@ -70,8 +73,27 @@ export const formatToolbar: readonly (readonly FormatTool[])[] = [
     tool('quote', 'quote'),
   ],
   [tool('table', 'table')],
+  [
+    { ...tool('outdent-item', 'move-left'), touchOnly: true },
+    { ...tool('indent-item', 'move-right'), touchOnly: true },
+  ],
   [tool('move-item-up', 'move-up'), tool('move-item-down', 'move-down')],
 ];
+
+/**
+ * The groups that one device shows. The phone keyboard has no Tab key, so a
+ * touch screen has two more tools, and they keep their place outside a list:
+ * a tool that came and went would move the others under a finger.
+ */
+export function formatToolbarFor(
+  touch: boolean,
+): readonly (readonly FormatTool[])[] {
+  return touch
+    ? formatToolbar
+    : formatToolbar.filter((group) =>
+        group.every((tool) => tool.touchOnly !== true),
+      );
+}
 
 /**
  * The actions of a table, which the command palette offers while the caret is
@@ -123,6 +145,8 @@ const paletteWords: Readonly<Partial<Record<FormatActionId, string>>> = {
   'task-list': 'checklist todo checkbox',
   quote: 'quotation',
   table: 'grid columns rows',
+  'outdent-item': 'item list nest level unindent tab',
+  'indent-item': 'item list nest level sublist tab',
   'move-item-up': 'item list task block section paragraph reorder drag',
   'move-item-down': 'item list task block section paragraph reorder drag',
   'table-row-above': 'table add insert',
