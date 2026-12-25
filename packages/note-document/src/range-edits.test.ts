@@ -204,7 +204,7 @@ await test('text that a device typed beside a replaced range stays on its side',
       }
     }
 });
-await test('text that a device typed after one replaced character stays after it', () => {
+await test('text that a device typed before one replaced character stays before it', () => {
   for (const edit of Object.values(edits))
     for (const old of ['a', '😀', '👩‍👧', 'e\u0301'])
       for (const _round of rounds)
@@ -213,9 +213,9 @@ await test('text that a device typed after one replaced character stays after it
             edit,
             startDocument(`#${old} end`),
             [{ offset: 1, length: old.length, text: 'b' }],
-            { offset: 1 + old.length, length: 0, text: 'c' },
+            { offset: 1, length: 0, text: 'c' },
           ),
-          '#bc end',
+          '#cb end',
         );
 });
 await test('text that a device typed between two replaced ranges stays between them', () => {

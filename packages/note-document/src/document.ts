@@ -287,9 +287,8 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
  * A merge gives two texts with the same neighbour a random order. So the new
  * text goes in after the first character of the old text, where only old text
  * is beside it. Text that another device typed directly before or after the
- * old text then stays on its side of the new text. One character has no such
- * place. There the new text goes before it, so only text that was typed after
- * it keeps its side.
+ * old text then stays on its side of the new text. One character has no text
+ * after that place, so there only text that was typed before it keeps its side.
  */
 function replaceRange(
   live: Y.Text,
@@ -297,11 +296,10 @@ function replaceRange(
   { offset, length, text }: DocumentRangeEdit,
 ): void {
   const old = source.slice(offset, offset + length);
-  const first =
+  const head =
     text === ''
       ? 0
       : (graphemes.segment(old).containing(0)?.segment.length ?? 0);
-  const head = first < length ? first : 0;
   const tail = length - head;
   if (text !== '') live.insert(offset + head, text);
   if (tail > 0) live.delete(offset + head + text.length, tail);
