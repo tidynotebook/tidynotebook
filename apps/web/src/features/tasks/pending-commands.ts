@@ -69,7 +69,10 @@ function createHistory(done: ReadonlyMap<string, TaskCompletion>) {
         completion,
         edited: {
           due: (dueEdits.get(taskId) ?? 0) > after,
-          description: (descriptionEdits.get(taskId) ?? 0) > after,
+          // The queue does not know the saved edits after a completion that is
+          // not in it. The numbers of the checks can then name other steps.
+          description:
+            after === 0 || (descriptionEdits.get(taskId) ?? 0) > after,
         },
       };
     },
@@ -101,10 +104,13 @@ export function applyPendingTasks(
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;
-        if ((byId.get(task.id)?.revision ?? 0) > task.revision) continue;
+        const before = byId.get(task.id);
+        if ((before?.revision ?? 0) > task.revision) continue;
         byId.set(task.id, task);
-        if (accepted.kind === 'completed')
+        if (accepted.kind === 'completed') {
           done.set(accepted.completion.id, accepted.completion);
+          history.complete(accepted.completion, sequence);
+        } else if (before) history.edit(before, task, sequence);
         if (accepted.kind === 'reopened') done.delete(accepted.completionId);
       } else if ('taskIds' in accepted) {
         for (const id of accepted.taskIds) purge(id);

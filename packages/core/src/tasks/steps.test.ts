@@ -3,7 +3,7 @@ import test from 'node:test';
 import { completeTask } from './complete.ts';
 import { createTask } from './create.ts';
 import { reopenTask } from './lifecycle.ts';
-import { checkSteps, uncheckSteps } from './steps.ts';
+import { checkSteps, hasSteps, uncheckSteps } from './steps.ts';
 
 const description = [
   'Bring [x] and `- [x]`',
@@ -131,4 +131,12 @@ await test('reopen brings the checks back, but not over a later edit', () => {
   assert.equal(reopened(unchecked, { description: true }), unchecked);
   const checkedAgain = unchecked.replace('* [ ]', '* [x]');
   assert.equal(reopened(checkedAgain), checkedAgain);
+});
+
+await test('a box is a step in each list and in a code block', () => {
+  for (const line of ['- [ ] One', '  * [x] One', '1. [ ] One', '- [X]'])
+    assert.ok(hasSteps(`Words\n${line}`), line);
+  assert.ok(hasSteps('```\n- [ ] One\n```'));
+  for (const line of ['', 'One', '[ ] One', '- [] One', '- [x]One'])
+    assert.ok(!hasSteps(line), line);
 });

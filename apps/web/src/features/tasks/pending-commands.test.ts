@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Task } from '@tidynotebook/core';
+import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
 import { applyPendingTasks } from './pending-commands.ts';
 
@@ -98,5 +98,94 @@ await test('waiting changes show the steps as the server will save them', () => 
   assert.equal(
     shownAfter(describe('- [x] All'), complete, reopen),
     '- [x] All',
+  );
+});
+
+type Answer = NonNullable<TaskQueueEntry['accepted']>;
+
+const next: Task = {
+  ...task,
+  description: cleared,
+  revision: 2,
+  due: { date: '2026-12-05' },
+  occurrenceId: '0c2f4b0e-55b6-4c44-8f0e-6a3f3a3f1d10',
+};
+const completion: TaskCompletion = {
+  id: 'done',
+  taskId: task.id,
+  workspaceId: task.workspaceId,
+  occurrenceId: task.occurrenceId,
+  due: task.due,
+  completedBy: 'owner',
+  completedAt: '2026-12-04T09:00:00.000Z',
+  checkedSteps: [0],
+};
+
+function shownFrom(
+  saved: Task,
+  completions: readonly TaskCompletion[],
+  queue: readonly (readonly [QueuedTaskCommand, Answer?])[],
+) {
+  const { tasks } = applyPendingTasks(
+    [saved],
+    completions,
+    queue.map(([command, accepted], index) => ({
+      sequence: index + 1,
+      digest: '',
+      refusal: null,
+      conflicts: [],
+      mutationId: command.body.mutationId,
+      command,
+      ...(accepted && { accepted }),
+    })),
+    'owner',
+    'workspace',
+    'owner',
+    () => 'UTC',
+    Date.parse('2026-12-04T10:00:00Z'),
+  );
+  return tasks[0]?.description;
+}
+
+await test('a reopen of a saved completion checks no step before the answer', () => {
+  const longer = '- [ ] Zero\n- [ ] Kitchen\n- [ ] Hall';
+  assert.equal(
+    shownFrom(
+      { ...next, description: longer, revision: 3 },
+      [completion],
+      [[reopen]],
+    ),
+    longer,
+  );
+  assert.equal(shownFrom(next, [completion], [[reopen]]), cleared);
+});
+
+await test('a reopen puts the checks back after the answer to a completion', () => {
+  const answered: Answer = {
+    kind: 'completed',
+    task: next,
+    completion,
+  };
+  assert.equal(
+    shownFrom(task, [], [[complete, answered], [reopen]]),
+    task.description,
+  );
+  const longer = '- [ ] Zero\n- [ ] Kitchen\n- [ ] Hall';
+  const edited: Task = { ...next, description: longer, revision: 3 };
+  assert.equal(
+    shownFrom(edited, [completion], [[complete, answered], [reopen]]),
+    longer,
+  );
+  assert.equal(
+    shownFrom(
+      task,
+      [],
+      [
+        [complete, answered],
+        [describe(longer), { kind: 'applied', task: edited, conflicts: [] }],
+        [reopen],
+      ],
+    ),
+    longer,
   );
 });

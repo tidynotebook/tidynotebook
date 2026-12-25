@@ -84,11 +84,14 @@ The list shows how many steps are done, for example `2/5`.
 
 The app keeps the steps in the description as Markdown check boxes, such as
 `- [ ] Book the hall`. You can also paste such a list into the description. You
-can check off the steps of a completed to-do too.
+can check off the steps of a completed to-do too. Each check box at the start of a
+list item is a step, also in a numbered list, a list inside a list and a code
+block.
 
 When you finish a to-do that repeats, all its steps are open again for the next
 date. If you reopen it, the checks come back, unless you changed the description
-after you finished it.
+after you finished it. If you reopen it while you are offline, the checks can come
+back only when you are online again.
 
 ## Make a to-do from a note
 

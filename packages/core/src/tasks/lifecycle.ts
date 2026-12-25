@@ -7,7 +7,7 @@ import {
 import { followingOccurrenceId } from './occurrence.ts';
 import { checkSteps, uncheckSteps } from './steps.ts';
 
-export { stepLine } from './steps.ts';
+export { hasSteps, stepLine } from './steps.ts';
 
 export type CompletionChange =
   | { readonly kind: 'unchanged' }

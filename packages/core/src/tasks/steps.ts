@@ -10,6 +10,9 @@
 export const stepLine =
   /^([ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+\[)([ xX])\](?:[ \t\r]([^]*))?$/;
 
+export const hasSteps = (description: string) =>
+  description.split('\n').some((line) => stepLine.test(line));
+
 function markSteps(
   description: string,
   markOf: (index: number, done: boolean) => boolean,

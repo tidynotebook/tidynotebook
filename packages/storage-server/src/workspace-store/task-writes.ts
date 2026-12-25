@@ -8,6 +8,7 @@ import {
   createTask,
   fail,
   floatingTimeAt,
+  hasSteps,
   ok,
   reopenTask,
   replayedOutcome,
@@ -105,6 +106,12 @@ function completionFields(before: Task, after: Task): readonly string[] {
   const moved = after.reminders.some(
     (reminder, index) => reminder !== before.reminders[index],
   );
+  // A check that was made for the other date must not reach this one, also when
+  // no step had a check.
+  const isDescriptionChanged =
+    before.description !== after.description ||
+    (before.occurrenceId !== after.occurrenceId &&
+      hasSteps(before.description));
   return [
     'state',
     'occurrenceId',
@@ -112,7 +119,7 @@ function completionFields(before: Task, after: Task): readonly string[] {
     ...(JSON.stringify(before.due) === JSON.stringify(after.due)
       ? []
       : ['due']),
-    ...(before.description === after.description ? [] : ['description']),
+    ...(isDescriptionChanged ? ['description'] : []),
   ];
 }
 
