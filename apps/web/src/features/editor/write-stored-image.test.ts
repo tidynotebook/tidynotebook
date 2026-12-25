@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test';
 import { contentDigest } from '@tidynotebook/core';
 import { openBoundNote } from '@tidynotebook/editor';
 import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
+import type { LocalStore } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { configureClient } from '@tidynotebook/api-client';
 import { holdOpenNote } from '../../lib/open-note-lock.ts';
@@ -185,6 +186,26 @@ await test('a note that is not here says what the person can do', async (t) => {
   }
 });
 
+/** Another device moves the note to Trash. */
+async function trashElsewhere(
+  store: LocalStore,
+  fileId: string,
+): Promise<void> {
+  const from = await store.readCursor(...area);
+  const file = {
+    fileId,
+    path: 'Plan.md',
+    fileKind: 'note' as const,
+    deleted: true,
+    revisionId: 'trash',
+    digest: await contentDigest('one'),
+    text: 'one',
+    document: null,
+  };
+  const changes = [{ file, purgedFileId: null }];
+  assert.ok(await store.applyRemoteChanges(...area, changes, '1', from));
+}
+
 await test('a refused save and a Trash on another device keep the note in Trash', async (t) => {
   const { store, fileId, document, write, text, saves } = await deviceWith(
     t,
@@ -210,23 +231,33 @@ await test('a refused save and a Trash on another device keep the note in Trash'
   await store.checkpoint(draft, null, { kind: 'document', epoch: 1 });
   const mutationId = (await store.pending(...area))[0]?.input.mutationId ?? '';
   await store.markConflict('me', mutationId, { errorCode: 'quota' });
-  const from = await store.readCursor(...area);
-  const file = {
-    fileId,
-    path: 'Plan.md',
-    fileKind: 'note' as const,
-    deleted: true,
-    revisionId: 'trash',
-    digest: await contentDigest('one'),
-    text: 'one',
-    document: null,
-  };
-  const changes = [{ file, purgedFileId: null }];
-  assert.ok(await store.applyRemoteChanges(...area, changes, '1', from));
+  await trashElsewhere(store, fileId);
   await store.discardQueueEntry('me', mutationId, 'drop');
-  assert.ok('place' in (await write(null)));
+  assert.deepEqual(await write(null), {
+    problem: 'The note is in Trash. Restore it, then try again.',
+    canRetry: true,
+  });
   assert.deepEqual(await saves(), []);
-  assert.equal(await text(), `one two\n\n${markdown}\n`);
+  assert.equal(await text(), 'one two');
+});
+
+await test('an image waits in a note that goes to Trash while it is written', async (t) => {
+  const { store, fileId, text, saves } = await deviceWith(t, 'one');
+  const late: typeof store = {
+    ...store,
+    appendNoteWork: async (...input) => {
+      const stored = await store.appendNoteWork(...input);
+      await trashElsewhere(store, fileId);
+      return stored;
+    },
+  };
+  const note = { accountId: 'me', workspaceId: 'area', fileId, name: 'Plan' };
+  assert.ok('place' in (await writeStoredImage(late, note, image, null)));
+  assert.deepEqual(await saves(), []);
+  assert.equal(await text(), `one\n\n${markdown}\n`);
+  assert.deepEqual(await store.waitingWords(...area), [
+    { fileId, sendsAtStart: false },
+  ]);
 });
 
 await test('words that a Discard left do not go out with an image', async (t) => {
