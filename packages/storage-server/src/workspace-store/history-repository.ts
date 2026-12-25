@@ -49,6 +49,16 @@ function contributorOf(person: {
   };
 }
 
+/** No person wrote a version in which the server only updated links. */
+function contributorsOf(
+  version: { readonly id: string; readonly linkUpdate: boolean },
+  people: ReadonlyMap<string, readonly Parameters<typeof contributorOf>[0][]>,
+): ReturnType<typeof contributorOf>[] {
+  return version.linkUpdate
+    ? []
+    : (people.get(version.id) ?? []).map(contributorOf);
+}
+
 /** The revisions that a connected app made, with the name that the reader may see. */
 async function revisionApps(
   { client, workspaceId }: RepositoryContext,
@@ -314,6 +324,7 @@ export function historyRepository(
         message: string | null;
         restoredFrom: string | null;
         merged: boolean;
+        linkUpdate: boolean;
         size: string;
         markdown: string | null;
         objectId: string | null;
@@ -383,9 +394,7 @@ export function historyRepository(
           digest: row.contentDigest,
           size: Number(row.size),
           actorAccountId: row.actorAccountId,
-          contributors: (contributorsByRevision.get(row.id) ?? []).map(
-            contributorOf,
-          ),
+          contributors: contributorsOf(row, contributorsByRevision),
           ...apps.get(row.id),
           clientTime: row.clientTime.toISOString(),
           serverTime: row.serverTime.toISOString(),

@@ -1033,13 +1033,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 318
+      "size": 317
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 201
+      "size": 200
     },
     {
       "rule": "max-lines-per-function",

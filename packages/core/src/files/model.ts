@@ -243,6 +243,8 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly documents: readonly DocumentWrite[];
   /** The saves of the request that the workspace held before it. */
   readonly held?: HeldSaves | null;
+  /** The server made this changeset to update links. No request can say so. */
+  readonly linkUpdate?: boolean;
 };
 
 /**

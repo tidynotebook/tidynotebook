@@ -18531,7 +18531,7 @@ export const operations: readonly OperationEntry[] = [
                   },
                   "contributors": {
                     "type": "array",
-                    "description": "The contributors to this revision, resolved against current membership.",
+                    "description": "The contributors to this revision, resolved against current membership. Empty for a revision in which the server only updated links.",
                     "items": {
                       "type": "object",
                       "description": "A contributor in History. A former member has no name or account ID in this view.",

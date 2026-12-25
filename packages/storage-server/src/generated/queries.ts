@@ -1,9 +1,5 @@
 // Written by `pnpm db:types`.
 export type Queries = {
-  "\n          select 'note' as kind, f.id, f.path\n          from files f\n          join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id\n          where f.workspace_id = $1 and f.id = any($2::uuid[])\n            and f.kind = 'note' and not f.deleted\n          union all\n          select 'attachment', r.id, f.path\n          from revisions r\n          join files f on f.workspace_id = r.workspace_id and f.id = r.file_id\n          where r.workspace_id = $1 and r.id = any($3::uuid[])\n            and f.kind = 'attachment' and not f.deleted /* not null: kind, id, path */": {
-    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
-    row: { kind: string; id: string; path: string; };
-  };
   "\n      SELECT r.id AS revision_id, r.deleted, r.content_digest AS digest,\n             r.path,\n             c.size, c.object_id,\n             ao.media_type, ao.state\n      FROM revisions r\n      JOIN contents c ON c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n      JOIN attachment_objects ao ON ao.workspace_id = c.workspace_id AND ao.id = c.object_id\n      WHERE r.workspace_id = $1 AND r.id = $2 /* not null: object_id */\n    ": {
     values: readonly [string | null, string | null];
     row: { revision_id: string; deleted: boolean; digest: string; path: string; size: string; object_id: string; media_type: string; state: "temporary" | "finalized" | "unavailable"; };
@@ -11,10 +7,6 @@ export type Queries = {
   "\n      select f.workspace_id, f.id as file_id, f.head_revision_id\n      from files f\n      where f.kind = 'note'\n        and f.head_revision_id is not null\n        and not exists (\n          select 1 from note_documents d\n          where d.workspace_id = f.workspace_id and d.file_id = f.id\n        )\n      order by f.workspace_id, f.id\n    ": {
     values: readonly [];
     row: { workspace_id: string; file_id: string; head_revision_id: string | null; };
-  };
-  "\n    select f.path, f.head_revision_id,\n           case when octet_length(c.markdown) <= $3 then c.markdown end as markdown\n    from files f\n    join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id\n    join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n    where f.workspace_id = $1 and f.id = $2\n      and f.kind = 'note' and not f.deleted /* not null: head_revision_id */": {
-    values: readonly [string | null, string | null, number | null];
-    row: { path: string; head_revision_id: string; markdown: string | null; };
   };
   "SELECT * FROM attachment_objects WHERE workspace_id = $1 AND id = $2 FOR UPDATE": {
     values: readonly [string | null, string | null];
@@ -72,9 +64,9 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { id: string; markdown: string; };
   };
-  "SELECT r.id, r.file_id AS \"fileId\", r.path, r.deleted,\n       r.content_digest AS \"contentDigest\", r.actor_account_id AS \"actorAccountId\",\n       r.client_time AS \"clientTime\", r.server_time AS \"serverTime\", r.message,\n       r.restored_from AS \"restoredFrom\", r.merged, c.size, c.markdown,\n       c.object_id AS \"objectId\"\n  FROM revisions r\n  CROSS JOIN LATERAL (\n    SELECT c.size, c.markdown, c.object_id FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE r.workspace_id = $1 AND r.file_id = $2\n    AND ($3::uuid IS NULL OR (r.server_time, r.id) < (\n      SELECT r_cur.server_time, r_cur.id FROM revisions r_cur\n      WHERE r_cur.workspace_id = $1 AND r_cur.id = $3::uuid\n    ))\n    AND (\n      r.document_epoch IS NULL\n      OR r.message IS NOT NULL\n      OR r.restored_from IS NOT NULL\n      OR NOT EXISTS (\n        SELECT 1\n        FROM revision_parents AS edge\n        CROSS JOIN LATERAL (\n          SELECT parent.file_id, parent.content_digest, parent.path, parent.deleted\n          FROM revisions AS parent\n          WHERE parent.workspace_id = edge.workspace_id\n            AND parent.id = edge.parent_id\n          LIMIT 1\n        ) AS prior\n        WHERE edge.workspace_id = r.workspace_id\n          AND edge.child_id = r.id\n          AND edge.ordinal = 0\n          AND prior.file_id = r.file_id\n          AND prior.content_digest = r.content_digest\n          AND prior.path = r.path\n          AND prior.deleted = r.deleted\n      )\n    )\n  ORDER BY r.server_time DESC, r.id DESC\n  LIMIT $4": {
+  "SELECT r.id, r.file_id AS \"fileId\", r.path, r.deleted,\n       r.content_digest AS \"contentDigest\", r.actor_account_id AS \"actorAccountId\",\n       r.client_time AS \"clientTime\", r.server_time AS \"serverTime\", r.message,\n       r.restored_from AS \"restoredFrom\", r.merged,\n       r.link_update AS \"linkUpdate\", c.size, c.markdown,\n       c.object_id AS \"objectId\"\n  FROM revisions r\n  CROSS JOIN LATERAL (\n    SELECT c.size, c.markdown, c.object_id FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  WHERE r.workspace_id = $1 AND r.file_id = $2\n    AND ($3::uuid IS NULL OR (r.server_time, r.id) < (\n      SELECT r_cur.server_time, r_cur.id FROM revisions r_cur\n      WHERE r_cur.workspace_id = $1 AND r_cur.id = $3::uuid\n    ))\n    AND (\n      r.document_epoch IS NULL\n      OR r.message IS NOT NULL\n      OR r.restored_from IS NOT NULL\n      OR NOT EXISTS (\n        SELECT 1\n        FROM revision_parents AS edge\n        CROSS JOIN LATERAL (\n          SELECT parent.file_id, parent.content_digest, parent.path, parent.deleted\n          FROM revisions AS parent\n          WHERE parent.workspace_id = edge.workspace_id\n            AND parent.id = edge.parent_id\n          LIMIT 1\n        ) AS prior\n        WHERE edge.workspace_id = r.workspace_id\n          AND edge.child_id = r.id\n          AND edge.ordinal = 0\n          AND prior.file_id = r.file_id\n          AND prior.content_digest = r.content_digest\n          AND prior.path = r.path\n          AND prior.deleted = r.deleted\n      )\n    )\n  ORDER BY r.server_time DESC, r.id DESC\n  LIMIT $4": {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null];
-    row: { id: string; fileId: string; path: string; deleted: boolean; contentDigest: string; actorAccountId: string; clientTime: Date; serverTime: Date; message: string | null; restoredFrom: string | null; merged: boolean; size: string; markdown: string | null; objectId: string | null; };
+    row: { id: string; fileId: string; path: string; deleted: boolean; contentDigest: string; actorAccountId: string; clientTime: Date; serverTime: Date; message: string | null; restoredFrom: string | null; merged: boolean; linkUpdate: boolean; size: string; markdown: string | null; objectId: string | null; };
   };
   "SELECT r.id, r.file_id AS \"fileId\", r.path, r.deleted,\n       r.content_digest AS digest, r.message, r.restored_from AS \"restoredFrom\",\n       r.client_time AS \"clientTime\", r.server_time AS \"serverTime\",\n       r.document_epoch AS epoch, r.merged, c.kind, c.size, c.markdown,\n       c.object_id AS \"objectId\", d.bytes AS document\n  FROM (SELECT $1::uuid AS workspace_id, $2::uuid AS id OFFSET 0) q\n  CROSS JOIN LATERAL (\n    SELECT r.workspace_id, r.id, r.file_id, r.path, r.deleted, r.content_digest,\n           r.message, r.restored_from, r.client_time, r.server_time,\n           r.document_epoch, r.merged\n      FROM revisions r\n     WHERE r.workspace_id = q.workspace_id AND r.id = q.id\n     LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.kind, c.size, c.markdown, c.object_id FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  CROSS JOIN LATERAL (\n    SELECT f.head_revision_id FROM files f\n    WHERE f.workspace_id = r.workspace_id AND f.id = r.file_id\n    LIMIT 1\n  ) f\n  LEFT JOIN LATERAL (\n    SELECT d.bytes FROM note_documents d\n    WHERE d.workspace_id = r.workspace_id AND d.file_id = r.file_id\n      AND f.head_revision_id = r.id\n    LIMIT 1\n  ) d ON true": {
     values: readonly [string | null, string | null];
@@ -196,10 +188,6 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
   };
-  "insert into portable_markdown_migration_report\n               (workspace_id, source_path, reference)\n             select $1::uuid, $2::text, reference\n             from unnest($3::text[]) as unresolved(reference)\n             on conflict do nothing": {
-    values: readonly [string | null, string | null, readonly (string | null)[] | null];
-    row: {  };
-  };
   "insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, generation, due_at)\n       values ($1, $2, $3, $4, $5, clock_timestamp() + interval '1 hour') on conflict do nothing": {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
     row: {  };
@@ -228,10 +216,6 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
-  "insert into search_index\n       (workspace_id, file_id, revision_id, path, title, body, text_rule)\n     select f.workspace_id, f.id, f.head_revision_id, f.path, $4, $5, $6\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and f.head_revision_id = $3 and not f.deleted\n     for share\n     on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id, path = excluded.path,\n           title = excluded.title, body = excluded.body,\n           text_rule = excluded.text_rule": {
-    values: readonly [string | null, string | null, string | null, string | null, string | null, number | null];
-    row: {  };
-  };
   "insert into snapshots\n        (token_hash, workspace_id, account_id, cursor, item_count, page_size, expires_at, protocol_version, includes_notes, includes_tasks)\n      values ($1, $2, $3, $4::bigint, $5, $6, $7::timestamptz,$8,$9,$10)": {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null, number | null, number | null, Date | string | null, number | null, boolean | null, boolean | null];
     row: {  };
@@ -247,6 +231,10 @@ export type Queries = {
   "select\n          (select jsonb_build_object('notes', notes, 'attachments', attachments,\n            'skipped', jsonb_build_object('files', skipped_files, 'kinds', skipped_kinds))\n           from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3) as result,\n          (select jsonb_build_object('parts', parts, 'previousParts', previous_parts, 'generation', generation, 'closed', closed, 'sessionId', session_id,\n            'progress', case when total_files is not null then jsonb_build_object('files', committed_files, 'total', total_files,\n              'digest', archive_digest) end)\n           from public.archive_import_uploads where workspace_id = $1 and account_id = $2 and import_id = $3) as upload": {
     values: readonly [string | null, string | null, string | null];
     row: { result: unknown; upload: unknown; };
+  };
+  "select 'note' as kind, f.id, f.path\n     from files f\n     where f.workspace_id = $1 and f.id = any($2::uuid[])\n       and f.kind = 'note' and not f.deleted\n     union all\n     select 'attachment', r.id, f.path\n     from revisions r\n     join files f on f.workspace_id = r.workspace_id and f.id = r.file_id\n     where r.workspace_id = $1 and r.id = any($3::uuid[])\n       and f.kind = 'attachment' and not f.deleted\n     order by 1, 2 /* not null: kind, id, path */": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
+    row: { kind: string; id: string; path: string; };
   };
   "select (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->'query'->>'client_id' as client_id,\n      (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'userId' as user_id from auth_verification\n      where identifier = $1 and value like '{%' and (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'type' = 'authorization_code'\n      union all select client_id, user_id from auth_oauth_access_token where authorization_code_id = $1\n      union all select client_id, user_id from auth_oauth_refresh_token where authorization_code_id = $1 limit 1 /* not null: client_id, user_id */": {
     values: readonly [string | null];
@@ -348,10 +336,6 @@ export type Queries = {
     values: readonly [];
     row: { "?column?": number | null; };
   };
-  "select 1 from information_schema.columns\n     where table_schema = 'public' and table_name = 'search_index'\n       and column_name = 'text_rule'": {
-    values: readonly [];
-    row: { "?column?": number | null; };
-  };
   "select 1 from public.archive_import_uploads\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and not closed and committed_files = $4 and archive_digest = $5": {
     values: readonly [string | null, string | null, string | null, number | null, string | null];
     row: { "?column?": number | null; };
@@ -411,10 +395,6 @@ export type Queries = {
   "select c.cursor, c.entity_kind as kind, c.entity_id as id,\n       c.committed_at as at, c.revision_id as version, f.kind as file_kind, r.path,\n       (c.deleted or c.payload #>> '{task,trashedAt}' is not null) as deleted,\n       coalesce(c.payload #>> '{completion,taskId}', c.payload ->> 'taskId') as task_id,\n       c.payload #>> '{task,title}' as title,\n       (c.payload #>> '{task,revision}')::int as revision,\n       c.payload #>> '{task,state}' as state,\n       coalesce(c.payload #>> '{completion,id}', c.payload ->> 'completionId') as completion_id,\n       coalesce(c.payload #>> '{task,occurrenceId}', c.payload #>> '{completion,occurrenceId}', c.payload ->> 'occurrenceId') as occurrence_id\n     from sync_changes c\n     left join lateral (\n       select r.path from revisions r\n        where r.workspace_id=c.workspace_id and r.id=c.revision_id\n        limit 1\n     ) r on true\n     left join lateral (\n       select f.kind from files f\n        where f.workspace_id=c.workspace_id and f.id=c.entity_id\n        limit 1\n     ) f on true\n     where c.workspace_id=$1\n       and ($2::bigint is null or c.cursor > $2 or\n         (c.cursor = $2 and (c.entity_kind, c.entity_id) > ($3::sync_entity_kind, $4::uuid)))\n       and ($5::timestamptz is null or c.committed_at >= $5)\n       and (($6::boolean and c.entity_kind='file') or ($7::boolean and not c.visible_to_version_one))\n     order by c.cursor, c.entity_kind, c.entity_id\n     limit $8 /* not null: cursor, kind, id, at, deleted */": {
     values: readonly [string | null, string | number | bigint | null, "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge" | null, string | null, Date | string | null, boolean | null, boolean | null, string | number | bigint | null];
     row: { cursor: string; kind: "file" | "membership" | "task" | "task_completion" | "task_reopen" | "task_purge"; id: string; at: Date; version: string | null; file_kind: "note" | "attachment" | null; path: string | null; deleted: boolean; task_id: string | null; title: string | null; revision: number | null; state: string | null; completion_id: string | null; occurrence_id: string | null; };
-  };
-  "select c.markdown\n     from revisions r\n     join contents c\n       on c.workspace_id = r.workspace_id and c.digest = r.content_digest\n     where r.workspace_id = $1 and r.id = $2": {
-    values: readonly [string | null, string | null];
-    row: { markdown: string | null; };
   };
   "select case when $1::text is not null then set_config('statement_timeout', $1, $3) end,\n            case when $2::text is not null then set_config('lock_timeout', $2, $3) end": {
     values: readonly [string | null, string | null, boolean | null];
@@ -516,14 +496,6 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { head: string | null; epoch: number; role: string; writable: boolean; color_slot: number; };
   };
-  "select f.workspace_id, f.id as file_id,\n              f.head_revision_id as revision_id, f.path\n       from files f\n       left join search_index s\n         on s.workspace_id = f.workspace_id and s.file_id = f.id\n       where f.kind = 'note' and not f.deleted\n         and f.head_revision_id is not null\n         and (f.workspace_id, f.id) > ($2::uuid, $3::uuid)\n         and (s.file_id is null or s.text_rule < $1\n              or s.revision_id <> f.head_revision_id)\n       order by f.workspace_id, f.id\n       limit $4 /* not null: workspace_id, file_id, revision_id, path */": {
-    values: readonly [number | null, string | null, string | null, string | number | bigint | null];
-    row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
-  };
-  "select f.workspace_id, f.id as file_id,\n            f.head_revision_id as revision_id, f.path\n     from files f\n     where f.workspace_id = $1 and f.id = $2\n       and not f.deleted and f.head_revision_id is not null\n     /* not null: workspace_id, file_id, revision_id, path */": {
-    values: readonly [string | null, string | null];
-    row: { workspace_id: string; file_id: string; revision_id: string; path: string; };
-  };
   "select feature, reason, disabled_at as at from notesapp_disabled_features() /* not null: feature, reason, at */": {
     values: readonly [];
     row: { feature: string; reason: string; at: Date; };
@@ -543,6 +515,10 @@ export type Queries = {
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
+  };
+  "select file_id, revision_id, path, row_rule, markdown\n         from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n         /* not null: file_id, revision_id, path, markdown */": {
+    values: readonly [string | null, string | null, number | null, number | null, number | null];
+    row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
   };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];
@@ -1296,13 +1272,13 @@ export type Queries = {
     values: readonly [string | null, string | null, unknown];
     row: { notesapp_fill_note_tags: string | null; };
   };
+  "with actor as materialized (\n         select set_config('notesapp.account_id', $1, true) as account\n       )\n       select public.notesapp_fill_search_rows($2, $3)\n       from actor where actor.account <> ''": {
+    values: readonly [string | null, string | null, unknown];
+    row: { notesapp_fill_search_rows: number | null; };
+  };
   "with closed as (\n         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and (not $5 or committed_files = 0) returning session_id\n       ), queued as (\n         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)\n         select $1, $2, $4, action, case when action = 'session' then session_id end,\n           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action\n         on conflict do nothing\n       )\n       select exists (select 1 from closed) as closed": {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
-  };
-  "with head as (\n         select f.workspace_id, f.id from files f\n         where f.workspace_id = $1 and f.id = $2\n           and f.head_revision_id = $3 and not f.deleted\n         for share\n       ), gone as (\n         delete from search_index s using head\n         where s.workspace_id = head.workspace_id and s.file_id = head.id\n       )\n       select 1 from head": {
-    values: readonly [string | null, string | null, string | null];
-    row: { "?column?": number | null; };
   };
   "with history as (\n       select revision, command,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))\n     ) select coalesce(max(revision) filter (where command='edit'),0) >\n              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited\n       from history": {
     values: readonly [string | null, string | null];

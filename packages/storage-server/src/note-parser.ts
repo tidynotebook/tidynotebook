@@ -13,9 +13,13 @@ import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { OperationalError } from '@tidynotebook/core';
 import {
   extractTags,
+  type LegacyReferenceMap,
   MarkdownLimitError,
   type MarkdownLimitReason,
+  migrateLegacyReferences,
   parseMarkdown,
+  type PortableMigration,
+  prepareLegacyReferenceMigration,
   type ReferenceRewrite,
   type RelativeReference,
   relativeReferences,
@@ -69,7 +73,20 @@ type NoteRequest =
       readonly path: string;
       readonly movedPaths: ReadonlyMap<string, string>;
       readonly nextPath: string | undefined;
+    }
+  | { readonly kind: 'old-links'; readonly text: string; readonly path: string }
+  | {
+      readonly kind: 'update-old-links';
+      readonly text: string;
+      readonly path: string;
+      readonly targets: LegacyReferenceMap;
     };
+
+/** The notes and the attachments that the links of version 0.1.0 name. */
+export type OldLinks = {
+  readonly noteIds: readonly string[];
+  readonly attachmentIds: readonly string[];
+};
 
 type NoteResult = {
   readonly searchable?: SearchableNote;
@@ -77,6 +94,8 @@ type NoteResult = {
   readonly renamed?: TagTextRename;
   readonly rewrite?: ReferenceRewrite;
   readonly references?: readonly RelativeReference[];
+  readonly oldLinks?: OldLinks;
+  readonly updated?: PortableMigration;
 };
 
 type NoteAnswer =
@@ -132,6 +151,23 @@ function parse(request: NoteRequest): NoteResult {
           request.path,
           request.movedPaths,
           request.nextPath,
+        ),
+      };
+    case 'old-links': {
+      const found = prepareLegacyReferenceMigration(request.text, request.path);
+      return {
+        oldLinks: {
+          noteIds: [...found.noteIds],
+          attachmentIds: [...found.attachmentIds],
+        },
+      };
+    }
+    case 'update-old-links':
+      return {
+        updated: migrateLegacyReferences(
+          request.text,
+          request.path,
+          request.targets,
         ),
       };
   }
@@ -347,6 +383,35 @@ export async function readReferences(
   if (references === undefined)
     throw new Error('Tidy Notebook: the note parser gave no references.');
   return references;
+}
+
+/** The targets of the links of version 0.1.0, read in the worker. */
+export async function readOldLinks(
+  text: string,
+  path: string,
+): Promise<OldLinks> {
+  const { oldLinks } = await parseNote(
+    { kind: 'old-links', text, path },
+    'worker',
+  );
+  if (oldLinks === undefined)
+    throw new Error('Tidy Notebook: the note parser gave no old links.');
+  return oldLinks;
+}
+
+/** `migrateLegacyReferences`, in the worker for a note of any length. */
+export async function updateOldLinks(
+  text: string,
+  path: string,
+  targets: LegacyReferenceMap,
+): Promise<PortableMigration> {
+  const { updated } = await parseNote(
+    { kind: 'update-old-links', text, path, targets },
+    'worker',
+  );
+  if (updated === undefined)
+    throw new Error('Tidy Notebook: the note parser gave no new links.');
+  return updated;
 }
 
 /** `rewriteRelativeReferences`, with a large note in the worker. */

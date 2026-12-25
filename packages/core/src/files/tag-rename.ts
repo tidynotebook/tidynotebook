@@ -187,6 +187,11 @@ export const maxRenameExceptionPageSize = 100;
 const stepMs = 2000;
 /** The first page of a preview is short, because a person waits for it. */
 const firstPageMs = 300;
+/**
+ * The rest after each note, as a part of the time that the note took. A busy
+ * server takes longer for a note and then gets a longer rest for other saves.
+ */
+const restPerWork = 1;
 const attempts = 3;
 /** The largest edit of one document, and how many of them one note takes. */
 const editsAtOnce = 100;
@@ -551,6 +556,11 @@ function nextNotes(
   );
 }
 
+const rest = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
 /**
  * Renames, or undoes, some notes of a rename, and gives its state after them.
  *
@@ -574,8 +584,11 @@ export async function stepTagRename(
   const end = Date.now() + stepMs;
   let done: Result<void> = ok(undefined);
   for (const note of notes) {
+    const started = Date.now();
     done = await stepNote(step, note);
-    if (!done.ok || Date.now() >= end) break;
+    const now = Date.now();
+    if (!done.ok || now >= end) break;
+    await rest((now - started) * restPerWork);
   }
   const last = await nextNotes(store, actor, workspaceId, renameId, action, {
     hint: 'sent',

@@ -611,6 +611,18 @@ await test('patch resolves original anchors once, preserves exact text and accep
   );
   assert.equal(answer.isError, undefined, JSON.stringify(answer));
   assert.equal(saved, '>first new last!');
+  const line = await incremental(
+    'patch_note',
+    {
+      changes: [
+        { operation: 'replace', anchor: 'to the south', text: 'to the east' },
+        { operation: 'replace', anchor: 'area is north', text: 'area is far' },
+        { operation: 'replace', anchor: 'of the lake', text: 'of the lake' },
+      ],
+    },
+    'The area is north of the lake and to the south.',
+  );
+  assert.equal(line.saved, 'The area is far of the lake and to the east.');
   const ends = await incremental(
     'patch_note',
     {

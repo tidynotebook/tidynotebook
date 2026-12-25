@@ -64,6 +64,7 @@ export type MaintenanceJob =
   | 'oauth-clients'
   | 'oauth-repeats'
   | 'usage'
+  | 'notes'
   | 'workspace-erasure';
 
 /** A cleanup step of an import that can fail after the import answered. */
