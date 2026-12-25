@@ -16,6 +16,7 @@ import {
   missingPartsOf,
   openRegistrationMissingText,
   profileNameProblem,
+  refusedInvitation,
   resetTokenOf,
   verificationTokenOf,
   verificationRecoveryOf,
@@ -105,6 +106,15 @@ await test('the token of an invitation comes from the fragment only', () => {
   assert.equal(invitationTokenOf('#short'), null);
   assert.equal(invitationTokenOf(''), null);
   assert.equal(invitationTokenOf(`#${token}x`), null);
+});
+
+await test('a signed-in person who used the invitation reads where the workspace is', () => {
+  const signedIn = refusedInvitation(true);
+  assert.match(signedIn.message, /The workspace is in your list/);
+  assert.equal(signedIn.action, 'Open Tidy Notebook');
+  const signedOut = refusedInvitation(false);
+  assert.doesNotMatch(signedOut.message, /workspace/);
+  assert.equal(signedOut.action, 'Go to my notes');
 });
 
 await test('a name that repeats the address is no name', () => {
