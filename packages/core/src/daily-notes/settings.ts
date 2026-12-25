@@ -7,11 +7,12 @@
  * of the table binds them again.
  *
  * Both use cases need the `read` action only. The settings are a choice of
- * the member about their own work, and they change no note.
+ * the member about their own work, and they change no note. A viewer makes no
+ * notes, so a viewer reads the settings and does not change them.
  */
 import type { Actor } from '../identity/actor.ts';
 import { fail, ok, type Result } from '../files/model.ts';
-import { permitRead } from '../files/permit.ts';
+import { permitOwnSettings, permitRead } from '../files/permit.ts';
 import type { FileRecord, WorkspaceStore } from '../files/ports.ts';
 import { defaultDailyNoteSettings, type DailyNoteSettings } from './model.ts';
 import { dailyNoteLayoutProblem } from './path.ts';
@@ -66,7 +67,7 @@ export function updateDailyNoteSettings(
     actor,
     workspaceId,
     async (tx) => {
-      const permitted = await permitRead(tx, actor, workspaceId);
+      const permitted = await permitOwnSettings(tx, actor, workspaceId);
       if (!permitted.ok) return permitted;
       if (dailyNoteLayoutProblem(settings) !== null)
         return fail('invalid_path');

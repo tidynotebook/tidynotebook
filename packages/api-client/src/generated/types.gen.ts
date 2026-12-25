@@ -15240,6 +15240,10 @@ export type PurgeFilesErrors = {
      */
     403: ProblemDetails;
     /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
      * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
@@ -15314,6 +15318,10 @@ export type PreviewPurgeErrors = {
      * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
     /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */

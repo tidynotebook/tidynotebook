@@ -33,3 +33,18 @@ export async function permitRead(
   if (role === null) return fail('forbidden');
   return authorize(actor, workspaceId, role, 'read');
 }
+
+/**
+ * Checks that the actor may change the settings that they keep in this
+ * workspace. These settings say where new notes go and what they start with.
+ * A viewer makes no notes, and the row policies refuse the change.
+ */
+export async function permitOwnSettings(
+  tx: Pick<WorkspaceTransaction, 'role'>,
+  actor: Actor,
+  workspaceId: string,
+): Promise<Result<void>> {
+  const permitted = await permitRead(tx, actor, workspaceId);
+  if (permitted.ok && (await tx.role()) === 'viewer') return fail('forbidden');
+  return permitted;
+}
