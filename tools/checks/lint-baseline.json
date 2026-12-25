@@ -63,12 +63,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "function `incrementalTool`",
-      "size": 185
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "async function",
       "size": 195
@@ -125,7 +119,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 847
+      "size": 838
     },
     {
       "rule": "max-lines-per-function",
@@ -811,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 850
+      "size": 837
     },
     {
       "rule": "complexity",

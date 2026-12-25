@@ -14,6 +14,7 @@ import type {
   PreferencesChange,
   ImportedPalette,
   LegalDocuments,
+  NewApiKey,
   StoredInstallationSettings,
   Result,
   UsageMeter,
@@ -36,7 +37,6 @@ import {
   revokeOtherSessions,
   revokeSession,
   updatePreferences,
-  type NewApiKey,
 } from '@tidynotebook/core';
 import { requireActor, requireSessionActor } from '../auth/actor.ts';
 import { newApiKeySecret } from '../auth/api-key-secrets.ts';

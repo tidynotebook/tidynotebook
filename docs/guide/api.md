@@ -129,6 +129,55 @@ some storage, and send the step again.
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 
+## Add a line to a note
+
+One request adds a line to your daily note of today:
+
+```bash
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"text":"- Buy milk"}' "$WORKSPACE/daily-note/append"
+```
+
+If the note is not there yet, the request makes it. It uses the folder, the name
+and the template of your [daily notes](daily-notes.md). You do not need to read
+the note first, so an app on your phone that can send a web request can do this
+too.
+
+To add the line to another note, use the `fileId` of that note:
+
+```bash
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"text":"- Buy milk","heading":"## Shopping"}' \
+  "$WORKSPACE/files/your-file-id/append"
+```
+
+Only `text` is necessary. These fields work in both requests:
+
+- **`heading`** puts the line at the end of one section. Write the complete line
+  of the heading. If the note does not have this heading one time, nothing is
+  saved. For a heading that is there more than one time, add its number as
+  `headingOccurrence`.
+- **`mutationId`** is a new UUID that you make. If you get no answer, send the
+  same request again. The server then adds the line only one time.
+
+These fields are only for the daily note:
+
+- **`date`** is another day, such as `2030-01-31`.
+- **`timeZone`** decides which day is today, such as `Asia/Kolkata`. If you leave
+  it out, the server uses the time zone of your account, and UTC if your account
+  has none.
+
+A line goes after all that the note has at that moment. If two programs add a
+line at the same time, the note keeps both, also when the first one makes the
+daily note. If the folder is read-only for apps, you get the error **403** with
+the code `read_only_folder`, and nothing is saved.
+
+Each request makes a version in the history of the note, with your name. Each
+version uses storage for the whole text of the note, so a program that writes
+often needs short notes. Use the daily note, or a new note for each week. When a
+note has 1 MB of text, you get the error **422** with the code
+`unrenderable_note`, and nothing is saved.
+
 ## Add and change notes
 
 A program sends a note as plain Markdown. This Python program adds a note,
@@ -231,7 +280,8 @@ call("DELETE", note, change(), version=file["headRevisionId"])
 - **Do not write a large note again and again.** A note keeps each change in its
   history. For example, a table of 300 rows that changes completely adds about
   19 KB each time. After about 430 such changes the note is full, and then
-  people cannot write in it. Make a new note for each day or each run.
+  people cannot write in it. [Add only the new lines](#add-a-line-to-a-note),
+  or make a new note for each day or each run.
 - **A note can have 1 MB of text.** This is 1,048,576 bytes, and a letter such as
   `é` has 2 bytes. A complete request can also have 1,048,576 bytes, so the
   largest text is a little smaller. The owner of a server can

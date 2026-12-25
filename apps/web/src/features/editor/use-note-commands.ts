@@ -18,6 +18,7 @@ import { formatPaletteRows } from '../../lib/format-toolbar.ts';
 import { baseNameOf, displayNoteName, folderOf } from '../../lib/note-name.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { downloadNote, transferFailureMessage } from '../export/export.ts';
+import { useNoteCopies } from '../share-note/use-note-copies.tsx';
 import { duplicateNote } from '../notes/duplicate-note.ts';
 import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { useCopyNote } from './copy-note.tsx';
@@ -31,7 +32,6 @@ import type { NoteSession } from './note-session.ts';
 import { useBlockActions } from './use-block-actions.tsx';
 import { useMakeTask } from './use-make-task.tsx';
 import { useHeadingLinks } from './use-heading-links.tsx';
-import { usePrintNote } from './use-print-note.ts';
 
 export type NoteCommandsInput = {
   readonly source: {
@@ -86,6 +86,7 @@ export function useNoteCommands({
   readonly nameInputRef: RefObject<HTMLInputElement | null>;
   readonly fileInputRef: RefObject<HTMLInputElement | null>;
   readonly toast: ReactNode;
+  readonly dialog: ReactNode;
 } {
   const { store, accountId, workspaceId, fileId } = source;
   const navigate = useNavigate();
@@ -109,7 +110,8 @@ export function useNoteCommands({
   const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
   const block = useBlockActions(viewRef, removed);
   const makeTask = useMakeTask(viewRef, source, inputBlocked);
-  const printNote = usePrintNote(
+
+  const copies = useNoteCopies(
     { ...source, recentAttachments },
     textRef,
     pathRef,
@@ -168,7 +170,7 @@ export function useNoteCommands({
           setNotice(transferFailureMessage(failure));
         });
       },
-      printNote,
+      ...copies.actions,
       copyMarkdown: copy.run,
       publish: () => onPublish?.(),
       // The row of tools and the command palette both run the command that the
@@ -193,7 +195,7 @@ export function useNoteCommands({
       duplicate,
       onMoveToFolder,
       onPublish,
-      printNote,
+      copies.actions,
       copy.run,
       block.rows,
       headingLinks.action,
@@ -220,5 +222,6 @@ export function useNoteCommands({
     nameInputRef,
     fileInputRef,
     toast: makeTask.toast ?? headingLinks.toast ?? block.toast ?? copy.toast,
+    dialog: copies.dialog,
   };
 }

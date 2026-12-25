@@ -216,6 +216,17 @@ export function PrintIcon(props: IconProps): ReactNode {
   );
 }
 
+/** A box with an arrow out of its top, for the share window of the system. */
+export function ShareIcon(props: IconProps): ReactNode {
+  return (
+    <IconFrame {...props}>
+      <path d="M8 9H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2" />
+      <polyline points="8 6 12 2 16 6" />
+      <line x1="12" y1="2" x2="12" y2="14" />
+    </IconFrame>
+  );
+}
+
 /** A tray with an arrow out of it, for an import or an upload. */
 export function UploadIcon(props: IconProps): ReactNode {
   return (
