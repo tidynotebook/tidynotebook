@@ -536,7 +536,9 @@ class CodeControls {
 const languageTheme = EditorView.baseTheme({
   '.cm-np-code-actions': { display: 'flex', marginInlineStart: 'auto' },
   // On a narrow screen the name can lie over the end of a long fence line.
-  '.cm-np-code-language': { backgroundColor: 'var(--notes-surface)' },
+  '.cm-np-code-language:not(:hover) > span': {
+    backgroundColor: 'var(--notes-surface)',
+  },
   '.cm-np-code-language[hidden]': { display: 'none' },
   '.cm-np-code-bar:not(.cm-np-code-bar-active):not(:hover):not(:focus-within) .cm-np-code-language':
     { opacity: '0', pointerEvents: 'none' },
