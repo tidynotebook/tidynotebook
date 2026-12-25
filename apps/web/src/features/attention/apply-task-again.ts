@@ -1,17 +1,32 @@
-import { generateUUID, type Role, type Task } from '@tidynotebook/core';
+import { generateUUID, type Role } from '@tidynotebook/core';
 import type {
   LocalStore,
   QueuedTaskCommand,
   TaskQueueEntry,
 } from '@tidynotebook/sync';
 import { currentTasks } from '../tasks/current-tasks.ts';
+import type { ShownTask } from '../tasks/pending.ts';
 import { mergeLines } from './merge-lines.ts';
 
+/** The most characters that the server accepts in a description. */
+const longestDescription = 10_000;
+
+/** Says why the change does not fit in the newest description. */
+function lostWords(line: string | null) {
+  if (line === null) return 'The description changed in too many places';
+  return line.trim()
+    ? `This line changed or is gone: "${line.trim()}"`
+    : 'An empty line changed or is gone';
+}
+
 /**
- * Puts the changed lines of the description in the newest one. Answers the
- * line that the change does not fit any more, and then changes nothing.
+ * Puts the changed lines of the description in the newest one. Answers why
+ * the change does not fit any more, and then changes nothing.
  */
-function rebase(command: QueuedTaskCommand, { description }: Task) {
+function rebase(
+  command: QueuedTaskCommand,
+  { description, startDescription }: ShownTask,
+) {
   if (command.operation !== 'updateTask' || command.before === undefined)
     return undefined;
   const change = command.body.command;
@@ -21,10 +36,15 @@ function rebase(command: QueuedTaskCommand, { description }: Task) {
     command.before,
     change.fields.description,
     description,
+    command.start,
   );
-  if ('lost' in merged) return merged.lost;
+  if ('lost' in merged) return lostWords(merged.lost);
+  if (merged.text.length > longestDescription)
+    return 'The description is too long with this change';
   change.fields.description = merged.text;
   command.before = description;
+  delete command.start;
+  if (startDescription !== undefined) command.start = startDescription;
   return undefined;
 }
 
@@ -58,7 +78,7 @@ export async function applyTaskAgain(
         if (lost !== undefined)
           return {
             mutationId,
-            message: `This line changed or is gone, so nothing was applied: "${lost.trim()}". Open the task to change it.`,
+            message: `${lost}. Nothing was applied. Open the task to change it.`,
           };
         copy.body.seenRevision = current.revision;
       }

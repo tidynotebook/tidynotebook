@@ -92,6 +92,9 @@ export function createTaskCommands({
         ...(command.kind === 'edit' &&
           command.fields.description !== undefined && {
             before: task.description,
+            ...(task.startDescription !== undefined && {
+              start: task.startDescription,
+            }),
           }),
       },
       follows,

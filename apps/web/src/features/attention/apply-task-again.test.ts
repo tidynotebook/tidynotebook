@@ -9,7 +9,7 @@ import { applyTaskAgain } from './apply-task-again.ts';
 
 const area = ['me', 'workspace'] as const;
 const base = '- [ ] One\n- [ ] Two\n- [ ] Three';
-const task: Task = {
+const plan: Task = {
   id: 'task',
   title: 'Plan the party',
   description: base,
@@ -35,7 +35,9 @@ async function setUp(
   t: TestContext,
   changes: readonly ((description: string) => string)[],
   theirs: string,
+  description = base,
 ) {
+  const task = { ...plan, description };
   const store = await openLocalStore('https://notes.example.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
@@ -81,6 +83,8 @@ async function setUp(
   await store.tasks.cacheOpenTasks(...area, [newest]);
   return {
     shown,
+    discard: (index: number) =>
+      store.tasks.resolve(...area, refused[index]?.mutationId ?? '', null),
     list: () => store.tasks.list(...area),
     again: async (index: number) => {
       const entry = (await store.tasks.list(...area)).find(
@@ -125,7 +129,10 @@ await test('a check mark for words that changed stays in Needs attention with a 
   const theirs = base.replace('One', 'One by Mia');
   const app = await setUp(t, [check('One')], theirs);
   const { message } = await app.again(0);
-  assert.match(message ?? '', /nothing was applied: "- \[ \] One"/);
+  assert.equal(
+    message,
+    'This line changed or is gone: "- [ ] One". Nothing was applied. Open the task to change it.',
+  );
   assert.equal((await app.shown()).description, theirs);
   assert.deepEqual(
     (await app.list()).map(({ refusal }) => refusal),
@@ -143,5 +150,63 @@ await test('new words go again beside the new words of another person', async (t
   assert.equal(
     (await app.shown()).description,
     '- [ ] One by Mia\n- [ ] Mine\n- [ ] Two\n- [ ] Three',
+  );
+});
+
+const calls = 'Call Bob\nBuy milk';
+const callAt = (time: string) => () => `Call Bob at ${time}\nBuy milk`;
+
+await test('a change goes in alone after an earlier one of the same line is discarded', async (t) => {
+  const theirs = 'Call Bob\nBuy milk and eggs';
+  const app = await setUp(
+    t,
+    [callAt('5'), callAt('5 pm'), callAt('6 pm')],
+    theirs,
+    calls,
+  );
+  await app.discard(0);
+  await app.discard(1);
+  assert.equal((await app.again(2)).message, undefined);
+  assert.equal(
+    (await app.shown()).description,
+    'Call Bob at 6 pm\nBuy milk and eggs',
+  );
+});
+
+await test('changes of one line that go again in their order leave one line', async (t) => {
+  const app = await setUp(
+    t,
+    [callAt('5'), callAt('5 pm')],
+    'Call Bob\nBuy milk and eggs',
+    calls,
+  );
+  await app.again(0);
+  await app.again(1);
+  assert.equal(
+    (await app.shown()).description,
+    'Call Bob at 5 pm\nBuy milk and eggs',
+  );
+});
+
+await test('a change that makes the description too long stays in Needs attention', async (t) => {
+  const theirs = `${'Mia '.repeat(2_000)}\n${base}`;
+  const app = await setUp(
+    t,
+    [(words) => `${words}\n${'Mine '.repeat(1_000)}`],
+    theirs,
+  );
+  assert.equal(
+    (await app.again(0)).message,
+    'The description is too long with this change. Nothing was applied. Open the task to change it.',
+  );
+  assert.equal((await app.shown()).description, theirs);
+  assert.equal((await app.list())[0]?.refusal, 'field_conflict');
+});
+
+await test('the message about an empty line has words', async (t) => {
+  const app = await setUp(t, [() => 'A\nB'], 'A\nMia\nB', 'A\n\nB');
+  assert.equal(
+    (await app.again(0)).message,
+    'An empty line changed or is gone. Nothing was applied. Open the task to change it.',
   );
 });

@@ -50,6 +50,11 @@ export type QueuedTaskCommand =
        * says which lines a change that goes again must put in the newest one.
        */
       before?: string;
+      /**
+       * The description before the first change of it that waited at that time.
+       * So the lines of `before` that a discarded change wrote are known.
+       */
+      start?: string;
     }
   | { operation: 'completeTask'; taskId: string; body: CompleteTaskInput }
   | { operation: 'reopenTask'; taskId: string; body: ReopenTaskInput }

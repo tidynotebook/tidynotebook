@@ -527,14 +527,19 @@ async function randomDay(t: TestContext, seed: number) {
   };
   /**
    * The last revision that the person can know of each field. A waiting change
-   * hides the newer values of its fields.
+   * hides the newer values of its fields. An open editor can know less than an
+   * earlier change, but the person knows what both showed.
    */
   const knownOf = ({ id, counted = [] }: ShownTask): Typed['known'] => {
     const { known } = of(id);
-    const fields = { title: known, description: known, priority: known };
+    const hidden: Typed['known'] = {};
     for (const change of counted)
-      Object.assign(fields, typed.get(change)?.known);
-    return fields;
+      for (const field of ['title', 'description', 'priority'] as const) {
+        const last = typed.get(change)?.known[field];
+        if (last !== undefined)
+          hidden[field] = Math.max(hidden[field] ?? 0, last);
+      }
+    return { title: known, description: known, priority: known, ...hidden };
   };
   const only = (known: Typed['known'], fields: Fields): Typed['known'] =>
     Object.fromEntries(
