@@ -4,8 +4,7 @@ import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { AddTaskEvent } from './add-task.ts';
 import { strandTask, strandedTask } from './coming-task.ts';
 import { newTaskBody } from './input.ts';
-import { saveTask, type LivePage } from './new-tasks.ts';
-import type { TaskListModel } from './use-task-list.ts';
+import { saveTask, type LivePage, type SavingPage } from './new-tasks.ts';
 
 /** A list whose saves end when the test says so. */
 function list() {
@@ -13,7 +12,7 @@ function list() {
   const tries: CreateTaskInput[] = [];
   const events: AddTaskEvent[] = [];
   const lastRead = { current: Promise.resolve() };
-  const page = {
+  const page: SavingPage = {
     accountId: 'me',
     workspaceId: 'workspace',
     list: { id: 'inbox' },
@@ -32,7 +31,7 @@ function list() {
         });
       },
     },
-  } as unknown as TaskListModel;
+  };
   const live: LivePage = { current: page };
   return {
     page,
@@ -40,7 +39,7 @@ function list() {
     tries,
     events,
     lastRead,
-    add(line: string, saved?: () => void) {
+    add: (line: string, saved?: () => void) => {
       const body = newTaskBody({
         deviceId: 'device',
         occurrenceId: 'occurrence',
@@ -53,7 +52,7 @@ function list() {
       });
       saveTask(page, live, 'workspace', body, { line, description: '' }, saved);
     },
-    async end(failure?: Error) {
+    end: async (failure?: Error) => {
       await settled();
       const next = ends.shift();
       assert.ok(next, 'a save runs');

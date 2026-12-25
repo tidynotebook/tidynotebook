@@ -24,8 +24,9 @@ export function WorkspaceToasts({
   readonly workspaceId: string;
 }): ReactNode {
   const { recoveryNotice } = useWorkspace();
-  const { pathname, state }: { pathname: string; state: unknown } =
-    useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const state: unknown = location.state;
   useEffect(() => leaveComingTask(pathname), [pathname]);
   const task = useSyncExternalStore(onStrandedTask, strandedTask);
   const joined =

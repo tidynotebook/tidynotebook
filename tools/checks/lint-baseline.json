@@ -655,7 +655,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 557
+      "size": 556
     },
     {
       "rule": "complexity",

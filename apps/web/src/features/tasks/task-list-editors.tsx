@@ -17,7 +17,7 @@ export function TaskAddLine({
   page: TaskListModel;
   live: LivePage;
 }) {
-  const { add, scope, view } = page;
+  const { add, scope } = page;
   const base = editorBase(page);
   if (!base) return null;
   return (

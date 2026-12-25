@@ -11,8 +11,18 @@ import { lineTask } from './line-task.ts';
 import type { WaitingLine } from './use-early-lines.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
+/** The parts of the list that a save needs. */
+export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
+  readonly list: Pick<TaskListModel['list'], 'id'>;
+  readonly scope: Pick<TaskListModel['scope'], 'all'>;
+  readonly view: Pick<TaskListModel['view'], 'zone' | 'zoneOf' | 'lastRead'>;
+  readonly selection: Pick<TaskListModel['selection'], 'show'>;
+  readonly add: Pick<TaskListModel['add'], 'open' | 'send'>;
+  readonly commands: Pick<TaskListModel['commands'], 'create'>;
+};
+
 /** The list as it is now, or `null` when the person left it. */
-export type LivePage = RefObject<TaskListModel | null>;
+export type LivePage = RefObject<SavingPage | null>;
 
 /** The person, the device and the zone, or `null` while no store is open. */
 export function editorBase({ accountId, view }: TaskListModel) {
@@ -72,7 +82,7 @@ async function showTask(
 
 /** Saves a task. The add line shows its `words` after a failure. */
 export function saveTask(
-  page: TaskListModel,
+  page: Pick<SavingPage, 'commands'>,
   live: LivePage,
   target: string,
   body: CreateTaskInput,

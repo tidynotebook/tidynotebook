@@ -53,10 +53,10 @@ export function useEarlyLines(page: TaskListModel) {
   return {
     live,
     /** Loads the editors, and saves the lines that wait for them. */
-    load(): void {
+    load: (): void => {
       void (waiting.current.length ? flush() : page.code.load());
     },
-    add(lines: readonly string[], description: string): void {
+    add: (lines: readonly string[], description: string): void => {
       const { send, saved } = page.add;
       waiting.current.push(
         ...lines

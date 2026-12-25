@@ -20,7 +20,8 @@ import type { Task } from '@tidynotebook/core';
 import { takeComingTask, taskWordsWait } from './coming-task.ts';
 import { TaskCheck } from './task-facts.tsx';
 import { mayTakeFocus } from './task-focus.ts';
-import { DescriptionField, editorCard } from './editor-parts.tsx';
+import { DescriptionField } from './description-field.tsx';
+import { editorCard } from './editor-card.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 
 /** The text of the small editor, for the full one in its place. */
@@ -59,7 +60,7 @@ function useTypedText(words: Words) {
     description,
     setText,
     setDescription,
-    typed(): EarlyText {
+    typed: (): EarlyText => {
       const inDescription = document.activeElement === details.current;
       const { selectionStart = 0, selectionEnd = 0 } =
         (inDescription ? details : field).current ?? {};
@@ -264,9 +265,9 @@ export function EarlyEditor({
         </Stack>
       </Inline>
       {/* The options of the full editor have their own line on a phone. */}
-      <div
-        className={`my-1 h-7 coarse:h-touch-target md:hidden${task ? ' coarse:my-0' : ''}`}
-      />
+      <Inline padY={task ? { fine: 1, coarse: 0 } : 1} className="md:hidden">
+        <div className="h-7 coarse:h-touch-target" />
+      </Inline>
       <Inline gap={2} pad={2} justify="end" className="md:grow">
         <Button variant="ghost" onClick={() => close(true)}>
           Cancel

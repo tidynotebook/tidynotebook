@@ -58,7 +58,8 @@ import { useLineRanges } from './use-line-ranges.ts';
 import { placeCaret } from './place-caret.ts';
 import type { TaskWords } from './coming-task.ts';
 import { usePressOutside } from './use-press-outside.ts';
-import { DescriptionField, editorCard } from './editor-parts.tsx';
+import { DescriptionField } from './description-field.tsx';
+import { editorCard } from './editor-card.ts';
 import { TaskTitleField } from './title-field.tsx';
 import {
   newTaskBody,
@@ -320,7 +321,6 @@ function TaskEditor({
   };
   const newTask = (words: { title: string; description: string }) =>
     newTaskBody({ deviceId, occurrenceId, ...words, ...facts });
-  const isReady = !!parser || parserFailed;
   async function add() {
     if (!parsed || !canAdd) return;
     setFailure('');
@@ -454,7 +454,7 @@ function TaskEditor({
     />
   );
   const moreDetails = existing?.moreDetails ? existing.openPanel : undefined;
-  if (!isReady)
+  if (!parser && !parserFailed)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
     <Card
