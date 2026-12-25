@@ -39,7 +39,11 @@ import {
   takeDownReportedLink,
   updateAccount,
 } from '@tidynotebook/core';
-import { requireActor, type ResolvedActor } from '../auth/actor.ts';
+import {
+  requireActor,
+  requireSessionActor,
+  type ResolvedActor,
+} from '../auth/actor.ts';
 import {
   issueInvitation,
   mailInvitation,
@@ -275,7 +279,7 @@ export function createAdministrationHandlers(
     },
 
     updateMailSettings: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
+      const resolved = requireSessionActor(request);
       const body = request.body;
       const port = readProperty(body, 'port');
       const read = readMailSettings({
@@ -317,7 +321,7 @@ export function createAdministrationHandlers(
     },
 
     removeMailSettings: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
+      const resolved = requireSessionActor(request);
       const stored = unwrapDomain(
         await removeMailSettings(store, resolved.actor, environment),
       );

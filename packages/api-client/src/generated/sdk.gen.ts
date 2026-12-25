@@ -908,17 +908,13 @@ export const updateLegalDocument = <ThrowOnError extends boolean = false>(option
 /**
  * Remove the mail transport of the installation.
  *
- * Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.
+ * Only a signed-in administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.
  */
 export const removeMailSettings = <ThrowOnError extends boolean = false>(options?: Options<RemoveMailSettingsData, ThrowOnError>): RequestResult<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError> => (options?.client ?? client).delete<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/installation/mail',
     ...options
@@ -927,17 +923,13 @@ export const removeMailSettings = <ThrowOnError extends boolean = false>(options
 /**
  * Set the mail transport of the installation.
  *
- * Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
+ * Only a signed-in administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
  */
 export const updateMailSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateMailSettingsData, ThrowOnError>): RequestResult<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/installation/mail',
     ...options,
