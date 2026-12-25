@@ -40,6 +40,7 @@ import type {
 } from './tags.ts';
 import type { TagRenameRepository } from './tag-rename.ts';
 import type { ReadOnlyFolderRepository } from './read-only.ts';
+import type { FolderLinkRepository } from '../publications/follow-folder.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -169,6 +170,7 @@ export type FileKind = 'note' | 'attachment';
  */
 export type HeadState = {
   readonly revisionId: string;
+  readonly kind: 'note' | 'attachment';
   readonly path: string;
   readonly deleted: boolean;
 };
@@ -317,6 +319,7 @@ export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
 
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = ReadOnlyFolderRepository & {
+  folderLinks(): FolderLinkRepository;
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
   /** The actor's current role in this workspace, or `null` for a stranger. */
