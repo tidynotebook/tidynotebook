@@ -71,7 +71,8 @@ to see it larger.
 To make a picture smaller in the note, select it and then select **Width**. On
 a phone, the widths are in **Image actions**. The note keeps the width as a
 number at the end of the text of the picture, for example
-`![Garden plan|300](plan.png)`. You can type a different number.
+`![Garden plan|300](plan.png)`. You can type a different number,
+up to 1600. A larger number, for example a year, stays a part of the text.
 
 ## Add a table
 

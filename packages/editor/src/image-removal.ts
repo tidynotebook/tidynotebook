@@ -6,7 +6,7 @@ import {
 } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
-import { sizedImageText, withImageWidth } from '@tidynotebook/markdown';
+import { imageWidthEnd, sizedImageText } from '@tidynotebook/markdown';
 import { editingTransaction } from './commands.ts';
 
 type ImageReference = {
@@ -129,8 +129,10 @@ export function removeImageSpec(state: EditorState): TransactionSpec | null {
 }
 
 /**
- * Writes another width in the text of the selected image, or takes it out. An
- * image whose text is also the name of its definition keeps its text.
+ * Writes another width after the words of the selected image, or takes it out.
+ * The words do not change, so they stay one time when another person writes in
+ * them or sets a width at the same time. An image whose text is also the name of
+ * its definition keeps its text.
  */
 export function resizeImageSpec(
   state: EditorState,
@@ -148,11 +150,16 @@ export function resizeImageSpec(
     node = node.parent
   )
     if (node.name === 'TableCell') cell = true;
-  const from = target.from + '!['.length;
-  const next = withImageWidth(text, width, cell);
+  const start = target.from + '!['.length;
+  const { alt } = sizedImageText(text);
+  const end = imageWidthEnd(width, cell);
+  const next = `${alt}${end}`;
   const added = next.length - text.length;
   return editingTransaction({
-    changes: { from, to: from + text.length, insert: next },
+    changes:
+      next === text
+        ? []
+        : { from: start + alt.length, to: start + text.length, insert: end },
     effects: selectImage.of({
       from: target.from,
       to: target.to + added,
