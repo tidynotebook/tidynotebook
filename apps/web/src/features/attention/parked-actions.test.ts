@@ -551,7 +551,7 @@ for (const [what, typed, sent] of [
   ['the words', 'Text one', ['Plan.md', false, 'Text one']],
   ['the name', null, ['New.md', false, 'Text']],
 ] as const)
-  await test(`Retry sends ${what} of a note that another device moved to Trash, because it is live here`, async (t) => {
+  await test(`Retry sends ${what} of a note that another device moved to Trash only after a restore`, async (t) => {
     const { place, park, save, waiting, rows } = await heldNote(t);
     const { store } = place;
     const row = await park(
@@ -562,19 +562,32 @@ for (const [what, typed, sent] of [
         : await save(typed),
     );
     await trashFromFeed(store);
-    // Trash cannot bring it back, because this device never deleted it.
-    await assert.rejects(store.restoreFile('me', 'area', 'note'));
+    assert.deepEqual(await retryWords(place, row), {
+      problem: 'The note is in Trash. Restore it, or select Save as new note.',
+      done: '',
+    });
+    assert.equal(await rows(), 1);
 
+    await store.restoreFile('me', 'area', 'note');
     assert.deepEqual(await retryWords(place, row), {
       problem: null,
       done: `The save of ${row.name} is queued again.`,
     });
-    assert.deepEqual(await waiting(), [sent]);
-    const [entry] = await store.pending('me', 'area');
-    const revision = entry?.input.revisions[0];
-    assert.deepEqual(revision?.parents, ['trash']);
+    const saves = await waiting();
+    assert.deepEqual(saves.at(-1), sent);
+    const [restore] = await store.pending('me', 'area');
+    assert.equal(restore?.input.revisions[0]?.restoredFrom, 'trash');
     assert.equal(await rows(), 0);
   });
+
+await test('Retry of kept text with no save says that the note is in Trash', async (t) => {
+  const { place, park, save } = await heldNote(t);
+  const { store } = place;
+  const row = await park(await save('Text one'));
+  await trashFromFeed(store);
+  const kept = { ...row, mutationId: null };
+  assert.equal(await retryParked(place, kept), 'trashed');
+});
 
 await test('Retry of refused words sends them while the restore of the note waits', async (t) => {
   const { place, park, save, waiting, words, rows } = await heldNote(t);

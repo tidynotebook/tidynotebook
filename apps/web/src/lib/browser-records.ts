@@ -24,7 +24,9 @@ export const accountRecords = [
   'opened-notes',
   'plan-storage',
   'recent-folders',
+  'returned-kept',
   'returned-notes',
+  'returned-tasks',
   'returned-words',
   'second-day-notes',
   'setup-hint',
@@ -69,7 +71,9 @@ export const deviceRecords = [
 /** The records of one tab that go with the account, before their variable part. */
 export const accountTabRecords = [
   'notesapp.last-route.',
+  'notesapp.returned-kept:',
   'notesapp.returned-notes:',
+  'notesapp.returned-tasks:',
 ] as const;
 
 /** The records of one tab that a sign-out leaves. */

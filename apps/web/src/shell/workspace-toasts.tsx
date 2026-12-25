@@ -23,6 +23,7 @@ import {
   lostWords,
   type LostWords,
 } from '../lib/note-typing.ts';
+import { hasReturnedWork } from '../lib/returned-notes.ts';
 import {
   onSecondDayNotes,
   storedSecondDayNotes,
@@ -93,7 +94,7 @@ export function WorkspaceToasts({
     !changed.visible &&
     tasks.length === 0 &&
     recoveryNotice == null &&
-    returned.count === 0 &&
+    !hasReturnedWork(returned.work) &&
     lost === null &&
     dayNotes === ''
   )

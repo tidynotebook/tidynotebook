@@ -180,11 +180,17 @@ export { base64, bytesOfBase64 } from './bytes.ts';
 export { lowestSeen, taskCommandDigest } from './task-digest.ts';
 export type {
   QueuedTaskCommand,
+  SettledAnswer,
   TaskQueueEntry,
   TaskQueueStore,
   TaskDirectoryMember,
   TaskAnswer,
 } from './task-queue.ts';
+export {
+  lostTaskRefusal,
+  writableRepeat,
+  type LostTask,
+} from './task-returns.ts';
 export type { FailedTries } from './failed-tries.ts';
 export type { SessionNetwork } from './session-check.ts';
 export { pushTaskQueue } from './task-queue.ts';

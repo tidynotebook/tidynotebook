@@ -175,6 +175,16 @@ await test('the revision is at least the one that the device knows', () => {
   assert.equal(merged.task.revision, 6);
 });
 
+await test('one revision never names two states', () => {
+  // The server keeps a later title, so the to-do is not the one of the device.
+  const merged = merge(
+    returned({ title: 'Lost', description: 'Lost words' }),
+    server(held({ title: 'Later' }), ['title']),
+  );
+  assert.equal(merged.task.title, 'Later');
+  assert.equal(merged.task.revision, 7);
+});
+
 await test('an equal state changes nothing, whatever the order of its names', () => {
   const due = { date: '2026-12-01', time: '08:00' };
   const before = held({

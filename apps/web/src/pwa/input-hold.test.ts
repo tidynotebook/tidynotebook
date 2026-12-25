@@ -48,8 +48,8 @@ await test('a held page takes no input, and gives the cursor back', async () => 
   const text = field('textarea');
   text.focus();
   text.setSelectionRange(3, 3);
-  const leader = pageInput();
-  const other = pageInput();
+  const leader = pageInput(() => false);
+  const other = pageInput(() => false);
 
   const held = leader.hold();
   assert.equal(document.activeElement, document.body);
@@ -75,7 +75,7 @@ await test('a held page takes no input, and gives the cursor back', async () => 
 
 await test('only typed words that no field stores itself are open words', () => {
   const stop = watchTypedFields();
-  const input = pageInput();
+  const input = pageInput(() => false);
   show(
     '<div class="cm-editor"><input id="find"></div><input id="search" type="search"><input id="list" data-list-search=""><input id="name" data-saves-on-leave=""><input id="tick" type="checkbox"><form><textarea id="task"></textarea></form>',
   );
@@ -101,4 +101,13 @@ await test('only typed words that no field stores itself are open words', () => 
   field('form').remove();
   assert.equal(input.openWords(), false);
   stop();
+});
+
+await test('words that wait in no field are open words too', () => {
+  let waits = true;
+  const input = pageInput(() => waits);
+  show('<main></main>');
+  assert.equal(input.openWords(), true);
+  waits = false;
+  assert.equal(input.openWords(), false);
 });

@@ -45,7 +45,7 @@ function openTab(t: TestContext) {
     configurable: true,
     value: setTimeout,
   });
-  let heard: (change: LocalChange) => void = () => {};
+  const listeners = new Set<(change: LocalChange) => void>();
   let wakes = 0;
   let reads = 0;
   const store: unknown = {
@@ -55,9 +55,11 @@ function openTab(t: TestContext) {
       return [];
     },
     tasks: { list: async () => [] },
-    subscribe: (listener: typeof heard) => {
-      heard = listener;
-      return () => {};
+    subscribe: (listener: (change: LocalChange) => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
   const engine = {
@@ -112,15 +114,16 @@ function openTab(t: TestContext) {
     rechecks: () => rechecks,
     counts: () => ({ wakes, reads }),
     queueChanges: (more = {}) =>
-      act(async () =>
-        heard({
-          accountId: 'me',
-          workspaceId: 'area',
-          fileId: null,
-          kind: 'queue',
-          ...more,
-        }),
-      ),
+      act(async () => {
+        for (const listener of listeners)
+          listener({
+            accountId: 'me',
+            workspaceId: 'area',
+            fileId: null,
+            kind: 'queue',
+            ...more,
+          });
+      }),
     announce: (notice: SyncNotice) => act(async () => announce(notice)),
     show: (tab: {
       engine: boolean;

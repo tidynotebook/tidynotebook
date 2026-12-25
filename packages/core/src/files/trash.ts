@@ -26,7 +26,9 @@ import { normalizePath } from './path.ts';
 import type {
   DeletedFilePage,
   FilePageRequest,
+  RevisionRecord,
   WorkspaceStore,
+  WorkspaceTransaction,
 } from './ports.ts';
 import { permitRead } from './permit.ts';
 import { pageSize } from './read.ts';
@@ -106,6 +108,23 @@ type RestorePlan = {
 };
 
 /**
+ * The last version before a file went to Trash. A rename that arrives after the
+ * deletion, and a restore that arrives after a later deletion, are deleted
+ * versions too, so more than one of them can follow the content.
+ */
+async function lastLiveRevision(
+  tx: WorkspaceTransaction,
+  tombstone: RevisionRecord,
+): Promise<RevisionRecord | null> {
+  let revision: RevisionRecord | null = tombstone;
+  while (revision?.deleted === true) {
+    const [parentId]: readonly string[] = revision.parents;
+    revision = parentId === undefined ? null : await tx.revision(parentId);
+  }
+  return revision;
+}
+
+/**
  * Reads what the restore of one deleted file has to write.
  *
  * The read runs in its own read-only transaction, and the changeset states the
@@ -144,11 +163,8 @@ async function planRestore(
       if (tombstone === null || !tombstone.deleted)
         return fail('not_found', [fileId]);
 
-      // The content comes from the last revision before the tombstone, because
-      // a tombstone carries no note text of its own.
-      const parentId = tombstone.parents[0];
-      if (parentId === undefined) return fail('not_found', [fileId]);
-      const parent = await tx.revision(parentId);
+      // A tombstone carries no note text of its own.
+      const parent = await lastLiveRevision(tx, tombstone);
       if (parent === null) return fail('not_found', [fileId]);
       let content: ContentRef;
       if (parent.kind === 'attachment') {

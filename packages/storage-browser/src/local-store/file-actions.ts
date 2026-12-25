@@ -117,11 +117,13 @@ async function textOfVersion(
   ]);
   const bodyOf = async (digest: string | null) =>
     digest === null ? null : bodyOfDigest(ctx, accountId, workspaceId, digest);
-  // The server can merge a save, and its checkpoint keeps the text as sent.
+  // The server can merge a save, and its checkpoint keeps the text as sent. A
+  // version of another device has no checkpoint here, so the newest text of the
+  // server stands for it.
+  const isServed =
+    stored === undefined || revisionId === file?.acceptedHeadRevisionId;
   return (
-    (revisionId === file?.acceptedHeadRevisionId
-      ? await bodyOf(file.acceptedHeadDigest)
-      : null) ??
+    (isServed ? await bodyOf(file?.acceptedHeadDigest ?? null) : null) ??
     (stored === undefined ? null : bodyOf(validateCheckpoint(stored).digest))
   );
 }
@@ -303,6 +305,7 @@ function rowsOfAction(
       acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
       // Local work never moves the path that the server holds.
       acceptedPath: file?.acceptedPath ?? null,
+      ...(file?.isLeftOut === true && { isLeftOut: true }),
       localHeadRevisionId: revisionId,
       updatedAt: clientTime,
     },

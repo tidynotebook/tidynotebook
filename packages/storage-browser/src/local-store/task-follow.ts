@@ -6,13 +6,14 @@
  * another person that this device did not see yet.
  */
 import {
+  lowestSeen,
   taskCommandDigest,
   type QueuedTaskCommand,
   type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
-import { namedAgain, removeUnsent } from './task-seen.ts';
+import { namedAgain, readerOf, removeUnsent } from './task-seen.ts';
 
 function atRevision(
   command: QueuedTaskCommand,
@@ -57,16 +58,29 @@ export async function releaseFollowing(
         removed: false,
       })),
     );
-  const { waits, applied, revision } = await guard(
+  const { waits, applied, revision, seen } = await guard(
     'reading an earlier command',
     () =>
       db.transaction('r', tables.taskQueue, tables.taskReceipts, async () => {
         const first = await tables.taskQueue.get(keyOf(follows));
         const receipt = await tables.taskReceipts.get(keyOf(follows));
+        const given = receipt?.revision ?? appliedRevision(first?.accepted);
+        const { command } = entry;
+        const partition = { serverOrigin, accountId, workspaceId };
+        const now = await readerOf(tables, { ...partition, command });
         return {
           waits: !!first && first.refusal === null && !first.accepted,
           applied: !first?.refusal && receipt?.result === 'applied',
-          revision: receipt?.revision ?? appliedRevision(first?.accepted),
+          revision: given && now(given),
+          // The number is lower where a restored server kept another value.
+          seen:
+            given &&
+            Object.fromEntries(
+              Object.keys(entry.seen ?? {}).map((field) => [
+                field,
+                now(Math.min(receipt?.known?.[field] ?? given, given), field),
+              ]),
+            ),
         };
       }),
   );
@@ -76,7 +90,10 @@ export async function releaseFollowing(
   const sent =
     revision === undefined
       ? entry.command
-      : atRevision(entry.command, revision);
+      : atRevision(
+          entry.command,
+          lowestSeen({ ...(seen && { seen }) }) ?? revision,
+        );
   const command = applied ? sent : null;
   const digest = command && (await taskCommandDigest(workspaceId, command));
   return guard('releasing a task command', () =>
@@ -90,13 +107,12 @@ export async function releaseFollowing(
         return { entry: null, removed: true };
       }
       const { follows: _answered, ...rest } = row;
-      const seen =
-        revision === undefined
-          ? row.seen
-          : Object.fromEntries(
-              Object.keys(row.seen ?? {}).map((field) => [field, revision]),
-            );
-      const released = { ...rest, command, digest, ...(seen && { seen }) };
+      const released = {
+        ...rest,
+        command,
+        digest,
+        ...(row.seen && seen && { seen }),
+      };
       await tables.taskQueue.put(released);
       return { entry: released, removed: false };
     }),

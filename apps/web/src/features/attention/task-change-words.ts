@@ -1,8 +1,9 @@
 import type { TaskEditField } from '@tidynotebook/core';
-import type {
-  QueuedTaskCommand,
-  TaskDirectoryMember,
-  TaskQueueEntry,
+import {
+  lostTaskRefusal,
+  type QueuedTaskCommand,
+  type TaskDirectoryMember,
+  type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import { taskDescriptionLimit, taskNameLimit } from '../../lib/task-limits.ts';
 import { dayLabel } from '../tasks/date-labels.ts';
@@ -176,6 +177,8 @@ function refusalCause(
 ): string {
   const tooLong = tooLongCause(command);
   switch (refusal) {
+    case lostTaskRefusal:
+      return 'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.';
     case 'trashed':
       return 'The task is in Trash. Restore it before you apply this change again.';
     case 'permission':

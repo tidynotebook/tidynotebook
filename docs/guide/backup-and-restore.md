@@ -95,6 +95,10 @@ place of `docker compose` here too.
    window, and revoke each link that must be closed. Ask each person who
    publishes notes to do the same before they use the app.
 
+After a server is restored from a backup, devices keep their newer words and
+tasks. The app sends them to the server again when it connects, and each note that
+goes back gets a new version in its history.
+
 ## Test a backup
 
 A backup is safe only when you know that you can restore it. You can do a test on

@@ -37,6 +37,7 @@ const sentences: Readonly<Record<string, string>> = {
     'This note was deleted on another device. Open Trash to restore it.',
   forbidden: 'This account cannot do that.',
   internal_error: 'The server had a problem. Try again in a moment.',
+  in_trash: 'This note is in Trash. Restore it first.',
   invalid_content: 'The server refused the text of this note.',
   invalid_graph: 'This diagram could not be drawn.',
   invalid_path:

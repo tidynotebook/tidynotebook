@@ -56,9 +56,9 @@ async function writeVersion(
     note.text !== readDocumentText(note.document.bytes)
   )
     return false;
-  // Another tab can have saved the words, or Trash can have arrived. A Trash
-  // that arrives after this read is undone, as by each save on its way.
-  const [words] = await store.waitingWords(accountId, workspaceId, fileId);
+  // Another tab can have saved the words, or Trash can have arrived. The server
+  // refuses the save when Trash arrives after this read, and the words wait.
+  const [words] = await store.waitingWords(accountId, workspaceId, [fileId]);
   if (words?.sendsAtStart !== true) return false;
   // The words that the server lost go also when another note of this device has
   // the name, because the server can hold them with the name that it knows. The
@@ -111,17 +111,24 @@ export type WordsRun = {
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note. `returned` means that a server
- * lost the words, and can name the notes that an earlier run left.
+ * other. `mayWrite` is asked before each note. `fileIds` names the notes of the
+ * run; without it, the run takes each note whose words can go. `isReturn` means
+ * that a server lost the words.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
-  returned?: { readonly fileIds?: readonly string[] | undefined },
+  {
+    fileIds: named,
+    isReturn = false,
+  }: {
+    readonly fileIds?: readonly string[] | undefined;
+    readonly isReturn?: boolean;
+  } = {},
 ): Promise<WordsRun> {
   const fileIds =
-    returned?.fileIds ??
+    named ??
     (await store.waitingWords(place.accountId, place.workspaceId)).flatMap(
       ({ fileId, sendsAtStart }) => (sendsAtStart ? [fileId] : []),
     );
@@ -135,8 +142,7 @@ export async function writeWaitingWords(
     await whileNoteIsClosed(fileId, async () => {
       isOpen = false;
       try {
-        if (await writeVersion(store, place, fileId, returned !== undefined))
-          versions += 1;
+        if (await writeVersion(store, place, fileId, isReturn)) versions += 1;
       } catch (failure: unknown) {
         // The note changed under the version. The other notes can still go.
         if (!isLocalStorageError(failure) || failure.kind !== 'stale')

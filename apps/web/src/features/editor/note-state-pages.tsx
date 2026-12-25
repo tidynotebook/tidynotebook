@@ -12,9 +12,11 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { useSession } from '../../app/session.ts';
 import { useRequestSync } from '../../app/sync.ts';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useParkedSaves } from '../attention/use-parked-saves.ts';
 import { AllNotesAction } from '../../shell/all-notes-action.tsx';
 import { restoreNote } from '../trash/restore-note.ts';
+import { WaitingText } from '../trash/waiting-text.tsx';
 import { displayNoteName } from '../../lib/note-name.ts';
 
 /** Kept text is offered only when this account and note have a record. */
@@ -72,6 +74,7 @@ export function DeletedNotePage({
 }): ReactNode {
   const accountId = useSession().account?.accountId ?? null;
   const requestSync = useRequestSync();
+  const canRestore = useWorkspaceRole(workspaceId) !== 'viewer';
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const active = useRef(false);
@@ -85,37 +88,49 @@ export function DeletedNotePage({
     <PageRegion>
       <PageHeader
         title={`${displayNoteName(path)} is in Trash`}
-        description="Restore it to edit."
+        description={
+          canRestore
+            ? 'Restore it to edit.'
+            : 'You can only read this workspace. Ask a person who can edit to restore the note.'
+        }
       />
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
+      <WaitingText
+        store={store}
+        accountId={accountId}
+        workspaceId={workspaceId}
+        fileId={fileId}
+      />
       <Inline gap={2} wrap as="div">
-        <Button
-          disabled={busy}
-          onClick={() => {
-            if (busy) return;
-            setBusy(true);
-            setProblem('');
-            void restoreNote({ store, accountId, workspaceId }, fileId)
-              .then((result) => {
-                if (!active.current) return;
-                setBusy(false);
-                if (!result.ok) {
-                  setProblem(result.message);
-                  return;
-                }
-                requestSync();
-                onRestored();
-              })
-              .catch(() => {
-                if (active.current) {
+        {canRestore ? (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (busy) return;
+              setBusy(true);
+              setProblem('');
+              void restoreNote({ store, accountId, workspaceId }, fileId)
+                .then((result) => {
+                  if (!active.current) return;
                   setBusy(false);
-                  setProblem('Could not restore this note. Try again.');
-                }
-              });
-          }}
-        >
-          {busy ? 'Restoring' : 'Restore note'}
-        </Button>
+                  if (!result.ok) {
+                    setProblem(result.message);
+                    return;
+                  }
+                  requestSync();
+                  onRestored();
+                })
+                .catch(() => {
+                  if (active.current) {
+                    setBusy(false);
+                    setProblem('Could not restore this note. Try again.');
+                  }
+                });
+            }}
+          >
+            {busy ? 'Restoring' : 'Restore note'}
+          </Button>
+        ) : null}
         <AllNotesAction workspaceId={workspaceId} />
       </Inline>
     </PageRegion>

@@ -34,6 +34,7 @@ import {
 import { startBrowserUpdateCheck } from '../pwa/update-check.ts';
 import { productNameUnbroken } from '@tidynotebook/core';
 import type { UpdateNoticeProps } from './update-notice.tsx';
+import { wordsOnScreenWait } from './words-on-screen.ts';
 
 /**
  * Watches the worker registration for a version that waits to activate, and
@@ -102,7 +103,7 @@ const reload = (): void => {
 
 /** The page input for one update, which also states that the page is held. */
 function inputWith(setHeld: (held: boolean) => void): PageInput {
-  const input = pageInput();
+  const input = pageInput(wordsOnScreenWait);
   return {
     openWords: input.openWords,
     hold: () => {

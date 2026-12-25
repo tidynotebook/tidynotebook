@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { Toast, ToastStack } from '@tidynotebook/ui';
+import { Link } from 'react-router';
+import { buttonClassName, Toast, ToastStack } from '@tidynotebook/ui';
 import type { LostWords } from '../lib/note-typing.ts';
 import { LostWordsToast } from './lost-words-toast.tsx';
 import type { UnsavedTask } from '../features/tasks/unsaved-tasks.ts';
-import { returnedNotesMessage } from '../lib/returned-notes.ts';
+import { hasReturnedWork, type ReturnedWork } from '../lib/returned-notes.ts';
+import { returnedWorkMessage } from '../lib/returned-work-message.ts';
 import { UnsavedTasksToast } from './unsaved-tasks-toast.tsx';
 import { SecondDayToast } from './second-day-toast.tsx';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
@@ -25,7 +27,7 @@ export function WorkspaceToastsView({
   readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
   readonly returned: {
-    readonly count: number;
+    readonly work: ReturnedWork;
     readonly dismiss: () => void;
   };
 }): ReactNode {
@@ -45,11 +47,23 @@ export function WorkspaceToastsView({
       {dayNotes === '' ? null : (
         <SecondDayToast workspaceId={workspaceId} stored={dayNotes} />
       )}
-      {returned.count === 0 ? null : (
+      {!hasReturnedWork(returned.work) ? null : (
         <Toast
-          message={returnedNotesMessage(returned.count)}
+          message={returnedWorkMessage(returned.work)}
           onDismiss={returned.dismiss}
-        />
+        >
+          {returned.work.kept > 0 ? (
+            <Link
+              className={buttonClassName({
+                variant: 'secondary',
+                size: 'compact',
+              })}
+              to={`/w/${workspaceId}/attention`}
+            >
+              Show
+            </Link>
+          ) : null}
+        </Toast>
       )}
       <WorkspaceRecoveryToast />
     </ToastStack>

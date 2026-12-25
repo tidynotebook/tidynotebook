@@ -168,23 +168,26 @@ type TrashState = { readonly revisionId: string; readonly inTrash: boolean };
 /**
  * Whether one revision leaves its note in Trash.
  *
- * The text work of a device brings a note back, because the edit is the later
- * write. A save with no work leaves it there, and so does work that the
- * document already held: a duplicate never brings a note back. A restore
- * brings it back only when the deletion that it names is still the newest
- * version, so a late or repeated restore never undoes a later deletion. A
- * restore from History and an import state what they want, and the workspace
- * writes their text into the document rather than deciding from it.
+ * Only a person brings a note back, never the save of a device that did not
+ * know of the deletion. New words for a note in Trash are refused, so the
+ * device keeps them until somebody restores the note. A save with no work and
+ * a duplicate leave the note in Trash. A restore brings it back only when the
+ * deletion that it names is still the newest version, so a late or repeated
+ * restore never undoes a later deletion. A restore from History and an import
+ * state what they want, and the workspace writes their text into the document
+ * rather than deciding from it.
  */
 function staysInTrash(
-  { id, deleted }: RevisionInput,
+  { id, fileId, deleted }: RevisionInput,
   before: TrashState | undefined,
   isWorkspaceText: boolean,
   newWork: boolean,
   restores: TrashRestores,
-): boolean {
-  if (deleted || isWorkspaceText || before?.inTrash !== true) return deleted;
-  return !newWork && restores.get(id) !== before.revisionId;
+): Result<boolean> {
+  if (deleted || isWorkspaceText || before?.inTrash !== true)
+    return ok(deleted);
+  if (restores.get(id) === before.revisionId) return ok(false);
+  return newWork ? fail('in_trash', [fileId]) : ok(true);
 }
 
 /**
@@ -252,13 +255,15 @@ export async function acceptDocumentWork(
     if (!result.ok) return result;
     const beforeObserved = service.observe(before.bytes);
     const newWork = !sameBytes(result.value.state, beforeObserved);
-    const deleted = staysInTrash(
+    const trashed = staysInTrash(
       revision,
       trash.get(revision.fileId),
       work.kind === 'text',
       newWork,
       restores,
     );
+    if (!trashed.ok) return trashed;
+    const deleted = trashed.value;
     trash.set(revision.fileId, {
       revisionId: revision.id,
       inTrash: deleted,

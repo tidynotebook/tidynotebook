@@ -160,6 +160,10 @@ the right shows the to-dos of the note. See
   this device holds the text of the note. If
   another device deletes the same note while your restore waits, the note stays,
   and you can delete it again.
+- **Text that was not sent:** somebody can move a note to Trash while your
+  device has text that it did not send. The note stays in Trash, and your text
+  stays on your device. Open the note from **Trash** to read or copy the text.
+  When somebody restores the note, the app adds your text to it.
 - **Delete it permanently:** in **Trash**, open the menu of the note and select
   **Delete permanently**. This also deletes the older versions, and you cannot
   undo it. If another device has text of this note that it did not send, that
