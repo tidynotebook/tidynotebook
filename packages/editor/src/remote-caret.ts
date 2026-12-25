@@ -1,6 +1,8 @@
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import type { EditorBinding } from '@tidynotebook/note-document/editor-bridge';
-import type { Extension } from '@codemirror/state';
+import type { EditorState, Extension } from '@codemirror/state';
+import { ySyncFacet } from 'y-codemirror.next';
+import { showHiddenText } from './heading-fold.ts';
 
 const showForMs = 3000;
 const labelSelector = '.cm-ySelectionCaret > .cm-ySelectionInfo';
@@ -40,6 +42,18 @@ export function remoteLabelShift(
   );
 }
 
+/** Where the caret of another person stands, or null when it is not here. */
+function remoteCaret(state: EditorState, cursor: unknown): number | null {
+  if (typeof cursor !== 'object' || cursor === null || !('head' in cursor))
+    return null;
+  try {
+    const { pos } = state.facet(ySyncFacet).fromYPos(cursor.head);
+    return Math.min(pos, state.doc.length);
+  } catch {
+    return null;
+  }
+}
+
 export function remoteCaretLabels(
   awareness: EditorBinding['awareness'],
 ): Extension {
@@ -52,6 +66,7 @@ export function remoteCaretLabels(
         number,
         { name: string; slot: number; timer: number }
       >();
+      const carets = new Map<number, string>();
       let frame: number | null = null;
       const shifts = new WeakMap<HTMLElement, number>();
 
@@ -111,7 +126,10 @@ export function remoteCaretLabels(
         updated: number[];
         removed: number[];
       }): void => {
-        for (const id of removed) clear(id);
+        for (const id of removed) {
+          clear(id);
+          carets.delete(id);
+        }
         for (const id of [...added, ...updated]) {
           if (id === awareness.clientID) continue;
           const state: unknown = awareness.getStates().get(id);
@@ -128,6 +146,12 @@ export function remoteCaretLabels(
             ('idle' in state && state.idle === true)
           )
             continue;
+          const place = JSON.stringify(state.cursor);
+          if (carets.get(id) !== place) {
+            carets.set(id, place);
+            const caret = remoteCaret(view.state, state.cursor);
+            if (caret !== null) showHiddenText(view, caret);
+          }
           const timer = window.setTimeout(() => {
             active.delete(id);
             paint();
