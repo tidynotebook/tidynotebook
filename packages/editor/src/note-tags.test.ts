@@ -53,12 +53,10 @@ function tagsOfText(text: string): readonly string[] {
 }
 
 function tagsOfNote(text: string): readonly string[] {
-  return extractTags(text)
-    .filter(({ place }) => place === 'text')
-    .map(
-      ({ range }) =>
-        `${range.from - 1} ${text.slice(range.from - 1, range.to)}`,
-    );
+  return extractTags(text).map(({ range, place }) => {
+    const from = place === 'text' ? range.from - 1 : range.from;
+    return `${from} ${text.slice(from, range.to)}`;
+  });
 }
 
 function caretState(text: string): EditorState {
@@ -278,6 +276,56 @@ await test('Enter makes a new line when the row stands in the text', () => {
   assert.equal(full('A #hom‸', '#home'), false);
   assert.equal(full('A #Home‸', '#home'), false);
   assert.equal(full('`#home‸`', '#home'), false);
+});
+
+await test('the property tags marks its tags and offers the others', async () => {
+  const note = (lines: string) => `---\n${lines}\n---\n\nA #home\n`;
+  assert.deepEqual(
+    tagsOfText(note('title: #no\ntags: [prose, "work/project"]')),
+    ['22 prose', '30 work/project', '52 #home'],
+  );
+  const list = await complete(note('tags: [prose, pro‸ject]'));
+  assert.deepEqual([list?.from, list?.to], [18, 25]);
+  assert.equal(list?.options[0]?.label, 'project', 'the word that is there');
+  assert.deepEqual(await labels(note('tags:\n  - hom‸')), ['hom', 'home']);
+  const typed = caretState(note('tags:\n  - home‸'));
+  assert.equal(isTypedInFull(typed, 'home'), true);
+  assert.equal(standsForNoRow(typed), false);
+  assert.equal(standsForNoRow(caretState(note('tags: ‸'))), true);
+  assert.equal(await labels(note('tags: ‸')), null, 'no letter, no list');
+  assert.equal((await labels(note('tags: ‸'), true))?.length, choices.length);
+  assert.equal(await labels(note('title: hom‸')), null);
+  assert.equal(await labels(note('title: #hom‸')), null);
+  assert.equal(await labels('---\ntags: hom‸\n'), null, 'no closing line');
+});
+
+await test('the list offers no name that the property reads as no value', async () => {
+  const note = (line: string) => `---\ntags: ${line}\n---\n`;
+  const tags = ['null', 'nullable'];
+  assert.deepEqual(await labels(note('nul‸'), false, tags), [
+    'nul',
+    'nullable',
+  ]);
+  assert.deepEqual(await labels(note('"nul‸"'), false, tags), [
+    'nul',
+    'null',
+    'nullable',
+  ]);
+  assert.deepEqual(await labels(note('null‸'), false, tags), ['nullable']);
+  assert.equal(standsForNoRow(caretState(note('null‸'))), true);
+  assert.deepEqual(await labels('A #nul‸', false, tags), [
+    '#nul',
+    '#null',
+    '#nullable',
+  ]);
+});
+
+await test('very long properties are read for no tag', () => {
+  const long = `---\ntags: [prose]\ntext: ${'a'.repeat(20_000)}\n---\n#home\n`;
+  assert.deepEqual(
+    tagsOfText(long).map((tag) => tag.split(' ')[1]),
+    ['#home'],
+  );
 });
 
 await test('a click on a tag opens it, and one beside the caret edits it', () => {
