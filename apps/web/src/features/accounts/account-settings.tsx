@@ -36,7 +36,6 @@ import {
   DialogClose,
   DialogFooter,
   DialogHeaderActionsContext,
-  DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
   KeyIcon,
@@ -155,7 +154,6 @@ import {
   type SettingsSectionKey,
 } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
-import { OfflineSettingsSection } from './offline-settings.tsx';
 import { settingsTitle } from '../../lib/settings-address.ts';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 import { useOpenPortal } from './open-portal.ts';
@@ -176,7 +174,6 @@ const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
   appearance: <PaletteIcon />,
   tasks: <TaskListIcon />,
   notifications: <BellIcon />,
-  offline: <DownloadIcon />,
   members: <UsersIcon />,
   'daily-notes': <CalendarIcon />,
   templates: <TemplateIcon />,
@@ -885,13 +882,6 @@ export function SettingsModal({
       >
         <TemplateSettingsFields />
       </SettingsSection>
-    ),
-    offline: (
-      <OfflineSettingsSection
-        store={store.store}
-        accountId={accountId}
-        workspaceId={workspaceId}
-      />
     ),
     export: (
       <SettingsSection
