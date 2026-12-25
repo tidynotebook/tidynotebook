@@ -251,7 +251,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "function `useWorkspaceLoader`",
-      "size": 253
+      "size": 252
     },
     {
       "rule": "max-lines-per-function",
