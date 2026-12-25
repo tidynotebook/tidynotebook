@@ -48,6 +48,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -238,6 +239,27 @@ function LinkRow({
   );
 }
 
+/** Moves the focus to the next link when the button of a revoked one goes. */
+function useFocusAfterRevoke(
+  rows: readonly PublishedLink[],
+  busy: string | null,
+): {
+  readonly content: RefObject<HTMLDivElement | null>;
+  readonly revokedAt: RefObject<number | null>;
+} {
+  const content = useRef<HTMLDivElement | null>(null);
+  const revokedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const at = revokedAt.current;
+    if (at === null || busy !== null) return;
+    revokedAt.current = null;
+    const left =
+      content.current?.querySelectorAll<HTMLElement>('li button') ?? [];
+    (left[Math.min(at, left.length - 1)] ?? content.current)?.focus();
+  }, [rows, busy]);
+  return { content, revokedAt };
+}
+
 /** The listing and the one action of the screen. */
 function PublishedLinksList({
   workspaceId,
@@ -251,9 +273,6 @@ function PublishedLinksList({
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
   const [asked, setAsked] = useState<PublishedLink | null>(null);
-  const content = useRef<HTMLDivElement | null>(null);
-  /** The row that the person revokes, whose button loses the focus. */
-  const revokedAt = useRef<number | null>(null);
 
   const reload = useCallback((): void => {
     setGeneration((value) => value + 1);
@@ -284,18 +303,12 @@ function PublishedLinksList({
     [state, notes],
   );
 
-  useEffect(() => {
-    const at = revokedAt.current;
-    if (at === null || busy !== null) return;
-    revokedAt.current = null;
-    const left =
-      content.current?.querySelectorAll<HTMLElement>('li button') ?? [];
-    (left[Math.min(at, left.length - 1)] ?? content.current)?.focus();
-  }, [rows, busy]);
+  const { content, revokedAt } = useFocusAfterRevoke(rows, busy);
 
-  const revoke = (link: PublishedLink, name: string): void => {
+  const revoke = (link: PublishedLink): void => {
     setAsked(null);
     if (busy !== null) return;
+    const name = linkTitle(link.scope, notes);
     revokedAt.current = rows
       .filter(({ takenDown }) => !takenDown)
       .indexOf(link);
@@ -377,11 +390,9 @@ function PublishedLinksList({
                   workspaceId={workspaceId}
                   now={now}
                   disabled={busy !== null}
-                  onRevoke={() => {
-                    if (isClosedLink(link))
-                      revoke(link, linkTitle(link.scope, notes));
-                    else setAsked(link);
-                  }}
+                  onRevoke={() =>
+                    isClosedLink(link) ? revoke(link) : setAsked(link)
+                  }
                 />
               ))}
             </ul>
@@ -392,7 +403,7 @@ function PublishedLinksList({
         <RevokeDialog
           name={linkTitle(asked.scope, notes)}
           onClose={() => setAsked(null)}
-          onConfirm={() => revoke(asked, linkTitle(asked.scope, notes))}
+          onConfirm={() => revoke(asked)}
         />
       )}
     </Page>
