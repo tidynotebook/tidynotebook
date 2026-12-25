@@ -5,6 +5,8 @@
  */
 import type { Task } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
+import type { StepChange } from '../../lib/task-steps.ts';
+import { taskKey } from './completion-feedback.ts';
 import { deadlineLabel } from './date-labels.ts';
 import { counted } from './lists.ts';
 import { focusOrHeading } from './row-focus.ts';
@@ -30,6 +32,9 @@ import {
 } from './task-edits.ts';
 import { createTaskRemovals } from './task-removals.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
+
+/** The longest description that a task can have. */
+const descriptionLimit = 10_000;
 
 function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, zoneOf, show, fail } = ports;
@@ -106,6 +111,18 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
         (count) =>
           day ? `Moved ${count} to ${day}` : `Removed the date of ${count}`,
       );
+    },
+    /** Two quick changes each get the description that the last one wrote. */
+    async describe(task: Task, change: (description: string) => StepChange) {
+      const now = (await tasksNow(ports, [task])).get(taskKey(task)) ?? task;
+      const changed = change(now.description);
+      const { description } = changed;
+      if (description === now.description) return changed;
+      if (description.length > descriptionLimit)
+        return 'The description is too long. Remove some of its text.';
+      await commands.update(now, { kind: 'edit', fields: { description } });
+      await ports.lastRead.current;
+      return changed;
     },
     async prioritize(pressed: readonly Task[], priority: Task['priority']) {
       await edit(

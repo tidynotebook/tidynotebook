@@ -51,11 +51,12 @@ export function startMaintenance(
 ) {
   const { logger } = parts;
   const { coordination } = parts.stores;
+  let stopped = false;
   const { hourly, erasure, repeats, closeObjects } = maintenanceJobs(
     context,
     parts,
+    () => stopped,
   );
-  let stopped = false;
   // Each job runs under a lock that one process takes, so two processes of
   // one installation never run one job at once. A process that finds a job
   // running skips that run and tries again next time.
@@ -125,9 +126,10 @@ export function startMaintenance(
 function maintenanceJobs(
   { config }: CompositionContext,
   { app, logger, stores, settings, access }: MaintenanceParts,
+  stopped: () => boolean,
 ) {
   const { identity, content, attachments, objects, coordination } = stores;
-  const cleanupSync = createSyncCleanup(content);
+  const cleanupSync = createSyncCleanup(content, stopped);
   const erasure: Job = {
     name: 'workspace-erasure',
     run: createWorkspaceErasure(identity, logger),

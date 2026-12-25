@@ -122,6 +122,11 @@ export type LogEventFields = {
   };
   readonly 'maintenance.failed': { readonly job: MaintenanceJob };
   /**
+   * A search took too long, so the text index answered. The record holds no
+   * word of the search and no name of a workspace.
+   */
+  readonly 'search.stopped': Readonly<Record<string, never>>;
+  /**
    * One run of a maintenance job stopped at a lock wait, and the next run
    * does the same work again, so nothing is lost.
    */
@@ -366,6 +371,7 @@ export const logEventCatalog = {
   'process.stalled': { level: 'error', fields: ['durationMs', 'stack'] },
   'process.stall_ended': { level: 'error', fields: ['durationMs', 'outcome'] },
   'maintenance.failed': { level: 'error', fields: ['job'] },
+  'search.stopped': { level: 'warn', fields: [] },
   'maintenance.retry': { level: 'info', fields: ['job'] },
   'workspace.erasure.queue': {
     level: 'info',

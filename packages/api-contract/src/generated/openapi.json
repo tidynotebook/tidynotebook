@@ -6674,7 +6674,7 @@
       "post": {
         "operationId": "createFile",
         "summary": "Create a file with its first revision.",
-        "description": "Creates a file that does not exist yet, together with the first revision of its content. The client assigns the file, revision, and mutation identifiers, so a retry that lost its answer repeats the same operation instead of creating a second file. The answer carries a strong entity tag that names the accepted revision.",
+        "description": "Creates a file that does not exist yet, together with the first revision of its content, as Markdown in `text` or as the document work of a device. The client assigns the file, revision, and mutation identifiers, so a retry that lost its answer repeats the same operation instead of creating a second file. The answer carries a strong entity tag that names the accepted revision.",
         "tags": [
           "files"
         ],
@@ -16931,15 +16931,14 @@
       },
       "CreateFileInput": {
         "type": "object",
-        "description": "The identifiers, the path, and the first content of a new file.",
+        "description": "The identifiers, the path, and the first content of a new file. Give either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "fileId",
           "revisionId",
           "mutationId",
           "deviceId",
-          "path",
-          "document"
+          "path"
         ],
         "properties": {
           "fileId": {
@@ -16981,6 +16980,14 @@
               }
             ],
             "description": "Path of the new note, which must end in .md."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MarkdownText"
+              }
+            ],
+            "description": "The Markdown of the note, for a program that keeps no document of its own."
           },
           "document": {
             "allOf": [
@@ -17294,8 +17301,7 @@
         "required": [
           "revisionId",
           "mutationId",
-          "deviceId",
-          "document"
+          "deviceId"
         ],
         "properties": {
           "revisionId": {
@@ -17336,7 +17342,7 @@
                 "$ref": "#/components/schemas/DocumentSave"
               }
             ],
-            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw."
+            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw. A program that keeps no document leaves it out, and the entity tag of the request states what it saw."
           }
         }
       },
@@ -19864,7 +19870,7 @@
       },
       "MarkdownText": {
         "type": "string",
-        "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.",
+        "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.",
         "maxLength": 1048576
       },
       "McpError": {
@@ -25544,7 +25550,7 @@
       },
       "UpdateFileInput": {
         "type": "object",
-        "description": "The identifiers and the new content or path of a file.",
+        "description": "The identifiers and the new content or path of a file. New content is either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "revisionId",
@@ -25582,7 +25588,15 @@
                 "$ref": "#/components/schemas/FilePath"
               }
             ],
-            "description": "New path of the file. The path of the expected head is kept when this member is absent."
+            "description": "New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MarkdownText"
+              }
+            ],
+            "description": "The whole new Markdown of the note, for a program that keeps no document of its own. The server writes only the parts that differ from the expected head. The text of the head is kept when `text` and `document` are absent, which is how a plain rename is written."
           },
           "document": {
             "allOf": [
@@ -25590,7 +25604,7 @@
                 "$ref": "#/components/schemas/DocumentSave"
               }
             ],
-            "description": "The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written."
+            "description": "The document work of this save."
           },
           "message": {
             "allOf": [
