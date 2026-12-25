@@ -13,14 +13,14 @@
  */
 
 const listSearchSelector = 'input[data-list-search]';
-const textFieldSelector =
-  'input:not([readonly], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), textarea:not([readonly])';
+const fieldSelector =
+  'input:not([readonly], [type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"]), textarea:not([readonly]), select';
 
 /**
  * The control that has the focus when a dialog opens.
  *
  * A person types at once, and a space on the close control closes the dialog.
- * So the first text field goes before the close control. A touch screen shows
+ * So the first field goes before the close control. A touch screen shows
  * its keyboard only when the person asks for it.
  */
 export function firstDialogFocus<
@@ -29,7 +29,7 @@ export function firstDialogFocus<
   if (touch)
     return targets.find((target) => !target.matches(listSearchSelector));
   return (
-    targets.find((target) => target.matches(textFieldSelector)) ?? targets[0]
+    targets.find((target) => target.matches(fieldSelector)) ?? targets[0]
   );
 }
 

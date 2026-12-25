@@ -43,7 +43,7 @@ function control(kind: 'close' | 'text' | 'list-search') {
   };
 }
 
-await test('a dialog opens with the focus in its first text field', () => {
+await test('a dialog opens with the focus in its first field', () => {
   const [close, text] = [control('close'), control('text')];
   assert.equal(firstDialogFocus([close, text, control('text')], false), text);
   assert.equal(firstDialogFocus([close, control('close')], false), close);
