@@ -281,6 +281,78 @@ export function compactDocument(updates: readonly Uint8Array[]): Uint8Array {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
+/** The whole character of a text that holds the code unit at `at`. */
+function characterAt(text: string, at: number): { start: number; end: number } {
+  const found = graphemes.segment(text).containing(at);
+  return found === undefined
+    ? { start: at, end: at }
+    : { start: found.index, end: found.index + found.segment.length };
+}
+
+/**
+ * Moves the end of an equal part back until it is between two characters of
+ * both texts. Flags without a space between them can differ for the full part,
+ * so the search has a limit, and past it nothing counts as equal.
+ */
+function characterBorder(
+  equal: number,
+  back: (equal: number) => readonly [number, number],
+): number {
+  let at = equal;
+  for (let round = 0; round < 8 && at > 0; round += 1) {
+    const next = Math.min(...back(at));
+    if (next === at) return at;
+    at = Math.max(next, 0);
+  }
+  return 0;
+}
+
+/**
+ * A replaced range without the characters that the old and the new text both
+ * start and end with. These characters keep their identity, so text that
+ * another device typed between them stays at its place.
+ *
+ * Text that was typed directly beside the range must keep its side, which
+ * needs two old characters. So a range that starts or ends with the replaced
+ * text keeps two of them.
+ */
+function withoutEqualEnds(old: string, text: string): DocumentRangeEdit {
+  if (old === text) return { offset: 0, length: 0, text: '' };
+  const shorter = Math.min(old.length, text.length);
+  let start = 0;
+  while (start < shorter && old[start] === text[start]) start += 1;
+  start = characterBorder(start, (at) => [
+    characterAt(old, at).start,
+    characterAt(text, at).start,
+  ]);
+  let end = 0;
+  while (
+    end < shorter - start &&
+    old[old.length - 1 - end] === text[text.length - 1 - end]
+  )
+    end += 1;
+  const toEnd = (from: string, at: number): number => {
+    const { start: first, end: next } = characterAt(from, from.length - at);
+    return first === from.length - at ? at : from.length - next;
+  };
+  end = characterBorder(end, (at) => [toEnd(old, at), toEnd(text, at)]);
+
+  if (text.length > start + end) {
+    if (start === 0) {
+      const second = characterAt(old, 0).end;
+      end = Math.min(end, old.length - characterAt(old, second).end);
+    } else if (end === 0) {
+      const second = characterAt(old, old.length - 1).start - 1;
+      start = Math.min(start, characterAt(old, Math.max(second, 0)).start);
+    }
+  }
+  return {
+    offset: start,
+    length: old.length - start - end,
+    text: text.slice(start, text.length - end),
+  };
+}
+
 /**
  * Replaces one range of a text that is still `source` up to its end.
  *
@@ -293,13 +365,14 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 function replaceRange(
   live: Y.Text,
   source: string,
-  { offset, length, text }: DocumentRangeEdit,
+  range: DocumentRangeEdit,
 ): void {
-  const old = source.slice(offset, offset + length);
-  const head =
-    text === ''
-      ? 0
-      : (graphemes.segment(old).containing(0)?.segment.length ?? 0);
+  const whole = source.slice(range.offset, range.offset + range.length);
+  const edit = withoutEqualEnds(whole, range.text);
+  const { length, text } = edit;
+  const offset = range.offset + edit.offset;
+  const old = whole.slice(edit.offset, edit.offset + length);
+  const head = text === '' ? 0 : characterAt(old, 0).end;
   const tail = length - head;
   if (text !== '') live.insert(offset + head, text);
   if (tail > 0) live.delete(offset + head + text.length, tail);
