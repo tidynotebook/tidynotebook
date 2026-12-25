@@ -503,25 +503,6 @@ await test('a save after a kept change gets no conflict for no reason', async (t
   }
 });
 
-await test('a conflict of the name gives no conflict to a later description', async (t) => {
-  const app = await setUp(t);
-  app.faults.set('one', 'fails');
-  await app.edit('zero', { description: 'zero' });
-  await app.edit('one', { title: 'one' });
-  app.server.write({ title: 'other device' });
-  await app.push();
-  await app.edit('two', { title: 'two', description: 'two' });
-  await app.edit('three', { description: 'three' });
-  app.faults.clear();
-  await app.push();
-  assert.equal(app.server.task.title, 'other device');
-  assert.equal(app.server.task.description, 'three');
-  assert.deepEqual(await app.refusals(), [
-    ['one', 'field_conflict'],
-    ['two', 'field_conflict'],
-  ]);
-});
-
 /** The mulberry32 generator, so a failing case repeats from its seed. */
 function randomOf(seed: number) {
   let state = seed >>> 0;
@@ -914,11 +895,9 @@ await test('random work with failures loses and replaces no words', async (t) =>
   const seeds = Number(process.env['SEEDS'] ?? 20);
   // Each day closes its store, so the memory does not grow with the days.
   // In day 5208, an old editor is saved while a change waits in Needs attention.
-  // In day 10484, a conflict of the name comes before two saves of the words.
   for (const seed of [
     ...Array.from({ length: seeds }, (_, day) => day + 1),
     5208,
-    10484,
   ])
     await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
 });

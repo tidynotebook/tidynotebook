@@ -97,26 +97,6 @@ export function knownFields(
 const lastKnown = (command: QueuedTaskCommand, known: KnownFields) =>
   Math.min(...comparedFields(command).map((field) => known[field] ?? Infinity));
 
-/**
- * Keeps in a waiting command what the person saw of each edited field. A limit
- * of one field lowers the one revision that the command names, but the person
- * knows newer values of the other fields.
- */
-function withKnown(
-  later: TaskQueueRow,
-  read: number,
-  limits: KnownFields,
-): TaskQueueRow {
-  if (read <= lastKnown(later.command, limits)) return later;
-  const confirmed: Record<string, number> = { ...later.confirmed };
-  for (const field of comparedFields(later.command))
-    confirmed[field] = Math.min(
-      Math.max(read, confirmed[field] ?? 0),
-      limits[field] ?? Infinity,
-    );
-  return { ...later, confirmed };
-}
-
 /** The commands of the same task as this one that the server did not take. */
 async function queuedOn(
   tables: Tables,
@@ -180,11 +160,9 @@ export async function closeGap(
     )
       continue;
     const between = waiting.filter((one) => isCountedBy(one, later)).length;
-    const read = seen - between - 1;
-    const limit = lastKnown(later.command, known);
-    const next = Math.max(Math.min(read, limit), 1) + between;
-    if (next !== seen)
-      await nameRevision(tables, withKnown(later, read, known), next);
+    const read = Math.min(seen - between - 1, lastKnown(later.command, known));
+    const next = Math.max(read, 1) + between;
+    if (next !== seen) await nameRevision(tables, later, next);
   }
 }
 
@@ -228,12 +206,7 @@ export async function countSeen(
     }
   }
   const next = Math.max(Math.min(read, ...limits.values()) + waiting, 1);
-  if (next !== seen)
-    await nameRevision(
-      tables,
-      withKnown(row, read, Object.fromEntries(limits)),
-      next,
-    );
+  if (next !== seen) await nameRevision(tables, row, next);
 }
 
 /**
@@ -381,13 +354,13 @@ export async function followAnswer(
           (field) =>
             edited.includes(field) || told.confirmed?.[field] === revision,
         ));
-    const last = isSeen ? Math.max(read, revision) : read;
-    const limits = isCounted ? known : {};
-    const next = Math.min(last, lastKnown(later.command, limits));
+    const next = Math.min(
+      isSeen ? Math.max(read, revision) : read,
+      isCounted ? lastKnown(later.command, known) : Infinity,
+    );
     const seen = Math.max(next, 1) + between;
-    const kept = withKnown(told, last, limits);
-    if (seen !== laterSeen) await nameRevision(tables, kept, seen);
-    else if (kept !== later) await tables.taskQueue.put(kept);
+    if (seen !== laterSeen) await nameRevision(tables, told, seen);
+    else if (told !== later) await tables.taskQueue.put(told);
   }
 }
 
