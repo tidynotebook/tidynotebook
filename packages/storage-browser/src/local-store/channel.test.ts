@@ -176,3 +176,21 @@ await test('a reset after a loss of access says which access is left', () => {
     { ...change, kind: 'file' },
   );
 });
+
+await test('a queue change says when a save is only on its way', () => {
+  const change = {
+    accountId: 'account-1',
+    workspaceId: 'workspace-1',
+    fileId: 'note-1',
+    kind: 'queue',
+  } as const;
+  assert.deepEqual(localChangeOf({ ...change, sending: true }), {
+    ...change,
+    sending: true,
+  });
+  assert.deepEqual(localChangeOf({ ...change, sending: 'yes' }), change);
+  assert.deepEqual(localChangeOf({ ...change, kind: 'file', sending: true }), {
+    ...change,
+    kind: 'file',
+  });
+});

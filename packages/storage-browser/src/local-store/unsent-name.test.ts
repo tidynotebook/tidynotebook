@@ -108,3 +108,16 @@ await test('a note that the server holds, and a parked save, keep their names', 
   assert.equal(await rename('Plan 2.md'), false);
   assert.deepEqual(await paths(), parked);
 });
+
+await test('only the change of a save on its way says that it is no new work', async (t) => {
+  const { store } = await newNote(t);
+  const heard: unknown[] = [];
+  store.subscribe(({ kind, sending }) => {
+    if (kind === 'queue') heard.push(sending);
+  });
+  const [first] = await store.pending(...place);
+  assert.ok(first);
+  await store.markSending('me', first.input.mutationId, 'digest');
+  await store.checkpoint(draft('One two three', 3), null, 'text');
+  assert.deepEqual(heard, [true, undefined]);
+});

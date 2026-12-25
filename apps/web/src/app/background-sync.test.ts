@@ -121,10 +121,16 @@ async function openTab(
       });
       return running;
     },
-    queueChanges: (accountId: string, workspaceId: string) =>
+    queueChanges: (accountId: string, workspaceId: string, more = {}) =>
       act(async () => {
         for (const watcher of [...watchers])
-          watcher({ accountId, workspaceId, fileId: null, kind: 'queue' });
+          watcher({
+            accountId,
+            workspaceId,
+            fileId: null,
+            kind: 'queue',
+            ...more,
+          });
         await new Promise((resolve) => setImmediate(resolve));
       }),
     open: (workspaceId: string | null) =>
@@ -175,6 +181,13 @@ await test('a save of another account or workspace wakes no engine', async (t) =
   const before = tab.asks();
   await tab.queueChanges(otherAccount, notes);
   await tab.queueChanges(account, other);
+  assert.equal(tab.asks(), before);
+});
+
+await test('a save that is on its way wakes no engine', async (t) => {
+  const tab = await openTab(t, [notes]);
+  const before = tab.asks();
+  await tab.queueChanges(account, notes, { sending: true });
   assert.equal(tab.asks(), before);
 });
 

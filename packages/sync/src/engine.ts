@@ -620,9 +620,7 @@ export function createSyncEngine(
   return {
     run(signal: AbortSignal): Promise<void> {
       if (signal.aborted || internal.signal.aborted) return Promise.resolve();
-      const onExternalAbort = (): void => {
-        internal.abort();
-      };
+      const onExternalAbort = (): void => internal.abort();
       signal.addEventListener('abort', onExternalAbort, { once: true });
       return loop(internal.signal)
         .catch((error: unknown) => {
