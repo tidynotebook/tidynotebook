@@ -63,9 +63,11 @@ export function actorOf(
   workspaceId: string,
   role: Role,
 ): Actor {
-  const actor = verifyActor(accountId, [
-    { workspaceId, actions: actionsForRole(role) },
-  ]);
+  const actor = verifyActor(
+    accountId,
+    [{ workspaceId, actions: actionsForRole(role) }],
+    { actsAs: 'person' },
+  );
   if (!actor.ok) throw new Error('The test actor was refused.');
   return actor.value;
 }

@@ -95,7 +95,7 @@ export function createTaskCommands({
           }),
       },
       follows,
-      task.counted,
+      task.counted ?? [],
     );
     rememberRename(task, command);
     return role;

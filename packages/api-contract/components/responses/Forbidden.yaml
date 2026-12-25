@@ -1,4 +1,7 @@
-description: The actor may not perform this operation.
+description: >-
+  The actor may not perform this operation. The code read_only_folder means
+  that a file is in a folder that apps can only read, and then nothing of the
+  request was saved.
 content:
   application/problem+json:
     schema:

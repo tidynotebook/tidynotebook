@@ -37,9 +37,11 @@ export async function seedWelcomeNote(
   workspaceId: string,
   reportFailure: (code: string) => void,
 ): Promise<boolean> {
-  const actor = verifyActor(accountId, [
-    { workspaceId, actions: actionsForRole('owner') },
-  ]);
+  const actor = verifyActor(
+    accountId,
+    [{ workspaceId, actions: actionsForRole('owner') }],
+    { actsAs: 'server' },
+  );
   if (!actor.ok) return false;
   const fileId = generateUUID();
   const body = {

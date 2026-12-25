@@ -17,6 +17,7 @@ AS $function$
     hashtext('notesapp:job:attachments'),
     hashtext('notesapp:job:objects'),
     hashtext('notesapp:job:publications'),
+    hashtext('notesapp:job:tag-renames'),
     hashtext('notesapp:job:attempts'),
     hashtext('notesapp:job:pending'),
     hashtext('notesapp:job:streams'),

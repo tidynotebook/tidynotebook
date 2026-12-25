@@ -286,6 +286,18 @@ await test('a note that only the parse refuses stays out alone', async () => {
   ]);
 });
 
+await test('the table cells of all parts of a long note count together', async () => {
+  const table = `|a|b|\n|-|-|\n${'|c|d|\n'.repeat(1500)}\n`;
+  const text = `${'Water the garden. '.repeat(20)}\n\n`.repeat(100);
+  const sources = [
+    source('one.md', table + text),
+    source('two.md', table + text + table),
+  ];
+  assert.deepEqual(await leftOut(sources), [
+    { path: 'two.md', reason: 'limits' },
+  ]);
+});
+
 await test('an image with a corrected ending stays out on the second import', async () => {
   const sources = [
     source('a.md', '![p](p.jpg)'),

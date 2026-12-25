@@ -329,6 +329,8 @@ export type WorkspaceAdminTransaction = {
   rename(name: string): Promise<void>;
   /** Stores the custom mark of the workspace. */
   setIcon(icon: WorkspaceIcon): Promise<void>;
+  /** Whether the workspace has a folder that apps can only read. */
+  hasReadOnlyFolder(): Promise<boolean>;
   /** Deletes the workspace and every record that belongs to it. */
   destroy(): Promise<void>;
   /**

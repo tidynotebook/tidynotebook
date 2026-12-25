@@ -7,7 +7,13 @@ import {
   type TaskDue,
 } from '@tidynotebook/core';
 import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
-import { groupTaskRows, rowsForList, taskDestination } from './lists.ts';
+import {
+  countForList,
+  groupTaskRows,
+  rowsForList,
+  taskDestination,
+  taskLists,
+} from './lists.ts';
 
 const now = Date.parse('2026-12-03T10:00:00Z');
 const zoneOf = () => 'UTC';
@@ -174,4 +180,24 @@ await test('Completion selects the next visible task across sections or falls ba
   assert.equal(taskAfterCompletion([last], [], last), null);
   assert.equal(taskAfterCompletion(before, before, overdue), undefined);
   assert.equal(taskAfterCompletion([last], [last], overdue), undefined);
+});
+
+await test('the count of a list is the number of its rows', () => {
+  const tasks = [
+    task('No day', null),
+    task('Late', { date: '2026-12-02' }),
+    task('Today', { date: '2026-12-03' }),
+    task('Later', { date: '2026-12-04' }),
+    { ...task('Of another person', null), assigneeId: 'other' },
+    { ...task('In Trash', null), trashedAt: '2026-12-01T00:00:00Z' },
+    { ...task('Done', null), state: 'completed' as const },
+  ];
+  const counts = taskLists.flatMap(({ id }) => {
+    if (id === 'completed') return [];
+    const rows = rowsForList(id, tasks, [], 'account', now, zoneOf);
+    const count = countForList(id, tasks, 'account', now, zoneOf);
+    assert.equal(count, rows.length, id);
+    return [count];
+  });
+  assert.deepEqual(counts, [2, 2, 1, 4, 1]);
 });

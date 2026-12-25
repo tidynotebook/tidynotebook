@@ -1,0 +1,5 @@
+description: Notes that a rename or its undo did not change completely.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TagRenameNoteList.yaml'

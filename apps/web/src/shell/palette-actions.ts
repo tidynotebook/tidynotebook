@@ -224,6 +224,7 @@ function noteActions(
     ...(note.format === null
       ? []
       : formatPaletteActions(note.formatRows(), note.format)),
+    ...note.blockRows(),
     ...offered(note.deleteAndLeave, {
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,

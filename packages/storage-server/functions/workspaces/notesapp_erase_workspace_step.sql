@@ -19,10 +19,11 @@ BEGIN
     'notification_attempts', 'notification_deliveries', 'reminder_schedule',
     'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
     'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links', 'note_tags',
+    'tag_rename_notes', 'tag_renames',
     'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
-    'workspace_welcome_notes', 'workspace_invitations',
+    'workspace_welcome_notes', 'workspace_invitations', 'read_only_folders',
     'portable_markdown_migration_report', 'archive_import_results', 'archive_import_uploads'
   ] LOOP
     EXECUTE format(

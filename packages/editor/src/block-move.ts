@@ -23,13 +23,13 @@ import {
   type TransactionSpec,
 } from '@codemirror/state';
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { blockMoveEvent } from './commands.ts';
+import { wholeBlocksEvent } from './commands.ts';
 import { footnoteDefinitionNode } from './footnote-syntax.ts';
 import { headingLevel } from './heading-text.ts';
 import { mathBlockNode, mathMarkNode } from './math-syntax.ts';
 
 /** Whole lines of the note, with the blocks at the two ends. */
-type Span = {
+export type Span = {
   readonly from: number;
   readonly to: number;
   readonly first: SyntaxNode;
@@ -50,15 +50,20 @@ type BlockMove = {
 };
 
 /** The node that holds the blocks. The front matter stands beside it. */
-function blocksNode(tree: Tree): SyntaxNode {
+export function blocksNode(tree: Tree): SyntaxNode {
   return tree.topNode.getChild('Document') ?? tree.topNode;
 }
 
 const noBreaks = { before: false, between: false, after: false } as const;
 
-const isHeading = (node: SyntaxNode): boolean => headingLevel(node.name) > 0;
+export const isHeading = (node: SyntaxNode): boolean =>
+  headingLevel(node.name) > 0;
 
-function spanOf(state: EditorState, first: SyntaxNode, last = first): Span {
+export function spanOf(
+  state: EditorState,
+  first: SyntaxNode,
+  last = first,
+): Span {
   let end = state.doc.lineAt(last.to);
   while (end.from > last.from && end.text.trim() === '')
     end = state.doc.line(end.number - 1);
@@ -66,7 +71,7 @@ function spanOf(state: EditorState, first: SyntaxNode, last = first): Span {
 }
 
 /** The lines of the main selection. A selection of whole lines ends before. */
-function selectedLines(state: EditorState): readonly [Line, Line] {
+export function selectedLines(state: EditorState): readonly [Line, Line] {
   const { from, to, empty } = state.selection.main;
   const first = state.doc.lineAt(from);
   const last = state.doc.lineAt(to);
@@ -76,7 +81,7 @@ function selectedLines(state: EditorState): readonly [Line, Line] {
 }
 
 /** The section that a heading starts, up to the next one of its level. */
-function sectionOf(state: EditorState, heading: SyntaxNode): Span {
+export function sectionOf(state: EditorState, heading: SyntaxNode): Span {
   const level = headingLevel(heading.name);
   // A cursor, because the section of a title can be a whole long note.
   const cursor = heading.cursor();
@@ -107,7 +112,7 @@ function sectionBeside(
 }
 
 /** Whether a block has no end of its own, so it takes in all that follows. */
-function isOpen(state: EditorState, node: SyntaxNode): boolean {
+export function isOpen(state: EditorState, node: SyntaxNode): boolean {
   if (node.name === 'FencedCode')
     return node.getChildren('CodeMark').length < 2;
   if (node.name === mathBlockNode)
@@ -143,7 +148,7 @@ function standApart(left: SyntaxNode, right: SyntaxNode): boolean {
   );
 }
 
-const isList = (node: SyntaxNode): boolean =>
+export const isList = (node: SyntaxNode): boolean =>
   node.name === 'BulletList' || node.name === 'OrderedList';
 
 /** The column from which a list or a footnote takes in the block below it. */
@@ -338,8 +343,8 @@ function moveIn(
     : inOrder(state, isText ? lines : block, spanOf(state, beside), up);
 }
 
-/** The time that a move can wait for the parser in a very long note. */
-const parseMs = 200;
+/** The time that an action can wait for the parser in a very long note. */
+export const parseMs = 200;
 
 /** The most text that the tools check, because they ask at each key press. */
 const maxCheckedLength = 8192;
@@ -465,6 +470,6 @@ export function blockMoveSpec(
       }),
       mainIndex,
     ),
-    userEvent: blockMoveEvent,
+    userEvent: wholeBlocksEvent,
   };
 }

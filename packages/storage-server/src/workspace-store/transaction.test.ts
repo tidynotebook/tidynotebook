@@ -70,11 +70,11 @@ function open(
       return roles;
     },
     options,
-    (client, _db, _actor, boundWorkspace, openingRole) =>
+    (client, _db, _actor, boundWorkspace, opening) =>
       membershipRepository({
         client,
         workspaceId: boundWorkspace,
-        openingRole,
+        ...opening,
       }),
   );
   return { messages, answer };
@@ -133,11 +133,11 @@ await test('a statement before the first role check discards the opening role', 
       return repository.role();
     },
     {},
-    (client, _db, _actor, boundWorkspace, openingRole) =>
+    (client, _db, _actor, boundWorkspace, opening) =>
       membershipRepository({
         client,
         workspaceId: boundWorkspace,
-        openingRole,
+        ...opening,
       }),
   );
   assert.equal(role, 'viewer');
