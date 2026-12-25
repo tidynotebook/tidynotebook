@@ -1,0 +1,13 @@
+name: cursorMark
+in: query
+style: form
+explode: true
+required: false
+description: >-
+  The mark that came with the cursor, or none when the client has no mark of
+  it. With this parameter, the answer carries the mark of the next cursor, and
+  a cursor of a history that the server no longer has answers 410 with the
+  code history_replaced. Send it only to a server that states cursorMarks in
+  its sync protocol.
+schema:
+  $ref: '../schemas/SyncCursorMark.yaml'

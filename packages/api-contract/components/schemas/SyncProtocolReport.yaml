@@ -30,6 +30,10 @@ properties:
     type: boolean
     readOnly: true
     description: Whether this server supports batch reads of snapshot revisions.
+  cursorMarks:
+    type: boolean
+    readOnly: true
+    description: Whether this server reads and answers the marks of feed cursors.
   liveNotificationProtocol:
     allOf:
       - $ref: './LiveSyncNoticeProtocol.yaml'
