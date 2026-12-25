@@ -64,7 +64,7 @@ import {
 } from './settings-action-context.ts';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { ImportSettings } from './settings-import.tsx';
-import { ConnectedAppSettings } from './connected-apps.tsx';
+import { appAccessSections } from './app-access-sections.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
 /**
  * The Settings modal (issue 517, items 5, 7, 8 and 10).
@@ -141,7 +141,6 @@ import {
 } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
 import { SettingsTopicContext } from './settings-topic-context.ts';
-import { ApiKeySettings } from './api-keys.tsx';
 import {
   NotificationSettings,
   NotificationPrivacy,
@@ -1020,8 +1019,7 @@ export function SettingsModal({
           )}
         </SettingsSection>
       ),
-    'api-keys': <ApiKeySettings />,
-    'connected-apps': <ConnectedAppSettings />,
+    ...appAccessSections,
     sessions: <SessionsSettings />,
     'admin-accounts': (
       <Suspense fallback={<LoadingState label="Loading accounts" />}>

@@ -18,6 +18,9 @@ A key can do almost everything that you can do, and it can also delete notes
 permanently. A key cannot open **Billing**. Keep it like a password. Do not put
 it in your source code.
 
+A key cannot change the notes in a folder that you made
+[read-only for AI apps](mcp.md#keep-a-folder-read-only-for-agents).
+
 You can have up to 25 keys.
 
 ## Try the key

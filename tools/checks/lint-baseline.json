@@ -337,7 +337,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1319
+      "size": 1317
     },
     {
       "rule": "max-lines-per-function",
@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 752
+      "size": 751
     },
     {
       "rule": "complexity",

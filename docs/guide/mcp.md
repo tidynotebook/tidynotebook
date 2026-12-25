@@ -121,6 +121,31 @@ The access is for all your workspaces. An agent cannot delete anything
 permanently, invite people, or change your settings. See
 [what an agent can do](mcp-tools.md) for the full list.
 
+## Keep a folder read-only for agents
+
+You can choose folders that agents can read but not change:
+
+1. In the sidebar, point to the folder, select the button with three dots, and
+   then select **Access for AI apps**.
+2. Turn on **AI apps can only read**.
+
+An agent can still find and read the notes in the folder and in the folders below
+it. It cannot change, move, delete, restore or publish them, and it cannot add a
+note there. You can change everything as before.
+
+- The setting is for all agents and API keys of all members of the workspace.
+  Your own script with an API key is refused too.
+- If you rename the folder, the setting stays with it. If you move one note from
+  the folder into a new folder, the new folder is read-only too, and a message
+  tells you. Select **Undo** if agents can change the new folder.
+- A picture that a note shows from another folder is not protected.
+- If another note moves, the app still corrects the links in your read-only
+  notes.
+
+To see all read-only folders of a workspace, open **Settings**, then **API keys
+and apps**, and look below **Read-only folders**. Select **Remove** to let agents
+change the notes of a folder again.
+
 ## See what an agent changed
 
 To see all the notes that one agent changed:
