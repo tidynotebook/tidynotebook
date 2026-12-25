@@ -13,7 +13,7 @@
  * work, so each later edit of the note stays. A note where the work would not
  * give exactly the old names back stays as it is.
  */
-import { authorize, type Actor } from '../identity/actor.ts';
+import { actsAsApp, authorize, type Actor } from '../identity/actor.ts';
 import { generateUUID } from '../identity/uuid.ts';
 import { acceptWithDocuments } from './documents.ts';
 import {
@@ -32,6 +32,7 @@ import {
   type WorkspaceTransaction,
 } from './ports.ts';
 import { permitRead, stableRead } from './permit.ts';
+import { readOnlyFor } from './read-only.ts';
 import {
   planRename,
   planUndo,
@@ -66,6 +67,7 @@ export type TagRenameNoteState =
  * - `changed`: the saved undo does not fit the note any more, because the note
  *   changed after the rename, by a person or by another rename;
  * - `busy`: other saves of the note came first each time;
+ * - `read-only`: an app did the step, and apps can only read this folder;
  * - `refused`: the workspace does not accept the new text.
  */
 export type TagRenameReason =
@@ -76,6 +78,7 @@ export type TagRenameReason =
   | 'in-trash'
   | 'changed'
   | 'busy'
+  | 'read-only'
   | 'refused';
 
 export type TagRename = {
@@ -178,6 +181,11 @@ export type TagRenameRepository = {
     fileId: string,
   ): Promise<readonly EarlierNote[]>;
   setUndoWork(fileId: string, undo: EarlierUndo): Promise<void>;
+  /** All notes of one state. */
+  fileIds(
+    renameId: string,
+    state: TagRenameNoteState,
+  ): Promise<readonly string[]>;
   exceptions(
     renameId: string,
     after: string | null,
@@ -413,10 +421,13 @@ async function settleNote(
       );
       if (!accepted.ok) {
         if (accepted.error.code === 'epoch_mismatch') return ok(false);
-        if (!refusesNote(accepted.error.code)) return accepted;
+        // A person can still undo the note, so the undo of an app stops here.
+        const readOnly =
+          action === 'rename' && accepted.error.code === 'read_only_folder';
+        if (!readOnly && !refusesNote(accepted.error.code)) return accepted;
         await renames.setNote(renameId, fileId, {
           state: keeps,
-          reason: 'refused',
+          reason: readOnly ? 'read-only' : 'refused',
         });
         return ok(true);
       }
@@ -474,6 +485,46 @@ async function readRename(
 const isLate = (state: TagRenameState, action: TagRenameAction): boolean =>
   action === 'rename' ? state !== 'renaming' : state === 'undone';
 
+/**
+ * Refuses an app when it cannot change one of these notes, so it changes none
+ * of them. A person and the server read nothing here.
+ */
+async function permitNotes(
+  tx: WorkspaceTransaction,
+  actor: Actor,
+  fileIds: () => Promise<readonly string[]>,
+): Promise<Result<void>> {
+  if (!actsAsApp(actor)) return ok(undefined);
+  const marks = await tx.readOnlyFolders();
+  if (marks.length === 0) return ok(undefined);
+  const heads = await tx.headStates(await fileIds());
+  const refused = readOnlyFor(
+    actor,
+    marks,
+    [...heads].map(([fileId, { path }]) => ({ fileId, paths: [path] })),
+  );
+  return refused.length === 0
+    ? ok(undefined)
+    : fail('read_only_folder', refused);
+}
+
+/** The notes that a rename of this tag reads. */
+async function allCandidates(
+  renames: TagRenameRepository,
+  key: string,
+): Promise<readonly string[]> {
+  const found: string[] = [];
+  for (;;) {
+    const page = await renames.candidates(
+      key,
+      found.at(-1) ?? null,
+      notesPerPreview,
+    );
+    found.push(...page.fileIds);
+    if (page.left <= page.fileIds.length) return found;
+  }
+}
+
 type NextNotes = {
   readonly rename: TagRename;
   readonly notes: readonly RenamedNote[];
@@ -524,6 +575,10 @@ function nextNotes(
       };
       if (state !== active) {
         if (isLate(state, action)) return answer([]);
+        const allowed = await permitNotes(tx, actor, () =>
+          renames.fileIds(renameId, takes),
+        );
+        if (!allowed.ok) return allowed;
         const refusal = await renames.move(renameId, active, days);
         if (refusal !== null) return fail(refusal);
       }
@@ -622,6 +677,10 @@ export function startTagRename(
           ? ok(held)
           : fail('mutation_reused');
       if ((await tx.notesToRead()) > 0) return fail('tags_unread');
+      const allowed = await permitNotes(tx, actor, () =>
+        allCandidates(renames, from.key),
+      );
+      if (!allowed.ok) return allowed;
       const refusal = await renames.start(renameId, from, to);
       return refusal === null ? readRename(renames, renameId) : fail(refusal);
     },

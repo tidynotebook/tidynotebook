@@ -171,6 +171,23 @@ export function tagRenamesRepository(
         .limit(limit);
     },
 
+    async fileIds(
+      renameId: string,
+      state: TagRenameNoteState,
+    ): Promise<readonly string[]> {
+      const rows = await db
+        .select({ fileId: tagRenameNotes.fileId })
+        .from(tagRenameNotes)
+        .where(
+          and(
+            eq(tagRenameNotes.workspaceId, workspaceId),
+            eq(tagRenameNotes.renameId, renameId),
+            eq(tagRenameNotes.state, state),
+          ),
+        );
+      return rows.map(({ fileId }) => fileId);
+    },
+
     async exceptions(
       renameId: string,
       after: string | null,
