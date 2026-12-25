@@ -269,12 +269,17 @@ export function readPreferences(
  * The stored value is read inside the same transaction as the write, so two
  * changes of two different settings never undo each other. Every member that
  * the change names is checked before anything is written.
+ *
+ * `shownAccountId` is the account that the device shows. The session can belong
+ * to another one after a sign-in in another tab, and the change is not for it.
  */
-export function updatePreferences(
+export async function updatePreferences(
   store: WorkspaceAdminStore,
   actor: Actor,
   change: PreferencesChange,
+  shownAccountId: string = actor.accountId,
 ): Promise<Result<AccountSettings>> {
+  if (shownAccountId !== actor.accountId) return fail('forbidden');
   return store.account(actor, async (tx) => {
     // The lock orders this write after a delete of a theme, so the family
     // read below and the check of an imported theme see the delete.

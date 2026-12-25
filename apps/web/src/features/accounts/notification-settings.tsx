@@ -5,7 +5,6 @@ import {
   listNotificationChannels,
   testNotificationChannel,
   updateNotificationChannel,
-  updatePreferences,
   type NotificationChannel,
 } from '@tidynotebook/api-client';
 import {
@@ -23,6 +22,7 @@ import {
   SectionAddAction,
 } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
+import { changePreferences } from '../../app/shown-account.ts';
 import { relativeTime } from '../../lib/relative-time.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import {
@@ -403,9 +403,7 @@ export function NotificationPrivacy() {
     setBusy(true);
     setProblem('');
     try {
-      const result = await updatePreferences({
-        body: { tasks: { showTaskName } },
-      });
+      const result = await changePreferences({ tasks: { showTaskName } });
       if (!result.data) throw new Error();
       adoptPreferences(result.data);
       track('settings.changed', { setting: 'notifications' });

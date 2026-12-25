@@ -474,6 +474,18 @@ await test('an appearance outside the union is rejected', async () => {
   });
 });
 
+await test('a change for another account than the one of the session is refused', async () => {
+  const store = createFakeStore();
+  const change = { spellCheck: false };
+  const other = await updatePreferences(store, actorFor(alice), change, bob);
+  assert.equal(!other.ok && other.error.code, 'forbidden');
+  assert.equal(store.preferences.size, 0);
+  const own = await updatePreferences(store, actorFor(alice), change, alice);
+  assert.equal(own.ok, true);
+  assert.equal(store.preferences.get(alice)?.spellCheck, false);
+  assert.equal(store.preferences.has(bob), false);
+});
+
 await test('a change keeps every setting that it does not name', async () => {
   const store = createFakeStore();
   const off = await updatePreferences(store, actorFor(alice), {
