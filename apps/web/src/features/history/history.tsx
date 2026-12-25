@@ -696,7 +696,7 @@ function HistoryDetail({
                               <Inline
                                 as="span"
                                 gap={1}
-                                wrap={selected || item.app !== undefined}
+                                wrap={phone || selected || item.app !== undefined}
                                 className="min-w-0 overflow-hidden text-secondary text-muted"
                               >
                                 <span className="truncate">
