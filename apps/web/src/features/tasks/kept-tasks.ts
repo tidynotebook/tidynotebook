@@ -71,7 +71,8 @@ function readEnded(value: unknown): Pick<KeptTask, 'ended'> {
     : {};
 }
 
-const readTasks = (value: unknown): readonly KeptTask[] | null =>
+/** The tasks of a record of this device, or nothing. */
+export const readTasks = (value: unknown): readonly KeptTask[] | null =>
   Array.isArray(value)
     ? value.flatMap((task: unknown) =>
         isObject(task) &&

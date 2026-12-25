@@ -144,11 +144,19 @@ export function recoverWorkspaceAccess(
       : null;
     let notice: WorkspaceRecoveryNotice | null =
       accessNotice === null ? null : { message: accessNotice };
+    const { wordsOfLostWorkspace } =
+      await import('../features/tasks/lost-task-words.ts');
+    const typed = await wordsOfLostWorkspace(
+      accountId,
+      old.workspaceId,
+      removed,
+    );
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const copies = await store.workspaceAccessCopies(
+      const stored = await store.workspaceAccessCopies(
         accountId,
         old.workspaceId,
       );
+      const copies = [...stored, ...typed.copies];
       if (copies.length > 0) {
         destination ??= await homeFor(accountId, remaining);
         const kept = await keepAsNotes(
@@ -169,11 +177,13 @@ export function recoverWorkspaceAccess(
         await store.clearWorkspaceAccess(
           accountId,
           old.workspaceId,
-          copies,
+          stored,
           removed,
         )
-      )
+      ) {
+        typed.drop();
         return notice;
+      }
     }
     throw new Error('The local copy changed during recovery.');
   }

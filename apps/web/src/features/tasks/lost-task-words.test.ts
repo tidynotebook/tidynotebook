@@ -6,7 +6,7 @@ import type { Task } from '@tidynotebook/core';
 import { hasTaskWords, recordKey, writeWords } from '../../lib/task-words.ts';
 import * as recovery from '../../lib/workspace-recovery.ts';
 import { syncTabKey } from '../../pwa/sync-tab.ts';
-import { keepDeletedWords } from './deleted-task-words.ts';
+import { keepDeletedWords } from './lost-task-words.ts';
 import { untouchedDraft } from './row-draft.ts';
 
 const page = new Window({ url: 'https://notes.example/w/team/tasks/inbox' });
@@ -153,6 +153,70 @@ await test('the words stay with a task that is there or can still come', async (
     assert.deepEqual(await look(view), { message: undefined, notes: [] });
     assert.equal(hasTaskWords('me'), true);
   }
+});
+
+/** Loses the workspace, and answers the message and the text of each note. */
+async function lose(removed: boolean, fails = false) {
+  const notes: string[] = [];
+  const notice = await recovery.recoverWorkspaceAccess(
+    {
+      workspaceAccessCopies: () => Promise.resolve([]),
+      clearWorkspaceAccess: () => Promise.resolve(true),
+      listHeldPaths: () => Promise.resolve([]),
+    },
+    'me',
+    team,
+    [home],
+    removed,
+    ({ text }) => Promise.resolve(text),
+    (draft) => {
+      if (fails) return Promise.reject(new Error('No connection.'));
+      notes.push(`${draft.path}\n${draft.text}`);
+      return Promise.resolve(draft.path);
+    },
+  );
+  return { message: notice?.message, notes };
+}
+
+const keepNew = (): boolean =>
+  writeWords('me', recordKey('me', 'team', 'new', 'two'), {
+    ...untouchedDraft({ workspaceId: 'team' }),
+    line: 'Buy seeds',
+    description: 'Red ones',
+  });
+
+await test('all words of a lost workspace become notes, one time', async () => {
+  keepNew();
+  writeWords('me', recordKey('me', 'team', 'lines', 'three'), [
+    { line: 'Call Bob', description: '' },
+  ]);
+  writeWords('me', recordKey('me', 'other', 'new', 'four'), 'stays');
+  const { message, notes } = await lose(true);
+  assert.equal(message, `You no longer have access to Team. ${kept.message}`);
+  assert.deepEqual(notes.toSorted(), [
+    'From Team/Buy seeds.md\nTask: Buy seeds\n\nDescription: Red ones',
+    'From Team/Call Bob.md\nTask: Call Bob',
+    'From Team/Water.md\nTask: Water\n\nName: Water the plants\n\nDescription: Twice a week',
+  ]);
+  assert.equal(hasTaskWords('me'), true, 'another workspace keeps its words');
+  page.localStorage.removeItem(recordKey('me', 'other', 'new', 'four'));
+  assert.equal(hasTaskWords('me'), false);
+  assert.deepEqual((await lose(true)).notes, []);
+});
+
+await test('a new viewer gets the drafts as notes, and the lines stay in their message', async () => {
+  writeWords('me', recordKey('me', 'team', 'lines', 'three'), [
+    { line: 'Call Bob', description: '' },
+  ]);
+  const { message, notes } = await lose(false);
+  assert.equal(message, kept.message);
+  assert.equal(notes.length, 1);
+  assert.equal(hasTaskWords('me'), true);
+});
+
+await test('the words of a lost workspace stay when no note can be made', async () => {
+  await assert.rejects(lose(true, true), /No connection/);
+  assert.equal(hasTaskWords('me'), true);
 });
 
 await test('the words stay on the device when no note can be made', async () => {
