@@ -33,9 +33,11 @@ is waiting.
 
 - **Offline** or **Waiting to upload:** check your internet connection. The app
   sends your changes when the connection comes back.
-- **A new version is ready:** select **Update now**.
 
 If the message stays, select it. Then select **Try again**.
+
+If a message at the top of the page says that a new version is ready or needed,
+select **Update now**. The app keeps your text and loads again in each open tab.
 
 Do not clear the data of your browser while something is waiting. This deletes
 the changes that are not on the server yet.
