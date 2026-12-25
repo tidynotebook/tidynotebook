@@ -9,6 +9,7 @@ import {
 } from '@tidynotebook/core';
 import {
   convertWikiLinks,
+  lineLimits,
   mapRelativeReferences,
   MarkdownLimitError,
   markdownLimits,
@@ -125,6 +126,11 @@ function parses(text: string): boolean {
   }
 }
 
+/** The parts of a note that stand alone. Most notes have only one. */
+function partsOf(text: string, breaks: readonly number[] = []): string[] {
+  return [0, ...breaks].map((from, index) => text.slice(from, breaks[index]));
+}
+
 /** The names of the pictures whose ending changes. */
 function changedNames({
   files,
@@ -182,6 +188,12 @@ export async function prepareImport(
   const nameFor = changedNames(plan);
   let done = 0;
   let pause = performance.now();
+  const breathe = async (): Promise<void> => {
+    if (performance.now() - pause <= 50) return;
+    await new Promise((resolve) => setTimeout(resolve));
+    signal.throwIfAborted();
+    pause = performance.now();
+  };
 
   async function each(
     kind: PlannedFile['kind'],
@@ -209,10 +221,7 @@ export async function prepareImport(
       else packed.push(result);
       done += 1;
       onProgress(done, plan.files.length);
-      if (performance.now() - pause > 50) {
-        await new Promise((resolve) => setTimeout(resolve));
-        pause = performance.now();
-      }
+      await breathe();
     }
     return packed.length - before;
   }
@@ -249,14 +258,23 @@ export async function prepareImport(
     const { text, exact } = decodeText(bytes);
     if (utf8Bytes(text) > markdownLimits.maxInputBytes) return 'size';
     if (text.includes('\0')) return 'damaged';
-    const { entry, origin } = file.source;
-    const next = linkedText(
-      text,
-      file,
-      links.get(origin) ?? new Map(),
-      resolvers.get(origin) ?? (() => null),
-    );
-    if (!parses(next)) return 'limits';
+    const { entry, origin, breaks } = file.source;
+    const parts: string[] = [];
+    for (const part of partsOf(text, breaks)) {
+      const linked = linkedText(
+        part,
+        file,
+        links.get(origin) ?? new Map(),
+        resolvers.get(origin) ?? (() => null),
+      );
+      if (!parses(linked)) return 'limits';
+      parts.push(linked);
+      await breathe();
+    }
+    const next = parts.join('');
+    if (utf8Bytes(next) > markdownLimits.maxInputBytes) return 'size';
+    if (parts.length > 1 && lineLimits(next.split('\n')) === 'outside')
+      return 'limits';
     return entry !== undefined &&
       exact &&
       next === text &&

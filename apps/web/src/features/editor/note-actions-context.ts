@@ -1,5 +1,5 @@
 import type { PaletteAction } from '../../lib/palette-items.ts';
-import type { FormatActionId } from '@tidynotebook/editor';
+import type { FoldAction, FormatActionId } from '@tidynotebook/editor';
 import type { FormatPaletteRow } from '../../lib/format-toolbar.ts';
 import { createContext, useContext, useEffect } from 'react';
 
@@ -33,6 +33,8 @@ export type NoteScreenActions = {
    * open note gives them, so the frame loads no editor code.
    */
   readonly formatRows: () => readonly FormatPaletteRow[];
+  /** Folds the sections of the open note on this device, or opens them. */
+  readonly fold: (action: FoldAction) => void;
   /**
    * Fills one template note and writes it over the selection of the open
    * editor.

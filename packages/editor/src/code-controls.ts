@@ -64,6 +64,7 @@ import {
   codeLanguageOpener,
 } from './code-language.ts';
 import { markdownGrammarOn } from './grammar-gate.ts';
+import { isHidden } from './heading-fold.ts';
 
 /** One code block that carries a bar. */
 export type CodeBlockBar = {
@@ -461,6 +462,7 @@ class CodeControls {
         const scroller = view.scrollDOM.getBoundingClientRect();
         const placed: { block: CodeBlockBar; place: Place }[] = [];
         for (const block of blocks) {
+          if (isHidden(view.state, block.from)) continue;
           const { node } = view.domAtPos(block.from);
           const element = node instanceof Element ? node : node.parentElement;
           const line = element?.closest('.cm-line')?.getBoundingClientRect();

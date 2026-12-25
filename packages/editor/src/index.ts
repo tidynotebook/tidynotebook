@@ -47,6 +47,8 @@ export {
 export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
 export { showFoundPlace } from './found-place.ts';
+export type { FoldAction } from './heading-fold.ts';
+export { runFoldAction, showHiddenText } from './heading-fold.ts';
 export type { NoteTagSource, TagChoice } from './note-tags.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';

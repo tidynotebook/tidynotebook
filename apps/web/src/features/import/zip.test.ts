@@ -70,6 +70,37 @@ await test('two entries cannot share their bytes', async () => {
   await assert.rejects(readZip(shared), ZipRefusedError);
 });
 
+/** The archive of one file, with the sizes in a ZIP64 record. */
+async function withLargeRecord(file: Blob, bytes: number): Promise<Blob> {
+  const whole = await file.arrayBuffer();
+  const view = new DataView(whole);
+  const start = view.getUint32(view.byteLength - 6, true);
+  const end = view.byteLength - 22;
+  const record = new DataView(new ArrayBuffer(4 + bytes));
+  record.setUint16(0, 1, true);
+  record.setUint16(2, bytes, true);
+  for (const [at, field] of [
+    [4, start + 24],
+    [12, start + 20],
+  ] as const) {
+    if (at + 8 <= record.byteLength)
+      record.setBigUint64(at, BigInt(view.getUint32(field, true)), true);
+    view.setUint32(field, 0xffffffff, true);
+  }
+  view.setUint16(start + 30, record.byteLength, true);
+  view.setUint32(end + 12, end - start + record.byteLength, true);
+  return new Blob([whole.slice(0, end), record.buffer, whole.slice(end)]);
+}
+
+await test('an entry can have its sizes in a ZIP64 record', async () => {
+  const text = 'word '.repeat(400);
+  const file = await archive({ 'a.md': text });
+  const [entry] = await readZip(await withLargeRecord(file, 16));
+  assert.ok(entry);
+  assert.equal(new TextDecoder().decode(await readZipEntry(entry)), text);
+  await assert.rejects(withLargeRecord(file, 8).then(readZip), ZipRefusedError);
+});
+
 await test('an archive with a password is refused with its cause', async () => {
   const file = await altered(await archive({ 'a.md': 'x' }), (view, at) =>
     view.setUint16(at + 8, 1, true),

@@ -45,6 +45,7 @@ import { editorCommands } from './extensions.ts';
 import { editorTheme } from './editor-theme.ts';
 import { focusMode, inFocusMode } from './focus-mode.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
 import {
@@ -343,6 +344,7 @@ export function createEditor(
             y: event.clientY,
           });
           if (position === null || position === undefined) return false;
+          if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
           const selection = view.state.selection.main;
