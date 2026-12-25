@@ -23,7 +23,7 @@ import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
 import { waitsForConsent } from './lib/legal-wait.ts';
 import { isLocked } from './lib/locked.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
-import { keptAccountId, rememberAccount } from './app/kept-account.ts';
+import { keptAccountId } from './app/kept-account.ts';
 import { useOpenAccount } from './app/open-account.ts';
 import { type SessionValue, SessionContext } from './app/session-context.ts';
 import { useProductAnalytics, useSessionLoader } from './app/session-loader.ts';
@@ -188,7 +188,6 @@ export function AppProviders({
       const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
       await signOutKeepingWork(signedOutStore);
       invalidateSession();
-      rememberAccount(null);
       earlyList.current = null;
       setGeneration((current) => current + 1);
     }
