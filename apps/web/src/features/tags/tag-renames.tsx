@@ -1,5 +1,5 @@
 /** The rename that runs, the renames of the last days, and their undo. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Inline,
@@ -16,6 +16,7 @@ import {
   progressText,
   renameText,
   undoUntilText,
+  type RenameAction,
 } from '../../lib/tag-rename.ts';
 import { RenameExceptions } from './rename-exceptions.tsx';
 import type { TagRenames } from './use-tag-renames.ts';
@@ -27,13 +28,29 @@ export function RenameStatus({
   rename,
   renames,
   workspaceId,
+  takesFocus = false,
 }: {
   readonly rename: TagRename;
   readonly renames: TagRenames;
   readonly workspaceId: string;
+  /** The page shows the result of a start, so its message gets the focus. */
+  readonly takesFocus?: boolean;
 }): ReactNode {
   const { mayRename, online, working, stopped, failure, run } = renames;
+  const { started, settle } = renames;
   const { renameId, from, to, state } = rename;
+  const box = useRef<HTMLDivElement>(null);
+  const focuses = takesFocus && started === renameId;
+  useEffect(() => {
+    if (!focuses) return;
+    box.current?.focus();
+    settle();
+  }, [focuses, settle]);
+  // The button goes away with the click, and the focus would go with it.
+  const go = (action: RenameAction): void => {
+    box.current?.focus();
+    run(rename, action);
+  };
   const open = isOpen(rename);
   const mine = working === renameId;
   const { done, all } = progressOf(rename);
@@ -42,13 +59,19 @@ export function RenameStatus({
     !online ||
     (renames.open !== undefined && renames.open.renameId !== renameId);
   return (
-    <Stack gap={3}>
+    <Stack
+      gap={3}
+      ref={box}
+      role="group"
+      tabIndex={-1}
+      aria-label={`Rename of #${from} to #${to}`}
+    >
       <Notice
         tone={open || state === 'undone' ? 'info' : 'success'}
         message={
           <>
-            {renameText(rename, mine || !stopped)}
-            {undoable && !open
+            {renameText(rename, mine ? 'here' : stopped ? 'nobody' : 'other')}
+            {mayRename && undoable && !open
               ? ` You can undo this until ${undoUntilText(rename.undoUntil)}.`
               : null}
           </>
@@ -59,7 +82,7 @@ export function RenameStatus({
             variant="secondary"
             size="compact"
             disabled={busy}
-            onClick={() => run(rename, actionOf(rename))}
+            onClick={() => go(actionOf(rename))}
           >
             Continue
           </Button>
@@ -70,7 +93,7 @@ export function RenameStatus({
             size="compact"
             disabled={busy}
             label={`Undo the rename of #${from} to #${to}`}
-            onClick={() => run(rename, 'undo')}
+            onClick={() => go('undo')}
           >
             Undo
           </Button>

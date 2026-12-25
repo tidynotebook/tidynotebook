@@ -5,13 +5,14 @@ import type { TagRename } from '@tidynotebook/api-client';
 import { useSession } from '../../app/session.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
-import { isOpen, type RenameAction } from '../../lib/tag-rename.ts';
+import {
+  isOpen,
+  readAgainIn,
+  type RenameAction,
+} from '../../lib/tag-rename.ts';
 import { tagAddress } from '../../lib/tags.ts';
 import { useOnline } from '../editor/use-online.ts';
 import { renameRunsOf, type RenamesState } from './tag-rename-runs.ts';
-
-/** Longer than one step, so a rename of another device moves in between. */
-const readAgainMs = 5000;
 
 export type TagRenames = RenamesState & {
   readonly online: boolean;
@@ -22,6 +23,7 @@ export type TagRenames = RenamesState & {
     rename: Pick<TagRename, 'renameId' | 'from' | 'to'>,
   ) => Promise<string | null>;
   readonly run: (rename: TagRename, action: RenameAction) => void;
+  readonly settle: () => void;
 };
 
 /** The renames of the workspace, and the calls that change them. */
@@ -44,8 +46,23 @@ export function useTagRenames(workspaceId: string): TagRenames {
   }, [online, runs]);
   useEffect(() => {
     if (!online || !follows) return;
-    const timer = setInterval(() => void runs.read(), readAgainMs);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ended = false;
+    const plan = (ms: number): void => {
+      clearTimeout(timer);
+      if (ended || document.hidden) return;
+      timer = setTimeout(() => {
+        void runs.read().then(() => plan(readAgainIn(runs.state().still)));
+      }, ms);
+    };
+    const onVisibility = (): void => plan(0);
+    document.addEventListener('visibilitychange', onVisibility);
+    plan(readAgainIn(0));
+    return () => {
+      ended = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [online, follows, runs]);
 
   const addressOf = (name: string) => tagAddress(workspaceId, tagKey(name));
@@ -61,5 +78,6 @@ export function useTagRenames(workspaceId: string): TagRenames {
     },
     run: (rename, action) =>
       void runs.run(rename.renameId, action, requestSync),
+    settle: runs.settle,
   };
 }

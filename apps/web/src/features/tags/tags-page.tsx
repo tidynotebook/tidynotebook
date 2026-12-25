@@ -252,6 +252,7 @@ function OneTag({
               rename={rename}
               renames={renames}
               workspaceId={workspaceId}
+              takesFocus={!renaming && tagKey(rename.to) === key}
             />
           )}
           <TagsStatus state={state} notes={notes} />

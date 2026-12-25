@@ -169,4 +169,11 @@ void test('a version of the rename of a tag says so', () => {
     reading('Keep links after move.'),
     '1 line added, 1 line removed',
   );
+  assert.equal(
+    rowReading(
+      { kind: 'deleted' },
+      { merged: false, message: 'Renamed #area to #field' },
+    ),
+    'Note deleted',
+  );
 });

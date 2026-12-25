@@ -100,13 +100,16 @@ name has only one character, for example `#a` or `#本`. The preview and the pag
 **Tags** show these notes. Open such a note and change the tag there.
 
 The workspace needs storage for one new version of each note. An undo works also
-when the storage is full.
+when the storage is full. Only when the notes became much larger after the rename,
+the owner of the workspace must first delete items from Trash permanently or get
+more storage. Then select **Continue**.
 
 **To undo a rename,** select **Tags** and then **Undo** below **Renamed tags**. The
 page shows until when this is possible, which is 7 days. Your later changes to the
-notes stay. When somebody changed the tag in a note after the rename, that note
-keeps its tag. It shows below **Not changed back**, with a link to its version
-history. When a newer rename changed the same tag again, undo the newer one first.
+notes stay. When a note changed after the rename so that the old tag does not fit,
+the note keeps its tag. It shows below **Not changed back**, with a link to its
+version history. When a newer rename changed the same tag again, undo the newer
+one first.
 
 When you close the app before a rename is complete, the rename stops. Open **Tags**
 and select **Continue** or **Undo**.

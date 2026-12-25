@@ -3,8 +3,10 @@ import { test } from 'node:test';
 import type { TagRename } from '@tidynotebook/api-client';
 import {
   addPreview,
+  joinsTag,
   newNameProblem,
   progressText,
+  readAgainIn,
   reasonText,
   renameText,
   runSteps,
@@ -74,6 +76,50 @@ void test('an undo that comes during the last step of a rename still runs', asyn
   assert.deepEqual(asked, ['rename', 'undo']);
 });
 
+void test('the steps end when another device undoes the rename', async () => {
+  for (const state of ['undoing', 'undone'] as const) {
+    const { problem, asked } = await runWith([
+      answer({ waiting: 5 }),
+      answer({ state, renamed: 3 }),
+    ]);
+    assert.equal(problem, null);
+    assert.deepEqual(asked, ['rename', 'rename']);
+  }
+});
+
+void test('a step that changed no note is followed by a rest', async () => {
+  const { waits } = await runWith([
+    answer({ waiting: 5 }),
+    answer({ waiting: 5 }),
+    answer({ waiting: 4, renamed: 1 }),
+    answer({ state: 'renamed' }),
+  ]);
+  assert.deepEqual(waits, [1000]);
+});
+
+void test('a refusal of the rename does not stop the undo that came meanwhile', async () => {
+  const { problem, asked } = await runWith(
+    [{ kind: 'refused', message: 'Full.' }, answer({ state: 'undone' })],
+    (count) => (count === 0 ? 'rename' : 'undo'),
+  );
+  assert.equal(problem, null);
+  assert.deepEqual(asked, ['rename', 'undo']);
+});
+
+void test('a rename that does not move is read less often', () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 9].map(readAgainIn),
+    [5000, 10_000, 20_000, 40_000, 60_000, 60_000],
+  );
+});
+
+void test('only the page that sends the steps asks to stay open', () => {
+  const open = rename({ waiting: 3 });
+  assert.match(renameText(open, 'here'), /Keep the app open/);
+  assert.equal(renameText(open, 'other'), 'Renaming #area to #field.');
+  assert.match(renameText(open, 'nobody'), /is not complete/);
+});
+
 void test('a lost connection gets more time, and a success starts the count again', async () => {
   const { problem, waits } = await runWith([
     { kind: 'later' },
@@ -109,11 +155,11 @@ void test('the progress counts the notes of the action that runs', () => {
 
 void test('the text of an undo gives both numbers', () => {
   assert.equal(
-    renameText(rename({ state: 'undone', undone: 46, notUndone: 2 }), false),
+    renameText(rename({ state: 'undone', undone: 46, notUndone: 2 }), 'nobody'),
     '46 notes have #area again. 2 notes were not changed back.',
   );
   assert.equal(
-    renameText(rename({ state: 'undone', undone: 1 }), false),
+    renameText(rename({ state: 'undone', undone: 1 }), 'nobody'),
     '1 note has #area again.',
   );
 });
@@ -130,6 +176,8 @@ void test('a new name must be a tag and must differ', () => {
   assert.equal(newNameProblem('area', 'Area'), null);
   assert.equal(newNameProblem('area', '#area'), 'Write a different name.');
   assert.match(newNameProblem('area', 'two words') ?? '', /^Use letters/);
+  for (const text of ['12', '#fff', ' fff '])
+    assert.match(newNameProblem('area', text) ?? '', /letter.*colour/, text);
 });
 
 void test('the preview knows all notes after its first page', () => {
@@ -148,7 +196,7 @@ void test('the preview knows all notes after its first page', () => {
   };
   const first = addPreview(null, page);
   assert.deepEqual([first.all, first.complete], [100, false]);
-  assert.equal(first.missingBytes, 5000);
+  assert.equal(first.enoughStorage, false);
   const second = addPreview(first, {
     ...page,
     exists: true,
@@ -158,11 +206,15 @@ void test('the preview knows all notes after its first page', () => {
     enoughStorage: null,
     nextCursor: null,
   });
-  assert.equal(second.missingBytes, 5000);
+  assert.equal(second.enoughStorage, false);
   assert.deepEqual(
     [second.all, second.notes, second.places, second.exists, second.complete],
     [100, 18, 40, true, true],
   );
+  assert.equal(joinsTag(second, 'area', 'field'), true);
+  assert.equal(joinsTag(second, 'area', 'Area'), false);
+  assert.equal(joinsTag(second, 'area', 'area/plan'), false);
+  assert.equal(joinsTag(first, 'area', 'field'), false);
 });
 
 void test('a note with a tag of one character in its properties says what to do', () => {

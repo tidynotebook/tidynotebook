@@ -11,9 +11,10 @@ import {
   type TagRename,
 } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
-import { problemStatus } from '../../lib/problem-text.ts';
+import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
   isOpen,
+  renameProblemText,
   runSteps,
   type RenameAction,
   type StepAnswer,
@@ -26,8 +27,12 @@ export type RenamesState = {
   readonly working: string | null;
   /** The renames that this page worked on since it opened. */
   readonly mine: ReadonlySet<string>;
+  /** The rename that this page started, until its message has the focus. */
+  readonly started: string | null;
   /** An open rename that did not move between two reads. */
   readonly stopped: boolean;
+  /** How many reads in a row found no change. */
+  readonly still: number;
   /** Why the steps of a rename stopped before their end. */
   readonly failure: {
     readonly renameId: string;
@@ -39,32 +44,38 @@ const nothing: RenamesState = {
   renames: null,
   working: null,
   mine: new Set(),
+  started: null,
   stopped: false,
+  still: 0,
   failure: null,
 };
 
-const unread = 'The server could not be reached. Try again.';
+/** A step takes some seconds, so an answer after this time does not come. */
+const stepMs = 30_000;
 
-const wait = (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms);
-  });
+/** The sentence for a request of a rename that the server did not do. */
+export const problemOf = (error: unknown, started = false): string =>
+  renameProblemText(problemCode(error), problemStatus(error), started) ??
+  problemMessage(error);
 
-async function sendStep(
+/** Sends one step. `signal` ends it, and the server can still complete it. */
+export async function sendStep(
   workspaceId: string,
   renameId: string,
   action: RenameAction,
+  signal: AbortSignal,
 ): Promise<StepAnswer> {
   try {
     const { data, error } = await stepTagRename({
       path: { workspaceId, renameId },
       body: { action },
+      signal,
     });
     if (data !== undefined) return { kind: 'rename', rename: data };
     const status = problemStatus(error);
-    return status === null || status === 429 || status >= 500
+    return status === null || status === 0 || status === 429 || status >= 500
       ? { kind: 'later' }
-      : { kind: 'refused', message: problemMessage(error) };
+      : { kind: 'refused', message: problemOf(error, true) };
   } catch {
     return { kind: 'later' };
   }
@@ -74,6 +85,8 @@ async function sendStep(
 export function createRenameRuns(workspaceId: string) {
   let state = nothing;
   let wanted: RenameAction = 'rename';
+  /** Ends the request or the rest of now, so the next step comes at once. */
+  let hurry = (): void => undefined;
   const listeners = new Set<() => void>();
 
   function set(change: Partial<RenamesState>): void {
@@ -98,8 +111,13 @@ export function createRenameRuns(workspaceId: string) {
     action: RenameAction,
     changed: () => void,
   ): Promise<void> {
-    if (state.working === null || state.working === renameId) wanted = action;
-    if (state.working !== null) return;
+    if (state.working !== null) {
+      if (state.working !== renameId || wanted === action) return;
+      wanted = action;
+      hurry();
+      return;
+    }
+    wanted = action;
     set({
       working: renameId,
       mine: new Set([...state.mine, renameId]),
@@ -107,14 +125,31 @@ export function createRenameRuns(workspaceId: string) {
       failure: null,
     });
     const problem = await runSteps({
-      step: (next) => sendStep(workspaceId, renameId, next),
+      step: async (next) => {
+        const control = new AbortController();
+        hurry = () => control.abort();
+        const timer = setTimeout(hurry, stepMs);
+        const answer = await sendStep(
+          workspaceId,
+          renameId,
+          next,
+          control.signal,
+        );
+        clearTimeout(timer);
+        return answer;
+      },
       wanted: () => wanted,
       show,
-      wait,
+      wait: (ms) =>
+        new Promise((resolve) => {
+          hurry = resolve;
+          setTimeout(resolve, ms);
+        }),
     });
     set({
       working: null,
       stopped: problem !== null,
+      still: 0,
       failure: problem === null ? null : { renameId, message: problem },
     });
     if (problem !== null) void read();
@@ -130,10 +165,12 @@ export function createRenameRuns(workspaceId: string) {
     );
     if (data === undefined || state.working !== null) return;
     const open = data.renames.find(isOpen);
+    const stopped =
+      before !== undefined && JSON.stringify(before) === JSON.stringify(open);
     set({
       renames: data.renames,
-      stopped:
-        before !== undefined && JSON.stringify(before) === JSON.stringify(open),
+      stopped,
+      still: stopped ? state.still + 1 : 0,
     });
   }
 
@@ -148,12 +185,13 @@ export function createRenameRuns(workspaceId: string) {
         path: { workspaceId },
         body: { renameId, from, to },
       });
-      if (data === undefined) return problemMessage(error);
+      if (data === undefined) return problemOf(error);
       show(data);
+      set({ started: renameId });
       void run(renameId, 'rename', changed);
       return null;
-    } catch {
-      return unread;
+    } catch (error) {
+      return problemOf(error);
     }
   }
 
@@ -168,6 +206,8 @@ export function createRenameRuns(workspaceId: string) {
     read,
     start,
     run,
+    /** The message of the started rename has the focus now. */
+    settle: () => set({ started: null }),
   };
 }
 

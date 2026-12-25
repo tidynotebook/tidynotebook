@@ -5,7 +5,7 @@
  * asks for it. So an open page must send the steps, and a page that closes
  * leaves a rename that any page can complete or undo.
  */
-import { readTag, tagKey } from '@tidynotebook/markdown';
+import { readTag, tagKey, tagWithin } from '@tidynotebook/markdown';
 import type {
   TagRename,
   TagRenameExample,
@@ -24,7 +24,8 @@ const reasons: Readonly<Record<TagRenameReason, string>> = {
     'The properties of this note have a form that the app cannot change.',
   'too-many': 'This note has the tag in too many places.',
   'in-trash': 'This note is in Trash.',
-  edited: 'Somebody changed the tag in this note after the rename.',
+  changed:
+    'This note changed after the rename, so the app cannot put the old tag back.',
   busy: 'Somebody changed this note at the same time.',
   refused: 'The workspace did not accept the changed note.',
 };
@@ -80,17 +81,23 @@ export function undoUntilText(undoUntil: string, timeZone?: string): string {
 const haveText = (count: number): string =>
   count === 1 ? '1 note has' : `${count.toLocaleString('en')} notes have`;
 
+/** Who sends the steps now: this page, another device, or nobody. */
+export type RenameWorker = 'here' | 'other' | 'nobody';
+
+const keepOpen = (worker: RenameWorker): string =>
+  worker === 'here' ? ' Keep the app open until this is complete.' : '';
+
 /** What happened, or what happens now, in one or two sentences. */
-export function renameText(rename: TagRename, working: boolean): string {
+export function renameText(rename: TagRename, worker: RenameWorker): string {
   const { from, to, renamed, undone, notUndone } = rename;
   switch (rename.state) {
     case 'renaming':
-      return working
-        ? `Renaming #${from} to #${to}. Keep the app open until this is complete.`
+      return worker !== 'nobody'
+        ? `Renaming #${from} to #${to}.${keepOpen(worker)}`
         : `The rename of #${from} to #${to} is not complete.`;
     case 'undoing':
-      return working
-        ? `Changing #${to} back to #${from}. Keep the app open until this is complete.`
+      return worker !== 'nobody'
+        ? `Changing #${to} back to #${from}.${keepOpen(worker)}`
         : `The undo of the rename of #${from} to #${to} is not complete.`;
     case 'renamed':
       return `${haveText(renamed)} #${to} in place of #${from}.`;
@@ -105,7 +112,9 @@ export function renameText(rename: TagRename, working: boolean): string {
 export function newNameProblem(from: string, text: string): string | null {
   const name = readTag(text);
   if (name === null)
-    return 'Use letters, digits, - and _. Put / between two levels.';
+    return /^#?[\p{L}\p{M}\p{N}_-]+$/u.test(text.trim())
+      ? 'A tag needs a letter, and it cannot be a colour such as #fff.'
+      : 'Use letters, digits, - and _. Put / between two levels.';
   return name.name === from ? 'Write a different name.' : null;
 }
 
@@ -117,8 +126,8 @@ export type PreviewSum = {
   readonly places: number;
   readonly exists: boolean;
   readonly notesToRead: number;
-  /** The storage that the rename and its undo need, when there is no room. */
-  readonly missingBytes: number | null;
+  /** Whether the storage has room for the rename and its undo. */
+  readonly enoughStorage: boolean;
   readonly examples: readonly TagRenameExample[];
   readonly exceptions: readonly TagRenameNote[];
   readonly complete: boolean;
@@ -138,10 +147,7 @@ export function addPreview(
     places: (sum?.places ?? 0) + page.places,
     exists: (sum?.exists ?? false) || page.exists,
     notesToRead: page.notesToRead,
-    missingBytes:
-      page.enoughStorage === false
-        ? page.storageBytes
-        : (sum?.missingBytes ?? null),
+    enoughStorage: page.enoughStorage ?? sum?.enoughStorage ?? true,
     examples: [...(sum?.examples ?? []), ...page.examples].slice(
       0,
       mostExamples,
@@ -150,6 +156,48 @@ export function addPreview(
     complete: page.nextCursor === null,
   };
 }
+
+/**
+ * Whether the notes of a rename get a tag that other notes have already. The
+ * same tag in another spelling, or a tag below the old one, is no such tag.
+ */
+export const joinsTag = (sum: PreviewSum, from: string, to: string): boolean =>
+  sum.exists && !tagWithin(tagKey(to), tagKey(from));
+
+const moreStorage =
+  'The owner of this workspace can delete items from Trash permanently, or get more storage.';
+
+export const noRoomText = `There is not enough storage for this rename and its undo. ${moreStorage}`;
+
+const storageCodes: ReadonlySet<string> = new Set([
+  'quota_exceeded',
+  'managed_quota_exceeded',
+  'tag_rename_storage',
+]);
+
+/** The sentences that a rename needs in place of the general ones. */
+export function renameProblemText(
+  code: string | null,
+  status: number | null,
+  started: boolean,
+): string | null {
+  if (code === 'route_not_found')
+    return 'The server cannot do this yet. Try again later.';
+  if (code !== null && storageCodes.has(code))
+    return started
+      ? `There is not enough storage to go on. ${moreStorage} Then select Continue.`
+      : noRoomText;
+  return status === null || status === 0
+    ? 'The server could not be reached. Try again.'
+    : null;
+}
+
+const readAgainMs = 5000;
+const mostReadAgainMs = 60_000;
+
+/** The time to the next read of a rename that did not move in `still` reads. */
+export const readAgainIn = (still: number): number =>
+  Math.min(readAgainMs * 2 ** still, mostReadAgainMs);
 
 export type StepAnswer =
   | { readonly kind: 'rename'; readonly rename: TagRename }
@@ -165,13 +213,16 @@ export type StepPorts = {
   readonly wait: (ms: number) => Promise<void>;
 };
 
+/** The rest after a step that changed no note. */
+const stillMs = 1000;
 const firstWaitMs = 1000;
 const mostFailures = 6;
 
 /**
  * Sends steps until no note is left, and gives the sentence of a failure or
  * `null`. After a failure that can go away it waits, two times longer each
- * time, and then stops: the rename stays where it is.
+ * time, and then stops: the rename stays where it is. When another device undoes
+ * the rename, the steps end here, because they do not fit any more.
  */
 export async function runSteps({
   step,
@@ -180,9 +231,16 @@ export async function runSteps({
   wait,
 }: StepPorts): Promise<string | null> {
   let failures = 0;
+  let last = '';
   for (;;) {
     const action = wanted();
     const answer = await step(action);
+    const changed = wanted() !== action;
+    if (answer.kind === 'rename') show(answer.rename);
+    if (changed) {
+      failures = 0;
+      continue;
+    }
     if (answer.kind === 'refused') return answer.message;
     if (answer.kind === 'later') {
       failures += 1;
@@ -192,7 +250,10 @@ export async function runSteps({
       continue;
     }
     failures = 0;
-    show(answer.rename);
-    if (!isOpen(answer.rename) && wanted() === action) return null;
+    const { rename } = answer;
+    if (!isOpen(rename) || actionOf(rename) !== action) return null;
+    const progress = progressText(rename);
+    if (progress === last) await wait(stillMs);
+    last = progress;
   }
 }

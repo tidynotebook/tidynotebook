@@ -12,10 +12,14 @@ import {
   Stack,
   TextField,
 } from '@tidynotebook/ui';
-import { formatBytes } from '../../lib/byte-words.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { noteCount } from '../../lib/tags.ts';
-import { newNameProblem, type PreviewSum } from '../../lib/tag-rename.ts';
+import {
+  joinsTag,
+  newNameProblem,
+  noRoomText,
+  type PreviewSum,
+} from '../../lib/tag-rename.ts';
 import { ExceptionRows } from './rename-exceptions.tsx';
 import { useRenamePreview } from './use-rename-preview.ts';
 import type { TagRenames } from './use-tag-renames.ts';
@@ -48,7 +52,7 @@ function PreviewText({
             ? `${noteCount(notes)} will change, in ${places === 1 ? '1 place' : `${places.toLocaleString('en')} places`}.`
             : `${noteCount(all)} to check. You can start now.`}
         </p>
-        {sum.exists ? (
+        {joinsTag(sum, from, to) ? (
           <p className="m-0 text-secondary text-muted">
             {`#${to} exists already. The two tags become one, and an undo separates them again.`}
           </p>
@@ -101,11 +105,11 @@ function PreviewText({
 /** What keeps the rename from its start. */
 function RenameNotices({
   renames: { online, open },
-  missing,
+  hasRoom,
   failures,
 }: {
   readonly renames: TagRenames;
-  readonly missing: number | null;
+  readonly hasRoom: boolean;
   readonly failures: readonly string[];
 }): ReactNode {
   return (
@@ -124,12 +128,7 @@ function RenameNotices({
           <Notice key={failure} tone="problem" message={failure} />
         ),
       )}
-      {missing === null ? null : (
-        <Notice
-          tone="problem"
-          message={`There is not enough storage. This rename and its undo need ${formatBytes(missing, true)}.`}
-        />
-      )}
+      {hasRoom ? null : <Notice tone="problem" message={noRoomText} />}
     </>
   );
 }
@@ -156,7 +155,7 @@ export function RenameTagDialog({
   const to = problem === null ? (readTag(text)?.name ?? null) : null;
   const preview = useRenamePreview(workspaceId, from, online ? to : null);
   const touched = text !== from;
-  const missing = preview.sum?.missingBytes ?? null;
+  const hasRoom = preview.sum?.enoughStorage ?? true;
   const nothing = preview.sum?.complete === true && preview.sum.notes === 0;
 
   const submit = (): void => {
@@ -203,7 +202,7 @@ export function RenameTagDialog({
             />
             <RenameNotices
               renames={renames}
-              missing={missing}
+              hasRoom={hasRoom}
               failures={[...new Set([failure, preview.failure])]}
             />
             {to === null || !online ? null : preview.sum === null ? (
@@ -233,7 +232,7 @@ export function RenameTagDialog({
               to === null ||
               open !== undefined ||
               nothing ||
-              missing !== null ||
+              !hasRoom ||
               preview.sum === null ||
               preview.sum.notesToRead > 0
             }

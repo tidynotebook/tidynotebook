@@ -68,7 +68,9 @@ export function rowReading(
   }: { readonly merged: boolean; readonly message?: string | null | undefined },
 ): string {
   const text =
-    message !== null && renameMessage.test(message)
+    (change.kind === 'edited' || change.kind === 'unknown') &&
+    message !== null &&
+    renameMessage.test(message)
       ? message
       : rowChangeText(change);
   if (!merged || change.kind === 'deleted' || change.kind === 'first')

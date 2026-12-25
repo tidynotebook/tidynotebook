@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { previewTagRename } from '@tidynotebook/api-client';
-import { problemMessage } from '../../app/problem-message.ts';
 import { addPreview, type PreviewSum } from '../../lib/tag-rename.ts';
+import { problemOf } from './tag-rename-runs.ts';
 
 /** The rest after the last key press, before the server reads the notes. */
 const typingMs = 500;
@@ -45,7 +45,7 @@ export function useRenamePreview(
         const { data, error } = await readPage(workspaceId, from, to, cursor);
         if (ended) return;
         if (data === undefined) {
-          setPreview({ sum, failure: problemMessage(error) });
+          setPreview({ sum, failure: problemOf(error) });
           return;
         }
         sum = addPreview(sum, data);
