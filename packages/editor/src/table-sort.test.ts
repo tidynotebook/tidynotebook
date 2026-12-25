@@ -1,12 +1,20 @@
 /** The order that a sort gives to the rows of a table. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorState, type ChangeSet } from '@codemirror/state';
-import * as Y from 'yjs';
+import { EditorState } from '@codemirror/state';
+import {
+  openDocumentSession,
+  startDocument,
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { tableAt, tableData } from './table-grid.ts';
-import { sortedPlaces, sortRowsSpec } from './table-sort.ts';
+import {
+  sortedPlaces,
+  sortRowsSpec,
+  type SortDirection,
+} from './table-sort.ts';
 
 function sorted(
   cells: readonly string[],
@@ -189,36 +197,41 @@ await test('a long table that the parser did not finish sorts whole', () => {
   }
 });
 
-/** Writes one edit of a view to its live text, as the sync plugin does. */
-function write(text: Y.Text, changes: ChangeSet): void {
+/** The stored note after one person sorts it, written as the sync plugin does. */
+function storedSort(
+  start: Uint8Array,
+  { column, direction }: { column: number; direction: SortDirection },
+): Uint8Array {
+  const session = openDocumentSession(start);
+  const { text } = editorBinding(session);
+  const state = stateOf(session.text().replace(`C${String(column)}`, '‸$&'));
+  const spec = sortRowsSpec(state, direction);
   let moved = 0;
-  text.doc?.transact(() => {
-    changes.iterChanges((from, to, _fromB, _toB, insert) => {
+  if (spec !== null)
+    state.update(spec).changes.iterChanges((from, to, _fromB, _toB, insert) => {
       if (to > from) text.delete(from + moved, to - from);
       if (insert.length > 0) text.insert(from + moved, insert.toString());
       moved += insert.length - (to - from);
     });
-  });
+  const stored = session.encode();
+  session.destroy();
+  return stored;
 }
 
 /** The note after two people sort it before their changes meet. */
 function sortedByTwo(
   note: string,
-  sorts: readonly { column: number; direction: 'ascending' | 'descending' }[],
+  [first, second]: readonly [
+    Parameters<typeof storedSort>[1],
+    Parameters<typeof storedSort>[1],
+  ],
 ): string {
-  const start = new Y.Doc();
-  start.getText('note').insert(0, note);
-  const shared = Y.encodeStateAsUpdate(start);
-  const updates = sorts.map(({ column, direction }) => {
-    const doc = new Y.Doc();
-    Y.applyUpdate(doc, shared);
-    const state = stateOf(note.replace(`C${String(column)}`, '‸$&'));
-    const spec = sortRowsSpec(state, direction);
-    if (spec !== null) write(doc.getText('note'), state.update(spec).changes);
-    return Y.encodeStateAsUpdate(doc);
-  });
-  for (const update of updates) Y.applyUpdate(start, update);
-  return start.getText('note').toJSON();
+  const start = startDocument(note);
+  const session = openDocumentSession(storedSort(start, first));
+  assert.ok(session.applyRemote(storedSort(start, second)).ok);
+  const text = session.text();
+  session.destroy();
+  return text;
 }
 
 await test('two people who sort one table at the same time keep each row whole', () => {
@@ -250,7 +263,7 @@ await test('two people who sort one table at the same time keep each row whole',
     for (const pair of [
       [first, first],
       [first, second],
-    ]) {
+    ] as const) {
       const merged = sortedByTwo(note, pair);
       const state = stateOf(merged.replace('C0', '‸C0'));
       const table = tableAt(state, state.selection.main.head);
