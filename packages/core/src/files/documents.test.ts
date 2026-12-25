@@ -2,11 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { acceptDocumentWork } from './documents.ts';
 import { fail, ok, type RevisionInput } from './model.ts';
-import {
-  maxChangesetWork,
-  type DocumentService,
-  type StoredDocument,
-} from './ports.ts';
+import { type DocumentService, type StoredDocument } from './ports.ts';
+import { maxChangesetWork } from './request-work.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 const fileId = 'f0000000-0000-4000-8000-000000000001';
@@ -182,4 +179,24 @@ await test('a move of a note that needs too much work is refused', async () => {
     acceptDocumentWork(refusing, stored, new Map(), [revision]);
   assert.deepEqual(await accept(move), fail('document_too_complex'));
   assert.ok((await accept({ ...move, deleted: true })).ok);
+});
+
+await test('a changeset lets other requests run after much work', async () => {
+  let turns = 0;
+  const busy: DocumentService = {
+    ...service,
+    apply: (document, update, tally) => {
+      if (tally !== undefined) tally.spent += maxChangesetWork / 4;
+      return service.apply(document, update);
+    },
+    nextTurn: async () => {
+      turns += 1;
+    },
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const saves = [save('two', 'one'), save('three', 'two')];
+  assert.ok((await acceptDocumentWork(busy, stored, new Map(), saves)).ok);
+  assert.equal(turns, 1);
 });

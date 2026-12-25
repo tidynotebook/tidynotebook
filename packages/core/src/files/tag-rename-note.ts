@@ -2,7 +2,8 @@
  * What the rename of a tag, or its undo, does with the document of one note.
  * Nothing here reads or writes a row.
  */
-import { fail, type Result } from './model.ts';
+import { fail, type RequestWork, type Result } from './model.ts';
+import { maxNoteWork, startWork } from './request-work.ts';
 import type {
   AppliedDocument,
   DocumentRangeEdit,
@@ -30,17 +31,21 @@ export type LiveNote = {
 };
 
 /** Edits a document at any number of places, from the last to the first. */
-function editDocument(
+async function editDocument(
   service: DocumentService,
   document: Uint8Array,
   edits: readonly DocumentRangeEdit[],
-): Result<AppliedDocument> {
+  work: RequestWork,
+): Promise<Result<AppliedDocument>> {
   let written: Result<AppliedDocument> = fail('invalid_content');
   let bytes = document;
   for (let end = edits.length; end > 0; end -= editsAtOnce) {
+    const open = await work.open(work.fileId);
+    if (!open.ok) return open;
     written = service.editRanges(
       bytes,
       edits.slice(Math.max(0, end - editsAtOnce), end),
+      work,
     );
     if (!written.ok) return written;
     bytes = written.value.bytes;
@@ -102,13 +107,20 @@ export async function planRename(
   const problem = renameProblem(renamed);
   if (problem !== null) return stays('kept', problem);
   if (renamed.edits.length === 0) return stays('same', null);
-  const after = editDocument(service, document.bytes, renamed.edits);
+  const work = startWork(service, maxNoteWork);
+  const after = await editDocument(
+    service,
+    document.bytes,
+    renamed.edits,
+    work,
+  );
   if (!after.ok || after.value.text !== renamed.text)
     return stays('kept', 'refused');
-  const back = editDocument(
+  const back = await editDocument(
     service,
     after.value.bytes,
     reversed(source, renamed.edits),
+    work,
   );
   if (!back.ok || back.value.text !== source) return stays('kept', 'refused');
   return {
@@ -129,6 +141,7 @@ export async function planRename(
       document,
       back.value.bytes,
       chain,
+      work,
     ),
   };
 }
@@ -228,6 +241,7 @@ async function refitEarlier(
   document: StoredDocument,
   restored: Uint8Array,
   chain: readonly EarlierNote[],
+  work: RequestWork,
 ): Promise<readonly EarlierUndo[]> {
   const service = store.documents;
   const refitted: EarlierUndo[] = [];
@@ -239,8 +253,13 @@ async function refitEarlier(
       readonly fits: Uint8Array;
     }
   >();
-  const apply = (bytes: Uint8Array, work: Uint8Array): Uint8Array => {
-    const applied = service.apply(bytes, work);
+  const apply = async (
+    bytes: Uint8Array,
+    update: Uint8Array,
+  ): Promise<Uint8Array> => {
+    const open = await work.open(work.fileId);
+    if (!open.ok) return bytes;
+    const applied = service.apply(bytes, update, work);
     return applied.ok ? applied.value.bytes : bytes;
   };
   let last: Undone = { ids: [], now: document.bytes, base: restored };
@@ -255,15 +274,15 @@ async function refitEarlier(
     for (const id of ids.slice(last.ids.length)) {
       const undone = undos.get(id);
       if (undone === undefined) continue;
-      now = apply(now, undone.work);
-      base = apply(base, undone.fits);
+      now = await apply(now, undone.work);
+      base = await apply(base, undone.fits);
     }
     last = { ids, now, base };
     const undo = await readUndo(store, { ...document, bytes: now }, note);
     if (undo === null || note.undoWork === null) continue;
     let fits = note.undoWork;
     if (before.has(renameId)) {
-      const next = editDocument(service, base, undo.edits);
+      const next = await editDocument(service, base, undo.edits, work);
       if (!next.ok || next.value.text !== undo.after.text) continue;
       fits = service.delta(next.value.bytes, service.stateVector(base));
       refitted.push({ renameId: note.renameId, undoWork: fits });

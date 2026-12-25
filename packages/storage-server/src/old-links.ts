@@ -112,8 +112,8 @@ export async function changeOldLinks(
     const epoch = (await tx.documents([fileId])).get(fileId)?.epoch ?? 1;
     const saving: WorkspaceTransaction = {
       ...tx,
-      accept: (writer, input, digest, superseded) =>
-        tx.accept(writer, { ...input, linkUpdate: true }, digest, superseded),
+      accept: (writer, input, ...rest) =>
+        tx.accept(writer, { ...input, linkUpdate: true }, ...rest),
     };
     const outcome = await commitChangeset(
       workspaceStoreInTransaction(store.documents, server, workspaceId, saving),

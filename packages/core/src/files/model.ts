@@ -231,6 +231,15 @@ export type AcceptedChangeset = {
   readonly superseded: readonly SupersededHead[];
 };
 
+/** The work that the documents of one changeset needed until now. */
+export type RequestWork = {
+  spent: number;
+  /** The file of the operation, for the log of the server. */
+  fileId: string;
+  /** Starts the work of the next file, or refuses it when no work is left. */
+  readonly open: (fileId: string) => Promise<Result<void>>;
+};
+
 /**
  * One changeset with everything that the workspace derived from it.
  *

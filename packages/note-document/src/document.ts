@@ -15,27 +15,11 @@
 import * as Y from 'yjs';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
 import { textChanges } from './text-changes.ts';
-import { WorkLimitError } from './work-limit.ts';
+import { noteTextRoot, type DocumentRefusal } from './refusal.ts';
+import { readUpdate, waitsForInsertions } from './update-check.ts';
+import { countLoad, WorkLimitError } from './work-limit.ts';
 
-/** The name of the one text root of a note document. */
-export const noteTextRoot = 'text';
-
-/** Why an update was refused. The document bytes are unchanged. */
-export type DocumentRefusal =
-  /** The bytes are not a Yjs update. */
-  | 'malformed'
-  /** The update or the result is past a bound. */
-  | 'too-large'
-  /** The update or the document needs more work than the caller allows. */
-  | 'too-much-work'
-  /** The update writes something other than the plain text root. */
-  | 'unsupported-structure'
-  /** The update names an insertion or deletion that the document lacks. */
-  | 'missing-dependency'
-  /** The text that the update would hold is not well formed. */
-  | 'not-well-formed'
-  /** A range is outside the text, overlaps another, or splits a pair. */
-  | 'invalid-range';
+export { noteTextRoot, type DocumentRefusal } from './refusal.ts';
 
 /** The outcome of one operation that can refuse. */
 export type DocumentResult<T> =
@@ -52,7 +36,9 @@ export type AppliedDocument = {
 export function loadDocument(document: Uint8Array): Y.Doc {
   const doc = new Y.Doc();
   doc.getText(noteTextRoot);
-  Y.applyUpdate(doc, document);
+  countLoad(() => {
+    Y.applyUpdate(doc, document);
+  });
   return doc;
 }
 
@@ -177,41 +163,6 @@ export function mergeDocumentUpdates(
   return Y.mergeUpdates([...updates]);
 }
 
-/**
- * Reads the structure of one update, or the reason to refuse it.
- *
- * Only plain text belongs to a note: a string or a deletion inside the text
- * root. A map entry, a formatting mark, an embed, a nested type, or any other
- * value is refused, because no reader of the note can hold it.
- */
-function checkStructure(
-  update: Uint8Array,
-  bounds: DocumentBounds,
-): DocumentRefusal | null {
-  let decoded: ReturnType<typeof Y.decodeUpdate>;
-  try {
-    decoded = Y.decodeUpdate(update);
-  } catch {
-    return 'malformed';
-  }
-  if (decoded.structs.length > bounds.maxUpdateStructs) return 'too-large';
-  for (const struct of decoded.structs) {
-    if (!(struct instanceof Y.Item)) continue;
-    if (struct.parentSub !== null) return 'unsupported-structure';
-    if (typeof struct.parent === 'string' && struct.parent !== noteTextRoot)
-      return 'unsupported-structure';
-    if (struct.parent !== null && typeof struct.parent !== 'string')
-      return 'unsupported-structure';
-    const content = struct.content;
-    if (
-      !(content instanceof Y.ContentString) &&
-      !(content instanceof Y.ContentDeleted)
-    )
-      return 'unsupported-structure';
-  }
-  return null;
-}
-
 /** Whether a trial document holds work that waits for a dependency. */
 function waitsForDependency(doc: Y.Doc): boolean {
   return doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
@@ -223,17 +174,8 @@ function gainedAnotherRoot(doc: Y.Doc): boolean {
   return false;
 }
 
-/** Why an update is refused before a document loads, or `null`. */
-export function updateRefusal(
-  update: Uint8Array,
-  bounds: DocumentBounds,
-): DocumentRefusal | null {
-  if (update.byteLength > bounds.maxUpdateBytes) return 'too-large';
-  return checkStructure(update, bounds);
-}
-
 /** Applies one checked update to a trial document, or refuses it. */
-export function joinUpdate(
+function joinUpdate(
   doc: Y.Doc,
   update: Uint8Array,
   bounds: DocumentBounds,
@@ -272,10 +214,12 @@ export function applyDocumentUpdate(
   update: Uint8Array,
   bounds: DocumentBounds = documentBounds,
 ): DocumentResult<AppliedDocument> {
-  const refusal = updateRefusal(update, bounds);
-  if (refusal !== null) return { ok: false, refusal };
+  const read = readUpdate(update, bounds);
+  if (typeof read === 'string') return { ok: false, refusal: read };
   const doc = loadDocument(document);
   try {
+    if (waitsForInsertions(read, (client) => Y.getState(doc.store, client)))
+      return { ok: false, refusal: 'missing-dependency' };
     return joinUpdate(doc, update, bounds);
   } finally {
     doc.destroy();

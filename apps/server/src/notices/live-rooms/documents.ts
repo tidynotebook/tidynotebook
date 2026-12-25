@@ -1,26 +1,26 @@
 import {
-  applyUpdateWithin,
   documentStateVector,
   documentWorkLimits,
   encodeDocumentDelta,
+  saveUpdateWithin,
+  type WorkLimits,
 } from '@tidynotebook/storage-server';
 import { liveBounds } from '../live-bounds.ts';
 import type { LiveState, Room } from './state.ts';
 
 /**
- * Applies one update to the document of a room. A live message may need less
- * work than a save. Past that limit the peer leaves the room, and its next save
- * carries the text.
+ * Applies one update to the document of a room. A refused peer leaves the room,
+ * and its next save carries the text.
  */
 export function applyUpdate(
   state: LiveState,
   room: Room,
   update: Uint8Array,
-  work: number = liveBounds.updateWork,
+  limits: Partial<WorkLimits> = liveBounds.work,
 ) {
-  const next = applyUpdateWithin(room.document, update, {
+  const next = saveUpdateWithin(room.document, update, {
     ...documentWorkLimits,
-    update: work,
+    ...limits,
   });
   if (!next.ok) return next.refusal;
   const delta = next.value.document.byteLength - room.document.byteLength;
@@ -38,8 +38,7 @@ export function refreshHead(
   bytes: Uint8Array,
 ): boolean {
   const delta = encodeDocumentDelta(bytes, documentStateVector(room.document));
-  const { update } = documentWorkLimits;
-  if (applyUpdate(state, room, delta, update) !== null) return false;
+  if (applyUpdate(state, room, delta, {}) !== null) return false;
   room.head = head;
   return true;
 }

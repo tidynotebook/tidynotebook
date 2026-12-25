@@ -18,9 +18,9 @@ import {
   type HeldSaves,
   type Result,
   type RevisionInput,
+  type RequestWork,
 } from './model.ts';
 import {
-  maxChangesetWork,
   type DocumentService,
   type StoredDocument,
   type StoredSave,
@@ -100,6 +100,7 @@ export async function separateHeldSaves(
   actor: Actor,
   input: ChangesetInput,
   storedIds: readonly string[],
+  work: RequestWork,
 ): Promise<
   Result<{ readonly input: ChangesetInput; readonly held: HeldSaves | null }>
 > {
@@ -111,13 +112,11 @@ export async function separateHeldSaves(
   const filesWithNewWork = new Set<string>();
   const added: RevisionInput[] = [];
   const held: AcceptedRevision[] = [];
-  const tally: WorkTally = { spent: 0 };
   let cursor = 0n;
   for (const revision of input.revisions) {
     const { fileId } = revision;
-    if (tally.spent >= maxChangesetWork)
-      return fail('document_too_complex', [fileId]);
-    tally.fileId = fileId;
+    const open = await work.open(fileId);
+    if (!open.ok) return open;
     const before = lastHeld.get(fileId);
     if (before !== undefined && !filesWithNewWork.has(fileId))
       if (!revision.parents.includes(before))
@@ -127,7 +126,7 @@ export async function separateHeldSaves(
     if (
       stored === undefined ||
       filesWithNewWork.has(fileId) ||
-      !(await isHeld(service, actor, revision, stored, document, tally))
+      !(await isHeld(service, actor, revision, stored, document, work))
     ) {
       filesWithNewWork.add(fileId);
       added.push(revision);

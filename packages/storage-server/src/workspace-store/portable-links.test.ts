@@ -81,9 +81,12 @@ await test('the links after a move of many small notes let other work run', asyn
   const client = connection();
   const turns = await turnsDuring(async () => {
     const moved = await expandMovedReferences(
-      drizzle({ client }),
-      client,
-      workspaceId,
+      {
+        db: drizzle({ client }),
+        client,
+        workspaceId,
+        documents: createDocumentService(),
+      },
       {
         workspaceId,
         mutationId: 'move',
@@ -92,7 +95,6 @@ await test('the links after a move of many small notes let other work run', asyn
         documents: [],
         expectedHeads: {},
       },
-      createDocumentService(),
     );
     assert.ok(moved.ok);
   });
@@ -308,9 +310,7 @@ async function textsAfter(
   assert.ok(accepted.ok);
   const client = workspaceOf(notes, stored);
   const moved = await expandMovedReferences(
-    drizzle({ client }),
-    client,
-    workspaceId,
+    { db: drizzle({ client }), client, workspaceId, documents: service },
     {
       workspaceId,
       mutationId: 'move',
@@ -318,7 +318,6 @@ async function textsAfter(
       expectedHeads: {},
       ...accepted.value,
     },
-    service,
   );
   assert.ok(moved.ok);
   const server: Record<string, string> = {};

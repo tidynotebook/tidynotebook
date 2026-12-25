@@ -4,9 +4,11 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
+import type { RepositoryContext } from './context.ts';
 import {
   type AcceptedInput,
   type DocumentService,
+  type WorkspaceTransaction,
   type StoredRevisionInput,
   fail,
   ok,
@@ -368,15 +370,33 @@ async function linkingNotes(
   return rows;
 }
 
+/** The work of the request that a changeset belongs to. */
+export type LinkWork = Parameters<WorkspaceTransaction['accept']>[4];
+
+/** Writes new links into documents, within the work of the request. */
+function linkWriter(service: DocumentService, work: LinkWork) {
+  return async (
+    fileId: string,
+    { bytes }: { readonly bytes: Uint8Array },
+    { text }: { readonly text: string },
+  ): Promise<ReturnType<DocumentService['replaceText']>> => {
+    const open = await work?.open(fileId);
+    return open?.ok === false ? open : service.replaceText(bytes, text, work);
+  };
+}
+
 /** Adds note revisions that keep portable links live after a path move. */
 export async function expandMovedReferences(
-  db: NodePgDatabase,
-  client: pg.PoolClient,
-  workspaceId: string,
+  context: Pick<
+    RepositoryContext,
+    'client' | 'db' | 'documents' | 'prepared' | 'workspaceId'
+  >,
   input: AcceptedInput,
-  service: DocumentService,
-  prepared: PreparedNotes | null = null,
+  work?: LinkWork,
 ): Promise<Result<AcceptedInput>> {
+  const { db, client, workspaceId, documents: service } = context;
+  const prepared = context.prepared ?? null;
+  const rewrite = linkWriter(service, work);
   const submittedTips = tips(input);
   const submittedIds = [...submittedTips.keys()];
   const stored = await db
@@ -445,7 +465,7 @@ export async function expandMovedReferences(
       rewritten.push(revision);
       continue;
     }
-    const edited = service.replaceText(current.bytes, changed.text);
+    const edited = await rewrite(revision.fileId, current, changed);
     if (!edited.ok) return edited;
     documents.set(revision.fileId, {
       ...current,
@@ -481,7 +501,7 @@ export async function expandMovedReferences(
     if (changed === null || changed.count === 0) continue;
     const stored = await readDocument(db, workspaceId, source.fileId);
     if (stored === null) continue;
-    const edited = service.replaceText(stored.bytes, changed.text);
+    const edited = await rewrite(source.fileId, stored, changed);
     if (!edited.ok) return edited;
     expectedHeads[source.fileId] = source.headRevisionId;
     const vectorBefore = service.stateVector(stored.bytes);

@@ -34,9 +34,9 @@ import {
   type RevisionInput,
   type StoredRevisionInput,
   type SupersededHead,
+  type RequestWork,
 } from './model.ts';
 import {
-  maxChangesetWork,
   type AppliedDocument,
   type DocumentService,
   type HeadState,
@@ -44,6 +44,7 @@ import {
   type WorkspaceTransaction,
   type WorkTally,
 } from './ports.ts';
+import { startWork } from './request-work.ts';
 import type { Actor } from '../identity/actor.ts';
 import { guardReadOnlyFolders } from './read-only.ts';
 import { doubledTaskBoxes } from './task-boxes.ts';
@@ -216,6 +217,7 @@ export async function acceptDocumentWork(
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly RevisionInput[],
   restores: TrashRestores = new Map(),
+  tally: RequestWork = startWork(service),
 ): Promise<Result<AcceptedDocuments>> {
   const trash = new Map<string, TrashState>(
     [...heads].map(([fileId, { revisionId, deleted }]) => [
@@ -229,16 +231,14 @@ export async function acceptDocumentWork(
   const merged = new Set<string>();
   const states = new Map<string, Uint8Array>();
   const accepted: StoredRevisionInput[] = [];
-  const tally: WorkTally = { spent: 0 };
 
   for (const revision of revisions) {
     if (revision.content.kind !== 'markdown') {
       accepted.push({ ...revision, content: revision.content });
       continue;
     }
-    if (tally.spent >= maxChangesetWork)
-      return fail('document_too_complex', [revision.fileId]);
-    tally.fileId = revision.fileId;
+    const open = await tally.open(revision.fileId);
+    if (!open.ok) return open;
     const save = revision.content.document;
     const before =
       working.get(revision.fileId) ??
@@ -360,11 +360,14 @@ export async function acceptWithDocuments(
   const heads = await tx.headStates(fileIds);
   const folders = await guardReadOnlyFolders(tx, actor, heads, input.revisions);
   if (!folders.ok) return folders;
+  const requestWork = startWork(service);
   const work = await acceptDocumentWork(
     service,
     await tx.documents(noteIds),
     heads,
     input.revisions,
+    new Map(),
+    requestWork,
   );
   if (!work.ok) return work;
   const outcome = await tx.accept(
@@ -376,6 +379,7 @@ export async function acceptWithDocuments(
     },
     digest,
     superseded,
+    requestWork,
   );
   if (outcome.ok) await folders.value.follow();
   return outcome;

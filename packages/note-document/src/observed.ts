@@ -11,6 +11,7 @@
  * another, so a comparison across epochs has no answer.
  */
 import * as Y from 'yjs';
+import { rangesCovered } from './deleted-ranges.ts';
 import type { DocumentResult } from './document.ts';
 
 /**
@@ -49,28 +50,6 @@ export type DocumentInEpoch = {
   readonly epoch: number;
   readonly document: Uint8Array;
 };
-
-/** One deleted range of one client. */
-type Range = { readonly clock: number; readonly len: number };
-
-/** Whether every range of `inner` lies inside the union of `outer`. */
-function rangesCovered(
-  inner: readonly Range[],
-  outer: readonly Range[],
-): boolean {
-  const sorted = [...outer].sort((a, b) => a.clock - b.clock);
-  for (const range of inner) {
-    let position = range.clock;
-    const end = range.clock + range.len;
-    for (const candidate of sorted) {
-      if (position >= end) break;
-      if (candidate.clock > position) break;
-      position = Math.max(position, candidate.clock + candidate.len);
-    }
-    if (position < end) return false;
-  }
-  return true;
-}
 
 /** The snapshot of one observed state, or `null` when it does not decode. */
 function decodeObserved(state: Uint8Array): Y.Snapshot | null {

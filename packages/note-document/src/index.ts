@@ -61,8 +61,8 @@ export {
 } from './live.ts';
 
 export {
-  applyUpdateWithin,
   saveUpdateWithin,
+  writeWithin,
   type WorkLimits,
 } from './limited-update.ts';
-export { countWork, WorkLimitError, type CountedWork } from './work-limit.ts';
+export { countWork, type CountedWork, type WorkCount } from './work-limit.ts';

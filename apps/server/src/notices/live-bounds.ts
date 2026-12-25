@@ -7,7 +7,7 @@ export const liveBounds = {
   syncBytes: 64 * 1024,
   awarenessBytes: 4 * 1024,
   frameBytes: 128 * 1024,
-  updateWork: 1_000_000,
+  work: { update: 1_000_000, large: 2_000_000, anyOrder: 2_000_000 },
   pendingPerConnection: 40,
   messagesPerSecond: 20,
   messageBurst: 40,

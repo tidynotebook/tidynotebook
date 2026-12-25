@@ -28,9 +28,7 @@ type HeldBefore = (client: number, clock: number) => boolean;
 
 /** The identity test of the characters that `before` holds. */
 function heldBefore(before: Uint8Array): HeldBefore {
-  const doc = loadDocument(before);
-  const vector = Y.decodeStateVector(Y.encodeStateVector(doc));
-  doc.destroy();
+  const vector = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(before));
   return (client, clock) => clock < (vector.get(client) ?? 0);
 }
 
@@ -79,26 +77,23 @@ export function keepWrittenCharacter(
   try {
     const text = doc.getText(noteTextRoot);
     const found = authors(text, heldBefore(before));
-    const removed: number[] = [];
-    for (const slot of slots) {
-      const offsets: number[] = [];
-      for (let offset = slot.from; offset < slot.to; offset += 1)
-        offsets.push(offset);
-      const kept = offsets.findLast(
-        (offset) => found[offset]?.written === true,
-      );
-      if (kept === undefined) continue;
-      const editors = new Set(offsets.map((offset) => found[offset]?.client));
-      if (editors.size < 2) continue;
-      removed.push(...offsets.filter((offset) => offset !== kept));
+    const removed: TextSlot[] = [];
+    for (const { from, to } of slots) {
+      const slot = found.slice(from, to);
+      const last = slot.findLastIndex(({ written }) => written);
+      if (last === -1 || new Set(slot.map(({ client }) => client)).size < 2)
+        continue;
+      const kept = from + last;
+      removed.push({ from, to: kept }, { from: kept + 1, to });
     }
     // A save that changes no slot keeps the bytes that it was given.
     if (removed.length === 0)
       return { ok: true, value: { document: after, text: text.toJSON() } };
     // From the end of the text, so every offset still names its character.
-    removed.sort((one, other) => other - one);
+    removed.sort((one, other) => other.from - one.from);
     doc.transact(() => {
-      for (const offset of removed) text.delete(offset, 1);
+      for (const { from, to } of removed)
+        if (to > from) text.delete(from, to - from);
     });
     const next = Y.encodeStateAsUpdate(doc);
     if (next.byteLength > bounds.maxDocumentBytes)

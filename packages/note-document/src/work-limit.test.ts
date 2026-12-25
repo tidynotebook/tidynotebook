@@ -6,8 +6,8 @@ import {
   noteTextRoot,
   readDocumentText,
 } from './document.ts';
-import { applyUpdateWithin, saveUpdateWithin } from './limited-update.ts';
-import { countWork } from './work-limit.ts';
+import { saveUpdateWithin, type WorkLimits } from './limited-update.ts';
+import { countLoad, countWork } from './work-limit.ts';
 
 /** A device that opened a document, with a fixed identity. */
 function device(clientID: number, document?: Uint8Array): Y.Doc {
@@ -17,15 +17,15 @@ function device(clientID: number, document?: Uint8Array): Y.Doc {
   return doc;
 }
 
-/** Writes lines on top of a note, one at a time. */
-function writeOnTop(doc: Y.Doc, lines: number): Y.Doc {
+function write(doc: Y.Doc, count: number): Y.Doc {
   const text = doc.getText(noteTextRoot);
-  for (let line = 0; line < lines; line += 1) text.insert(0, 'a\n');
+  for (let line = 0; line < count; line += 1) text.insert(0, 'a\n');
   return doc;
 }
 
+const noLimit = { own: Infinity, load: Infinity };
 const bytesOf = (doc: Y.Doc): Uint8Array => Y.encodeStateAsUpdate(doc);
-const lines = bytesOf(writeOnTop(device(1), 64));
+const lines = bytesOf(write(device(1), 64));
 
 /** What a device adds to a document, as one update. */
 function change(
@@ -39,16 +39,16 @@ function change(
 }
 
 function workOf(document: Uint8Array, update: Uint8Array): number {
-  const loaded = countWork(Infinity, () => device(9, document));
-  assert.ok(loaded.done);
-  const { value: doc } = loaded;
-  return countWork(Infinity, () => {
+  const doc = device(9, document);
+  return countWork(noLimit, () => {
     Y.applyUpdate(doc, update);
-  }).work;
+  }).own;
 }
 
 const counted = [
+  [Y.Item.prototype, 'getMissing'],
   [Y.Item.prototype, 'integrate'],
+  [Y.GC.prototype, 'integrate'],
   [Y.Item.prototype, 'delete'],
   [Y.Item.prototype, 'mergeWith'],
   [Y.GC.prototype, 'mergeWith'],
@@ -59,14 +59,14 @@ const counted = [
 const methods = (): unknown[] =>
   counted.map(([owner, name]) => Reflect.get(owner, name));
 
-await test('the items that an insertion passes count one each', () => {
-  const later = bytesOf(writeOnTop(device(2), 10));
+await test('an insertion counts', () => {
+  const later = bytesOf(write(device(2), 10));
   assert.equal(workOf(lines, later), 640);
-  const earlier = bytesOf(writeOnTop(device(1), 10));
-  assert.equal(workOf(bytesOf(writeOnTop(device(2), 64)), earlier), 64);
+  const earlier = bytesOf(write(device(1), 10));
+  assert.equal(workOf(bytesOf(write(device(2), 64)), earlier), 64);
 });
 
-await test('work that joins no other work counts nothing', () => {
+await test('a usual edit counts nothing', () => {
   assert.equal(workOf(bytesOf(device(1)), lines), 0);
   assert.equal(
     workOf(
@@ -77,19 +77,19 @@ await test('work that joins no other work counts nothing', () => {
   );
 });
 
-await test('the items that a divided item moves count in parts', () => {
+await test('an edit inside an item counts', () => {
   const divided = change(lines, (text) => text.insert(127, 'word'));
   assert.equal(workOf(lines, divided), 2);
   const removed = change(lines, (text) => text.delete(127, 1));
   assert.equal(workOf(lines, removed), 2);
 });
 
-await test('the items that joined items move count in parts', () => {
+await test('an edit that joins items counts', () => {
   const doc = device(1);
   const text = doc.getText(noteTextRoot);
   text.insert(0, 'abc');
   text.delete(1, 1);
-  writeOnTop(doc, 64);
+  write(doc, 64);
   const document = bytesOf(doc);
   const joined = change(document, (now) => {
     now.delete(128, 2);
@@ -97,32 +97,34 @@ await test('the items that joined items move count in parts', () => {
   assert.equal(workOf(document, joined), 2);
 });
 
-await test('a divided item of deleted text counts', () => {
+await test('an edit inside deleted text counts', () => {
   const doc = device(1);
   doc.gc = false;
   const text = doc.getText(noteTextRoot);
   text.insert(0, 'abcd');
   const before = bytesOf(doc);
   text.delete(0, 4);
-  writeOnTop(doc, 64);
-  const { work } = countWork(Infinity, () => {
+  write(doc, 64);
+  const { own } = countWork(noLimit, () => {
     Y.applyUpdate(
       doc,
       change(before, (now) => now.insert(2, 'x')),
     );
   });
-  assert.equal(work, 2);
+  assert.equal(own, 2);
 });
 
 await test('a call past its limit stops, and Yjs is whole again', () => {
   const before = methods();
-  const later = bytesOf(writeOnTop(device(2), 10));
-  const stopped = countWork(100, () => applyDocumentUpdate(lines, later));
-  assert.deepEqual(stopped, { done: false, work: 101 });
+  const later = bytesOf(write(device(2), 10));
+  const limit = { own: 100, load: Infinity };
+  const stopped = countWork(limit, () => applyDocumentUpdate(lines, later));
+  assert.equal(stopped.done, false);
+  assert.equal(stopped.own, 101);
   assert.deepEqual(methods(), before);
   assert.throws(
     () =>
-      countWork(100, () => {
+      countWork(limit, () => {
         throw new Error('Another failure.');
       }),
     /Another failure/,
@@ -132,11 +134,36 @@ await test('a call past its limit stops, and Yjs is whole again', () => {
 });
 
 await test('a call inside another counts for both', () => {
-  const later = bytesOf(writeOnTop(device(2), 10));
-  const join = () => countWork(700, () => applyDocumentUpdate(lines, later));
-  const both = countWork(Infinity, () => [join().work, join().work]);
-  assert.deepEqual(both, { done: true, value: [640, 640], work: 1280 });
-  assert.equal(countWork(1000, () => [join(), join()]).work, 1001);
+  const later = bytesOf(write(device(2), 10));
+  const join = () =>
+    countWork({ ...noLimit, own: 700 }, () =>
+      applyDocumentUpdate(lines, later),
+    );
+  const both = countWork(noLimit, () => [join().own, join().own]);
+  assert.ok(both.done);
+  assert.deepEqual(both.value, [640, 640]);
+  assert.equal(both.own, 1280);
+  const less = { ...noLimit, own: 1000 };
+  assert.equal(countWork(less, () => [join(), join()]).own, 1001);
+});
+
+await test('a load has a limit of its own', () => {
+  const both = write(device(1), 30);
+  Y.applyUpdate(both, bytesOf(write(device(2), 30)));
+  const document = bytesOf(both);
+  const read = () => readDocumentText(document);
+  const { own, loads } = countWork(noLimit, read);
+  assert.equal(own, 0);
+  assert.ok(countWork({ own: 0, load: loads }, read).done);
+  assert.equal(countWork({ own: 0, load: loads - 1 }, read).done, false);
+  const two = countWork({ own: 0, load: loads }, () => [read(), read()]);
+  assert.ok(two.done);
+  assert.equal(two.loads, 2 * loads);
+  assert.equal(two.largestLoad, loads);
+  assert.equal(
+    countLoad(() => 'outside'),
+    'outside',
+  );
 });
 
 for (const [owner, name] of counted)
@@ -145,53 +172,73 @@ for (const [owner, name] of counted)
     const method: unknown = Reflect.get(owner, name);
     Reflect.deleteProperty(owner, name);
     try {
-      assert.throws(() => countWork(1, () => null), /to count/);
+      assert.throws(() => countWork(noLimit, () => null), /to count/);
     } finally {
       Reflect.set(owner, name, method);
     }
     assert.deepEqual(methods(), before);
   });
 
+const refused = { ok: false, refusal: 'too-much-work' };
+
+function limitsOf(limits: Partial<WorkLimits>): WorkLimits {
+  return {
+    update: 1000,
+    large: 100,
+    stored: 2000,
+    anyOrder: 2000,
+    small: 700,
+    ...limits,
+  };
+}
+
 await test('a save past the limit is refused, and a small one is not', () => {
-  const later = bytesOf(writeOnTop(device(2), 10));
-  const limits = { update: 600, stored: 2000, small: 20 };
-  assert.deepEqual(saveUpdateWithin(lines, later, limits), {
-    ok: false,
-    refusal: 'too-much-work',
-  });
-  assert.ok(saveUpdateWithin(lines, later, { ...limits, update: 640 }).ok);
+  const later = bytesOf(write(device(2), 10));
+  const save = (limits: Partial<WorkLimits>) =>
+    saveUpdateWithin(lines, later, limitsOf(limits));
+  assert.deepEqual(save({ update: 600 }), refused);
+  assert.ok(save({ update: 640 }).ok);
 });
 
-await test('a note past the limit still takes a small edit', () => {
-  const one = writeOnTop(device(1), 30);
-  Y.applyUpdate(one, bytesOf(writeOnTop(device(2), 30)));
-  const document = bytesOf(one);
+/** A note of two writers, and one letter of a third one. */
+function sharedNote() {
+  const both = write(device(1), 30);
+  Y.applyUpdate(both, bytesOf(write(device(2), 30)));
+  const document = bytesOf(both);
   const letter = change(document, (text) => text.insert(0, 'x'), 3);
   const applied = applyDocumentUpdate(document, letter);
   assert.ok(applied.ok);
-  const load = countWork(Infinity, () =>
-    readDocumentText(applied.value.document),
-  ).work;
-  assert.equal(load, 930);
+  return { document, letter, next: applied.value.document };
+}
 
-  const limits = { update: 500, stored: 1000, small: 20 };
+await test('a note past the limit still takes a small edit', () => {
+  const { document, letter, next } = sharedNote();
+  const limits = limitsOf({ large: 500, small: 20 });
   assert.ok(saveUpdateWithin(document, letter, limits).ok);
-  const next = change(applied.value.document, (text) => text.insert(9, 'y'), 4);
-  assert.ok(saveUpdateWithin(applied.value.document, next, limits).ok);
-
-  const more = bytesOf(writeOnTop(device(5), 1));
-  assert.deepEqual(saveUpdateWithin(applied.value.document, more, limits), {
-    ok: false,
-    refusal: 'too-much-work',
-  });
+  const later = change(next, (text) => text.insert(9, 'y'), 4);
+  assert.ok(saveUpdateWithin(next, later, limits).ok);
+  const more = bytesOf(write(device(5), 1));
+  assert.deepEqual(saveUpdateWithin(next, more, limits), refused);
   const closed = { ...limits, stored: 900 };
-  assert.equal(saveUpdateWithin(document, letter, closed).ok, false);
+  assert.deepEqual(saveUpdateWithin(document, letter, closed), refused);
 });
 
-await test('the work of a load and of an update are separate', () => {
-  const later = bytesOf(writeOnTop(device(2), 10));
-  const limits = { update: 640, stored: 0 };
-  const applied = applyUpdateWithin(lines, later, limits);
-  assert.ok(applied.ok);
-  assert.equal(applied.value.joined, 640);
+await test('the save that adds much is refused, not the letter after it', () => {
+  const one = bytesOf(write(device(2), 30));
+  const added = bytesOf(write(device(1), 30));
+  const limits = limitsOf({ small: 200, anyOrder: 800 });
+  assert.deepEqual(saveUpdateWithin(one, added, limits), refused);
+  assert.ok(saveUpdateWithin(one, added, { ...limits, anyOrder: 1000 }).ok);
+  const { document, letter } = sharedNote();
+  assert.ok(saveUpdateWithin(document, letter, limits).ok);
+});
+
+await test('every step of a save tells its work', () => {
+  const { document, letter } = sharedNote();
+  let items = 0;
+  const onWork: WorkLimits['onWork'] = (work) => {
+    items += work.items;
+  };
+  assert.ok(saveUpdateWithin(document, letter, limitsOf({ onWork })).ok);
+  assert.ok(items > 60);
 });

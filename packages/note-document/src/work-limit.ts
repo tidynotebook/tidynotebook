@@ -1,20 +1,12 @@
 /**
  * A limit on the work of one document operation.
  *
- * Yjs has no limit of its own, so this module counts what Yjs does while one
- * synchronous call runs and stops the call at the limit. It counts the items
- * that an insertion passes to find its place, and the items that move when
- * one is divided or joined. The count depends only on the bytes, so each
- * computer gives the same answer for the same work.
- *
+ * The count depends only on the bytes, so each computer gives the same answer.
  * Yjs offers no place to count, so the methods below are replaced for the time
- * of the call and put back after it. `work-limit.test.ts` names the exact count
- * of small documents, so a release of Yjs that no longer calls one of them
- * fails there.
+ * of one synchronous call and put back after it.
  */
 import * as Y from 'yjs';
 
-/** Moved items cost much less than passed items, so this many count as one. */
 const movedPerUnit = 32;
 
 /** Thrown out of a call that reached its limit. */
@@ -25,42 +17,80 @@ export class WorkLimitError extends Error {
   }
 }
 
+/** The limits of one call. */
+export type WorkLimit = {
+  /** Most work of the call without the loads of stored documents. */
+  readonly own: number;
+  /** Most work of each load. */
+  readonly load: number;
+};
+
+/** What one call needed. */
+export type WorkCount = {
+  readonly own: number;
+  /** The work of all loads, and of the largest one. */
+  readonly loads: number;
+  readonly largestLoad: number;
+  /** The items that were read, which is at least the size of the result. */
+  readonly items: number;
+  /** The items that were read without the loads. */
+  readonly added: number;
+};
+
 /** The outcome of one counted call. */
-export type CountedWork<T> =
-  | { readonly done: true; readonly value: T; readonly work: number }
-  | { readonly done: false; readonly work: number };
+export type CountedWork<T> = WorkCount &
+  ({ readonly done: true; readonly value: T } | { readonly done: false });
+
+type Tally = { passed: number; moved: number };
 
 type Counter = {
-  readonly limit: number;
-  passed: number;
-  moved: number;
+  readonly limit: WorkLimit;
+  readonly own: Tally;
+  /** The load that runs now. */
+  load: Tally | null;
+  loads: number;
+  largestLoad: number;
+  items: number;
+  added: number;
   /** The store of the document that the call works on now. */
   store: Y.Doc['store'] | null;
-  /** Whether an item was divided and its move is not counted yet. */
-  divided: boolean;
+  /** The divided items whose moves are not counted yet. */
+  divided: number;
   /** The clock and client of the last item that took its neighbour. */
   joined: Y.ID | null;
 };
 
 let active: Counter | null = null;
 
-const workOf = (counter: Counter): number =>
-  counter.passed + Math.floor(counter.moved / movedPerUnit);
+const workOf = ({ passed, moved }: Tally): number =>
+  passed + Math.floor(moved / movedPerUnit);
 
-function check(counter: Counter): void {
-  if (workOf(counter) > counter.limit) throw new WorkLimitError();
+function add(counter: Counter, passed: number, moved: number): void {
+  const tally = counter.load ?? counter.own;
+  tally.passed += passed;
+  tally.moved += moved;
+  const { load, own } = counter.limit;
+  if (workOf(tally) > (counter.load === null ? own : load))
+    throw new WorkLimitError();
+}
+
+function addItems(counter: Counter, count: number): void {
+  counter.items += count;
+  if (counter.load === null) counter.added += count;
 }
 
 /** Counts the items behind one place in the list of a writer. */
-function countMoved(counter: Counter, id: Y.ID): void {
+function countMoved(counter: Counter, id: Y.ID, times = 1): void {
   const structs = counter.store?.clients.get(id.client);
   if (structs === undefined) return;
-  counter.moved += structs.length - Y.findIndexSS(structs, id.clock);
-  check(counter);
+  add(counter, 0, times * (structs.length - Y.findIndexSS(structs, id.clock)));
 }
 
 /** Whether both are the parts of one divided item, which moves items once. */
-function follows(left: Y.Item | null, right: Y.Item): boolean {
+function follows(
+  left: Y.AbstractStruct | null,
+  right: Y.AbstractStruct,
+): boolean {
   return (
     left !== null &&
     left.id.client === right.id.client &&
@@ -97,8 +127,7 @@ function countPassed(
     other !== null && other !== right;
     other = other.right
   ) {
-    counter.passed += 1;
-    check(counter);
+    add(counter, 1, 0);
     seen?.add(other);
     if (Y.compareIDs(origin, other.origin)) {
       if (
@@ -129,6 +158,19 @@ function countJoined(left: Y.ID, right: Y.ID): void {
   if (!inRun) countMoved(active, left);
 }
 
+/** Counts the moves of the items that were divided beside a new one. */
+function countDivided(
+  counter: Counter,
+  left: Y.AbstractStruct | null,
+  right: Y.AbstractStruct | null,
+): void {
+  if (counter.divided === 0) return;
+  addItems(counter, counter.divided);
+  counter.divided = 0;
+  if (left !== null) countMoved(counter, left.id);
+  if (right !== null && !follows(left, right)) countMoved(counter, right.id);
+}
+
 /** Puts one method in the place of another, and gives the way back. */
 function replace<T extends object, K extends keyof T>(
   target: T,
@@ -148,20 +190,42 @@ const replacements: readonly (() => () => void)[] = [
   () =>
     replace(
       Y.Item.prototype,
+      'getMissing',
+      (getMissing) =>
+        function (this: Y.Item, transaction, store) {
+          const missing = getMissing.call(this, transaction, store);
+          if (active !== null) {
+            active.store = store;
+            countDivided(active, this.left, this.right);
+          }
+          return missing;
+        },
+    ),
+  () =>
+    replace(
+      Y.Item.prototype,
       'integrate',
       (integrate) =>
         function (this: Y.Item, transaction, offset) {
           if (active !== null) {
-            active.store = transaction.doc.store;
-            if (active.divided) {
-              active.divided = false;
-              const { left, right } = this;
-              if (left !== null) countMoved(active, left.id);
-              if (right !== null && !follows(left, right))
-                countMoved(active, right.id);
-            }
-            countPassed(active, this, offset, transaction.doc.store);
+            const { store } = transaction.doc;
+            active.store = store;
+            addItems(active, 1);
+            countDivided(active, this.left, this.right);
+            countPassed(active, this, offset, store);
           }
+          integrate.call(this, transaction, offset);
+          // The rest of an item that the document holds in part is no division.
+          if (active !== null && offset > 0) active.divided = 0;
+        },
+    ),
+  () =>
+    replace(
+      Y.GC.prototype,
+      'integrate',
+      (integrate) =>
+        function (this: Y.GC, transaction, offset) {
+          if (active !== null) addItems(active, 1);
           integrate.call(this, transaction, offset);
         },
     ),
@@ -173,10 +237,10 @@ const replacements: readonly (() => () => void)[] = [
         function (this: Y.Item, transaction) {
           if (active !== null) {
             active.store = transaction.doc.store;
-            if (active.divided) {
-              active.divided = false;
-              countMoved(active, this.id);
-            }
+            const { divided } = active;
+            addItems(active, divided);
+            active.divided = 0;
+            if (divided > 0) countMoved(active, this.id, divided);
           }
           remove.call(this, transaction);
         },
@@ -209,7 +273,7 @@ const replacements: readonly (() => () => void)[] = [
       'splice',
       (divide) =>
         function (this: Y.ContentString, offset) {
-          if (active !== null) active.divided = true;
+          if (active !== null) active.divided += 1;
           return divide.call(this, offset);
         },
     ),
@@ -219,7 +283,7 @@ const replacements: readonly (() => () => void)[] = [
       'splice',
       (divide) =>
         function (this: Y.ContentDeleted, offset) {
-          if (active !== null) active.divided = true;
+          if (active !== null) active.divided += 1;
           return divide.call(this, offset);
         },
     ),
@@ -240,38 +304,77 @@ function replaceMethods(): () => void {
   return putBack;
 }
 
+function endLoad(counter: Counter): void {
+  if (counter.load === null) return;
+  const work = workOf(counter.load);
+  counter.loads += work;
+  counter.largestLoad = Math.max(counter.largestLoad, work);
+  counter.load = null;
+}
+
+/** Runs the load of a stored document, which has a limit of its own. */
+export function countLoad<T>(run: () => T): T {
+  const counter = active;
+  if (counter === null || counter.load !== null) return run();
+  counter.load = { passed: 0, moved: 0 };
+  try {
+    return run();
+  } finally {
+    endLoad(counter);
+  }
+}
+
 /**
  * Runs one synchronous document operation, and stops it past `limit`.
  *
- * A counted call inside another counts for both, and it stops at the smaller
- * of its own limit and what remains of the outer one.
+ * A call inside another keeps to what remains of the outer limit, and counts
+ * for both.
  */
-export function countWork<T>(limit: number, run: () => T): CountedWork<T> {
+export function countWork<T>(limit: WorkLimit, run: () => T): CountedWork<T> {
   const outer = active;
-  const remaining =
-    outer === null ? limit : Math.min(limit, outer.limit - workOf(outer));
   const counter: Counter = {
-    limit: remaining,
-    passed: 0,
-    moved: 0,
+    limit:
+      outer === null
+        ? limit
+        : {
+            own: Math.min(limit.own, outer.limit.own - workOf(outer.own)),
+            load: Math.min(limit.load, outer.limit.load),
+          },
+    own: { passed: 0, moved: 0 },
+    load: null,
+    loads: 0,
+    largestLoad: 0,
+    items: 0,
+    added: 0,
     store: null,
-    divided: false,
+    divided: 0,
     joined: null,
   };
+  const counted = (): WorkCount => ({
+    own: workOf(counter.own),
+    loads: counter.loads,
+    largestLoad: counter.largestLoad,
+    items: counter.items,
+    added: counter.added,
+  });
   const putBack = outer === null ? replaceMethods() : null;
   active = counter;
   try {
     const value = run();
-    return { done: true, value, work: workOf(counter) };
+    return { done: true, value, ...counted() };
   } catch (error) {
     if (!(error instanceof WorkLimitError)) throw error;
-    return { done: false, work: workOf(counter) };
+    return { done: false, ...counted() };
   } finally {
     active = outer;
     putBack?.();
     if (outer !== null) {
-      outer.passed += counter.passed;
-      outer.moved += counter.moved;
+      outer.own.passed += counter.own.passed;
+      outer.own.moved += counter.own.moved;
+      outer.loads += counter.loads;
+      outer.largestLoad = Math.max(outer.largestLoad, counter.largestLoad);
+      outer.items += counter.items;
+      outer.added += counter.added;
     }
   }
 }

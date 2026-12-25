@@ -228,7 +228,7 @@ export {
 } from './oauth-store.ts';
 
 export {
-  applyUpdateWithin,
+  saveUpdateWithin,
   decodeNoteAwareness,
   decodeNoteSync,
   documentStateVector,
@@ -237,6 +237,7 @@ export {
   encodeNoteSync,
   updateActors,
   type AwarenessEntry,
+  type WorkLimits,
 } from '@tidynotebook/note-document';
 
 export { openNotificationWork } from './notification-worker.ts';

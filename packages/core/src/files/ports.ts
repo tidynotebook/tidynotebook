@@ -24,6 +24,7 @@ import type {
   DomainErrorCode,
   Result,
   SupersededHead,
+  RequestWork,
 } from './model.ts';
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
 import type { TemplateSettings } from '../templates/model.ts';
@@ -68,13 +69,6 @@ export type WorkTally = {
   /** The file of the operation, for the log of the server. */
   fileId?: string;
 };
-
-/**
- * The work after which one changeset takes no further text work. The save that
- * reaches it is complete, so a save that comes alone never meets this limit. A
- * device sends each save of a refused changeset alone.
- */
-export const maxChangesetWork = 16_000_000;
 
 /** One range resolved against the original UTF-16 text of a document. */
 export type DocumentRangeEdit = {
@@ -121,6 +115,7 @@ export type DocumentService = {
   editRanges(
     document: Uint8Array,
     edits: readonly DocumentRangeEdit[],
+    tally?: WorkTally,
   ): Result<AppliedDocument>;
   /**
    * Leaves one character in each slot that two editors wrote into.
@@ -149,6 +144,8 @@ export type DocumentService = {
    * document of the same generation.
    */
   covers(observed: Uint8Array, document: Uint8Array): Result<boolean>;
+  /** Lets the server answer other requests between two operations. */
+  nextTurn?(): Promise<void>;
 };
 
 /** The refusal codes that a document service may answer. */
@@ -500,6 +497,8 @@ export type WorkspaceTransaction = ReadOnlyFolderRepository & {
     input: AcceptedInput,
     digest: string,
     superseded?: readonly SupersededHead[],
+    /** The work of the request until now, which the link rewrites add to. */
+    work?: RequestWork,
   ): Promise<Result<AcceptedChangeset>>;
   /**
    * Removes the accepted side records of files that a changeset deleted.
