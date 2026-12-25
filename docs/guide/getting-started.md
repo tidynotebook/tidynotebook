@@ -1,7 +1,7 @@
 # Your first note
 
 Make an account and write your first note. This takes about two minutes. Then
-see where to find your notes, your to-dos and the search.
+see where to find your notes, your tasks and the search.
 
 ## Make an account
 
@@ -53,11 +53,11 @@ device where you sign in.
   an icon to see its name.
 - The two icons below them, at the bottom, open **Published links** and
   **Trash**. Only an owner or an admin of the workspace has **Published links**.
-- **Search** is at the top of the page. It finds notes, to-dos and actions.
+- **Search** is at the top of the page. It finds notes, tasks and actions.
 - The circle at the top right opens your account menu, with **Settings** and
   **Sign out**.
 
-The app opens on the to-dos for today. To open your notes first, go to
+The app opens on the tasks for today. To open your notes first, go to
 **Settings**, then **General**, and change **Open first**.
 
 ## If you forget your password
@@ -75,5 +75,5 @@ person who runs the server for help.
 ## What to do next
 
 - [Put your notes in folders and link them](notes-and-folders.md)
-- [Add a to-do and get a reminder](tasks.md)
+- [Add a task and get a reminder](tasks.md)
 - [Bring in notes that you already have](export.md)

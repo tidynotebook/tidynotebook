@@ -1,5 +1,7 @@
 /** Says which fields of a refused tool call are wrong and how to correct them. */
 
+import { parseCalendarDate } from '@tidynotebook/core';
+
 type Fields = Readonly<Record<string, unknown>>;
 type Problem =
   | { readonly kind: 'missing' | 'other'; readonly text: string }
@@ -43,16 +45,32 @@ function typeOf(value: unknown): string {
     : typeof value;
 }
 
-const formats: Readonly<Record<string, { test: RegExp; example: string }>> = {
+const formats: Readonly<
+  Record<string, { test: (value: string) => boolean; example: string }>
+> = {
   uuid: {
-    test: /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i,
+    test: (value) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value),
     example: 'a UUID',
   },
-  date: { test: /^\d{4}-\d{2}-\d{2}$/, example: 'a date such as 2026-01-31' },
+  date: {
+    test: (value) => parseCalendarDate(value) !== null,
+    example: 'a date such as 2026-01-31',
+  },
   'date-time': {
-    test: /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i,
+    test: (value) =>
+      /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value),
     example: 'a date and time with a time zone, such as 2026-01-31T09:00:00Z',
   },
+  uri: {
+    test: (value) => URL.canParse(value),
+    example: 'a complete web address, such as https://example.com/page',
+  },
+};
+
+const patterns: Readonly<Record<string, string>> = {
+  '\\.md$': 'a path that ends in .md, such as Folder/Name.md',
+  '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$': 'a time such as 09:30',
+  '^[^\\r\\n]+$': 'text on one line that is not empty',
 };
 
 /** What a field takes, in the words of a person. */
@@ -77,17 +95,23 @@ function wanted(schema: Fields): string {
 
 const other = (text: string): Problem => ({ kind: 'other', text });
 
+/** The only value that a field takes, or undefined when it takes others. */
+function fixedOf(variant: Fields, name: string): unknown {
+  const field = fieldsOf(fieldsOf(variant.properties)[name]);
+  const values = listOf(field.enum);
+  return field.const ?? (values.length === 1 ? values[0] : undefined);
+}
+
 /** The field whose fixed value selects one of the variants. */
 function selectorOf(variants: readonly Fields[]): string | undefined {
   return listOf(variants[0]?.required)
     .map(String)
     .find((name) =>
-      variants.every((variant) => {
-        const field = fieldsOf(fieldsOf(variant.properties)[name]);
-        return (
-          field.const !== undefined && listOf(variant.required).includes(name)
-        );
-      }),
+      variants.every(
+        (variant) =>
+          fixedOf(variant, name) !== undefined &&
+          listOf(variant.required).includes(name),
+      ),
     );
 }
 
@@ -144,9 +168,7 @@ function variantProblems(
   const selector = selectorOf(variants);
   if (selector !== undefined) {
     const chosen = variants.filter(
-      (variant) =>
-        fieldsOf(fieldsOf(variant.properties)[selector]).const ===
-        fieldsOf(value)[selector],
+      (variant) => fixedOf(variant, selector) === fieldsOf(value)[selector],
     );
     const [only] = chosen;
     if (only !== undefined && chosen.length === 1)
@@ -156,9 +178,7 @@ function variantProblems(
         other(
           `Set ${nameIn(path, selector)} to ${words(
             variants.map((variant) =>
-              JSON.stringify(
-                fieldsOf(fieldsOf(variant.properties)[selector]).const,
-              ),
+              JSON.stringify(fixedOf(variant, selector)),
             ),
             'or',
           )}.`,
@@ -244,14 +264,12 @@ function objectProblems(
 function stringProblem(schema: Fields, value: string): string | null {
   const format =
     typeof schema.format === 'string' ? formats[schema.format] : undefined;
-  if (format !== undefined && !format.test.test(value)) return format.example;
+  if (format !== undefined && !format.test(value)) return format.example;
   if (
     typeof schema.pattern === 'string' &&
     !new RegExp(schema.pattern, 'u').test(value)
   )
-    return schema.pattern === '\\.md$'
-      ? 'a path that ends in .md, such as Folder/Name.md'
-      : 'text of the permitted form';
+    return patterns[schema.pattern] ?? 'text of the permitted form';
   if (typeof schema.minLength === 'number' && value.length < schema.minLength)
     return 'text that is not empty';
   return typeof schema.maxLength === 'number' && value.length > schema.maxLength
@@ -308,7 +326,8 @@ function problemsOf(
         ];
   const wrong = valueProblem(schema, value);
   if (wrong !== null) return [{ kind: 'value', path, wanted: [wrong] }];
-  const variants = variantsOf(schema);
+  const variants = variantsOf(schema).filter(({ type }) => type !== 'null');
+  if (value === null && variants.length < variantsOf(schema).length) return [];
   return [
     ...(typeOf(value) === 'object' &&
     (schema.properties !== undefined || schema.required !== undefined)

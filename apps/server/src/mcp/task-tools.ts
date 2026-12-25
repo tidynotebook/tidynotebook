@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { Tool } from '@modelcontextprotocol/server';
 import { taskListSorts, workspaceRoles } from '@tidynotebook/core';
-import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
+import { toolMutationId } from './mutation-id.ts';
 import {
   alternativesOf,
   cursorSchema,
@@ -19,6 +19,12 @@ import {
   ToolFailure,
 } from './read-support.ts';
 import type { ContractCall, ContractInput } from './registry.ts';
+import {
+  batchedWrite,
+  projectWrite,
+  taskError,
+  type TaskWrite,
+} from './task-answers.ts';
 import { writeTool } from './write-tools.ts';
 
 async function taskCall(
@@ -42,7 +48,7 @@ async function taskCall(
           ? 'This account is locked. Open the application to unlock it.'
           : reply.status === 429 || reply.status >= 500
             ? 'The server cannot finish the task request. Try again later.'
-            : taskError(record(reply.body).code),
+            : taskError(record(reply.body).code, id, input.body),
     );
   return record(reply.body);
 }
@@ -298,19 +304,6 @@ const writeShape = objectSchema(
   },
   ['taskId', 'workspaceId', 'occurrenceId', 'revision', 'state', 'outcome'],
 );
-type TaskWrite = {
-  operation: Extract<
-    OperationId,
-    | 'createTask'
-    | 'updateTask'
-    | 'completeTask'
-    | 'reopenTask'
-    | 'trashTask'
-    | 'restoreTask'
-  >;
-  params: { workspaceId: string; taskId?: string };
-  body: Record<string, unknown>;
-};
 
 function taskWriteTool(
   definition: Tool & { outputSchema: NonNullable<Tool['outputSchema']> },
@@ -443,11 +436,7 @@ function taskWriteTool(
           const answer = answers[i];
           if (!answer) throw new Error('A task result is missing.');
           try {
-            if (answer.error) throw new ToolFailure(taskError(answer.error));
-            results.push({
-              index,
-              result: projectWrite(write.operation, record(answer.result)),
-            });
+            results.push({ index, result: batchedWrite(write, answer) });
           } catch (error) {
             if (!(error instanceof ToolFailure)) throw error;
             results.push({ index, error: error.message });
@@ -474,66 +463,6 @@ function taskWriteTool(
   );
 }
 
-function taskError(code: unknown): string {
-  if (code === 'mutation_reused') return reusedRequestMessage;
-  if (code === 'forbidden' || code === 'not_found')
-    return 'The task or workspace is unavailable. Check your access.';
-  return 'The task request is invalid. Check the field names, values and date formats.';
-}
-
-function projectWrite(
-  operation: TaskWrite['operation'],
-  answer: Record<string, unknown>,
-) {
-  if (answer.kind === 'refused' && answer.reason === 'stale_revision')
-    throw new ToolFailure(
-      'The task changed. Read it with list_tasks in get mode and use its current revision.',
-    );
-  const saved = writeResult(answer);
-  return operation === 'trashTask' || operation === 'restoreTask'
-    ? { ...saved, trashedAt: record(answer.task).trashedAt }
-    : saved;
-}
-function writeResult(answer: Record<string, unknown>) {
-  if (answer.kind === 'refused') {
-    const messages: Record<string, string> = {
-      source_key_owner:
-        'Another app owns this source key. You can edit the source URL. Use the app that set the key to change it.',
-      source_key_conflict:
-        'A task already uses that source key. Choose a different key.',
-      reminder_not_found:
-        'This reminder is unavailable. Read the task and use a current reminder ID.',
-      trashed:
-        'The task is in Trash. Restore it with delete_task before changing it.',
-      invalid:
-        'The task fields do not form a valid task. Check the deadline, repeat, reminders and assignee.',
-    };
-    throw new ToolFailure(
-      typeof answer.reason === 'string' &&
-        Object.hasOwn(messages, answer.reason)
-        ? messages[answer.reason]
-        : 'The task changed or this command is unavailable. Read the task again.',
-    );
-  }
-  const task = record(answer.task);
-  const summary = {
-    taskId: task.id,
-    workspaceId: task.workspaceId,
-    occurrenceId: task.occurrenceId,
-    revision: task.revision,
-    state: task.state,
-    outcome: answer.kind,
-    ...(answer.conflicts ? { conflicts: answer.conflicts } : {}),
-    ...(answer.completion
-      ? { completionId: record(answer.completion).id }
-      : {}),
-    ...(answer.completionId ? { completionId: answer.completionId } : {}),
-  };
-  const body = { ...summary, task };
-  if (fits(body)) return body;
-  const { description: _description, ...shortTask } = task;
-  return { ...summary, task: shortTask, descriptionOmitted: true };
-}
 const reminderProperties = {
   minutes: { type: 'integer' },
   date: string,
@@ -560,7 +489,7 @@ const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
-      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Priority 1 is the highest and 4 is the lowest. Use repeat.pattern.frequency with anchor date and interval. For a relative reminder, give the minutes before the deadline as a positive number. source.url is a complete web address. When you know the address of the app, give a task from a note the workspaceId of that note and the source.url https://<app>/w/<workspaceId>/notes/<fileId>. The app then shows the task with the note. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
+      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Priority 1 is the highest and 4 is the lowest. Use repeat.pattern.frequency with anchor date and interval. Example of a repeat on each second Monday: {"pattern":{"frequency":"weekly","weekdays":[1]},"anchor":"2026-03-02","interval":2}. For a relative reminder, give the minutes before the deadline as a positive number. source.url is a complete web address. When you know the address of the app, give a task from a note the workspaceId of that note and the source.url https://<app>/w/<workspaceId>/notes/<fileId>. The app then shows the task with the note. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,

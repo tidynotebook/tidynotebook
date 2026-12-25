@@ -25,7 +25,7 @@ If you like to type the marks, these are the most common ones:
 - `==important==` puts a colour behind the text, like a marker pen.
 - `- milk` makes a list.
 - `1. first step` makes a numbered list.
-- `- [ ] buy milk` makes a check box.
+- `- [ ] buy milk` makes a checkbox.
 - `> a quote` makes a quote.
 - `[the site](https://example.com)` makes a link.
 
@@ -65,8 +65,8 @@ To copy, duplicate, move or delete a block, put the cursor in it and press
 - Press <kbd>Alt + Up</kbd> or <kbd>Alt + Down</kbd> to move an item up or down.
 - Press <kbd>Shift + Enter</kbd> for a new line in the same item.
 
-A check box in a note is only a mark in the text. It has no date and no
-reminder. For those, [add a to-do](tasks.md).
+A checkbox in a note is only a mark in the text. It has no date and no
+reminder. For those, [add a task](tasks.md).
 
 ## Write with less on the screen
 
