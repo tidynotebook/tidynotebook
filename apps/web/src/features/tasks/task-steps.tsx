@@ -4,6 +4,11 @@ import {
   descriptionBlocks,
   setStepDone,
   setStepText,
+  stepKeys,
+  stepWords,
+  taskSteps,
+  type StepChange,
+  type StepKey,
   type TaskStep,
 } from '../../lib/task-steps.ts';
 import type { Task } from '@tidynotebook/core';
@@ -23,10 +28,14 @@ import {
 } from '@tidynotebook/ui';
 import { taskPanelFieldId } from './task-panel-field.ts';
 
-/** Saves a change of the description. Answers false after a failure. */
+/**
+ * Saves a change of the description. The change answers null when it does not
+ * find its step, and the page then shows `missing`. A failure answers null.
+ */
 export type ChangeDescription = (
-  change: (description: string) => string,
-) => Promise<boolean>;
+  change: (description: string) => StepChange | null,
+  missing: string,
+) => Promise<StepChange | null>;
 
 const linkProps = (href: string, name: string) => {
   const page = /^https?:/i.test(href);
@@ -65,21 +74,42 @@ function StepWords({
   change: ChangeDescription;
   next: () => void;
 }) {
-  // The step as it was when the person started to type.
-  const [draft, setDraft] = useState<{ from: TaskStep; text: string }>();
-  // A second save of one draft could change another step with the same words.
-  const saving = useRef<typeof draft>(undefined);
-  async function save() {
-    if (!draft || saving.current === draft) return;
-    saving.current = draft;
-    const { from, text } = draft;
-    const saved =
-      text.trim() === from.text ||
-      (await change((description) => setStepText(description, from, text)));
-    if (saved) setDraft((current) => (current === draft ? undefined : current));
-    else saving.current = undefined;
+  const [typed, setTyped] = useState<string>();
+  /** The step that the typed words replace. */
+  const from = useRef<TaskStep>(undefined);
+  /** Whether the last save failed, and the person saw why. */
+  const refused = useRef(false);
+  const added = useRef('');
+  const lastSave = useRef(Promise.resolve());
+  async function write(words: string) {
+    const start = from.current;
+    if (!start && added.current !== words) {
+      // The step went away with its last save, and these words came after it.
+      added.current = words;
+      await change((description) => addSteps(description, words), '');
+    }
+    if (start && stepWords(words) !== start.text) {
+      const saved = await change(
+        (description) => setStepText(description, start, words),
+        `The step "${start.text}" changed or is gone. These words were not saved: "${words}"`,
+      );
+      refused.current = !saved;
+      if (!saved) return;
+      from.current = saved.step;
+    }
+    setTyped((now) => (now === words ? undefined : now));
   }
-  const closed = useEffectEvent(() => void save());
+  /** Saves the words after the save that runs, which can change their step. */
+  function save(words = typed) {
+    if (words === undefined) return;
+    lastSave.current = lastSave.current.then(() => write(words));
+  }
+  function saveAgain() {
+    // The person saw that the step changed, and saves the words over it.
+    if (refused.current) from.current = step;
+    save();
+  }
+  const closed = useEffectEvent(() => save());
   // The panel can close with no blur of the field.
   useEffect(() => () => closed(), []);
   return (
@@ -87,20 +117,24 @@ function StepWords({
       rows={1}
       aria-label={'Step ' + step.text}
       enterKeyHint="done"
-      value={draft?.text ?? step.text}
+      value={typed ?? step.text}
       className={inlineTextAreaClassName('step')}
-      onChange={(event) =>
-        setDraft({ from: draft?.from ?? step, text: event.currentTarget.value })
-      }
-      onBlur={() => void save()}
+      onChange={(event) => {
+        if (typed === undefined) {
+          from.current = step;
+          refused.current = false;
+        }
+        setTyped(event.currentTarget.value);
+      }}
+      onBlur={saveAgain}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           next();
-        } else if (event.key === 'Escape' && draft) {
+        } else if (event.key === 'Escape' && typed !== undefined) {
           event.preventDefault();
-          setDraft(undefined);
+          setTyped(undefined);
         }
       }}
     />
@@ -132,8 +166,9 @@ function Step({
           disabled={!change}
           className={taskCheckTargetClassName()}
           onClick={() =>
-            void change?.((description) =>
-              setStepDone(description, step, !step.done),
+            void change?.(
+              (description) => setStepDone(description, step, !step.done),
+              `The step "${step.text}" changed or is gone, so nothing was saved.`,
             )
           }
         >
@@ -187,7 +222,10 @@ function AddStep({
   async function add() {
     if (!text.trim()) return;
     setText('');
-    const saved = await change((description) => addSteps(description, text));
+    const saved = await change(
+      (description) => addSteps(description, text),
+      '',
+    );
     if (!saved) setText((typed) => typed || text);
   }
   const closed = useEffectEvent(() => void add());
@@ -222,6 +260,16 @@ function AddStep({
   );
 }
 
+function keyed(description: string, known: readonly StepKey[]) {
+  const steps = taskSteps(description);
+  const keys = stepKeys(known, steps);
+  return {
+    description,
+    keys,
+    byLine: new Map(steps.map(({ line }, index) => [line, keys[index]?.key])),
+  };
+}
+
 /** The words of a description and its steps, which the person can check off. */
 export function TaskDescription({
   task,
@@ -232,9 +280,18 @@ export function TaskDescription({
   change: ChangeDescription | undefined;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const { description } = task;
+  const [shown, setShown] = useState(() => keyed(description, []));
+  let current = shown;
+  if (shown.description !== description) {
+    current = keyed(description, shown.keys);
+    setShown(current);
+  }
+  const keyOf = (step: TaskStep | undefined) =>
+    step && current.byLine.get(step.line);
   return (
     <Stack gap={2} id={taskPanelFieldId('steps', task)}>
-      {descriptionBlocks(task.description).map((block, index) =>
+      {descriptionBlocks(description).map((block, index) =>
         block.kind === 'text' ? (
           <p
             key={index}
@@ -244,14 +301,14 @@ export function TaskDescription({
           </p>
         ) : (
           <Stack
-            key={index}
+            key={`steps ${keyOf(block.steps[0])}`}
             role="list"
             aria-label="Steps"
             gap={{ fine: 1, coarse: 0 }}
           >
             {block.steps.map((step) => (
               <Step
-                key={step.line}
+                key={keyOf(step)}
                 step={step}
                 change={change}
                 next={() => field.current?.focus()}

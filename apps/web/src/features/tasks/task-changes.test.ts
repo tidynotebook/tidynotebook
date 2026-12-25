@@ -282,13 +282,20 @@ await test('quick changes of the steps each keep the one before', async () => {
   const described = { ...task, description: '- [ ] One\n- [ ] Two' };
   const device = await setUp([described]);
   const tick = (line: number, text: string) =>
-    device.changes.describe(described, (description) =>
-      setStepDone(description, { line, text, done: false }, true),
+    device.changes.describe(
+      described,
+      (description) =>
+        setStepDone(
+          description,
+          { line, text, done: false, copy: 0, copies: 1 },
+          true,
+        ),
+      'The step is gone.',
     );
-  assert.equal(await tick(0, 'One'), true);
-  assert.equal(await tick(1, 'Two'), true);
-  // A step that is gone leaves nothing to save.
-  assert.equal(await tick(1, 'Three'), true);
+  assert.ok(await tick(0, 'One'));
+  assert.ok(await tick(1, 'Two'));
+  assert.equal(await tick(1, 'Three'), null);
+  assert.deepEqual(device.failures, ['The step is gone.']);
   assert.deepEqual(
     (await device.queue()).map(
       ({ command }) =>
@@ -299,9 +306,13 @@ await test('quick changes of the steps each keep the one before', async () => {
     ['- [x] One\n- [ ] Two', '- [x] One\n- [x] Two'],
   );
   assert.equal(
-    await device.changes.describe(described, () => 'a'.repeat(10_001)),
-    false,
+    await device.changes.describe(
+      described,
+      () => ({ description: 'a'.repeat(10_001) }),
+      '',
+    ),
+    null,
   );
   assert.equal((await device.queue()).length, 2);
-  assert.equal(device.failures.length, 1);
+  assert.equal(device.failures.length, 2);
 });

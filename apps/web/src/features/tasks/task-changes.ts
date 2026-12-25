@@ -5,6 +5,7 @@
  */
 import type { Task } from '@tidynotebook/core';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
+import type { StepChange } from '../../lib/task-steps.ts';
 import { taskKey } from './completion-feedback.ts';
 import { deadlineLabel } from './date-labels.ts';
 import { counted } from './lists.ts';
@@ -112,17 +113,26 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
       );
     },
     /** Two quick changes each get the description that the last one wrote. */
-    async describe(task: Task, change: (description: string) => string) {
+    async describe(
+      task: Task,
+      change: (description: string) => StepChange | null,
+      missing: string,
+    ) {
       const now = (await tasksNow(ports, [task])).get(taskKey(task)) ?? task;
-      const description = change(now.description);
-      if (description === now.description) return true;
+      const changed = change(now.description);
+      if (!changed) {
+        fail(missing);
+        return null;
+      }
+      const { description } = changed;
+      if (description === now.description) return changed;
       if (description.length > descriptionLimit) {
         fail('The description is too long. Remove some of its text.');
-        return false;
+        return null;
       }
       await commands.update(now, { kind: 'edit', fields: { description } });
       await ports.lastRead.current;
-      return true;
+      return changed;
     },
     async prioritize(pressed: readonly Task[], priority: Task['priority']) {
       await edit(

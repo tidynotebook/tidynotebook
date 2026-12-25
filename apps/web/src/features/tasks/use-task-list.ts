@@ -140,6 +140,7 @@ export function useTaskList(input: TaskListInput) {
     change,
     changes,
     failure,
+    fail,
     linkMessage,
     reportLink,
     addButton,

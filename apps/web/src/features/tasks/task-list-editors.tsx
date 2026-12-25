@@ -83,6 +83,7 @@ export function TaskRowEditor({
       task={page.known.tasks.get(key) ?? task}
       taskZone={view.zoneOf(task)}
       drafts={editor.drafts}
+      draftDescription={editor.description}
       write={async (seen, command) => {
         if (!(await page.update(seen, command))) return false;
         // The row shows the edit when the editor closes.

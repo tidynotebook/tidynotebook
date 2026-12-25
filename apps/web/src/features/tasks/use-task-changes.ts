@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
+import type { StepChange } from '../../lib/task-steps.ts';
 import type { InTurn, TaskChangePorts } from './task-change-steps.ts';
 import type { createTaskChanges } from './task-changes.ts';
 import type { TaskDatePicker } from './task-date-picker.tsx';
@@ -62,11 +63,15 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.reschedule(tasks, date)),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
       run((changes) => changes.prioritize(tasks, priority)),
-    /** Changes the description. Answers false after a failure. */
-    async describe(task: Task, change: (description: string) => string) {
-      let saved = false;
+    /** Changes the description. Answers null after a failure, which it states. */
+    async describe(
+      task: Task,
+      change: (description: string) => StepChange | null,
+      missing: string,
+    ) {
+      let saved: StepChange | null = null;
       await run(async (changes) => {
-        saved = await changes.describe(task, change);
+        saved = await changes.describe(task, change, missing);
       });
       return saved;
     },
