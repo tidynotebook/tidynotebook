@@ -67,6 +67,7 @@ const jsonMediaType = 'application/json';
 export function unwrap<T>(result: Result<T>): T {
   if (result.ok) return result.value;
   if (result.error.code === 'not_found') throw new NotFoundError();
+  if (result.error.code === 'read_only_folder') return unwrapDomain(result);
   throw new ForbiddenError();
 }
 
