@@ -1466,7 +1466,7 @@ export type ExpectedHeads = {
 };
 
 /**
- * One note or one folder that a member keeps as a favorite.
+ * One note, one folder or one search that a member keeps as a favorite.
  */
 export type Favorite = {
     kind: 'note';
@@ -1477,6 +1477,16 @@ export type Favorite = {
      * The path of the folder, for example Work/Plans.
      */
     path: string;
+} | {
+    kind: 'search';
+    /**
+     * The search as the member typed it, with no space around it.
+     */
+    query: string;
+    /**
+     * The name that the member gave to the search.
+     */
+    name: string;
 };
 
 /**
@@ -2398,6 +2408,20 @@ export type MutationReceipt = {
      * The stored outcome of the accepted request, or null. It repeats what the first answer stated, so a device that lost the answer can settle its queue without sending again.
      */
     readonly accepted: AcceptedChangeset | null;
+};
+
+/**
+ * The name of a new workspace, and the identifier of a lost one.
+ */
+export type NewWorkspaceInput = {
+    /**
+     * Name of the workspace.
+     */
+    name: string;
+    /**
+     * The identifier of a workspace of this account that the server lost. The server makes the workspace again with it. Leave it out for a new workspace.
+     */
+    workspaceId?: string;
 };
 
 export type NotificationChannel = {
@@ -3956,6 +3980,10 @@ export type SyncProtocolReport = {
      */
     readonly cursorMarks?: boolean;
     /**
+     * Whether this server can make a lost workspace again and states how an access to a workspace ended.
+     */
+    readonly workspaceRecovery?: boolean;
+    /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
     readonly liveNotificationProtocol?: LiveSyncNoticeProtocol;
@@ -4630,9 +4658,27 @@ export type Workspace = {
      */
     readonly memberCount?: number;
     /**
+     * The account that owns the workspace. The list states it.
+     */
+    readonly ownerAccountId?: Uuid;
+    /**
      * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
      */
     readonly icon?: WorkspaceIcon;
+};
+
+/**
+ * How the signed in account stands to one workspace.
+ */
+export type WorkspaceAccess = {
+    /**
+     * Identifier of the workspace.
+     */
+    readonly workspaceId: Uuid;
+    /**
+     * member when the account can open the workspace. deleted when the workspace was deleted. removed when the account left it or was removed. unknown when the server has no record of an access of this account, for example because it was restored from a backup.
+     */
+    readonly access: 'member' | 'deleted' | 'removed' | 'unknown';
 };
 
 /**
@@ -6094,6 +6140,11 @@ export type FavoriteChanges2 = FavoriteChanges;
  * The name to give the workspace.
  */
 export type WorkspaceName = WorkspaceNameInput;
+
+/**
+ * The new workspace.
+ */
+export type NewWorkspace = NewWorkspaceInput;
 
 /**
  * The custom mark to give the workspace.
@@ -11520,9 +11571,9 @@ export type ListWorkspacesResponse = ListWorkspacesResponses[keyof ListWorkspace
 
 export type CreateWorkspaceData = {
     /**
-     * The name to give the workspace.
+     * The new workspace.
      */
-    body: WorkspaceName;
+    body: NewWorkspace;
     headers?: {
         /**
          * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
@@ -11548,6 +11599,10 @@ export type CreateWorkspaceErrors = {
      */
     403: ProblemDetails;
     /**
+     * The account deleted the workspace with this identifier (workspace_deleted), or the identifier cannot be used (workspace_id_taken).
+     */
+    409: ProblemDetails;
+    /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */
     413: ProblemDetails;
@@ -11572,6 +11627,10 @@ export type CreateWorkspaceErrors = {
 export type CreateWorkspaceError = CreateWorkspaceErrors[keyof CreateWorkspaceErrors];
 
 export type CreateWorkspaceResponses = {
+    /**
+     * The account already owns the workspace with this identifier.
+     */
+    200: Workspace;
     /**
      * One workspace of the signed in account.
      */
@@ -11710,6 +11769,62 @@ export type UpdateWorkspaceResponses = {
 };
 
 export type UpdateWorkspaceResponse = UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses];
+
+export type ReadWorkspaceAccessData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/access';
+};
+
+export type ReadWorkspaceAccessErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReadWorkspaceAccessError = ReadWorkspaceAccessErrors[keyof ReadWorkspaceAccessErrors];
+
+export type ReadWorkspaceAccessResponses = {
+    /**
+     * The access of the signed in account to one workspace.
+     */
+    200: WorkspaceAccess;
+};
+
+export type ReadWorkspaceAccessResponse = ReadWorkspaceAccessResponses[keyof ReadWorkspaceAccessResponses];
 
 export type UploadAttachmentData = {
     /**

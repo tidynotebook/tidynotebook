@@ -64,6 +64,8 @@ const note: NoteScreenActions = {
   publish: null,
   format: null,
   formatRows: () => [],
+  blockRows: () => [],
+  fold: () => {},
   insertTemplate: null,
 };
 
@@ -105,6 +107,9 @@ await test('a note gives only the actions that it offers', () => {
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
     [
+      'fold-section',
+      'fold-all',
+      'fold-open',
       'toggle-focus-mode',
       'history',
       'favourite-note',

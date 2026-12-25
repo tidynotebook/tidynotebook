@@ -318,10 +318,11 @@ function RunningStep({
     tasks: `Adding the to-dos: ${String(done)} of ${String(total)}`,
     stop: 'Stopping the import',
   }[phase];
+  const canStop = phase !== 'store' && phase !== 'stop';
   return (
     <>
       <DialogBody>
-        {phase === 'prepare' || phase === 'send' || phase === 'tasks' ? (
+        {canStop ? (
           <Meter
             kind="progress"
             label="Import"
@@ -337,7 +338,7 @@ function RunningStep({
           until the import ends.
         </p>
       </DialogBody>
-      {phase === 'prepare' || phase === 'send' ? (
+      {canStop ? (
         <DialogFooter>
           <Button variant="secondary" onClick={onStop}>
             Stop the import
@@ -386,8 +387,8 @@ function ChooseStep({
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
           Choose Markdown, text, Word, HTML and image files, or a ZIP file of
-          them. A folder of Obsidian and the exports of Notion, Evernote and
-          Google Keep work too.
+          them. A folder of Obsidian and the exports of Notion, Evernote, Bear
+          and Google Keep work too.
         </p>
         <p className="text-secondary text-muted">
           You see what comes in before anything changes.

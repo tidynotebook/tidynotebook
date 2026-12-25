@@ -119,6 +119,24 @@ A file with a password and a file in the old `.doc` format do not open. Remove
 the password, or save the file as `.docx`. A note can have 1 MB of text, so a
 longer document stays out. Divide it first.
 
+### Notes from Bear
+
+In Bear, make a backup of your notes. Then choose the `.bear2bk` file. The app
+also does this:
+
+- It puts the notes in the folder `Bear`, and the archived notes in the folder
+  `Archive` below it.
+- It keeps the text, the tags, the pictures and the links between notes.
+- It writes a tag with spaces, such as `#my big plan#`, with hyphens:
+  `#my-big-plan`.
+- It writes in the properties of the note the days when you made and changed it,
+  and if it was pinned.
+- It leaves out the notes in the trash and the notes with a password. Remove the
+  password in Bear first to import such a note.
+
+PDF files and other files that are not pictures stay out, and the report names
+them. TextBundle and TextPack files of other apps, such as Ulysses, work too.
+
 ### Notes from Google Keep
 
 On the Google Takeout page, export only **Keep**. Then choose the zip file that

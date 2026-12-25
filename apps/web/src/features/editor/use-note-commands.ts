@@ -11,6 +11,7 @@ import {
   type EditorView,
   type FormatActionId,
   type FormatContext,
+  runFoldAction,
 } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 import { formatPaletteRows } from '../../lib/format-toolbar.ts';
@@ -27,6 +28,7 @@ import {
 } from './note-actions-context.ts';
 import { useNoteActionsForRole } from './note-actions-for-role.ts';
 import type { NoteSession } from './note-session.ts';
+import { useBlockActions } from './use-block-actions.tsx';
 import { useMakeTask } from './use-make-task.tsx';
 import { useHeadingLinks } from './use-heading-links.tsx';
 import { usePrintNote } from './use-print-note.ts';
@@ -47,6 +49,8 @@ export type NoteCommandsInput = {
   readonly setNotice: (update: string | ((current: string) => string)) => void;
   readonly onMoveToFolder: (() => void) | undefined;
   readonly onPublish: (() => void) | undefined;
+  /** Says that text left the note, with an Undo. */
+  readonly removed: (message: string) => void;
 };
 
 export type NoteCommands = NoteScreenActions & {
@@ -74,6 +78,7 @@ export function useNoteCommands({
   setNotice,
   onMoveToFolder,
   onPublish,
+  removed,
 }: NoteCommandsInput): {
   readonly actions: NoteCommands;
   readonly copyLink: () => void;
@@ -102,6 +107,7 @@ export function useNoteCommands({
   });
   const copy = useCopyNote(viewRef, workspaceId, fileId);
   const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
+  const block = useBlockActions(viewRef, removed);
   const makeTask = useMakeTask(viewRef, source, inputBlocked);
   const printNote = usePrintNote(
     { ...source, recentAttachments },
@@ -170,9 +176,13 @@ export function useNoteCommands({
       format: (id) => {
         if (viewRef.current !== null) runFormatAction(viewRef.current, id);
       },
+      fold: (action) => {
+        if (viewRef.current !== null) runFoldAction(viewRef.current, action);
+      },
       // The palette reads the rows when it opens, so a move of the caret
       // registers nothing, and the frame imports no editor code.
       formatRows: () => formatPaletteRows(formatContextRef.current),
+      blockRows: block.rows,
       headingLinkAction: headingLinks.action,
       insertTemplate,
     }),
@@ -185,6 +195,7 @@ export function useNoteCommands({
       onPublish,
       printNote,
       copy.run,
+      block.rows,
       headingLinks.action,
       makeTask.run,
       insertTemplate,
@@ -208,6 +219,6 @@ export function useNoteCommands({
     },
     nameInputRef,
     fileInputRef,
-    toast: makeTask.toast ?? headingLinks.toast ?? copy.toast,
+    toast: makeTask.toast ?? headingLinks.toast ?? block.toast ?? copy.toast,
   };
 }

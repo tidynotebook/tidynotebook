@@ -184,6 +184,8 @@ void test('a deleted workspace is closed at once and then loses each row', async
     'a.md',
     'See [b](b.md)',
   );
+  await store.settleSearchWords();
+  await writeNote(store, actor, workspaceId, 'c.md', 'These words wait');
   valueOf(await startSnapshot(store, actor, workspaceId, { syncVersion: 2 }));
   const taskId = randomUUID();
   valueOf(
@@ -218,6 +220,9 @@ void test('a deleted workspace is closed at once and then loses each row', async
     ),
     'forbidden',
   );
+  const words = await rowsOf(database, workspaceId);
+  for (const table of ['note_terms', 'search_words', 'search_word_changes'])
+    assert.ok((words[table] ?? 0) > 0, table);
   valueOf(await deleteWorkspace(identities, actor, workspaceId));
   for (const account of [owner, member]) {
     const page = valueOf(

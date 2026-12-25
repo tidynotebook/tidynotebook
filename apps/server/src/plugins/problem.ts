@@ -30,6 +30,7 @@ import {
   databaseAnswer,
   planAnswer,
 } from './database-refusal.ts';
+import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
@@ -45,7 +46,7 @@ export const storageRetryAfterSeconds = '1';
 /** Stable application error codes. Add a code, never reuse one. */
 export type ProblemCode =
   | keyof typeof accountPlanMessages
-  | 'last_workspace'
+  | keyof typeof workspaceTitles
   | 'api_key_limit'
   | 'invalid_request'
   | 'oauth_request_invalid'
@@ -98,7 +99,6 @@ export type ProblemCode =
   | 'invalid_response'
   | 'internal_error'
   | 'last_administrator'
-  | 'member_limit'
   | 'collaboration_off'
   | 'invitation_invalid'
   | 'account_exists'
@@ -184,7 +184,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   notices_unavailable: 'This deployment does not open the notice stream now.',
   request_timeout: 'The request body stopped before it was complete.',
   unauthenticated: 'The request carries no usable session or token.',
-  last_workspace: 'Keep at least one workspace.',
+  ...workspaceTitles,
   forbidden: 'The actor may not perform this operation.',
   origin_required:
     'A cookie authenticated write must name the configured origin.',
@@ -222,7 +222,6 @@ const titles: Readonly<Record<ProblemCode, string>> = {
     'The workspace is out of storage. Ask the owner to free space or change plans, then retry.',
   last_administrator:
     'The installation keeps at least one enabled administrator.',
-  member_limit: 'The workspace member limit would be exceeded.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid.',
   account_exists: 'An account already signs in with this address.',
@@ -585,7 +584,7 @@ export function unwrapDomain<T>(result: Result<T>): T {
 const domainStatus: Readonly<
   Record<DomainErrorCode, { status: number; code: ProblemCode }>
 > = {
-  last_workspace: { status: 409, code: 'last_workspace' },
+  ...workspaceStatus,
   forbidden: { status: 403, code: 'forbidden' },
   not_found: { status: 404, code: 'not_found' },
   stale_head: { status: 412, code: 'stale_head' },
@@ -621,7 +620,6 @@ const domainStatus: Readonly<
   quota: { status: 413, code: 'quota_exceeded' },
   managed_quota: { status: 413, code: 'managed_quota_exceeded' },
   last_administrator: { status: 409, code: 'last_administrator' },
-  member_limit: { status: 403, code: 'member_limit' },
   collaboration_off: { status: 403, code: 'collaboration_off' },
   // An expired, used, revoked or unknown invitation returns the same code.
   invitation_invalid: { status: 403, code: 'invitation_invalid' },
@@ -678,7 +676,7 @@ const domainStatus: Readonly<
 const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   api_key_limit:
     'The account keeps 25 API keys. Revoke one before you create another.',
-  last_workspace: 'Keep at least one workspace.',
+  ...workspaceTitles,
   forbidden: 'The actor may not perform this operation.',
   not_found: 'The requested resource does not exist.',
   stale_head:
@@ -729,7 +727,6 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   managed_quota: titles.managed_quota_exceeded,
   last_administrator:
     'The change would leave the installation with no enabled administrator.',
-  member_limit: 'The workspace member limit would be exceeded.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid. Ask for a new one.',
   account_exists: 'An account already signs in with this address.',

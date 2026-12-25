@@ -245,6 +245,7 @@ function noteActions(
     ...(note.format === null
       ? []
       : formatPaletteActions(note.formatRows(), note.format)),
+    ...note.blockRows(),
     ...offered(note.deleteAndLeave, {
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,
@@ -254,6 +255,12 @@ function noteActions(
     }),
   ];
 }
+
+const foldRows = [
+  ['section', 'Fold this section', 'collapse-all'],
+  ['all', 'Fold all sections', 'collapse-all'],
+  ['open', 'Open all sections', 'expand-all'],
+] as const;
 
 /** The rows that change what the frame shows. */
 function viewActions({
@@ -290,6 +297,15 @@ function viewActions({
       keys: sidebarKeys,
       run: () => commands.current.toggleSidebar(),
     });
+  if (note !== null)
+    for (const [action, label, icon] of foldRows)
+      actions.push({
+        id: `fold-${action}`,
+        label,
+        keywords: 'fold collapse unfold expand heading section',
+        icon,
+        run: () => note.fold(action),
+      });
   if (note !== null)
     actions.push({
       id: 'toggle-focus-mode',
