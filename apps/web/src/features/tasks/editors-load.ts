@@ -1,17 +1,12 @@
+import { useState } from 'react';
 import { createModuleLoad } from '../../lib/module-load.ts';
 
 export type Editors = typeof import('./task-editing.ts');
 
-export const editorLoadFailure =
-  'The task editor could not load. Check the connection and try again.';
-
 let loaded: Editors | null = null;
 
-/** The task editors, when their code is there. */
-export const loadedEditors = (): Editors | null => loaded;
-
 /** Loads the task editors with the parser, so their fields show at once. */
-export const loadEditors = createModuleLoad(async () => {
+const loadEditors = createModuleLoad(async () => {
   const [editors] = await Promise.all([
     import('./task-editing.ts'),
     import('./parser.ts').then((parser) => parser.prepareTaskParser()),
@@ -19,3 +14,23 @@ export const loadEditors = createModuleLoad(async () => {
   loaded = editors;
   return editors;
 });
+
+/** The code of the full task editors, or `null` until `load` answers it. */
+export function useEditors(fail: (message: string) => void) {
+  const [editors, setEditors] = useState(loaded);
+  return {
+    editors,
+    /** Answers `null` after a failure, which the page states. */
+    async load(): Promise<Editors | null> {
+      const answer = await loadEditors();
+      if (answer.ok) {
+        setEditors(answer.value);
+        return answer.value;
+      }
+      fail(
+        'The task editor could not load. Check the connection and press Enter to try again.',
+      );
+      return null;
+    },
+  };
+}

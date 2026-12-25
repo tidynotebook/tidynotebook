@@ -1,48 +1,36 @@
-import { useContext, useEffect } from 'react';
-import { floatingTimeAt } from '@tidynotebook/core';
+import { useContext } from 'react';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import type { TaskRow } from './lists.ts';
+import { dayOfList, editorBase, saveTask, type LivePage } from './new-tasks.ts';
+import { mayTakeFocus } from './task-focus.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
-import { firstTyped } from './typed-ahead.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
-/** What each task editor of the list needs, or `null` while no store is open. */
-function editorBase({ accountId, view }: TaskListModel) {
-  return (
-    view.store && {
-      accountId,
-      deviceId: view.store.deviceId,
-      self: {
-        accountId,
-        name: view.account?.name || view.account?.email || 'Me',
-        timeZone: view.zone,
-      },
-      zone: view.zone,
-    }
-  );
-}
-
 /** The line that adds tasks. */
-export function TaskAddLine({ page }: { page: TaskListModel }) {
+export function TaskAddLine({
+  page,
+  live,
+}: {
+  page: TaskListModel;
+  live: LivePage;
+}) {
   const { add, scope, view } = page;
-  const { added, send } = add;
-  // The editor has the typed text now. A later mount must not add it again.
-  useEffect(() => send({ type: 'placed' }), [added, send]);
   const base = editorBase(page);
   if (!base) return null;
-  const typed = firstTyped(add.typed);
   return (
     <TaskComposer
       editorKey={add.added}
       addedTo={add.addedTo}
-      initialWords={{
-        ...add.words,
-        title: add.words.title + typed.line,
-        rest: typed.rest,
-      }}
-      workspaceId={page.workspaceId}
+      initialWords={{ ...add.words, title: add.early?.text ?? '' }}
+      caret={add.early ?? undefined}
+      focus={mayTakeFocus()}
+      start={add.draft ?? undefined}
+      takeBack={
+        add.returned.length ? () => add.send({ type: 'takeBack' }) : undefined
+      }
+      workspaceId={add.draft?.workspaceId ?? page.workspaceId}
       workspaces={
         scope.all
           ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
@@ -50,16 +38,13 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
             )
           : []
       }
-      created={add.created}
       {...base}
-      initialDate={
-        add.date ||
-        (page.list.id === 'today'
-          ? floatingTimeAt(page.now, view.zone).date
-          : '')
-      }
+      initialDate={dayOfList(page, page.now)}
       close={add.close}
-      save={page.create}
+      save={(target, body, draft) => {
+        saveTask(page, live, target, body, draft);
+        add.send({ type: 'added' });
+      }}
       keep={page.commands.create}
     />
   );
@@ -107,6 +92,8 @@ export function TaskRowEditor({
       }
       moreDetails={!side.visible || side.overlay}
       focusTitle={editor.edit.focusTitle}
+      caret={editor.edit.early}
+      isDone={editor.edit.isDone}
       selected={page.selected ? taskKey(page.selected) === key : false}
     />
   );

@@ -14,7 +14,7 @@ import { TaskListRow } from './task-list-row.tsx';
 import { TaskScheduling } from './task-scheduling.tsx';
 import { rowMotion, taskRowKey } from './task-list-rows.ts';
 import type { TaskListInput } from './use-task-list-data.ts';
-import { useAddLine } from './use-add-line.ts';
+import { AddLine, EarlyRowEditor } from './early-editors.tsx';
 import { useTaskList, type TaskListModel } from './use-task-list.ts';
 
 const TaskListDetails = lazy(async () => ({
@@ -103,9 +103,7 @@ export function TaskListContent({
   const { view, loading, completedList, rows, groups, commands, editor } = page;
   const { history } = input;
   useDocumentTitle(page.selected?.title ?? page.list.label);
-  const adding = page.add.open && !page.readOnly && !!view.store;
-  const editors = useAddLine(page);
-  const empty = !adding && !loading && !view.failed && rows.length === 0;
+  const empty = !page.add.open && !loading && !view.failed && rows.length === 0;
   return (
     <Page
       emptyState={
@@ -117,12 +115,7 @@ export function TaskListContent({
       }
     >
       <TaskListHeader page={page} />
-      {adding &&
-        (editors ? (
-          <editors.TaskAddLine page={page} />
-        ) : (
-          <LoadingState shape="list" rows={2} label="Loading task editor" />
-        ))}
+      <AddLine page={page} />
       <TaskListNotices page={page} />
       {view.unreached && !completedList ? (
         <Notice message="The server did not answer. Your tasks show when it does." />
@@ -148,7 +141,11 @@ export function TaskListContent({
             editor.edit?.key === taskKey(row.task) &&
             view.store &&
             !commands.readOnly(row.task) ? (
-              <editor.edit.editors.TaskRowEditor page={page} row={row} />
+              editor.editors ? (
+                <editor.editors.TaskRowEditor page={page} row={row} />
+              ) : (
+                <EarlyRowEditor page={page} />
+              )
             ) : null
           }
         >

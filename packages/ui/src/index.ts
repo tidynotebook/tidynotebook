@@ -245,6 +245,7 @@ export { Notice } from './notice.tsx';
 export { Toast, ToastStack } from './toast.tsx';
 export type { IconProps } from './icons.tsx';
 export {
+  KeyIcon,
   AlertCircleIcon,
   AlignCenterIcon,
   AlignLeftIcon,
@@ -323,7 +324,6 @@ export {
   FlagIcon,
   MinusIcon,
   PaletteIcon,
-  KeyIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from './page-icons.tsx';

@@ -46,6 +46,7 @@ import {
   type KeptRowDraft,
   type RowDraft,
 } from './row-draft.ts';
+import type { EarlyText } from './early-editor.tsx';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
@@ -54,8 +55,8 @@ import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
+import { placeCaret, useReturnedDraft } from './use-returned-draft.ts';
 import { usePressOutside } from './use-press-outside.ts';
-import { useTypedAhead } from './use-typed-ahead.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 import { TaskTitleField } from './title-field.tsx';
 import {
@@ -93,6 +94,8 @@ type ExistingTask = {
   focusTitle?: boolean;
   /** False once another task, or no task, is selected. */
   selected?: boolean;
+  /** Saves at once: the person pressed Enter before this editor was there. */
+  isDone?: boolean | undefined;
 };
 
 function TaskEditor({
@@ -104,10 +107,13 @@ function TaskEditor({
   initialWords,
   workspaceId,
   workspaces,
-  created,
   save,
   keep,
   close,
+  caret,
+  focus,
+  start,
+  takeBack,
   existing,
 }: {
   accountId: string;
@@ -115,19 +121,25 @@ function TaskEditor({
   self: TaskMember;
   zone: string;
   initialDate: string;
-  initialWords: { title: string; description: string; rest: string | null };
+  initialWords: { title: string; description: string };
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
-  created: (typed: string) => void;
-  save: (workspace: string, body: CreateTaskInput) => Promise<void>;
+  /** Takes a new task over. After a failure, its draft comes back. */
+  save: (workspace: string, body: CreateTaskInput, draft: RowDraft) => void;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
+  /** The place of the caret in the name. It is at the end without it. */
+  caret?: EarlyText | undefined;
+  focus?: boolean;
+  start?: RowDraft | undefined;
+  /** Shows a task whose save failed. It waits until this editor is empty. */
+  takeBack?: (() => void) | undefined;
   existing?: ExistingTask | undefined;
 }) {
   // The task that the draft started from. Save sends only the fields that the
   // person changed from it, with its revision, so the server refuses a field
   // that another device changed after it.
-  const [kept] = useState(() => existing?.draft?.read());
+  const [kept] = useState(() => existing?.draft?.read() ?? start);
   const [original, setOriginal] = useState(kept?.original ?? existing?.task);
   const [line, setLine] = useState(
       kept?.line ?? original?.title ?? initialWords.title,
@@ -156,28 +168,26 @@ function TaskEditor({
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>(
     kept?.repeat,
   );
-  useRowDraft(
-    existing?.draft,
-    original && {
-      original,
-      line,
-      description,
-      date,
-      time,
-      assignee,
-      priority,
-      ranges,
-      repeat: manualRepeat,
-    },
-    (task, words) => {
-      setOriginal(task);
-      setDescription(words);
-    },
-  );
-  const [occurrenceId] = useState(generateUUID);
   const [workspace, setWorkspace] = useState(
     original?.workspaceId ?? workspaceId,
   );
+  const rowDraft: RowDraft = {
+    original,
+    workspaceId: workspace,
+    line,
+    description,
+    date,
+    time,
+    assignee,
+    priority,
+    ranges,
+    repeat: manualRepeat,
+  };
+  useRowDraft(existing?.draft, rowDraft, (task, words) => {
+    setOriginal(task);
+    setDescription(words);
+  });
+  const [occurrenceId] = useState(generateUUID);
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
@@ -289,9 +299,7 @@ function TaskEditor({
         zone);
   const workspaceName =
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
-  function changeTitle(typed: string) {
-    // During the save of a new task, a line break ends the next one.
-    const value = busy ? typed : typed.replace(/[\r\n]+/g, ' ');
+  function changeTitle(value: string) {
     setHideChoices(false);
     lineRanges.move(line, value);
     setLine(value);
@@ -316,18 +324,7 @@ function TaskEditor({
   const newTask = (words: { title: string; description: string }) =>
     newTaskBody({ deviceId, occurrenceId, ...words, ...facts });
   const isReady = !!parser || parserFailed;
-  const ahead = useTypedAhead({
-    line,
-    setLine,
-    field: titleField,
-    rest: initialWords.rest,
-    ready: isReady,
-    add: () => void add(),
-    created,
-    close,
-  });
   async function add() {
-    if (busy && !existing) ahead.enter();
     if (!parsed || !canAdd) return;
     setFailure('');
     if (existing) {
@@ -338,18 +335,10 @@ function TaskEditor({
       setFailure('Set a deadline date.');
       return;
     }
-    setBusy(true);
-    ahead.start();
-    try {
-      await save(workspace, newTask({ title: parsed.title, description }));
-      ahead.saved();
-    } catch {
-      ahead.failed();
-      setFailure('The task could not be saved on this device. Try again.');
-    } finally {
-      setBusy(false);
-    }
+    const body = newTask({ title: parsed.title, description });
+    save(workspace, body, rowDraft);
   }
+  useReturnedDraft(!line && !description, takeBack);
   const liveTask = existing?.task;
   const edited =
     original && parsed
@@ -378,13 +367,7 @@ function TaskEditor({
     if (description === original.description)
       setDescription(liveTask.description);
   });
-  const draft = {
-    existing,
-    original,
-    line: ahead.words(),
-    description,
-    edited,
-  };
+  const draft = { existing, original, line, description, edited };
   useKeptDraft(workspace, draft, (words) => keep(workspace, newTask(words)));
   /** Writes the draft to the store as one edit. False keeps the editor open. */
   async function saveEdit({ task, update }: ExistingTask) {
@@ -432,7 +415,8 @@ function TaskEditor({
     const field = titleField.current;
     if (placedCaret.current || !field) return;
     placedCaret.current = true;
-    field.setSelectionRange(field.value.length, field.value.length);
+    placeCaret(field, caret);
+    if (existing?.isDone) void add();
     // A touch opens the editor with no on-screen keyboard. A tap on a field
     // then puts the caret there.
     if (existing?.focusTitle === false)
@@ -532,8 +516,7 @@ function TaskEditor({
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          if (existing || !busy) close(true);
-          else ahead.leave();
+          close(true);
         }
         if (
           event.key === 'Enter' &&
@@ -571,7 +554,7 @@ function TaskEditor({
             change={changeTitle}
             keepAsText={keepAsText}
             memberName={name}
-            autoFocus={existing?.focusTitle ?? true}
+            autoFocus={existing?.focusTitle ?? focus}
             readOnly={saving}
           />
           <div
@@ -706,11 +689,7 @@ function TaskEditor({
           </Button>
         )}
         <Inline gap={2} justify="end">
-          <Button
-            variant="ghost"
-            disabled={!existing && busy}
-            onClick={() => close(true)}
-          >
+          <Button variant="ghost" onClick={() => close(true)}>
             Cancel
           </Button>
           <Button type="submit" disabled={!canAdd}>
@@ -771,13 +750,13 @@ export function TaskInlineEditor({
   moreDetails,
   focusTitle,
   selected,
+  isDone,
   ...props
 }: Omit<
   ComponentProps<typeof TaskEditor>,
   | 'initialDate'
   | 'initialWords'
   | 'workspaces'
-  | 'created'
   | 'save'
   | 'keep'
   | 'existing'
@@ -802,6 +781,7 @@ export function TaskInlineEditor({
   moreDetails: boolean;
   focusTitle: boolean;
   selected: boolean;
+  isDone: boolean | undefined;
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
@@ -838,6 +818,7 @@ export function TaskInlineEditor({
         moreDetails,
         focusTitle,
         selected,
+        isDone,
         draft: {
           description: draftDescription,
           read: () =>
@@ -875,10 +856,9 @@ export function TaskInlineEditor({
         },
       }}
       initialDate=""
-      initialWords={{ title: '', description: '', rest: null }}
+      initialWords={{ title: '', description: '' }}
       workspaces={[]}
-      created={() => undefined}
-      save={async () => undefined}
+      save={() => undefined}
       keep={async () => undefined}
     />
   );

@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { createSearchParams, useLocation, useSearchParams } from 'react-router';
 import { addTaskReducer, closedAddTask } from './add-task.ts';
+import { mayTakeFocus } from './task-focus.ts';
 import { changeNoticeMs } from './use-change-notice.ts';
 
 /** The words of a new task that another page hands to the add line. */
@@ -79,23 +80,24 @@ export function useAddTask(
   useEffect(() => {
     if (!offered || !query.has('add')) return;
     send({ type: 'open' });
-    document.getElementById('task-title')?.focus();
+    if (mayTakeFocus()) document.getElementById('task-title')?.focus();
   }, [offered, query, navigation]);
+  const { sharedItem } = words;
   return {
     ...state,
     words: offeredWords,
     send,
-    created: (typedNext: string) => {
-      const { sharedItem } = words;
-      if (added === 0 && sharedItem !== undefined) {
-        void import('../../pwa/shared-item-saved.ts').then(
-          ({ finishSharedItem }) => finishSharedItem(sharedItem),
-        );
-        // A reload must not offer the same words again.
-        setQuery(query, { replace: true });
-      }
-      send({ type: 'added', typed: typedNext });
-    },
+    /** Runs after the save of the task that has the words of another page. */
+    saved:
+      added === 0 && sharedItem !== undefined
+        ? () => {
+            void import('../../pwa/shared-item-saved.ts').then(
+              ({ finishSharedItem }) => finishSharedItem(sharedItem),
+            );
+            // A reload must not offer the same words again.
+            setQuery(query, { replace: true });
+          }
+        : undefined,
     close: (focusButton: boolean) => {
       restoreFocus.current = focusButton;
       send({ type: 'close' });

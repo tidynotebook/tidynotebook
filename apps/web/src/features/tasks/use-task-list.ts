@@ -1,11 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type {
-  CreateTaskInput,
-  UpdateTaskInput,
-} from '@tidynotebook/api-client';
+import type { UpdateTaskInput } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
-import { editorLoadFailure } from './editors-load.ts';
+import { useEditors } from './editors-load.ts';
 import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
@@ -101,7 +98,8 @@ export function useTaskList(input: TaskListInput) {
       if (destination) change.show(`Reopened in ${destination.label}.`);
     },
   });
-  const editor = useRowEditor(groups, () => fail(editorLoadFailure));
+  const code = useEditors(fail);
+  const editor = useRowEditor(groups, code);
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({
@@ -172,25 +170,7 @@ export function useTaskList(input: TaskListInput) {
     editor,
     actions,
     destinationOf,
-    create: async (target: string, body: CreateTaskInput) => {
-      const { newTaskDestination } = await import('./input.ts');
-      const role = await commands.create(target, body);
-      // The new task is selected, so a docked panel shows it at once.
-      await selection.showCreated(target, body.id);
-      add.send({
-        type: 'saved',
-        addedTo: newTaskDestination(
-          body,
-          accountId,
-          target,
-          role,
-          list.id,
-          viewedWorkspace,
-          view.zone,
-          view.zoneOf,
-        ),
-      });
-    },
+    code,
     /** Edits a task. Answers false after a failure, which the page states. */
     async update(task: Task, command: UpdateTaskInput['command']) {
       try {

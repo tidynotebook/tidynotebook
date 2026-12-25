@@ -37,7 +37,7 @@ export function TaskTitleField({
   readOnly = false,
   autoFocus = true,
 }: {
-  autoFocus?: boolean;
+  autoFocus?: boolean | undefined;
   readOnly?: boolean;
   id: string;
   field: RefObject<HTMLTextAreaElement | null>;
@@ -104,7 +104,9 @@ export function TaskTitleField({
         placeholder="Task name"
         value={line}
         className={inlineTextAreaClassName('title')}
-        onChange={(event) => change(event.currentTarget.value)}
+        onChange={(event) =>
+          change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
+        }
         onKeyDown={(event) => {
           if (
             event.key === 'Backspace' &&

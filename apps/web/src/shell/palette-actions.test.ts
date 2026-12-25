@@ -30,7 +30,6 @@ const frame: PaletteFrame = {
   commands: {
     current: {
       go: call('go'),
-      addTask: call('addTask'),
       newNote: call('newNote'),
       newFolder: call('newFolder'),
       openToday: call('openToday'),
@@ -147,9 +146,8 @@ await test('an action runs the command that the frame has at that moment', () =>
   const actions = paletteActions({ ...frame, folder: 'plans', commands });
   commands.current = { ...commands.current, newNote: call('newest') };
   calls.length = 0;
-  for (const { id, run } of actions)
-    if (id === 'add-task' || id === 'new-note') run?.();
-  assert.deepEqual(calls, ['addTask /w/w/tasks/today?add=1', 'newest plans']);
+  for (const { id, run } of actions) if (id === 'new-note') run?.();
+  assert.deepEqual(calls, ['newest plans']);
 });
 
 await test('Enter runs no guessed action and no move to Trash by itself', () => {

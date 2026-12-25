@@ -1,6 +1,17 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { useLocation } from 'react-router';
 import { useWorkspace } from '../app/workspace.ts';
+import {
+  leaveComingTask,
+  onStrandedTask,
+  strandedTask,
+} from '../features/tasks/coming-task.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 const Toasts = lazy(async () => ({
@@ -13,15 +24,20 @@ export function WorkspaceToasts({
   readonly workspaceId: string;
 }): ReactNode {
   const { recoveryNotice } = useWorkspace();
-  const state: unknown = useLocation().state;
+  const { pathname, state }: { pathname: string; state: unknown } =
+    useLocation();
+  useEffect(() => leaveComingTask(pathname), [pathname]);
+  const task = useSyncExternalStore(onStrandedTask, strandedTask);
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
-  if (!joined && !changed.visible && recoveryNotice == null) return null;
+  if (!joined && !changed.visible && !task && recoveryNotice == null)
+    return null;
   return (
     <Suspense>
       <Toasts
         workspaceId={workspaceId}
+        task={task}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
       />
     </Suspense>

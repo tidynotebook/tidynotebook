@@ -10,10 +10,12 @@ async function loadParser(): Promise<Parser> {
   return loadedParser;
 }
 
-/** Loads the parser before an editor. The editor states a load that failed. */
+/** Loads the parser before an editor, so the editor shows at once. */
 export async function prepareTaskParser(): Promise<void> {
-  await loadParser().catch(() => undefined);
+  await loadParser();
 }
+
+export const loadedTaskParser = (): Parser | null => loadedParser;
 
 export function useTaskParser(): { parser: Parser | null; failed: boolean } {
   const [parser, setParser] = useState<Parser | null>(loadedParser);

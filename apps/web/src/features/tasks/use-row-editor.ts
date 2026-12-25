@@ -1,20 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
-import { typeInFocusedField } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
-import { loadEditors, loadedEditors, type Editors } from './editors-load.ts';
-import { holdTaskName, type HeldTaskName } from './held-task-name.ts';
+import type { EarlyText } from './early-editor.tsx';
 import type { EditAnchor } from './edit-anchor.ts';
+import type { useEditors } from './editors-load.ts';
 import type { DraftDescription, RowDraft } from './row-draft.ts';
 import type { TaskRow } from './lists.ts';
 import type { TaskGroups } from './task-list-rows.ts';
 
 type RowEdit = {
   readonly key: string;
-  readonly anchor: EditAnchor<TaskRow> | null;
-  readonly editors: Editors;
+  /** The task at the start of the edit. */
+  readonly task: Task;
   readonly focusTitle: boolean;
+  /** The row at the start, once the full editor has its place. */
+  readonly anchor?: EditAnchor<TaskRow> | null;
+  /** The text of the small editor, which the full one starts with. */
+  readonly early?: EarlyText;
+  /** The person pressed Enter in the small editor. */
+  readonly isDone?: boolean;
 };
 
 /** The key of an open row in the edit anchor; a completion is never edited. */
@@ -22,23 +26,26 @@ const editRowKey = ({ task, completion }: TaskRow) =>
   completion ? '' : taskKey(task);
 
 /** The one row of the list that shows its editor. */
-export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
+export function useRowEditor(
+  groups: TaskGroups,
+  { editors }: ReturnType<typeof useEditors>,
+) {
   const [edit, setEdit] = useState<RowEdit | null>(null);
   const drafts = useRef<{ key: string; draft: RowDraft } | null>(null);
   const description = useRef<DraftDescription | null>(null);
-  const held = useRef<HeldTaskName | null>(null);
-  /** The text of a load that failed waits for the next edit of the row. */
-  const kept = useRef({ key: '', text: '' });
-  useEffect(() => () => void held.current?.end(), []);
+  const isFull = edit?.anchor !== undefined;
   return {
     edit,
+    /** The code of the full editor, once it has the place of the small one. */
+    editors: isFull ? editors : null,
     drafts,
     /** The description in the open editor. */
     description,
     /** The groups with the edited row in the place where its edit started. */
-    groups: edit
-      ? edit.editors.keepEditedRow(groups, edit.anchor, editRowKey)
-      : groups,
+    groups:
+      edit?.anchor !== undefined && editors
+        ? editors.keepEditedRow(groups, edit.anchor, editRowKey)
+        : groups,
     start: (task: Task, focusTitle = true) => {
       const key = taskKey(task);
       // An editor with unsaved changes stays open until the person saves or
@@ -52,42 +59,31 @@ export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
         open.focus();
         return;
       }
-      const show = (editors: Editors) =>
-        setEdit({
-          key,
+      setEdit({
+        key,
+        task,
+        focusTitle,
+        ...(editors && {
           anchor: editors.editAnchor(groups, key, editRowKey),
-          editors,
-          focusTitle,
-        });
-      held.current?.end();
-      held.current = null;
-      const editors = loadedEditors();
-      if (editors) {
-        show(editors);
-        return;
-      }
-      // The editor code loads when an edit starts, so the list screen stays
-      // small. The row has keys of its own, so it must not get the typed text.
-      const name = holdTaskName(() => {
-        name.end();
-        held.current = null;
-      });
-      held.current = name;
-      void loadEditors().then(async (answer) => {
-        await name.settled();
-        if (held.current !== name) return;
-        held.current = null;
-        const before = kept.current.key === key ? kept.current.text : '';
-        const text = before + name.end().trimEnd();
-        kept.current = { key, text: answer.ok ? '' : text };
-        if (!answer.ok) {
-          onLoadFailure();
-          return;
-        }
-        flushSync(() => show(answer.value));
-        typeInFocusedField(text);
+        }),
       });
     },
+    /** Gives the text of the small editor to the full one. */
+    ready: (early: EarlyText) => {
+      if (!edit || !editors) return;
+      const { key, task } = edit;
+      if (early.text !== task.title)
+        drafts.current = {
+          key,
+          draft: { ...editors.untouchedDraft(task, task), line: early.text },
+        };
+      setEdit({
+        ...edit,
+        early,
+        anchor: editors.editAnchor(groups, key, editRowKey),
+      });
+    },
+    done: () => setEdit(edit && { ...edit, isDone: true }),
     close: (key: string) =>
       setEdit((current) => (current?.key === key ? null : current)),
   };
