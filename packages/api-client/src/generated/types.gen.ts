@@ -2342,7 +2342,7 @@ export type MarkdownContentInput = {
 };
 
 /**
- * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.
+ * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.
  */
 export type MarkdownText = string;
 
@@ -4723,7 +4723,7 @@ export type UpdateFileInput = {
      */
     deviceId: DeviceId;
     /**
-     * New path of the file. The path of the expected head is kept when this member is absent.
+     * New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`.
      */
     path?: FilePath;
     /**

@@ -1497,7 +1497,7 @@ export const sharedDefinitions: JsonSchema = {
     },
     "MarkdownText": {
       "type": "string",
-      "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.",
+      "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.",
       "maxLength": 1048576
     },
     "McpError": {
@@ -32651,7 +32651,7 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
               }
             ],
-            "description": "New path of the file. The path of the expected head is kept when this member is absent."
+            "description": "New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`."
           },
           "text": {
             "allOf": [

@@ -123,11 +123,18 @@ Save it as `notes.py`, and run it with `python3 notes.py`:
 ```python
 import json
 import os
+import urllib.error
 import urllib.request
 import uuid
 
 API = "https://app.tidynotebook.com/api"
 KEY = os.environ["TIDY_NOTEBOOK_API_KEY"]
+
+
+class Refused(Exception):
+    def __init__(self, problem):
+        super().__init__(f"{problem['code']}: {problem.get('detail')}")
+        self.code = problem["code"]
 
 
 def call(method, path, body=None, version=None):
@@ -138,8 +145,11 @@ def call(method, path, body=None, version=None):
     if version is not None:
         headers["If-Match"] = f'"{version}"'
     request = urllib.request.Request(API + path, body, headers, method=method)
-    with urllib.request.urlopen(request) as answer:
-        return json.load(answer)
+    try:
+        with urllib.request.urlopen(request) as answer:
+            return json.load(answer)
+    except urllib.error.HTTPError as error:
+        raise Refused(json.load(error)) from None
 
 
 def new_id():
@@ -162,10 +172,17 @@ call(
     {**change(), "fileId": file_id, "path": "Ideas/My idea.md", "text": "# My idea\n"},
 )
 
-# Read the note, and add a line at the end.
-file = call("GET", f"{note}?content=text")
-text = file["head"]["text"] + "\nA new line.\n"
-call("PUT", note, {**change(), "text": text}, version=file["headRevisionId"])
+# Read the note, and add a line at the end. If somebody changed the note in
+# the meantime, read it again and repeat the change.
+while True:
+    file = call("GET", f"{note}?content=text")
+    text = file["head"]["text"] + "\nA new line.\n"
+    try:
+        call("PUT", note, {**change(), "text": text}, version=file["headRevisionId"])
+        break
+    except Refused as refused:
+        if refused.code != "stale_head":
+            raise
 
 # Make a to-do.
 call(
@@ -192,8 +209,18 @@ call("DELETE", note, change(), version=file["headRevisionId"])
   another device wrote offline stay in the note.
 - **If somebody changed the note after you read it,** you get the error **412**
   with the code `stale_head`, and nothing is saved. Read the note again and
-  repeat your change.
+  repeat your change, as the program does.
+- **If you get no answer,** send exactly the same request again, with the same
+  `mutationId` and `If-Match`. The server saves the change only one time.
 - **To rename or move a note,** send `path` in place of `text`.
+- **Do not write a large note again and again.** A note keeps each change in its
+  history. For example, a table of 300 rows that changes completely adds about
+  19 KB each time. After about 430 such changes the note is full, and then
+  people cannot write in it. Make a new note for each day or each run.
+- **A note can have 1 MB of text.** This is 1,048,576 bytes, and a letter such as
+  `é` has 2 bytes. A complete request can also have 1,048,576 bytes, so the
+  largest text is a little smaller. The owner of a server can
+  [change the limit of a request](configuration.md#requests).
 - **If a folder is read-only for AI apps,** a program cannot change its notes. You
   get the error **403** with the code `read_only_folder`.
 

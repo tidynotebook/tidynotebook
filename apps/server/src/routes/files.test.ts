@@ -8,12 +8,16 @@ import {
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
-import { RequestContractError } from '../plugins/problem.ts';
+import {
+  DomainProblemError,
+  RequestContractError,
+} from '../plugins/problem.ts';
 import {
   commitBatch,
   readCheckpointMessage,
   seenDocument,
   submittedNote,
+  unlessReplayed,
 } from './files.ts';
 
 const workspaceId = randomUUID();
@@ -133,4 +137,39 @@ await test('a deletion with no document saw the version of its entity tag', () =
     seenDocument({ document: save }, fileId, 2).observed,
     new Uint8Array([3, 4]),
   );
+});
+
+await test('a request that is saved while its retry runs is never refused', async () => {
+  const stale = new DomainProblemError({ code: 'stale_head', fileIds: [] });
+  const ask = async (receipts: (string | null)[], failure: Error | null) => {
+    const reads: string[] = [];
+    const found = await unlessReplayed(
+      () => {
+        reads.push('receipt');
+        return Promise.resolve(receipts.shift() ?? null);
+      },
+      () => {
+        reads.push('head');
+        return failure === null
+          ? Promise.resolve('head')
+          : Promise.reject(failure);
+      },
+    );
+    return { found, reads };
+  };
+  assert.deepEqual(await ask(['saved'], stale), {
+    found: { replayed: 'saved' },
+    reads: ['receipt'],
+  });
+  assert.deepEqual(await ask([null, 'saved'], stale), {
+    found: { replayed: 'saved' },
+    reads: ['receipt', 'head', 'receipt'],
+  });
+  assert.deepEqual(await ask([null], null), {
+    found: { value: 'head' },
+    reads: ['receipt', 'head'],
+  });
+  await assert.rejects(ask([null, null], stale), stale);
+  const broken = new Error('no connection');
+  await assert.rejects(ask([null, 'saved'], broken), broken);
 });

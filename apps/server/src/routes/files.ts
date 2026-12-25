@@ -565,47 +565,67 @@ export async function commitBatch(
   );
 }
 
-/** Builds the file, revision, and changeset handlers. */
-export function createFileHandlers(store: FileStore): HandlerMap {
-  /**
-   * The answer that a retry of an already accepted mutation receives.
-   *
-   * The receipt is read before the current head, exactly as the use case reads
-   * it inside its transaction. An accepted mutation must stay replayable after
-   * its head has moved on and after its file was deleted, and a mutation
-   * identity that was used for another operation must be reported as reused
-   * rather than as a failed precondition.
-   */
-  async function replayedAnswer(
-    request: FastifyRequest,
-    reply: FastifyReply,
-    input: {
-      readonly workspaceId: string;
-      readonly fileId: string;
-      readonly mutationId: string;
-      readonly digest: string;
-      readonly status: number;
-    },
-  ): Promise<HandlerResult | null> {
-    const actor = requireActor(request).actor;
+/**
+ * The answer of an accepted request, or what the write needs to go on.
+ *
+ * A client can send a request again while the first one still runs. The first
+ * one can then commit between the read of the receipt and the read of the
+ * head, and the head is no longer the one that the request names. The receipt
+ * is read again before such a refusal, so a saved change is never refused.
+ */
+export async function unlessReplayed<Answer, Value>(
+  readReplay: () => Promise<Answer | null>,
+  read: () => Promise<Value>,
+): Promise<{ readonly replayed: Answer } | { readonly value: Value }> {
+  const replayed = await readReplay();
+  if (replayed !== null) return { replayed };
+  try {
+    return { value: await read() };
+  } catch (error) {
+    if (!(error instanceof DomainProblemError)) throw error;
+    const late = await readReplay();
+    if (late === null) throw error;
+    return { replayed: late };
+  }
+}
+
+/**
+ * The answer that a retry of an already accepted mutation receives, or what
+ * the write needs to go on.
+ *
+ * The receipt is read before the current head, exactly as the use case reads
+ * it inside its transaction. An accepted mutation must stay replayable after
+ * its head has moved on and after its file was deleted, and a mutation
+ * identity that was used for another operation must be reported as reused
+ * rather than as a failed precondition.
+ */
+function unlessAccepted<Value>(
+  store: WorkspaceStore,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  input: {
+    readonly workspaceId: string;
+    readonly fileId: string;
+    readonly digest: string;
+  },
+  read: () => Promise<Value>,
+) {
+  const { workspaceId, fileId, digest } = input;
+  const { actor } = requireActor(request);
+  const mutationId = readText(request.body, 'mutationId');
+  return unlessReplayed(async () => {
     const receipt = unwrapDomain(
-      await readMutationReceipt(
-        store,
-        actor,
-        input.workspaceId,
-        input.mutationId,
-      ),
+      await readMutationReceipt(store, actor, workspaceId, mutationId),
     );
     if (receipt === null) return null;
-    if (receipt.digest !== input.digest || receipt.outcome === null)
-      refuse('mutation_reused', [input.fileId]);
-    return answerAccepted(
-      reply,
-      replayedOutcome(receipt.outcome),
-      input.status,
-    );
-  }
+    if (receipt.digest !== digest || receipt.outcome === null)
+      refuse('mutation_reused', [fileId]);
+    return answerAccepted(reply, replayedOutcome(receipt.outcome), 200);
+  }, read);
+}
 
+/** Builds the file, revision, and changeset handlers. */
+export function createFileHandlers(store: FileStore): HandlerMap {
   /**
    * The accepted head of the file that a conditional write names.
    *
@@ -758,36 +778,36 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         { workspaceId, fileId, ifMatch: null },
         body,
       );
-      const replayed = await replayedAnswer(request, reply, {
-        workspaceId,
-        fileId,
-        mutationId: readText(body, 'mutationId'),
-        digest,
-        status: 200,
-      });
-      if (replayed !== null) return replayed;
       const actor = requireActor(request).actor;
-      const accepted = unwrapDomain(
-        await restoreFile(
-          store,
-          actor,
-          {
-            workspaceId,
-            fileId,
-            ...(expectedHead === null ? {} : { expectedHead }),
-            revisionId: readText(body, 'revisionId'),
-            ids: {
-              mutationId: readText(body, 'mutationId'),
-              deviceId: readText(body, 'deviceId'),
-              clientTime:
-                readOptionalText(body, 'clientTime') ??
-                new Date().toISOString(),
-            },
-          },
-          digest,
-        ),
+      const found = await unlessAccepted(
+        store,
+        request,
+        reply,
+        { workspaceId, fileId, digest },
+        async () =>
+          unwrapDomain(
+            await restoreFile(
+              store,
+              actor,
+              {
+                workspaceId,
+                fileId,
+                ...(expectedHead === null ? {} : { expectedHead }),
+                revisionId: readText(body, 'revisionId'),
+                ids: {
+                  mutationId: readText(body, 'mutationId'),
+                  deviceId: readText(body, 'deviceId'),
+                  clientTime:
+                    readOptionalText(body, 'clientTime') ??
+                    new Date().toISOString(),
+                },
+              },
+              digest,
+            ),
+          ),
       );
-      return answerAccepted(reply, accepted, 200);
+      if ('replayed' in found) return found.replayed;
+      return answerAccepted(reply, found.value, 200);
     },
 
     getFile: async (request, reply): Promise<HandlerResult> => {
@@ -881,16 +901,15 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         { workspaceId, fileId, ifMatch: tags },
         body,
       );
-      const mutationId = readText(body, 'mutationId');
-      const replayed = await replayedAnswer(request, reply, {
-        workspaceId,
-        fileId,
-        mutationId,
-        digest,
-        status: 200,
-      });
-      if (replayed !== null) return replayed;
-      const head = await conditionalHead(request, workspaceId, fileId, tags);
+      const found = await unlessAccepted(
+        store,
+        request,
+        reply,
+        { workspaceId, fileId, digest },
+        () => conditionalHead(request, workspaceId, fileId, tags),
+      );
+      if ('replayed' in found) return found.replayed;
+      const head = found.value;
       const path = readProperty(body, 'path');
       // A rename keeps the text of the head, and the document that holds it
       // keeps its generation.
@@ -929,15 +948,15 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         { workspaceId, fileId, ifMatch: tags },
         body,
       );
-      const replayed = await replayedAnswer(request, reply, {
-        workspaceId,
-        fileId,
-        mutationId: readText(body, 'mutationId'),
-        digest,
-        status: 200,
-      });
-      if (replayed !== null) return replayed;
-      const head = await conditionalHead(request, workspaceId, fileId, tags);
+      const found = await unlessAccepted(
+        store,
+        request,
+        reply,
+        { workspaceId, fileId, digest },
+        () => conditionalHead(request, workspaceId, fileId, tags),
+      );
+      if ('replayed' in found) return found.replayed;
+      const head = found.value;
       const changeset = updateFileChangeset({
         workspaceId,
         fileId,
