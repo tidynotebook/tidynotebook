@@ -28,6 +28,7 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
+import { focusMode } from '../lib/view-switch.ts';
 import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
@@ -46,6 +47,7 @@ export type PaletteCommands = {
   readonly toggleFavourite: (fileId: string) => void;
   readonly toggleSidePanel: () => void;
   readonly toggleSidebar: () => void;
+  readonly dismissSidePanel: () => void;
   readonly cycleTheme: () => void;
   readonly openShortcuts: () => void;
   readonly openSettings: () => void;
@@ -236,6 +238,7 @@ function noteActions(
 /** The rows that change what the frame shows. */
 function viewActions({
   phone,
+  note,
   sidePanel,
   themeIcon,
   commands,
@@ -266,6 +269,17 @@ function viewActions({
       icon: 'sidebar',
       keys: sidebarKeys,
       run: () => commands.current.toggleSidebar(),
+    });
+  if (note !== null)
+    actions.push({
+      id: 'toggle-focus-mode',
+      label: focusMode.read() ? 'Turn off focus mode' : 'Turn on focus mode',
+      keywords: 'zen distraction free writing typewriter hide panels quiet',
+      icon: 'sidebar',
+      run: () => {
+        commands.current.dismissSidePanel();
+        focusMode.set(!focusMode.read());
+      },
     });
   actions.push({
     id: 'toggle-theme',

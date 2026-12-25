@@ -1,4 +1,12 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useViewSwitch } from '../app/use-view-switch.ts';
+import { focusMode } from '../lib/view-switch.ts';
 import {
   framePlacement,
   readPanelSize,
@@ -6,7 +14,8 @@ import {
   type PanelSize,
 } from './frame-size.ts';
 
-function usePanel(edge: FrameEdge) {
+/** `hidden` hides the panel for now. A choice of the person ends that. */
+function usePanel(edge: FrameEdge, hidden: boolean, chosen: () => void) {
   const key = edge === 'left' ? 'notesapp.sidebar' : 'notesapp.sideRegion';
   const [saved, setSaved] = useState(() => {
     try {
@@ -16,20 +25,24 @@ function usePanel(edge: FrameEdge) {
     }
   });
   const [live, setLive] = useState<PanelSize | null>(null);
-  const size = live ?? saved;
+  const size = useMemo(
+    () => live ?? (hidden ? { ...saved, collapsed: true } : saved),
+    [live, hidden, saved],
+  );
   const preview = useCallback((value: PanelSize) => setLive(value), []);
   const cancel = useCallback(() => setLive(null), []);
   const commit = useCallback(
     (next: PanelSize) => {
       setLive(null);
       setSaved(next);
+      chosen();
       try {
         localStorage.setItem(key, JSON.stringify(next));
       } catch {
         /* Device preferences can be unavailable in private browsing. */
       }
     },
-    [key],
+    [key, chosen],
   );
   const toggle = useCallback(
     () => commit({ ...size, collapsed: !size.collapsed }),
@@ -38,9 +51,13 @@ function usePanel(edge: FrameEdge) {
   return { size, saved, preview, cancel, commit, toggle };
 }
 
-export function useFrameSize() {
-  const left = usePanel('left');
-  const right = usePanel('right');
+const endFocusMode = (): void => focusMode.set(false);
+
+/** Focus mode hides both panels, but only beside a note. */
+export function useFrameSize(onNote: boolean) {
+  const panelsHidden = useViewSwitch(focusMode) && onNote;
+  const left = usePanel('left', panelsHidden, endFocusMode);
+  const right = usePanel('right', panelsHidden, endFocusMode);
   const frame = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [bounds, setBounds] = useState({ frame: 0, measure: 0 });

@@ -43,6 +43,7 @@ import { isRemoteChange } from './document-binding.ts';
 type BoundEditorDocument = { readonly extension: Extension };
 import { editorCommands } from './extensions.ts';
 import { editorTheme } from './editor-theme.ts';
+import { focusMode } from './focus-mode.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -77,6 +78,8 @@ export type CreateEditorOptions = {
    * without rebuild.
    */
   readonly spellCheck?: boolean | undefined;
+  /** Starts in focus mode. Later changes use `setEditorFocusMode`. */
+  readonly focusMode?: boolean | undefined;
   /** Starting palette. Later changes use `setEditorTheme` without rebuild. */
   readonly theme?: 'light' | 'dark' | undefined;
   /**
@@ -164,6 +167,9 @@ function noteAccessExtensions(readOnly: boolean): Extension {
     ),
   ];
 }
+
+/** The focus mode compartment, so the mode never rebuilds the editor. */
+const focusModeCompartment = new Compartment();
 
 /** The spell check compartment, so the setting never rebuilds the editor. */
 const spellCheckCompartment = new Compartment();
@@ -340,6 +346,7 @@ export function createEditor(
       EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
       readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       spellCheckCompartment.of(spellCheck(options.spellCheck ?? false)),
+      focusModeCompartment.of(focusMode(options.focusMode ?? false)),
     ],
   });
 
@@ -387,6 +394,13 @@ export function setEditorReadOnly(view: EditorView, readOnly: boolean): void {
 export function setEditorSpellCheck(view: EditorView, enabled: boolean): void {
   view.dispatch({
     effects: spellCheckCompartment.reconfigure(spellCheck(enabled)),
+  });
+}
+
+/** Turns focus mode on or off without a rebuild of the editor. */
+export function setEditorFocusMode(view: EditorView, enabled: boolean): void {
+  view.dispatch({
+    effects: focusModeCompartment.reconfigure(focusMode(enabled)),
   });
 }
 
