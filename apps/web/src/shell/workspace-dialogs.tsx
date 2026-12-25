@@ -33,6 +33,7 @@ import { problemMessage } from '../app/problem-message.ts';
 import { HostedPlanUpgrade } from '../features/accounts/hosted-plan-action.tsx';
 import { problemCode, problemStatus } from '../lib/problem-text.ts';
 import { workspaceIconDraft } from '../lib/workspace-icon-draft.ts';
+import { noteLeaving } from '../lib/workspace-recovery.ts';
 const nameLimit = 200;
 /** What a workspace name has to be before the dialog sends it. */
 function nameProblem(name: string, taken: readonly string[]): string | null {
@@ -545,13 +546,15 @@ export function LeaveWorkspaceDialog({
           onClick={() => {
             setBusy(true);
             setFailure(null);
+            const stay = noteLeaving(workspace.workspaceId);
             void leaveWorkspace({
               path: { workspaceId: workspace.workspaceId },
             })
               .then((result) => {
-                if (result.data === undefined)
+                if (result.data === undefined) {
+                  stay();
                   setFailure(problemMessage(result.error));
-                else {
+                } else {
                   onClose();
                   onLeft();
                 }

@@ -28,4 +28,4 @@ export const deleteFolderLabel = 'Delete folder';
 export const deleteBlockLabel = (noun: BlockNoun): string => `Delete ${noun}`;
 
 /** The permanent Trash action. */
-export const deleteTrashLabel = 'Delete for good';
+export const deleteTrashLabel = 'Delete permanently';
