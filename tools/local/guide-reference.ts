@@ -84,6 +84,7 @@ export const mcpToolContents: Readonly<Record<string, string>> = {
   list_workspaces: 'list your workspaces.',
   list_notes: 'list notes, templates, pictures, or what is in Trash.',
   read_note: 'read a note, one section of it, or an older version.',
+  read_notes: 'read many notes or sections at one time, or only the headings.',
   search_notes: 'find notes by name or by text.',
   list_backlinks: 'list the notes that link to a note.',
   list_note_history: 'list the older versions of a note.',

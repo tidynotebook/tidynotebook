@@ -2,7 +2,7 @@ import { type RefObject, useState, useEffect, useMemo } from 'react';
 import { EditorView, outlineOf } from '@tidynotebook/editor';
 import { copyNoticeMs } from '../../lib/copy-note.ts';
 import type { PaletteAction } from '../../lib/palette-items.ts';
-import { headingLinks } from '../../lib/heading-link.ts';
+import { headingLinks } from '@tidynotebook/markdown';
 import { noteAddress } from '../../lib/copy-link.ts';
 import { copyText } from '../../platform.ts';
 import { Toast } from '@tidynotebook/ui';

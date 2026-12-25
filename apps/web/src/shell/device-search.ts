@@ -3,14 +3,20 @@ import type {
   LocalChange,
   LocalSearchFile,
   NoteIndex,
+  NoteList,
+  NoteSort,
   NoteUse,
   TagNotes,
 } from '@tidynotebook/sync';
 import {
   datesDiffer,
   staleness,
+  type DeviceListQuery,
+  type DeviceListReply,
   type DeviceSearchMessage,
   type DeviceSearchOutput,
+  type DeviceTagsQuery,
+  type DeviceTagsReply,
 } from './device-search-protocol.ts';
 import DeviceSearchWorker from './device-search-worker.ts?worker';
 
@@ -110,17 +116,24 @@ type FoundTags = {
   readonly complete: boolean;
 };
 
-/** The questions for the tags that wait for the worker. */
-const waitingTags = new Map<
+type FoundList = NoteList & { readonly complete: boolean };
+
+/** The questions apart from a query that wait for the worker. */
+const waitingAsks = new Map<
   number,
   {
-    readonly resolve: (answer: FoundTags) => void;
+    readonly resolve: (reply: DeviceTagsReply | DeviceListReply) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
 export type DeviceTags = FoundTags & {
   /** The version of each note that the tags come from. */
+  readonly holds: ReadonlyMap<string, string>;
+};
+
+export type DeviceList = FoundList & {
+  /** The version of each note that the search holds. */
   readonly holds: ReadonlyMap<string, string>;
 };
 
@@ -171,8 +184,8 @@ function stopWorker(): void {
   next?.reject(error);
   for (const entry of waiting.values()) entry.reject(error);
   waiting.clear();
-  for (const entry of waitingTags.values()) entry.reject(error);
-  waitingTags.clear();
+  for (const entry of waitingAsks.values()) entry.reject(error);
+  waitingAsks.clear();
 }
 
 /** Sends one query to the worker, and the queued one after its answer. */
@@ -221,16 +234,15 @@ function post(message: DeviceSearchMessage): boolean {
         return;
       }
       const { id } = event.data;
-      if (event.data.type === 'tags') {
-        const { tags, complete } = event.data;
-        waitingTags.get(id)?.resolve({ tags, complete });
-        waitingTags.delete(id);
+      if (event.data.type === 'tags' || event.data.type === 'list') {
+        waitingAsks.get(id)?.resolve(event.data);
+        waitingAsks.delete(id);
         return;
       }
       if (event.data.type === 'failed') {
         waiting.get(id)?.reject(new QueryFailed());
-        waitingTags.get(id)?.reject(new QueryFailed());
-        waitingTags.delete(id);
+        waitingAsks.get(id)?.reject(new QueryFailed());
+        waitingAsks.delete(id);
         return;
       }
       waiting.get(id)?.resolve({
@@ -445,6 +457,49 @@ export async function searchDevice(
   return { hits, complete, holds };
 }
 
+/** Asks the worker one question that no later question replaces. */
+function ask(
+  question: DeviceTagsQuery | DeviceListQuery,
+): Promise<DeviceTagsReply | DeviceListReply> {
+  return new Promise((resolve, reject) => {
+    waitingAsks.set(question.id, { resolve, reject });
+    if (post(question)) return;
+    waitingAsks.delete(question.id);
+    reject(new Error('The search worker holds no note.'));
+  });
+}
+
+/**
+ * The first notes of all that match a query, with each place that matches,
+ * from the notes that the last `prepareDeviceSearch` gave.
+ */
+export async function listDevice(
+  query: string,
+  sort: NoteSort,
+  limit: number,
+): Promise<DeviceList> {
+  await ready;
+  const state = held;
+  if (state === null)
+    return { total: 0, notes: [], complete: true, holds: new Map() };
+  const holds = state.notes;
+  if (!workerFailed)
+    try {
+      const id = (nextId += 1);
+      const reply = await ask({ type: 'list', id, query, sort, limit });
+      if (reply.type === 'list') return { ...reply, holds };
+    } catch (failure) {
+      if (failure instanceof QueryFailed) throw failure;
+    }
+  const index = await pageIndexOf(state);
+  if (index === null) return { total: 0, notes: [], complete: true, holds };
+  index.use(use.signals, use.zone);
+  const list = index.list(query, sort, limit);
+  const complete = index.complete();
+  if (!complete) readOnPage(state, index);
+  return { ...list, complete, holds };
+}
+
 /** The tags of the notes that the last `prepareDeviceSearch` gave. */
 export async function deviceTags(): Promise<DeviceTags> {
   await ready;
@@ -453,14 +508,8 @@ export async function deviceTags(): Promise<DeviceTags> {
   const holds = state.notes;
   if (!workerFailed)
     try {
-      const found = await new Promise<FoundTags>((resolve, reject) => {
-        const id = (nextId += 1);
-        waitingTags.set(id, { resolve, reject });
-        if (post({ type: 'tags', id })) return;
-        waitingTags.delete(id);
-        reject(new Error('The search worker holds no note.'));
-      });
-      return { ...found, holds };
+      const reply = await ask({ type: 'tags', id: (nextId += 1) });
+      if (reply.type === 'tags') return { ...reply, holds };
     } catch (failure) {
       if (failure instanceof QueryFailed) throw failure;
     }

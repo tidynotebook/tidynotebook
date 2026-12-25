@@ -1,4 +1,11 @@
-import { memo, useRef, type RefObject } from 'react';
+import {
+  memo,
+  useRef,
+  type DragEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from 'react';
 import type { Task, TaskCompletion } from '@tidynotebook/core';
 import type { TaskDirectoryMember } from '@tidynotebook/sync';
 import {
@@ -9,8 +16,10 @@ import {
   taskRowEndClassName,
 } from '@tidynotebook/ui';
 import { taskMemberName } from '../../lib/task-member-name.ts';
+import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import {
   taskRowKeyIntent,
+  type TaskPickStep,
   type TaskRowKeyIntent,
 } from '../../lib/task-row-keys.ts';
 import { TaskActionMenu } from './action-menu.tsx';
@@ -19,12 +28,15 @@ import { TaskCheck, TaskFacts } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import {
   rowClickEdits,
+  rowClickPicks,
   rowDoubleClickEdits,
   rowPressOpens,
 } from './row-press.ts';
 
 export type RowActions = {
   focusTarget(row: HTMLElement, direction: number): HTMLElement | null;
+  /** Picks rows for a change of all of them. Answers whether it did. */
+  pick(task: Task, how: TaskPickStep, row: HTMLElement): boolean;
   complete(
     task: Task,
     completion: TaskCompletion | undefined,
@@ -42,6 +54,8 @@ export type RowActions = {
   /** Keeps the tab stop of the list on the row that last had the focus. */
   focused(key: string): void;
   copy(task: Task, opener: Element | null): Promise<void>;
+  /** Starts a drag of the task, or of the picked rows, to another day. */
+  drag(task: Task, transfer: DataTransfer): void;
   /** Asks for the new day of the task, beside its row. */
   reschedule(task: Task, opener: Element | null): void;
   prioritize(task: Task, priority: Task['priority']): Promise<void>;
@@ -58,6 +72,8 @@ function pressRow(
 ) {
   if (intent === 'next' || intent === 'previous')
     run.focusTarget(row, intent === 'next' ? 1 : -1)?.focus();
+  else if (typeof intent === 'object' && 'pick' in intent)
+    return run.pick(task, intent.pick, row);
   else if (intent === 'open' && !editable) run.select(task, row);
   else if (intent === 'trash' && !readOnly) void run.trash(task, row);
   else if (!editable || intent === 'trash') return false;
@@ -68,6 +84,78 @@ function pressRow(
   return true;
 }
 
+/** Starts a selection. The menu gives the focus to its button, which hides. */
+function pickFromMenu(task: Task, run: RowActions) {
+  const row = taskRowElement(task);
+  if (!row) return;
+  run.pick(task, 'toggle', row);
+  requestAnimationFrame(() => row.focus({ preventScroll: true }));
+}
+
+/** The room for the header of a selection and the week, which stay on top. */
+function rowScrollMargin(list: string, picking: boolean) {
+  if (list === 'upcoming') return picking ? 'scroll-mt-48 ' : 'scroll-mt-32 ';
+  return picking ? 'scroll-mt-20 ' : '';
+}
+
+/** What a click and a tap on the row do, outside its own controls. */
+function useRowPresses(
+  task: Task,
+  actions: RefObject<RowActions>,
+  {
+    editable,
+    picking,
+    list,
+  }: { editable: boolean; picking: boolean; list: string },
+) {
+  const touch = useRef(false);
+  const lastTap = useRef(-Infinity);
+  const opens = (event: MouseEvent<HTMLElement>) =>
+    rowPressOpens<Element>(
+      event.target instanceof Element ? event.target : null,
+      event.currentTarget,
+    );
+  return {
+    draggable: editable && list === 'upcoming',
+    onPointerDown(event: PointerEvent<HTMLElement>) {
+      touch.current = event.pointerType === 'touch';
+    },
+    onMouseDown(event: MouseEvent<HTMLElement>) {
+      // Shift and a click would mark the text between the two rows.
+      if (rowClickPicks(event, picking, editable) === 'range' && opens(event))
+        event.preventDefault();
+    },
+    onClick(event: MouseEvent<HTMLElement>) {
+      if (!opens(event)) return;
+      const how = rowClickPicks(event, picking, editable);
+      if (how) {
+        lastTap.current = -Infinity;
+        actions.current.pick(task, how, event.currentTarget);
+        return;
+      }
+      const edits = rowClickEdits(
+        touch.current,
+        event.timeStamp - lastTap.current,
+        editable,
+      );
+      lastTap.current = touch.current && !edits ? event.timeStamp : -Infinity;
+      if (edits) actions.current.edit(task, false);
+      else actions.current.select(task, event.currentTarget);
+    },
+    onDragStart(event: DragEvent<HTMLElement>) {
+      if (event.target !== event.currentTarget) return;
+      // A finger swipes the row and scrolls the list.
+      if (touch.current) event.preventDefault();
+      else actions.current.drag(task, event.dataTransfer);
+    },
+    onDoubleClick(event: MouseEvent<HTMLElement>) {
+      if (!opens(event) || rowClickPicks(event, picking, editable)) return;
+      if (rowDoubleClickEdits(touch.current, editable))
+        actions.current.edit(task);
+    },
+  };
+}
+
 export const TaskListRow = memo(function TaskListRow({
   task,
   completion,
@@ -76,6 +164,8 @@ export const TaskListRow = memo(function TaskListRow({
   accountId,
   assignee,
   selected,
+  picked,
+  picking,
   tabStop,
   canComplete,
   checking,
@@ -94,6 +184,9 @@ export const TaskListRow = memo(function TaskListRow({
   accountId: string;
   assignee: TaskDirectoryMember | undefined;
   selected: boolean;
+  /** Whether the row is in the selection of many rows. */
+  picked: boolean;
+  picking: boolean;
   /** Whether the row is the one tab stop of the list. */
   tabStop: boolean;
   canComplete: boolean;
@@ -109,12 +202,10 @@ export const TaskListRow = memo(function TaskListRow({
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
-  const touch = useRef(false);
-  const lastTap = useRef(-Infinity);
+  const presses = useRowPresses(task, actions, { editable, picking, list });
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
-
   return (
     <Inline
       role="listitem"
@@ -126,21 +217,20 @@ export const TaskListRow = memo(function TaskListRow({
       tabIndex={tabStop ? 0 : -1}
       gap={3}
       className={
+        rowScrollMargin(list, picking) +
         'group/item cursor-default touch-pan-y touch-pinch-zoom focus-visible:focus-outline-inset ' +
         rowClassName({
           density: 'task',
           contentEdge: true,
           divider: true,
-          current: selected,
+          current: picking ? picked : selected,
         })
       }
       onFocus={(event) => {
         if (event.target === event.currentTarget)
           actions.current.focused(completion?.id ?? key);
       }}
-      onPointerDown={(event) => {
-        touch.current = event.pointerType === 'touch';
-      }}
+      {...presses}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         const intent = taskRowKeyIntent(event);
@@ -153,24 +243,6 @@ export const TaskListRow = memo(function TaskListRow({
           return;
         event.preventDefault();
       }}
-      onClick={(event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (!rowPressOpens<Element>(target, event.currentTarget)) return;
-        const edits = rowClickEdits(
-          touch.current,
-          event.timeStamp - lastTap.current,
-          editable,
-        );
-        lastTap.current = touch.current && !edits ? event.timeStamp : -Infinity;
-        if (edits) actions.current.edit(task, false);
-        else actions.current.select(task, event.currentTarget);
-      }}
-      onDoubleClick={(event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        if (!rowPressOpens<Element>(target, event.currentTarget)) return;
-        if (rowDoubleClickEdits(touch.current, editable))
-          actions.current.edit(task);
-      }}
     >
       <TaskCheck
         task={task}
@@ -182,6 +254,7 @@ export const TaskListRow = memo(function TaskListRow({
       <Stack gap={0.5} className="min-w-0 flex-1">
         <span className="overflow-hidden text-ellipsis text-body text-strong">
           {task.title}
+          {picked && <span className="sr-only">, selected</span>}
         </span>
         {task.description && (
           <span className="truncate text-secondary text-muted">
@@ -213,7 +286,9 @@ export const TaskListRow = memo(function TaskListRow({
           <TaskAvatar name={assigneeName} slot={assignee?.colorSlot} />
         </span>
       )}
-      <span className={taskRowActionsClassName()}>
+      <span
+        className={taskRowActionsClassName() + (picking ? ' invisible' : '')}
+      >
         <TaskActionMenu
           row
           task={task}
@@ -226,6 +301,9 @@ export const TaskListRow = memo(function TaskListRow({
             editable
               ? () => actions.current.reschedule(task, document.activeElement)
               : undefined
+          }
+          pick={
+            editable ? () => pickFromMenu(task, actions.current) : undefined
           }
           reportLink={reportLink}
         />

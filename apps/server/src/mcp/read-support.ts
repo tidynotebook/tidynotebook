@@ -17,7 +17,7 @@ export const maxToolPageSize = 50;
 export const searchMatchLimit = 100;
 export const searchWorkspaceLimit = 10;
 // Leave room for the complete-result fields of the modern SDK.
-const resultMetadataBytes = 256;
+export const resultMetadataBytes = 256;
 export const idSchema = { type: 'string', format: 'uuid' } as const;
 
 export function toolTitle(name: string): string {
@@ -224,6 +224,7 @@ export function readTool(
   run: (
     input: Record<string, unknown>,
     call: ContractCall,
+    clientLeft: () => boolean,
   ) => Promise<Record<string, unknown>>,
   invalidInput?: string | ((input: unknown) => string | undefined),
   scope: 'notes:read' | 'tasks:read' = 'notes:read',
@@ -263,7 +264,11 @@ export function readTool(
                 : invalidInput,
             ),
           );
-        const body = await run(input, context.call);
+        const body = await run(
+          input,
+          context.call,
+          context.clientLeft ?? (() => false),
+        );
         if (!validateOutput(body))
           throw new Error('The tool answer does not match its schema.');
         if (!fits(body)) tooLarge();

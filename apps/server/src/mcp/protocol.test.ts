@@ -416,7 +416,11 @@ await test('all registered note and task handlers send no notification before or
           {
             ...tool,
             run: (input, context) => {
-              assert.deepEqual(Object.keys(context), ['call', 'grantId']);
+              assert.deepEqual(Object.keys(context), [
+                'call',
+                'grantId',
+                'clientLeft',
+              ]);
               assert.equal(Object.isFrozen(context), true);
               return tool.run(input, context);
             },
@@ -545,6 +549,7 @@ await test('all registered note and task handlers send no notification before or
           list_published_links: { workspaceId },
           revoke_published_link: { workspaceId, publicationId: fileId },
           list_notes: { workspaceId },
+          read_notes: { items: [{ workspaceId, fileId }] },
           list_changes: { workspaceId },
           search_notes: { query: 'find' },
           create_note: { workspaceId, path: 'New.md', text: 'New' },

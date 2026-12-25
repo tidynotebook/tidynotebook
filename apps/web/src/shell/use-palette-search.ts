@@ -52,24 +52,24 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Asks the server after a pause. A refusal is an answer with no hit. */
-async function askServer(
+/** Asks the server after a pause. `null` when it gives no answer. */
+export async function askServer(
   workspaceId: string,
   query: string,
   limit: number,
   signal: AbortSignal,
-): Promise<readonly PaletteHit[]> {
+): Promise<readonly PaletteHit[] | null> {
   await pause(serverDelayMs, signal);
   const { data, error } = await searchRemote({
     path: { workspaceId },
     query: { query, limit },
     signal,
   });
-  return error !== undefined || data === undefined ? [] : data.hits;
+  return error !== undefined || data === undefined ? null : data.hits;
 }
 
 /** What a query asks of the device and of the server, which knows no filter. */
-function sourcesOf(query: string) {
+export function sourcesOf(query: string) {
   const { text, filters, open } = readFilters(query);
   const deviceOnly = needsDevice(filters);
   return {
@@ -243,12 +243,13 @@ export function useContentHits(
           },
           asksServer
             ? async () => {
-                const hits = await askServer(
-                  workspaceId,
-                  words,
-                  limit,
-                  controller.signal,
-                );
+                const hits =
+                  (await askServer(
+                    workspaceId,
+                    words,
+                    limit,
+                    controller.signal,
+                  )) ?? [];
                 if (!controller.signal.aborted) setRemote({ request, hits });
                 return hits;
               }
@@ -307,7 +308,7 @@ export function useContentHits(
 }
 
 /** Whether the device search holds each note of the workspace. */
-function deviceStateOf(
+export function deviceStateOf(
   holds: ReadonlyMap<string, string> | undefined,
   notes: readonly PaletteNote[],
 ): DeviceState {

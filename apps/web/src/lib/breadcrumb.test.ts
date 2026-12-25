@@ -159,6 +159,7 @@ const titles: PageTitles = {
   tasks: 'Tasks',
   notes: 'All notes',
   tags: 'Tags',
+  search: 'Search',
   trash: 'Trash',
   published: 'Published links',
   accounts: 'Accounts',
@@ -274,7 +275,7 @@ await test('each page below a top-level view names the page above it', () => {
   for (const page of framePages)
     assert.equal(
       pageParents[page] === null,
-      ['tasks', 'notes', 'tags', 'trash', 'published'].includes(page),
+      ['tasks', 'notes', 'tags', 'search', 'trash', 'published'].includes(page),
       page,
     );
   assert.equal(backTarget('tasks', 'w1', null), null);

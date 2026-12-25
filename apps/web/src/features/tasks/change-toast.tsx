@@ -12,11 +12,12 @@ export function ChangeToast({
   dismiss: (notice: ChangeNotice) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const { text, undo } = notice;
   if (!undo) return <Toast message={text} onDismiss={() => dismiss(notice)} />;
   return (
     <UndoToast
-      message={text}
+      message={failed ? 'The change could not be undone. Try again.' : text}
       label={undo.label}
       busy={busy}
       task={undo.task}
@@ -25,6 +26,7 @@ export function ChangeToast({
         setBusy(true);
         const undone = await undo.run();
         setBusy(false);
+        setFailed(!undone);
         if (undone) dismiss(notice);
         return undone;
       }}

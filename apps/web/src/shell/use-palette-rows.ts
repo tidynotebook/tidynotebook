@@ -23,6 +23,7 @@ import { filterChoices } from '../lib/palette-filters.ts';
 import { readFilters, type NoteSignals } from '@tidynotebook/core';
 import type { TagNotes } from '@tidynotebook/sync';
 import type { Row } from './palette-row.tsx';
+import { searchAddress } from '../lib/search-address.ts';
 import type { PaletteNoteStep } from './use-palette-note.ts';
 
 /** How many notes the list can hold at once. */
@@ -169,9 +170,18 @@ export function usePaletteRows({
         id: `palette-filter-${encodeURIComponent(choice.label)}`,
         choice,
       }));
-      const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(
-        noteRow,
-      );
+      const matches = rankNotes(text, notes, found, noteLimit, signals);
+      const noteRows: readonly Row[] =
+        matches.length === 0
+          ? []
+          : [
+              ...matches.map(noteRow),
+              {
+                kind: 'page',
+                id: 'palette-search-page',
+                to: searchAddress(workspaceId, { query: text, sort: 'match' }),
+              },
+            ];
       const { text: words, filters } = readFilters(text);
       // A filter asks for notes, so no action and no task answers it.
       if (filters.length > 0 || words === '')
@@ -208,7 +218,17 @@ export function usePaletteRows({
             ...actionRows,
           ];
     },
-    [noteStep, choices, notes, tags, signals, openFileId, actions, taskRows],
+    [
+      noteStep,
+      choices,
+      notes,
+      tags,
+      signals,
+      openFileId,
+      actions,
+      taskRows,
+      workspaceId,
+    ],
   );
   const rows = useMemo(() => build(query, hits), [build, query, hits]);
   return { rows, build };

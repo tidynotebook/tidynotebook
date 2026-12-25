@@ -20,6 +20,8 @@ export type ChangeNotice = {
   readonly undo?: ChangeUndo;
 };
 
+export type ChangeNotices = ReturnType<typeof useChangeNotice>;
+
 /**
  * The message about the last change. Each new message gets its full time. A
  * message with an undo closes itself, because a person can hold it open.
