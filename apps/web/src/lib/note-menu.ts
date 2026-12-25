@@ -32,6 +32,8 @@ import type { ActionIconName } from './palette-items.ts';
  */
 export type NoteMenuAction =
   | 'open'
+  | 'previous-day'
+  | 'next-day'
   | 'history'
   | 'favourite'
   | 'publish'
@@ -71,9 +73,16 @@ export type NoteMenuOffer = {
   readonly canPublish: boolean;
   /** True when the note is a favourite, so the row removes it. */
   readonly favourite?: boolean | undefined;
+  /** The daily note has an earlier one, or a later one, to open. */
+  readonly hasPreviousDay?: boolean | undefined;
+  readonly hasNextDay?: boolean | undefined;
   /** The menu the rows are for. The header is the default. */
   readonly surface?: NoteMenuSurface | undefined;
 };
+
+/** The steps between daily notes, in the note menu and in the palette. */
+export const previousDayLabel = 'Previous daily note';
+export const nextDayLabel = 'Next daily note';
 
 /** Every row of the note menu, in order, with the menus that show it. */
 const allRows: readonly (NoteMenuRow & {
@@ -85,6 +94,20 @@ const allRows: readonly (NoteMenuRow & {
     icon: 'open',
     group: 'view',
     surfaces: ['tree'],
+  },
+  {
+    id: 'previous-day',
+    label: previousDayLabel,
+    icon: 'previous-day',
+    group: 'view',
+    surfaces: ['header'],
+  },
+  {
+    id: 'next-day',
+    label: nextDayLabel,
+    icon: 'next-day',
+    group: 'view',
+    surfaces: ['header'],
   },
   {
     id: 'history',
@@ -195,6 +218,8 @@ export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
     .filter(
       (row) =>
         row.surfaces.includes(surface) &&
+        (row.id !== 'previous-day' || offer.hasPreviousDay === true) &&
+        (row.id !== 'next-day' || offer.hasNextDay === true) &&
         (row.id !== 'move' || offer.canMove) &&
         (row.id !== 'publish' || offer.canPublish),
     )

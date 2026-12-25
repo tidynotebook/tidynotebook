@@ -1153,7 +1153,7 @@ export type ContentInput = MarkdownContentInput | AttachmentContentInput;
 export type ControlRevision = number;
 
 /**
- * The identifiers, the path, and the first content of a new file.
+ * The identifiers, the path, and the first content of a new file. Give either `text` or `document`.
  */
 export type CreateFileInput = {
     /**
@@ -1177,9 +1177,13 @@ export type CreateFileInput = {
      */
     path: FilePath;
     /**
+     * The Markdown of the note, for a program that keeps no document of its own.
+     */
+    text?: MarkdownText;
+    /**
      * The document work of the first revision. A new note starts on the device that creates it, so the save carries the whole document.
      */
-    document: DocumentSave;
+    document?: DocumentSave;
     /**
      * Name of this checkpoint, or null.
      */
@@ -1302,9 +1306,9 @@ export type DeleteFileInput = {
      */
     message?: CheckpointMessage;
     /**
-     * What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw.
+     * What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw. A program that keeps no document leaves it out, and the entity tag of the request states what it saw.
      */
-    document: DocumentSave;
+    document?: DocumentSave;
 };
 
 /**
@@ -2338,7 +2342,7 @@ export type MarkdownContentInput = {
 };
 
 /**
- * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.
+ * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.
  */
 export type MarkdownText = string;
 
@@ -4711,7 +4715,7 @@ export type UnlockPublishedLinkInput = {
 };
 
 /**
- * The identifiers and the new content or path of a file.
+ * The identifiers and the new content or path of a file. New content is either `text` or `document`.
  */
 export type UpdateFileInput = {
     /**
@@ -4727,11 +4731,15 @@ export type UpdateFileInput = {
      */
     deviceId: DeviceId;
     /**
-     * New path of the file. The path of the expected head is kept when this member is absent.
+     * New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`.
      */
     path?: FilePath;
     /**
-     * The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written.
+     * The whole new Markdown of the note, for a program that keeps no document of its own. The server writes only the parts that differ from the expected head. The text of the head is kept when `text` and `document` are absent, which is how a plain rename is written.
+     */
+    text?: MarkdownText;
+    /**
+     * The document work of this save.
      */
     document?: DocumentSave;
     /**
@@ -16867,13 +16875,17 @@ export type ReturnTasksData = {
             reminders: Array<TaskReminder>;
             createdAt?: string;
             /**
-             * Completions of this task that the server does not have. The newest ones go first.
+             * All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.
              */
             completions: Array<{
                 id: Uuid;
                 occurrenceId: Uuid;
                 due: TaskDue | null;
                 completedAt: string;
+                /**
+                 * The numbers of the steps that the completion unchecked.
+                 */
+                checkedSteps?: Array<number>;
             }>;
             /**
              * Completions that the server has, and that somebody took back before the server lost its newer state.
@@ -16954,6 +16966,10 @@ export type ReturnTasksResponses = {
              */
             result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
             task?: WorkspaceTask;
+            /**
+             * The sent texts that the task did not get, because somebody wrote a later text on the server.
+             */
+            conflicts?: Array<'title' | 'description'>;
             /**
              * The sent completions that the server has now.
              */

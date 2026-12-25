@@ -5,6 +5,9 @@ import {
   type TaskCompletion,
 } from './model.ts';
 import { followingOccurrenceId } from './occurrence.ts';
+import { checkSteps, hasSteps, uncheckSteps } from './steps.ts';
+
+export { hasSteps, stepLine } from './steps.ts';
 
 export type CompletionChange =
   | { readonly kind: 'unchanged' }
@@ -36,12 +39,26 @@ export function completionAdvancedDeadline(
   );
 }
 
+/**
+ * The description with the checks that the completion removed. A step that is
+ * checked now belongs to the new occurrence, so then nothing comes back.
+ */
+function descriptionBefore(
+  { description }: Task,
+  { checkedSteps }: TaskCompletion,
+) {
+  return checkedSteps && !uncheckSteps(description).checked.length
+    ? checkSteps(description, checkedSteps)
+    : description;
+}
+
 export function reopenTask(
   task: Task,
   latest: TaskCompletion | null,
   completionId: string,
   role: Role,
-  deadlineEdited = false,
+  /** What an edit after the completion changed. */
+  edited: { readonly due?: boolean; readonly description?: boolean } = {},
 ): CompletionChange {
   if (!actionsForRole(role).includes('write'))
     return { kind: 'refused', reason: 'permission' };
@@ -54,7 +71,7 @@ export function reopenTask(
   )
     return { kind: 'refused', reason: 'later_completion' };
   const schedule =
-    !deadlineEdited && completionAdvancedDeadline(task, latest)
+    !edited.due && completionAdvancedDeadline(task, latest)
       ? {
           occurrenceId: latest.occurrenceId,
           due: latest.due,
@@ -71,8 +88,36 @@ export function reopenTask(
     task: {
       ...task,
       ...schedule,
+      description: edited.description
+        ? task.description
+        : descriptionBefore(task, latest),
       state: 'open',
       revision: task.revision + 1,
     },
   };
+}
+
+/**
+ * The fields that a completion or a reopen changed. The server compares a late
+ * edit with them.
+ */
+export function completionFields(before: Task, after: Task): readonly string[] {
+  const moved = after.reminders.some(
+    (reminder, index) => reminder !== before.reminders[index],
+  );
+  // A check that was made for the other date must not reach this one, also when
+  // no step had a check.
+  const isDescriptionChanged =
+    before.description !== after.description ||
+    (before.occurrenceId !== after.occurrenceId &&
+      hasSteps(before.description));
+  return [
+    'state',
+    'occurrenceId',
+    ...(moved ? ['reminders'] : []),
+    ...(JSON.stringify(before.due) === JSON.stringify(after.due)
+      ? []
+      : ['due']),
+    ...(isDescriptionChanged ? ['description'] : []),
+  ];
 }

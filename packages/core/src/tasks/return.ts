@@ -11,6 +11,7 @@
 import { syncRetentionDays } from '../files/snapshot.ts';
 import { canonicalJson } from '../files/digest.ts';
 import type { Task, TaskCompletion, TaskReminder } from './model.ts';
+import { uncheckSteps } from './steps.ts';
 import { validTask } from './valid-task.ts';
 
 /** The most to-dos of one request. */
@@ -18,6 +19,9 @@ export const taskReturnLimit = 20;
 
 /** The most completions of one to-do in a request. */
 export const returnedCompletionLimit = 100;
+
+/** The highest revision that a return can bring. */
+const returnedRevisionLimit = 1_000_000_000;
 
 /** How long the server knows that a to-do was deleted for good. */
 const deletionKnownFor = syncRetentionDays * 24 * 60 * 60 * 1000;
@@ -27,7 +31,10 @@ export type ReturnedTask = Omit<
   Task,
   'workspaceId' | 'createdBy' | 'createdByGrant' | 'trashedAt' | 'trashToken'
 > & {
-  /** The completions that the server does not have. */
+  /**
+   * The completions that the device had, also the ones that the server has. A
+   * device with more than the limit sends the ones that the server lacks first.
+   */
   readonly completions: readonly Omit<
     TaskCompletion,
     'workspaceId' | 'taskId' | 'completedBy'
@@ -78,6 +85,8 @@ export type TaskMerge =
       readonly task: Task;
       /** The fields that have the state of the device now. */
       readonly changed: readonly string[];
+      /** The texts of the device that a later text of the server replaced. */
+      readonly conflicts: readonly TextField[];
       /** Whether the server has to record the return. */
       readonly isRecorded: boolean;
       readonly added: readonly TaskCompletion[];
@@ -89,11 +98,15 @@ export type TaskReturnResult = {
   readonly taskId: string;
   readonly result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
   readonly task?: Task;
+  /** The sent texts that the to-do did not get, because a person wrote later. */
+  readonly conflicts?: readonly TextField[];
   /** The sent completions that the server has now. */
   readonly completionIds?: readonly string[];
 };
 
 const schedule = ['state', 'occurrenceId', 'due', 'repeat'] as const;
+const texts = ['title', 'description'] as const;
+type TextField = (typeof texts)[number];
 const single = ['title', 'description', 'priority'] as const;
 
 const inOrder = (reminders: readonly TaskReminder[]) =>
@@ -190,6 +203,26 @@ function newerGroups(
     });
 }
 
+/**
+ * The texts that only the device has, because a person changed the text on the
+ * server after the device last read it. The checks of steps are not words.
+ */
+function conflictingTexts(
+  returned: ReturnedTask,
+  held: HeldTask | null,
+): readonly TextField[] {
+  if (held === null || !isLost(returned, held)) return [];
+  return texts.filter((field) => {
+    const last = held.changes[field];
+    return (
+      last?.isLater === true &&
+      last.knownRevision === null &&
+      uncheckSteps(returned[field]).description !==
+        uncheckSteps(held.task[field]).description
+    );
+  });
+}
+
 type Join = {
   readonly isNewer: (fields: readonly string[]) => boolean;
   /** Whether the date, the repeat, the occurrence and the state are taken. */
@@ -277,6 +310,7 @@ export function mergeReturnedTask(
 ): TaskMerge {
   if (held === null && returned.knownFor > deletionKnownFor)
     return { kind: 'expired' };
+  if (returned.revision > returnedRevisionLimit) return { kind: 'refused' };
   const before = held?.task ?? newTask(returned, ctx);
   const join = joinOf(returned, held, before, ctx);
   const next = joinedTask(returned, before, join, ctx);
@@ -312,6 +346,7 @@ export function mergeReturnedTask(
           : before.revision,
     },
     changed,
+    conflicts: conflictingTexts(returned, held),
     isRecorded,
     added,
     removed,
@@ -324,7 +359,8 @@ export function mergeReturnedTask(
  * A to-do that stays open on the date of the server gets no completion of that
  * date or of a later one, or a date would be completed two times. A device that
  * knows more than the ones before it also takes back their completions that it
- * does not have.
+ * does not have. The completion of a completed to-do stays, because no list
+ * shows such a to-do without it.
  */
 function mergedCompletions(
   returned: ReturnedTask,
@@ -341,12 +377,14 @@ function mergedCompletions(
     task.due !== null &&
     due !== null &&
     due.date >= task.due.date;
-  const sent = new Set(returned.completions.map(({ id }) => id));
+  const sentIds = new Set(returned.completions.map(({ id }) => id));
   const reopened = new Set(returned.reopened);
   const knownAt = ctx.now.getTime() - returned.knownFor;
   const knowsMore = before !== null && returned.revision > before.knownRevision;
   const isTakenBack = ({ id, occurrenceId, completedAt }: TaskCompletion) => {
-    if (knowsMore && !sent.has(id) && before.returnedCompletions.has(id))
+    if (task.state === 'completed' && occurrenceId === task.occurrenceId)
+      return false;
+    if (knowsMore && !sentIds.has(id) && before.returnedCompletions.has(id))
       return returned.completions.length < returnedCompletionLimit;
     return (
       hasSchedule &&
@@ -358,12 +396,13 @@ function mergedCompletions(
   const removed = held.filter(isTakenBack);
   const rows = held.filter((row) => !removed.includes(row));
   const added: TaskCompletion[] = [];
-  for (const { id, occurrenceId, due, completedAt } of returned.completions) {
+  for (const sent of returned.completions) {
+    const { id, occurrenceId, due, completedAt, checkedSteps } = sent;
     const isKnown = rows.some(
       (row) =>
         row.id === id ||
         row.occurrenceId === occurrenceId ||
-        (!sent.has(row.id) && due !== null && row.due?.date === due.date),
+        (!sentIds.has(row.id) && due !== null && row.due?.date === due.date),
     );
     if (isKnown || isOfOpen(occurrenceId) || isAhead(due)) continue;
     const row: TaskCompletion = {
@@ -374,6 +413,7 @@ function mergedCompletions(
       due,
       completedAt: earlier(completedAt, ctx.now),
       completedBy: ctx.accountId,
+      ...(checkedSteps && { checkedSteps }),
     };
     rows.push(row);
     added.push(row);

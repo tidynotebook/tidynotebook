@@ -17,6 +17,7 @@ export default defineConfig({
     './src/account-audit-schema.ts',
     './src/note-tags-schema.ts',
     './src/tag-renames-schema.ts',
+    './src/task-completions-schema.ts',
     './src/note-terms-schema.ts',
     './src/mail-schema.ts',
     './src/app-changes-schema.ts',

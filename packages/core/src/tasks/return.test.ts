@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { reopenTask } from './lifecycle.ts';
 import type { Task, TaskCompletion } from './model.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 import {
@@ -149,6 +150,25 @@ await test('the lost state comes back, and a later change of the server stays', 
   assert.equal(merged.task.revision, 10);
 });
 
+await test('the answer names the texts that a later text replaced', () => {
+  const mine = returned({ title: 'Mine', description: '- [x] a', priority: 1 });
+  const conflictsOf = (before: HeldTask, item = mine) =>
+    merge(item, before).conflicts;
+  const newer = held({ title: 'Theirs', description: '- [ ] a', priority: 2 });
+  const fields = ['title', 'description', 'priority'];
+  // A check is no text, and a priority has no words.
+  assert.deepEqual(conflictsOf(server(newer, fields)), ['title']);
+  // The device sends an older text than the device that came before it.
+  assert.deepEqual(conflictsOf(givenBack({ ...newer, revision: 9 }, 9)), []);
+  // The server did not lose the text of the device.
+  const read = {
+    ...server({ ...newer, revision: 9 }, fields),
+    isForked: false,
+  };
+  assert.deepEqual(conflictsOf(read), []);
+  assert.deepEqual(conflictsOf(server(held())), []);
+});
+
 await test('the revision is at least the one that the device knows', () => {
   const merged = merge(returned({ title: 'Lost' }), server(held()));
   assert.equal(merged.task.revision, 6);
@@ -198,6 +218,25 @@ await test('a completed repeating to-do keeps its next date and its rows', () =>
   assert.deepEqual(merged.added, rows);
 });
 
+await test('an undo after a return puts the checks of the steps back', () => {
+  const done = completion('b', first, { checkedSteps: [0] });
+  const { task: back, added } = merge(
+    returned({
+      description: '- [ ] Fill the can\n- [ ] Water',
+      repeat: weekly,
+      due: { date: '2026-12-08' },
+      occurrenceId: second,
+      completions: [done],
+    }),
+    server(held({ description: '- [x] Fill the can', repeat: weekly })),
+  );
+  assert.deepEqual(added, [done]);
+  const undone = reopenTask(back, added[0] ?? null, done.id, 'editor');
+  assert.ok(undone.kind === 'reopened');
+  assert.equal(undone.task.description, '- [x] Fill the can\n- [ ] Water');
+  assert.equal(undone.task.occurrenceId, first);
+});
+
 await test('a date that somebody completed on the server again comes one time', () => {
   const again = completion('d', first, { completedBy: mia });
   const merged = merge(
@@ -231,6 +270,18 @@ await test('a to-do that the person opened again loses its completion', () => {
   );
   assert.equal(merged.task.state, 'open');
   assert.deepEqual(merged.removed, [row]);
+});
+
+await test('a completed to-do keeps the completion of its date', () => {
+  const done = completion('b', first);
+  const state = held({ state: 'completed', revision: 5 });
+  const merged = merge(
+    returned({ title: 'Water the garden' }, state),
+    givenBack(state, 5, [done]),
+  );
+  assert.equal(merged.task.title, 'Water the garden');
+  assert.equal(merged.task.state, 'completed');
+  assert.deepEqual(merged.removed, []);
 });
 
 await test('a completed to-do with no completion stays open', () => {
@@ -306,6 +357,20 @@ await test('a to-do comes out of Trash only without a later deletion', () => {
   );
 });
 
+await test('a revision that is too high is refused', () => {
+  const kindOf = (revision: number) =>
+    mergeReturnedTask(returned({ revision }), null, {
+      workspaceId: space,
+      accountId: me,
+      member: () => true,
+      ownApp: () => false,
+      keyIsFree: true,
+      now,
+    }).kind;
+  assert.equal(kindOf(1_000_000_000), 'merged');
+  assert.equal(kindOf(1_000_000_001), 'refused');
+});
+
 await test('a to-do that is not valid is refused', () => {
   assert.deepEqual(
     mergeReturnedTask(returned({ title: ' ' }), null, {
@@ -318,6 +383,22 @@ await test('a to-do that is not valid is refused', () => {
     }),
     { kind: 'refused' },
   );
+});
+
+await test('a date with no time ends the newer reminders of the server', () => {
+  const merged = merge(
+    returned({ due: { date: '2026-12-02' } }),
+    server(
+      held({
+        due: { date: '2026-12-01', time: '10:00' },
+        reminders: [{ id: id('e'), kind: 'relative', minutes: 30 }],
+      }),
+      ['reminders'],
+    ),
+  );
+  assert.deepEqual(merged.task.due, { date: '2026-12-02' });
+  assert.deepEqual(merged.task.reminders, []);
+  assert.ok(merged.isRecorded);
 });
 
 await test('the newest device wins, also with the values of the backup', () => {

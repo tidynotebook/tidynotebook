@@ -4,7 +4,7 @@
  * `mergeReturnedTask` decides what each to-do becomes. The event of a return
  * has the time of the server. After the names of the changed fields it keeps an
  * object with the revision that the device knew and the completions that it
- * added. Other readers look for names only, and pass over the object. So the
+ * added and removed. Other readers look for names only, and pass over the object. So the
  * device that knew more wins over another one, whichever comes first.
  */
 import {
@@ -22,8 +22,9 @@ import {
   type TaskFeedRecord,
   type TaskReturnResult,
 } from '@tidynotebook/core';
-import { taskCompletions, taskEvents } from '../schema.ts';
+import { taskEvents } from '../schema.ts';
 import { emitSyncRows } from '../snapshots.ts';
+import { taskCompletions } from '../task-completions-schema.ts';
 import type { RepositoryContext } from './context.ts';
 import { writeRefusalCode } from './errors.ts';
 import { membershipRepository } from './membership-repository.ts';
@@ -102,13 +103,22 @@ async function heldTask(
   };
 }
 
-/** Writes what a return can change in the reminders that both sides have. */
+/** Writes what a return can change in the reminders of the server. */
 async function updateReminders(
   { client, workspaceId }: RepositoryContext,
   task: Task,
   previous: Task,
 ): Promise<void> {
   const before = new Map(previous.reminders.map((old) => [old.id, old]));
+  // A date with no time has no such reminders, also when the date alone changed.
+  const kept = new Set(task.reminders.map(({ id }) => id));
+  const ended = [...before.keys()].filter((id) => !kept.has(id));
+  if (ended.length > 0)
+    await client.query(
+      `delete from task_reminders where workspace_id = $1 and task_id = $2
+          and id = any($3::uuid[])`,
+      [workspaceId, task.id, ended],
+    );
   for (const reminder of task.reminders) {
     const old = before.get(reminder.id);
     if (
@@ -186,10 +196,11 @@ async function writeEvents(
     readonly createdAt: Date | null;
     readonly knownRevision: number;
     readonly completionIds: readonly string[];
+    readonly removedIds: readonly string[];
   },
 ): Promise<void> {
   const { db, actor, workspaceId } = ctx;
-  const { knownRevision, completionIds } = event;
+  const { knownRevision, completionIds, removedIds } = event;
   const shared = {
     workspaceId,
     taskId: task.id,
@@ -207,7 +218,10 @@ async function writeEvents(
   if (event.createdAt === null || task.revision > 1)
     await db.insert(taskEvents).values({
       ...shared,
-      changedFields: [...event.changed, { knownRevision, completionIds }],
+      changedFields: [
+        ...event.changed,
+        { knownRevision, completionIds, removedIds },
+      ],
       revision: task.revision,
       command: 'return',
     });
@@ -232,6 +246,7 @@ async function writeCompletions(
         dueTime: row.due?.time,
         completedBy: row.completedBy,
         completedAt: new Date(row.completedAt),
+        checkedSteps: row.checkedSteps ? [...row.checkedSteps] : null,
       })),
     )
     // The ID can belong to a completion of another to-do.
@@ -299,7 +314,7 @@ async function takeBack(
   });
   if (merge.kind !== 'merged')
     return { result: { taskId, result: merge.kind }, records };
-  const { task, changed, isRecorded, removed } = merge;
+  const { task, changed, conflicts, isRecorded, removed } = merge;
   if (isRecorded) {
     await persistTask(ctx, task, changed, current?.row);
     if (previous !== undefined) await updateReminders(ctx, task, previous);
@@ -338,6 +353,7 @@ async function takeBack(
       createdAt: previous === undefined ? madeAt(returned, knownAt) : null,
       knownRevision: returned.revision,
       completionIds: added.map(({ id }) => id),
+      removedIds: removed.map(({ id }) => id),
     });
   const stored = await storedTask(ctx, taskId, task);
   if (isRecorded) records.push({ kind: 'task', task: stored });
@@ -346,6 +362,7 @@ async function takeBack(
       taskId,
       result: isRecorded ? 'returned' : 'unchanged',
       task: stored,
+      ...(conflicts.length > 0 && { conflicts }),
       completionIds: returned.completions.flatMap(({ id }) =>
         kept.has(id) ? [id] : [],
       ),

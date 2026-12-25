@@ -27,6 +27,7 @@ import {
 } from '@tidynotebook/ui';
 import { SaveProblemControl } from './save-problem.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { useDailyNeighbours } from '../daily-notes/use-daily-neighbours.ts';
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { useFavourites } from '../../shell/favourites-context.ts';
 import { HeaderActions } from '../../shell/header-slot.tsx';
@@ -96,9 +97,15 @@ export function NoteHeaderActions({
 }: NoteHeaderActionsProps): ReactNode {
   const navigate = useNavigate();
   const favourites = useFavourites();
+  const days = useDailyNeighbours(fileId);
+  const openNote = (id: string | null) => {
+    if (id !== null) void navigate(`/w/${workspaceId}/notes/${id}`);
+  };
   const favourite = [{ kind: 'note', fileId }] as const;
 
   const run: Readonly<Partial<Record<NoteMenuAction, () => void>>> = {
+    'previous-day': () => openNote(days.previous),
+    'next-day': () => openNote(days.next),
     history: () => {
       void navigate(`/w/${workspaceId}/notes/${fileId}/history`);
     },
@@ -119,9 +126,13 @@ export function NoteHeaderActions({
     canMove: onMoveToFolder !== undefined,
     canPublish: onPublish !== undefined,
     favourite: favourites.holds(favourite),
+    hasPreviousDay: days.previous !== null,
+    hasNextDay: days.next !== null,
   }).flatMap((row) => {
     if (
       (readOnly || updating) &&
+      row.id !== 'previous-day' &&
+      row.id !== 'next-day' &&
       row.id !== 'history' &&
       row.id !== 'favourite' &&
       row.id !== 'export' &&

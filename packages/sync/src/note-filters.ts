@@ -1,5 +1,5 @@
 /** Whether a note of the search index passes the filters of a query. */
-import { inFolder, wordsOf, type NoteFilter } from '@tidynotebook/core';
+import { holdsWords, inFolder, type NoteFilter } from '@tidynotebook/core';
 import {
   tagKey,
   tagWithin,
@@ -23,21 +23,6 @@ export const noContents: NoteContents = {
   link: false,
   image: false,
 };
-
-const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
-
-/** Whether a text holds words that are no part of a longer word. */
-function holdsWords(text: string, word: string): boolean {
-  if (wordsOf(word).some(({ unspaced }) => unspaced))
-    return text.includes(word);
-  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1))
-    if (
-      !wordCharacter.test(text.charAt(at - 1)) &&
-      !wordCharacter.test(text.charAt(at + word.length))
-    )
-      return true;
-  return false;
-}
 
 /** Whether a filter holds for a note, or `null` when the device cannot say. */
 type Test = (note: FilteredNote, changedAt: number | null) => boolean | null;

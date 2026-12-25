@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { noticeNeedsConsent } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
@@ -73,35 +74,31 @@ export function useBackgroundSync(
     const activeStore = store;
     const activeAccount = accountId;
     let cancelled = false;
-    const read = (): void => {
-      void activeStore
-        .queuedWorkspaces(activeAccount)
-        .then((workspaces) => {
-          if (cancelled) return;
-          // The identity of the array decides whether the engines below are
-          // torn down, so an unchanged set keeps the running engines alive.
-          setQueued((current) =>
-            current.length === workspaces.length &&
-            current.every((id) => workspaces.includes(id))
-              ? current
-              : workspaces,
-          );
-        })
-        .catch(() => {
-          // A queue that cannot be read changes nothing the person can act
-          // on. The open workspace reports a real storage failure already.
-        });
-    };
+    // A queue that cannot be read changes nothing the person can act on. The
+    // open workspace reports a real storage failure already.
+    const read = createCoalescedRead(async () => {
+      const workspaces = await activeStore.queuedWorkspaces(activeAccount);
+      if (cancelled) return;
+      // The identity of the array decides whether the engines below are torn
+      // down, so an unchanged set keeps the running engines alive.
+      setQueued((current) =>
+        current.length === workspaces.length &&
+        current.every((id) => workspaces.includes(id))
+          ? current
+          : workspaces,
+      );
+    });
     const unsubscribe = activeStore.subscribe((change) => {
       if (
         change.accountId === activeAccount &&
         (change.kind === 'queue' || change.kind === 'reset')
       )
-        read();
+        read.ask();
     });
-    read();
+    read.ask();
     return () => {
       cancelled = true;
+      read.stop();
       unsubscribe();
     };
   }, [store, accountId]);
