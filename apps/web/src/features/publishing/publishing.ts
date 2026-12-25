@@ -155,8 +155,8 @@ export type OwnedLink = {
   readonly passwordProtected: boolean;
   /** Whether an administrator took the link down after a report. */
   readonly takenDown: boolean;
-  /** Whether the link closed because the notes left its folder. */
-  readonly folderLeft: boolean;
+  /** When the link closed because the notes left its folder, or `null`. */
+  readonly folderLeftAt: string | null;
 };
 
 /**
@@ -185,7 +185,7 @@ export function openableLinkScope(
 ): PublicationScope | null {
   if (
     link.takenDown ||
-    link.folderLeft ||
+    link.folderLeftAt !== null ||
     (link.expiresAt !== null && Date.parse(link.expiresAt) <= now)
   )
     return null;
@@ -225,9 +225,9 @@ export function linkFacts(
 ): readonly string[] {
   const parts: string[] = [];
   if (link.takenDown) parts.push(takenDownFact);
-  else if (link.folderLeft) parts.push(folderLeftFact);
+  else if (link.folderLeftAt !== null) parts.push(folderLeftFact);
   else if (!link.passwordProtected) parts.push(noPasswordFact);
-  if (!link.folderLeft)
+  if (link.folderLeftAt === null)
     parts.push(
       link.scope.kind === 'folder'
         ? `Folder with ${noteCountPhrase(noteCount)}`
@@ -253,14 +253,21 @@ export const folderLeftFact = 'Closed: the notes left this folder';
 export const folderLeftHint =
   'A folder link closes when the notes leave the folder and the app cannot tell where the folder went. To share the notes again, publish the folder where they are now.';
 
-/** The message about a link that closed when one of these folders left. */
+/** A link that closed earlier than this has another cause than the last move. */
+const recentCloseMs = 10 * 60_000;
+
+/** The message about a link that closed now, when one of these folders left. */
 export function closedFolderMessage(
   links: readonly OwnedLink[],
   folders: readonly string[],
+  now: number,
 ): string | null {
   const closed = links.filter(
-    ({ scope, folderLeft }) =>
-      folderLeft && scope.kind === 'folder' && folders.includes(scope.path),
+    ({ scope, folderLeftAt }) =>
+      folderLeftAt !== null &&
+      now - Date.parse(folderLeftAt) < recentCloseMs &&
+      scope.kind === 'folder' &&
+      folders.includes(scope.path),
   );
   const [first] = closed;
   if (first?.scope.kind !== 'folder') return null;
@@ -296,7 +303,7 @@ export function closedLinkSentence(
     (link) =>
       sameScope(link.scope, scope) &&
       !link.takenDown &&
-      !link.folderLeft &&
+      link.folderLeftAt === null &&
       (link.expiresAt === null || Date.parse(link.expiresAt) > now),
   );
   if (live.length === 0 || live.some((link) => link.passwordProtected))

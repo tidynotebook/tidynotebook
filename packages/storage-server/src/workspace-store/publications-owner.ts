@@ -54,8 +54,8 @@ import { isSecretDigest, storedScope } from './publication-row.ts';
  */
 export type OwnedPublishedLink = PublishedLink & {
   readonly takenDown: boolean;
-  /** Whether the link closed because its notes left the folder. */
-  readonly folderLeft: boolean;
+  /** When the link closed because its notes left the folder, or `null`. */
+  readonly folderLeftAt: string | null;
 };
 
 /** What the owner path stores for one new link. */
@@ -131,7 +131,7 @@ function ownedLink(row: {
     revokedAt: row.revokedAt?.toISOString() ?? null,
     passwordProtected: row.passwordDigest !== null,
     takenDown: row.takenDownAt !== null,
-    folderLeft: row.folderLeftAt !== null,
+    folderLeftAt: row.folderLeftAt?.toISOString() ?? null,
   };
 }
 
@@ -284,6 +284,10 @@ export function publicationsOwnerRepository(
           scopePath: scope.kind === 'folder' ? scope.path : null,
           passwordDigest: draft.passwordDigest,
           expiresAt,
+          // The default is the start of the transaction, before it waited for
+          // the lock. A note could leave the folder in that time.
+          createdAt: sql`clock_timestamp()`,
+          folderSince: scope.kind === 'folder' ? sql`clock_timestamp()` : null,
         })
         .returning(linkColumns);
       const row = rows[0];

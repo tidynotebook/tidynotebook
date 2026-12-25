@@ -973,7 +973,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1896
+      "size": 1772
     },
     {
       "rule": "max-lines-per-function",

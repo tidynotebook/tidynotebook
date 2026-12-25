@@ -38,7 +38,7 @@ const publication = objectSchema(
     expiresAt: { anyOf: [dateTime, { type: 'null' }] },
     passwordProtected: { type: 'boolean' },
     takenDown: { type: 'boolean' },
-    folderLeft: { type: 'boolean' },
+    folderLeftAt: { anyOf: [dateTime, { type: 'null' }] },
   },
   [
     'publicationId',
@@ -47,7 +47,6 @@ const publication = objectSchema(
     'expiresAt',
     'passwordProtected',
     'takenDown',
-    'folderLeft',
   ],
 );
 
@@ -71,7 +70,7 @@ const listPublishedLinks = readTool(
   {
     name: 'list_published_links',
     description:
-      'List published link records for workspaceId. The records omit share URLs. A link with passwordProtected false or folderLeft true is closed and opens nothing. No tool makes a link: tell the user to open the note in the Tidy Notebook app, select Publish and set a password. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
+      'List published link records for workspaceId. The records omit share URLs. A link with passwordProtected false or with a folderLeftAt time is closed and opens nothing. No tool makes a link: tell the user to open the note in the Tidy Notebook app, select Publish and set a password. Pass nextOffset as offset for the next page. Refuses access if you are not a workspace owner or admin.',
     inputSchema: objectSchema(
       { workspaceId: idSchema, limit: limitSchema, offset: offsetSchema },
       ['workspaceId'],

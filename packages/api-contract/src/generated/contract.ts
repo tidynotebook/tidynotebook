@@ -1939,7 +1939,7 @@ export const sharedDefinitions: JsonSchema = {
         "expiresAt",
         "passwordProtected",
         "takenDown",
-        "folderLeft"
+        "folderLeftAt"
       ],
       "properties": {
         "publicationId": {
@@ -1960,7 +1960,7 @@ export const sharedDefinitions: JsonSchema = {
         "takenDown": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared111"
         },
-        "folderLeft": {
+        "folderLeftAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared112"
         }
       }
@@ -2358,9 +2358,18 @@ export const sharedDefinitions: JsonSchema = {
       "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
     },
     "Shared112": {
-      "type": "boolean",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ],
       "readOnly": true,
-      "description": "Whether a folder link closed because its last note left the folder and the link could not follow a rename. A closed link opens nothing. It opens again when the same notes come back, and it stays in the list for 30 days."
+      "description": "Instant at which a folder link closed because its last note left the folder and the link could not follow a rename, or null. A closed link opens nothing. It opens again when the same notes come back, and it stays in the list for 30 days."
     },
     "Shared113": {
       "type": "array",

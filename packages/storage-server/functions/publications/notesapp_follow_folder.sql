@@ -1,7 +1,8 @@
 -- Takes an open folder link to the new name of its folder, or closes it. The
 -- caller knows that the last note left the folder. The link goes to p_folder
 -- only when each live note there was on the link, and left the old folder in
--- the last 15 minutes with a change of this account and device.
+-- the last 15 minutes with a change of this account and device. A folder above
+-- the old one is no new name of it, and a note in Trash there can come back.
 CREATE OR REPLACE FUNCTION public.notesapp_follow_folder(p_workspace_id uuid, p_publication_id uuid, p_folder text, p_device_id text)
  RETURNS void
  LANGUAGE plpgsql
@@ -26,7 +27,12 @@ BEGIN
 	IF v_former IS NULL THEN
 		RETURN;
 	END IF;
-	IF p_folder <> '' AND public.notesapp_notes_were_in_folder(
+	IF p_folder <> '' AND NOT starts_with(v_former, p_folder || '/') AND NOT EXISTS (
+		SELECT 1 FROM public.files f
+		WHERE f.workspace_id = p_workspace_id AND f.kind = 'note' AND f.deleted
+			AND f.head_revision_id IS NOT NULL
+			AND starts_with(f.path, p_folder || '/')
+	) AND public.notesapp_notes_were_in_folder(
 		p_workspace_id, p_folder, v_former,
 		greatest(v_since, v_now - interval '15 minutes'), 'infinity',
 		public.notesapp_current_account(), p_device_id

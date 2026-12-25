@@ -43,12 +43,16 @@ A link to a folder follows the folder to its new name or its new place. The
 link closes when it cannot follow:
 
 - the notes go to different folders, or out of all folders
-- the new folder has other notes
+- the new folder has other notes, also in Trash
+- the notes go one level up, to the folder above
 - the notes move in parts, more than 15 minutes apart
 - all the notes go to Trash
 
-A new folder with the old name is never on the link. If you bring the same notes
-back to the folder, the link opens again.
+After that, a new folder with the old name is not on the link. If you bring the
+same notes back to the folder, the link opens again.
+
+A note that stays behind keeps the link at the old folder. The link then opens
+each note that you put in that folder.
 
 In **Published links**, a closed link shows **Closed: the notes left this
 folder** for 30 days. To share the notes, publish the folder where they are now.

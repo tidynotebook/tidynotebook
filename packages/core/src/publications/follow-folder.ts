@@ -25,14 +25,19 @@ export type FolderLink = {
 export type FolderLinkRepository = {
   /** Each folder link that is not revoked, taken down or past its end. */
   list(): Promise<readonly FolderLink[]>;
-  /** Whether the folder has a live note that is not one of these files. */
-  holdsOtherNotes(folder: string, except: readonly string[]): Promise<boolean>;
+  /**
+   * Whether the folder of the link still has a note, apart from these files.
+   * After the first part of a rename, a note that comes to the old name is not
+   * a note of the renamed folder.
+   */
+  keepsNotes(link: FolderLink, except: readonly string[]): Promise<boolean>;
   /**
    * Takes an open link to the folder `to`, or closes it.
    *
-   * The link moves only when each live note in `to` was on it at the same place
-   * below its folder, and left there in the last 15 minutes with a change of
-   * this account and device. The clock of the server decides.
+   * The link moves only when each live note in `to` was on it, and left its
+   * folder in the last 15 minutes with a change of this account and device. The
+   * clock of the server decides. The link closes when `to` has a note in Trash,
+   * or when it is above the old folder.
    */
   follow(link: FolderLink, to: string | null, deviceId: string): Promise<void>;
   /**
@@ -62,11 +67,11 @@ const isIn = (folder: string, state: Omit<NewState, 'fileId'> | undefined) =>
 /** The one folder that took the place of `from` in each new path, or `null`. */
 function newFolder(
   from: string,
-  moves: readonly { readonly old: HeadState; readonly tip: NewState }[],
+  moves: readonly { readonly last: string; readonly tip: NewState }[],
 ): string | null {
   const folders = new Set(
-    moves.map(({ old, tip }) => {
-      const rest = old.path.slice(from.length);
+    moves.map(({ last, tip }) => {
+      const rest = last.slice(from.length);
       return tip.path.endsWith(rest) ? tip.path.slice(0, -rest.length) : '';
     }),
   );
@@ -86,9 +91,10 @@ export async function followFolderLinks(
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly NewState[],
 ): Promise<void> {
-  const tips = [...new Map(revisions.map((tip) => [tip.fileId, tip])).values()]
-    .filter(({ path }) => path.endsWith('.md'))
-    .map((tip) => ({ tip, old: heads.get(tip.fileId) }));
+  const notes = revisions.filter(({ path }) => path.endsWith('.md'));
+  const tips = [...new Map(notes.map((tip) => [tip.fileId, tip])).values()].map(
+    (tip) => ({ tip, old: heads.get(tip.fileId) }),
+  );
   const hasMove = tips.some(
     ({ tip, old }) => old?.path !== tip.path || old.deleted !== tip.deleted,
   );
@@ -114,12 +120,20 @@ export async function followFolderLinks(
     // Notes that come in with this change take the place of the ones that
     // leave, as in a swap of two names. They do not keep the link here.
     const newHere = arrived.map(({ tip }) => tip.fileId);
-    if (await links.holdsOtherNotes(folder, newHere)) continue;
+    if (await links.keepsNotes(link, newHere)) continue;
     if (left.length === 0) {
       await links.checkFilled(link);
       continue;
     }
-    const moves = left.filter(({ tip }) => !tip.deleted);
+    const moves = left.flatMap(({ tip, old }) => {
+      if (tip.deleted) return [];
+      // A device without a connection can give a note a new name, and then the
+      // folder, in one change.
+      const last = notes.findLast(
+        (step) => step.fileId === tip.fileId && isIn(folder, step),
+      );
+      return [{ tip, last: last?.path ?? old.path }];
+    });
     await links.follow(link, newFolder(folder, moves), deviceId);
   }
 }

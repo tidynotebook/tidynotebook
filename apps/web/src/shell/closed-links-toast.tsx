@@ -34,7 +34,9 @@ export function ClosedLinksToast({
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void listPublishedLinks({ path: { workspaceId } })
-        .then(({ data }) => closedFolderMessage(data?.links ?? [], folders))
+        .then(({ data }) =>
+          closedFolderMessage(data?.links ?? [], folders, Date.now()),
+        )
         .catch(() => null)
         .then((found) => {
           if (cancelled) return;

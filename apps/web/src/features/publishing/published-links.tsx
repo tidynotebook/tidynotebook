@@ -105,7 +105,7 @@ function LinksHeader({
 }): ReactNode {
   const open = links.filter((link) => !link.takenDown);
   const hints = [
-    open.some((link) => link.folderLeft) ? folderLeftHint : '',
+    open.some((link) => link.folderLeftAt !== null) ? folderLeftHint : '',
     open.some((link) => !link.passwordProtected) ? noPasswordHint : '',
   ].filter((hint) => hint !== '');
   return (

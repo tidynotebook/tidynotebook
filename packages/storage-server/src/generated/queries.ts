@@ -500,10 +500,6 @@ export type Queries = {
     values: readonly [];
     row: { time_zone: string; };
   };
-  "select exists (\n           select 1 from files f\n           where f.workspace_id = $1 and f.kind = 'note' and not f.deleted\n             and f.head_revision_id is not null\n             and starts_with(f.path, $2::text || '/')\n             and f.id <> all($3::uuid[])\n         ) as held /* not null: held */": {
-    values: readonly [string | null, string | null, readonly (string | null)[] | null];
-    row: { held: boolean; };
-  };
   "select exists (\n       select 1 from workspace_welcome_notes n\n       join workspaces w on w.id = n.workspace_id and w.personal\n       join memberships m on m.workspace_id = w.id and m.role = 'owner'\n       where n.workspace_id = $1 and n.completed_at is null\n         and m.account_id = $2\n         and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')\n     ) as pending /* not null: pending */": {
     values: readonly [string | null, string | null];
     row: { pending: boolean; };
@@ -735,6 +731,10 @@ export type Queries = {
   "select notesapp_finish_archive_import_delete($1, $2)": {
     values: readonly [string | null, string | null];
     row: { notesapp_finish_archive_import_delete: string | null; };
+  };
+  "select notesapp_folder_keeps_notes($1, $2, $3) as kept /* not null: kept */": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
+    row: { kept: boolean; };
   };
   "select notesapp_follow_folder($1, $2, $3, $4)": {
     values: readonly [string | null, string | null, string | null, string | null];

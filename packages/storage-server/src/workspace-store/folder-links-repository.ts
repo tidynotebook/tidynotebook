@@ -5,13 +5,15 @@
  * also follows the rename of an editor. The functions of the migration therefore
  * read and change it, and they decide from the history whether it may move.
  */
-import type { FolderLinkRepository } from '@tidynotebook/core';
+import type { WorkspaceTransaction } from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
 
 export function folderLinksRepository({
   client,
   workspaceId,
-}: Pick<RepositoryContext, 'client' | 'workspaceId'>): FolderLinkRepository {
+}: Pick<RepositoryContext, 'client' | 'workspaceId'>): ReturnType<
+  WorkspaceTransaction['folderLinks']
+> {
   return {
     async list() {
       const { rows } = await client.query(
@@ -23,18 +25,12 @@ export function folderLinksRepository({
       return rows;
     },
 
-    async holdsOtherNotes(folder, except) {
+    async keepsNotes({ publicationId }, except) {
       const { rows } = await client.query(
-        `select exists (
-           select 1 from files f
-           where f.workspace_id = $1 and f.kind = 'note' and not f.deleted
-             and f.head_revision_id is not null
-             and starts_with(f.path, $2::text || '/')
-             and f.id <> all($3::uuid[])
-         ) as held /* not null: held */`,
-        [workspaceId, folder, except],
+        'select notesapp_folder_keeps_notes($1, $2, $3) as kept /* not null: kept */',
+        [workspaceId, publicationId, [...except]],
       );
-      return rows[0]?.held === true;
+      return rows[0]?.kept === true;
     },
 
     async follow({ publicationId }, to, deviceId) {

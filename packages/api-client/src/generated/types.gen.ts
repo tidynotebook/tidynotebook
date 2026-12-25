@@ -3148,9 +3148,9 @@ export type PublishedLink = {
      */
     readonly takenDown: boolean;
     /**
-     * Whether a folder link closed because its last note left the folder and the link could not follow a rename. A closed link opens nothing. It opens again when the same notes come back, and it stays in the list for 30 days.
+     * Instant at which a folder link closed because its last note left the folder and the link could not follow a rename, or null. A closed link opens nothing. It opens again when the same notes come back, and it stays in the list for 30 days.
      */
-    readonly folderLeft: boolean;
+    readonly folderLeftAt: string | null;
 };
 
 /**

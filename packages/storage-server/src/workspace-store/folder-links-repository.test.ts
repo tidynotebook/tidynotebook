@@ -137,6 +137,7 @@ class Workspace {
       ['revisions', ['server_time']],
       ['changesets', ['server_time']],
       ['publications', ['created_at', 'folder_since', 'folder_left_at']],
+      ['purge_markers', ['purged_at']],
     ] as const)
       await database.admin.query(
         `update ${table} set ${columns
@@ -262,6 +263,37 @@ void test('a link closes when the notes go to more than one folder, or to no fol
   }
 });
 
+void test('a link does not go to the folder above, or to a folder with a note in Trash', async () => {
+  const above = await workspace('Work/Trip/a.md');
+  const first = await above.publish('Work/Trip');
+  await above.move({ 'Work/Trip/a.md': 'Work/a.md' });
+  assert.equal(await first.opens(), 'closed');
+  await above.write('Work/private.md');
+  assert.equal(await first.opens(), 'closed');
+
+  const trash = await workspace('Trip/a.md', 'Tour/private.md');
+  await trash.move({ 'Tour/private.md': null });
+  const second = await trash.publish('Trip');
+  await trash.move({ 'Trip/a.md': 'Tour/a.md' });
+  await trash.move({ 'Tour/private.md': 'Tour/private.md' });
+  assert.equal(await second.opens(), 'closed');
+});
+
+void test('a new note in the old name does not hold the link when the rename ends', async () => {
+  const space = await workspace('Trip/a.md', 'Trip/b.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': 'Tour/a.md' });
+  await space.write('Trip/private.md');
+  await space.move({ 'Trip/b.md': 'Tour/b.md' });
+  assert.deepEqual(await link.opens(), ['Tour/a.md', 'Tour/b.md']);
+
+  const stays = await workspace('Trip/a.md', 'Trip/b.md', 'Trip/c.md');
+  const held = await stays.publish('Trip');
+  await stays.move({ 'Trip/a.md': 'Tour/a.md' });
+  await stays.move({ 'Trip/b.md': 'Tour/b.md' });
+  assert.deepEqual(await held.opens(), ['Trip/c.md']);
+});
+
 void test('one move out of a folder leaves its link as it was', async () => {
   const space = await workspace('Trip/a.md', 'Trip/b.md');
   const link = await space.publish('Trip');
@@ -292,6 +324,16 @@ void test('a link follows two renames that a device sends in one change', async 
     { 'Trip/a.md': 'Tour/a.md', 'Trip/b.md': 'Tour/b.md' },
   ]);
   assert.deepEqual(await link.opens(), ['Tour/a.md', 'Tour/b.md']);
+});
+
+void test('a link follows when a note gets a new name before its folder, in one change', async () => {
+  const space = await workspace('Trip/a.md', 'Trip/b.md');
+  const link = await space.publish('Trip');
+  await space.move([
+    { 'Trip/a.md': 'Trip/first.md' },
+    { 'Trip/a.md': 'Tour/first.md', 'Trip/b.md': 'Tour/b.md' },
+  ]);
+  assert.deepEqual(await link.opens(), ['Tour/b.md', 'Tour/first.md']);
 });
 
 void test('a note that was in the folder only inside one change was never on the link', async () => {
@@ -445,20 +487,24 @@ void test('a folder that was published while it was empty stays open for its fir
   assert.deepEqual(await link.opens(), ['Trip/a.md']);
 });
 
-void test('a permanent deletion of the last note closes the link', async () => {
-  const space = await workspace('Trip/a.md');
-  const link = await space.publish('Trip');
+async function purge(space: Workspace, name: string): Promise<void> {
   const mutationId = randomUUID();
   valueOf(
     await purgeFiles(
       store,
       space.own.actor,
       space.id,
-      [space.note('Trip/a.md').fileId],
+      [space.note(name).fileId],
       mutationId,
       mutationId,
     ),
   );
+}
+
+void test('a permanent deletion of the last note closes the link', async () => {
+  const space = await workspace('Trip/a.md');
+  const link = await space.publish('Trip');
+  await purge(space, 'Trip/a.md');
   assert.equal(await link.opens(), 'closed');
 });
 
@@ -486,6 +532,13 @@ void test('a link that an older server left behind closes with the first new not
   await space.move({ 'c.md': 'Trip/c.md' });
   assert.equal(await link.opens(), 'closed');
 
+  const purged = await workspace('Trip/a.md');
+  const gone = await purged.publish('Trip');
+  await purge(purged, 'Trip/a.md');
+  await forget(purged, gone.publicationId, 'Trip');
+  await purged.write('Trip/new.md');
+  assert.equal(await gone.opens(), 'closed');
+
   const other = await workspace('Trip/a.md');
   const same = await other.publish('Trip');
   await other.move({ 'Trip/a.md': null });
@@ -503,8 +556,8 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   const listed = async () => {
     await store.cleanupPublications(new Date());
     const links = await store.publishedLinks.list(space.own.actor, space.id);
-    return links.map(({ scope, folderLeft }) =>
-      scope.kind === 'folder' ? [scope.path, folderLeft] : [],
+    return links.map(({ scope, folderLeftAt }) =>
+      scope.kind === 'folder' ? [scope.path, folderLeftAt !== null] : [],
     );
   };
   const both = [
@@ -516,4 +569,28 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   assert.deepEqual(await listed(), both);
   await space.wait(2 * 24 * 60);
   assert.deepEqual(await listed(), [['Tour', false]]);
+
+  const kept = await workspace('Trip/a.md');
+  await kept.publish('Trip');
+  await kept.move({ 'Trip/a.md': null });
+  await kept.wait(31 * 24 * 60);
+  await database.admin.query(
+    `update publications set revoked_at = now(), taken_down_at = now()
+      where workspace_id = $1`,
+    [kept.id],
+  );
+  await store.cleanupPublications(new Date(0));
+  const { rowCount } = await database.admin.query(
+    'select 1 from publications where workspace_id = $1',
+    [kept.id],
+  );
+  assert.equal(rowCount, 1);
+});
+
+void test('a permanent deletion of another note does not close a link to an empty folder', async () => {
+  const space = await workspace('other.md');
+  const link = await space.publish('Trip');
+  await purge(space, 'other.md');
+  await space.write('Trip/a.md');
+  assert.deepEqual(await link.opens(), ['Trip/a.md']);
 });

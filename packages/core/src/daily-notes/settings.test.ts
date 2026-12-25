@@ -65,7 +65,7 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     filesBelow: () => Promise.resolve(new Map()),
     folderLinks: () => ({
       list: () => Promise.resolve([]),
-      holdsOtherNotes: () => Promise.resolve(false),
+      keepsNotes: () => Promise.resolve(false),
       follow: () => Promise.resolve(),
       openAgain: () => Promise.resolve(),
       checkFilled: () => Promise.resolve(),

@@ -21,7 +21,8 @@ AS $function$
 		DELETE FROM public.publications WHERE revoked_at < p_cutoff
 			AND (taken_down_at IS NULL OR taken_down_at < v_kept);
 		GET DIAGNOSTICS v_revoked = ROW_COUNT;
-		DELETE FROM public.publications WHERE folder_left_at < v_kept;
+		DELETE FROM public.publications WHERE folder_left_at < v_kept
+			AND (taken_down_at IS NULL OR taken_down_at < v_kept);
 		GET DIAGNOSTICS v_left = ROW_COUNT;
 		v_links := v_expired + v_revoked + v_left;
 		DELETE FROM public.reading_tickets WHERE expires_at < p_cutoff;
