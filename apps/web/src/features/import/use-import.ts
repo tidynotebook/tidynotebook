@@ -140,6 +140,7 @@ export function useImport(
         withTasks && preview.source.tasks !== undefined
           ? taskSender({
               tasks: preview.source.tasks.open,
+              held: preview.heldTasks,
               workspaceId,
               accountId,
               deviceId: store?.deviceId ?? generateUUID(),
