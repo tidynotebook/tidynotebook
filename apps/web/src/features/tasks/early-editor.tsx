@@ -188,23 +188,7 @@ function EarlyButtons({
   );
 }
 
-/**
- * The name field of a task while the code of the full editor loads. It is
- * there at once, so the keys of a person have a place, and Enter adds a task.
- */
-export function EarlyEditor({
-  task,
-  place,
-  words,
-  draft,
-  focus,
-  load,
-  isReady,
-  ready,
-  enter,
-  leave,
-  close,
-}: {
+type Props = {
   /** The task of the row, or nothing for a new task. */
   task?: Task;
   place: TaskPlace;
@@ -220,10 +204,31 @@ export function EarlyEditor({
   ready: (caret: EarlyCaret) => void;
   /** Enter ends each of the lines. The description is of the first one. */
   enter: (lines: readonly string[], description: string) => void;
+  /** Hears each change of the words. */
+  change?: (text: string, description: string) => void;
   /** The field goes away with these words. */
   leave?: (text: string, description: string) => void;
   close: (restoreFocus: boolean) => void;
-}) {
+};
+
+/**
+ * The name field of a task while the code of the full editor loads. It is
+ * there at once, so the keys of a person have a place, and Enter adds a task.
+ */
+export function EarlyEditor({
+  task,
+  place,
+  words,
+  draft,
+  focus,
+  load,
+  isReady,
+  ready,
+  enter,
+  change,
+  leave,
+  close,
+}: Props) {
   const { field, details, text, description, setText, setDescription, caret } =
     useTypedText(words, draft);
   const [isComposing, setComposing] = useState(false);
@@ -288,6 +293,8 @@ export function EarlyEditor({
   useReplace(isReady && !!draft && !waits && !isComposing, () =>
     ready(caret()),
   );
+  const tell = useEffectEvent(() => change?.(text, description));
+  useEffect(() => tell(), [text, description]);
   useStartAndEnd(load, () => leave?.(text, description));
 
   return (

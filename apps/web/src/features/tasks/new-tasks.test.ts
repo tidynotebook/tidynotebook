@@ -3,7 +3,13 @@ import { beforeEach, test } from 'node:test';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { AddTaskEvent } from './add-task.ts';
 import { newTaskBody } from './input.ts';
-import { saveTask, type LivePage, type SavingPage } from './new-tasks.ts';
+import {
+  saveLines,
+  saveTask,
+  type LivePage,
+  type SavingPage,
+} from './new-tasks.ts';
+import { prepareTaskParser } from './parser.ts';
 import {
   areTasksKept,
   dropStrandedTasks,
@@ -164,4 +170,53 @@ await test('a task that fails after a sign-out goes away', async () => {
   await end(new Error('Closed'));
   assert.equal(waiting(), '');
   assert.equal(areTasksKept(), true);
+});
+
+await test('a task for another workspace goes there after a reload too', async () => {
+  const { page, live, end } = list();
+  const targets: string[] = [];
+  const words = { line: 'My plan', description: '' };
+  const place = { accountId: 'me', workspaceId: 'workspace' };
+  const ended = { instant: 5, day: '', saved: undefined };
+  const body = newTaskBody({
+    deviceId: 'device',
+    occurrenceId: 'occurrence',
+    title: 'My plan',
+    description: '',
+    due: null,
+    repeat: null,
+    priority: 4,
+    assigneeId: 'me',
+  });
+  saveTask(
+    page,
+    live,
+    'private',
+    body,
+    { ...place, ...words, ended },
+    undefined,
+  );
+  live.current = null;
+  await end(new Error('Full'));
+  const [kept] = strandedTasks();
+  assert.equal(kept?.target, 'private');
+  await prepareTaskParser();
+  const { create } = page.commands;
+  saveLines(
+    {
+      ...page,
+      view: { ...page.view, account: null, store: { deviceId: 'device' } },
+      directory: new Map(),
+      commands: {
+        create: (target, task) => {
+          targets.push(target);
+          return create(target, task);
+        },
+      },
+    },
+    live,
+    [{ ...kept, ended }],
+  );
+  await end();
+  assert.deepEqual(targets, ['private']);
 });

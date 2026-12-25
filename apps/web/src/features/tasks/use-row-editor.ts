@@ -23,8 +23,8 @@ type RowEdit = {
   /** The task at the start of the edit. */
   readonly task: Task;
   readonly focusTitle: boolean;
-  /** The words of the task, or the ones of an edit that no store has. */
-  readonly words: Pick<Task, 'title' | 'description'>;
+  /** The words of an edit of this task that no store has. */
+  readonly lost: UnsavedTask | undefined;
   /** Null until the code that keeps typed words is there. */
   readonly draft: KeptRowDraft | null;
   /** The row at the start, once the full editor has its place. */
@@ -50,10 +50,10 @@ export function useRowEditor(
 ) {
   const [edit, setEdit] = useState<RowEdit | null>(null);
   const description = useRef<DraftDescription | null>(null);
-  const draftOf = (task: Task) =>
-    drafts?.openRowDraft(task, description) ?? null;
+  const draftOf = (task: Task, lost?: UnsavedTask) =>
+    drafts?.openRowDraft(task, description, lost) ?? null;
   if (edit && !edit.draft && drafts)
-    setEdit({ ...edit, draft: draftOf(edit.task) });
+    setEdit({ ...edit, draft: draftOf(edit.task, edit.lost) });
   const isFull = edit?.anchor !== undefined;
   /** Shows ended words in a message, unless the full editor saves them. */
   const leave = (last: RowEdit | null) => {
@@ -92,21 +92,16 @@ export function useRowEditor(
         open.focus();
         return;
       }
-      const lost = strandedTasks().filter(
+      const lost = strandedTasks().findLast(
         ({ isEdit, id }) => isEdit && id === task.id,
       );
-      dropStrandedTasks(lost);
-      const last = lost.at(-1);
-      const words = last
-        ? { title: last.line, description: last.description }
-        : task;
-      const draft = draftOf(task);
-      draft?.join(words.title, words.description);
+      const draft = draftOf(task, lost);
+      if (lost) dropStrandedTasks([lost]);
       setEdit({
         key,
         task,
         focusTitle,
-        words,
+        lost,
         draft,
         ...(editors && {
           anchor: editors.editAnchor(groups, key, editRowKey),
@@ -126,7 +121,14 @@ export function useRowEditor(
     done: (words: TaskWords) => {
       if (!edit) return;
       if (edit.done) settleTask(edit.done);
-      const done = { ...place, ...words, id: edit.task.id, isEdit: true };
+      const { task, lost, draft } = edit;
+      const done = {
+        ...place,
+        ...words,
+        id: task.id,
+        isEdit: true,
+        start: draft?.read().original ?? lost?.start ?? task,
+      };
       holdTask(done);
       setEdit({ ...edit, done });
     },

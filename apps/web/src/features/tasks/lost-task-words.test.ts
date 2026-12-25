@@ -242,3 +242,28 @@ await test('the words stay on the device when no note can be made', async () => 
   await assert.rejects(look({ tasks: [trashed] }, true), /No connection/);
   assert.equal(hasTaskWords('me'), true);
 });
+
+await test('the words of a completed task become a note, but its steps stay', async () => {
+  const steps = recordKey('me', 'team', 'steps:water', 'two');
+  writeWords('me', steps, { steps: [], added: [{ text: 'Pay' }] });
+  assert.deepEqual(
+    await look({ tasks: [{ ...water, state: 'completed' }] }),
+    kept,
+  );
+  assert.deepEqual(
+    Array.from(
+      { length: page.localStorage.length },
+      (_, at) => page.localStorage.key(at) ?? '',
+    ).filter((key) => key.includes('task-words')),
+    [steps],
+  );
+});
+
+await test('a record that this version cannot read stays on the device', async () => {
+  page.localStorage.removeItem(recordKey('me', 'team', 'edit:water', 'one'));
+  writeWords('me', recordKey('me', 'team', 'edit:water', 'two'), 'later');
+  writeWords('me', recordKey('me', 'team', 'lines', 'three'), ['later']);
+  assert.deepEqual((await look({ tasks: [trashed] })).notes, []);
+  assert.deepEqual((await lose(true)).notes, []);
+  assert.equal(hasTaskWords('me'), true);
+});

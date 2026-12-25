@@ -176,6 +176,12 @@ export function createTaskWords<Value>(
     last = '';
   }
 
+  /** Makes the words the ones of this tab, so no other tab takes them too. */
+  function claim({ key, at }: { readonly key: string; readonly at: number }) {
+    const { value } = recordOf(key) ?? {};
+    writeRecord(accountId, key, JSON.stringify({ at, tab: ownTab(), value }));
+  }
+
   /** The words that no open tab has, the newest first. */
   const free = (workspaceIds: readonly string[]) =>
     workspaceIds
@@ -197,12 +203,14 @@ export function createTaskWords<Value>(
       fits: (value: Value) => boolean = () => true,
     ): { readonly workspaceId: string; readonly value: Value } | null {
       const found = free(workspaceIds).find(({ value }) => fits(value));
+      if (found) claim(found);
       taken = found ? [found.key] : [];
       return found ?? null;
     },
     /** Takes all of them. The next write or clear removes their records. */
     takeAll(workspaceIds: readonly string[]): readonly Value[] {
       const found = free(workspaceIds);
+      found.forEach(claim);
       taken = [...taken, ...found.map(({ key }) => key)];
       return found.map(({ value }) => value);
     },

@@ -9,6 +9,7 @@ import {
   type KeptRowDraft,
   type RowDraft,
 } from './row-draft.ts';
+import type { UnsavedTask } from './unsaved-tasks.ts';
 
 type Words = { readonly title: string; readonly description: string };
 
@@ -154,10 +155,14 @@ export function openNewTask({
   );
 }
 
-/** The draft of the editor of a task. */
+/**
+ * The draft of the editor of a task. It goes on with the words of an edit that
+ * `ended` with no save. Their start stays, so a save finds a newer change.
+ */
 export function openRowDraft(
   task: Task,
   description: RefObject<DraftDescription | null>,
+  ended?: Pick<UnsavedTask, 'line' | 'description' | 'start'>,
 ): KeptRowDraft {
   const words = createTaskWords(
     keptAccountId() ?? '',
@@ -170,17 +175,27 @@ export function openRowDraft(
         : null;
     },
   );
-  const found = words.find([task.workspaceId]);
-  return {
-    ...openDraft(
-      untouchedDraft(task, task),
-      found?.value,
-      (now) => {
-        if (isChanged(now)) words.write(task.workspaceId, now);
-        else words.clear();
-      },
-      words,
-    ),
-    description,
+  const keep = (now: RowDraft): void => {
+    if (isChanged(now)) words.write(task.workspaceId, now);
+    else words.clear();
   };
+  const kept = words.find([task.workspaceId])?.value;
+  if (!ended)
+    return {
+      ...openDraft(untouchedDraft(task, task), kept, keep, words),
+      description,
+    };
+  const isSame =
+    kept?.line === ended.line && kept.description === ended.description;
+  if (!isSame) words.release();
+  const { start = task } = ended;
+  const base = isSame
+    ? kept
+    : {
+        ...untouchedDraft(start, start),
+        line: ended.line,
+        description: ended.description,
+      };
+  keep(base);
+  return { ...openDraft(base, undefined, keep, words), description };
 }

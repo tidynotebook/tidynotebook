@@ -22,8 +22,19 @@ import { dropStrandedTasks, strandedTasks } from './unsaved-tasks.ts';
 type TaskView = Pick<
   Awaited<ReturnType<LocalStore['tasks']['readView']>>,
   'tasks' | 'source'
-> & { readonly queue: readonly Pick<TaskQueueEntry, 'command'>[] };
-type KeptWords = ReturnType<typeof freeWords>[number];
+> & {
+  readonly queue: readonly Pick<TaskQueueEntry, 'command'>[];
+};
+/** The parts of the store that the words need. */
+export type TaskWordsStore = {
+  readonly tasks: {
+    readonly readView: (
+      accountId: string,
+      workspaceId: string,
+    ) => Promise<TaskView>;
+  };
+  readonly listHeldPaths: LocalStore['listHeldPaths'];
+};
 type Typed = {
   /** The name of the task, as far as the record has it. */
   readonly name?: string | undefined;
@@ -31,16 +42,18 @@ type Typed = {
   readonly description?: string;
 };
 
-/** What the person typed, for each task of a record. */
-function typedWords({ kind, value }: KeptWords): readonly Typed[] {
+/** What the person typed, for each task of a record that this version reads. */
+function typedWords(kind: string, value: unknown): readonly Typed[] | null {
   if (kind === linesSlot)
-    return (readTasks(value) ?? []).map(({ line, description }) => ({
-      name: line,
-      description,
-    }));
+    return (
+      readTasks(value)?.map(({ line, description }) => ({
+        name: line,
+        description,
+      })) ?? null
+    );
   if (kind === 'steps') {
     const typed = readTypedSteps(value);
-    if (!typed) return [];
+    if (!typed) return null;
     const words = [
       ...typed.steps.map((step) => step.words),
       ...typed.added.map(({ text }) => text),
@@ -48,7 +61,7 @@ function typedWords({ kind, value }: KeptWords): readonly Typed[] {
     return [{ description: words.join('\n') }];
   }
   const draft = readNew(value);
-  if (!draft) return [];
+  if (!draft) return null;
   const { original, line, description } = draft;
   if (!original) return [{ name: line, description }];
   return [
@@ -60,6 +73,14 @@ function typedWords({ kind, value }: KeptWords): readonly Typed[] {
   ];
 }
 
+/** The words that no open tab has. A record of a newer version stays. */
+const readableWords = (accountId: string, workspaceId: string) =>
+  freeWords(accountId, workspaceId).flatMap(({ value, ...record }) => {
+    const typed = typedWords(record.kind, value);
+    return typed ? [{ ...record, typed }] : [];
+  });
+type KeptWords = ReturnType<typeof readableWords>[number];
+
 /** The words as copies for a note. */
 async function copiesOf(
   kept: readonly KeptWords[],
@@ -67,7 +88,7 @@ async function copiesOf(
 ): Promise<readonly AccessRecoveryCopy[]> {
   const { taskWordsText } = await import('../attention/task-change-words.ts');
   return kept.flatMap((record) =>
-    typedWords(record).flatMap(({ name, title, description }, index) => {
+    record.typed.flatMap(({ name, title, description }, index) => {
       const path = (nameOf(record.taskId) ?? name)?.trim() || 'Task change';
       const words = {
         ...(title && { title }),
@@ -98,7 +119,7 @@ export const wordsOfLostWorkspace: TypedWords = async (
   removed,
 ) => {
   await findClosedTabs();
-  const kept = freeWords(accountId, workspaceId).filter(
+  const kept = readableWords(accountId, workspaceId).filter(
     ({ kind }) => removed || kind !== linesSlot,
   );
   if (!kept.length) return { copies: [], drop: () => {} };
@@ -115,7 +136,7 @@ export const wordsOfLostWorkspace: TypedWords = async (
 };
 
 /**
- * Moves the words of deleted tasks to notes, as the app does with the text of
+ * Moves the words of deleted tasks, and the changes of completed ones, to notes, as the app does with the text of
  * a workspace that the person lost. Answers the message, or nothing.
  */
 export async function keepDeletedWords(
@@ -125,15 +146,7 @@ export async function keepDeletedWords(
     workspace,
     workspaces,
   }: {
-    readonly store: {
-      readonly tasks: {
-        readonly readView: (
-          accountId: string,
-          workspaceId: string,
-        ) => Promise<TaskView>;
-      };
-      readonly listHeldPaths: LocalStore['listHeldPaths'];
-    };
+    readonly store: TaskWordsStore;
     readonly accountId: string;
     readonly workspace: Workspace;
     readonly workspaces: readonly Workspace[];
@@ -142,7 +155,7 @@ export async function keepDeletedWords(
 ): Promise<WorkspaceRecoveryNotice | null> {
   const { workspaceId } = workspace;
   await findClosedTabs();
-  const kept = freeWords(accountId, workspaceId).filter(
+  const kept = readableWords(accountId, workspaceId).filter(
     ({ kind }) => kind === 'edit' || kind === 'steps',
   );
   if (!kept.length) return null;
@@ -159,9 +172,11 @@ export async function keepDeletedWords(
           : '',
     ),
   );
-  const deleted = kept.filter(({ taskId }) => {
+  const deleted = kept.filter(({ kind, taskId }) => {
     const task = tasks.get(taskId);
-    return (!task || task.trashedAt) && !waiting.has(taskId);
+    const hasEditor =
+      task && !task.trashedAt && (kind === 'steps' || task.state === 'open');
+    return !hasEditor && !waiting.has(taskId);
   });
   if (!deleted.length) return null;
   const copies = await copiesOf(deleted, (id) => tasks.get(id)?.title);

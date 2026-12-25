@@ -33,7 +33,14 @@ export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
 export type LivePage = RefObject<SavingPage | null>;
 
 /** The person, the device and the zone, or `null` while no store is open. */
-export function editorBase({ accountId, view }: TaskListModel) {
+export function editorBase({
+  accountId,
+  view,
+}: Pick<TaskListModel, 'accountId'> & {
+  readonly view: Pick<TaskListModel['view'], 'account' | 'zone'> & {
+    readonly store: { readonly deviceId: string } | null | undefined;
+  };
+}) {
   return (
     view.store && {
       accountId,
@@ -89,7 +96,11 @@ export function saveTask(
   words: UnsavedTask,
   saved: (() => void) | undefined,
 ): void {
-  const task = { ...words, id: body.id };
+  const task = {
+    ...words,
+    id: body.id,
+    ...(target !== words.workspaceId && { target }),
+  };
   settleTask(words);
   holdTask(task);
   const turn: Promise<void> = last.then(async () => {
@@ -123,20 +134,22 @@ export function saveTask(
 
 /** Saves the lines that ended before the full editor was there. */
 export function saveLines(
-  page: TaskListModel,
+  page: SavingPage &
+    Pick<TaskListModel, 'directory'> &
+    Parameters<typeof editorBase>[0],
   live: LivePage,
   lines: readonly WaitingLine[],
 ): void {
   const { directory, workspaceId } = page;
   const base = editorBase(page);
   if (!base) return;
-  const people = directory.get(workspaceId);
   for (const task of lines) {
-    const { line, description, ended } = task;
+    const { line, description, ended, target = workspaceId } = task;
+    const people = directory.get(target);
     saveTask(
       page,
       live,
-      workspaceId,
+      target,
       lineTask(
         { line, description, instant: ended.instant, day: ended.day },
         {

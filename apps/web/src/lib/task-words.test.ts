@@ -124,3 +124,13 @@ await test('a sign-out can keep the words for the next sign-in of the account', 
   signIn('me');
   assert.equal(textOf(field().find(['a'])), 'Buy milk');
 });
+
+await test('two tabs do not take the words of one closed tab', async () => {
+  field().write('a', 'Buy milk');
+  await inTab('two');
+  await inTab('three');
+  await closeTab('one');
+  assert.equal(textOf(field().find(['a'])), 'Buy milk');
+  page.sessionStorage.setItem(syncTabKey, 'two');
+  assert.equal(field().find(['a']), null);
+});

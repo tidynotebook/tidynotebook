@@ -100,13 +100,13 @@ export function AddLine({ page }: { page: TaskListModel }) {
 export function EarlyRowEditor({ page }: { page: TaskListModel }) {
   const { code, editor } = page;
   if (!editor.edit) return null;
-  const { task, focusTitle, words, draft, done } = editor.edit;
+  const { task, focusTitle, lost, draft, done } = editor.edit;
   return (
     <EarlyEditor
       key={taskKey(task)}
       task={task}
       place={{ accountId: page.accountId, workspaceId: task.workspaceId }}
-      words={words}
+      words={lost ? { title: lost.line, description: lost.description } : task}
       draft={draft}
       focus={focusTitle}
       load={() => void code.load()}
@@ -115,6 +115,9 @@ export function EarlyRowEditor({ page }: { page: TaskListModel }) {
       enter={([line = ''], description) => {
         editor.done({ line, description });
         void code.load();
+      }}
+      change={(line, description) => {
+        if (done && line.trim()) editor.done({ line, description });
       }}
       close={() => {
         // The save after Enter waits for the full editor, which then closes.

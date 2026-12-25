@@ -533,8 +533,8 @@ await test('the device holds typed words until their save ends', async () => {
   page.field.type('One and more');
   page.list.typeNew('Two');
   assert.deepEqual(page.kept(), {
-    steps: [{ text: 'One', words: 'One and more' }],
-    added: [{ text: 'Two', known: 0 }],
+    steps: [{ text: 'One', words: 'One and more', nth: 0, of: 1 }],
+    added: [{ text: 'Two' }],
   });
   const leaves = page.field.leave();
   const adds = page.list.add('Two');
@@ -586,4 +586,50 @@ await test('words that fail again go to the field of a new step', async () => {
   });
   assert.equal(failed, 'Two');
   assert.deepEqual(page.kept().added, [{ text: 'Two', known: 0 }]);
+});
+
+/** The list that the next page of the person restores. */
+async function onNextPage(first: string, type: (page: Page) => void) {
+  const page = setUp(first);
+  type(page);
+  const next = setUp(first);
+  assert.equal(await next.list.restore(page.kept()), '');
+  await next.list.keep('');
+  return next.read();
+}
+type Page = ReturnType<typeof setUp>;
+
+await test('words go back to the equal step that the person changed', async () => {
+  const two = '- [ ] Call\n- [ ] Call';
+  assert.equal(
+    await onNextPage(two, (page) => page.fieldAt(1).field.type('Call Bob')),
+    '- [ ] Call\n- [ ] Call Bob',
+  );
+  assert.equal(
+    await onNextPage(two, (page) => {
+      page.fieldAt(1).field.type('Call Bob');
+      page.fieldAt(0).field.type('Call Ann');
+    }),
+    '- [ ] Call Ann\n- [ ] Call Bob',
+  );
+});
+
+await test('words of equal steps come one time when one of them was saved', async () => {
+  const page = setUp('- [ ] Call\n- [ ] Call\n- [ ] Call');
+  page.fieldAt(0).field.type('Call Ann');
+  page.fieldAt(1).field.type('Call Bob');
+  page.fieldAt(2).field.type('Call Cleo');
+  const next = setUp('- [ ] Call Ann\n- [ ] Call\n- [ ] Call');
+  await next.list.restore(page.kept());
+  await next.list.keep('');
+  assert.equal(next.read(), '- [ ] Call Ann\n- [ ] Call Bob\n- [ ] Call Cleo');
+});
+
+await test('a new step with the words of another one is not lost', async () => {
+  assert.equal(
+    await onNextPage('- [ ] Milk', (page) => {
+      for (const text of ['M', 'Mi', 'Mil', 'Milk']) page.list.typeNew(text);
+    }),
+    '- [ ] Milk\n- [ ] Milk',
+  );
 });

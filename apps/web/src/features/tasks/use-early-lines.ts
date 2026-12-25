@@ -9,7 +9,6 @@ import {
   isTaskPlace,
   strandTask,
   strandedTasks,
-  taskOwner,
   wordsOfTasks,
   type UnsavedTask,
 } from './unsaved-tasks.ts';
@@ -85,20 +84,16 @@ export function useEarlyLines(page: TaskListModel) {
   const { state, showRecoveryNotice } = useWorkspace();
   const isRead = !!page.view.store && !page.view.loading;
   const restore = useEffectEvent(async () => {
-    const drafts = await page.code.loadDrafts();
-    await drafts?.restoreLines(
-      { accountId, workspaceId },
-      (id) => live.current?.known.tasks.has(workspaceId + id) === true,
-    );
     const { store } = page.view;
-    const workspaces = state.status === 'ready' ? state.workspaces : [];
-    const workspace = workspaces.find((one) => one.workspaceId === workspaceId);
-    if (!drafts || !store || !workspace) return;
-    const notice = await drafts
-      .keepDeletedWords({ store, accountId, workspace, workspaces })
-      // The words stay on this device, and the next list tries again.
-      .catch(() => null);
-    if (notice && taskOwner() === accountId) showRecoveryNotice?.(notice);
+    const drafts = await page.code.loadDrafts();
+    if (store)
+      await drafts?.restoreWords({
+        store,
+        accountId,
+        workspaceId,
+        workspaces: state.status === 'ready' ? state.workspaces : [],
+        show: showRecoveryNotice,
+      });
   });
   useEffect(() => {
     if (isRead) void restore();

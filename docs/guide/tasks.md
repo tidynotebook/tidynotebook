@@ -26,9 +26,9 @@ words stay on this device. The next **Add task** in that workspace has them.
 edit. When you sign out, the app asks if you want to keep these words on the
 device for your next sign-in, or to remove them.
 
-If the task was deleted before you saved your change, or you lost the access to its
-workspace, the app puts your words in a note of your personal workspace. A message
-shows the folder and opens the note.
+If the task was deleted or completed before you saved your change, or you lost the
+access to its workspace, the app puts your words in a note of your personal
+workspace. A message shows the folder and opens the note.
 
 ## Plan your week
 

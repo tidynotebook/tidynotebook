@@ -36,6 +36,8 @@ const milk = {
 const call = { ...place, line: 'Call Bob', description: '' };
 const edit = { ...call, id: 'task-1', isEdit: true };
 
+const nothingSaved = () => Promise.resolve(new Set<string>());
+
 const signIn = (accountId: string): void =>
   page.localStorage.setItem(
     'notesapp.cached-account',
@@ -85,9 +87,9 @@ await test('a task that no save took comes back on the next page of its workspac
   holdTask(call);
   settleTask(call);
   closePage();
-  await restoreLines({ ...place, workspaceId: 'b' }, () => false);
+  await restoreLines({ ...place, workspaceId: 'b' }, nothingSaved);
   assert.deepEqual(strandedTasks(), []);
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), [milk]);
   assert.equal(page.localStorage.length, 2);
 });
@@ -96,17 +98,17 @@ await test('a task that the list has does not come back, but its edit does', asy
   holdTask({ ...milk, id: 'task-1' });
   holdTask(edit);
   closePage();
-  await restoreLines(place, (id) => id === 'task-1');
+  await restoreLines(place, () => Promise.resolve(new Set(['task-1'])));
   assert.deepEqual(strandedTasks(), [edit]);
 });
 
 await test('words of a message stay until the person takes or closes it', async () => {
   strandTask(call);
   closePage();
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), [call]);
   dropStrandedTasks(strandedTasks());
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), []);
   assert.equal(page.localStorage.length, 1);
 });
@@ -118,7 +120,7 @@ await test('a full device keeps the record of the closed page, and the page asks
   t.mock.method(window.localStorage, 'setItem', () => {
     throw new Error('Full');
   });
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), [milk]);
   assert.equal(page.localStorage.length, 2);
   assert.equal(asks(), true);
@@ -128,7 +130,7 @@ await test('a full device keeps the record of the closed page, and the page asks
 
 await test('a look for closed pages does not take the tasks of this page', async () => {
   holdTask(milk);
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), []);
   assert.equal(page.localStorage.length, 2);
   settleTask(milk);
@@ -140,7 +142,7 @@ await test('another account gets no words, and its page writes none', async () =
   closePage();
   signIn('mia');
   keepTasksOf('mia');
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), []);
   strandTask(call);
   assert.deepEqual(strandedTasks(), []);
@@ -153,6 +155,29 @@ await test('a task comes back when its account signs in again on the same page',
   keepTasksOf('mia');
   signIn('me');
   keepTasksOf('me');
-  await restoreLines(place, () => false);
+  await restoreLines(place, nothingSaved);
   assert.deepEqual(strandedTasks(), [milk]);
+});
+
+await test('a task for another workspace is looked for there', async () => {
+  holdTask({ ...milk, id: 'task-1', target: 'private' });
+  closePage();
+  const asked: string[] = [];
+  await restoreLines(place, (workspaceId) => {
+    asked.push(workspaceId);
+    return Promise.resolve(new Set(['task-1']));
+  });
+  assert.deepEqual(asked, ['private']);
+  assert.deepEqual(strandedTasks(), []);
+});
+
+await test('a record that this version cannot read stays', async () => {
+  const key = recordKey('me', 'a', linesSlot, 'newer');
+  page.localStorage.setItem(
+    key,
+    JSON.stringify({ at: 1, tab: null, value: [call, { words: 'Later' }] }),
+  );
+  await restoreLines(place, nothingSaved);
+  assert.deepEqual(strandedTasks(), []);
+  assert.ok(page.localStorage.getItem(key));
 });

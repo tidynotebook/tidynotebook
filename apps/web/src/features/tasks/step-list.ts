@@ -59,14 +59,21 @@ type Start = {
   /** How many saves of these drafts did not end. */
   saves: number;
 };
-/** Words for a new step, and how many steps had them already. */
-type NewStep = { readonly text: string; readonly known: number };
+/**
+ * Words for a new step, and how many steps had them before its save started.
+ * Words that are only in the field have no number.
+ */
+type NewStep = { readonly text: string; readonly known?: number };
 
 /** The typed words that no save holds, for a page that goes away. */
 export type TypedSteps = {
   readonly steps: readonly {
     readonly text: string | null;
     readonly words: string;
+    /** The place among the steps with the same text, or -1 for none of them. */
+    readonly nth?: number;
+    /** How many steps had that text. */
+    readonly of?: number;
   }[];
   readonly added: readonly NewStep[];
 };
@@ -190,17 +197,14 @@ function createNewSteps(
 ) {
   let field: NewStep | undefined;
   const adding = new Set<NewStep>();
-  const newStep = (text: string): NewStep => ({
-    text,
-    known:
-      countOf(text) +
-      Array.from(adding).filter((step) => step.text === text).length,
-  });
+  const countNow = (text: string): number =>
+    countOf(text) +
+    Array.from(adding).filter((step) => step.text === text).length;
   return {
     typed: () => [...adding, ...(field ? [field] : [])],
     type: (text: string): void => {
       if (text === (field?.text ?? '')) return;
-      field = text.trim() ? { ...(field ?? newStep(text)), text } : undefined;
+      field = text.trim() ? { text } : undefined;
       changed();
     },
     /** Follows the save of a step. `kept` is one that an earlier page had. */
@@ -209,7 +213,8 @@ function createNewSteps(
       kept: NewStep | undefined,
       save: () => Promise<boolean>,
     ) {
-      const step = { ...(kept ?? field ?? newStep(text)), text };
+      const typed = kept ?? (field?.text === text ? field : undefined);
+      const step = { text, known: typed?.known ?? countNow(text) };
       adding.add(step);
       if (!kept) field = undefined;
       changed();
@@ -220,6 +225,76 @@ function createNewSteps(
       changed();
       return isSaved;
     },
+  };
+}
+
+/** The changes to this text that end before the save of a new step. */
+const countSaving = (drafts: ReadonlyMap<number, Draft>, text: string) =>
+  Array.from(drafts.values()).filter(
+    ({ words, saving }) => saving && stepWords(words) === text,
+  ).length;
+
+type Place = { readonly nth: number; readonly of: number };
+
+/** Which one of the steps with the same text it is. */
+function placeOf(
+  rows: readonly StepRow[],
+  id: number,
+  text: string | null,
+): Place {
+  const equal = rows.filter((row) => row.text === text);
+  return { nth: equal.findIndex((row) => row.id === id), of: equal.length };
+}
+
+/**
+ * The rows of the words that an earlier page kept, and its new steps, also the
+ * words with no row.
+ * An equal step that went away has its save already, if a step has its words.
+ */
+function findRows(rows: readonly StepRow[], { steps, added }: TypedSteps) {
+  const used = new Set<StepRow>();
+  const gone = new Map<string | null, number>();
+  const found: { readonly id: number; readonly words: string }[] = [];
+  const lost: NewStep[] = [];
+  const countSame = (text: string, all: readonly string[]) =>
+    all.filter((one) => stepWords(one) === stepWords(text)).length;
+  for (const { text, words, nth = 0, of = 1 } of steps.toSorted(
+    (left, right) => (left.nth ?? 0) - (right.nth ?? 0),
+  )) {
+    const equal = rows.filter((row) => row.text === text);
+    const next = stepWords(words);
+    const before = gone.get(text) ?? 0;
+    const saved = rows.find((row) => row.text === next && !used.has(row));
+    if (nth >= 0 && of - equal.length > before && (saved || !next)) {
+      gone.set(text, before + 1);
+      if (saved) used.add(saved);
+      continue;
+    }
+    const row =
+      nth < 0
+        ? undefined
+        : [equal[nth - before], ...equal].find((one) => one && !used.has(one));
+    if (row) {
+      used.add(row);
+      found.push({ id: row.id, words });
+    } else if (next)
+      lost.push({
+        text: words,
+        known: countSame(
+          words,
+          lost.map(({ text }) => text),
+        ),
+      });
+  }
+  const changed = found.map(({ words }) => words);
+  return {
+    found,
+    // The changes of the rows come before the new steps.
+    news: [...added, ...lost].map(({ text, known }) =>
+      known === undefined
+        ? { text }
+        : { text, known: known + countSame(text, changed) },
+    ),
   };
 }
 
@@ -336,7 +411,8 @@ export function createStepList(
   const shown = createShown(save.now, isBusy, render);
   const { ids } = shown;
   const news = createNewSteps(
-    (text) => countSteps(shown.known().description, text),
+    (text) =>
+      countSteps(ids.newest().description, text) + countSaving(drafts, text),
     tell,
   );
 
@@ -350,10 +426,12 @@ export function createStepList(
   }
 
   function tell() {
+    const rows = blocksOfSteps(view.read());
     keepTyped({
-      steps: Array.from(drafts.values(), ({ words, start }) => ({
+      steps: Array.from(drafts, ([id, { words, start }]) => ({
         text: start.text,
         words,
+        ...placeOf(rows, id, start.text),
       })),
       added: news.typed(),
     });
@@ -463,23 +541,17 @@ export function createStepList(
      * Saves the words that an earlier page did not save. Answers the ones of
      * new steps that failed.
      */
-    async restore({ steps, added }: TypedSteps): Promise<string> {
-      const rows = blocksOfSteps(view.read());
-      const lost = [...added];
-      for (const { text, words } of steps) {
-        const row = rows.find((step) => step.text === text);
-        if (row) {
-          type(row.id, words);
-          void leave(row.id);
-        } else if (stepWords(words)) lost.push({ text: words, known: 0 });
+    async restore(typed: TypedSteps): Promise<string> {
+      const { found, news } = findRows(blocksOfSteps(view.read()), typed);
+      for (const { id, words } of found) {
+        type(id, words);
+        void leave(id);
       }
-      tell();
-      const saves = await Promise.all(
-        lost.map(async (step) =>
-          (await add(step.text, step)) ? [] : [step.text],
-        ),
+      const saves = news.map(async (step) =>
+        (await add(step.text, step)) ? [] : [step.text],
       );
-      return saves.flat().join('\n');
+      tell();
+      return (await Promise.all(saves)).flat().join('\n');
     },
     /**
      * Saves all typed words, and `text` as new steps, before the page takes the
