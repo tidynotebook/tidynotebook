@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
+import { useWorkspace } from '../../app/workspace.ts';
 import { strandText } from './coming-task.ts';
 import { editorsKey } from './editors-load.ts';
 import {
@@ -8,6 +9,7 @@ import {
   isTaskPlace,
   strandTask,
   strandedTasks,
+  taskOwner,
   wordsOfTasks,
   type UnsavedTask,
 } from './unsaved-tasks.ts';
@@ -80,6 +82,7 @@ export function useEarlyLines(page: TaskListModel) {
     if (!open) settleCode();
   }, [canCreate, open, page.view.role]);
 
+  const { state, showRecoveryNotice } = useWorkspace();
   const isRead = !!page.view.store && !page.view.loading;
   const restore = useEffectEvent(async () => {
     const drafts = await page.code.loadDrafts();
@@ -87,6 +90,15 @@ export function useEarlyLines(page: TaskListModel) {
       { accountId, workspaceId },
       (id) => live.current?.known.tasks.has(workspaceId + id) === true,
     );
+    const { store } = page.view;
+    const workspaces = state.status === 'ready' ? state.workspaces : [];
+    const workspace = workspaces.find((one) => one.workspaceId === workspaceId);
+    if (!drafts || !store || !workspace) return;
+    const notice = await drafts
+      .keepDeletedWords({ store, accountId, workspace, workspaces })
+      // The words stay on this device, and the next list tries again.
+      .catch(() => null);
+    if (notice && taskOwner() === accountId) showRecoveryNotice?.(notice);
   });
   useEffect(() => {
     if (isRead) void restore();

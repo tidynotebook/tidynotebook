@@ -45,6 +45,75 @@ async function recoveryId(value: string): Promise<string> {
   return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
 }
 
+/** The workspace that takes kept text: the personal one, if there is one. */
+export async function homeFor(
+  accountId: string,
+  workspaces: readonly Workspace[],
+): Promise<Workspace> {
+  const home =
+    workspaces.find((space) => space.personal && space.role !== 'viewer') ??
+    workspaces.find((space) => space.role !== 'viewer');
+  if (home !== undefined) return home;
+  mustShow(accountId);
+  const created = await createWorkspace({ body: { name: 'Personal' } });
+  if (created.data === undefined)
+    throw new Error('No workspace can hold the recovered text.');
+  return created.data;
+}
+
+const keptText = ({ text }: AccessRecoveryCopy): Promise<string> =>
+  Promise.resolve(text);
+
+/** Writes each copy as a note of `home`, and answers where they are. */
+export async function keepAsNotes(
+  store: Pick<LocalStore, 'listHeldPaths'>,
+  accountId: string,
+  old: Pick<Workspace, 'workspaceId' | 'name'>,
+  { workspaceId, name: homeName }: Workspace,
+  copies: readonly AccessRecoveryCopy[],
+  textOf = keptText,
+  writeCopy = persistRecoveredNote,
+): Promise<WorkspaceRecoveryNotice> {
+  const folder = `From ${cleanNoteBaseName(old.name)}`;
+  const paths = (await store.listHeldPaths(accountId, workspaceId)).map(
+    (file) => file.path,
+  );
+  let firstId: string | undefined;
+  for (const copy of copies) {
+    const fileId = await recoveryId(
+      JSON.stringify([
+        `${accountId}:${old.workspaceId}`,
+        copy.identity,
+        copy.path,
+        copy.text,
+      ]),
+    );
+    firstId ??= fileId;
+    const name = cleanNoteBaseName(
+      baseNameOf(copy.path).replace(/\.md$/iu, ''),
+    );
+    const path = await writeCopy(
+      newNoteDraft({
+        accountId,
+        workspaceId,
+        path: `${folder}/${name}.md`,
+        text: await textOf(copy),
+        ids: { fileId, workingCopyId: fileId },
+      }),
+      folder,
+      name,
+      paths,
+    );
+    paths.push(path);
+  }
+  return {
+    message: `Your unsent text is in ${homeName}, in the folder ${folder}.`,
+    ...(firstId === undefined
+      ? {}
+      : { note: { workspaceId, fileId: firstId } }),
+  };
+}
+
 export function recoverWorkspaceAccess(
   store: Pick<
     LocalStore,
@@ -67,9 +136,7 @@ export function recoverWorkspaceAccess(
   async function recover(): Promise<WorkspaceRecoveryNotice | null> {
     for (const result of await flushResults)
       if (result.status === 'rejected') throw result.reason;
-    let destination =
-      remaining.find((space) => space.personal && space.role !== 'viewer') ??
-      remaining.find((space) => space.role !== 'viewer');
+    let destination: Workspace | undefined;
     const accessNotice = removed
       ? Date.now() - (left.get(old.workspaceId) ?? 0) < leaveMs
         ? `You left ${old.name}.`
@@ -82,49 +149,21 @@ export function recoverWorkspaceAccess(
         accountId,
         old.workspaceId,
       );
-      if (copies.length > 0 && destination === undefined) {
-        mustShow(accountId);
-        const created = await createWorkspace({ body: { name: 'Personal' } });
-        if (created.data === undefined)
-          throw new Error('No workspace can hold the recovered text.');
-        destination = created.data;
-      }
-      if (destination !== undefined && copies.length > 0) {
-        const workspaceId = destination.workspaceId;
-        const folder = `From ${cleanNoteBaseName(old.name)}`;
-        const paths = (await store.listHeldPaths(accountId, workspaceId)).map(
-          (file) => file.path,
+      if (copies.length > 0) {
+        destination ??= await homeFor(accountId, remaining);
+        const kept = await keepAsNotes(
+          store,
+          accountId,
+          old,
+          destination,
+          copies,
+          textOf,
+          writeCopy,
         );
-        let firstId: string | undefined;
-        for (const copy of copies) {
-          const fileId = await recoveryId(
-            JSON.stringify([scope, copy.identity, copy.path, copy.text]),
-          );
-          firstId ??= fileId;
-          const name = cleanNoteBaseName(
-            baseNameOf(copy.path).replace(/\.md$/iu, ''),
-          );
-          const path = await writeCopy(
-            newNoteDraft({
-              accountId,
-              workspaceId,
-              path: `${folder}/${name}.md`,
-              text: await textOf(copy),
-              ids: { fileId, workingCopyId: fileId },
-            }),
-            folder,
-            name,
-            paths,
-          );
-          paths.push(path);
-        }
-        const saved = `Your unsent text is in ${destination.name}, in the folder ${folder}.`;
-        notice = {
-          message: accessNotice === null ? saved : `${accessNotice} ${saved}`,
-          ...(firstId === undefined
-            ? {}
-            : { note: { workspaceId, fileId: firstId } }),
-        };
+        notice =
+          accessNotice === null
+            ? kept
+            : { ...kept, message: `${accessNotice} ${kept.message}` };
       }
       if (
         await store.clearWorkspaceAccess(

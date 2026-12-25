@@ -36,7 +36,8 @@ function isDraft(value: unknown): value is NewDraft {
   );
 }
 
-const readNew = (value: unknown): NewDraft | null =>
+/** The draft of a record of this device, or nothing. */
+export const readNew = (value: unknown): NewDraft | null =>
   isDraft(value) ? value : null;
 
 /** Whether the person set something with the options below the words. */

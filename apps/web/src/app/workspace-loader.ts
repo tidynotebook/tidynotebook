@@ -500,5 +500,6 @@ export function useWorkspaceLoader(
     forget,
     recoveryNotice,
     dismissRecoveryNotice,
+    showRecoveryNotice: setRecoveryNotice,
   };
 }

@@ -129,6 +129,7 @@ export function AppProviders({
     forget: forgetWorkspace,
     recoveryNotice,
     dismissRecoveryNotice,
+    showRecoveryNotice,
   } = useWorkspaceLoader(
     session,
     workspaceGeneration,
@@ -215,6 +216,7 @@ export function AppProviders({
       forget: forgetWorkspace,
       recoveryNotice,
       dismissRecoveryNotice,
+      showRecoveryNotice,
     }),
     [
       workspaceState,
@@ -224,6 +226,7 @@ export function AppProviders({
       forgetWorkspace,
       recoveryNotice,
       dismissRecoveryNotice,
+      showRecoveryNotice,
     ],
   );
 

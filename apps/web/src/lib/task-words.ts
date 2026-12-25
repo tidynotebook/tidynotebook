@@ -120,6 +120,29 @@ export async function findClosedTabs(): Promise<void> {
 const isFree = ({ tab }: TaskWordsRecord): boolean =>
   tab === null || tab === ownTab() || closedTabs.has(tab);
 
+/** The words of a workspace that no open tab has, with the task of each one. */
+export const freeWords = (accountId: string, workspaceId: string) => {
+  const start = `${prefix}${accountId}:${workspaceId}:`;
+  return recordKeys(start).flatMap((key) => {
+    const [kind = '', taskId = ''] = key.slice(start.length).split(':');
+    const record = recordOf(key);
+    return record && isFree(record)
+      ? [{ key, kind, taskId, at: record.at, value: record.value }]
+      : [];
+  });
+};
+
+/** Removes words that are in another place now, if nobody changed them. */
+export function dropFreeWords({
+  key,
+  at,
+}: {
+  readonly key: string;
+  readonly at: number;
+}): void {
+  if (recordOf(key)?.at === at) localStorage.removeItem(key);
+}
+
 /** Answers the value of a record, or `null` when it has another shape. */
 type Read<Value> = (value: unknown) => Value | null;
 

@@ -122,6 +122,12 @@ function changeLines(
   }
 }
 
+/** Typed words of a task as the text of a note. */
+export const taskWordsText = (
+  name: string,
+  words: Pick<Fields, 'title' | 'description'>,
+): string => [`Task: ${name}`, ...fieldLines(words, [])].join('\n\n');
+
 /** One task change as the text of a note, with each word that it holds. */
 export function taskChangeText(
   command: QueuedTaskCommand,
