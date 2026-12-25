@@ -382,7 +382,7 @@ export function useEditorLiveBinding(input: {
   readonly hold: () => { note: BoundNote; release: () => void };
   readonly store: Pick<LocalStore, 'mergeNoteWork'>;
   readonly accountId: string;
-  readonly work: Pick<NoteWork, 'flush' | 'frozen'>;
+  readonly work: Pick<NoteWork, 'flush' | 'frozen' | 'stored'>;
   readonly readOnly: { readonly current: boolean };
   readonly freeze: () => Promise<void>;
   readonly onAccess: (role: Role | 'removed' | undefined) => void;
@@ -411,6 +411,8 @@ export function useEditorLiveBinding(input: {
           fileId,
           epoch ?? 1,
           bytes,
+          false,
+          work.stored(),
         );
     },
     [store, accountId, workspaceId, fileId, epoch, work],
