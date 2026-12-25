@@ -1781,17 +1781,21 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
-   * Removes a note that the server never held and that holds no words of a
-   * person. `madeText` is the text that the app wrote in it, `null` for none.
+   * Removes a note that the server never held and in which no person wrote.
+   * `madeText` is the text that the app wrote in it, `null` for none.
    *
-   * Answers `false` and changes nothing when the note holds other words, when a
-   * to-do that waits names it, or when a save of it holds another file too.
+   * Answers `false` and changes nothing when the note or a version of it holds
+   * another text, when it has another path, when a to-do that waits names it, or
+   * when a save of it holds another file too.
    */
   dropUnsentNote(
     accountId: string,
     workspaceId: string,
-    fileId: string,
-    madeText: string | null,
+    note: {
+      readonly fileId: string;
+      readonly path: string;
+      readonly madeText: string | null;
+    },
   ): Promise<boolean>;
 
   /**

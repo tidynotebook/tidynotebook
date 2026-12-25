@@ -3,8 +3,8 @@
  *
  * Two devices with no connection can each make the note of the same day. The
  * name of the day belongs to the note that reached the server first. The sync
- * gives the other one a free name, or removes it when it holds no words. This
- * device keeps that fact until the person reads it, so the message also comes
+ * gives the other one a free name, or removes it when nobody wrote in it. This
+ * device keeps a new name until the person reads it, so the message also comes
  * in another note, in another tab and after a reload.
  */
 import {
@@ -20,13 +20,13 @@ import {
   withKeptNoteKeys,
   writeKeptNoteKeys,
 } from './kept-note-keys.ts';
+import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey, readKeptSetting } from './member-settings.ts';
+import { whileNoteIsClosed } from './open-note-lock.ts';
 import {
   secondDayRecord as record,
   tellSecondDayNotes,
 } from './second-day-record.ts';
-
-const gone = 'gone';
 
 const settingsOf = (accountId: string, workspaceId: string) =>
   parseCachedSettings(
@@ -68,6 +68,13 @@ export function dayNotesOf(
         ? null
         : newNoteTemplateText(template.text, path, new Date(madeAt), date);
     },
+    whileUnused: async (fileId, remove) => {
+      const favourites = readStored(
+        memberSettingsKey('favourites', accountId, workspaceId),
+      );
+      if (favourites?.includes(fileId) !== true)
+        await whileNoteIsClosed(fileId, remove);
+    },
   };
 }
 
@@ -75,9 +82,6 @@ export type KeptDayNote = {
   readonly fileId: string;
   /** The day as `2026-12-31`. */
   readonly day: string;
-  /** The note that has the name of the day. */
-  readonly firstId: string;
-  readonly isGone: boolean;
 };
 
 export function secondDayNotes(
@@ -85,10 +89,7 @@ export function secondDayNotes(
   workspaceId: string,
 ): readonly KeptDayNote[] {
   return [...readKeptNoteKeys(record, accountId, workspaceId)].flatMap(
-    ([fileId, [day, firstId, state]]) =>
-      day === undefined || firstId === undefined
-        ? []
-        : [{ fileId, day, firstId, isGone: state === gone }],
+    ([fileId, [day]]) => (day === undefined ? [] : [{ fileId, day }]),
   );
 }
 
@@ -120,8 +121,6 @@ export function keepSecondDayNote(
   if (date === null) return;
   change(accountId, workspaceId, notice.fileId, [
     formatCalendarDate(date),
-    notice.firstId,
-    ...(notice.isGone ? [gone] : []),
   ]);
 }
 

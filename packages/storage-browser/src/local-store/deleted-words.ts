@@ -398,13 +398,30 @@ async function forgetDeletedFile(
   return true;
 }
 
-/** Removes one note that the server never held and that holds no words. */
+/** Whether each version of the note on this device holds only `text`. */
+async function eachVersionHolds(
+  ctx: LocalStoreContext,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+  text: string,
+): Promise<boolean> {
+  const versions: unknown[] = await ctx.tables.checkpoints
+    .where(inNote)
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .toArray();
+  for (const row of versions) {
+    const { digest } = validateCheckpoint(row);
+    if ((await bodyOfDigest(ctx, accountId, workspaceId, digest)) !== text)
+      return false;
+  }
+  return true;
+}
+
+/** Removes one note that the server never held and in which no person wrote. */
 export async function dropUnsentNote(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  fileId: string,
-  madeText: string | null,
+  { fileId, path, madeText }: Parameters<LocalStore['dropUnsentNote']>[2],
 ): Promise<boolean> {
   const { serverOrigin, db, tables, publish } = ctx;
   const key = { serverOrigin, accountId, workspaceId, fileId };
@@ -414,7 +431,8 @@ export async function dropUnsentNote(
       [...deletedFileTables(tables), tables.taskQueue],
       async () => {
         const file = await fileOf(tables, key);
-        if (file === null || file.acceptedHeadRevisionId !== null) return false;
+        if (file?.path !== path || file.acceptedHeadRevisionId !== null)
+          return false;
         const saves = await queueRowsOf(ctx, accountId, workspaceId);
         const isShared = saves.some(
           ({ input: { revisions } }) =>
@@ -431,7 +449,11 @@ export async function dropUnsentNote(
         )
           return false;
         const { texts } = await unsentWords(ctx, key);
-        if (texts.some((text) => text !== madeText)) return false;
+        if (
+          texts.some((text) => text !== madeText) ||
+          !(await eachVersionHolds(ctx, key, madeText ?? ''))
+        )
+          return false;
         await removeFile(ctx, key);
         await removeUnusedTexts(tables, key);
         return true;

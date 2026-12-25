@@ -132,15 +132,13 @@ export type SyncNotice =
       readonly path: string;
     }
   /**
-   * This device made a note of a day that has the note `firstId` already. The
-   * note has another name now, or `isGone` when it held no words.
+   * This device made the note `fileId` of a day that has a note already, so the
+   * note has another name now. `path` is the one that it had.
    */
   | {
       readonly kind: 'second-day-note';
       readonly fileId: string;
       readonly path: string;
-      readonly firstId: string;
-      readonly isGone: boolean;
     }
   | {
       readonly kind: 'retry';
@@ -193,6 +191,14 @@ export type DayNotes = {
    * `null` when this device cannot tell.
    */
   readonly firstText: (path: string, madeAt: string) => Promise<string | null>;
+  /**
+   * Runs `remove` while no editor of this browser has the note open. It does not
+   * run for a note that the person chose to keep, such as a favourite.
+   */
+  readonly whileUnused: (
+    fileId: string,
+    remove: () => Promise<void>,
+  ) => Promise<void>;
 };
 
 /** What submission and download need from their environment. */

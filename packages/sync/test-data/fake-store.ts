@@ -802,8 +802,10 @@ export class FakeStore implements LocalStore {
   async dropUnsentNote(
     account: string,
     workspace: string,
-    fileId: string,
-    madeText: string | null,
+    {
+      fileId,
+      madeText,
+    }: { readonly fileId: string; readonly madeText: string | null },
   ): Promise<boolean> {
     if (this.droppable === null || this.droppable !== (madeText ?? ''))
       return false;

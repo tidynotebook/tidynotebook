@@ -1,7 +1,7 @@
 /** What the queue does with a note whose name another note already has. */
 import { maxSegmentBytes, type RevisionInput } from '@tidynotebook/core';
 import type { PassFailures } from './failed-tries.ts';
-import type { HeldPath, LocalStore, QueueEntry } from './local-port.ts';
+import type { LocalStore, QueueEntry } from './local-port.ts';
 import type {
   DayNotes,
   Problem,
@@ -12,6 +12,18 @@ import type {
 
 /** How many names one pass tries for one note. */
 const mostNames = 5;
+
+/**
+ * How long a new note stays, also when it is empty. Its editor can still open,
+ * and no lock tells of it before that.
+ */
+const newNoteMs = 60_000;
+
+/** How long the queue waits for the code that knows the notes of a day. */
+const loadLimitMs = 3_000;
+
+/** Each format of a day has a year, of two digits or more. */
+const canNameDay = (path: string): boolean => /\d\d/u.test(path);
 
 /** The name that the app gives a new note. */
 const defaultName = 'New note';
@@ -97,31 +109,41 @@ function renamable(
   return paths;
 }
 
-/**
- * Removes the note `fileId` when its day has the note `first` and it holds only
- * what the app wrote. Answers whether the day had a note.
- */
-async function settleDay(
+/** What the app knows about the notes of a day, or `null` after the limit. */
+async function loadDayNotes(ctx: SyncContext): Promise<DayNotes | null> {
+  if (ctx.dayNotes === undefined) return null;
+  const loaded = new AbortController();
+  const signal = AbortSignal.any([ctx.signal, loaded.signal]);
+  try {
+    return await Promise.race([
+      ctx.dayNotes(),
+      ctx.sleep(loadLimitMs, signal).then(() => null),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    loaded.abort();
+  }
+}
+
+/** Removes a second note of a day that holds only what the app wrote. */
+async function dropEmptyDay(
   { local, accountId, workspaceId, ctx }: NamingQueue,
   { fileId, path, clientTime }: RevisionInput,
-  first: HeldPath | undefined,
-  dayNotes: DayNotes | null,
-): Promise<'gone' | 'stays'> {
-  if (first === undefined || dayNotes?.isDayPath(path) !== true) return 'stays';
-  const isGone = await local.dropUnsentNote(
-    accountId,
-    workspaceId,
-    fileId,
-    await dayNotes.firstText(path, clientTime),
-  );
-  ctx.announce({
-    kind: 'second-day-note',
-    fileId,
-    path,
-    firstId: first.fileId,
-    isGone,
+  dayNotes: DayNotes,
+): Promise<boolean> {
+  const age = (ctx.clock ?? Date.now)() - Date.parse(clientTime);
+  if (!(age >= newNoteMs)) return false;
+  const madeText = await dayNotes.firstText(path, clientTime);
+  let isDropped = false;
+  await dayNotes.whileUnused(fileId, async () => {
+    isDropped = await local.dropUnsentNote(accountId, workspaceId, {
+      fileId,
+      path,
+      madeText,
+    });
   });
-  return isGone ? 'gone' : 'stays';
+  return isDropped;
 }
 
 /**
@@ -157,7 +179,9 @@ export async function giveFreeNames(
     .filter(({ state }) => state !== 'conflict')
     .flatMap(({ input }) => input.revisions);
   // A note without them still gets a free name, only without a message.
-  const dayNotes = (await ctx.dayNotes?.().catch(() => null)) ?? null;
+  const dayNotes = [...refused.values()].some(canNameDay)
+    ? await loadDayNotes(ctx)
+    : null;
   const given: string[] = [];
   let isRenamed = false;
   for (const [fileId, path] of refused) {
@@ -169,7 +193,9 @@ export async function giveFreeNames(
     if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
-    if ((await settleDay(queue, last, holder, dayNotes)) === 'gone') {
+    const isSecondOfDay =
+      holder?.path === last.path && dayNotes?.isDayPath(last.path) === true;
+    if (isSecondOfDay && (await dropEmptyDay(queue, last, dayNotes))) {
       isRenamed = true;
       continue;
     }
@@ -187,6 +213,8 @@ export async function giveFreeNames(
     if (await local.renameUnsentNote(accountId, workspaceId, fileId, toPath)) {
       given.push(toPath);
       isRenamed = true;
+      if (isSecondOfDay)
+        ctx.announce({ kind: 'second-day-note', fileId, path: last.path });
     }
   }
   if (!isRenamed) return 'refused';

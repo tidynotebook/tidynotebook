@@ -1,5 +1,5 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useMemo, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { parseCalendarDate } from '@tidynotebook/core';
 import { useSession } from '../app/session.ts';
 import { dayName } from '../lib/calendar-month.ts';
@@ -11,11 +11,7 @@ import {
 import { useFiles } from './files-context.ts';
 import { RecoveryToastView } from './workspace-recovery-toast-view.tsx';
 
-/**
- * What the person reads after the sync gave a second note of a day another
- * name. When the sync removed an empty one that is open here, the note of the
- * day opens in its place.
- */
+/** What the person reads after a second note of a day got another name. */
 export function SecondDayToast({
   workspaceId,
   stored,
@@ -27,24 +23,17 @@ export function SecondDayToast({
   const accountId = useSession().account?.accountId ?? '';
   const { notes } = useFiles();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const kept = useMemo(
     () => (stored === '' ? [] : secondDayNotes(accountId, workspaceId)),
     [stored, accountId, workspaceId],
   );
-  const addressOf = (fileId: string) => `/w/${workspaceId}/notes/${fileId}`;
-  const isOpen = (fileId: string) => pathname === addressOf(fileId);
+  const isOpen = (fileId: string) =>
+    pathname === `/w/${workspaceId}/notes/${fileId}`;
 
-  const gone = kept.find((note) => note.isGone && isOpen(note.fileId));
-  const first = gone === undefined ? null : addressOf(gone.firstId);
-  useEffect(() => {
-    if (first !== null) void navigate(first, { replace: true });
-  }, [first, navigate]);
-
-  for (const { fileId, day, isGone } of kept) {
+  for (const { fileId, day } of kept) {
     const path = notes.find((note) => note.fileId === fileId)?.path;
     const date = parseCalendarDate(day);
-    if (isGone || path === undefined || date === null) continue;
+    if (path === undefined || date === null) continue;
     return (
       <RecoveryToastView
         notice={{
