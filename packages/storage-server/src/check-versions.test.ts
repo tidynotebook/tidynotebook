@@ -3,12 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { checkVersions, purgeFiles } from '@tidynotebook/core';
 import { actorOf, addMember, signUp } from '../testing/accounts.ts';
-import {
-  changeNote,
-  refusalOf,
-  valueOf,
-  writeNote,
-} from '../testing/content.ts';
+import { changeNote, valueOf, writeNote } from '../testing/content.ts';
 import { openTestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
 import { openWorkspaceStore } from './workspace-store/index.ts';
@@ -62,15 +57,13 @@ void test('the server tells which versions it has, and nothing of another worksp
     ),
     ['known', 'unknown', 'purged', 'unknown', 'unknown'],
   );
-  assert.equal(
-    refusalOf(
-      await checkVersions(
-        store,
-        actorOf(other, workspaceId, 'owner'),
-        workspaceId,
-        versions,
-      ),
+  await assert.rejects(
+    checkVersions(
+      store,
+      actorOf(other, workspaceId, 'owner'),
+      workspaceId,
+      versions,
     ),
-    'forbidden',
+    { name: 'WorkspaceUnavailableError' },
   );
 });

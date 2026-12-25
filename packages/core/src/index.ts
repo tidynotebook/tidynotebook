@@ -354,23 +354,7 @@ export {
   restoreFile,
 } from './files/trash.ts';
 export { permitRead, stableRead } from './files/permit.ts';
-export type { FileVersion, FileWithHead, VersionState } from './files/read.ts';
-export {
-  checkVersions,
-  defaultFileSort,
-  defaultPageSize,
-  fileSort,
-  listFiles,
-  maxListedFiles,
-  maxNoteListFiles,
-  maxPageSize,
-  pageSize,
-  readFile,
-  readHeadForWrite,
-  readMutationReceipt,
-  readRevision,
-  versionCheckLimit,
-} from './files/read.ts';
+export * from './files/read.ts';
 export type {
   SessionRecord,
   AccountOverview,
@@ -780,13 +764,7 @@ export {
   type TaskReminder,
 } from './tasks/model.ts';
 export { validTask } from './tasks/valid-task.ts';
-export {
-  mergeReturnedTask,
-  taskReturnLimit,
-  type HeldTask,
-  type ReturnedTask,
-  type TaskReturnResult,
-} from './tasks/return.ts';
+export * from './tasks/return.ts';
 export { importedTaskId, isOccurrenceId } from './tasks/occurrence.ts';
 export {
   isRepeatRule,

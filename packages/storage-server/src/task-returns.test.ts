@@ -93,15 +93,15 @@ function returned(
   return { ...state, completions: [], knownFor: 0, ...change };
 }
 
-const newTask = (title: string, change: Partial<Task> = {}) => {
+type Creation = Extract<TaskWrite, { kind: 'create' }>;
+
+const newTask = (title: string, change: Partial<Creation['task']> = {}) => {
   const id = randomUUID();
-  return {
-    id,
-    command: {
-      kind: 'create',
-      task: { id, occurrenceId: randomUUID(), title, position: 'a', ...change },
-    } as TaskWrite,
+  const command: Creation = {
+    kind: 'create',
+    task: { id, occurrenceId: randomUUID(), title, position: 'a', ...change },
   };
+  return { id, command };
 };
 
 /** The local date and time of a moment in UTC. */
@@ -124,8 +124,7 @@ void test('a to-do that the server lost comes back with its ID, time and history
   await write(made.id, made.command);
   const completed = await write(made.id, {
     kind: 'complete',
-    occurrenceId:
-      made.command.kind === 'create' ? made.command.task.occurrenceId : '',
+    occurrenceId: made.command.task.occurrenceId,
     completionId: randomUUID(),
   });
   assert.ok(completed.kind === 'completed');

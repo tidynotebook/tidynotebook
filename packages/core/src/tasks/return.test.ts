@@ -9,13 +9,11 @@ import {
 } from './return.ts';
 
 const id = (digit: string) => `${digit.repeat(8)}-0000-4000-8000-000000000000`;
-const [task, space, me, mia, gone] = ['1', '2', '3', '4', '5'].map(id) as [
-  string,
-  string,
-  string,
-  string,
-  string,
-];
+const task = id('1');
+const space = id('2');
+const me = id('3');
+const mia = id('4');
+const gone = id('5');
 const first = id('a');
 const second = followingOccurrenceId(first, '2026-12-08');
 const third = followingOccurrenceId(second, '2026-12-15');
