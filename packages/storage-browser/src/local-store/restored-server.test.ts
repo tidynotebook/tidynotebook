@@ -620,3 +620,125 @@ await test('a server that went on after the restore gets the lost words', async 
   assert.equal(server.text('note'), 'Old\nNew\n');
   assert.equal(await textHere(store, 'other'), 'Three\n');
 });
+
+await test('a version that an open editor makes on a lost version goes out', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'note', 'Old\nLost\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  const open = await store.readCachedNote(...place, 'note');
+  assert.ok(open?.document && open.baseRevisionId !== null);
+
+  server.state = backup;
+  assert.equal(await takeSnapshot(store, server), 1);
+  // The editor did not hear of the snapshot yet.
+  await type(store, 'note', 'Old\nLost\nMore\n', { saves: false });
+  const late = await store.checkpoint(
+    {
+      accountId: 'me',
+      workspaceId: 'area',
+      workingCopyId: 'late',
+      fileId: 'note',
+      baseRevisionId: open.baseRevisionId,
+      text: 'Old\nLost\nMore\n',
+      path: open.path,
+      deleted: false,
+      sequence: open.sequence + 1,
+    },
+    null,
+    { kind: 'document', epoch: 1 },
+  );
+  assert.ok(late);
+  const follow = () => store.followServedHead(...place, late.input.mutationId);
+  assert.equal(await follow(), true);
+  await push(store, server);
+  assert.equal(server.text('note'), 'Old\nLost\nMore\n');
+  assert.equal(await sendWords(store, server), 0);
+  assert.equal(await follow(), false);
+});
+
+await test('a save on the version of the server or on a save that waits stays', async (t) => {
+  const { store } = await synced(t);
+  await type(store, 'note', 'Old\nOne\n');
+  await type(store, 'note', 'Old\nOne\nTwo\n');
+  const saves = await store.pending(...place);
+  assert.equal(saves.length, 2);
+  for (const { input } of saves)
+    assert.equal(
+      await store.followServedHead(...place, input.mutationId),
+      false,
+    );
+  assert.deepEqual(await store.pending(...place), saves);
+});
+
+await test('a note in Trash that another device gives back gets the words of this device', async (t) => {
+  const { server, store, backup } = await synced(t);
+  const other = await openDevice(t);
+  await type(store, 'fresh', 'One\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  await takeSnapshot(other, server);
+  await type(store, 'fresh', 'One\nTwo\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  await store.trashFiles(...place, ['fresh']);
+  await push(store, server);
+
+  server.state = backup;
+  await takeSnapshot(store, server);
+  assert.equal(await sendWords(store, server), 0);
+  assert.equal(await takeSnapshot(other, server), 1);
+  await sendWords(other, server);
+  const note = server.state.notes.get('fresh');
+  assert.ok(note);
+  assert.equal(readDocumentText(note.document), 'One\n');
+
+  const cursor = await store.readCursor(...place);
+  assert.ok(cursor !== null);
+  await store.applyRemoteChanges(
+    ...place,
+    [
+      {
+        purgedFileId: null,
+        cursor: String(server.state.cursor),
+        file: {
+          fileId: 'fresh',
+          revisionId: note.revisionId,
+          path: note.path,
+          fileKind: 'note',
+          deleted: false,
+          digest: await contentDigest('One\n'),
+          text: null,
+          document: {
+            kind: 'update',
+            bytes: note.document,
+            epoch: 1,
+            stateVector: documentStateVector(note.document),
+          },
+        },
+      },
+    ],
+    String(server.state.cursor),
+    cursor,
+  );
+  assert.equal(await textHere(store, 'fresh'), 'One\nTwo\n');
+  await type(store, 'fresh', 'One\nTwo\nThree\n');
+  await push(store, server);
+  assert.equal(server.text('fresh'), 'One\nTwo\nThree\n');
+});
+
+await test('a note in Trash that the server still knows keeps its state', async (t) => {
+  const { server, store } = await synced(t);
+  await store.trashFiles(...place, ['note']);
+  await push(store, server);
+  await takeSnapshot(store, server, true);
+  const note = server.state.notes.get('note');
+  assert.ok(note);
+  server.state = {
+    ...server.state,
+    notes: new Map([['note', { ...note, deleted: false }]]),
+  };
+  await takeSnapshot(store, server);
+  assert.equal(await textHere(store, 'note'), 'Old\n');
+  assert.deepEqual(await store.waitingWords(...place), []);
+});

@@ -67,6 +67,23 @@ await test('every kind of the port is accepted', () => {
   }
 });
 
+await test('only a reset says that the notes stay on this device', () => {
+  const change = {
+    accountId: 'account-1',
+    workspaceId: 'workspace-1',
+    fileId: null,
+  };
+  for (const [kind, isRestored, kept] of [
+    ['reset', true, true],
+    ['reset', 'yes', undefined],
+    ['purge', true, undefined],
+  ] as const)
+    assert.equal(
+      localChangeOf({ ...change, kind, isRestored })?.isRestored,
+      kept,
+    );
+});
+
 await test('a message that is not a record is dropped', () => {
   for (const value of [null, undefined, 'draft', 7, [], true])
     assert.equal(localChangeOf(value), null);

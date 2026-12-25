@@ -29,6 +29,7 @@ import {
   storeServedText,
   workspaceChangeFile,
 } from './remote-heads.ts';
+import type { RestoredServerChecks } from './restored-server.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -37,21 +38,20 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-export type SnapshotSlice = Pick<
-  LocalStore,
-  | 'stageSnapshot'
-  | 'storeSnapshotRevision'
-  | 'storeSnapshotRevisions'
-  | 'activateSnapshot'
-  | 'savesToCheck'
-  | 'versionsToCheck'
-  | 'readCursor'
-  | 'readCursorMark'
-  | 'applyRemoteChanges'
-  | 'readCurrentAt'
-  | 'forgetPurgedFiles'
-  | 'cacheServerNote'
->;
+export type SnapshotSlice = RestoredServerChecks &
+  Pick<
+    LocalStore,
+    | 'stageSnapshot'
+    | 'storeSnapshotRevision'
+    | 'storeSnapshotRevisions'
+    | 'activateSnapshot'
+    | 'readCursor'
+    | 'readCursorMark'
+    | 'applyRemoteChanges'
+    | 'readCurrentAt'
+    | 'forgetPurgedFiles'
+    | 'cacheServerNote'
+  >;
 
 function readCursorMark(
   { serverOrigin, db, tables }: LocalStoreContext,
@@ -106,6 +106,23 @@ async function acceptWork(
       );
 }
 
+/** The checks after a restore of the server, whose code loads on demand. */
+function checksOnDemand(
+  load: () => Promise<RestoredServerChecks>,
+): RestoredServerChecks {
+  return {
+    async savesToCheck(...args) {
+      return (await load()).savesToCheck(...args);
+    },
+    async versionsToCheck(...args) {
+      return (await load()).versionsToCheck(...args);
+    },
+    async followServedHead(...args) {
+      return (await load()).followServedHead(...args);
+    },
+  };
+}
+
 export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
   const {
@@ -133,12 +150,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
     },
-    async savesToCheck(...args) {
-      return (await download()).savesToCheck(...args);
-    },
-    async versionsToCheck(...args) {
-      return (await download()).versionsToCheck(...args);
-    },
+    ...checksOnDemand(download),
 
     async cacheServerNote(
       accountId: string,

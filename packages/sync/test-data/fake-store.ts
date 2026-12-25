@@ -123,6 +123,18 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(this.savesOnWay);
   }
 
+  /** Whether the save names a version that the server lost. */
+  followsHead: (mutationId: string) => Promise<boolean> = () =>
+    Promise.resolve(false);
+
+  followServedHead(
+    _account: string,
+    _workspace: string,
+    mutationId: string,
+  ): Promise<boolean> {
+    return this.followsHead(mutationId);
+  }
+
   private keepMark(key: string, mark: string | undefined): void {
     if (mark === undefined) this.marks.delete(key);
     else this.marks.set(key, mark);

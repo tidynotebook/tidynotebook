@@ -59,5 +59,7 @@ export function localChangeOf(value: unknown): LocalChange | null {
     (accessReset === 'viewer' || accessReset === 'removed')
   )
     return { ...change, accessReset };
+  if (known === 'reset' && record['isRestored'] === true)
+    return { ...change, isRestored: true };
   return change;
 }

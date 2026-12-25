@@ -863,6 +863,16 @@ async function recoverGraph(
   if (read !== 'same') return read;
   if (lacksWords) return 'refused';
   if (await settleByFeed(queue, entry)) return 'done';
+  // An editor can save on a lost version while the device follows the server.
+  if (
+    ctx.history !== undefined &&
+    (await local.followServedHead(
+      accountId,
+      workspaceId,
+      entry.input.mutationId,
+    ))
+  )
+    return 'changed';
   return after === 'waits'
     ? 'refused'
     : keepFailed(local, accountId, ctx, entry, failures, after);
