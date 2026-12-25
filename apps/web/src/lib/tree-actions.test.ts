@@ -55,7 +55,15 @@ await test('the menu of a folder row names the folder and its actions', () => {
   assert.equal(menu.label, 'Actions for the folder Reports');
   assert.deepEqual(
     menu.rows.map((row) => row.id),
-    ['new-note', 'new-folder', 'favourite', 'rename', 'move', 'publish'],
+    [
+      'new-note',
+      'new-folder',
+      'favourite',
+      'rename',
+      'move',
+      'publish',
+      'app-access',
+    ],
   );
   assert.deepEqual(
     menu.pinned.map((row) => row.label),

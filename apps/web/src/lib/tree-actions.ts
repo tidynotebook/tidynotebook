@@ -58,7 +58,7 @@ export function favouriteOf(target: TreeTarget): Favorite {
 
 /** What one row of a tree menu runs. */
 export type TreeAction =
-  NoteMenuAction | 'new-note' | 'new-folder' | 'move-to-trash';
+  NoteMenuAction | 'new-note' | 'new-folder' | 'app-access' | 'move-to-trash';
 
 /** One row of a tree menu, before the screen gives it a glyph and a handler. */
 export type TreeActionRow = Omit<NoteMenuRow, 'id'> & {
@@ -88,6 +88,7 @@ const folderRows = (favourite: boolean): readonly TreeActionRow[] => [
   { id: 'rename', label: 'Rename', icon: 'rename' },
   { id: 'move', label: 'Move to folder', icon: 'move' },
   { id: 'publish', label: 'Publish', icon: 'publish' },
+  { id: 'app-access', label: 'Access for AI apps', icon: 'app-access' },
 ];
 
 /** The rows of the menu of a selection of several rows. */

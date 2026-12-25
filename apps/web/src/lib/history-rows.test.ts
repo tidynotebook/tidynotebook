@@ -98,17 +98,26 @@ await test('a merged version says that it holds changes of another device', () =
     count: { added: 2, removed: 1 },
   });
   assert.equal(
-    rowReading(edited, true),
+    rowReading(edited, { merged: true }),
     '2 lines added, 1 line removed, with changes from another device',
   );
-  assert.equal(rowReading(edited, false), '2 lines added, 1 line removed');
   assert.equal(
-    rowReading({ kind: 'unknown' }, true),
+    rowReading(edited, { merged: false }),
+    '2 lines added, 1 line removed',
+  );
+  assert.equal(
+    rowReading({ kind: 'unknown' }, { merged: true }),
     'Text changed, with changes from another device',
   );
   // A deletion and a first version keep their one message.
-  assert.equal(rowReading({ kind: 'deleted' }, true), 'Note deleted');
-  assert.equal(rowReading({ kind: 'first' }, true), 'First version');
+  assert.equal(
+    rowReading({ kind: 'deleted' }, { merged: true }),
+    'Note deleted',
+  );
+  assert.equal(
+    rowReading({ kind: 'first' }, { merged: true }),
+    'First version',
+  );
 });
 
 await test('the current version states what the server holds', () => {
@@ -137,7 +146,7 @@ await test('an unchanged save and a later checkbox edit have different compariso
   assert.equal(
     rowReading(
       { kind: 'edited', count: countDiffRows(diffBlocks(atSave.hunks)) },
-      false,
+      { merged: false },
     ),
     'No line changed',
   );
@@ -145,4 +154,26 @@ await test('an unchanged save and a later checkbox edit have different compariso
     added: 1,
     removed: 1,
   });
+});
+
+void test('a version of the rename of a tag says so', () => {
+  const change = { kind: 'edited', count: { added: 1, removed: 1 } } as const;
+  const reading = (message: string, merged = false) =>
+    rowReading(change, { merged, message });
+  assert.equal(reading('Renamed #area to #field'), 'Renamed #area to #field');
+  assert.equal(
+    reading('Undid the rename of #area to #京都/a', true),
+    'Undid the rename of #area to #京都/a, with changes from another device',
+  );
+  assert.equal(
+    reading('Keep links after move.'),
+    '1 line added, 1 line removed',
+  );
+  assert.equal(
+    rowReading(
+      { kind: 'deleted' },
+      { merged: false, message: 'Renamed #area to #field' },
+    ),
+    'Note deleted',
+  );
 });
