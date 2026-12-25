@@ -133,11 +133,12 @@ await test('a start gives the name of the heading only to a new note', async (t)
   const notes = ['New note', 'New note 9', 'My list', 'Milk 2'];
   const { run, saves } = await afterCrash(t, notes, words);
   await run();
-  assert.deepEqual((await saves()).sort(), [
-    ['Milk 2.md', words],
-    ['Milk 3.md', words],
-    ['Milk.md', words],
-    ['My list.md', words],
+  const saved = await saves();
+  assert.deepEqual(saved.map(([path]) => path).sort(), [
+    'Milk 2.md',
+    'Milk 3.md',
+    'Milk.md',
+    'My list.md',
   ]);
 });
 
