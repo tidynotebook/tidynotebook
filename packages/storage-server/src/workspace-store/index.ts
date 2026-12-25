@@ -31,6 +31,7 @@ import type {
   WelcomeNoteStore,
   WelcomeNoteTransaction,
 } from '@tidynotebook/core';
+import { settleSearchWords } from '../search-words.ts';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
   isDatabaseUnavailable,
@@ -247,6 +248,8 @@ export type WorkspaceStoreHandle = WorkspaceStore &
       expiredSnapshots: number;
       oldChanges: number;
     }>;
+    /** Brings the words of each workspace up to its notes. */
+    settleSearchWords(): Promise<void>;
     /**
      * Deletes the renames of a tag that can no longer be undone, with the
      * undo work of their notes. Returns the number of deleted rows.
@@ -621,9 +624,8 @@ export function openWorkspaceStore(
       return reportPublication(pool, report);
     },
 
-    async cleanupPublications(cutoff: Date): Promise<PublicationCleanupResult> {
-      return withClient((client) => runPublicationCleanup(client, cutoff));
-    },
+    cleanupPublications: (cutoff) =>
+      withClient((client) => runPublicationCleanup(client, cutoff)),
 
     async probePublicationWrite(): Promise<string> {
       return probePublicationWrite(pool, {
@@ -635,9 +637,8 @@ export function openWorkspaceStore(
       });
     },
 
-    cleanupSync: (now: Date) =>
-      withClient((client) => runSyncCleanup(client, now)),
-
+    cleanupSync: (now) => withClient((client) => runSyncCleanup(client, now)),
+    settleSearchWords: () => settleSearchWords(withClient),
     cleanupTagRenames: () => cleanupTagRenames(withClient),
 
     async readPooledIdentity(): Promise<string | null> {

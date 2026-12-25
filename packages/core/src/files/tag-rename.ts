@@ -238,9 +238,10 @@ export const maxRenameExceptionPageSize = 100;
 const stepMs = 2000;
 /**
  * A step that ends without a word, as in a crash, gives its turn back then.
- * Each note starts this time again.
+ * Each note starts this time again, and a very long note with many earlier
+ * renames can take half of it.
  */
-const stepTurnSeconds = 30;
+const stepTurnSeconds = 60;
 /** The wait of a request that finds another step at work. */
 const otherStepMs = 1000;
 /** The first page of a preview is short, because a person waits for it. */
@@ -469,6 +470,10 @@ async function readRename(
   return rename === undefined ? fail('not_found') : ok(rename);
 }
 
+/** Whether a step of this kind has nothing to do in this state. */
+const isLate = (state: TagRenameState, action: TagRenameAction): boolean =>
+  action === 'rename' ? state !== 'renaming' : state === 'undone';
+
 type NextNotes = {
   readonly rename: TagRename;
   readonly notes: readonly RenamedNote[];
@@ -518,7 +523,7 @@ function nextNotes(
           : rename;
       };
       if (state !== active) {
-        if (action === 'rename' || state === 'undone') return answer([]);
+        if (isLate(state, action)) return answer([]);
         const refusal = await renames.move(renameId, active, days);
         if (refusal !== null) return fail(refusal);
       }
@@ -559,6 +564,17 @@ export async function stepTagRename(
   action: TagRenameAction,
 ): Promise<Result<TagRename>> {
   const scope = { store, actor, workspaceId, stepId: generateUUID(), action };
+  // A step that comes too late takes no turn of the saves of other people.
+  const seen = await store.transact<Result<TagRename>>(
+    actor,
+    workspaceId,
+    async (tx) => {
+      const permitted = await permitWrite(tx, actor, workspaceId);
+      return permitted.ok ? readRename(tx.tagRenames(), renameId) : permitted;
+    },
+    stableRead,
+  );
+  if (!seen.ok || isLate(seen.value.state, action)) return seen;
   const first = await nextNotes(scope, renameId, 'open');
   if (!first.ok) return first;
   const { rename, notes, busy, hasEarlier } = first.value;

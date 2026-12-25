@@ -107,6 +107,7 @@ const rules: Readonly<Record<string, Access>> = {
   note_documents: content('read insert update delete'),
   note_links: content('read insert delete'),
   note_tags: content('read insert update delete'),
+  note_terms: content('read insert update delete'),
   notification_attempts: closed,
   notification_channels: personal('read insert update delete'),
   notification_deliveries: closed,
@@ -132,6 +133,8 @@ const rules: Readonly<Record<string, Access>> = {
   revisions: content('read insert'),
   schedule_requests: closed,
   search_index: content('read insert update delete'),
+  search_word_changes: closed,
+  search_words: closed,
   snapshot_items: {
     owner: 'read insert delete',
     admin: 'read insert delete',
@@ -276,6 +279,7 @@ async function columnsOf(
        from pg_attribute a join pg_type t on t.oid = a.atttypid
       where a.attrelid = $1::regclass and a.attnum > 0
         and not a.attisdropped and a.attgenerated = ''
+        and a.attidentity <> 'a'
       order by a.attnum`,
     [table],
   );

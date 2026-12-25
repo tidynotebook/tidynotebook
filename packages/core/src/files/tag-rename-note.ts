@@ -13,7 +13,6 @@ import type {
 import type {
   EarlierNote,
   EarlierUndo,
-  RenamedNote,
   TagRenameNoteChange,
   TagRenameNoteState,
   TagRenameReason,

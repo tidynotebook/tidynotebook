@@ -17,6 +17,7 @@ export {
   queryParts,
   wordsOf,
 } from './words.ts';
+export { countTerms, folderTerms, noteTitle, termsIn } from './terms.ts';
 export type { NoteSignals } from './signals.ts';
 export { signalBoost } from './signals.ts';
 export type {
