@@ -57,7 +57,7 @@ export type {
   ScreenRect,
   TableMenuOpener,
   TableMenuRequest,
-} from './table-controls.ts';
+} from './table-menu-request.ts';
 export { tableControlLabels } from './table-controls.ts';
 export type { FormatContext } from './format-context.ts';
 export { plainTextContext } from './format-context.ts';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { updatePreferences } from '@tidynotebook/api-client';
+import { changePreferences } from '../../app/shown-account.ts';
 import type { TaskListSort } from '@tidynotebook/core';
 import { useSession } from '../../app/session.ts';
 import type { TaskListId } from './lists.ts';
@@ -19,8 +19,8 @@ export function useTaskListSort(list: TaskListId) {
     setPending(next);
     setFailed(false);
     try {
-      const result = await updatePreferences({
-        body: { tasks: { listSorts: { [list]: next } } },
+      const result = await changePreferences({
+        tasks: { listSorts: { [list]: next } },
       });
       if (!result.data) throw new Error();
       adoptPreferences(result.data);
