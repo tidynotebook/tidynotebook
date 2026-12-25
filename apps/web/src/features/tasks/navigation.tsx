@@ -40,7 +40,7 @@ export function TaskNavigation({
     <Stack as="nav" gap={3} aria-label="Task lists">
       {[taskLists.slice(0, 4), taskLists.slice(4)].map((lists, group) => (
         <Stack key={lists[0]?.id} gap={0.5}>
-          {group === 1 && <SectionHeading label="Assigned" />}
+          {group === 1 && <SectionHeading level={2} label="Assigned" />}
           {lists.map((list) => (
             <TaskNavigationRow
               key={list.id}

@@ -9,7 +9,7 @@ import {
   installationFooterColumns,
   Card,
 } from '@tidynotebook/ui';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import type { LegalDocuments } from '@tidynotebook/api-client';
 
@@ -29,6 +29,7 @@ export function AuthFrame({
   children,
   footer,
   showSignInLink = true,
+  followsForm = false,
 }: {
   readonly title: string;
   readonly description?: ReactNode;
@@ -36,8 +37,17 @@ export function AuthFrame({
   readonly footer?: ReactNode;
   readonly documents?: LegalDocuments | null;
   readonly showSignInLink?: boolean;
+  /**
+   * The screen takes the place of a form in the same page. Its heading takes
+   * the focus that the form had, so a screen reader reads the result.
+   */
+  readonly followsForm?: boolean;
 }): ReactNode {
   const documents = useLegalDocuments(suppliedDocuments);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (followsForm) heading.current?.focus();
+  }, [followsForm]);
   const signIn = footerSignInAddress(useLocation().search);
   const columns = installationFooterColumns(
     documents === null
@@ -73,7 +83,9 @@ export function AuthFrame({
           <Stack gap={1}>
             <Inset
               as="h1"
-              className="text-title-page tracking-heading text-strong"
+              ref={heading}
+              tabIndex={followsForm ? -1 : undefined}
+              className="text-title-page tracking-heading text-strong outline-none"
             >
               {title}
             </Inset>

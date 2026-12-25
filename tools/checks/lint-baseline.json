@@ -429,12 +429,6 @@
       "size": 341
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/password-reset.tsx",
-      "match": "function `ResetPasswordPage`",
-      "size": 162
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
       "match": "async function `submit`",
@@ -811,7 +805,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 534
+      "size": 530
     },
     {
       "rule": "max-lines-per-function",
