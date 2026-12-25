@@ -464,6 +464,22 @@ await test('a new note takes a free name when the other save never goes up', asy
   assert.equal(store.recovery.length, 0);
 });
 
+await test('other saves that go up do not use up the waits of a new note', async () => {
+  const known = [day, { fileId: `other ${day}`, path: 'Party.md' }];
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const pushAt = (time: string) =>
+    push(store, net, known, { dayNotes, clock: at(`10:00:${time}`) });
+  await pushAt('01');
+  for (const time of ['03', '05', '07', '16']) {
+    store.enqueue(save(time, time, { path: `${time}.md` }));
+    await pushAt(time);
+    assert.deepEqual([...store.entries.keys()], ['save-first'], time);
+  }
+  assert.equal(store.entries.get('save-first')?.failed?.count, 2);
+  assert.ok(sent.every((names) => !names.includes(second)));
+});
+
 await test('a new note takes a free name when the server refuses the other name', async () => {
   const store = queued(
     save('mine', 'first', { path: day }),

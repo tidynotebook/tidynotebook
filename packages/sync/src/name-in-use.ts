@@ -1,6 +1,6 @@
 /** What the queue does with a note whose name another note already has. */
 import { maxSegmentBytes, type RevisionInput } from '@tidynotebook/core';
-import type { PassFailures } from './failed-tries.ts';
+import { isDue, type PassFailures } from './failed-tries.ts';
 import type { HeldPath, LocalStore, QueueEntry } from './local-port.ts';
 import type {
   DayNotes,
@@ -164,18 +164,22 @@ function isNameLeft(
 
 /**
  * Lets the save of a new note wait. It goes again when the server accepts
- * another save, or after a time. Answers `false` after the last wait.
+ * another save, or after a time. Answers `false` after the last wait. Only a
+ * wait whose time passed counts.
  */
 async function waitForName(
   { local, accountId, ctx }: NamingQueue,
   { failed, input }: QueueEntry,
 ): Promise<boolean> {
+  const now = (ctx.clock ?? Date.now)();
+  // Another accepted save lets it go again before its time.
+  if (failed !== undefined && !isDue(failed, now)) return true;
   const count = (failed?.count ?? 0) + 1;
   if (count > mostWaits) return false;
   await local.noteFailedTry(accountId, input.mutationId, {
     ...failed,
     count,
-    at: new Date((ctx.clock ?? Date.now)()).toISOString(),
+    at: new Date(now).toISOString(),
     unproved: true,
   });
   return true;
