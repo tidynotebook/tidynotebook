@@ -79,6 +79,8 @@ export function readableNoteName(path: string): string {
 /** One note that a folder link lists. */
 export type PublishedListEntry = {
   readonly name: string;
+  /** The folder of the note below the folder of the link, or `null`. */
+  readonly folder: string | null;
   readonly href: string;
 };
 
@@ -91,6 +93,8 @@ export type PublishedPageView =
   /** One note, with the way back to the list of a folder link. */
   | {
       readonly kind: 'note';
+      /** The name of a note whose text does not start with a heading. */
+      readonly name: string | null;
       /** The sanitized HTML of the note. */
       readonly body: string;
       /** The address of the list of this link, or `null` for a note link. */
@@ -166,7 +170,9 @@ export const lockedHint =
 
 /** The warning that keeps a reader from giving the password of an account. */
 export const lockedWarning = `This is not a sign-in page. Do not enter your ${productName} password or the password of any other account.`;
-export const accessFailedMessage = 'Could not open this link.';
+/** The words are the same for each cause, so they tell nothing about the link. */
+export const accessFailedMessage =
+  'This password did not open the page. Check it, or ask the person who sent you the link.';
 
 /** The words of the empty list of a folder link. */
 export const emptyListSentence = 'This folder holds no notes.';
@@ -365,6 +371,9 @@ export const linkClasses = 'text-accent underline';
 /** The classes of the list of a folder link. */
 const listClasses = 'flex flex-col gap-2 wrap-anywhere';
 
+/** The classes of the folder of a note in that list. */
+const folderClasses = 'text-secondary text-muted';
+
 /** A heading and what it names, one section of a page. */
 const sectionClasses = 'flex flex-col gap-6';
 
@@ -417,6 +426,7 @@ export const publishedDocumentClasses: readonly string[] = [
   noteBodyClasses,
   linkClasses,
   listClasses,
+  folderClasses,
   formClasses,
   passwordFormClasses,
   passwordFieldGroupClasses,
@@ -462,11 +472,7 @@ function gateHeading(heading: string, hint: string, extra = ''): string {
 function mainOf(input: PublishedDocumentInput): string {
   const view = input.view;
   if (view.kind === 'unavailable')
-    return gateHeading(
-      unavailableSentence,
-      unavailableHint,
-      input.accessFailed ? accessFailure() : '',
-    );
+    return gateHeading(unavailableSentence, unavailableHint);
   if (view.kind === 'locked')
     return passwordForm(input.formAction, input.accessFailed === true);
   if (view.kind === 'report')
@@ -483,7 +489,7 @@ function mainOf(input: PublishedDocumentInput): string {
     const items = view.notes
       .map(
         (note) =>
-          `<li><a class="${linkClasses}" href="${escapeAttribute(note.href)}">${escapeText(note.name)}</a></li>`,
+          `<li><a class="${linkClasses}" href="${escapeAttribute(note.href)}"><bdi>${escapeText(note.name)}</bdi></a>${note.folder === null ? '' : ` <span class="${folderClasses}">· <bdi>${escapeText(note.folder)}</bdi></span>`}</li>`,
       )
       .join('\n');
     return [
@@ -499,7 +505,11 @@ function mainOf(input: PublishedDocumentInput): string {
     view.listHref === null
       ? ''
       : `<p><a class="${linkClasses}" href="${escapeAttribute(view.listHref)}">${escapeText(listLinkWords)}</a></p>\n`;
-  return `<div>${back}<article class="${noteBodyClasses}">${view.body}</article></div>`;
+  const name =
+    view.name === null
+      ? ''
+      : `<h1 class="${pageHeadingClasses}" dir="auto">${escapeText(view.name)}</h1>\n`;
+  return `<div>${back}${name}<article class="${noteBodyClasses}" dir="auto">${view.body}</article></div>`;
 }
 
 /**

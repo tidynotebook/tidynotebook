@@ -92,6 +92,7 @@ await test('a link that opens nothing is one short block in the middle', () => {
   // A note keeps the note column, so its text reads at the note measure.
   const note = documentOf({
     kind: 'note',
+    name: null,
     body: '<p>text</p>',
     listHref: null,
   });
@@ -111,16 +112,17 @@ await test('a build with no shell document still answers a readable page', () =>
   assert.ok(html.includes(unavailableSentence));
 });
 
-await test('the list of a folder link names every note and no path', () => {
+await test('the list of a folder link names every note and its folder', () => {
   const html = documentOf({
     kind: 'list',
     notes: [
-      { name: 'Day one', href: '/published/abc?note=1' },
-      { name: 'Day two', href: '/published/abc?note=2' },
+      { name: 'Day one', folder: null, href: '/published/abc?note=1' },
+      { name: 'Day two', folder: 'Week <1>', href: '/published/abc?note=2' },
     ],
   });
-  assert.ok(html.includes('>Day one</a>'));
+  assert.ok(html.includes('><bdi>Day one</bdi></a></li>'));
   assert.ok(html.includes('href="/published/abc?note=2"'));
+  assert.match(html, /Day two<\/bdi><\/a> <span [^>]*>· <bdi>Week &lt;1&gt;</);
   assert.ok(!html.includes('.md'));
 });
 
@@ -133,6 +135,7 @@ await test('an empty folder names what is missing', () => {
 await test('a note of a folder link offers the way back to the list', () => {
   const html = documentOf({
     kind: 'note',
+    name: null,
     body: '<h1>Day one</h1>',
     listHref: '/published/abc',
   });
@@ -140,9 +143,20 @@ await test('a note of a folder link offers the way back to the list', () => {
   assert.ok(html.includes('<h1>Day one</h1>'));
 });
 
+await test('a note with no heading shows its name', () => {
+  const html = documentOf({
+    kind: 'note',
+    name: 'Milk & eggs',
+    body: '',
+    listHref: null,
+  });
+  assert.match(html, /<h1 [^>]*dir="auto">Milk &amp; eggs<\/h1>/);
+});
+
 await test('a note link offers no list, because it opens one note', () => {
   const html = documentOf({
     kind: 'note',
+    name: null,
     body: '<p>text</p>',
     listHref: null,
   });
@@ -153,8 +167,16 @@ await test('every state of the page has the product name as its title', () => {
   const views: readonly PublishedPageView[] = [
     { kind: 'unavailable' },
     { kind: 'locked' },
-    { kind: 'note', body: '<h1>Day one</h1><p>text</p>', listHref: null },
-    { kind: 'list', notes: [{ name: 'Day one', href: '/published/abc' }] },
+    {
+      kind: 'note',
+      name: null,
+      body: '<h1>Day one</h1><p>text</p>',
+      listHref: null,
+    },
+    {
+      kind: 'list',
+      notes: [{ name: 'Day one', folder: null, href: '/published/abc' }],
+    },
     { kind: 'report', reasons: ['spam'] },
     { kind: 'reported' },
   ];
@@ -174,9 +196,11 @@ await test('every state of the page has the product name as its title', () => {
 
 await test('the body of an open note is unchanged and is the only place of its words', () => {
   const body = '<h1>Day one</h1><p>Secret plan</p>';
-  const html = documentOf({ kind: 'note', body, listHref: null });
+  const html = documentOf({ kind: 'note', name: null, body, listHref: null });
   assert.ok(
-    html.includes(`<article class="${noteBodyClasses}">${body}</article>`),
+    html.includes(
+      `<article class="${noteBodyClasses}" dir="auto">${body}</article>`,
+    ),
   );
   // The document writes no heading of its own above the body.
   assert.equal(html.split('<h1').length - 1, 1);
@@ -190,7 +214,12 @@ await test('every state writes the one link preview block in its head', () => {
   const views: readonly PublishedPageView[] = [
     { kind: 'unavailable' },
     { kind: 'locked' },
-    { kind: 'note', body: '<p>text</p>', listHref: '/published/abc' },
+    {
+      kind: 'note',
+      name: null,
+      body: '<p>text</p>',
+      listHref: '/published/abc',
+    },
     { kind: 'list', notes: [] },
     { kind: 'report', reasons: ['spam'] },
     { kind: 'reported' },
@@ -215,7 +244,9 @@ await test('every state writes the one link preview block in its head', () => {
 await test('an address that holds a quote cannot start an attribute', () => {
   const html = documentOf({
     kind: 'list',
-    notes: [{ name: 'One', href: '/published/abc" onload="alert(1)' }],
+    notes: [
+      { name: 'One', folder: null, href: '/published/abc" onload="alert(1)' },
+    ],
   });
   // The quote is escaped, so the value stays inside the one attribute and
   // `onload` is text of that value rather than an attribute of its own.
@@ -263,7 +294,7 @@ await test('every class of the document is one token of the named scale', () => 
 await test('every state of a live link carries the report link, and a closed link does not', () => {
   const reportHref = '/published/abc/report';
   const note = publishedDocument({
-    view: { kind: 'note', body: '<p>x</p>', listHref: null },
+    view: { kind: 'note', name: null, body: '<p>x</p>', listHref: null },
     stylesheets: [],
     formAction: '/published/abc',
     reportHref,
@@ -317,6 +348,7 @@ await test('a note with a diagram names the one diagram script and no inline one
   // page of a note carries it.
   const view: PublishedPageView = {
     kind: 'note',
+    name: null,
     body: '<pre data-diagram="mermaid">graph TD;</pre>',
     listHref: null,
   };
@@ -349,7 +381,12 @@ await test('a note with a diagram names the one diagram script and no inline one
 
 await test('published notes and lists use one footer outside the reading column', () => {
   for (const view of [
-    { kind: 'note', body: '<h1>Trip to Lisbon</h1>', listHref: null },
+    {
+      kind: 'note',
+      name: null,
+      body: '<h1>Trip to Lisbon</h1>',
+      listHref: null,
+    },
     { kind: 'list', notes: [] },
   ] satisfies PublishedPageView[]) {
     const html = publishedDocument({
@@ -387,6 +424,7 @@ await test('published notes and lists use one footer outside the reading column'
 await test('the published fallback uses only installation links and the reading width', () => {
   const html = documentOf({
     kind: 'note',
+    name: null,
     body: '<h1>Lisbon</h1>',
     listHref: null,
   });
