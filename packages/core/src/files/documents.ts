@@ -357,6 +357,7 @@ export async function acceptWithDocuments(
       ...input,
       revisions: work.value.revisions,
       documents: work.value.documents,
+      appAccess: folders.value.appAccess,
     },
     digest,
     superseded,
