@@ -14,6 +14,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 import { displayNoteName } from '../../lib/note-name.ts';
+import { holdNoteTyping } from '../../lib/note-typing.ts';
 
 type CreationScope = { readonly workspaceId: string; active: boolean };
 
@@ -51,6 +52,7 @@ export function useCreateNote(
       if (creating.current?.scope === scope) return;
       const attempt = { scope };
       creating.current = attempt;
+      const typing = holdNoteTyping(accountId);
       const isCurrent = (): boolean =>
         scope.active &&
         currentScope.current === scope &&
@@ -58,6 +60,7 @@ export function useCreateNote(
       const report = (message: string | null): void => {
         onError?.(message);
         if (isCurrent()) setError(message);
+        if (message !== null) typing.failed(message);
       };
       if (store === null || accountId === null) {
         report('Local storage is unavailable, so a note cannot be made.');
@@ -65,8 +68,9 @@ export function useCreateNote(
         return;
       }
       void (async (): Promise<void> => {
-        const madeAt = Date.now();
         try {
+          await typing.ready();
+          const madeAt = Date.now();
           const { createWorkspaceNote } =
             await import('./create-workspace-note.ts');
           const result = await createWorkspaceNote({
@@ -81,7 +85,11 @@ export function useCreateNote(
             return;
           }
           report(null);
-          if (!isCurrent()) return;
+          if (!isCurrent()) {
+            typing.failed('The new note is not open.');
+            return;
+          }
+          typing.opens(result.fileId);
           await navigate(
             `/w/${workspaceId}/notes/${result.fileId}`,
             result.created

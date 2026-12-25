@@ -86,6 +86,11 @@ export {
   toggleTaskSpec,
 } from './commands.ts';
 export {
+  blockBreakAfter,
+  opensAtTextStart,
+  typeEarlyWords,
+} from './early-words.ts';
+export {
   editorTheme,
   editorThemeVariables,
   noteSurfaceStyle,
