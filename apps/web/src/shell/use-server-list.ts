@@ -3,6 +3,7 @@ import { listFiles, type WorkspaceFileSummary } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { problemMessage } from '../app/problem-message.ts';
 import { NoticesContext } from '../app/sync-context.ts';
+import { useWorkspace } from '../app/workspace.ts';
 import {
   fileListPageSize,
   loadNoteList,
@@ -20,6 +21,9 @@ type ServerList = BoundedFiles<WorkspaceFileSummary> &
     readonly expiresAt: number;
   };
 
+/** The server gives this workspace to the account no more. */
+class NoAccess extends Error {}
+
 /** Reads one page of the live files of a workspace. */
 async function readPage(
   workspaceId: string,
@@ -30,6 +34,8 @@ async function readPage(
   },
 ): Promise<FilePageResult<WorkspaceFileSummary>> {
   const result = await listFiles({ path: { workspaceId }, query });
+  if (result.response?.status === 403 || result.response?.status === 404)
+    throw new NoAccess(problemMessage(result.error));
   if (result.error !== undefined || result.data === undefined)
     throw new Error(problemMessage(result.error));
   return { files: result.data.files, nextCursor: result.data.nextCursor };
@@ -84,6 +90,7 @@ export function useServerList(
   readonly reload: () => void;
 } {
   const notices = useContext(NoticesContext);
+  const { reload: reloadWorkspaces } = useWorkspace();
   const [listed, setListed] = useState<ServerList | null>(null);
   // Only the first read shows a placeholder; every later read is a background
   // refresh that keeps the rows a person is looking at.
@@ -166,8 +173,11 @@ export function useServerList(
       .then((list) => {
         if (!cancelled && list !== null) setListed(list);
       })
-      .catch(() => {
-        // Keep the last successful list and the local rows.
+      .catch((error: unknown) => {
+        // Keep the last successful list and the local rows. A workspace that
+        // the person lost leaves the screen with the list of workspaces, and
+        // its next interval can be half a minute away.
+        if (!cancelled && error instanceof NoAccess) reloadWorkspaces();
       })
       .finally(() => {
         if (cancelled) return;
@@ -177,7 +187,7 @@ export function useServerList(
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, read]);
+  }, [workspaceId, read, reloadWorkspaces]);
 
   return { listed, answered, reload };
 }

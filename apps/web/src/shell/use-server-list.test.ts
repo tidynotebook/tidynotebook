@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, useContext, type ReactNode } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
+import { WorkspaceContext } from '../app/workspace-context.ts';
 import { useServerList } from './use-server-list.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -22,9 +23,13 @@ async function openPage(t: TestContext, storeIsOpen = true) {
   let now = Date.parse('2026-01-05T10:00:00.000Z');
   t.mock.method(Date, 'now', () => now);
   const sorts: (string | null)[] = [];
+  let status = 200;
+  let workspaceReads = 0;
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
     sorts.push(/[?&]sort=(\w+)/.exec(request.url)?.[1] ?? null);
-    return Response.json({ files: [], nextCursor: null });
+    return status === 200
+      ? Response.json({ files: [], nextCursor: null })
+      : Response.json({ status, title: 'Refused' }, { status });
   });
   const fake: unknown = {
     readCurrentAt: async () => new Date(now).toISOString(),
@@ -42,6 +47,19 @@ async function openPage(t: TestContext, storeIsOpen = true) {
     ({ reload } = useServerList(store, 'me', 'area'));
     return null;
   }
+  function App(): ReactNode {
+    const value = {
+      ...useContext(WorkspaceContext),
+      reload: () => {
+        workspaceReads += 1;
+      },
+    };
+    return createElement(
+      WorkspaceContext.Provider,
+      { value },
+      createElement(Page),
+    );
+  }
   const root = createRoot(document.createElement('div'));
   t.after(() => act(async () => root.unmount()));
   const settle = async (run: () => void): Promise<(string | null)[]> => {
@@ -51,7 +69,7 @@ async function openPage(t: TestContext, storeIsOpen = true) {
     });
     return sorts.splice(0);
   };
-  assert.deepEqual(await settle(() => root.render(createElement(Page))), [
+  assert.deepEqual(await settle(() => root.render(createElement(App))), [
     'path',
   ]);
   return {
@@ -60,6 +78,12 @@ async function openPage(t: TestContext, storeIsOpen = true) {
       return settle(() => page.dispatchEvent(new page.Event('focus')));
     },
     reload: () => settle(() => reload()),
+    workspaceReadsAfter: async (answer: number) => {
+      status = answer;
+      workspaceReads = 0;
+      await settle(() => reload());
+      return workspaceReads;
+    },
   };
 }
 
@@ -75,4 +99,12 @@ await test('a return to the page does not read the full list while the feed is c
 await test('a return reads the full list when the storage is not open', async (t) => {
   const { returnAfter } = await openPage(t, false);
   assert.deepEqual(await returnAfter(1), ['path']);
+});
+
+await test('a refused list asks for the workspaces at once, and a failed one does not', async (t) => {
+  const { workspaceReadsAfter } = await openPage(t);
+  assert.equal(await workspaceReadsAfter(404), 1);
+  assert.equal(await workspaceReadsAfter(403), 1);
+  assert.equal(await workspaceReadsAfter(500), 0);
+  assert.equal(await workspaceReadsAfter(200), 0);
 });
