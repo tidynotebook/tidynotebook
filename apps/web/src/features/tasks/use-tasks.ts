@@ -91,7 +91,10 @@ export function useTasks(workspaceId: string) {
     });
     const ask = () => {
       read.ask();
-      lastRead.current = read.seen();
+      // After a stop, the read of the next effect shows the change.
+      lastRead.current = read
+        .seen()
+        .then(() => (stopped ? lastRead.current : undefined));
     };
     ask();
     const off = store.subscribe((change) => {
@@ -104,6 +107,7 @@ export function useTasks(workspaceId: string) {
     });
     return () => {
       stopped = true;
+      lastRead.current = undefined;
       read.stop();
       off();
     };

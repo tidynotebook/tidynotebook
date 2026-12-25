@@ -11,8 +11,7 @@ import {
   rowAfterRows,
   rowFocusTarget,
 } from './row-focus.ts';
-import type { TaskCommands } from './task-commands.ts';
-import { occurrenceOf } from './task-edits.ts';
+import { occurrenceOf, type TaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
 
 export type TaskChangePorts = {

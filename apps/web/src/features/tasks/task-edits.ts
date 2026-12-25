@@ -41,31 +41,18 @@ export async function saveEach<T, R>(
   };
 }
 
-/** The first ID of each occurrence that a move of this page renamed. */
-const firstIds = new Map<string, string>();
-
-/**
- * The ID of the occurrence before the moves of this page. A move renames it,
- * and the list can still show the earlier ID when the next press comes.
- */
-export const occurrenceOf = ({ occurrenceId }: Pick<Task, 'occurrenceId'>) =>
-  firstIds.get(occurrenceId) ?? occurrenceId;
-
 export const saveEdits = (commands: Commands, edits: readonly TaskEdit[]) =>
   saveEach(edits, async ({ task, fields }): Promise<SavedEdit> => {
     const mutationId = generateUUID();
-    const nextOccurrenceId = generateUUID();
     await commands.update(
       task,
       {
         kind: 'edit',
         fields,
-        ...(fields.due !== undefined && { nextOccurrenceId }),
+        ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
       },
       { mutationId },
     );
-    if (fields.due !== undefined)
-      firstIds.set(nextOccurrenceId, occurrenceOf(task));
     return { task, fields, mutationId };
   });
 

@@ -58,16 +58,17 @@ async function setUp(
   const roles = new Map([['workspace', 'owner' as const]]);
   const shown: { text: string; undo: ChangeUndo | undefined }[] = [];
   const failures: unknown[] = [];
+  const commands = createTaskCommands({
+    deviceId: 'device',
+    roles,
+    enqueue: (workspaceId, command, follows) =>
+      'taskId' in command && refused.has(command.taskId)
+        ? Promise.reject(new Error('The disk is full.'))
+        : store.tasks.enqueue('me', workspaceId, command, follows),
+  });
   const changes = createTaskChanges(
     {
-      commands: createTaskCommands({
-        deviceId: 'device',
-        roles,
-        enqueue: (workspaceId, command, follows) =>
-          'taskId' in command && refused.has(command.taskId)
-            ? Promise.reject(new Error('The disk is full.'))
-            : store.tasks.enqueue('me', workspaceId, command, follows),
-      }),
+      commands,
       store,
       accountId: 'me',
       roles,
@@ -86,7 +87,7 @@ async function setUp(
       operation: entry.command.operation,
       taskId: 'taskId' in entry.command ? entry.command.taskId : '',
     }));
-  return { changes, shown, failures, queue };
+  return { commands, changes, shown, failures, queue };
 }
 
 type Changes = Awaited<ReturnType<typeof setUp>>;
@@ -263,6 +264,17 @@ await test('a second move works before the list shows the first one', async () =
     ),
     ['2030-12-05', '2030-12-06', '2030-12-05', '2030-12-07', 'completeTask'],
   );
+});
+
+await test('a move works before the list shows a new date from the details', async () => {
+  const device = await setUp([daily]);
+  await device.commands.update(daily, {
+    kind: 'edit',
+    fields: { due: { date: '2030-12-05' } },
+    nextOccurrenceId: 'from-the-details',
+  });
+  await device.changes.reschedule([daily], '2030-12-06');
+  assert.equal((await device.queue()).length, 2);
 });
 
 await test('a second press of a day keeps the undo of the first', async () => {

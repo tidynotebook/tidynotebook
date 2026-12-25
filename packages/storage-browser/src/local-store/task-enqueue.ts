@@ -86,7 +86,12 @@ export function createTaskEnqueue(
     );
     // A list starts its read at the notice, so the notice comes first.
     for (const { accountId, workspaceId } of partitions.values())
-      changed(accountId, workspaceId);
+      try {
+        changed(accountId, workspaceId);
+      } catch {
+        // The commands are saved. A listener that fails must not stop their
+        // callers or the commands after them.
+      }
     for (const write of writes) write.saved();
   }
 

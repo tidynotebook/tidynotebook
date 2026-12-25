@@ -63,3 +63,20 @@ await test('a command that cannot be saved does not take the others with it', as
   assert.deepEqual(await ids('workspace'), ['mutation-1', 'mutation-0']);
   assert.deepEqual(await ids('second'), ['mutation-2']);
 });
+
+await test('a listener that throws stops no command, now or later', async () => {
+  const store = await open();
+  let notices = 0;
+  store.subscribe(({ kind }) => {
+    if (kind !== 'queue') return;
+    notices += 1;
+    if (notices === 1) throw new Error('The listener failed.');
+  });
+  await Promise.all([
+    store.tasks.enqueue('me', 'workspace', rename(0)),
+    store.tasks.enqueue('me', 'workspace', rename(1)),
+  ]);
+  await store.tasks.enqueue('me', 'workspace', rename(2));
+  assert.equal(notices, 2);
+  assert.equal((await store.tasks.list('me', 'workspace')).length, 3);
+});

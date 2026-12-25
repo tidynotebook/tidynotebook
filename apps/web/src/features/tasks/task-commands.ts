@@ -33,6 +33,23 @@ type CommandLink = {
   readonly follows?: string;
 };
 
+/** The first ID of each occurrence that a change of this page renamed. */
+const firstIds = new Map<string, string>();
+
+/**
+ * The ID of the occurrence before the changes of this page. A new date renames
+ * it, and the list can still show the earlier ID when the next press comes.
+ */
+export const occurrenceOf = ({ occurrenceId }: Pick<Task, 'occurrenceId'>) =>
+  firstIds.get(occurrenceId) ?? occurrenceId;
+
+function rememberRename(task: Task, command: UpdateTaskInput['command']) {
+  if (command.kind !== 'edit' || !command.nextOccurrenceId) return;
+  // The ID of an occurrence that a completion made has the version 5.
+  if (task.repeat || command.fields.repeat || task.occurrenceId[14] === '5')
+    firstIds.set(command.nextOccurrenceId, occurrenceOf(task));
+}
+
 export type TaskCommands = ReturnType<typeof createTaskCommands>;
 
 export function createTaskCommands({
@@ -61,12 +78,12 @@ export function createTaskCommands({
   }
 
   /** Changes a task. `task` is the copy that the person saw. */
-  function update(
+  async function update(
     task: ShownTask,
     command: UpdateTaskInput['command'],
     { mutationId, follows }: CommandLink = {},
   ) {
-    return write(
+    const role = await write(
       task.workspaceId,
       {
         operation: 'updateTask',
@@ -76,6 +93,8 @@ export function createTaskCommands({
       follows,
       task.counted,
     );
+    rememberRename(task, command);
+    return role;
   }
 
   return {
