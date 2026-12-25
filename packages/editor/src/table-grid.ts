@@ -634,6 +634,21 @@ function tablePartChanges(
   }
 }
 
+/**
+ * Where the last dash of a delimiter cell starts, and the start of each other
+ * cell. New dashes go before it and a new colon goes after it, so the colon of
+ * one person stays at the end when another person makes the column wider.
+ */
+function lastDash(
+  text: string,
+  row: TableTextRow,
+  { from, to }: TableTextPart,
+): number {
+  return row.key === 'delimiter' && to > from
+    ? text.lastIndexOf('-', to - 1)
+    : from;
+}
+
 /** Diff grammar rows and cells before their padding, preserving exact output. */
 function tableChanges(
   state: EditorState,
@@ -671,7 +686,10 @@ function tableChanges(
       newRow.cells,
     )) {
       gap(oldCellAt, oldCell.from, newCellAt, newCell.from);
-      gap(oldCell.from, oldCell.to, newCell.from, newCell.to);
+      const oldLast = lastDash(before, oldRow, oldCell),
+        newLast = lastDash(after, newRow, newCell);
+      gap(oldCell.from, oldLast, newCell.from, newLast);
+      gap(oldLast, oldCell.to, newLast, newCell.to);
       oldCellAt = oldCell.to;
       newCellAt = newCell.to;
     }
