@@ -5,14 +5,9 @@
  * text, such as `ß` to `ss`. The excerpt is cut from the text that a reader
  * sees, so each place of the folded text is brought back to its place there.
  */
-import {
-  foldText,
-  isPreferred,
-  wordsOf,
-  type ExcerptPart,
-  type QueryPart,
-} from '@tidynotebook/core';
+import type { ExcerptPart } from './service.ts';
 import { typingErrors } from './typing-errors.ts';
+import { foldText, isPreferred, wordsOf, type QueryPart } from './words.ts';
 
 /** How much text an excerpt shows, and how much of it sits before the match. */
 const excerptLength = 240;

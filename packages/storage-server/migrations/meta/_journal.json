@@ -715,6 +715,13 @@
       "when": 1798189287102,
       "tag": "0101_tag_renames",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798192521305,
+      "tag": "0102_note_search",
+      "breakpoints": true
     }
   ]
 }
