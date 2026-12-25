@@ -13,6 +13,12 @@ const clientParts = [
   /^ {4}sse: \{\n(?: {6}\w+: makeSseFn\('[A-Z]+'\),\n)+ {4}\},\n/m,
 ];
 
+const typeParts = [
+  /^ {2}ServerSentEventsResult,\n/m,
+  /(?<=^export type Client = CoreClient<.*), SseFn(?=> &)/m,
+  /^type SseFn = [\s\S]*?;\n\n/m,
+];
+
 function removeEach(source: string, parts: readonly RegExp[]): string {
   return parts.reduce((text, part) => {
     if (!part.test(text))
@@ -33,10 +39,7 @@ export function withoutEventStreams(client: string): string {
 
 /** The types of the client, on which `sse` is then not available. */
 export function withoutEventStreamType(types: string): string {
-  return removeEach(types, [
-    /(?<=^export type Client = CoreClient<.*), SseFn(?=> &)/m,
-    /^type SseFn = [\s\S]*?;\n\n/m,
-  ]);
+  return removeEach(types, typeParts);
 }
 
 /** Removes the event stream calls of the client in `directory`. */

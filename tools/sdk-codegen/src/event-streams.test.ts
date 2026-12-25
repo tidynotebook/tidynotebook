@@ -44,15 +44,24 @@ export const createClient = (): Client => {
 
 await test('the type of the client loses the event streams too', () => {
   assert.equal(
-    withoutEventStreamType(`type SseFn = <TData>(
+    withoutEventStreamType(`import type {
+  ServerSentEventsOptions,
+  ServerSentEventsResult,
+} from '../core/serverSentEvents.gen.ts';
+
+type SseFn = <TData>(
   options: TData,
-) => Promise<TData>;
+) => Promise<ServerSentEventsResult<TData>>;
 
 export type Client = CoreClient<RequestFn, SseFn> & {
   interceptors: Middleware;
 };
 `),
-    `export type Client = CoreClient<RequestFn> & {
+    `import type {
+  ServerSentEventsOptions,
+} from '../core/serverSentEvents.gen.ts';
+
+export type Client = CoreClient<RequestFn> & {
   interceptors: Middleware;
 };
 `,
