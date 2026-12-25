@@ -699,12 +699,11 @@ function tableCommandSpec(
   state: EditorState,
   edit: TableEdit,
   pos: number = state.selection.main.head,
+  table: TableBox | null = tableAt(state, pos),
+  whole = false,
 ): TransactionSpec | null {
-  const whole = wholeTableAt(state, pos);
-  const table = whole ?? tableAt(state, pos);
   if (table === null) return null;
   const at = cellAt(table, pos) ?? { row: 0, column: 0 };
-  if (at === null) return null;
   const data = tableData(state, table);
   const result = edit(data, at);
   if (result === null) return null;
@@ -724,7 +723,8 @@ function tableCommandSpec(
         filter: false,
       };
   }
-  if (whole === null) return null;
+  if (!whole)
+    return tableCommandSpec(state, edit, pos, wholeTableAt(state, pos), true);
   const written = writeTable(result.data);
   const cell = written.cell(result.target);
   const from = table.from + cell.from;

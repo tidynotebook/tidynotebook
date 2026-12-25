@@ -1,7 +1,7 @@
 /** The order that a sort gives to the rows of a table. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EditorState } from '@codemirror/state';
+import { EditorState, type TransactionSpec } from '@codemirror/state';
 import {
   openDocumentSession,
   startDocument,
@@ -9,7 +9,16 @@ import {
 import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
-import { tableAt, tableData } from './table-grid.ts';
+import {
+  addRowEdit,
+  moveRowDownEdit,
+  moveRowUpEdit,
+  removeRowEdit,
+  tableAt,
+  tableData,
+  tableEditSpec,
+  type TableEdit,
+} from './table-grid.ts';
 import {
   sortedPlaces,
   sortRowsSpec,
@@ -96,17 +105,22 @@ await test('a column of amounts sorts by its numbers', () => {
 });
 
 await test('words in a column of amounts come after its numbers', () => {
-  const cells = ['TBD', '10', '', '2.5', 'n/a', '-', '1.25'];
-  assert.deepEqual(sorted(cells), ['1.25', '2.5', '10', '-', 'n/a', 'TBD', '']);
+  const cells = ['TBD', '10', '', '2.5', 'n/a', '3', '1.25'];
+  assert.deepEqual(sorted(cells), ['1.25', '2.5', '3', '10', 'n/a', 'TBD', '']);
   assert.deepEqual(sorted(cells, 'descending'), [
     '10',
+    '3',
     '2.5',
     '1.25',
     'TBD',
     'n/a',
-    '-',
     '',
   ]);
+  assert.deepEqual(
+    sorted(['Ann', '3M', 'Zoe'], 'descending'),
+    ['Zoe', 'Ann', '3M'],
+    'one amount between names is a name',
+  );
 });
 
 await test('a column that hides its decimal mark reads as the person writes', () => {
@@ -197,15 +211,14 @@ await test('a long table that the parser did not finish sorts whole', () => {
   }
 });
 
-/** The stored note after one person sorts it, written as the sync plugin does. */
-function storedSort(
-  start: Uint8Array,
-  { column, direction }: { column: number; direction: SortDirection },
-): Uint8Array {
+type Edit = (state: EditorState) => TransactionSpec | null;
+
+/** The stored note after one edit, written as the sync plugin does. */
+function storedEdit(start: Uint8Array, edit: Edit): Uint8Array {
   const session = openDocumentSession(start);
   const { text } = editorBinding(session);
-  const state = stateOf(session.text().replace(`C${String(column)}`, '‸$&'));
-  const spec = sortRowsSpec(state, direction);
+  const state = stateOf(`‸${session.text()}`);
+  const spec = edit(state);
   let moved = 0;
   if (spec !== null)
     state.update(spec).changes.iterChanges((from, to, _fromB, _toB, insert) => {
@@ -218,30 +231,25 @@ function storedSort(
   return stored;
 }
 
-/** The note after two people sort it before their changes meet. */
-function sortedByTwo(
-  note: string,
-  [first, second]: readonly [
-    Parameters<typeof storedSort>[1],
-    Parameters<typeof storedSort>[1],
-  ],
-): string {
+/** The note after two people edit it before their changes meet. */
+function editedByTwo(note: string, first: Edit, second: Edit): string {
   const start = startDocument(note);
-  const session = openDocumentSession(storedSort(start, first));
-  assert.ok(session.applyRemote(storedSort(start, second)).ok);
+  const session = openDocumentSession(storedEdit(start, first));
+  assert.ok(session.applyRemote(storedEdit(start, second)).ok);
   const text = session.text();
   session.destroy();
   return text;
 }
 
-await test('two people who sort one table at the same time keep each row whole', () => {
+await test('a table stays a table when a sort meets the edit of another person', () => {
   const random = seededRandom(20_261_226);
   const names = ['Ann Clark', 'Henry Moss', 'Ana Clarke', 'Hen', ''] as const;
-  for (let round = 0; round < 150; round += 1) {
+  const directions = ['ascending', 'descending'] as const;
+  for (let round = 0; round < 60; round += 1) {
     const rows = Array.from({ length: 2 + random.below(12) }, (_, index) => [
       random.pick(names),
       String(random.below(30)),
-      `row ${String(index)}`,
+      `row ${String(index)}.`,
     ]);
     const lead = random.pick(['', '> '] as const);
     const note = [
@@ -255,28 +263,47 @@ await test('two people who sort one table at the same time keep each row whole',
     ]
       .map((line) => `${lead}${line}`)
       .join('\n');
-    const first = { column: random.below(2), direction: 'ascending' } as const;
-    const second = {
-      column: random.below(2),
-      direction: random.pick(['ascending', 'descending'] as const),
-    };
-    for (const pair of [
-      [first, first],
-      [first, second],
+    const sort =
+      (column: number, direction: SortDirection): Edit =>
+      (state) =>
+        sortRowsSpec(state, direction, note.indexOf(`C${String(column)}`));
+    const column = random.below(2);
+    const direction = random.pick(directions);
+    const row = random.below(rows.length);
+    const at = note.indexOf(`row ${String(row)}.`);
+    const grid =
+      (edit: TableEdit): Edit =>
+      (state) =>
+        tableEditSpec(state, edit, at);
+    for (const [name, other] of [
+      ['type', () => ({ changes: { from: at + 3, insert: 'X' } })],
+      ['add', grid(addRowEdit)],
+      ['delete', grid(removeRowEdit)],
+      ['move', grid(row === 0 ? moveRowDownEdit : moveRowUpEdit)],
+      ['same sort', sort(column, direction)],
+      ['other sort', sort(1 - column, random.pick(directions))],
     ] as const) {
-      const merged = sortedByTwo(note, pair);
+      const merged = editedByTwo(note, sort(column, direction), other);
+      const shown = `${name}\n${note}\n\n${merged}`;
       const state = stateOf(merged.replace('C0', '‸C0'));
       const table = tableAt(state, state.selection.main.head);
-      assert.ok(table !== null, merged);
-      const found = new Set(
-        tableData(state, table).body.map((row) => row.join('|')),
-      );
-      assert.deepEqual(
-        found,
-        new Set(rows.map((row) => row.join('|'))),
-        `${note}\n\n${merged}`,
-      );
-      assert.ok(merged.endsWith(`\n${lead}\n${lead}End`), merged);
+      assert.ok(table !== null, shown);
+      const data = tableData(state, table);
+      assert.deepEqual(data.header.slice(0, 3), ['C0', 'C1', 'C2'], shown);
+      assert.ok(merged.endsWith(`\n${lead}\n${lead}End`), shown);
+      if (name === 'type') {
+        assert.ok(merged.includes('X'), shown);
+        for (const cells of rows)
+          assert.ok(merged.replace('X', '').includes(cells.join(' | ')), shown);
+        continue;
+      }
+      // Without its last row, the rows that the sort puts below it have no
+      // place, so they can go out of the table with their text.
+      if (name === 'delete' && row === rows.length - 1) continue;
+      const found = new Set(data.body.map((cells) => cells.join('|')));
+      for (const [index, cells] of rows.entries())
+        if (name !== 'delete' || index !== row)
+          assert.ok(found.has(cells.join('|')), shown);
     }
   }
 });

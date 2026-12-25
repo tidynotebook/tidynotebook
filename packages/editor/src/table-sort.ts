@@ -79,7 +79,7 @@ function decimalMark(
 
 /**
  * The number of each amount in a column, with `null` for a word. The result
- * is `null` when the column has no amounts of one unit.
+ * is `null` when most of the cells are no amounts of one unit.
  */
 function numbersOf(
   texts: readonly string[],
@@ -87,6 +87,8 @@ function numbersOf(
 ): readonly (number | null)[] | null {
   const amounts = texts.map(readAmount);
   const read = amounts.filter((value) => value !== null);
+  if (read.length * 2 <= texts.filter((text) => text !== '').length)
+    return null;
   if (new Set(read.map(({ unit }) => unit)).size !== 1) return null;
   const mark = decimalMark(read, locale);
   if (mark === null) return null;
@@ -166,6 +168,12 @@ function longestRise(places: readonly number[]): readonly number[] {
  * Each row that moves is removed and written again as a whole line, and all
  * other text stays. A diff by letter would mix the letters of different rows
  * when two people sort the same table before their changes meet.
+ *
+ * A row goes with the line break after it and the quote mark there, as in the
+ * other commands of a table. A row with the line break before it would share a
+ * line break with their rows, and two rows would become one. The last row has
+ * no line break after it in the table, so it always keeps its line, and rows
+ * go below it.
  */
 export function sortRowsSpec(
   state: EditorState,
@@ -175,48 +183,53 @@ export function sortRowsSpec(
   const table = wholeTableAt(state, pos);
   if (table === null) return null;
   const at = cellAt(table, pos) ?? { row: 0, column: 0 };
+  const { body, lead } = tableData(state, table);
   const places = sortedPlaces(
-    tableData(state, table).body.map((row) => row[at.column] ?? ''),
+    body.map((row) => row[at.column] ?? ''),
     direction,
   );
   if (places.every((place, index) => place === index)) return null;
 
-  const lines = table.rows
-    .filter((row) => row.kind === 'body')
-    .map((row) => state.doc.lineAt(row.from));
-  const start = lines[0]?.from ?? table.to;
-  const sorted = places.flatMap((place) => lines[place] ?? []);
-  const textOf = (from: number, to: number): string =>
-    sorted
-      .slice(from, to)
-      .map((line) => `\n${line.text}`)
-      .join('');
-
-  const changes: { from: number; to: number; insert: string }[] = [];
+  const rows = table.rows
+    .filter(({ kind }) => kind === 'body')
+    .map(({ from }) => ({ from, to: state.doc.lineAt(from).to }));
+  const separator = `\n${lead}`;
+  const sorted = places.flatMap((place) => {
+    const row = rows[place];
+    return row === undefined ? [] : [state.sliceDoc(row.from, row.to)];
+  });
+  const last = places.indexOf(rows.length - 1);
+  const specs: { from: number; to?: number; insert: string }[] = [];
   let oldRow = 0;
   let newRow = 0;
-  const moveUpTo = (oldEnd: number, newEnd: number): void => {
-    const from = (lines[oldRow]?.from ?? table.to + 1) - 1;
-    const to = oldEnd > oldRow ? (lines[oldEnd - 1]?.to ?? from) : from;
-    const insert = textOf(newRow, newEnd);
-    if (to > from || insert !== '') changes.push({ from, to, insert });
-  };
-  for (const kept of longestRise(places)) {
+  for (const kept of longestRise(places.slice(0, last + 1))) {
     const place = places[kept] ?? 0;
-    moveUpTo(place, kept);
+    const from = rows[oldRow]?.from ?? table.to;
+    const to = rows[place]?.from ?? from;
+    const insert = sorted
+      .slice(newRow, kept)
+      .map((row) => `${row}${separator}`)
+      .join('');
+    if (to > from || insert !== '') specs.push({ from, to, insert });
     oldRow = place + 1;
     newRow = kept + 1;
   }
-  moveUpTo(lines.length, sorted.length);
+  const below = sorted.slice(last + 1).map((row) => `${separator}${row}`);
+  if (below.length > 0)
+    specs.push({ from: rows.at(-1)?.to ?? table.to, insert: below.join('') });
 
+  const changes = state.changes(specs);
   const row = table.rows.filter(({ kind }) => kind !== 'delimiter')[at.row];
   const caret = row?.cells[at.column]?.textTo ?? pos;
-  const line = lines[at.row - 1];
-  const moved =
-    line === undefined
-      ? caret
-      : start +
-        textOf(0, places.indexOf(at.row - 1)).length +
-        (caret - line.from);
-  return { changes, selection: { anchor: moved }, filter: false };
+  if (at.row === 0)
+    return { changes, selection: { anchor: caret }, filter: false };
+  const line = state.doc.lineAt(caret);
+  const next = changes
+    .apply(state.doc)
+    .line(line.number - at.row + 1 + places.indexOf(at.row - 1));
+  return {
+    changes,
+    selection: { anchor: next.to - (line.to - caret) },
+    filter: false,
+  };
 }
