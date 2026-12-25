@@ -6,13 +6,22 @@ import {
 } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
 import { observeDocument } from '@tidynotebook/storage-browser';
-import { base64, bytesOfBase64 } from '@tidynotebook/sync';
+import {
+  appAccessNews,
+  base64,
+  bytesOfBase64,
+  type AppAccessNews,
+} from '@tidynotebook/sync';
 import { problemMessage } from '../../app/problem-message.ts';
 import { undoOf, type AppRun } from '../../lib/app-changes.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 
 export type UndoOutcome =
-  | { readonly ok: true; readonly revisions: readonly AcceptedRevision[] }
+  | {
+      readonly ok: true;
+      readonly revisions: readonly AcceptedRevision[];
+      readonly news?: AppAccessNews | null;
+    }
   | {
       readonly ok: false;
       /** The page does not show the present state of the note. */
@@ -96,7 +105,7 @@ async function sendUndo(run: AppRun, deviceId: string): Promise<UndoOutcome> {
     });
     return data === undefined
       ? refused(error)
-      : { ok: true, revisions: data.revisions };
+      : { ok: true, revisions: data.revisions, news: appAccessNews(data) };
   }
   const { data: read, error: unread } = await getFile({
     path,

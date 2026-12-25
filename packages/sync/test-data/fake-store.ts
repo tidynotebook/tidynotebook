@@ -618,22 +618,6 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(false);
   }
 
-  setAttachmentPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isAttachmentPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  setHistoryPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isHistoryPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
   clearIdleAccounts(): Promise<readonly string[]> {
     return Promise.reject(new Error('the engine never clears other accounts'));
   }

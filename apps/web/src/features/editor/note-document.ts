@@ -195,7 +195,7 @@ export function createNoteDocument({
     },
     stored: () => stored,
     merge: (bytes) => mergeWork(source(), note.epoch, bytes, true, stored),
-    saveDraft: (draft) => source().store.saveDraft(draft),
+    saveDraft: (draft) => source().store.saveDraft(draft, stored),
     remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
       source().readOnly
@@ -205,6 +205,7 @@ export function createNoteDocument({
         : source().store.checkpoint(draft, saveCheckpointMessage, {
             kind: 'document',
             epoch: note.epoch,
+            wasStored: stored,
           }),
     draftOwed,
     frame,
@@ -218,7 +219,7 @@ export function createNoteDocument({
   const stateDraft = async (draft: Draft): Promise<void> => {
     if (!source().openedDraft || work.frozen()) return;
     try {
-      await source().store.saveDraft(draft);
+      await source().store.saveDraft(draft, stored);
     } catch {
       // The draft stays as it was, and the next draft write states it.
     }
@@ -234,6 +235,7 @@ export function createNoteDocument({
       source()
         .store.saveDraft(
           stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+          stored,
         )
         .catch(() => {
           // An earlier draft of these words can be in the store.

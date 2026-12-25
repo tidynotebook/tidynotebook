@@ -11,6 +11,7 @@
  * `notesapp.<name>:<account>`, and a workspace can follow the account.
  */
 export const accountRecords = [
+  'app-access',
   'closed-sections',
   'daily-notes',
   'empty-folders',
