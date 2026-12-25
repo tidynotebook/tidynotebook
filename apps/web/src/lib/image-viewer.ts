@@ -244,8 +244,8 @@ export function closesOnRelease(press: {
 
 /** The widths that a person can choose, in CSS pixels. */
 const widthSteps = [
-  { id: 'width-small', label: 'Small', width: 200 },
-  { id: 'width-medium', label: 'Medium', width: 400 },
+  { id: 'width-small', label: 'Small width', width: 200 },
+  { id: 'width-medium', label: 'Medium width', width: 400 },
   { id: 'width-usual', label: 'Usual width', width: null },
 ] as const;
 
