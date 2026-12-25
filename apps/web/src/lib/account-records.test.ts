@@ -52,6 +52,11 @@ const choicesOf = (account: string) => ({
   [`notesapp.plan-storage.${account}`]: 'closed',
   [`notesapp.setup-hint.mail.${account}`]: 'dismissed',
 });
+const unsentOf = (account: string) => ({
+  [`notesapp.folder-moves:${account}:one`]: 'x',
+  [`notesapp.returned-notes:${account}:one`]: 'x',
+  [`notesapp.returned-words:${account}:one`]: 'x',
+});
 const device = {
   'notesapp.theme': 'dark',
   'notesapp.theme-family': 'nord',
@@ -95,7 +100,7 @@ await test('a sign-out that keeps the work leaves what waits and the choices of 
     ...device,
     ...choicesOf('a'),
     'notesapp.favourites:a:one': waiting,
-    'notesapp.folder-moves:a:one': 'x',
+    ...unsentOf('a'),
     [unsentDisplayKey]: '{"a":{"textSize":18}}',
   });
 });
@@ -114,7 +119,7 @@ await test('a sign-in keeps its own records, and the folders of an older version
     ...look,
     ...recordsOf('b', sent),
     ...choicesOf('a'),
-    'notesapp.folder-moves:a:one': 'x',
+    ...unsentOf('a'),
     'notesapp.empty-folders:b:three': '["Later"]',
   });
 });

@@ -27,6 +27,8 @@ export const accountRecords = [
   'opened-notes',
   'plan-storage',
   'recent-folders',
+  'returned-notes',
+  'returned-words',
   'setup-hint',
   'templates',
   'workspace',
@@ -66,7 +68,10 @@ export const deviceRecords = [
 ] as const;
 
 /** The records of one tab that go with the account, before their variable part. */
-export const accountTabRecords = ['notesapp.last-route.'] as const;
+export const accountTabRecords = [
+  'notesapp.last-route.',
+  'notesapp.returned-notes:',
+] as const;
 
 /** The records of one tab that a sign-out leaves. */
 export const tabRecords = [
@@ -109,10 +114,16 @@ const choices: readonly AccountRecord[] = [
   'workspace',
 ];
 
+/** The records of work that the server does not have yet. */
+const unsentWork: readonly AccountRecord[] = [
+  'folder-moves',
+  'returned-notes',
+  'returned-words',
+];
+
 /** Whether a record stays for the next sign-in of its account. */
 function stays(name: AccountRecord, source: string | null): boolean {
-  // The moves and the favourites that wait are work the server does not have.
-  if (name === 'folder-moves' || choices.includes(name)) return true;
+  if (unsentWork.includes(name) || choices.includes(name)) return true;
   return (
     name === 'favourites' && (parseFavourites(source)?.pending.length ?? 0) > 0
   );

@@ -41,6 +41,27 @@ await test('the page keeps an imported theme until the account answers, and leav
   assert.equal(page.localStorage.getItem(importedPaletteStorageKey), null);
 });
 
+await test('a paint before the account answers does not bring back a theme that a sign-out removed', (t) => {
+  const storage = page.localStorage;
+  createThemePainter()({ familyId, appearance: 'dark', themes: [imported] });
+  const swap = (value: unknown) =>
+    Object.defineProperty(page, 'localStorage', { value, configurable: true });
+  t.after(() => swap(storage));
+  swap({
+    // Another tab signs out directly after this read.
+    getItem: (key: string) => {
+      const value = storage.getItem(key);
+      if (key === importedPaletteStorageKey) storage.removeItem(key);
+      return value;
+    },
+    setItem: (key: string, value: string) => storage.setItem(key, value),
+    removeItem: (key: string) => storage.removeItem(key),
+  });
+  const paint = createThemePainter();
+  assert.equal(paint({ familyId, appearance: 'dark', themes: null }), familyId);
+  assert.equal(storage.getItem(importedPaletteStorageKey), null);
+});
+
 await test('a choice paints its appearance and its family', () => {
   const paint = createThemePainter();
   assert.equal(

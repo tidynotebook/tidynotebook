@@ -61,12 +61,15 @@ export function createThemePainter(): ThemePainter {
         window.localStorage.getItem('notesapp.display'),
         theme.id,
       );
-      if (isImportedFamilyId(family.id))
+      if (!isImportedFamilyId(family.id))
+        window.localStorage.removeItem(importedPaletteStorageKey);
+      // The kept theme is there already, and a sign-out in another tab can
+      // remove it at this moment.
+      else if (themes !== null)
         window.localStorage.setItem(
           importedPaletteStorageKey,
           inlineImportedFamily(family),
         );
-      else window.localStorage.removeItem(importedPaletteStorageKey);
     } catch {
       // The palette still applies. Only the next first paint differs.
     }
