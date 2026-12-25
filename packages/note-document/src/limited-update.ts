@@ -64,9 +64,8 @@ export function applyUpdateWithin(
 /**
  * Applies one update to a stored document, or refuses it.
  *
- * The work of a load depends on the order in which Yjs takes the writers, and
- * one letter can change that order. So the update answers only for the work
- * that it needs itself.
+ * The update answers only for the work that it needs itself, so a small edit
+ * never pays for the work that the note holds already.
  */
 export function saveUpdateWithin(
   document: Uint8Array,

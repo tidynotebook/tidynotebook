@@ -48,10 +48,9 @@ function domainCode(refusal: DocumentRefusal): DomainErrorCode {
 }
 
 /**
- * The work that a save and a stored note may need. One million is about a
- * twentieth of a second of one processor. Two devices that each wrote 2,800
- * separate lines at one place of a note, without a connection, stay below
- * `update`.
+ * The work that a save and a stored note may need. Several devices that write
+ * in one note for a whole day without a connection need less than a quarter of
+ * `update` when they join.
  */
 export const documentWorkLimits: WorkLimits = {
   update: 8_000_000,

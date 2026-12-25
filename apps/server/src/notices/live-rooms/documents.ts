@@ -8,9 +8,9 @@ import { liveBounds } from '../live-bounds.ts';
 import type { LiveState, Room } from './state.ts';
 
 /**
- * Applies one update to the document of a room. A message of a peer gets less
- * work than a save, because a peer can send many. The peer then leaves the
- * room, and its next save carries the text.
+ * Applies one update to the document of a room. A live message may need less
+ * work than a save. Past that limit the peer leaves the room, and its next save
+ * carries the text.
  */
 export function applyUpdate(
   state: LiveState,
