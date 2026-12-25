@@ -355,7 +355,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 292
+      "size": 267
     },
     {
       "rule": "complexity",
