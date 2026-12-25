@@ -360,10 +360,25 @@ void test('a change names only the files that apps can change after it', async (
   assert.equal(folders.news, undefined);
 });
 
-void test('a note that goes to Trash from another place loses the mark too', async () => {
+void test('a note that goes to Trash from another place gives no news and no mark', async () => {
+  const folders = new Folders(
+    ['Work'],
+    ['Work/a.md', 'Work/b.md', 'Open/c.md'],
+  );
+  await folders.change(person, {
+    'Work/a.md': ['Open/a.md'],
+    'Work/b.md': ['New/b.md'],
+  });
+  assert.equal(folders.news, undefined);
+  assert.deepEqual(folders.marked, ['Work']);
+});
+
+void test('a followed mark goes when its last note goes to Trash in another place', async () => {
   const folders = new Folders(['Work'], ['Work/a.md', 'Open/b.md']);
+  await folders.change(person, { 'Work/a.md': 'New/a.md' });
+  assert.deepEqual(folders.marked, ['New', 'Work']);
   await folders.change(person, { 'Work/a.md': ['Open/a.md'] });
-  assert.deepEqual(folders.news?.openedFileIds, ['Work/a.md']);
+  assert.deepEqual(folders.marked, ['Work']);
 });
 
 void test('many moves of one note leave no marks behind', async () => {

@@ -12,23 +12,17 @@ import { isInsideFolder } from './folder-selection.ts';
 import { folderOf } from './note-name.ts';
 import { isReadOnly } from './read-only-folders.ts';
 
-export type AppAccessNotice =
-  /** Apps can change these files now. */
-  | { readonly kind: 'opened'; readonly files: readonly OpenedFile[] }
-  /** The new folder took the mark of a folder that is still marked. */
-  | { readonly kind: 'copied'; readonly folder: string };
-
 /**
- * The messages that are still true with the present marks.
+ * The news that are still true with the present marks.
  *
  * After a rename the mark goes from the old name of the folder to the new one,
- * so the new name then followed no other folder.
+ * so the new name then followed no other folder. A folder below another new one
+ * needs no message of its own.
  */
-export function appAccessNotices(
+export function trueAppAccess(
   marks: readonly ReadOnlyFolder[],
   { opened, markedFolders }: AppAccessNews,
-): readonly AppAccessNotice[] {
-  const files = opened.filter(({ path }) => !isReadOnly(marks, folderOf(path)));
+): AppAccessNews {
   const marked = new Set(marks.map(({ path }) => path));
   const copied = marks
     .filter(
@@ -38,15 +32,25 @@ export function appAccessNotices(
         markedFolders.includes(path),
     )
     .map(({ path }) => path);
-  return [
-    ...(files.length > 0 ? [{ kind: 'opened', files } as const] : []),
-    ...copied
-      .filter(
-        (path) =>
-          !copied.some(
-            (above) => above !== path && isInsideFolder(path, above),
-          ),
-      )
-      .map((folder) => ({ kind: 'copied', folder }) as const),
-  ];
+  return {
+    opened: opened.filter(({ path }) => !isReadOnly(marks, folderOf(path))),
+    markedFolders: copied.filter(
+      (path) =>
+        !copied.some((above) => above !== path && isInsideFolder(path, above)),
+    ),
+  };
+}
+
+/**
+ * The opened files with their present paths. A person can move a file back
+ * before they close the message.
+ */
+export function openedNow(
+  marks: readonly ReadOnlyFolder[],
+  opened: readonly OpenedFile[],
+  paths: ReadonlyMap<string, string>,
+): readonly OpenedFile[] {
+  return opened
+    .map(({ fileId, path }) => ({ fileId, path: paths.get(fileId) ?? path }))
+    .filter(({ path }) => !isReadOnly(marks, folderOf(path)));
 }

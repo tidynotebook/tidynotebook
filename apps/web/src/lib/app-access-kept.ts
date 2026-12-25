@@ -55,6 +55,20 @@ export function withAppAccess(
   };
 }
 
+/** The news that stay after the person closed the message of some of them. */
+export function withoutAppAccess(
+  kept: AppAccessNews,
+  closed: AppAccessNews,
+): AppAccessNews {
+  const files = new Set(closed.opened.map(({ fileId }) => fileId));
+  return {
+    opened: kept.opened.filter(({ fileId }) => !files.has(fileId)),
+    markedFolders: kept.markedFolders.filter(
+      (folder) => !closed.markedFolders.includes(folder),
+    ),
+  };
+}
+
 const listeners = new Set<() => void>();
 
 export function addAppAccess(
@@ -67,12 +81,18 @@ export function addAppAccess(
   for (const listener of [...listeners]) listener();
 }
 
-/** Hears news of this tab and of the others. Answers what stops it. */
-export function onAppAccess(listener: () => void): () => void {
+/**
+ * Hears news of this tab and of the others, and a message that another tab
+ * closed. Answers what stops it.
+ */
+export function onAppAccess(key: string, listener: () => void): () => void {
+  const onStorage = (event: StorageEvent): void => {
+    if (event.key === key || event.key === null) listener();
+  };
   listeners.add(listener);
-  window.addEventListener('storage', listener);
+  window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener('storage', listener);
+    window.removeEventListener('storage', onStorage);
   };
 }

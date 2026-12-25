@@ -124,7 +124,10 @@ type NewPlace = {
   readonly folders: readonly string[];
 };
 
-/** A marked folder that notes leave, and where they go. */
+/**
+ * A marked folder that notes leave, and where they go. A note that is in Trash
+ * after the change is not one of these notes, because no folder shows it.
+ */
 type Departure = {
   readonly from: ReadOnlyFolder;
   readonly to: readonly NewPlace[];
@@ -162,13 +165,16 @@ function departures(
   const tips = new Map(revisions.map((tip) => [tip.fileId, tip]));
   return marks.flatMap((from) => {
     const to: NewPlace[] = [];
-    for (const [fileId, { path }] of tips) {
+    let left = false;
+    for (const [fileId, { path, deleted }] of tips) {
       const old = heads.get(fileId)?.path;
       if (old === undefined || !isBelow(from.path, old)) continue;
       if (isBelow(from.path, path)) continue;
+      left = true;
+      if (deleted) continue;
       to.push({ fileId, path, folders: newNames(from.path, old, path) });
     }
-    return to.length > 0 ? [{ from, to }] : [];
+    return left ? [{ from, to }] : [];
   });
 }
 

@@ -1,23 +1,28 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Toast } from '@tidynotebook/ui';
+import { Button, Toast, ToastStack } from '@tidynotebook/ui';
 import {
   listReadOnlyFolders,
   removeReadOnlyFolder,
+  type ReadOnlyFolder,
 } from '@tidynotebook/api-client';
-import { appAccessNotices, type AppAccessNotice } from '../lib/app-access.ts';
+import { openedNow, trueAppAccess } from '../lib/app-access.ts';
 import {
   appAccessKey,
   keepAppAccess,
   loadAppAccess,
+  withoutAppAccess,
 } from '../lib/app-access-kept.ts';
 import { settingsAnswer } from '../lib/member-settings.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
-import type { OpenedFile } from '@tidynotebook/sync';
+import type { AppAccessNews, OpenedFile } from '@tidynotebook/sync';
+import { useFiles } from './files-context.ts';
 import { folderMovesKey, loadFolderMoves } from './folder-moves-kept.ts';
 
 const noticeMs = 8000;
 const shortWaitMs = 1000;
 const retryMs = 30_000;
+/** A folder whose mark cannot go to the server must not hold the messages. */
+const folderWaitMs = 30_000;
 const answerLimitMs = 20_000;
 
 /** `kept` for a mark that a person set in the meantime, which stays. */
@@ -61,8 +66,10 @@ function CopiedMarkToast({
 
   useEffect(() => {
     if (held || busy) return;
-    const timer = window.setTimeout(() => done.current(), noticeMs);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) done.current();
+    }, noticeMs);
+    return () => window.clearInterval(timer);
   }, [held, busy, undone]);
 
   const undo = async (): Promise<void> => {
@@ -111,7 +118,12 @@ function openedText(files: readonly OpenedFile[]): string {
     : `AI apps can change ${String(files.length)} notes now. They are not in a read-only folder any more.`;
 }
 
-/** Shows what files that left a read-only folder permit to apps now. */
+/**
+ * Shows what files that left a read-only folder permit to apps now.
+ *
+ * The news stay on the device until the person closes their message, so a
+ * reload or another workspace does not lose one.
+ */
 export function AppAccessMessages({
   accountId,
   workspaceId,
@@ -119,26 +131,35 @@ export function AppAccessMessages({
 }: {
   readonly accountId: string;
   readonly workspaceId: string;
-  /** Grows with each answer of the server that has news. */
+  /** Grows with each change of the kept news. */
   readonly added: number;
 }): ReactNode {
-  const [notices, setNotices] = useState<readonly AppAccessNotice[]>([]);
+  const { notes } = useFiles();
+  const [shown, setShown] = useState<{
+    readonly marks: readonly ReadOnlyFolder[];
+    readonly news: AppAccessNews;
+  } | null>(null);
+  const key = appAccessKey(accountId, workspaceId);
 
   useEffect(() => {
-    const key = appAccessKey(accountId, workspaceId);
     let closed = false;
     let running = false;
     let timer: number | undefined;
+    const foldersUntil = Date.now() + folderWaitMs;
     async function look(): Promise<void> {
+      const kept = loadAppAccess(key);
+      if (kept.opened.length + kept.markedFolders.length === 0) {
+        setShown(null);
+        return;
+      }
       // The mark of a renamed folder still goes to its new name, and the tab
       // that sends the changes is possibly not the one that the person reads.
       const folders = loadFolderMoves(folderMovesKey(accountId, workspaceId));
-      if (folders.moves.length + folders.marks.length > 0 || document.hidden) {
+      const waits = folders.moves.length + folders.marks.length > 0;
+      if (document.hidden || (waits && Date.now() < foldersUntil)) {
         timer = window.setTimeout(start, shortWaitMs);
         return;
       }
-      const kept = loadAppAccess(key);
-      if (kept.opened.length + kept.markedFolders.length === 0) return;
       const answer = settingsAnswer(
         await listReadOnlyFolders({
           path: { workspaceId },
@@ -155,27 +176,11 @@ export function AppAccessMessages({
         timer = window.setTimeout(start, retryMs);
         return;
       }
-      // News that came during the request waits for the next look.
-      const now = loadAppAccess(key);
-      const later = {
-        opened: now.opened.filter(
-          ({ fileId, path }) =>
-            !kept.opened.some(
-              (one) => one.fileId === fileId && one.path === path,
-            ),
-        ),
-        markedFolders: now.markedFolders.filter(
-          (folder) => !kept.markedFolders.includes(folder),
-        ),
-      };
-      keepAppAccess(key, later);
-      const found = appAccessNotices(
-        answer.kind === 'stored' ? answer.settings : [],
-        kept,
-      );
-      setNotices((current) => [...current, ...found]);
-      if (later.opened.length + later.markedFolders.length > 0)
-        timer = window.setTimeout(start, 0);
+      const marks = answer.kind === 'stored' ? answer.settings : [];
+      // The person can close the message during the request.
+      const news = trueAppAccess(marks, loadAppAccess(key));
+      keepAppAccess(key, news);
+      setShown({ marks, news });
     }
     function start(): void {
       if (closed || running) return;
@@ -198,19 +203,38 @@ export function AppAccessMessages({
       window.removeEventListener('online', start);
       document.removeEventListener('visibilitychange', start);
     };
-  }, [accountId, workspaceId, added]);
+  }, [accountId, workspaceId, key, added]);
 
-  const [first] = notices;
-  if (first === undefined) return null;
-  const next = (): void => setNotices((current) => current.slice(1));
-  return first.kind === 'copied' ? (
-    <CopiedMarkToast
-      key={first.folder}
-      workspaceId={workspaceId}
-      folder={first.folder}
-      onDone={next}
-    />
-  ) : (
-    <Toast message={openedText(first.files)} onDismiss={next} />
+  if (shown === null) return null;
+  const close = (closed: AppAccessNews): void => {
+    keepAppAccess(key, withoutAppAccess(loadAppAccess(key), closed));
+    setShown((current) =>
+      current === null
+        ? null
+        : { ...current, news: withoutAppAccess(current.news, closed) },
+    );
+  };
+  const paths = new Map(notes.map(({ fileId, path }) => [fileId, path]));
+  const opened = openedNow(shown.marks, shown.news.opened, paths);
+  const [folder] = shown.news.markedFolders;
+  return (
+    <ToastStack>
+      {opened.length === 0 ? null : (
+        <Toast
+          message={openedText(opened)}
+          onDismiss={() =>
+            close({ opened: shown.news.opened, markedFolders: [] })
+          }
+        />
+      )}
+      {folder === undefined ? null : (
+        <CopiedMarkToast
+          key={folder}
+          workspaceId={workspaceId}
+          folder={folder}
+          onDone={() => close({ opened: [], markedFolders: [folder] })}
+        />
+      )}
+    </ToastStack>
   );
 }

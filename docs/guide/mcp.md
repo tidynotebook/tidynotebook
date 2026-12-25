@@ -139,10 +139,11 @@ note there. You can change everything as before.
   name stays read-only too while a note of the folder is in **Trash**.
 - If you move a note from the folder, or from a folder below it, into a new
   folder, the new folder is read-only too, and a message tells you. Select
-  **Undo** to let agents change the new folder.
+  **Undo** to let agents change the new folder. The new folder loses this setting
+  when its last note leaves.
 - If you move a note into a folder that already holds notes, or out of all
   folders, agents can change the note. A message tells you.
-- The message comes when the server has the move. If you move a note offline, it
+- The message comes when the server has the move, and stays until you close it. If you move a note offline, it
   comes after the connection is back.
 - The app needs a connection to give the setting to the new name. Until then,
   agents can change notes under the new name. If you close the app before that,

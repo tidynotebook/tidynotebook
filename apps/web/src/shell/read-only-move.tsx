@@ -49,15 +49,14 @@ export function ReadOnlyMoves({
     const kept = loadFolderMoves(folderMovesKey(accountId, workspaceId));
     if (kept.moves.length + kept.marks.length > 0)
       setFolderMoves((count) => count + 1);
+    const key = appAccessKey(accountId, workspaceId);
     const look = (): void => {
-      const { opened, markedFolders } = loadAppAccess(
-        appAccessKey(accountId, workspaceId),
-      );
-      if (opened.length + markedFolders.length > 0)
-        setNews((count) => count + 1);
+      const { opened, markedFolders } = loadAppAccess(key);
+      const found = opened.length + markedFolders.length > 0;
+      setNews((count) => (found || count > 0 ? count + 1 : 0));
     };
     look();
-    return onAppAccess(look);
+    return onAppAccess(key, look);
   }, [accountId, workspaceId]);
   useEffect(() => {
     if (accountId === null) return;
