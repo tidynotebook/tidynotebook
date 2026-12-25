@@ -257,10 +257,39 @@ await test('one request takes 20 to-dos and 100 completions of each', async () =
   const run = await push({ lost: [lostOf('long', 130), ...many] });
   assert.deepEqual(
     run.bodies.map(({ tasks }) => tasks.length),
-    [20, 6],
+    [20, 6, 1],
   );
-  assert.equal(run.bodies[0]?.tasks[0]?.completions.length, 100);
+  const sent = run.bodies.map(({ tasks }) =>
+    tasks.flatMap(({ completions }) => completions.map(({ id }) => id)),
+  );
+  assert.deepEqual(
+    sent.map(({ length }) => length),
+    [100, 0, 30],
+  );
+  assert.equal(new Set(sent.flat()).size, 130);
   assert.deepEqual(run.left, []);
+  // A to-do that goes in two requests counts one time.
+  assert.deepEqual(run.notices, [
+    { kind: 'tasks-returned', count: 26, kept: 0 },
+  ]);
+});
+
+await test('the commands of a to-do wait until its last completions are back', async () => {
+  let requests = 0;
+  const run = await push({
+    lost: [lostOf('long', 130), lostOf('short')],
+    commands: [commandOn('long'), commandOn('short')],
+    answer: (body) =>
+      (requests += 1) === 1 ? take(body) : refused(503, 'busy'),
+  });
+  assert.equal(run.outcome, 'held');
+  assert.deepEqual(run.steps, [
+    'return long short',
+    'return long',
+    'edit-short',
+  ]);
+  assert.deepEqual(run.left, ['long']);
+  assert.equal(run.history?.lostTasks, 'waits');
 });
 
 await test('a bad to-do does not hold back the others of its group', async () => {

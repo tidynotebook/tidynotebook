@@ -913,7 +913,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 269
+      "size": 262
     },
     {
       "rule": "complexity",

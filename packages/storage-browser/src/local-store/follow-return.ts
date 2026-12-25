@@ -26,30 +26,38 @@ export const waitingOf = async (
     ({ refusal }) => refusal === null,
   );
 
+/** Whether a waiting edit of this device wrote the value. */
+function wroteValue(
+  { command: { operation, body }, refusal, failed }: TaskQueueRow,
+  field: string,
+  value: unknown,
+): boolean {
+  if (operation !== 'updateTask' || body.command.kind !== 'edit') return false;
+  if (refusal !== null && !failed) return false;
+  const own = new Map<string, unknown>(Object.entries(body.command.fields));
+  return (
+    own.has(field) && JSON.stringify(own.get(field)) === JSON.stringify(value)
+  );
+}
+
 /**
- * True when a waiting edit of this device wrote the value. The server stored
- * that edit before its backup and the answer did not arrive.
+ * True when the person knew the value of the server with this command. The
+ * server stored a waiting edit before its backup and the answer did not arrive.
+ * A command of an editor that did not show that edit does not know its value.
  */
 const isOwnValue = (
   rows: readonly TaskQueueRow[],
+  row: TaskQueueRow,
   field: string,
   value: unknown,
 ): boolean =>
-  rows.some(({ command: { operation, body }, refusal, failed }) => {
-    if (operation !== 'updateTask' || body.command.kind !== 'edit')
-      return false;
-    if (refusal !== null && !failed) return false;
-    const own = new Map<string, unknown>(Object.entries(body.command.fields));
-    return (
-      own.has(field) && JSON.stringify(own.get(field)) === JSON.stringify(value)
-    );
-  });
+  rows.some(
+    (one) =>
+      wroteValue(one, field, value) &&
+      (one.sequence >= row.sequence || !row.unseen?.includes(one.mutationId)),
+  );
 
-function returnOf(
-  device: Task,
-  stored: Task,
-  rows: readonly TaskQueueRow[],
-): TaskReturn {
+function returnOf(device: Task, stored: Task): TaskReturn {
   const after = new Map<string, unknown>(Object.entries(stored));
   return {
     from: device.revision,
@@ -57,8 +65,7 @@ function returnOf(
     kept: new Map(
       Object.entries(device).flatMap(([field, value]) =>
         field !== 'revision' &&
-        JSON.stringify(value) !== JSON.stringify(after.get(field)) &&
-        !isOwnValue(rows, field, after.get(field))
+        JSON.stringify(value) !== JSON.stringify(after.get(field))
           ? [[field, device.revision] as const]
           : [],
       ),
@@ -99,15 +106,22 @@ export async function followReturn(
 ): Promise<void> {
   // This gives a change of an earlier version of the app its `seen` first.
   const rows = await commandsOf(tables, partition, device.id);
-  const back = returnOf(device, stored, rows);
-  const moved = (revision: number, field?: string): number =>
-    Math.min(sinceReturn(back, revision, field), back.to);
-  const undone = new Set<string>();
+  const back = returnOf(device, stored);
+  const values = new Map<string, unknown>(Object.entries(stored));
+  const moved = (row: TaskQueueRow, revision: number, field?: string) => {
+    const isOwn =
+      field !== undefined && isOwnValue(rows, row, field, values.get(field));
+    return Math.min(
+      sinceReturn(back, revision, isOwn ? undefined : field),
+      back.to,
+    );
+  };
+  const undone = new Map<string, TaskQueueRow>();
   for (const row of rows) {
-    if (row.follows !== undefined) undone.add(row.follows);
+    if (row.follows !== undefined) undone.set(row.follows, row);
     const { body } = row.command;
     const seen = eachField(row, (field) =>
-      moved(row.seen?.[field] ?? 1, field),
+      moved(row, row.seen?.[field] ?? 1, field),
     );
     // Such a command goes again as a new one, which names what is on the screen.
     if (row.refusal !== null && !row.failed)
@@ -118,11 +132,14 @@ export async function followReturn(
       );
     else if ('seenRevision' in body && body.seenRevision !== undefined)
       await tables.taskQueue.put(
-        await asNewRequest(row, await named(row, moved(body.seenRevision))),
+        await asNewRequest(
+          row,
+          await named(row, moved(row, body.seenRevision)),
+        ),
       );
   }
   // An undo that goes later reads the revision of its change here.
-  for (const mutationId of undone) {
+  for (const [mutationId, undo] of undone) {
     const key: TaskKey = [
       partition.serverOrigin,
       partition.accountId,
@@ -134,13 +151,13 @@ export async function followReturn(
       await tables.taskReceipts.put({
         ...receipt,
         ...(receipt.revision !== undefined && {
-          revision: moved(receipt.revision),
+          revision: moved(undo, receipt.revision),
         }),
         ...(receipt.known && {
           known: Object.fromEntries(
             Object.entries(receipt.known).map(([field, revision = 1]) => [
               field,
-              moved(revision, field),
+              moved(undo, revision, field),
             ]),
           ),
         }),

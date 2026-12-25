@@ -43,11 +43,22 @@ export class FakeStore implements LocalStore {
   lostTasks: readonly LostTask[] = [];
   readonly tasks: LocalStore['tasks'] = {
     lost: () => Promise.resolve(this.lostTasks),
-    settleLost: (_account, _workspace, _sent, results) => {
-      const settled = new Set(results.map(({ taskId }) => taskId));
-      this.lostTasks = this.lostTasks.filter(
-        ({ task }) => !settled.has(task.id),
+    settleLost: (_account, _workspace, sent, results) => {
+      const answers = new Map(results.map((each) => [each.taskId, each]));
+      const sentIds = new Set(
+        sent.flatMap(({ completions }) => completions.map(({ id }) => id)),
       );
+      this.lostTasks = this.lostTasks.flatMap((lost) => {
+        const answer = answers.get(lost.task.id);
+        if (answer === undefined) return [lost];
+        const completions = lost.completions.filter(
+          ({ id }) => !sentIds.has(id),
+        );
+        // As the real store, it keeps what a taken to-do did not send yet.
+        return answer.task === undefined || completions.length === 0
+          ? []
+          : [{ ...lost, completions }];
+      });
       return Promise.resolve();
     },
     showServed: () => Promise.resolve(),

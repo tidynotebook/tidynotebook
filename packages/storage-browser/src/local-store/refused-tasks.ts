@@ -139,6 +139,13 @@ async function resolveRefused(
     if (added) await moveUndo(tables, row, added);
     return;
   }
+  if (row.command.operation === 'createTask' && !row.failed) {
+    // The server never had this task. Its entry in Needs attention shows the
+    // words of the waiting changes too, so they go with it.
+    for (const later of await waitingBehind(tables, row))
+      await removeUnsent(tables, later);
+    return;
+  }
   const task = row.failed ? await taskWithChange(tables, row) : null;
   if (task === null) {
     await dropUndo(tables, row);

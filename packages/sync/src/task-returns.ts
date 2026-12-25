@@ -149,7 +149,8 @@ const afterBusy = (
 type Sent =
   | {
       readonly kind: 'settled';
-      readonly returned: number;
+      /** The to-dos that the server took. One can go in more requests. */
+      readonly returned: readonly string[];
       readonly kept: number;
     }
   | { readonly kind: 'failed' | 'rejected' | 'stopped' }
@@ -187,6 +188,22 @@ export async function returnLostTasks(
   if ((ctx.clock ?? Date.now)() < (history.returnsAt ?? 0))
     return { outcome: 'held', held };
 
+  /** The to-dos of a group with completions that did not fit in the request. */
+  const unfinished = async (
+    group: readonly LostTask[],
+  ): Promise<ReadonlySet<string>> => {
+    const long = new Set(
+      group.flatMap(({ task, completions }) =>
+        completions.length > completionLimit ? [task.id] : [],
+      ),
+    );
+    if (long.size === 0) return long;
+    const left = await local.tasks.lost(accountId, workspaceId);
+    return new Set(
+      left.flatMap(({ task }) => (long.has(task.id) ? [task.id] : [])),
+    );
+  };
+  const more = new Set<string>();
   const submit = async (group: readonly LostTask[]): Promise<Sent> => {
     const tasks = group.map((item) => ({
       ...item,
@@ -217,10 +234,15 @@ export async function returnLostTasks(
         return { kind: 'ended', outcome: 'held' };
       }
       await local.tasks.settleLost(accountId, workspaceId, tasks, results);
-      for (const { taskId } of results) held.delete(taskId);
+      const rest = await unfinished(group);
+      for (const { taskId } of results)
+        if (rest.has(taskId)) more.add(taskId);
+        else held.delete(taskId);
       return {
         kind: 'settled',
-        returned: results.filter(({ result }) => result === 'returned').length,
+        returned: results.flatMap(({ taskId, result }) =>
+          result === 'returned' ? [taskId] : [],
+        ),
         kept: results.filter(
           ({ result }) => result === 'expired' || result === 'refused',
         ).length,
@@ -249,15 +271,15 @@ export async function returnLostTasks(
       tasks.map(({ task }) => ({ taskId: task.id, result: 'refused' })),
     );
     for (const { task } of tasks) held.delete(task.id);
-    return { kind: 'settled', returned: 0, kept: 1 };
+    return { kind: 'settled', returned: [], kept: 1 };
   };
 
-  let returned = 0;
+  const returned = new Set<string>();
   let kept = 0;
   let failures = 0;
   const finish = (outcome: PushOutcome): TaskReturnRun => {
-    if (returned + kept > 0)
-      ctx.announce({ kind: 'tasks-returned', count: returned, kept });
+    if (returned.size + kept > 0)
+      ctx.announce({ kind: 'tasks-returned', count: returned.size, kept });
     if (held.size === 0) history.lostTasks = 'none';
     return { outcome, held };
   };
@@ -270,26 +292,20 @@ export async function returnLostTasks(
       if (sent.kind === 'ended') return finish(sent.outcome);
       if (sent.kind === 'stopped') return finish('done');
       if (sent.kind === 'settled') {
-        returned += sent.returned;
+        for (const taskId of sent.returned) returned.add(taskId);
         kept += sent.kept;
       }
       // One bad to-do must not hold back the others of its group.
       else if (group.length > 1) groups.unshift(...group.map((one) => [one]));
       else if ((failures += 1) >= failureLimit) return finish('held');
     }
-    const more = new Set(
-      waiting.flatMap(({ task, completions }) =>
-        completions.length > completionLimit && !held.has(task.id)
-          ? [task.id]
-          : [],
-      ),
-    );
     waiting =
       more.size === 0
         ? []
         : (await local.tasks.lost(accountId, workspaceId)).filter(({ task }) =>
             more.has(task.id),
           );
+    more.clear();
   }
   return finish(held.size > 0 ? 'held' : 'done');
 }
