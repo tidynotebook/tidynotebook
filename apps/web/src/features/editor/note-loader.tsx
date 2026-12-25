@@ -63,6 +63,7 @@ import {
   resolveLinkAction,
 } from '../../lib/note-link.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
+import { AllNotesAction } from '../../shell/all-notes-action.tsx';
 import { displayNoteName } from '../../lib/note-name.ts';
 import {
   openExternalLink,
@@ -85,11 +86,7 @@ import {
   watchDeviceNote,
 } from './device-note.ts';
 import { NoteEditor } from './note-editor.tsx';
-import {
-  AllNotesAction,
-  DeletedNotePage,
-  PurgedNotePage,
-} from './note-state-pages.tsx';
+import { DeletedNotePage, PurgedNotePage } from './note-state-pages.tsx';
 import { StaleDraftRecovery } from './stale-draft-recovery.tsx';
 import { recordTiming } from './timing.ts';
 import { useCreateNote } from '../notes/new-note.tsx';
@@ -193,6 +190,13 @@ function editorStatus(status: NoteLoadStatus) {
   return status.kind === 'ready' && status.recovery === undefined
     ? status
     : null;
+}
+
+/** An address that holds no identifier of a note answers 400. */
+function refusedRead(code: number, error: unknown): NoteLoadStatus {
+  if (code === 410) return { kind: 'purged' };
+  if (code === 400) return { kind: 'unknown' };
+  return { kind: 'unavailable', message: problemMessage(error) };
 }
 
 /**
@@ -432,12 +436,7 @@ export function NoteEditorLoader({
           } while (cursor !== undefined);
           serverDeletedIdentity.current = null;
           setStatus({ kind: 'unknown' });
-        } else if (code === 410) setStatus({ kind: 'purged' });
-        else
-          setStatus({
-            kind: 'unavailable',
-            message: problemMessage(result.error),
-          });
+        } else setStatus(refusedRead(code, result.error));
         return;
       }
       // The screen reached this note before the ordered feed reached the

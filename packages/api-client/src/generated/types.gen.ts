@@ -4953,6 +4953,10 @@ export type Workspace = {
      */
     readonly ownerAccountId?: Uuid;
     /**
+     * The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns.
+     */
+    readonly ownerName?: string;
+    /**
      * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
      */
     readonly icon?: WorkspaceIcon;
