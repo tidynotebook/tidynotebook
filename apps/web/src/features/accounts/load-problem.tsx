@@ -1,27 +1,37 @@
-import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button, Notice, Stack } from '@tidynotebook/ui';
 import { SettingRow } from './settings-section.tsx';
 
 /**
  * Why a list of the settings did not load, with a button to read it again. The
- * return of the connection reads it too.
+ * return of the connection reads it too, also when it came back before the read
+ * failed.
  */
 export function LoadProblem({
   message,
+  waits,
   onRetry,
 }: {
   /** An empty text shows nothing. */
   readonly message: string;
+  /** The first read of the list did not end yet. */
+  readonly waits: boolean;
   readonly onRetry: () => void;
 }): ReactNode {
   const failed = message !== '';
   const readAgain = useEffectEvent(onRetry);
+  const cameBack = useRef(false);
   useEffect(() => {
-    if (!failed) return;
-    const onOnline = (): void => readAgain();
+    if (failed && cameBack.current) readAgain();
+    cameBack.current = false;
+    if (!failed && !waits) return;
+    const onOnline = (): void => {
+      if (failed) readAgain();
+      else cameBack.current = true;
+    };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-  }, [failed]);
+  }, [failed, waits]);
   return message === '' ? null : (
     <Stack gap={2}>
       <Notice tone="problem" message={message} />

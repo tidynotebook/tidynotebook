@@ -17,6 +17,14 @@ const { createRoot } = await import('react-dom/client');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+const membersFrom = (accountId: string, nextAfterAccountId: string | null) => ({
+  members: [{ accountId, name: accountId, email: '', role: 'editor' }],
+  memberCount: 3,
+  collaborationEnabled: true,
+  seats: null,
+  nextAfterAccountId,
+});
+
 await test('a list of people that did not load is not an empty list, and loads again', async (t) => {
   // The logger reads the build mode, which only the bundler sets.
   t.mock.method(webLogger, 'emit', () => {});
@@ -73,4 +81,53 @@ await test('a list of people that did not load is not an empty list, and loads a
   assert.deepEqual(now()?.invites, []);
   assert.equal(now()?.problem, '');
   act(() => root.unmount());
+});
+
+await test('a page of members clears only its own problem, and an old page is dropped', async (t) => {
+  t.mock.method(webLogger, 'emit', () => {});
+  configureClient('https://notes.example.test', undefined);
+  let next = Promise.withResolvers<Response>();
+  t.mock.method(globalThis, 'fetch', (request: Request) => {
+    if (request.url.includes('/invitations'))
+      return Promise.resolve(Response.json({ invitations: [] }));
+    if (request.url.includes('afterAccountId')) return next.promise;
+    return Promise.resolve(Response.json(membersFrom('a', 'a')));
+  });
+  const held: { now?: ReturnType<typeof useWorkspacePeople> } = {};
+  const now = () => held.now;
+  function Probe() {
+    held.now = useWorkspacePeople('97bce8a4-be0a-445c-9827-02b442e63d85', true);
+    return null;
+  }
+  const shown = () => now()?.people?.members.map(({ accountId }) => accountId);
+  const run = (work: () => void) =>
+    act(async () => {
+      work();
+      await settle();
+    });
+  const root = createRoot(document.createElement('div'));
+  t.after(() => act(() => root.unmount()));
+  await run(() => root.render(createElement(Probe)));
+
+  await run(() => {
+    void now()?.loadMore();
+    next.reject(new TypeError());
+  });
+  assert.notEqual(now()?.problem, '');
+  assert.deepEqual(shown(), ['a']);
+
+  next = Promise.withResolvers();
+  await run(() => {
+    void now()?.loadMore();
+    next.resolve(Response.json(membersFrom('b', 'b')));
+  });
+  assert.equal(now()?.problem, '');
+  assert.deepEqual(shown(), ['a', 'b']);
+
+  next = Promise.withResolvers();
+  await run(() => void now()?.loadMore());
+  await run(() => now()?.refresh());
+  await run(() => next.resolve(Response.json(membersFrom('old', null))));
+  assert.deepEqual(shown(), ['a']);
+  assert.equal(now()?.people?.after, 'a');
 });

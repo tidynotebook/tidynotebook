@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   listWorkspaceInvites,
   listWorkspaceMembers,
@@ -42,21 +42,28 @@ export function useWorkspacePeople(
     readonly PendingWorkspaceInvite[] | null
   >(null);
   const [problem, setProblem] = useState('');
+  /** Why the next page of members did not load, or an empty text. */
+  const [pageProblem, setPageProblem] = useState('');
   const [revision, setRevision] = useState(0);
+  // A page belongs to the list of its read, so a later read drops it.
+  const reads = useRef(0);
   const refresh = useCallback(() => {
     setProblem('');
+    setPageProblem('');
     setRevision((value) => value + 1);
   }, []);
 
   useEffect(() => {
     let active = true;
+    reads.current += 1;
     const run = async (): Promise<void> => {
       const [list, pending] = await Promise.all([
         listWorkspaceMembers({ path: { workspaceId } }),
         manage ? listWorkspaceInvites({ path: { workspaceId } }) : null,
       ]);
       if (!active) return;
-      if (list.data !== undefined)
+      if (list.data !== undefined) {
+        setPageProblem('');
         setPeople({
           members: list.data.members,
           collaborationEnabled: list.data.collaborationEnabled,
@@ -64,6 +71,7 @@ export function useWorkspacePeople(
           count: list.data.memberCount,
           after: list.data.nextAfterAccountId,
         });
+      }
       if (pending?.data !== undefined) setInvites(pending.data.invitations);
       const failed = [list, pending].find(
         (result) => result !== null && result.data === undefined,
@@ -80,14 +88,14 @@ export function useWorkspacePeople(
 
   const loadMore = async (): Promise<void> => {
     if (people === null || people.after === null) return;
+    const read = reads.current;
     const { data, error } = await listWorkspaceMembers({
       path: { workspaceId },
       query: { afterAccountId: people.after },
     });
-    if (data === undefined) {
-      setProblem(problemMessage(error));
-      return;
-    }
+    if (read !== reads.current) return;
+    setPageProblem(data === undefined ? problemMessage(error) : '');
+    if (data === undefined) return;
     setPeople(
       (current) =>
         current && {
@@ -98,5 +106,11 @@ export function useWorkspacePeople(
     );
   };
 
-  return { people, invites, problem, refresh, loadMore };
+  return {
+    people,
+    invites,
+    problem: problem === '' ? pageProblem : problem,
+    refresh,
+    loadMore,
+  };
 }

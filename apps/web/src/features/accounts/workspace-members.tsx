@@ -324,7 +324,11 @@ export function WorkspaceMembers({
   return (
     <Stack gap={6}>
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
-      <LoadProblem message={loadProblem} onRetry={refresh} />
+      <LoadProblem
+        message={loadProblem}
+        waits={people === null}
+        onRetry={refresh}
+      />
       {copyProblem === null ? null : (
         <InviteCopyProblem problem={copyProblem} />
       )}
@@ -368,7 +372,7 @@ export function WorkspaceMembers({
       {manage && invites !== null ? (
         <PendingInvitations
           invites={invites}
-          canCopy={!collaborationOff}
+          canCopy={collaborationEnabled === true}
           copy={copy}
           onCopied={() => setPhoneCopies((copies) => copies + 1)}
           onRevoke={revokeInvitation}

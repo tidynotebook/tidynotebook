@@ -246,9 +246,12 @@ function SessionsSettings(): ReactNode {
       {notice === null ? null : (
         <Notice tone={notice.tone} message={notice.message} />
       )}
-      {state.kind === 'failed' ? (
-        <LoadProblem message={state.message} onRetry={readAgain} />
-      ) : state.kind === 'loading' ? (
+      <LoadProblem
+        message={state.kind === 'failed' ? state.message : ''}
+        waits={state.kind === 'loading'}
+        onRetry={readAgain}
+      />
+      {state.kind === 'failed' ? null : state.kind === 'loading' ? (
         <LoadingState shape="list" rows={2} label="Loading signed in devices" />
       ) : (
         <Stack gap={{ fine: 6, coarse: 4 }}>
