@@ -34,6 +34,8 @@ export type NoteStoreReadsPorts = {
   readonly moved: () => void;
   /** Reloads the note, whose new generation cannot join the open document. */
   readonly reopen: () => void;
+  /** Writes the last keys and stops, for a new editor of the same note. */
+  readonly handOver: () => void;
 };
 
 export type NoteStoreReads = {
@@ -56,6 +58,7 @@ export function createNoteStoreReads({
   accepted,
   moved,
   reopen,
+  handOver,
 }: NoteStoreReadsPorts): NoteStoreReads {
   /**
    * Joins the accepted work that this device received into the open document.
@@ -157,6 +160,7 @@ export function createNoteStoreReads({
     // The note left this device, so no write may bring it back. After a reset
     // the loader opens the note again when the person still has it.
     if (noteLeft(change)) work.freeze();
+    if (change.isRestored) handOver();
     if (change.kind === 'purge') note.deleted = true;
     const wanted = readAfterChange(change, current.workingCopyId);
     if (wanted !== 'none') ask(wanted === 'join');

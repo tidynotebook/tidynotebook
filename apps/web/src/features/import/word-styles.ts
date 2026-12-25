@@ -1,7 +1,7 @@
 /** What the styles and the lists of a Word file mean for a note. */
 import { childOf, elementsIn, type XmlElement } from './xml.ts';
 
-export type RunMark = 'strong' | 'em' | 'del' | 'mark' | 'code';
+export type RunMark = 'strong' | 'em' | 'del' | 'u' | 'mark' | 'code';
 
 export type ParagraphKind =
   | { readonly heading: 1 | 2 | 3 | 4 | 5 | 6 }
@@ -46,6 +46,7 @@ function marksIn(
       'del',
       switched(properties, 'w:strike') ?? switched(properties, 'w:dstrike'),
     ],
+    ['u', switched(properties, 'w:u')],
     [
       'mark',
       highlight === undefined

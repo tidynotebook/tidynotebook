@@ -49,7 +49,6 @@ const documents: DocumentService = {
   delta: (bytes) => bytes,
   apply: unused,
   editRanges: unused,
-  keepWrittenCharacter: unused,
   readText: unused,
   covers: unused,
 };

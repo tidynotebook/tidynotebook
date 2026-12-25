@@ -134,8 +134,10 @@ const textsOf = (actor: Actor, workspaceId: string, notes: readonly Note[]) =>
     async (tx) => {
       const documents = await tx.documents(notes.map(({ fileId }) => fileId));
       return notes.map(({ fileId }) =>
-        store.documents.readText(
-          documents.get(fileId)?.bytes ?? new Uint8Array(),
+        valueOf(
+          store.documents.readText(
+            documents.get(fileId)?.bytes ?? new Uint8Array(),
+          ),
         ),
       );
     },

@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import type { AwarenessEntry } from '@tidynotebook/storage-server';
 import type { CollaborationStore, Role } from '@tidynotebook/core';
 
@@ -64,6 +65,8 @@ export type LiveRooms = {
 export type LiveRoomsInput = {
   readonly store: CollaborationStore;
   readonly onRoomEmpty?: (key: string) => void;
+  /** Most work of one load of a note that takes live letters. */
+  readonly liveLoad?: number;
   readonly remotePresence?: () => readonly OpenNotePresence[];
   /** The legal documents that are current now. A peer that was admitted
    * under other documents stops at its next message. */
@@ -90,6 +93,11 @@ export type LiveState = {
    * can send its notice before the room exists, so the notice marks the join.
    */
   readonly joins: Set<{ readonly workspaceId: string; changed: boolean }>;
+  /**
+   * The notes that need too much work for live letters, by their room, with the
+   * head that was read. A later join then reads no document.
+   */
+  readonly heavy: Map<string, string | null>;
   /** Counts the resets. A join that a reset overtook adds no peer. */
   resets: number;
   /** The bytes of the documents of all rooms. */
@@ -125,9 +133,12 @@ export function stop(
   connection.emit({ kind: 'noteStopped', roomId, reason });
 }
 
-/** Runs one step after the earlier steps of the room. */
+/**
+ * Runs one step after the earlier steps of the room. Other requests run between
+ * two steps.
+ */
 export function serial(room: Room, run: () => Promise<void>): Promise<void> {
   const next = room.work.then(run);
-  room.work = next.catch(() => {});
+  room.work = next.catch(() => {}).then(() => nextTurn());
   return next;
 }
