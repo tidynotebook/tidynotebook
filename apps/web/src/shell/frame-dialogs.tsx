@@ -61,6 +61,37 @@ export type FrameDialog =
       readonly returnFocus?: () => void;
     };
 
+/** The dialog of one folder of the tree. */
+function FolderDialog({
+  frame,
+}: {
+  readonly frame: ShellFrameModel;
+}): ReactNode {
+  const { workspaceId, dialog, closeDialog } = frame;
+  if (dialog?.kind === 'app-access')
+    return (
+      <ReadOnlyFolderDialog
+        open
+        onClose={() => closeDialog('app-access')}
+        workspaceId={workspaceId}
+        folder={dialog.folder}
+      />
+    );
+  if (dialog?.kind === 'export-folder')
+    return (
+      <ExportFolderDialog
+        open
+        onClose={() => closeDialog('export-folder')}
+        store={frame.store}
+        accountId={frame.accountId}
+        workspaceId={workspaceId}
+        folder={dialog.folder}
+        notes={frame.files.notes}
+      />
+    );
+  return null;
+}
+
 export function FrameDialogs({
   frame,
 }: {
@@ -149,25 +180,7 @@ export function FrameDialogs({
           />
         </Suspense>
       )}
-      {dialog?.kind === 'app-access' && (
-        <ReadOnlyFolderDialog
-          open
-          onClose={() => closeDialog('app-access')}
-          workspaceId={workspaceId}
-          folder={dialog.folder}
-        />
-      )}
-      {dialog?.kind === 'export-folder' && (
-        <ExportFolderDialog
-          open
-          onClose={() => closeDialog('export-folder')}
-          store={frame.store}
-          accountId={frame.accountId}
-          workspaceId={workspaceId}
-          folder={dialog.folder}
-          notes={files.notes}
-        />
-      )}
+      <FolderDialog frame={frame} />
       {dialog?.kind === 'move' && frame.accountId !== null && (
         <MoveItemsDialog
           open
