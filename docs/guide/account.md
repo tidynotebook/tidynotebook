@@ -24,7 +24,8 @@ them. To disconnect only one, see
 [Disconnect an agent](mcp.md#disconnect-an-agent).
 
 To sign out of the device that you use now, open the account menu and select
-**Sign out**.
+**Sign out**. The app then closes your account in each open tab and window of this
+browser.
 
 ## Plans
 

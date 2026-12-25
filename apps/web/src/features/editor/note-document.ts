@@ -98,12 +98,13 @@ async function removeLateDraft(
   }
 }
 
-/** Merges work into the stored document. `isOwn` as in `mergeNoteWork`. */
+/** Merges work into the stored document, as `mergeNoteWork` does. */
 async function mergeWork(
   { store, accountId, workspaceId, fileId }: NoteSource,
   epoch: number,
   bytes: Uint8Array,
   isOwn: boolean,
+  wasStored = false,
 ): Promise<void> {
   await store.mergeNoteWork(
     accountId,
@@ -112,6 +113,7 @@ async function mergeWork(
     epoch,
     bytes,
     isOwn,
+    wasStored,
   );
 }
 
@@ -192,8 +194,8 @@ export function createNoteDocument({
       );
     },
     stored: () => stored,
-    merge: (bytes) => mergeWork(source(), note.epoch, bytes, true),
-    saveDraft: (draft) => source().store.saveDraft(draft),
+    merge: (bytes) => mergeWork(source(), note.epoch, bytes, true, stored),
+    saveDraft: (draft) => source().store.saveDraft(draft, stored),
     remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>
       source().readOnly
@@ -203,6 +205,7 @@ export function createNoteDocument({
         : source().store.checkpoint(draft, saveCheckpointMessage, {
             kind: 'document',
             epoch: note.epoch,
+            wasStored: stored,
           }),
     draftOwed,
     frame,
@@ -216,7 +219,7 @@ export function createNoteDocument({
   const stateDraft = async (draft: Draft): Promise<void> => {
     if (!source().openedDraft || work.frozen()) return;
     try {
-      await source().store.saveDraft(draft);
+      await source().store.saveDraft(draft, stored);
     } catch {
       // The draft stays as it was, and the next draft write states it.
     }
@@ -232,6 +235,7 @@ export function createNoteDocument({
       source()
         .store.saveDraft(
           stating(draftNow(note.deleted), states ? closed?.vector : undefined),
+          stored,
         )
         .catch(() => {
           // An earlier draft of these words can be in the store.

@@ -56,7 +56,11 @@ function openLiveNote() {
   };
   const screen = createScreenNote(() => openBoundNote(null, 'Text'));
   const accepted = { get: () => true, subscribe: () => () => {} };
-  const work = { flush: async () => {}, frozen: () => false };
+  const work = {
+    flush: async () => {},
+    frozen: () => false,
+    stored: () => true,
+  };
   const store = {
     mergeNoteWork: async () => ({ bytes: new Uint8Array(), epoch: 1 }),
   };

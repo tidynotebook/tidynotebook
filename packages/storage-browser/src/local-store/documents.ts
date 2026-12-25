@@ -41,6 +41,7 @@ import {
 } from '@tidynotebook/core';
 import {
   LocalStorageError,
+  type CheckpointSource,
   type ServerDocumentWork as FeedDocumentWork,
 } from '@tidynotebook/sync';
 import {
@@ -538,6 +539,20 @@ export function refuseOtherGeneration(
     );
 }
 
+/**
+ * Refuses work of an open editor whose document left this device, for example
+ * at a sign-out in another tab. A key must not bring the note back.
+ */
+export function refuseMissing(
+  row: DocumentRow | null,
+): asserts row is DocumentRow {
+  if (row === null)
+    throw new LocalStorageError(
+      'stale',
+      'this device does not hold the document of this note',
+    );
+}
+
 /** The document that a note holds now, or a started one for a new note. */
 function documentOrStart(
   row: DocumentRow | null,
@@ -715,20 +730,23 @@ export async function frozenText(
  * it, and a diff of that text would write a revert or a second copy of the
  * remote work as work of this device. `text` is the text that the caller read
  * with `frozenText`. When the document no longer holds it, the answer is `null`
- * and the caller reads the text again. `epoch` is the generation of the
- * document of the editor.
+ * and the caller reads the text again.
  */
 export async function freezeDocument(
   tables: Tables,
   key: DocumentKey,
   text: string,
   noteExists: boolean,
-  epoch: number,
+  {
+    epoch,
+    wasStored = false,
+  }: Pick<Exclude<CheckpointSource, 'text'>, 'epoch' | 'wasStored'>,
 ): Promise<{
   readonly row: DocumentRow | null;
   readonly save: DocumentSave;
 } | null> {
   const current = await readDocumentRow(tables, key);
+  if (wasStored) refuseMissing(current);
   // The editor wrote its work into its own generation. A document of another
   // generation holds none of it, so a version of it would claim the text of
   // that generation as the work of this editor.
