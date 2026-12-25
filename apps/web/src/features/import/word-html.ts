@@ -23,7 +23,7 @@ import {
   signsIn,
   type Run,
 } from './word-runs.ts';
-import { signOf, wordsInFont } from './word-symbols.ts';
+import { signOf, smallWords, wordsInFont } from './word-symbols.ts';
 import {
   childOf,
   elementsIn,
@@ -83,19 +83,6 @@ const goesOn = (properties: XmlElement | undefined) =>
     childOf(properties, 'w:framePr')?.attributes.get('w:dropCap') ?? '',
   );
 
-const plain = '0123456789+-−=()ni';
-const raised = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ⁿⁱ';
-const lowered = '₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₙᵢ';
-
-/** Markdown has no small letters, and these signs have a small form. */
-function small(text: string, place: string | undefined): string {
-  const signs =
-    place === 'superscript' ? raised : place === 'subscript' ? lowered : '';
-  const places =
-    signs === '' ? [-1] : Array.from(text, (letter) => plain.indexOf(letter));
-  return places.includes(-1) ? text : places.map((at) => signs[at]).join('');
-}
-
 const checkbox = (done: boolean) =>
   `<input type="checkbox"${done ? ' checked' : ''}>`;
 
@@ -124,6 +111,9 @@ type Field = { code: string; shown: boolean; readonly ends: boolean };
 /** Word puts a field in a field, but not many, and its code is short. */
 const maxFields = 32;
 const maxCode = 4096;
+
+/** Small words are short. A long text in many runs is not joined. */
+const maxSmall = 200;
 
 /** The starts of the fields that have an end. */
 function endedFields(root: XmlElement): ReadonlySet<XmlElement> {
@@ -186,6 +176,10 @@ export class WordHtml {
   private ended: ReadonlySet<XmlElement> = new Set();
   private runs: Run[] = [];
   private rule = false;
+  /** The last raised or lowered words, which Word can cut in many runs. */
+  private small:
+    | { readonly run: Run; readonly words: string; readonly place: string }
+    | undefined;
   /** The paragraph whose words wait for the next one. */
   private waiting: XmlElement | undefined;
   private inContents = false;
@@ -588,15 +582,41 @@ export class WordHtml {
       );
   }
 
-  private text(words: string, { run, link }: Place): void {
-    const text = small(words, valueOf(run, 'w:vertAlign'));
-    const done = this.runs.length === 0 ? boxOf(text.charAt(0)) : undefined;
+  private text(words: string, place: Place): void {
+    const { run, link } = place;
+    const height = valueOf(run, 'w:vertAlign') ?? '';
+    if (/^su(?:per|b)script$/.test(height)) {
+      this.smallText(words, place, height);
+      return;
+    }
+    const done = this.runs.length === 0 ? boxOf(words.charAt(0)) : undefined;
     if (done !== undefined) this.plain(checkbox(done), { link });
     this.add(
-      escapedHtml(done === undefined ? text : text.slice(1)),
+      escapedHtml(done === undefined ? words : words.slice(1)),
       this.styles.marksOf(run),
       link,
     );
+  }
+
+  private smallText(words: string, { run, link }: Place, height: string): void {
+    const { small } = this;
+    const goesOn =
+      small !== undefined &&
+      small.run === this.runs.at(-1) &&
+      small.place === height &&
+      small.words.length < maxSmall;
+    if (goesOn) this.runs.pop();
+    const all = goesOn ? small.words + words : words;
+    const count = this.runs.length;
+    const before = this.runs.at(-1)?.html ?? '';
+    this.add(
+      escapedHtml(smallWords(all, height === 'superscript', before)),
+      goesOn ? small.run.marks : this.styles.marksOf(run),
+      link,
+    );
+    const last = this.runs.at(-1);
+    if (last !== undefined && this.runs.length > count)
+      this.small = { run: last, words: all, place: height };
   }
 
   private plain(html: string, { link }: Place): void {

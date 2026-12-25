@@ -111,3 +111,41 @@ export function signOf(font: string, hex: string): string | null {
     return signs.get(code & 0xff) ?? null;
   return code >= 0xe000 && code <= 0xf8ff ? null : String.fromCodePoint(code);
 }
+
+const plain = '0123456789+-−=()aeinox';
+const raised = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾ᵃᵉⁱⁿᵒˣ';
+const lowered = '₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎ₐₑᵢₙₒₓ';
+
+/** Raised words that say the same on the line. */
+const trade: Readonly<Record<string, string>> = { TM: '™', SM: '℠' };
+const ordinal = /^(?:st|nd|rd|th|er|re|nde|[eè]me|ère)$/i;
+
+/**
+ * Raised or lowered words, which Markdown does not have. Some characters have a
+ * small form. For the others a sign says that 10 with a raised 5.2 is not 105.2.
+ */
+export function smallWords(
+  words: string,
+  isRaised: boolean,
+  before: string,
+): string {
+  const core = words.trim();
+  const touches =
+    /[\p{L}\p{N})\]\ue003]$/u.test(before) && words.startsWith(core);
+  if (isRaised && Object.hasOwn(trade, core))
+    return words.replace(core, trade[core] ?? core);
+  if (!touches && /\p{L}/u.test(core)) return words;
+  const places = Array.from(core, (letter) => plain.indexOf(letter));
+  if (!places.includes(-1)) {
+    const forms = Array.from(isRaised ? raised : lowered);
+    return words.replace(core, places.map((at) => forms[at]).join(''));
+  }
+  const isPlain =
+    !touches ||
+    !/[\p{L}\p{N}]/u.test(core) ||
+    /^[([].*[)\]]$/.test(core) ||
+    (isRaised && /\d$/.test(before) && ordinal.test(core));
+  return isPlain
+    ? words
+    : words.replace(core, () => `${isRaised ? '^' : '_'}(${core})`);
+}

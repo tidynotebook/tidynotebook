@@ -587,6 +587,49 @@ await test('a cell with many styles and links comes in', async () => {
   assert.deepEqual(files[0]?.extras, ['some links']);
 });
 
+const raised = (text: string) =>
+  run(text, '<w:vertAlign w:val="superscript"/>');
+const lowered = (text: string) => run(text, '<w:vertAlign w:val="subscript"/>');
+
+await test('raised and lowered words do not change a value', async () => {
+  const lines = [
+    run('10') + raised('5.2') + run(' m') + raised('2 ') + run('wide'),
+    run('10') + raised('5') + raised('.') + raised('2'),
+    run('x') +
+      raised('a') +
+      run(' x') +
+      raised('q') +
+      run(' x') +
+      lowered('max'),
+    run('(a+b)') + raised('q'),
+    run('H') + lowered('2') + run('O, ') + raised('14') + run('C'),
+    run('1') + raised('st') + run(' and 2') + raised('nd'),
+    run('Word') + raised('TM') + run(' Pen') + raised('®'),
+    run('the') + raised(' small words ') + run('here'),
+  ];
+  assert.equal(
+    await noteOf(
+      await docx(lines.map((line) => `<w:p>${line}</w:p>`).join('')),
+    ),
+    `10^(5.2) m² wide
+
+10^(5.2)
+
+xᵃ x^(q) x\\_(max)
+
+(a+b)^(q)
+
+H₂O, ¹⁴C
+
+1st and 2nd
+
+Word™ Pen®
+
+the small words here
+`,
+  );
+});
+
 await test('a symbol becomes a character, or the note says that it is out', async () => {
   const symbol = (font: string, code: string) =>
     `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;
