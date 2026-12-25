@@ -133,16 +133,15 @@ BEGIN
 			WHERE s.came_at < v_first_left
 				AND (s.left_at IS NULL OR s.left_at >= v_first_left)
 		) AND NOT EXISTS (
-			-- This device put a note here before its last note left, or wrote a new one
-			-- in the same change: no rename. A note that comes from another folder in
-			-- the same change can be a second rename.
+			-- A note came here before the last one left, or a new one in the same change:
+			-- no rename. For a note from another folder in the same change, only the
+			-- server knows the order, and it then gives no p_folder.
 			SELECT 1 FROM public.revisions r
 			JOIN public.changesets c
 				ON c.workspace_id = r.workspace_id AND c.id = r.changeset_id
 			WHERE r.workspace_id = p_workspace_id AND r.file_id = ANY(v_here)
 				AND NOT r.deleted AND starts_with(r.path, v_former || '/')
-				AND c.actor_account_id = public.notesapp_current_account()
-				AND c.device_id = p_device_id AND c.server_time >= v_first_left
+				AND c.server_time >= v_first_left
 				AND (c.server_time < v_last_left OR NOT EXISTS (
 					SELECT 1 FROM public.revisions o
 					WHERE o.workspace_id = r.workspace_id AND o.file_id = r.file_id

@@ -46,7 +46,8 @@ not follow in these cases:
 - the new folder has other notes, also in Trash
 - the notes go one level up, to the folder above
 - the notes move in parts, more than 15 minutes apart
-- you put a new note in the old folder while you move the notes in parts
+- a note comes into the old folder before its last note leaves, because you
+  write, move or restore it there
 
 The link then stays at the old folder. It shows the notes that stay there, and
 each note that you put with them.
