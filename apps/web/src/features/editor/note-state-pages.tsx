@@ -13,24 +13,9 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { useParkedSaves } from '../attention/use-parked-saves.ts';
+import { AllNotesAction } from '../../shell/all-notes-action.tsx';
 import { restoreNote } from '../trash/restore-note.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-
-/** Every failed read gives a route back to the note list. */
-export function AllNotesAction({
-  workspaceId,
-}: {
-  readonly workspaceId: string;
-}): ReactNode {
-  return (
-    <Link
-      className={buttonClassName({ variant: 'secondary' })}
-      to={`/w/${workspaceId}`}
-    >
-      Go to All notes
-    </Link>
-  );
-}
 
 /** Kept text is offered only when this account and note have a record. */
 export function PurgedNotePage({

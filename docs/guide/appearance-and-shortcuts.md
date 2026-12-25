@@ -60,7 +60,7 @@ window.
 ### Start from the icon
 
 With the app installed from Chrome or Edge, hold its icon on a phone, or
-right-click it on a computer. The menu has **New note**, **New to-do**,
+right-click it on a computer. The menu has **New note**, **New task**,
 **Today's note** and **Search**. **New note** asks before it makes the note.
 
 ### Send something to the app
@@ -72,7 +72,7 @@ what arrived. Change the name or the text, then select one of these:
 - **New note** makes a note.
 - **Add to today's note** puts the text at the end of your
   [daily note](daily-notes.md).
-- **New to-do** opens a new to-do with the name and the text.
+- **New task** opens a new to-do with the name and the text.
 - **Discard** deletes the item.
 
 Nothing is saved before you select one. The item waits on this device, also when

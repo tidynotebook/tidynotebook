@@ -20,18 +20,21 @@ On Tidy Notebook cloud, you need the Pro plan to share. See
 
 2. **Invite people**
 
-   Select the name of the workspace again, then **Members and invites**. Select
+   Select the name of the workspace again, then **Members and invitations**. Select
    **Invite people** and enter their email addresses. You can enter up to 20 at
    one time.
 
 3. **Choose what they can do**
 
    Select a role. **Editor** is right for most people. Then select **Send
-   invite**.
+   invitation**.
 
 Each person gets an email with a link that works for 7 days. A person without an
 account can make one from the link. When they accept, the workspace shows in
-their list.
+their list, with your name below it.
+
+A link to a note opens only for the people in its workspace. Other people see
+**You cannot open this workspace**, so invite them first.
 
 If your server does not send email, the app shows you the link. Copy it and send
 it yourself.
@@ -55,7 +58,7 @@ it yourself.
 
 ## Change a role or remove a person
 
-1. Select the name of the workspace, then **Members and invites**.
+1. Select the name of the workspace, then **Members and invitations**.
 2. Find the person and select their role.
 3. Choose another role, or select **Remove from workspace**.
 

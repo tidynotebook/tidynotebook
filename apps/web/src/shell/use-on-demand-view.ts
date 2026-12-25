@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { typeInFocusedField } from '@tidynotebook/ui';
+import {
+  holdTyping,
+  typeInFocusedField,
+  type HeldTyping,
+} from '@tidynotebook/ui';
 import type { ModuleLoad } from '../lib/module-load.ts';
-import { holdTyping, type HeldTyping } from './held-typing.ts';
 
 /**
  * A dialog whose code loads when a person opens it. A load that ends after

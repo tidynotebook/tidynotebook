@@ -59,5 +59,7 @@ export function localChangeOf(value: unknown): LocalChange | null {
     (accessReset === 'viewer' || accessReset === 'removed')
   )
     return { ...change, accessReset };
+  if (known === 'queue' && record['sending'] === true)
+    return { ...change, sending: true };
   return change;
 }

@@ -60,7 +60,7 @@ function startAddress(action: StartAction): string {
 /** The shortcuts of the icon. A phone shows the first three or four. */
 export const appShortcuts = [
   { name: 'New note', url: startAddress('new-note') },
-  { name: 'New to-do', url: '/tasks/inbox?add=1' },
+  { name: 'New task', url: '/tasks/inbox?add=1' },
   { name: "Today's note", url: startAddress('today') },
   { name: 'Search', url: startAddress('search') },
 ] as const;

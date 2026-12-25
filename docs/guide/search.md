@@ -8,7 +8,8 @@ connection too, and you can find and replace words in the open note.
 1. Select **Search** at the top of the page, or press <kbd>Ctrl + P</kbd>
    (<kbd>Cmd + P</kbd> on a Mac).
 2. Type a few words.
-3. Select a result, or press <kbd>Enter</kbd> to open the first one.
+3. Select a result, or press <kbd>Enter</kbd> to open the first one. With a
+   keyboard, you can type in the note at once.
 
 Notes with all your words in the name come first. Then come the other notes: a
 word in a heading counts more than a word in the text. When two notes match

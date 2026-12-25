@@ -6,6 +6,7 @@ import {
   DialogHeaderActionsContext,
   FixedDialogContext,
 } from './dialog-layout-context.ts';
+import { useCloseOnBack } from './close-on-back.ts';
 import { isComposingKey } from './composition.ts';
 import { Inline } from './primitives.tsx';
 /**
@@ -52,7 +53,7 @@ import {
 } from './dialog-classes.ts';
 import { createPortal } from 'react-dom';
 import { isTouchInput } from './input-focus.ts';
-import { giveFocusBack } from './dialog-focus.ts';
+import { firstDialogFocus, giveFocusBack } from './dialog-focus.ts';
 import { DialogClose, PhoneSheetHeader } from './phone-sheet.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronLeftIcon } from './icons.tsx';
@@ -74,6 +75,17 @@ let previousBodyOverflow = '';
 function shown(element: HTMLElement): boolean {
   const check: unknown = Reflect.get(element, 'checkVisibility');
   return typeof check !== 'function' || element.checkVisibility();
+}
+
+/**
+ * The controls of a panel that take the focus. A control that a responsive
+ * class hides takes none. A browser with no visibility check keeps every
+ * control.
+ */
+function focusablesOf(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(focusableSelector),
+  ).filter(shown);
 }
 
 /** Marks the page behind the dialog inert where the browser supports it. */
@@ -187,14 +199,30 @@ export function Dialog({
   // the effect must not run again for that: it moves focus when it starts and
   // when it ends, so a repeat would take the caret out of the field a person
   // is typing in.
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+  const closeRef = useCloseOnBack(open, onClose);
   const returnRef = useRef(returnFocus);
   useEffect(() => {
     returnRef.current = returnFocus;
   }, [returnFocus]);
+
+  // Settings is a page with many fields, and none of them comes first.
+  const form = width !== 'settings';
+  useLayoutEffect(() => {
+    if (!open) return;
+    const takeFocus = (): void => {
+      const panel = panelRef.current;
+      if (panel === null || panel.contains(document.activeElement)) return;
+      const targets = focusablesOf(panel);
+      (
+        (form ? firstDialogFocus(targets, isTouchInput()) : targets[0]) ?? panel
+      ).focus();
+    };
+    // Now, so that the next key does not go to the page behind. And again after
+    // the menu that opened this dialog gave the focus back to its button.
+    takeFocus();
+    const frame = window.requestAnimationFrame(takeFocus);
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, form]);
 
   useEffect(() => {
     if (!open) return;
@@ -205,26 +233,8 @@ export function Dialog({
       previousBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
     }
-    // A control that a responsive class hides takes no focus, so the trap
-    // and the first focus skip it. A browser with no visibility check keeps
-    // every control.
     const focusables = (): HTMLElement[] =>
-      panel === null
-        ? []
-        : Array.from(
-            panel.querySelectorAll<HTMLElement>(focusableSelector),
-          ).filter((element) => shown(element));
-    window.requestAnimationFrame(() => {
-      const targets = focusables();
-      if (panel !== null && !panel.contains(document.activeElement))
-        (
-          (isTouchInput()
-            ? targets.find(
-                (target) => !target.matches('input[data-list-search]'),
-              )
-            : targets[0]) ?? panel
-        ).focus();
-    });
+      panel === null ? [] : focusablesOf(panel);
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
       const toast = target?.closest(toastLayerSelector) ?? null;
@@ -310,7 +320,7 @@ export function Dialog({
         document.body.style.overflow = previousBodyOverflow;
       giveFocusBack(opener, returnRef.current);
     };
-  }, [open, opener]);
+  }, [open, opener, closeRef]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -340,7 +350,7 @@ export function Dialog({
       disposed = true;
       stop?.();
     };
-  }, [open, phone, width]);
+  }, [open, phone, width, closeRef]);
 
   if (!open) return null;
 

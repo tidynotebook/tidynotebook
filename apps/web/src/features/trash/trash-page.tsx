@@ -65,6 +65,7 @@ import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
+import { openToWrite } from '../../lib/open-to-write.ts';
 import { folderOf, relativeTime } from '../../lib/relative-time.ts';
 import {
   mergeTrash,
@@ -276,7 +277,7 @@ function TrashList({
       }
       requestSync();
       void navigate(`/w/${workspaceId}/notes/${item.fileId}`, {
-        state: { focusNoteText: true, selectNoteName: false },
+        state: openToWrite,
       });
     })();
   };
@@ -336,7 +337,7 @@ function TrashList({
           <EmptyState
             icon={emptyStateIcon(trashPageGlyph)}
             title="The trash is empty"
-            description="Notes and tasks stay here until you restore them or delete them for good."
+            description="Notes and tasks stay here until you restore them or delete them permanently."
           />
         ) : null
       }
