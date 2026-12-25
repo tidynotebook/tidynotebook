@@ -9,6 +9,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from 'react';
 import {
   getAccount,
@@ -118,6 +120,25 @@ function withAnswer(
     : { ...account, ...answer };
 }
 
+/** Takes the settings and the name that a write of the account returned. */
+function useWriteAnswers(setAccount: Dispatch<SetStateAction<Account | null>>) {
+  const adoptPreferences = useCallback(
+    (preferences: Preferences): void => {
+      setAccount((current) => withAnswer(current, { preferences }));
+    },
+    [setAccount],
+  );
+
+  const adoptProfileName = useCallback(
+    (name: string): void => {
+      setAccount((current) => withAnswer(current, { name }));
+    },
+    [setAccount],
+  );
+
+  return { adoptPreferences, adoptProfileName };
+}
+
 /** How long one read of the account again can take. */
 const accountReadLimitMs = 5000;
 
@@ -137,14 +158,13 @@ function disownOpenedShare(): void {
  */
 async function answerOfOpenAccount(
   read: ReturnType<typeof getAccount<false>>,
-  openBefore: string | null,
   isDropped: () => boolean,
 ): ReturnType<typeof getAccount<false>> {
+  const openBefore = readStored(openAccountKey);
   const answer = await read;
-  const open = readStored(openAccountKey);
-  return isDropped() || open === openBefore
+  return isDropped() || readStored(openAccountKey) === openBefore
     ? answer
-    : answerOfOpenAccount(getAccount(), open, isDropped);
+    : answerOfOpenAccount(getAccount(), isDropped);
 }
 
 /** Loads the account once and reloads it whenever `generation` changes. */
@@ -186,8 +206,10 @@ export function useSessionLoader(
       setError(null);
       setEnded(false);
       setConfirmed(false);
-      const openBefore = readStored(openAccountKey);
-      const read = generation === 0 ? initialAccount : getAccount();
+      const read = answerOfOpenAccount(
+        generation === 0 ? initialAccount : getAccount(),
+        isDropped,
+      );
       let isOpen = false;
       if (
         generation === 0 &&
@@ -201,7 +223,7 @@ export function useSessionLoader(
           isOpen = true;
         }
       }
-      const result = await answerOfOpenAccount(read, openBefore, isDropped);
+      const result = await read;
       if (isDropped()) return;
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
@@ -241,13 +263,7 @@ export function useSessionLoader(
     };
   }, [generation, initialAccount]);
 
-  const adoptPreferences = useCallback((preferences: Preferences): void => {
-    setAccount((current) => withAnswer(current, { preferences }));
-  }, []);
-
-  const adoptProfileName = useCallback((name: string): void => {
-    setAccount((current) => withAnswer(current, { name }));
-  }, []);
+  const answers = useWriteAnswers(setAccount);
 
   // The cached account follows the settings that a write returned, so a start
   // with no connection reads the settings of the last write.
@@ -315,8 +331,7 @@ export function useSessionLoader(
     error,
     confirmed,
     ended,
-    adoptPreferences,
-    adoptProfileName,
+    ...answers,
     recheck,
     reportError: setError,
     invalidate,
