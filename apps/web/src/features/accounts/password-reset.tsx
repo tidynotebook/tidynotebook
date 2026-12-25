@@ -44,6 +44,8 @@ import { useAuthValidationFocus } from './auth-validation-focus.ts';
 const invalidLink =
   'This link is not valid any more. Ask for a new link and use it within 1 hour.';
 
+const sentTitle = 'Open the link in your email';
+
 /** The page that asks for a reset message. */
 export function ForgotPasswordPage(): ReactNode {
   return (
@@ -64,6 +66,7 @@ function ForgotPasswordForm({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  useDocumentTitle(sentTo === null ? 'Reset your password' : sentTitle);
 
   const submit = async (): Promise<void> => {
     setBusy(true);
@@ -83,7 +86,8 @@ function ForgotPasswordForm({
     return (
       <AuthFrame
         documents={documents}
-        title="Open the link in your email"
+        followsForm
+        title={sentTitle}
         description={
           <>
             {' '}
@@ -164,7 +168,8 @@ export function ResetPasswordPage(): ReactNode {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(token === null);
-  useDocumentTitle('Choose a new password');
+  const title = done ? 'Your password changed' : 'Choose a new password';
+  useDocumentTitle(title);
 
   const submit = async (form: HTMLFormElement): Promise<void> => {
     if (token === null) return;
@@ -214,12 +219,12 @@ export function ResetPasswordPage(): ReactNode {
   if (done)
     return (
       <AuthFrame
-        title="Your password changed"
+        followsForm
+        title={title}
         description={
           <>
-            {' '}
             Every device that was signed in is signed out. Sign in with your new
-            password.{' '}
+            password.
           </>
         }
       >
@@ -243,7 +248,7 @@ export function ResetPasswordPage(): ReactNode {
 
   if (expired)
     return (
-      <AuthFrame title="Choose a new password">
+      <AuthFrame followsForm title={title}>
         <Stack gap={3} as="div">
           <Notice tone="problem" message={invalidLink} />
           <Link
@@ -258,7 +263,7 @@ export function ResetPasswordPage(): ReactNode {
 
   return (
     <AuthFrame
-      title="Choose a new password"
+      title={title}
       description={
         <>
           {' '}

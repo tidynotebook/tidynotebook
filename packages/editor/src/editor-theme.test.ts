@@ -236,6 +236,15 @@ await test('forced colors use the native task checkbox and its check mark', () =
   });
 });
 
+await test('forced colors show marked words in the colours of the system', () => {
+  const forced = rule('@media (forced-colors: active)');
+  assert.deepEqual(forced['.cm-np-html-mark'], {
+    forcedColorAdjust: 'none',
+    backgroundColor: 'Mark',
+    color: 'MarkText',
+  });
+});
+
 await test('the task box centres on the capital band of its line', () => {
   // The box is a control inside a line of text, so a person reads the two as
   // one line. `text-bottom` set the foot of the box on the foot of the
