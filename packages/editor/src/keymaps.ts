@@ -43,7 +43,7 @@ import {
 import { tableActionRows, type TableActionId } from './table-actions.ts';
 import type { FormatContext } from './format-context.ts';
 import { asOwnStep, keepsLineMove, moveByOneSpec } from './move-by-one.ts';
-import { toggleInlineSpec } from './inline-toggle.ts';
+import { selectedText, toggleInlineSpec } from './inline-toggle.ts';
 import { insideFencedBlock } from './fenced-block.ts';
 import {
   leaveTableBelowSpec,
@@ -108,22 +108,28 @@ export function isLinkDestination(value: string): boolean {
  * waits in the empty label. Otherwise the label is the selection and the
  * cursor waits inside the empty parentheses, which is where the person types
  * or pastes the destination. {@link linkDestinationSpec} fills those
- * parentheses from the clipboard afterwards.
+ * parentheses from the clipboard afterwards. A link holds the text of one
+ * block, so a selection over more blocks does not change.
  */
 export function linkSpec(state: EditorState): TransactionSpec {
   return state.changeByRange((range) => {
-    const selected = state.doc.sliceString(range.from, range.to);
+    const text = range.empty ? null : selectedText(state, range);
+    const isWhole = text === null || text.isSource;
+    const part = isWhole ? range : text.parts[0];
+    if (part === undefined || (!isWhole && text.blocks > 1)) return { range };
+    const { from, to } = part;
+    const selected = state.doc.sliceString(from, to);
     if (isLinkDestination(selected)) {
       const insert = `[](${selected.trim()})`;
       return {
-        changes: { from: range.from, to: range.to, insert },
-        range: EditorSelection.cursor(range.from + 1),
+        changes: { from, to, insert },
+        range: EditorSelection.cursor(from + 1),
       };
     }
     const insert = `[${selected}]()`;
     return {
-      changes: { from: range.from, to: range.to, insert },
-      range: EditorSelection.cursor(range.from + selected.length + 3),
+      changes: { from, to, insert },
+      range: EditorSelection.cursor(from + selected.length + 3),
     };
   });
 }
@@ -728,7 +734,9 @@ export function setHeadingLevel(level: number): Command {
  */
 export const insertLink: Command = (view: EditorView): boolean => {
   if (view.state.readOnly) return false;
-  view.dispatch(view.state.update(editingTransaction(linkSpec(view.state))));
+  const link = view.state.update(editingTransaction(linkSpec(view.state)));
+  if (!link.docChanged) return true;
+  view.dispatch(link);
   const written = view.state;
   const at = written.selection.main.head;
   void grantedClipboardText().then((clipboard) => {

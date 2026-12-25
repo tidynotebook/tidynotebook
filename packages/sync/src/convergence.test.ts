@@ -1,9 +1,9 @@
 /**
  * Order tests of the sync engine.
  *
- * Each case gives two devices a random order of edits, saves, deletions,
- * restores, lost connections, lost answers, closed tabs and passes of the real engine, against
- * a model of the server. The seeds are fixed, so each run reads the same cases. A
+ * Each case gives two devices a random order of edits, saves, new names,
+ * deletions, restores, full downloads, lost connections, lost answers, closed
+ * tabs and passes of the real engine, against a model of the server. The seeds are fixed, so each run reads the same cases. A
  * failure names its seed and the fewest steps that still fail.
  */
 import assert from 'node:assert/strict';
@@ -40,7 +40,7 @@ const actions = [
   'sync',
 ] as const;
 
-type Action = (typeof actions)[number] | 'restore';
+type Action = (typeof actions)[number] | 'restore' | 'rename' | 'download';
 type Choices = readonly [Action, ...Action[]];
 
 type Step = {
@@ -54,6 +54,8 @@ type Person = {
   readonly device: ModelDevice;
   readonly dirty: Map<string, Draft>;
   readonly saved: Map<string, Set<string>>;
+  /** The versions that gave a note a new name. */
+  readonly renames: Set<string>;
   offline: boolean;
   syncing: boolean;
   wake: () => void;
@@ -62,9 +64,11 @@ type Person = {
 class Run {
   /** What the person can do while a request travels. */
   readonly meanwhile: Choices;
+  readonly followsHistory: boolean;
 
-  constructor(meanwhile: Choices) {
+  constructor({ meanwhile, followsHistory }: Work) {
     this.meanwhile = meanwhile;
+    this.followsHistory = followsHistory === true;
   }
 
   readonly server = new ModelServer();
@@ -75,6 +79,7 @@ class Run {
     device: new ModelDevice(name, accountId, workspaceId),
     dirty: new Map(),
     saved: new Map(),
+    renames: new Set(),
     offline: false,
     syncing: false,
     wake: () => {},
@@ -109,11 +114,17 @@ class Run {
       const trashed = device.trashedNotes();
       const back = trashed[random.below(trashed.length)];
       if (back === undefined) return;
-      device.restore(back);
+      if (!device.restore(back) && !person.offline)
+        this.server.restore(back, device.newId('restored'));
+      person.wake();
+    } else if (action === 'download') {
+      // The server no longer has the changes since the cursor of the device.
+      device.cursors.clear();
       person.wake();
     } else if (note === undefined) return;
     else if (action === 'type') await this.type(person, note);
     else if (action === 'save') await this.save(person, note);
+    else if (action === 'rename') this.rename(person, note);
     else await this.trash(person, note);
   }
 
@@ -132,6 +143,15 @@ class Run {
     for (const word of wordsOfText(draft.text)) saved.add(word);
     person.saved.set(fileId, saved);
     await person.device.checkpoint(draft, null);
+    person.wake();
+  }
+
+  rename(person: Person, fileId: string): void {
+    const { device } = person;
+    if (device.trashedNotes().includes(fileId)) return;
+    // Only a note that has a version has a name to change.
+    if (!device.documents.has(fileId)) return;
+    person.renames.add(device.rename(fileId, `${device.newId('name')}.md`));
     person.wake();
   }
 
@@ -178,6 +198,7 @@ class Run {
     });
     const engine = createSyncEngine(device, accountId, workspaceId, {
       ownerId: device.name,
+      followsHistory: this.followsHistory,
       clock: () => device.nowMs,
       random: () => 0,
       id: () => device.newId('id'),
@@ -208,6 +229,7 @@ class Run {
       closed.promise,
     ]);
     await Promise.allSettled(travelling);
+    device.saveWaitingWords();
     person.wake = () => {};
     person.syncing = false;
   }
@@ -236,10 +258,34 @@ class Run {
           if (entry.state !== 'conflict') return true;
       return false;
     };
-    for (let round = 0; round < 30 && (await waits()); round += 1)
+    // The first read can bring a note back, whose words then go out.
+    for (
+      let round = 0;
+      round < 30 && (round === 0 || (await waits()));
+      round += 1
+    )
       for (const person of this.people) await this.sync(person);
     assert.equal(await waits(), false, 'a queued save never left the device');
     for (const person of this.people) await this.sync(person);
+  }
+
+  /**
+   * Each person restores the notes whose words wait on the device. The first
+   * Restore can meet a deletion that the device cannot know, and the next one
+   * then goes through the server.
+   */
+  async restoreWaiting(): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt += 1)
+      for (const { device } of this.people) {
+        for (const fileId of device.waitingNotes()) {
+          assert.equal(this.server.files.get(fileId)?.deleted, true);
+          if (!device.restore(fileId))
+            this.server.restore(fileId, device.newId('restored'));
+        }
+        await this.settle();
+      }
+    for (const { device } of this.people)
+      assert.deepEqual(device.waitingNotes(), [], 'words still wait');
   }
 
   check(): void {
@@ -252,18 +298,40 @@ class Run {
         { head, path, deleted },
       ]),
     );
-    for (const { device, saved } of this.people) {
+    assert.deepEqual(this.server.renamedBack, [], 'an older name came back');
+    for (const { device, saved, renames } of this.people) {
       const kept = device.keptWords();
+      const refused = [...device.entries.values()].flatMap(
+        ({ input }) => input.revisions,
+      );
+      const parked = new Set(refused.map(({ id }) => id));
+      // The person decides on a refused save, and its note stays until then.
+      const undecided = new Set(refused.map(({ fileId }) => fileId));
+      const listedHere = new Map(
+        [...device.mirror].filter(
+          ([fileId]) => !undecided.has(fileId) || !files.get(fileId)?.deleted,
+        ),
+      );
+      for (const id of renames)
+        assert.ok(
+          this.server.has(id) || parked.has(id),
+          `the new name of ${id} is lost`,
+        );
+      // A full download leaves out the notes in Trash.
+      const listed = [...served].filter(
+        ([fileId, { deleted }]) => !deleted || listedHere.has(fileId),
+      );
       assert.deepEqual(
-        device.mirror,
-        served,
+        listedHere,
+        new Map(listed),
         `${device.name} holds other files than the server`,
       );
       for (const [fileId, file] of files) {
         const held = device.documents.get(fileId) ?? new Set();
         for (const word of accepted.get(fileId) ?? [])
           assert.ok(
-            held.has(word) && file.words.has(word),
+            // A device that read a note first in Trash has no words of it.
+            (held.has(word) || file.deleted) && file.words.has(word),
             `${device.name} lost the accepted ${word}`,
           );
         for (const word of held)
@@ -293,13 +361,16 @@ type Work = {
    * then finds the save and writes nothing.
    */
   readonly repeats: boolean;
+  /** Whether the engine compares its history with the one of the server. */
+  readonly followsHistory?: boolean;
 };
 
 async function failureOf(work: Work, steps: readonly Step[]): Promise<unknown> {
-  const run = new Run(work.meanwhile);
+  const run = new Run(work);
   try {
     for (const step of steps) await run.step(step);
     await run.settle();
+    await run.restoreWaiting();
     run.check();
     if (!work.repeats)
       assert.deepEqual(run.repeated, [], 'a saved revision was sent again');
@@ -343,10 +414,23 @@ const meanwhile = ['type', 'save', 'create', 'trash'] as const;
 await test('two devices agree after any order of work and lost connections', () =>
   agreeAfterAnyOrder({ actions, meanwhile, cases: 1500, repeats: false }));
 
+const inTrash = {
+  actions: [
+    ...actions,
+    'trash',
+    'restore',
+    'restore',
+    'rename',
+    'rename',
+    'download',
+  ],
+  meanwhile: [...meanwhile, 'restore', 'rename'],
+  cases: 1500,
+  repeats: true,
+} as const;
+
 await test('two devices agree when notes come back from Trash', () =>
-  agreeAfterAnyOrder({
-    actions: [...actions, 'trash', 'restore', 'restore'],
-    meanwhile: [...meanwhile, 'restore'],
-    cases: 1000,
-    repeats: true,
-  }));
+  agreeAfterAnyOrder(inTrash));
+
+await test('two devices that follow the history of the server agree', () =>
+  agreeAfterAnyOrder({ ...inTrash, followsHistory: true }));

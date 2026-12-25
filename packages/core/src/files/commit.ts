@@ -41,6 +41,7 @@ import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { acceptDocumentWork, separateTrashRestores } from './documents.ts';
 import { guardReadOnlyFolders, joinedAppAccess } from './read-only.ts';
+import { followFolderLinks } from '../publications/follow-folder.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
@@ -271,8 +272,8 @@ async function rebaseHeads(
   for (const revision of input.revisions) tips.set(revision.fileId, revision);
   // An attachment keeps the old boundary: a stale deletion of one, and a
   // stale save over one, are refused. A note crosses the boundary, because
-  // its document decides the outcome: text work brings a note back from
-  // Trash, and a deletion is refused only when it would hide work that the
+  // its document decides the outcome: new text for a note in Trash is
+  // refused, and a deletion is refused only when it would hide work that the
   // device has not seen.
   const boundary = moved.filter((fileId) => {
     const head = heads.get(fileId);
@@ -575,6 +576,12 @@ export async function commitChangeset(
       );
       if (!outcome.ok) return outcome;
       await folders.value.follow();
+      await followFolderLinks(
+        tx,
+        input.deviceId,
+        heads,
+        documents.value.revisions,
+      );
 
       // The last revision of a file in the submission is its new head, so a file
       // is deleted when that revision is a tombstone.

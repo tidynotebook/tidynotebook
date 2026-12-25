@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
+import { showAccount } from '../../app/shown-account.ts';
 import { runImport } from './run-import.ts';
 import type { TaskSender } from './send-tasks.ts';
 import type { ImportState } from './use-import.ts';
 
+const accountId = 'me';
+showAccount({ accountId, confirmed: true, recheck: () => undefined });
 const workspaceId = '10000000-0000-4000-8000-000000000000';
 const importId = '20000000-0000-4000-8000-000000000000';
 
@@ -52,7 +55,7 @@ function run(
     },
     choices: { folder: '', newFolder: false, sameName: 'keep-both' },
     sender,
-    workspaceId,
+    place: { accountId, workspaceId },
     signal,
     readNames: () =>
       Promise.resolve(names[Math.min(reads++, names.length - 1)] ?? []),

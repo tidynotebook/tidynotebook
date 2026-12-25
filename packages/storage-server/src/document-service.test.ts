@@ -47,19 +47,24 @@ function edit(text: string): DocumentSave['work'] {
   };
 }
 
-/** What the workspace accepts for a note that is live or in Trash. */
-async function accept(place: 'live' | 'trash', ...saves: RevisionInput[]) {
+/** The answer of the workspace for a note that is live or in Trash. */
+function answer(place: 'live' | 'trash', saves: readonly RevisionInput[]) {
   const head: HeadState = {
     revisionId: '00000000-0000-4000-8000-0000000000a0',
+    kind: 'note',
     path: 'Plan.md',
     deleted: place === 'trash',
   };
-  const accepted = await acceptDocumentWork(
+  return acceptDocumentWork(
     service,
     new Map([[fileId, { bytes: stored, epoch: 1 }]]),
     new Map([[fileId, head]]),
     saves,
   );
+}
+
+async function accept(place: 'live' | 'trash', ...saves: RevisionInput[]) {
+  const accepted = await answer(place, saves);
   assert.ok(accepted.ok);
   const [document] = accepted.value.documents;
   assert.ok(document);
@@ -81,10 +86,6 @@ const returns: Record<string, readonly [string, ...RevisionInput[]]> = {
     'Earlier.',
     revision({ kind: 'text', text: 'Earlier.' }),
   ],
-  'an edit of a device that did not see the deletion': [
-    `${words} More.`,
-    revision(edit(`${words} More.`)),
-  ],
   'a restore after a save that stays in Trash': [
     words,
     revision({ kind: 'none' }),
@@ -98,6 +99,12 @@ for (const [name, [text, ...saves]] of Object.entries(returns))
     assert.equal(textOn(nothing, document.update), text);
     assert.equal(textOn(stored, document.update), text);
   });
+
+await test('an edit of a device that did not see the deletion leaves the note in Trash', async () => {
+  const refused = await answer('trash', [revision(edit(`${words} More.`))]);
+  assert.ok(!refused.ok);
+  assert.equal(refused.error.code, 'in_trash');
+});
 
 await test('a device keeps its unsent words when a note comes back from Trash', async () => {
   const { document } = await accept(

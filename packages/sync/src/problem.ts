@@ -50,10 +50,12 @@ export function toProblem(
   // The limit of a refused note is read through the guard of its one list,
   // so a value that no release names reads as no cause at all.
   const noteRefusal = readProperty(error, 'noteRefusal');
+  const retryAfter = Number(response?.headers.get('retry-after') ?? 0);
   return {
     status,
     code,
     fileIds: readFileIds(error),
     ...(isNoteRefusal(noteRefusal) ? { noteRefusal } : {}),
+    ...(retryAfter > 0 && { retryAfterMs: retryAfter * 1000 }),
   };
 }

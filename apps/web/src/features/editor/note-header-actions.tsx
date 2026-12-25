@@ -174,7 +174,7 @@ export function NoteHeaderActions({
     <HeaderActions>
       {presence}
       {readOnly ? (
-        <Pill className="max-compact:hidden">View only</Pill>
+        <Pill className="max-md:hidden">View only</Pill>
       ) : (
         <SaveProblemControl workspaceId={workspaceId} onCopyText={onCopyText} />
       )}

@@ -24,16 +24,10 @@ import {
   partitionRange,
   type DocumentRow,
   type FileRow,
-  type ReceiptRow,
   type SnapshotItemRow,
   type SnapshotRow,
 } from '../database.ts';
-import {
-  validateAcceptedFile,
-  validateCheckpoint,
-  validateCursor,
-  validateReceipt,
-} from '../migrations.ts';
+import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import { discardSave } from './discarded-work.ts';
 import {
   readDocumentRow,
@@ -41,6 +35,7 @@ import {
   type DocumentKey,
 } from './documents.ts';
 import { queueRowsOf } from './parked.ts';
+import { receiptsOf } from './saves-to-check.ts';
 import {
   draftBase,
   draftsOfFile,
@@ -80,57 +75,6 @@ function versionsToCheck(
           : [{ fileId, revisionId }];
       });
     }),
-  );
-}
-
-/** The receipts of one workspace. The caller opens the transaction. */
-async function receiptsOf(
-  { serverOrigin, tables }: LocalStoreContext,
-  accountId: string,
-  workspaceId: string,
-): Promise<ReceiptRow[]> {
-  const range = partitionRange(serverOrigin, accountId, workspaceId);
-  const stored: unknown[] = await tables.receipts
-    .where('[serverOrigin+accountId+workspaceId+mutationId]')
-    .between(range.lower, range.upper, true, true)
-    .toArray();
-  return stored.map((row) => validateReceipt(row));
-}
-
-function savesToCheck(
-  ctx: LocalStoreContext,
-  accountId: string,
-  workspaceId: string,
-): Promise<readonly FileVersion[]> {
-  const { serverOrigin, db, tables } = ctx;
-  return guard('finding the saves that the feed did not bring', () =>
-    db.transaction(
-      'r',
-      [tables.receipts, tables.cursors, tables.checkpoints],
-      async () => {
-        const cursor: unknown = await tables.cursors.get([
-          serverOrigin,
-          accountId,
-          workspaceId,
-        ]);
-        if (cursor === undefined) return [];
-        const { currentAt } = validateCursor(cursor);
-        const saves: FileVersion[] = [];
-        for (const receipt of await receiptsOf(ctx, accountId, workspaceId)) {
-          if (currentAt !== undefined && receipt.acknowledgedAt < currentAt)
-            continue;
-          const versions: unknown[] = await tables.checkpoints
-            .where('[serverOrigin+accountId+workspaceId+mutationId]')
-            .equals([serverOrigin, accountId, workspaceId, receipt.mutationId])
-            .toArray();
-          for (const stored of versions) {
-            const { fileId, revisionId } = validateCheckpoint(stored);
-            saves.push({ fileId, revisionId });
-          }
-        }
-        return saves;
-      },
-    ),
   );
 }
 
@@ -494,14 +438,13 @@ export async function dropLostReceipts(
 /** What a pass asks of this device after a restore of the server. */
 export type RestoredServerChecks = Pick<
   LocalStore,
-  'savesToCheck' | 'versionsToCheck' | 'followServedHead'
+  'versionsToCheck' | 'followServedHead'
 >;
 
 export function restoredServerChecks(
   ctx: LocalStoreContext,
 ): RestoredServerChecks {
   return {
-    savesToCheck: (...args) => savesToCheck(ctx, ...args),
     versionsToCheck: (...args) => versionsToCheck(ctx, ...args),
     followServedHead: (...args) => followServedHead(ctx, ...args),
   };

@@ -66,6 +66,7 @@ import {
   SyncFailedError,
   type PushOutcome,
   type QueueNetwork,
+  type ServerHistory,
   type ServiceOutcome,
   type SyncContext,
   type SyncNotice,
@@ -87,7 +88,8 @@ import {
 } from './snapshot.ts';
 import { type ProtocolFit } from './protocol.ts';
 import { pushChanges } from './push.ts';
-import { createTaskSender, type TaskSender } from './task-queue.ts';
+import type { TaskSender } from './task-queue.ts';
+import { taskOperations } from './task-returns.ts';
 import { toProblem } from './problem.ts';
 
 /** The generated body of one submitted revision. */
@@ -168,6 +170,7 @@ export type ProtocolNetwork = {
       readonly snapshotRevisionBatches?: boolean;
       readonly cursorMarks?: boolean;
       readonly versionChecks?: boolean;
+      readonly taskReturns?: boolean;
     }>
   >;
 };
@@ -220,6 +223,11 @@ export type EngineOptions = {
    * and lost accepted work. The device then sends that work again.
    */
   readonly followsHistory?: boolean;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes by default.
+   */
+  readonly mayWrite?: () => boolean | undefined;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -265,6 +273,45 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Follows the lease, because another tab can find a loss while it has it. */
+function createTurn(
+  history: ServerHistory,
+  clock: () => number,
+  leaseTtlMs: number,
+) {
+  let isLost = false;
+  let heldAt = clock();
+  return {
+    begin(): void {
+      // A page that the browser paused can miss that another tab held it.
+      if (isLost || clock() - heldAt > leaseTtlMs) {
+        history.isUnchecked = true;
+        delete history.lostTasks;
+      }
+      isLost = false;
+      heldAt = clock();
+    },
+    /** Answers whether this tab had the lease until now. */
+    end(): boolean {
+      const isNew = !isLost;
+      isLost = true;
+      return isNew;
+    },
+  };
+}
+
+/** The shortest of these times and the one that a busy server named. */
+const soonest = (
+  { returnsAt = 0 }: ServerHistory,
+  now: number,
+  ...times: readonly number[]
+): number => Math.min(...times, returnsAt > now ? returnsAt - now : Infinity);
+
+const newHistory = ({ mayWrite }: EngineOptions): ServerHistory => ({
+  isUnchecked: true,
+  mayWrite,
+});
+
 /** The code of a failure that ends only one pass, or `null` for a defect. */
 function cycleErrorCode(error: unknown): string | null {
   if (error instanceof SyncFailedError) return error.code;
@@ -304,7 +351,7 @@ export function createSyncEngine(
   let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
-  const history = { isUnchecked: true };
+  const history = newHistory(options);
   const report = (notice: SyncNotice): void => {
     if (notice.kind === 'retry') connectionPending = history.isUnchecked = true;
     announce(notice);
@@ -388,7 +435,7 @@ export function createSyncEngine(
 
   /** A failed pass uses the polling rest even with a live notice stream. */
   const retryRest = (signal: AbortSignal): Promise<boolean> =>
-    rest(Math.min(interval(), pollIntervalMs), signal);
+    rest(soonest(history, clock(), interval(), pollIntervalMs), signal);
 
   /**
    * The rest of a session that serves no sync. The application must read a
@@ -454,13 +501,12 @@ export function createSyncEngine(
       };
       // The changes that the last pass left in the queue.
       let left: string | null = null;
-      let lost = false;
+      const turn = createTurn(history, clock, leaseTtlMs);
       for (;;) {
         if (signal.aborted) return;
         const renewed = await lease.hold();
         if (!renewed) {
-          if (!lost) announce({ kind: 'lease-lost' });
-          lost = true;
+          if (turn.end()) announce({ kind: 'lease-lost' });
           sessionNews.leaseLost();
           // Another tab took a lease that this engine took itself, so the run
           // ends as it always did. The keeper of a gate can take the lease
@@ -469,7 +515,7 @@ export function createSyncEngine(
           if (!(await rest(Math.min(interval(), leaseTtlMs), signal))) return;
           continue;
         }
-        lost = false;
+        turn.begin();
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
         const pass = startPass(signal, lease, operations, clock());
@@ -483,7 +529,7 @@ export function createSyncEngine(
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readServedProtocol(operations, ctx).then(
+          const protocolRead = readServedProtocol(pass.operations, ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -520,8 +566,8 @@ export function createSyncEngine(
           }
           // A refused precondition makes the queue read the server again
           // before it decides what to do with the refused mutation.
-          const network: SnapshotNetwork = {
-            ...operations,
+          const network: EngineOperations = {
+            ...pass.operations,
             changes: (cursor, attempt, limit, mark) => {
               wakesAtRead = wakes;
               return operations.changes(cursor, attempt, limit, mark);
@@ -534,7 +580,7 @@ export function createSyncEngine(
             local,
             accountId,
             workspaceId,
-            pass.operations,
+            network,
             ctx,
             pull,
             async () => {
@@ -660,7 +706,7 @@ function createOperations(
   extraHeaders: () => Record<string, string>,
 ): EngineOperations {
   return {
-    sendTask: createTaskSender(workspaceId, extraHeaders),
+    ...taskOperations(workspaceId, extraHeaders),
     async prepareCommit(input: ChangesetInput): Promise<string> {
       return requestDigest(
         'commitChangeset',

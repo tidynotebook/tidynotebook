@@ -7,6 +7,43 @@ const cachedAccountKey = 'notesapp.cached-account';
 /** Names the account that the tabs of this browser have open. */
 export const openAccountKey = 'notesapp.open-account';
 
+/**
+ * The value while the server can still know the session of a sign-out, and the
+ * value after that. They have one length, so a full storage takes each of them
+ * in the place of the other.
+ */
+const endingAccount = 'ends';
+const noAccount = 'none';
+
+/**
+ * The key when a full storage refused that value. Only this page then knows the
+ * fact, until another tab changes the key.
+ */
+let refused: { readonly key: string | null } | null = null;
+
+/**
+ * Whether the person signed out and the server did not end the session yet.
+ * The cookie then still names the account that left.
+ */
+export function endsAccount(): boolean {
+  const key = readStored(openAccountKey);
+  return key === endingAccount || (refused !== null && refused.key === key);
+}
+
+/** Tells every tab that the person ended the account on this device. */
+export function leaveAccount(): void {
+  rememberAccount(null);
+  writeStored(openAccountKey, endingAccount);
+  const key = readStored(openAccountKey);
+  refused = key === endingAccount ? null : { key };
+}
+
+/** Tells every tab that the server ended the session of the last account. */
+export function sessionEnded(): void {
+  refused = null;
+  writeStored(openAccountKey, noAccount);
+}
+
 /** The account that the server named in this page, and the key after that. */
 let opened: {
   readonly accountId: string;
@@ -47,6 +84,8 @@ async function tellWorker(accountId: string): Promise<void> {
 
 /** Keeps the account that the server named and names it to every tab. */
 export function openAccount(account: Account): void {
+  // An answer from before the sign-out does not open the account again.
+  if (endsAccount()) return;
   const { accountId } = account;
   rememberAccount(account);
   writeStored(openAccountKey, accountId);
@@ -56,6 +95,7 @@ export function openAccount(account: Account): void {
 
 /** Whether the tabs of this browser went on without this account. */
 export function isAccountLeft(accountId: string): boolean {
+  if (endsAccount()) return true;
   const key = readStored(openAccountKey);
   if (key === null || key === accountId) return false;
   return opened?.accountId === accountId
@@ -64,7 +104,25 @@ export function isAccountLeft(accountId: string): boolean {
       keptAccountId() !== accountId;
 }
 
+/** Whether the sign-out of the account took this record off the device. */
+export const isRecordGone = (accountId: string, key: string): boolean =>
+  readStored(key) === null && isAccountLeft(accountId);
+
+/**
+ * Writes a record of an account. A late answer does not bring back a record
+ * that the sign-out removed, and a record that stayed takes its last changes.
+ */
+export function writeRecord(
+  accountId: string,
+  key: string,
+  value: string,
+): void {
+  if (!isRecordGone(accountId, key)) writeStored(key, value);
+}
+
 export function rememberAccount(account: Account | null): void {
+  // An answer from before the sign-out does not open the account again.
+  if (account !== null && endsAccount()) return;
   // With no answer here, the page asks whose item it is.
   tellWorker(account?.accountId ?? '').catch(() => {});
   try {

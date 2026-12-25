@@ -209,8 +209,8 @@ const secondDayNotes = () => import('../lib/second-day-notes.ts');
 
 /**
  * Creates an engine that knows the daily notes of the member. It keeps what it
- * did with a second note of a day, and the number of notes that go to the
- * server again, for the messages of the shell.
+ * did with a second note of a day, and the numbers of notes and tasks that go
+ * to the server again, for the messages of the shell.
  */
 const createTabEngine: typeof createSyncEngine = (
   store,
@@ -220,12 +220,16 @@ const createTabEngine: typeof createSyncEngine = (
 ) =>
   createSyncEngine(store, accountId, workspaceId, {
     ...options,
+    followsHistory: true,
     dayNotes: async () =>
       (await secondDayNotes()).dayNotesOf(store, accountId, workspaceId),
     announce: (notice) => {
       if (notice.kind === 'work-returns')
         noteReturn({ accountId, workspaceId }, notice.count);
-      else if (notice.kind === 'app-access')
+      if (notice.kind === 'tasks-returned') {
+        noteReturn({ accountId, workspaceId }, notice.count, 'tasks');
+        noteReturn({ accountId, workspaceId }, notice.kept, 'kept');
+      } else if (notice.kind === 'app-access')
         addAppAccess(accountId, workspaceId, notice.news);
       if (notice.kind === 'second-day-note')
         void secondDayNotes().then(({ keepSecondDayNote }) =>

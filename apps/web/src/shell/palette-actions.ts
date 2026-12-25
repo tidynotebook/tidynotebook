@@ -5,6 +5,7 @@
  * that into rows, and it loads with the palette. The palette builds the rows
  * when it opens, so the formatting tools follow the caret of that moment.
  */
+import { holdComingTask } from '../features/tasks/hold-coming-task.ts';
 import type { RefObject } from 'react';
 import type { Workspace } from '@tidynotebook/api-client';
 import type { TemplateSettings } from '@tidynotebook/core';
@@ -64,10 +65,11 @@ export type PaletteCommands = {
 /** What the frame shows while the palette is open. */
 export type PaletteFrame = {
   readonly workspaceId: string;
-  /** The open task list, or `undefined` on another page. */
+  /** The open list that takes new tasks, or `undefined` on another page. */
   readonly taskList: string | undefined;
   readonly readOnly: boolean;
   readonly administrator: boolean;
+  readonly mayPublish: boolean;
   /** The folder that receives a new note. */
   readonly folder: string;
   /** A phone has no key to list and no sidebar to collapse. */
@@ -86,6 +88,12 @@ export type PaletteFrame = {
   readonly commands: RefObject<PaletteCommands>;
 };
 
+/** Opens the add line of the task list at `path`. */
+export const addTask = (
+  { commands }: Pick<PaletteFrame, 'commands'>,
+  path: string,
+): void => holdComingTask(path, () => commands.current.go(path));
+
 /** The rows that a person who can write reads first. */
 function createActions({
   workspaceId,
@@ -101,7 +109,8 @@ function createActions({
       keywords: 'create new reminder deadline',
       icon: 'new-note',
       run: () =>
-        commands.current.go(
+        addTask(
+          { commands },
           `/w/${workspaceId}/tasks/${taskList ?? 'today'}?add=1`,
         ),
     },
@@ -353,6 +362,7 @@ function viewActions({
 function pageActions({
   workspaceId,
   administrator,
+  mayPublish,
   otherWorkspaces,
   commands,
 }: PaletteFrame): readonly PaletteAction[] {
@@ -365,13 +375,17 @@ function pageActions({
       icon: trashPageGlyph,
       run: open(`/w/${workspaceId}/trash`),
     },
-    {
-      id: 'published-links',
-      label: `Go to ${publishedLinksTitle}`,
-      keywords: 'publish link share revoke reader',
-      icon: 'published-links',
-      run: open(`/w/${workspaceId}/published`),
-    },
+    ...(mayPublish
+      ? [
+          {
+            id: 'published-links',
+            label: `Go to ${publishedLinksTitle}`,
+            keywords: 'publish link share revoke reader',
+            icon: 'published-links',
+            run: open(`/w/${workspaceId}/published`),
+          } as const,
+        ]
+      : []),
     // Only an administrator manages the accounts.
     ...(administrator
       ? [

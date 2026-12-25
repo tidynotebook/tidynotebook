@@ -13,11 +13,7 @@ import {
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { imageQueue } from '../features/editor/image-queue.ts';
-import {
-  signOut as endSession,
-  revokeSessionViaClient,
-} from '../pwa/sign-out.ts';
+import { signOutRemovingWork } from '../pwa/sign-out.ts';
 import {
   signOutQuestion,
   type Besides,
@@ -26,12 +22,10 @@ import {
 
 /** Asks how to sign out while saves wait, then signs out. */
 export function SignOutDialog({
-  workspaceId,
   waiting,
   besides,
   onClose,
 }: {
-  readonly workspaceId: string;
   readonly waiting: Waiting;
   readonly besides: readonly Besides[];
   readonly onClose: () => void;
@@ -58,17 +52,8 @@ export function SignOutDialog({
       void session.signOut();
       return;
     }
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
-    void endSession(
-      activeStore,
-      accountId,
-      [workspaceId],
-      online,
-      true,
-      revokeSessionViaClient,
-    )
-      .then(async () => {
-        await imageQueue.removeAccount(accountId);
+    void signOutRemovingWork(activeStore, accountId)
+      .then(() => {
         onClose();
         session.refresh();
       })
@@ -94,7 +79,7 @@ export function SignOutDialog({
         ))}
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter fullSecondary>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

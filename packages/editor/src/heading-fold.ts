@@ -81,7 +81,7 @@ const folded = [1, 2, 3, 4, 5, 6].map(() =>
 );
 
 const fold = StateEffect.define<readonly FoldedSection[]>();
-const unfold = StateEffect.define<(range: PreviewRange) => boolean>();
+export const unfold = StateEffect.define<(range: PreviewRange) => boolean>();
 
 /** Whether a fold hides the place. The end of its heading is in view. */
 const hides = ({ from, to }: PreviewRange, position: number): boolean =>

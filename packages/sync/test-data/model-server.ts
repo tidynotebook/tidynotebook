@@ -66,6 +66,10 @@ function digestOf(input: ChangesetInput): string {
 
 export class ModelServer {
   readonly files = new Map<string, ServerFile>();
+  /** Each name that a note had, by file. */
+  readonly #names = new Map<string, Set<string>>();
+  /** The notes that went back to a name that they had before. */
+  readonly renamedBack: string[] = [];
   /** Every word that a committed save carried, by file. */
   readonly accepted = new Map<string, Set<string>>();
   readonly #revisions = new Map<string, ServerFile>();
@@ -112,6 +116,7 @@ export class ModelServer {
         ? String(Math.max(...[...saved.values()].map((save) => +save.cursor)))
         : String(this.#feed.length + 1);
     const working = new Map<string, ServerFile>();
+    const placed = new Map<string, { submitted?: string; accepted?: string }>();
     const stored: ServerFile[] = [];
     const superseded: AcceptedChangeset['superseded'][number][] = [];
     const written = new Map<string, AcceptedRevision>();
@@ -132,17 +137,25 @@ export class ModelServer {
         });
       const held = before?.words ?? new Set<string>();
       const words = new Set([...held, ...updateOf(revision)]);
+      const seen = placed.get(fileId) ?? {
+        submitted: this.#revisions.get(expectedHeads[fileId] ?? '')?.path,
+        accepted: before?.path,
+      };
+      // A save that only carries an older name keeps the newer one.
+      const path =
+        revision.path === seen.submitted
+          ? (seen.accepted ?? revision.path)
+          : revision.path;
+      placed.set(fileId, { submitted: revision.path, accepted: path });
       const next: ServerFile = {
         fileId,
         head: revision.id,
-        path: revision.path,
-        // Text work brings a note back from Trash, and a duplicate does not. A
-        // restore does it while the deletion that it names is the head.
+        path,
+        // Only a restore brings a note back from Trash, while the deletion that
+        // it names is the head.
         deleted:
           revision.deleted ||
-          (before?.deleted === true &&
-            words.size === held.size &&
-            revision.restoredFrom !== before.head),
+          (before?.deleted === true && revision.restoredFrom !== before.head),
         words,
       };
       working.set(fileId, next);
@@ -151,8 +164,8 @@ export class ModelServer {
         revisionId: revision.id,
         fileId,
         parents: passed === undefined ? revision.parents : [passed],
-        path: revision.path,
-        deleted: revision.deleted,
+        path,
+        deleted: next.deleted,
         digest: revision.id,
         size: 0,
         actorAccountId: accountId,
@@ -165,26 +178,11 @@ export class ModelServer {
     }
     for (const [index, revision] of added.entries()) {
       const file = stored[index] ?? never();
-      this.#revisions.set(revision.id, file);
       const update = updateOf(revision);
       const known = this.accepted.get(revision.fileId) ?? new Set<string>();
       for (const word of update) known.add(word);
       this.accepted.set(revision.fileId, known);
-      this.files.set(revision.fileId, file);
-      this.#feed.push({
-        file: {
-          fileId: revision.fileId,
-          revisionId: revision.id,
-          path: file.path,
-          fileKind: 'note',
-          deleted: file.deleted,
-          digest: revision.id,
-          document: { kind: 'update', bytes: bytesOfWords(update), epoch: 1 },
-          text: null,
-        },
-        purgedFileId: null,
-        cursor: String(this.#feed.length + 1),
-      });
+      this.#write(file, update);
     }
     const outcome: AcceptedChangeset = {
       mutationId: input.mutationId,
@@ -200,6 +198,45 @@ export class ModelServer {
     if (added.length > 0)
       this.#receipts.set(input.mutationId, { digest, outcome });
     return { ok: true, value: outcome };
+  }
+
+  #write(file: ServerFile, added: Words): void {
+    // A full download leaves out a note in Trash, so a note that comes back
+    // brings all its words.
+    const isBack =
+      this.files.get(file.fileId)?.deleted === true && !file.deleted;
+    const update = isBack ? file.words : added;
+    const names = this.#names.get(file.fileId) ?? new Set<string>();
+    if (this.files.get(file.fileId)?.path !== file.path && names.has(file.path))
+      this.renamedBack.push(file.fileId);
+    this.#names.set(file.fileId, names.add(file.path));
+    this.#revisions.set(file.head, file);
+    this.files.set(file.fileId, file);
+    this.#feed.push({
+      file: {
+        fileId: file.fileId,
+        revisionId: file.head,
+        path: file.path,
+        fileKind: 'note',
+        deleted: file.deleted,
+        digest: file.head,
+        document: { kind: 'update', bytes: bytesOfWords(update), epoch: 1 },
+        text: null,
+      },
+      purgedFileId: null,
+      cursor: String(this.#feed.length + 1),
+    });
+  }
+
+  /** A person restores a note that the device does not list. */
+  restore(fileId: string, revisionId: string): void {
+    const file = this.files.get(fileId);
+    if (file?.deleted === true)
+      this.#write({ ...file, head: revisionId, deleted: false }, new Set());
+  }
+
+  has(revisionId: string): boolean {
+    return this.#revisions.has(revisionId);
   }
 
   /** The saves that the server already holds, and the rest of the request. */
@@ -243,6 +280,13 @@ export class ModelServer {
     if (!revision.parents.every(known)) return 'invalid_graph';
     if (revision.parents.length === 0 && before !== undefined)
       return 'invalid_graph';
+    if (
+      before?.deleted === true &&
+      !revision.deleted &&
+      revision.restoredFrom !== before.head &&
+      [...updateOf(revision)].some((word) => !before.words.has(word))
+    )
+      return 'in_trash';
     if (revision.content.kind !== 'markdown' || !revision.deleted) return null;
     const observed = wordsOfBytes(
       revision.content.document.observed ?? new Uint8Array(),
@@ -337,17 +381,26 @@ export class ModelServer {
           value: {
             versions: [syncProtocolVersion],
             snapshotRevisionBatches: this.random.chance(0.5),
+            cursorMarks: true,
+            versionChecks: true,
           },
         })),
       start: () =>
         answer(() => {
           const token = `token-${String(this.#snapshots.size)}`;
           const cursor = String(this.#feed.length);
-          const files = [...this.files.values()];
+          const files = [...this.files.values()].filter(
+            ({ deleted }) => !deleted,
+          );
           this.#snapshots.set(token, { cursor, files });
           return {
             ok: true as const,
-            value: { token, cursor, itemCount: files.length },
+            value: {
+              token,
+              cursor,
+              itemCount: files.length,
+              mark: markAt(cursor),
+            },
           };
         }),
       page: (token, position) =>
@@ -388,9 +441,22 @@ export class ModelServer {
           );
           return {
             ok: true as const,
-            value: { changes, nextCursor: String(from + changes.length) },
+            value: {
+              changes,
+              nextCursor: String(from + changes.length),
+              nextMark: markAt(String(from + changes.length)),
+            },
           };
         }),
+      checkVersions: (versions) =>
+        answer(() => ({
+          ok: true as const,
+          value: versions.map(({ revisionId }) =>
+            this.#revisions.has(revisionId)
+              ? ('known' as const)
+              : ('unknown' as const),
+          ),
+        })),
     };
   }
 
@@ -415,6 +481,8 @@ export class ModelServer {
   }
 }
 
+const markAt = (cursor: string): string => `1-${cursor}`;
+
 function toSnapshotFile(file: ServerFile): SnapshotFile {
   return {
     fileId: file.fileId,
@@ -424,6 +492,17 @@ function toSnapshotFile(file: ServerFile): SnapshotFile {
     deleted: file.deleted,
   };
 }
+
+/** Whether one revision changes only the name of its note. */
+export const isRename = ({
+  deleted,
+  restoredFrom,
+  content,
+}: RevisionInput): boolean =>
+  !deleted &&
+  restoredFrom === null &&
+  content.kind === 'markdown' &&
+  content.document.work.kind === 'none';
 
 /** The words that one revision adds. */
 export function updateOf(revision: RevisionInput): Words {

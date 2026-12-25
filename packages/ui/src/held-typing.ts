@@ -10,6 +10,7 @@ import { isTouchInput } from './input-focus.ts';
  * work as in each other field.
  */
 export type HeldTyping = {
+  readonly field: HTMLInputElement | HTMLTextAreaElement;
   /** Takes the focus, also again after the person left the field. */
   readonly focus: () => void;
   /** Waits until no input method is in the middle of a word. */
@@ -20,30 +21,34 @@ export type HeldTyping = {
 
 /**
  * `cancel` runs when the person presses Escape. A modal frame gives its own
- * `place`, because the rest of the page takes no focus behind it.
+ * `place`, because the rest of the page takes no focus behind it. A text that
+ * can have more than one line needs a `textarea`.
  */
 export function holdTyping(
   label: string,
   cancel: () => void,
   place: HTMLElement = document.body,
+  kind: 'input' | 'textarea' = 'input',
 ): HeldTyping {
   let before = document.activeElement;
   let composing = false;
-  const field = document.createElement('input');
-  field.type = 'text';
+  const field = document.createElement(kind);
   field.autocomplete = 'off';
   field.tabIndex = -1;
   // The keyboard of a touch screen waits for the field of the view itself.
   if (isTouchInput()) field.inputMode = 'none';
   field.setAttribute('aria-label', label);
   field.className = 'sr-only fixed left-0 top-0';
-  field.addEventListener('compositionstart', () => {
+  // Without this, Safari makes a no-break space of a space at an end.
+  field.style.whiteSpace = 'pre';
+  const keys: HTMLElement = field;
+  keys.addEventListener('compositionstart', () => {
     composing = true;
   });
-  field.addEventListener('compositionend', () => {
+  keys.addEventListener('compositionend', () => {
     composing = false;
   });
-  field.addEventListener('keydown', (event) => {
+  keys.addEventListener('keydown', (event) => {
     if (event.key === 'Tab') event.preventDefault();
     if (event.key !== 'Escape' || isComposingKey(event)) return;
     event.preventDefault();
@@ -53,23 +58,25 @@ export function holdTyping(
   place.append(field);
   field.focus({ preventScroll: true });
   return {
+    field,
     focus: () => {
       const active = document.activeElement;
       if (active === field) return;
       if (before === null || !before.isConnected) before = active;
       field.focus({ preventScroll: true });
     },
-    settled: () =>
-      new Promise((resolve) => {
-        if (!composing) resolve();
-        // Safari changes the value after this event.
-        else
+    settled: async () => {
+      // One key can end a syllable and start the next one.
+      while (composing)
+        await new Promise((resolve) => {
+          // Safari changes the value after this event.
           field.addEventListener(
             'compositionend',
             () => setTimeout(resolve, 0),
             { once: true },
           );
-      }),
+        });
+    },
     end: () => {
       if (document.activeElement === field && before instanceof HTMLElement)
         before.focus({ preventScroll: true });

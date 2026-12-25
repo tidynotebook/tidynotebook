@@ -25,6 +25,7 @@ import {
   type SnapshotRevision,
   type WaitingWords,
 } from '../src/local-port.ts';
+import type { LostTask } from '../src/task-returns.ts';
 
 /** One staged snapshot of the fake store. */
 type Staged = {
@@ -38,7 +39,30 @@ type Staged = {
 
 /** An in-memory `LocalStore` with controllable time. */
 export class FakeStore implements LocalStore {
+  /** The to-dos that the server lost, and what the engine stored of them. */
+  lostTasks: readonly LostTask[] = [];
   readonly tasks: LocalStore['tasks'] = {
+    lost: () => Promise.resolve(this.lostTasks),
+    settleLost: (_account, _workspace, sent, results) => {
+      const answers = new Map(results.map((each) => [each.taskId, each]));
+      const sentIds = new Set(
+        sent.flatMap(({ completions }) => completions.map(({ id }) => id)),
+      );
+      this.lostTasks = this.lostTasks.flatMap((lost) => {
+        const answer = answers.get(lost.task.id);
+        if (answer === undefined) return [lost];
+        const completions = lost.completions.filter(
+          ({ id }) => !sentIds.has(id),
+        );
+        // As the real store, it keeps what a taken to-do did not send yet.
+        return answer.task === undefined || completions.length === 0
+          ? []
+          : [{ ...lost, completions }];
+      });
+      return Promise.resolve();
+    },
+    showServed: () => Promise.resolve(),
+    askAgain: () => Promise.resolve(false),
     readMembers: () => Promise.resolve([]),
     cacheMembers: () => Promise.resolve(),
     readList: () => Promise.resolve([]),
@@ -85,7 +109,6 @@ export class FakeStore implements LocalStore {
   rebased: string[] = [];
   recovery: RecoveryRecord[] = [];
   recoverySeq = 1;
-  markers = new Set<string>();
   applied: {
     readonly changes: readonly RemoteChange[];
     readonly nextCursor: string;
@@ -619,20 +642,6 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(false);
   }
 
-  setSignOutMarker(account: string): Promise<void> {
-    this.markers.add(account);
-    return Promise.resolve();
-  }
-
-  hasSignOutMarker(account: string): Promise<boolean> {
-    return Promise.resolve(this.markers.has(account));
-  }
-
-  clearSignOutMarker(account: string): Promise<void> {
-    this.markers.delete(account);
-    return Promise.resolve();
-  }
-
   clearIdleAccounts(): Promise<readonly string[]> {
     return Promise.reject(new Error('the engine never clears other accounts'));
   }
@@ -827,6 +836,23 @@ export class FakeStore implements LocalStore {
     fileIds: readonly string[],
   ): Promise<readonly string[]> {
     return Promise.resolve(fileIds);
+  }
+
+  keepInTrash(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+    _unknownDeletion: boolean,
+  ): Promise<boolean> {
+    for (const [id, entry] of this.entries)
+      if (
+        entry.state !== 'conflict' &&
+        entry.input.revisions.every(({ fileId }) => fileIds.includes(fileId))
+      ) {
+        this.entries.delete(id);
+        this.order = this.order.filter((queued) => queued !== id);
+      }
+    return Promise.resolve(true);
   }
 
   /** The text that a test gives to the notes that it can drop. */

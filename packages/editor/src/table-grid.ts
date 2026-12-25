@@ -1550,7 +1550,8 @@ function tableEditFilter(
       };
   }
   const rewritten = start.changes(specs);
-  const set = rewritten.compose(blankLinesKept(start, tables, rewritten));
+  const breaks = blankLinesKept(start, tables, rewritten);
+  const set = rewritten.compose(breaks);
   return {
     changes: set,
     // A caret in a rewritten table stands where the model put it. The start
@@ -1561,14 +1562,12 @@ function tableEditFilter(
       caret === null
         ? mainChange === null
           ? start.selection.map(set, 1)
-          : EditorSelection.create([
-              EditorSelection.cursor(set.mapPos(mainChange.from, 1)),
-            ])
-        : EditorSelection.create([
-            EditorSelection.cursor(
-              set.mapPos(caret.tableFrom, -1) + caret.offset,
-            ),
-          ]),
+          : {
+              anchor: breaks.mapPos(
+                rewritten.mapPos(mainChange.from) + mainChange.insert.length,
+              ),
+            }
+        : { anchor: set.mapPos(caret.tableFrom, -1) + caret.offset },
     ...(userEvent === undefined ? {} : { userEvent }),
     scrollIntoView: transaction.scrollIntoView,
   };

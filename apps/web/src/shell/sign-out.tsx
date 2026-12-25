@@ -24,6 +24,7 @@ import {
 } from '../lib/waiting-words.ts';
 import type { Besides } from './sign-out-question.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
+import { wordsOnScreenWait } from './words-on-screen.ts';
 
 /**
  * Sign out of the account menu: `start` checks the waiting saves and signs
@@ -62,7 +63,7 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         {
           save: saveOpenNotes,
-          unwritten: hasUnwrittenWords,
+          unwritten: () => hasUnwrittenWords() || wordsOnScreenWait(),
           images: imageQueue,
         },
       );
@@ -91,7 +92,6 @@ export function useSignOut(workspaceId: string): {
     waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
-          workspaceId={workspaceId}
           waiting={waiting}
           besides={besides}
           onClose={() => {

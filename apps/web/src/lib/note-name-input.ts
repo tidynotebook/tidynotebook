@@ -23,3 +23,10 @@ export function noteNameInputPolicy(): NoteNameInputPolicy {
 export function shouldFocusNewNoteOnOpen(coarseTouch: boolean): boolean {
   return !coarseTouch;
 }
+
+/** Whether this device gives a new note the focus. */
+export function takesFocusOnOpen(): boolean {
+  return shouldFocusNewNoteOnOpen(
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches,
+  );
+}

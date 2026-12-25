@@ -5,6 +5,7 @@ import { holdTyping } from './held-typing.ts';
 class Element extends EventTarget {
   value = '';
   className = '';
+  readonly style = {};
   type = '';
   autocomplete = '';
   isConnected = true;

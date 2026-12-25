@@ -259,6 +259,10 @@ export function validateAcceptedFile(value: unknown): FileRow {
     deleted: flag(row, 'deleted', 'file'),
     updatedAt: text(row, 'updatedAt', 'file'),
     acceptedAt: addedText(row, 'acceptedAt', 'file'),
+    ...(row['isLeftOut'] === true && { isLeftOut: true }),
+    ...(typeof row['trashPath'] === 'string' && {
+      trashPath: row['trashPath'],
+    }),
   };
 }
 

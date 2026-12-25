@@ -33,9 +33,36 @@ can read the note.
 
 1. Select **Published links** at the bottom left.
 2. Find the note and select **Revoke**.
+3. Select **Revoke** again to confirm.
 
 The link stops immediately, and you cannot start it again. To share the note
 later, publish it again.
+
+## When you rename or move a folder
+
+A link to a folder follows the folder to its new name or its new place. It does
+not follow in these cases:
+
+- the notes go to different folders, or out of all folders
+- the new folder has other notes, also in Trash
+- the notes go one level up, to the folder above
+- the notes move in parts, more than 15 minutes apart
+- a note comes into the old folder before its last note leaves, because you
+  write, move or restore it there
+
+The link then stays at the old folder. It shows the notes that stay there, and
+each note that you put with them.
+
+The app cannot see why notes move. If you move the last notes of a folder by
+hand to a new folder, the link goes with them, as with a rename.
+
+When no notes are left in the folder, for example because all of them went to
+Trash, the link shows no notes. If you bring the same notes back, the link shows
+them again. If you put another note in the empty folder, the link closes, and it
+does not open again. To share the notes, publish the folder where they are now.
+
+In **Published links**, a link to a folder without notes shows **Shows no notes
+now**. A closed link shows **Closed: the notes left this folder** for 30 days.
 
 ## Links without a password
 

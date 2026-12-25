@@ -194,6 +194,12 @@ The deletion would hide text that this device has not seen.
 
 Get the newest version of the note first. Then delete it.
 
+### `in_trash`
+
+The note is in Trash, so it takes no new text.
+
+Keep your text. Restore the note first, then save the text again.
+
 ### `snapshot_required`
 
 The snapshot expired or the cursor predates the retained window. Start a fresh
