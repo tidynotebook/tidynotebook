@@ -41,6 +41,7 @@ import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { acceptDocumentWork, separateTrashRestores } from './documents.ts';
 import { guardReadOnlyFolders, joinedAppAccess } from './read-only.ts';
+import { followFolderLinks } from '../publications/follow-folder.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
@@ -575,6 +576,12 @@ export async function commitChangeset(
       );
       if (!outcome.ok) return outcome;
       await folders.value.follow();
+      await followFolderLinks(
+        tx,
+        input.deviceId,
+        heads,
+        documents.value.revisions,
+      );
 
       // The last revision of a file in the submission is its new head, so a file
       // is deleted when that revision is a tombstone.

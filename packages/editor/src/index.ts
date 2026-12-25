@@ -86,6 +86,7 @@ export {
   taskToggleAt,
   toggleTaskSpec,
 } from './commands.ts';
+export { appendText, opensAtTextStart, typeEarlyWords } from './early-words.ts';
 export {
   editorTheme,
   editorThemeVariables,

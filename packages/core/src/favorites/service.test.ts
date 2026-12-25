@@ -51,6 +51,10 @@ function fakeStore(): WorkspaceStore & {
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
+    folderLinks: () => ({
+      list: () => Promise.resolve([]),
+      follow: () => Promise.resolve(),
+    }),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },

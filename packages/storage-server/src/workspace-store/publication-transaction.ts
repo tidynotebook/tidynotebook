@@ -2,7 +2,7 @@
  * The unit of work of the reader path.
  *
  * One call opens one transaction and marks it `READ ONLY`, so PostgreSQL itself
- * refuses a write when every layer above has failed. The three differences from
+ * refuses a write when every layer above has failed. The four differences from
  * `transaction.ts` are deliberate:
  *
  * - It takes no `Actor`. A reader has no account, and an `Actor` is the value
@@ -12,6 +12,8 @@
  *   token digest opened, and that identity lasts for this transaction only.
  * - It takes no workspace lock. The lock orders the writes of one workspace,
  *   and this transaction writes nothing.
+ * - It reads one snapshot. A folder link can move between two statements, and
+ *   the notes of a new folder at the old path must not answer for it.
  *
  * The transaction commits when the callback returns. A read-only transaction
  * commits nothing, so the commit only releases the snapshot.
@@ -90,7 +92,9 @@ export async function runPublicationRead<Built, T>(
   try {
     try {
       await client.query('begin');
-      await client.query('set transaction read only');
+      await client.query(
+        'set transaction isolation level repeatable read, read only',
+      );
       const value = await run(build(openSession(client)));
       await client.query('commit');
       return value;

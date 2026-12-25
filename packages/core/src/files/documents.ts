@@ -47,6 +47,7 @@ import {
 import { startWork } from './request-work.ts';
 import type { Actor } from '../identity/actor.ts';
 import { guardReadOnlyFolders } from './read-only.ts';
+import { followFolderLinks } from '../publications/follow-folder.ts';
 import { doubledTaskBoxes } from './task-boxes.ts';
 
 /** What the acceptance of one changeset produced for its documents. */
@@ -363,6 +364,8 @@ export async function acceptWithDocuments(
     superseded,
     requestWork,
   );
-  if (outcome.ok) await folders.value.follow();
+  if (!outcome.ok) return outcome;
+  await folders.value.follow();
+  await followFolderLinks(tx, input.deviceId, heads, work.value.revisions);
   return outcome;
 }
