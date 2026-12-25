@@ -13,6 +13,8 @@ type DailyNotePlace = {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
+  /** A person who can only read opens a note of a date and makes none. */
+  readonly readOnly: boolean;
 };
 
 /**
@@ -22,7 +24,7 @@ type DailyNotePlace = {
  * of this note and the time of now, once, and the note stores the result.
  */
 export async function localDailyNote(
-  { store, accountId, workspaceId }: DailyNotePlace,
+  { store, accountId, workspaceId, readOnly }: DailyNotePlace,
   date: CalendarDate,
   settings: DailyNoteSettings,
   path: string,
@@ -39,6 +41,7 @@ export async function localDailyNote(
   );
   const found = dailyNoteOf(notes, date, settings);
   if (found !== null) return { fileId: found, made: false };
+  if (readOnly) return { problem: dailyNoteProblems.readOnly };
   const text =
     templateId === null
       ? ''

@@ -245,7 +245,7 @@
       "rule": "complexity",
       "file": "apps/web/src/app/workspace-loader.ts",
       "match": "async function `load`",
-      "size": 30
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
@@ -883,7 +883,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 374
+      "size": 369
     },
     {
       "rule": "complexity",
@@ -1063,7 +1063,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 325
+      "size": 323
     },
     {
       "rule": "max-lines-per-function",
@@ -1123,7 +1123,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/dialog.tsx",
       "match": "function `Dialog`",
-      "size": 324
+      "size": 321
     },
     {
       "rule": "max-lines-per-function",

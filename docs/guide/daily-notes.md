@@ -13,6 +13,7 @@ in the folder **Daily notes**.
 
 To open another day, select the day in the calendar. If the day has no note,
 the app makes one. A dot marks each day that has a note.
+If you can only read the workspace, the app makes no note and tells you so.
 
 To read your daily notes one after the other, open the menu of the note and
 select **Previous daily note** or **Next daily note**. Days without a note are
