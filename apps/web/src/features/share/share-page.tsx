@@ -168,7 +168,7 @@ function SaveForm({
             disabled={busy || name.trim() === ''}
             onClick={form.saveTask}
           >
-            New to-do
+            New task
           </Button>
         )}
         <Button variant="ghost" onClick={form.discard}>

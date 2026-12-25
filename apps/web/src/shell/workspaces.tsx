@@ -326,7 +326,7 @@ export function WorkspaceSwitcher({
   const pinned: MenuItem[] = [
     {
       id: 'workspace-members',
-      label: manages ? 'Members and invites' : 'Members',
+      label: manages ? 'Members and invitations' : 'Members',
       icon: <UsersIcon />,
       onSelect: () => {
         openSettings('members');
@@ -389,7 +389,7 @@ export function WorkspaceSwitcher({
         onLeft={reload}
       />
       <Menu
-        label={`Workspace: ${openWorkspace.name}${invites.length ? `, ${invites.length} pending invite${invites.length === 1 ? '' : 's'}` : ''}`}
+        label={`Workspace: ${openWorkspace.name}${invites.length ? `, ${invites.length} pending invitation${invites.length === 1 ? '' : 's'}` : ''}`}
         sheetTitle="Workspaces"
         trigger="row"
         items={items}

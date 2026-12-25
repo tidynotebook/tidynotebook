@@ -280,7 +280,7 @@ export function invitationFacts(invitation: Invitation, now: number): string[] {
     invitation.state === 'expired'
       ? 'Expired'
       : `Expires ${relativeTime(invitation.expiresAt, now)}`,
-    invitation.mailed ? 'Sent by mail' : 'Link shown once',
+    invitation.mailed ? 'Sent by email' : 'Link shown once',
   ];
 }
 

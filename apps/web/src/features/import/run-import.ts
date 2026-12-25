@@ -151,7 +151,7 @@ export async function runImport({
       requestSync();
       show({
         step: 'failed',
-        problem: `${result === noFiles ? '' : 'Your notes are in the workspace. '}Some to-dos are not there yet. Check the connection, then try again.`,
+        problem: `${result === noFiles ? '' : 'Your notes are in the workspace. '}Some tasks are not there yet. Check the connection, then try again.`,
         retry: 'tasks',
         run: () => void addTasks(result),
         cancel: end,

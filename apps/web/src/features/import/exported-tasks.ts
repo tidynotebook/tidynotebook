@@ -253,7 +253,7 @@ export const newTaskId = (
 ): string =>
   from === workspaceId.toLowerCase() ? id : importedTaskId(workspaceId, id);
 
-export const toDos = (count: number) => counted(count, 'to-do', 'to-dos');
+export const taskCount = (count: number) => counted(count, 'task', 'tasks');
 
 /** What the preview says about the to-dos that stay out. */
 export function tasksLeftLine(
@@ -263,12 +263,12 @@ export function tasksLeftLine(
   const parts = [
     ...(existing === 0
       ? []
-      : [`${toDos(existing)} in the workspace already or in its Trash`]),
+      : [`${taskCount(existing)} in the workspace already or in its Trash`]),
     ...(finished === 0 ? [] : [`${String(finished)} finished`]),
     ...(trashed === 0 ? [] : [`${String(trashed)} from Trash`]),
     ...(unread === 0 ? [] : [`${String(unread)} that the app cannot read`]),
   ];
   return parts.length === 0
     ? ''
-    : `To-dos that stay out: ${new Intl.ListFormat('en-GB').format(parts)}.`;
+    : `Tasks that stay out: ${new Intl.ListFormat('en-GB').format(parts)}.`;
 }

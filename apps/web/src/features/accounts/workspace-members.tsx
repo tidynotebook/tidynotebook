@@ -270,12 +270,12 @@ export function WorkspaceMembers({
       {manage ? (
         <Stack gap={2}>
           <SectionHeading
-            label="Pending invites"
+            label="Pending invitations"
             count={invites.length}
             divider
           />
           {invites.length === 0 ? (
-            <p className="text-secondary text-muted">No pending invites.</p>
+            <p className="text-secondary text-muted">No pending invitations.</p>
           ) : (
             <Card responsive>
               {invites.map((invite) => {
@@ -653,7 +653,7 @@ function WorkspaceSeatStatus({
           </span>
           <span className="text-secondary text-muted whitespace-nowrap">
             {seats.pendingInvites} open{' '}
-            {seats.pendingInvites === 1 ? 'invite' : 'invites'}
+            {seats.pendingInvites === 1 ? 'invitation' : 'invitations'}
           </span>
         </Inline>
         {portal}
@@ -719,10 +719,10 @@ function InviteResultRow({
           : result.outcome === 'already_member'
             ? 'Already a member.'
             : result.outcome === 'pending_limit'
-              ? 'This workspace has too many pending invites.'
+              ? 'This workspace has too many pending invitations.'
               : result.delivery === 'sent'
                 ? 'Email sent.'
-                : 'Invite created. Copy the link to send it.'
+                : 'Invitation created. Copy the link to send it.'
       }
       details={
         problem === null ? undefined : <InviteCopyProblem problem={problem} />
@@ -864,7 +864,7 @@ function InvitePeople({
       title={
         results === null
           ? `Invite people to ${workspaceName}`
-          : `${created} ${created === 1 ? 'invite' : 'invites'} created`
+          : `${created} ${created === 1 ? 'invitation' : 'invitations'} created`
       }
       onClose={close}
       titleDivider={false}
@@ -917,7 +917,7 @@ function InvitePeople({
                   message={
                     mail
                       ? 'We email each person a link. The link works for 7 days. A person without an account can create one from the link.'
-                      : 'This installation sends no mail, so you get the link here and send it yourself. It works for 7 days.'
+                      : 'This installation sends no email, so you get the link here and send it yourself. It works for 7 days.'
                   }
                 />
               )}
@@ -951,7 +951,9 @@ function InvitePeople({
                 emails.length > 20
               }
             >
-              {validCount <= 1 ? 'Send invite' : `Send ${validCount} invites`}
+              {validCount <= 1
+                ? 'Send invitation'
+                : `Send ${validCount} invitations`}
             </Button>
           ) : (
             <Button variant="primary" onClick={close}>

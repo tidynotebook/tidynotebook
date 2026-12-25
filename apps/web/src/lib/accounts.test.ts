@@ -200,7 +200,7 @@ await test('an invitation row says when it expires and how it travelled', () => 
   ]);
   assert.deepEqual(
     invitationFacts({ ...invitation, state: 'expired', mailed: true }, now),
-    ['Expired', 'Sent by mail'],
+    ['Expired', 'Sent by email'],
   );
 });
 
