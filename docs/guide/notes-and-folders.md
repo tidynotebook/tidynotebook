@@ -162,7 +162,7 @@ the right shows the to-dos of the note. See
   another device deletes the same note while your restore waits, the note stays,
   and you can delete it again.
 - **Delete it permanently:** in **Trash**, open the menu of the note and select
-  **Delete for good**. This also deletes the older versions, and you cannot
+  **Delete permanently**. This also deletes the older versions, and you cannot
   undo it. If another device has text of this note that it did not send, that
   text stays on that device, in **Needs attention**, until someone saves or
   discards it there.
