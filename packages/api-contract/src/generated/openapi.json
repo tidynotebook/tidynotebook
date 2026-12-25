@@ -6393,6 +6393,68 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/daily-note/append": {
+      "post": {
+        "operationId": "appendToDailyNote",
+        "summary": "Add lines to the daily note of a date.",
+        "description": "Adds lines to the daily note of today, or of another date. The folder, the name and the template come from the daily note settings of the account. The first request of a date makes the note from the template. Two requests at one moment use one note, and both keep their lines.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/AppendToDailyNote"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/FileChange"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/export": {
       "get": {
         "operationId": "exportWorkspace",
@@ -6928,6 +6990,71 @@
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/files/{fileId}/append": {
+      "post": {
+        "operationId": "appendToNote",
+        "summary": "Add lines to a note.",
+        "description": "Adds lines at the end of a note, or at the end of one of its sections. The request names no version: the lines go after the text that the note holds at that moment, and a change from another device stays. A heading that is not in the note one time answers 422 with the code heading_not_found.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/AppendToNote"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/FileChange"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "410": {
+            "$ref": "#/components/responses/Gone"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -13029,6 +13156,17 @@
           }
         }
       },
+      "AppendToNote": {
+        "description": "The lines to add.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AppendToNoteInput"
+            }
+          }
+        }
+      },
       "TagRenameStart": {
         "description": "The rename to start.",
         "required": true,
@@ -13047,6 +13185,17 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/TagRenameStep"
+            }
+          }
+        }
+      },
+      "AppendToDailyNote": {
+        "description": "The lines to add.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AppendToDailyNoteInput"
             }
           }
         }
@@ -13508,7 +13657,7 @@
         }
       },
       "UnprocessableContent": {
-        "description": "The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.",
+        "description": "The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. New lines for a section add heading_not_found. Each of them leaves the accepted state exactly as it was.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -15998,6 +16147,119 @@
           "light",
           "dark"
         ]
+      },
+      "AppendToDailyNoteInput": {
+        "type": "object",
+        "description": "The lines that a request adds to the daily note of one date.",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The Markdown lines to add. They start on a new line, and an empty note gets them as its first lines.",
+            "minLength": 1,
+            "maxLength": 1048576
+          },
+          "heading": {
+            "type": "string",
+            "description": "The section that gets the lines, as its complete Markdown heading line, such as \"## Log\". The lines go to the end of the section. Leave it out to add the lines at the end of the note.",
+            "minLength": 1,
+            "maxLength": 1048576
+          },
+          "headingOccurrence": {
+            "type": "integer",
+            "description": "The number of the heading, from 1, when the note has the same heading line more than one time. Give it only with heading.",
+            "minimum": 1
+          },
+          "mutationId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "Identity of this operation. A retry that repeats the whole request with it adds the text one time only. Without it, each request adds the text."
+          },
+          "revisionId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "Identifier of the new version. The server makes one without it."
+          },
+          "deviceId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceId"
+              }
+            ],
+            "description": "The program that adds the text. The default is api."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The date of the daily note. The default is today in timeZone."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone for today and for the times of the template, such as Asia/Kolkata. The default is the time zone of the account, or UTC when the account has none.",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "AppendToNoteInput": {
+        "type": "object",
+        "description": "The lines that a request adds to one note.",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The Markdown lines to add. They start on a new line, and an empty note gets them as its first lines.",
+            "minLength": 1,
+            "maxLength": 1048576
+          },
+          "heading": {
+            "type": "string",
+            "description": "The section that gets the lines, as its complete Markdown heading line, such as \"## Log\". The lines go to the end of the section. Leave it out to add the lines at the end of the note.",
+            "minLength": 1,
+            "maxLength": 1048576
+          },
+          "headingOccurrence": {
+            "type": "integer",
+            "description": "The number of the heading, from 1, when the note has the same heading line more than one time. Give it only with heading.",
+            "minimum": 1
+          },
+          "mutationId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "Identity of this operation. A retry that repeats the whole request with it adds the text one time only. Without it, each request adds the text."
+          },
+          "revisionId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "Identifier of the new version. The server makes one without it."
+          },
+          "deviceId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeviceId"
+              }
+            ],
+            "description": "The program that adds the text. The default is api."
+          }
+        }
       },
       "AttachmentContentInput": {
         "type": "object",

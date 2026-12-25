@@ -9,6 +9,7 @@
  *
  * The module is pure, so `tree-rows.test.ts` states every rule.
  */
+import { folderNoteCount } from './folder-counts.ts';
 import type { NoteSummary, TreeNode } from './note-list.ts';
 import { displayNoteName } from './note-name.ts';
 
@@ -34,6 +35,8 @@ export type TreeRowEntry =
       readonly path: string;
       readonly name: string;
       readonly expanded: boolean;
+      /** The notes in the folder and below it, or `null` when no row shows it. */
+      readonly notes: number | null;
     })
   | (RowPlace & {
       readonly kind: 'note';
@@ -69,6 +72,7 @@ export function noteRowKey(fileId: string): string {
 export function visibleTreeRows(
   nodes: readonly TreeNode[],
   openFolders: ReadonlySet<string>,
+  withCounts = false,
 ): readonly TreeRowEntry[] {
   const rows: TreeRowEntry[] = [];
   const walk = (
@@ -102,6 +106,7 @@ export function visibleTreeRows(
         path: node.fullPath,
         name: node.name,
         expanded,
+        notes: withCounts ? folderNoteCount(node) : null,
       });
       if (!expanded) return;
       if (node.children.length === 0)
