@@ -9,7 +9,7 @@ import {
 import { requireActor } from '../auth/actor.ts';
 import { unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { readText } from './files.ts';
+import { readOptionalText, readText } from './files.ts';
 
 function answer(folders: readonly ReadOnlyFolder[]): HandlerResult {
   return { status: 200, mediaType: 'application/json', body: { folders } };
@@ -38,6 +38,7 @@ export function createReadOnlyFolderHandlers(
             requireActor(request).actor,
             readText(request.params, 'workspaceId'),
             readText(request.body, 'path'),
+            readOptionalText(request.body, 'movedFrom'),
           ),
         ),
       ),

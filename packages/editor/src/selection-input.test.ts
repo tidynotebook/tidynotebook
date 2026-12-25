@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorSelection, EditorState } from '@codemirror/state';
 import { noteMarkdown, parsedWhole } from './language.ts';
-import { selectionInput } from './selection-input.ts';
+import { cellsBeforeComposition, selectionInput } from './selection-input.ts';
 import { tableGridEditing } from './table-grid.ts';
 
 const table = [
@@ -55,6 +55,30 @@ await test('text in place of cells changes no other cell', () => {
     ),
     table.replace('| Day | Work |', '| DN  | rk   |'),
   );
+});
+
+await test('an input method starts in the first cell of a cleared selection', () => {
+  const started = (from: string, to: string): string | null => {
+    const state = parsedWhole(
+      EditorState.create({
+        doc: table,
+        selection: { anchor: table.indexOf(to), head: table.indexOf(from) },
+        extensions: [noteMarkdown({ headless: true }), tableGridEditing()],
+      }),
+    );
+    const spec = cellsBeforeComposition(state);
+    if (spec === null) return null;
+    const next = state.update(spec).state;
+    const { from: at, empty } = next.selection.main;
+    assert.ok(empty);
+    return `${next.sliceDoc(0, at)}‸${next.sliceDoc(at)}`;
+  };
+  assert.equal(
+    started('ay', 'rk'),
+    table.replace('| Day | Work |', '| D‸   | rk   |'),
+  );
+  assert.equal(started('ork', 'k'), null);
+  assert.equal(started('ig', 'est'), null);
 });
 
 await test('each other input stays as the page shows it', () => {

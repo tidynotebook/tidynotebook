@@ -2,6 +2,7 @@ import type { TaskEditField } from '@tidynotebook/core';
 import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
 import { dayLabel } from '../tasks/date-labels.ts';
 import { repeatLabel } from '../tasks/repeat-label.ts';
+import { lineEdits } from './merge-lines.ts';
 
 type Fields = Partial<
   Pick<
@@ -24,20 +25,25 @@ const fieldNames: Record<TaskEditField, string> = {
 const fieldName = (field: string): string =>
   Object.entries(fieldNames).find(([key]) => key === field)?.[1] ?? field;
 
+/** The changed lines of a description, or all of it when its start is unknown. */
+function descriptionLines(description: string, before: string | undefined) {
+  if (!description) return ['No description'];
+  if (!before) return [`Description: ${description}`];
+  return lineEdits(before, description).map(({ removed, added }) =>
+    added.length
+      ? `Description: ${added.join('\n')}`
+      : `Removed from the description: ${removed.join('\n')}`,
+  );
+}
+
 /** What the person typed or chose, one line for each field. */
-function fieldLines({
-  title,
-  description,
-  due,
-  priority,
-  assigneeId,
-  repeat,
-}: Fields): readonly string[] {
+function fieldLines(
+  { title, description, due, priority, assigneeId, repeat }: Fields,
+  before?: string,
+): readonly string[] {
   return [
     ...(title === undefined ? [] : [`Name: ${title}`]),
-    ...(description === undefined
-      ? []
-      : [description ? `Description: ${description}` : 'No description']),
+    ...(description === undefined ? [] : descriptionLines(description, before)),
     ...(due === undefined
       ? []
       : [
@@ -70,7 +76,7 @@ function changeLines(command: QueuedTaskCommand): readonly string[] {
     case 'updateTask': {
       const change = command.body.command;
       if (change.kind === 'edit') {
-        const lines = fieldLines(change.fields);
+        const lines = fieldLines(change.fields, command.before);
         return change.fields.source === undefined
           ? lines
           : [...lines, 'Source link'];
