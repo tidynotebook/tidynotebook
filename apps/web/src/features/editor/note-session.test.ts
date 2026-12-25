@@ -300,9 +300,10 @@ await test('a pause writes the draft, and a longer pause creates one version', a
 });
 
 await test('versions go on when the store gives a note with a used name a free one', async () => {
-  const { type, clock, held, tell, versions } = openNote({
+  const { session, type, clock, held, tell, versions } = openNote({
     input: { notesInUse: () => [{ fileId: 'other', path: 'Work/Plan.md' }] },
   });
+  session.reads.mount();
   type('Text a');
   await clock.pass(10_000);
   assert.deepEqual(versions, []);
