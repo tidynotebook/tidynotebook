@@ -39,6 +39,10 @@ DECLARE
   weights constant text := '{0.1, 0.3, 0.6, 1.0}';
   held_text constant text := '(strpos(low.body, %1$L) > 0 OR strpos(low.path, %1$L) > 0)';
   most_body constant integer := 100000;
+  -- PostgreSQL 16 does not have `pg_c_utf8`, the fast one for all letters.
+  letters constant text := CASE WHEN to_regcollation('pg_catalog.pg_c_utf8') IS NULL
+                                THEN 'default' ELSE 'pg_c_utf8' END;
+  one_case boolean;
   conditions text := '';
   typed text := 'true';
   places text := '';
@@ -82,6 +86,8 @@ BEGIN
   END IF;
 
   IF all_texts <> '' THEN
+    EXECUTE format('SELECT lower($1 COLLATE %1$I) = upper($1 COLLATE %1$I)', letters)
+      INTO one_case USING all_texts;
     -- The sort carries the place of a body, because a body itself is too large
     -- for it and a read of the index for each note is slow.
     places := ', s.ctid AS place';
@@ -98,12 +104,11 @@ BEGIN
       CROSS JOIN LATERAL (SELECT %2$s AS texts, %3$s AS better OFFSET 0) holds
       WHERE (holds.texts OR octet_length(low.body) + octet_length(low.path)
             <> char_length(low.body) + char_length(low.path)) %4$s',
-      CASE WHEN octet_length(all_texts) = char_length(all_texts)
-             OR lower(all_texts COLLATE pg_c_utf8) = upper(all_texts COLLATE pg_c_utf8)
-           THEN 'C' ELSE 'pg_c_utf8' END,
+      CASE WHEN octet_length(all_texts) = char_length(all_texts) OR one_case
+           THEN 'C' ELSE letters END,
       (SELECT coalesce(string_agg(format(held_text, text), ' AND '), 'true') FROM unnest(texts) AS text),
       (SELECT coalesce(string_agg(format(held_text, text), ' AND '), 'true') FROM unnest(better) AS text),
-      (SELECT string_agg(format(' AND low.body !~ (%1$L COLLATE pg_c_utf8) AND low.path !~ (%1$L COLLATE pg_c_utf8)', pattern), '')
+      (SELECT string_agg(format(' AND low.body !~ (%1$L COLLATE %2$I) AND low.path !~ (%1$L COLLATE %2$I)', pattern, letters), '')
          FROM unnest(refused) AS pattern));
     typed := '(holds.texts AND holds.better)';
   END IF;
@@ -174,18 +179,17 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  RETURN QUERY
+  RETURN QUERY EXECUTE format('
     SELECT f.id, f.path, t.revision_id, f.updated_at, t.length,
            (SELECT json_agg(json_build_array(l.lexeme, l.positions, l.weights))
               FROM unnest(t.terms) AS l
-             WHERE l.lexeme ^@ ANY (p_starts) OR l.lexeme = ANY (p_words)),
-           ARRAY(SELECT asked.text FROM unnest(array_append(texts || better, p_together)) AS asked(text)
+             WHERE l.lexeme ^@ ANY ($3) OR l.lexeme = ANY ($4)),
+           ARRAY(SELECT asked.text FROM unnest($5) AS asked(text)
                   WHERE strpos(low.body, asked.text) > 0 OR strpos(low.path, asked.text) > 0),
-           CASE WHEN (all_texts <> '' OR p_together IS NOT NULL)
-                 AND octet_length(s.body) <> char_length(s.body)
-                THEN left(s.body, most_body) END
-      FROM unnest((chosen || others)[:p_limit]) WITH ORDINALITY AS best(id, place)
-      JOIN public.files f ON f.workspace_id = p_workspace_id AND f.id = best.id
+           CASE WHEN $6 AND octet_length(s.body) <> char_length(s.body)
+                THEN left(s.body, $7) END
+      FROM unnest($2) WITH ORDINALITY AS best(id, place)
+      JOIN public.files f ON f.workspace_id = $1 AND f.id = best.id
       JOIN public.note_terms t
         ON t.workspace_id = f.workspace_id AND t.file_id = f.id
        AND t.revision_id = f.head_revision_id
@@ -193,11 +197,14 @@ BEGIN
         ON s.workspace_id = t.workspace_id AND s.file_id = t.file_id
        AND s.revision_id = t.revision_id
       LEFT JOIN LATERAL (
-        SELECT lower(s.body COLLATE pg_c_utf8) AS body, lower(f.path COLLATE pg_c_utf8) AS path
-         WHERE all_texts <> '' OR p_together IS NOT NULL
+        SELECT lower(s.body COLLATE %1$I) AS body, lower(f.path COLLATE %1$I) AS path
+         WHERE $6
         OFFSET 0
       ) low ON true
-     ORDER BY best.place;
+     ORDER BY best.place', letters)
+    USING p_workspace_id, (chosen || others)[:p_limit], p_starts, p_words,
+          array_append(texts || better, p_together),
+          all_texts <> '' OR p_together IS NOT NULL, most_body;
 EXCEPTION WHEN query_canceled OR OTHERS THEN
   RAISE EXCEPTION USING ERRCODE = SQLSTATE, MESSAGE = 'The search did not finish.';
 END

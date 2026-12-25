@@ -31,6 +31,7 @@ import type {
   WelcomeNoteStore,
   WelcomeNoteTransaction,
 } from '@tidynotebook/core';
+import { takeMarks } from '../search-state.ts';
 import { settleSearchWords } from '../search-words.ts';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
@@ -146,6 +147,8 @@ export type WorkspaceStoreOptions = {
   readonly preparation?: Partial<PreparationLimits>;
   /** Learns that the read of the stale notes of a workspace, or of one, failed. */
   readonly reportNoteFault?: () => void;
+  /** Learns that a search took too long, so the text index answered. */
+  readonly reportSearchStop?: () => void;
 };
 
 /** The rest between two batches of notes, for the other work of the server. */
@@ -245,7 +248,7 @@ export type WorkspaceStoreHandle = WorkspaceStore &
       oldChanges: number;
     }>;
     /** Brings the words of each workspace up to its notes. */
-    settleSearchWords(): Promise<void>;
+    settleSearchWords(stopped?: () => boolean): Promise<void>;
     /**
      * The identity setting of one pooled connection outside a transaction.
      *
@@ -421,7 +424,11 @@ function noteWork<Content extends WorkspaceStore>(
   pool: pg.Pool,
   documents: DocumentService,
   content: Content,
-  { recordRevisionContributors, reportNoteFault }: WorkspaceStoreOptions,
+  {
+    recordRevisionContributors,
+    reportNoteFault,
+    reportSearchStop,
+  }: WorkspaceStoreOptions,
 ): {
   readonly served: Content & TagFill;
   readonly stop: () => Promise<void>;
@@ -440,7 +447,9 @@ function noteWork<Content extends WorkspaceStore>(
       ...content,
       async transact(actor, workspaceId, run, options) {
         const value = await content.transact(actor, workspaceId, run, options);
-        void refreshNotes(actor, workspaceId);
+        const { stopped, stale } = takeMarks(workspaceId);
+        if (stopped) reportSearchStop?.();
+        void refreshNotes(actor, workspaceId, stale);
         return value;
       },
       fillTags,
@@ -629,7 +638,7 @@ export function openWorkspaceStore(
     },
 
     cleanupSync: (now) => withClient((client) => runSyncCleanup(client, now)),
-    settleSearchWords: () => settleSearchWords(withClient),
+    settleSearchWords: (stopped) => settleSearchWords(withClient, stopped),
 
     async readPooledIdentity(): Promise<string | null> {
       const client = await pool.connect();

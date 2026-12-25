@@ -92,10 +92,14 @@ type SearchRow = Partial<NoteTerms> & {
 };
 
 export type NoteRefresh = {
-  /** Starts the read of the stale notes, unless a check ran a short time ago. */
+  /**
+   * Starts the read of the stale notes, unless a check ran a short time ago.
+   * With `found`, a search met a stale note, so the check comes sooner.
+   */
   readonly refreshNotes: (
     actor: Actor,
     workspaceId: string,
+    found?: boolean,
   ) => Promise<void> | undefined;
 };
 
@@ -338,7 +342,7 @@ export function createNoteRefresh(
     reportFault();
   };
   return {
-    refreshNotes(actor, workspaceId) {
+    refreshNotes(actor, workspaceId, found = false) {
       const granted = actor.grants.flatMap((grant) =>
         grant.workspaceId === workspaceId ? grant.actions : [],
       );
@@ -347,7 +351,9 @@ export function createNoteRefresh(
       // can only read does not take the place of the other one.
       const kind = granted.includes('write') ? 'notes' : 'notes-read';
       const check = `${kind}:${workspaceId}`;
-      if ((nextCheck.get(check) ?? 0) > performance.now()) return undefined;
+      const sooner = found ? limits.againMs - limits.retryMs : 0;
+      if ((nextCheck.get(check) ?? 0) - sooner > performance.now())
+        return undefined;
       const checkIn = (ms: number) => {
         if (nextCheck.size >= rememberedChecks) nextCheck.clear();
         nextCheck.set(check, performance.now() + ms);

@@ -516,6 +516,10 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null];
     row: { fileId: string; revisionId: string; text: string; };
   };
+  "select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */": {
+    values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null, string | null, readonly (string | null)[] | null, readonly (number | null)[] | null, number | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
+    row: { file_id: string; path: string; revision_id: string; changed_at: Date; length: number; terms: unknown; held: (string)[]; body: string | null; };
+  };
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
@@ -523,6 +527,10 @@ export type Queries = {
   "select file_id, revision_id, path, row_rule, markdown\n         from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n         /* not null: file_id, revision_id, path, markdown */": {
     values: readonly [string | null, string | null, number | null, number | null, number | null];
     row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
+  };
+  "select folder from public.notesapp_note_folders($1) as folder /* not null: folder */": {
+    values: readonly [string | null];
+    row: { folder: string; };
   };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];
@@ -599,6 +607,10 @@ export type Queries = {
   "select notes, attachments, skipped_files, skipped_kinds from public.archive_import_results where workspace_id = $1 and account_id = $2 and import_id = $3 /* not null: skipped_kinds[] */": {
     values: readonly [string | null, string | null, string | null];
     row: { notes: number; attachments: number; skipped_files: number; skipped_kinds: (string)[]; };
+  };
+  "select notes, read, average_length, zone from public.notesapp_search_state($1) /* not null: notes, read, average_length, zone */": {
+    values: readonly [string | null];
+    row: { notes: number; read: number; average_length: number; zone: string; };
   };
   "select notesapp_account_of($1) as account": {
     values: readonly [string | null];
@@ -1140,6 +1152,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { matches: boolean | null; };
   };
+  "select s.file_id,\n              case when length(s.body) <= $4 then s.body\n                   else substr(s.body, greatest(1, strpos(lower(s.body), $3) - 1000), $4)\n              end as body\n       from search_index s\n       where s.workspace_id = $1 and s.file_id = any($2::uuid[]) /* not null: body */": {
+    values: readonly [string | null, readonly (string | null)[] | null, string | null, number | null];
+    row: { file_id: string; body: string; };
+  };
   "select scope, version::text, key_marker as \"keyMarker\", upload_id_marker as \"uploadIdMarker\", client_order as \"clientOrder\"\n           from notesapp_next_archive_multipart_scan($1) /* not null: scope, version, clientOrder */": {
     values: readonly [string | null];
     row: { scope: string; version: string; keyMarker: string | null; uploadIdMarker: string | null; clientOrder: boolean; };
@@ -1167,6 +1183,10 @@ export type Queries = {
   "select state, other_disk_bytes from notesapp_reserve_archive_job($1, $2, $3, $4, $5, $6)": {
     values: readonly [string | null, string | null, number | null, number | null, number | null, string | number | bigint | null];
     row: { state: string | null; other_disk_bytes: string | null; };
+  };
+  "select term, notes, inside, near from public.notesapp_search_words($1, $2, $3, $4, $5, $6) /* not null: term, notes, inside, inside[], near, near[] */": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (boolean | null)[] | null, readonly (boolean | null)[] | null, number | null, number | null];
+    row: { term: string; notes: number; inside: (string)[]; near: (string)[]; };
   };
   "select terms_version, privacy_version, accepted_at\n             from account_consents where account_id = $1 for update": {
     values: readonly [string | null];
