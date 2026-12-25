@@ -34,6 +34,7 @@ await test('a version names an app only as a claim, and in a short form', () => 
     hint: 'An app that calls itself Paper Boat made this version',
   });
   assert.equal(connectedAppMark(null).text, 'through a connected app');
+  assert.equal(connectedAppMark('Pa\u200bper').text, 'through Paper');
   assert.equal(
     connectedAppMark('a'.repeat(256)).text,
     `through ${'a'.repeat(40)}...`,
@@ -49,7 +50,11 @@ await test('a used write grant shows relative use and only the metadata host', (
       },
       now,
     ),
-    'Read and write notes in all your workspaces. Last used 1 hour ago.',
+    'Read and write notes in all your workspaces. Last used about 1 hour ago.',
+  );
+  assert.match(
+    connectedAppFacts({ ...app, lastUsedAt: new Date(now).toISOString() }, now),
+    /Last used just now\.$/,
   );
   assert.equal(
     connectedAppIdentity({
