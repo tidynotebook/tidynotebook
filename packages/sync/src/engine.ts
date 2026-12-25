@@ -56,7 +56,7 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
-import { startPass } from './engine-pass.ts';
+import { startPass, type EnginePass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
@@ -383,13 +383,12 @@ export function createSyncEngine(
     }
   }
 
-  const untilSave = (): Promise<number> =>
-    msUntilNextSave(local, accountId, workspaceId, clock());
+  const untilSave = ({ startedAt }: EnginePass): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, startedAt, clock());
 
   /** A failed pass uses the polling rest even with a live notice stream. */
-  function retryRest(signal: AbortSignal): Promise<boolean> {
-    return rest(Math.min(interval(), pollIntervalMs), signal);
-  }
+  const retryRest = (signal: AbortSignal): Promise<boolean> =>
+    rest(Math.min(interval(), pollIntervalMs), signal);
 
   /**
    * The rest of a session that serves no sync. The application must read a
@@ -473,7 +472,7 @@ export function createSyncEngine(
         lost = false;
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
-        const pass = startPass(signal, lease, operations);
+        const pass = startPass(signal, lease, operations, clock());
         try {
           const ctx: SyncContext = {
             owner: ownerId,
@@ -598,7 +597,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(Math.min(interval(), await untilSave()), signal)))
+              : rest(Math.min(interval(), await untilSave(pass)), signal)))
           )
             return;
         } catch (error: unknown) {
