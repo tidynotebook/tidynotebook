@@ -213,6 +213,37 @@ const readTasks = ({ day }: Calendar): readonly EvalTask[] => [
     answer: [/Ingrid/, /Equipment|Choir/],
   },
   {
+    id: 'read-tagged-notes',
+    prompt: 'Which of my notes have the tag garden?',
+    workspaces: {
+      Personal: {
+        notes: {
+          'Home/Roses.md': '# Roses\n\nCut them in March. #garden\n',
+          'Home/Compost bin.md':
+            '# Compost bin\n\nTurn it each month. #garden/soil\n',
+          'Home/Beer garden.md': '# Beer garden\n\nThe garden opens at five.\n',
+          'Work/Budget.md': '# Budget\n\n#finance\n',
+        },
+      },
+    },
+    answer: [/Roses/, /Compost bin/],
+  },
+  {
+    id: 'read-tags',
+    prompt: 'Which tags do I use in my notes, and which one the most?',
+    workspaces: {
+      Personal: {
+        notes: {
+          'Trips/Oslo.md': '# Oslo\n\n#travel #winter\n',
+          'Trips/Rome.md': '# Rome\n\n#travel\n',
+          'Trips/Porto.md': '# Porto\n\n#travel #food\n',
+          'Trips/Ideas.md': '# Ideas\n\nIssue #42 is not a tag.\n',
+        },
+      },
+    },
+    answer: [/travel/i, /winter/i, /food/i],
+  },
+  {
     id: 'read-overdue',
     prompt: 'Which of my tasks are late?',
     workspaces: {

@@ -10,6 +10,7 @@ import { actionIconNames } from './palette-items.ts';
 import {
   formatPaletteRows,
   formatToolbar,
+  formatToolbarFor,
   formatToolbarClassName,
   formatToolbarColumnClassName,
   formatToolbarFrameClassName,
@@ -35,6 +36,8 @@ const inside = {
   align: null,
   itemUp: false,
   itemDown: false,
+  itemIn: false,
+  itemOut: false,
 } as const;
 const inHeader = { ...inside, bodyRow: false, row: 0 } as const;
 type Context = FormatContext;
@@ -42,7 +45,7 @@ type Context = FormatContext;
 /** Every format action that the row reaches, in the order of the row. */
 const rowActions = formatToolbar.flat().map((tool) => tool.id);
 
-await test('the row holds the tools of issues 153 and 172, in five groups', () => {
+await test('the row holds the tools of issues 153 and 172, in six groups', () => {
   assert.deepEqual(
     formatToolbar.map((group) => group.map((tool) => tool.id)),
     [
@@ -50,9 +53,17 @@ await test('the row holds the tools of issues 153 and 172, in five groups', () =
       ['bold', 'italic', 'strikethrough', 'highlight', 'inline-code', 'link'],
       ['bullet-list', 'ordered-list', 'task-list', 'quote'],
       ['table'],
+      ['outdent-item', 'indent-item'],
       ['move-item-up', 'move-item-down'],
     ],
   );
+});
+
+await test('only a touch screen shows the tools of the depth of an item', () => {
+  assert.deepEqual(formatToolbarFor(true), formatToolbar);
+  const wide = formatToolbarFor(false);
+  assert.equal(wide.length, formatToolbar.length - 1);
+  assert.ok(!wide.flat().some((tool) => tool.id.endsWith('dent-item')));
 });
 
 await test('every tool is a format action of the editor, reached once', () => {
@@ -76,7 +87,13 @@ await test('every tool draws a glyph of its own, and every action a named one', 
 });
 
 await test('the palette offers every tool of the row and nothing else', () => {
-  const rows = formatPaletteRows({ ...outside, itemUp: true, itemDown: true });
+  const rows = formatPaletteRows({
+    ...outside,
+    itemUp: true,
+    itemDown: true,
+    itemIn: true,
+    itemOut: true,
+  });
   assert.deepEqual(
     rows.map((row) => row.action),
     rowActions,
@@ -271,6 +288,8 @@ await test('the slash menu offers every block tool of the row, in its order', ()
   );
   assert.ok(commands[0]?.keywords.includes('h1'));
   assert.equal(commands[0]?.hint, 'keys of Cmd or Ctrl + 1');
+  // A touch screen shows no keys.
+  assert.equal(slashMenuCommands(() => null)[0]?.hint, null);
   // The table has no key, so its row states none.
   assert.equal(commands.find((command) => command.id === 'table')?.hint, null);
 });

@@ -1,4 +1,4 @@
-import type { ObservedTaskTrash } from './lifecycle.ts';
+import type { ObservedTaskTrash } from './complete.ts';
 import type { TaskCommand, TaskEditField } from './commands.ts';
 import type { CreateTask } from './create.ts';
 import type { Priority, Task, TaskCompletion } from './model.ts';
