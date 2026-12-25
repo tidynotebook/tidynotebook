@@ -18,6 +18,7 @@
 import type {
   AcceptedChangeset,
   ChangesetInput,
+  FileVersion,
   NoteRefusal,
   FrozenTaskItem,
   TaskFeedRecord,
@@ -172,6 +173,11 @@ export type LocalChange = {
   readonly writer?: string | undefined;
   readonly accessReset?: 'viewer' | 'removed';
   /**
+   * Present on the `reset` of a server that went back to an earlier state. The
+   * notes stay on this device, and an open editor opens its note again.
+   */
+  readonly isRestored?: true;
+  /**
    * Set on a `queue` change that only says that a save is on its way. It
    * brings no new work, so it does not wake the engine.
    */
@@ -188,6 +194,16 @@ export type LeaseState = {
    * without it lasts until its end time.
    */
   readonly provable: boolean;
+};
+
+/** What the reads of a snapshot told about the server. */
+export type SnapshotFacts = {
+  /** The mark of the cursor of the snapshot, when the server gave one. */
+  readonly mark?: string | undefined;
+  /** Whether the server went back to an earlier state. */
+  readonly isRestored?: boolean;
+  /** The accepted revisions of this device that the server does not know. */
+  readonly lostRevisions?: ReadonlySet<string>;
 };
 
 /** One file as it must appear in local navigation. */
@@ -487,6 +503,12 @@ export type LocalCursor = {
    * device held every change of the server at that time.
    */
   readonly currentAt?: string;
+  /**
+   * The mark that the server gave with `cursor`. The server compares it with
+   * its own history, so a device sees that the server went back to a backup.
+   * Absent when the server gave none.
+   */
+  readonly mark?: string;
 };
 
 /**
@@ -587,13 +609,19 @@ export type NoteDocument = {
  * document, and a diff of it would write a revert or a second copy of remote
  * work as work of this device. `epoch` is the generation of the document
  * that the editor holds. A stored document of another generation holds none
- * of its work, so the checkpoint is refused as `stale`.
+ * of its work, so the checkpoint is refused as `stale`. `wasStored` has the
+ * meaning that it has in `mergeNoteWork`.
  *
  * `text`: a writer with no open document, such as a new note or a text that
  * a person places, so the checkpoint writes the text into the document.
  */
 export type CheckpointSource =
-  { readonly kind: 'document'; readonly epoch: number } | 'text';
+  | {
+      readonly kind: 'document';
+      readonly epoch: number;
+      readonly wasStored?: boolean;
+    }
+  | 'text';
 
 /** One parked save of one note, with the kept text that shows it. */
 export type ParkedSaveKey = {
@@ -844,6 +872,8 @@ export type AccessRecoveryCopy = {
   readonly identity: string;
   readonly path: string;
   readonly text: string;
+  /** The change of a to-do that `text` holds, so a person can read it. */
+  readonly task?: import('./task-queue.ts').QueuedTaskCommand;
 };
 
 export type LocalStore = {
@@ -867,9 +897,13 @@ export type LocalStore = {
    *
    * The design's target is at most 150 ms after input. A write with a lower
    * `sequence` than the stored one is ignored, so a late save cannot undo a
-   * newer one.
+   * newer one. `wasStored` states that this device held the document of the
+   * note. When the document and the cursor of the workspace are both missing,
+   * the data of the account left this device and the draft is refused as
+   * `stale`. A note that only itself was deleted for good keeps its cursor, so
+   * its last words are still stored.
    */
-  saveDraft(draft: Draft): Promise<void>;
+  saveDraft(draft: Draft, wasStored?: boolean): Promise<void>;
 
   /**
    * The text of one local revision, or `null` when this device holds none.
@@ -1486,7 +1520,9 @@ export type LocalStore = {
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
    * it. `isOwn` states that the person typed the work, so it waits as an
-   * append does until a version holds it.
+   * append does until a version holds it. `wasStored` states that this device
+   * held the document, so a missing one left the device, for example at a
+   * sign-out in another tab, and the work is refused as `stale`.
    */
   mergeNoteWork(
     accountId: string,
@@ -1495,6 +1531,7 @@ export type LocalStore = {
     epoch: number,
     update: Uint8Array,
     isOwn?: boolean,
+    wasStored?: boolean,
   ): Promise<NoteDocument>;
 
   /**
@@ -1514,36 +1551,6 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
     digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one attachment digest for offline use. */
-  setAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one attachment digest is pinned for offline use. */
-  isAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one historic revision for offline use. */
-  setHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one historic revision is pinned for offline use. */
-  isHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
   ): Promise<boolean>;
 
   /**
@@ -1716,11 +1723,54 @@ export type LocalStore = {
    * their drafts, and their queued mutations: a remote head never replaces a
    * dirty working copy. A draft that differs from the snapshot head counts as
    * local work.
+   *
+   * Accepted work of this device that the server lost becomes work with no
+   * version again, so it goes back to the server. The answer is the number of
+   * notes with such work.
    */
   activateSnapshot(
     token: string,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
-  ): Promise<void>;
+    facts?: SnapshotFacts,
+  ): Promise<number>;
+
+  /**
+   * The accepted versions of the notes of this device that a snapshot does not
+   * name. The server lost the ones that it does not know. `served` names the
+   * files of the snapshot.
+   */
+  versionsToCheck(
+    accountId: string,
+    workspaceId: string,
+    served: readonly SnapshotFile[],
+  ): Promise<readonly FileVersion[]>;
+
+  /**
+   * The versions that the server accepted after this device last held every
+   * change. The feed did not bring them yet, so the mark of the cursor says
+   * nothing about them.
+   */
+  savesToCheck(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<readonly FileVersion[]>;
+
+  /**
+   * Puts a save that the server refused, and each other save of its notes, on
+   * the versions that the server has now. The answer is `false` when the save
+   * names no version that the server can lack.
+   */
+  followServedHead(
+    accountId: string,
+    workspaceId: string,
+    mutationId: string,
+  ): Promise<boolean>;
+
+  /** The mark of the stored cursor, or `null`. */
+  readCursorMark(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<string | null>;
 
   /** The commit ordered position this device consumed, or `null`. */
   readCursor(
@@ -1764,6 +1814,8 @@ export type LocalStore = {
      * current as of that time, not as of its arrival.
      */
     readStartedAt?: string,
+    /** The mark of `nextCursor`, when the server gave one. */
+    mark?: string,
   ): Promise<boolean>;
 
   /**
@@ -1779,6 +1831,24 @@ export type LocalStore = {
     workspaceId: string,
     fileIds: readonly string[],
   ): Promise<void>;
+
+  /**
+   * Removes a note that the server never held and in which no person wrote.
+   * `madeText` is the text that the app wrote in it, `null` for none.
+   *
+   * Answers `false` and changes nothing when the note or a version of it holds
+   * another text, when it has another path, when a to-do that waits names it, or
+   * when a save of it holds another file too.
+   */
+  dropUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    note: {
+      readonly fileId: string;
+      readonly path: string;
+      readonly madeText: string | null;
+    },
+  ): Promise<boolean>;
 
   /**
    * Notes that the person deletes these files for good on this device, or that

@@ -155,3 +155,58 @@ await test('a device with own words takes a change that lacks nothing', async (t
   assert.ok(await bring(lastVector, work));
   assert.equal(await text(), 'Mine. Start. New words. End. Later.');
 });
+
+await test('a repair of an open editor does not bring back a note that left', async (t) => {
+  const { store } = await device(t);
+  const { document } = changed(served, 'Start. Late words. End.');
+  await store.clearPrivateData('me');
+  await assert.rejects(
+    store.mergeNoteWork(...note, 1, document, true, true),
+    (failure) => isLocalStorageError(failure) && failure.kind === 'stale',
+  );
+  assert.equal(await store.readNoteDocument(...note), null);
+});
+
+const lateDraft = (baseRevisionId: string | null) => ({
+  accountId: 'me',
+  workspaceId: 'area',
+  workingCopyId: 'copy',
+  fileId: 'note',
+  baseRevisionId,
+  text: 'Start. Late words. End.',
+  path: 'Plan.md',
+  deleted: false,
+  sequence: 1,
+});
+const isStale = (failure: unknown) =>
+  isLocalStorageError(failure) && failure.kind === 'stale';
+
+await test('an open editor leaves no draft and no version after the data of the account left', async (t) => {
+  const { store } = await device(t);
+  await store.clearPrivateData('me');
+  for (const base of ['first', null]) {
+    await assert.rejects(store.saveDraft(lateDraft(base), true), isStale);
+    await assert.rejects(
+      store.checkpoint(lateDraft(base), null, {
+        kind: 'document',
+        epoch: 1,
+        wasStored: true,
+      }),
+      isStale,
+    );
+  }
+  assert.equal(await store.readDraft(...place, 'copy'), null);
+  assert.deepEqual(await store.pending(...place), []);
+});
+
+await test('the last words of a note that is deleted for good stay', async (t) => {
+  const { store, snapshot } = await device(t);
+  await snapshot();
+  await store.forgetPurgedFiles(...place, ['note']);
+  assert.equal(await store.readNoteDocument(...note), null);
+  await store.saveDraft(lateDraft('first'), true);
+  assert.equal(
+    (await store.readDraft(...place, 'copy'))?.text,
+    'Start. Late words. End.',
+  );
+});

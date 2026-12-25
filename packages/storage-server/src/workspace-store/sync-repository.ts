@@ -53,6 +53,7 @@ import { withAcceptSavepoint } from './transaction.ts';
 import type { RepositoryContext } from './context.ts';
 import {
   expandMovedReferences,
+  type LinkWork,
   updateAcceptedIndexes,
 } from './portable-links.ts';
 
@@ -146,6 +147,31 @@ function readString(
   return typeof member === 'string' ? member : null;
 }
 
+const isTextList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+/** What an outcome says about the connected apps, if it says something. */
+export function appAccessOf(
+  outcome: unknown,
+): Pick<AcceptedChangeset, 'appAccess'> {
+  if (typeof outcome !== 'object' || outcome === null) return {};
+  if (!('appAccess' in outcome)) return {};
+  const change = outcome.appAccess;
+  return typeof change === 'object' &&
+    change !== null &&
+    'openedFileIds' in change &&
+    'markedFolders' in change &&
+    isTextList(change.openedFileIds) &&
+    isTextList(change.markedFolders)
+    ? {
+        appAccess: {
+          openedFileIds: change.openedFileIds,
+          markedFolders: change.markedFolders,
+        },
+      }
+    : {};
+}
+
 /**
  * Reads the stored outcome of a mutation receipt.
  *
@@ -177,12 +203,27 @@ function parseOutcome(value: unknown): AcceptedChangeset {
       superseded: parseSuperseded(
         'superseded' in value ? value.superseded : undefined,
       ),
+      ...appAccessOf(value),
     };
   }
   throw new OperationalError(
     'unexpected',
     'Tidy Notebook: a stored mutation outcome has an unknown shape.',
   );
+}
+
+/** The form of an outcome that a receipt keeps, without bytes. */
+function storedOutcome(outcome: AcceptedChangeset) {
+  return {
+    ...outcome,
+    revisions: outcome.revisions.map((revision) => ({
+      ...revision,
+      acceptedState:
+        revision.acceptedState === null
+          ? null
+          : Buffer.from(revision.acceptedState).toString('base64'),
+    })),
+  };
 }
 
 /** The last submitted revision of each file, which becomes its new head. */
@@ -267,6 +308,7 @@ export function syncRepository(
       input: AcceptedInput,
       digest: string,
       superseded: readonly SupersededHead[] = [],
+      work?: LinkWork,
     ): Promise<Result<AcceptedChangeset>> {
       if (input.workspaceId !== workspaceId) {
         throw new OperationalError(
@@ -286,14 +328,7 @@ export function syncRepository(
           'Tidy Notebook: a changeset must carry at least one revision.',
         );
       }
-      const expanded = await expandMovedReferences(
-        db,
-        client,
-        workspaceId,
-        input,
-        context.documents,
-        context.prepared,
-      );
+      const expanded = await expandMovedReferences(context, input, work);
       if (!expanded.ok) return expanded;
       const acceptedInput = expanded.value;
       const fileIds = fileIdsOf(acceptedInput);
@@ -816,6 +851,7 @@ async function writeChangeset(
     // The receipt stores the moved heads with the outcome, so a retry after a
     // lost answer reports the same superseded heads instead of none.
     superseded: superseded.map((entry) => ({ ...entry })),
+    ...appAccessOf(input),
   };
   await db.insert(mutationReceipts).values({
     workspaceId,
@@ -824,16 +860,7 @@ async function writeChangeset(
     requestDigest: digest,
     // A replay answers exactly what the first attempt answered, so the stored
     // outcome keeps the complete accepted state as text.
-    outcome: {
-      ...outcome,
-      revisions: outcome.revisions.map((revision) => ({
-        ...revision,
-        acceptedState:
-          revision.acceptedState === null
-            ? null
-            : Buffer.from(revision.acceptedState).toString('base64'),
-      })),
-    },
+    outcome: storedOutcome(outcome),
   });
 
   // Force the deferred checks now, so a path conflict is an expected outcome

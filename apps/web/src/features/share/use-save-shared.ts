@@ -64,7 +64,7 @@ function sendingLine(sent: number, all: number): string {
 /** Sends the images that `sent` lacks. Answers why one did not go, or `null`. */
 async function sendImages(
   store: LocalStore,
-  workspaceId: string,
+  place: { readonly accountId: string; readonly workspaceId: string },
   images: readonly File[],
   sent: Map<File, UploadedImage>,
   say: (line: string) => void,
@@ -72,7 +72,7 @@ async function sendImages(
   for (const file of images) {
     if (sent.has(file)) continue;
     say(sendingLine(sent.size, images.length));
-    const answer = await uploadImage(store, workspaceId, file).catch(() => ({
+    const answer = await uploadImage(store, place, file).catch(() => ({
       problem:
         'The images did not reach the server. Check the connection and try again.',
     }));
@@ -154,9 +154,10 @@ export function useSaveShared(
         item.id,
         async () => {
           const sent = uploaded.current;
+          const at = { accountId, workspaceId };
           const refusal = await sendImages(
             store,
-            workspaceId,
+            at,
             images,
             sent,
             setSending,

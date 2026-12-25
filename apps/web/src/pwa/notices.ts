@@ -33,8 +33,8 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
-import { isDailyNotePath } from '../lib/daily-note-settings.ts';
-import { readKeptSetting } from '../lib/member-settings.ts';
+import { addAppAccess } from '../lib/app-access-kept.ts';
+import { noteReturn } from '../lib/returned-notes.ts';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;
@@ -205,7 +205,13 @@ function tableChanged(
     : table.note(message, now);
 }
 
-/** Creates an engine that knows the daily notes of the member. */
+const secondDayNotes = () => import('../lib/second-day-notes.ts');
+
+/**
+ * Creates an engine that knows the daily notes of the member. It keeps what it
+ * did with a second note of a day, and the number of notes that go to the
+ * server again, for the messages of the shell.
+ */
 const createTabEngine: typeof createSyncEngine = (
   store,
   accountId,
@@ -214,8 +220,19 @@ const createTabEngine: typeof createSyncEngine = (
 ) =>
   createSyncEngine(store, accountId, workspaceId, {
     ...options,
-    keepsName: (path) =>
-      isDailyNotePath(path, accountId, workspaceId, readKeptSetting),
+    dayNotes: async () =>
+      (await secondDayNotes()).dayNotesOf(store, accountId, workspaceId),
+    announce: (notice) => {
+      if (notice.kind === 'work-returns')
+        noteReturn({ accountId, workspaceId }, notice.count);
+      else if (notice.kind === 'app-access')
+        addAppAccess(accountId, workspaceId, notice.news);
+      if (notice.kind === 'second-day-note')
+        void secondDayNotes().then(({ keepSecondDayNote }) =>
+          keepSecondDayNote(accountId, workspaceId, notice),
+        );
+      options?.announce?.(notice);
+    },
   });
 
 /** Starts the notices of one tab. */

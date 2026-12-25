@@ -2906,7 +2906,7 @@ await test('a pass ends with its run', () => {
     hold: () => Promise.resolve(true),
     release: () => Promise.resolve(),
   };
-  const pass = startPass(run.signal, lease, stubOperations({}));
+  const pass = startPass(run.signal, lease, stubOperations({}), 0);
   assert.equal(pass.signal.aborted, false);
   run.abort();
   assert.equal(pass.signal.aborted, true);
@@ -3720,6 +3720,51 @@ await test('a save takes one pass though the queue reports its own writes', asyn
   assert.equal(reads, 1);
   await run.stop();
 });
+
+for (const [age, passMs, ms] of [
+  [20_000, 0, 40_000],
+  [20_000, 5_000, 35_000],
+  [59_900, 0, 1_000],
+  [58_000, 5_000, 1_000],
+  [60_000, 0, 300_000],
+] as const)
+  await test(`a save that failed ${String(age)} ms before a pass of ${String(passMs)} ms gives a rest of ${String(ms)} ms`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '5');
+    let now = Date.parse('2026-12-25T10:00:00.000Z');
+    const waits = (id: string, state: QueueEntry['state'], failedMs: number) =>
+      store.enqueue({
+        ...queuedEntry(id, `rev-${id}`, id, null, id),
+        state,
+        failed: { count: 2, at: new Date(now - failedMs).toISOString() },
+      });
+    waits('failed', 'pending', age);
+    if (age < 60_000) waits('longer', 'pending', 0);
+    waits('parked', 'conflict', 59_000);
+    const rests: number[] = [];
+    const engine = createSyncEngine(store, accountId, workspaceId, {
+      operations: stubOperations({
+        commit: () =>
+          Promise.resolve({ ok: true, value: accepted('failed', [], '5') }),
+        changes: async (cursor) => {
+          now += passMs;
+          return { ok: true, value: { changes: [], nextCursor: cursor } };
+        },
+      }),
+      clock: () => now,
+      interval: () => 300_000,
+      lease: { hold: async () => true, release: async () => {} },
+      sleep: (rest, signal) => {
+        rests.push(rest);
+        return endlessSleep(rest, signal);
+      },
+    });
+    const running = engine.run(new AbortController().signal);
+    await waitFor(() => rests.length === 1);
+    engine.stop();
+    await running;
+    assert.deepEqual(rests, [ms]);
+  });
 
 await test('a save that the server does not take rests before the next try', async () => {
   const store = new FakeStore();

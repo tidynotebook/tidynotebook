@@ -31,6 +31,9 @@ export const shareFields = {
  */
 export const sharedCacheName = 'notesapp-shared-v1';
 
+/** The cache of the images that are not in their notes yet. */
+export const imageCacheName = 'notesapp-images-v1';
+
 /**
  * The cache with the account that is signed in. The worker reads no other
  * storage of the page, and an item that arrives belongs to this account.

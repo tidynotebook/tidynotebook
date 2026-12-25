@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearAccount } from './sign-out.ts';
+import { clearAccount, signOutKeepingWork } from './sign-out.ts';
 
 await test('an account that leaves the device takes its favourites with it', async (t) => {
   const waits = JSON.stringify({
@@ -31,4 +31,21 @@ await test('an account that leaves the device takes its favourites with it', asy
   });
   await clearAccount(null, 'a');
   assert.deepEqual([...kept.keys()], ['notesapp.favourites:b:one']);
+});
+
+await test('a sign-out that keeps the work ends the uploads after the session', async () => {
+  const steps: string[] = [];
+  const step = (name: string) => () => {
+    steps.push(name);
+    return Promise.resolve();
+  };
+  await signOutKeepingWork(null, step('session'), step('images'));
+  assert.deepEqual(steps, ['session', 'images']);
+  const refused = signOutKeepingWork(
+    null,
+    () => Promise.reject(new Error('offline')),
+    step('images'),
+  );
+  await assert.rejects(refused);
+  assert.equal(steps.length, 2);
 });

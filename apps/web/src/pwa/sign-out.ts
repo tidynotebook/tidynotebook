@@ -16,6 +16,8 @@ import {
   forgetIdleOpenedNotes,
   forgetOpenedNotes,
 } from '../lib/opened-notes.ts';
+import { closeAccountInTabs } from './account-tabs.ts';
+import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
@@ -42,8 +44,8 @@ export function revokeSessionViaClient(): Promise<void> {
 }
 
 /**
- * Removes the private data of an account, the shared items it can see, its
- * opened notes, its closed sections and last places, its folder lists and its
+ * Removes the private data of an account, the shared items it can see, the
+ * images that are not in its notes yet, its opened notes, its closed sections and last places, its folder lists and its
  * favourites, also with a change that waits.
  */
 export async function clearAccount(
@@ -52,6 +54,7 @@ export async function clearAccount(
 ): Promise<void> {
   try {
     await removeSharedItemsOf(globalThis.caches, accountId);
+    await dropKeptImagesOf(globalThis.caches, accountId);
   } catch {
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.
@@ -104,13 +107,25 @@ export async function signOut(
     );
   if (!online) {
     await forgetPushChannel().catch(() => undefined);
+    closeAccountInTabs();
     await clearAccount(store, accountId);
     await store.setSignOutMarker(accountId);
     return;
   }
   await revokeSession();
+  closeAccountInTabs();
   await clearAccount(store, accountId);
   await store.clearSignOutMarker(accountId);
+}
+
+/**
+ * Ends the uploads of this page. The files wait on the device for their
+ * account, and the person agreed to lose a file that only the page has.
+ */
+async function stopPageImages(): Promise<void> {
+  const { imageQueue } = await import('../features/editor/image-queue.ts');
+  await imageQueue.stop();
+  await imageQueue.clear();
 }
 
 /**
@@ -126,8 +141,11 @@ export async function signOut(
 export async function signOutKeepingWork(
   store: LocalStore | null,
   revokeSession: () => Promise<void> = revokeSessionViaClient,
+  stopImages: () => Promise<void> = stopPageImages,
 ): Promise<void> {
   await revokeSession();
+  closeAccountInTabs();
+  await stopImages().catch(() => {});
   try {
     forgetIdleOpenedNotes(null);
     forgetIdleFavourites(null);

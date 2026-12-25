@@ -56,7 +56,11 @@ function openLiveNote() {
   };
   const screen = createScreenNote(() => openBoundNote(null, 'Text'));
   const accepted = { get: () => true, subscribe: () => () => {} };
-  const work = { flush: async () => {}, frozen: () => false };
+  const work = {
+    flush: async () => {},
+    frozen: () => false,
+    stored: () => true,
+  };
   const store = {
     mergeNoteWork: async () => ({ bytes: new Uint8Array(), epoch: 1 }),
   };
@@ -92,6 +96,7 @@ function openLiveNote() {
     account,
     error: null,
     confirmed: true,
+    ended: false,
     refresh: () => {},
     recheck: () => {},
     signOut: () => Promise.resolve(),
@@ -119,7 +124,8 @@ function openLiveNote() {
     seen,
     show,
     joins: () => sent.filter((message) => message.kind === 'joinNote'),
-    receive: (message: SyncNoticesServerMessage) => act(() => hear(message)),
+    receive: (message: SyncNoticesServerMessage | null) =>
+      act(() => hear(message)),
     changeAccount: () => act(() => changeAccount()),
     close: () => act(() => root.unmount()),
   };
@@ -154,5 +160,19 @@ await test('an open note can be written again after the unlock of the account', 
   assert.equal(seen.at(-1)?.readOnly, true);
   receive({ kind: 'noteJoined', roomId, epoch: 1, role: 'editor' });
   assert.equal(seen.at(-1)?.readOnly, false);
+  close();
+});
+
+await test('a note without live editing shows no connection state after a reconnect', () => {
+  const { seen, joins, receive, close } = openLiveNote();
+  const [join] = joins();
+  assert.ok(join);
+  const { roomId } = join;
+  receive({ kind: 'noteStopped', roomId, reason: 'collaboration_off' });
+  assert.equal(seen.at(-1)?.status, null);
+  receive(null);
+  receive({ kind: 'ready', accountId: 'me' });
+  assert.deepEqual(seen.at(-1), { readOnly: false, status: null });
+  assert.equal(joins().length, 1);
   close();
 });

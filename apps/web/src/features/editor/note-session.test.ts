@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { Writable } from 'type-fest';
 import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
@@ -273,8 +275,11 @@ function openNote({
     page,
     clock,
     leave,
-    tell: async (kind: LocalChange['kind']) => {
-      heard({ ...change, kind });
+    tell: async (
+      kind: LocalChange['kind'],
+      more: Pick<LocalChange, 'isRestored'> = {},
+    ) => {
+      heard({ ...change, kind, ...more });
       await settle();
     },
     type: (text: string) => {
@@ -1289,6 +1294,40 @@ await test('work that another editor put in a version gets no second one', async
   assert.equal(page.state, 'saved-server');
 });
 
+await test('the words of a tab that closed get a version from the open one', async () => {
+  const { session, versions, held, clock, page } = openNote();
+  session.reads.mount();
+  session.received(() => 'Text of the other tab');
+  await clock.pass(10_000);
+  session.received(() => 'More text of the other tab');
+  await clock.pass(14_000);
+  assert.deepEqual(versions, []);
+  await clock.pass(4000);
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More text of the other tab'],
+  );
+  assert.equal(page.state, 'saved-server');
+
+  // The other tab, or the server, has the words already.
+  held.unversioned = false;
+  session.received(() => 'Words with a version');
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('a reader, and a note that closed, take no words of another tab', async () => {
+  const reader = openNote({ input: { readOnly: true } });
+  reader.session.received(() => 'Text of the other tab');
+  await reader.clock.pass(60_000);
+  assert.deepEqual(reader.versions, []);
+  const closed = openNote();
+  closed.session.received(() => 'Text of the other tab');
+  closed.session.stopWaiting();
+  await closed.clock.pass(60_000);
+  assert.deepEqual(closed.versions, []);
+});
+
 await test('a key is unsaved until this device holds it', async () => {
   const { session, type, clock, page } = openNote();
   session.reads.mount();
@@ -1331,6 +1370,45 @@ await test('an open note writes nothing after its data left the device', async (
     session.leavePage(true);
     assert.equal(log.includes('keep'), openedStored);
   }
+});
+
+for (const end of ['stays open', 'closes'] as const)
+  await test(`an editor that did not hear of the removal yet leaves no words: ${end}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    const { session, type, clock, leave } = openNote({ store });
+    await store.clearPrivateData('me');
+    type('Text a');
+    assert.equal(await session.versions.saveDraft(), false);
+    if (end === 'closes') leave();
+    await clock.pass(20_000);
+    await session.versions.ended();
+    assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+    assert.equal(await store.readNoteDocument('me', 'area', 'note'), null);
+    assert.deepEqual(await store.pending('me', 'area'), []);
+  });
+
+await test('an editor hands its last keys to the next one after the server came back', async () => {
+  const { session, latest, type, tell, log, clock } = openNote();
+  session.reads.mount();
+  await settle();
+  type('Text a');
+  log.length = 0;
+  const told = tell('reset', { isRestored: true });
+  assert.equal(session.work.frozen(), true);
+  // The next editor reads the note after these writes.
+  await closedNotesEnd(latest.store, latest);
+  assert.deepEqual(
+    log.filter((entry) => entry !== 'join'),
+    ['append', 'draft Text a'],
+  );
+  await told;
+  log.length = 0;
+  await clock.pass(5000);
+  assert.deepEqual(log, []);
 });
 
 await test('a write that a reset skipped is never stated as a write', async () => {

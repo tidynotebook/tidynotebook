@@ -15,7 +15,12 @@ import {
   resumeImport,
   transferFailureMessage,
 } from '../export/export.ts';
-import { planImport, type ImportChoices, type LeftFile } from './plan.ts';
+import {
+  planImport,
+  withReasons,
+  type ImportChoices,
+  type LeftFile,
+} from './plan.ts';
 import { prepareImport, tooLarge } from './prepare.ts';
 import { tasksSentence, type TaskSender } from './send-tasks.ts';
 import type { ImportPreview, ImportState } from './use-import.ts';
@@ -109,6 +114,7 @@ export async function runImport({
   prepare = prepareImport,
 }: ImportRunContext): Promise<void> {
   let left: readonly LeftFile[] = [];
+  let shown = preview;
   let sentAll = false;
   const running = (
     phase: 'prepare' | 'send' | 'store' | 'tasks' | 'stop',
@@ -118,9 +124,7 @@ export async function runImport({
 
   /** A preview belongs to one workspace, and a person can change to another. */
   const back = (held: readonly string[], problem: string) =>
-    show(
-      isOpen() ? { ...preview, held, problem } : { step: 'choose', problem },
-    );
+    show(isOpen() ? { ...shown, held, problem } : { step: 'choose', problem });
 
   /** The preview again, with the names that the workspace has now. */
   async function backWithNames(problem: string): Promise<void> {
@@ -212,6 +216,11 @@ export async function runImport({
     signal.throwIfAborted();
     if (prepared.notes + prepared.pictures === 0) {
       if (sender !== undefined) return noFiles;
+      const { source } = preview;
+      shown = {
+        ...preview,
+        source: { ...source, files: withReasons(source.files, left) },
+      };
       throw new Error('None of these files can come in.');
     }
     const { archive } = prepared;

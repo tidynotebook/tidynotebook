@@ -43,6 +43,19 @@ export function noteCount(count: number): string {
   return count === 1 ? '1 note' : `${count.toLocaleString('en')} notes`;
 }
 
+/** How many notes have no text on this device, so their tags are not known. */
+export function missingNotes(
+  notes: readonly { readonly fileId: string }[],
+  holds: { readonly has: (fileId: string) => boolean },
+): number {
+  return notes.filter((note) => !holds.has(note.fileId)).length;
+}
+
+/** The workspace has no tag, which is not known while a note is missing. */
+export function hasNoTags(tags: number, missing: number): boolean {
+  return tags === 0 && missing === 0;
+}
+
 /** What a person reads when this device holds no text of some notes. */
 export function missingNotesText(count: number): string | null {
   if (count === 0) return null;

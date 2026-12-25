@@ -106,6 +106,8 @@ export type NoteWork = {
   readonly readStored: (stored: Uint8Array, mark: Uint8Array | null) => void;
   /** States that the store holds none of this work, as after a reset. */
   readonly storeLacksWork: () => void;
+  /** Whether this device held the document of the note. */
+  readonly stored: () => boolean;
   /** Settles after every append and every draft write so far. */
   readonly settled: () => Promise<unknown>;
   /** Cancels the frame that waits. The work stays for a later flush. */
@@ -314,8 +316,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
         return gone() ? null : save(stated(draft, vector));
       });
       drafts.add(writing);
-      const forget = (): void => void drafts.delete(writing);
-      void writing.then(forget, forget);
+      void Promise.allSettled([writing]).then(() => drafts.delete(writing));
       return writing;
     },
     version: async () => {
@@ -375,6 +376,7 @@ export function createNoteWork(ports: NoteWorkPorts): NoteWork {
       if (mark !== null && !ports.holds(stored, mark)) countLoss();
     },
     storeLacksWork: countLoss,
+    stored: ports.stored,
     settled: () => Promise.allSettled([appends, ...drafts]),
     stop,
   };

@@ -14,25 +14,15 @@
  */
 import * as Y from 'yjs';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
+import { keepSnapshot } from './observed.ts';
 import { textChanges } from './text-changes.ts';
+import { noteTextRoot, type DocumentRefusal } from './refusal.ts';
+import { clocksOf, keepsLoadOrder } from './load-order.ts';
+import { readUpdate, waitsForInsertions } from './update-check.ts';
+import { countLoad, WorkLimitError } from './work-limit.ts';
+import { keepWrittenCharacter, type TextSlot } from './written-character.ts';
 
-/** The name of the one text root of a note document. */
-export const noteTextRoot = 'text';
-
-/** Why an update was refused. The document bytes are unchanged. */
-export type DocumentRefusal =
-  /** The bytes are not a Yjs update. */
-  | 'malformed'
-  /** The update or the result is past a bound. */
-  | 'too-large'
-  /** The update writes something other than the plain text root. */
-  | 'unsupported-structure'
-  /** The update names an insertion or deletion that the document lacks. */
-  | 'missing-dependency'
-  /** The text that the update would hold is not well formed. */
-  | 'not-well-formed'
-  /** A range is outside the text, overlaps another, or splits a pair. */
-  | 'invalid-range';
+export { noteTextRoot, type DocumentRefusal } from './refusal.ts';
 
 /** The outcome of one operation that can refuse. */
 export type DocumentResult<T> =
@@ -45,17 +35,40 @@ export type AppliedDocument = {
   readonly text: string;
 };
 
+/** A document after one write. */
+export type WrittenDocument = AppliedDocument & {
+  /** Whether the next load joins the earlier items in the same order. */
+  readonly keepsOrder: () => boolean;
+};
+
 /** Loads a document from bytes that this package produced. */
 export function loadDocument(document: Uint8Array): Y.Doc {
   const doc = new Y.Doc();
   doc.getText(noteTextRoot);
-  Y.applyUpdate(doc, document);
+  countLoad(() => {
+    Y.applyUpdate(doc, document);
+  });
   return doc;
 }
 
 /** Encodes the whole state of a loaded document. */
 function encodeDocument(doc: Y.Doc): Uint8Array {
   return Y.encodeStateAsUpdate(doc);
+}
+
+/** The document after a write. `before` is its state before the write. */
+function writtenDocument(
+  doc: Y.Doc,
+  before: ReadonlyMap<number, number>,
+  bounds: DocumentBounds,
+): DocumentResult<WrittenDocument> {
+  const document = encodeDocument(doc);
+  if (document.byteLength > bounds.maxDocumentBytes)
+    return { ok: false, refusal: 'too-large' };
+  keepSnapshot(document, doc);
+  const text = doc.getText(noteTextRoot).toJSON();
+  const keepsOrder = () => keepsLoadOrder(doc.store, before);
+  return { ok: true, value: { document, text, keepsOrder } };
 }
 
 /**
@@ -174,41 +187,6 @@ export function mergeDocumentUpdates(
   return Y.mergeUpdates([...updates]);
 }
 
-/**
- * Reads the structure of one update, or the reason to refuse it.
- *
- * Only plain text belongs to a note: a string or a deletion inside the text
- * root. A map entry, a formatting mark, an embed, a nested type, or any other
- * value is refused, because no reader of the note can hold it.
- */
-function checkStructure(
-  update: Uint8Array,
-  bounds: DocumentBounds,
-): DocumentRefusal | null {
-  let decoded: ReturnType<typeof Y.decodeUpdate>;
-  try {
-    decoded = Y.decodeUpdate(update);
-  } catch {
-    return 'malformed';
-  }
-  if (decoded.structs.length > bounds.maxUpdateStructs) return 'too-large';
-  for (const struct of decoded.structs) {
-    if (!(struct instanceof Y.Item)) continue;
-    if (struct.parentSub !== null) return 'unsupported-structure';
-    if (typeof struct.parent === 'string' && struct.parent !== noteTextRoot)
-      return 'unsupported-structure';
-    if (struct.parent !== null && typeof struct.parent !== 'string')
-      return 'unsupported-structure';
-    const content = struct.content;
-    if (
-      !(content instanceof Y.ContentString) &&
-      !(content instanceof Y.ContentDeleted)
-    )
-      return 'unsupported-structure';
-  }
-  return null;
-}
-
 /** Whether a trial document holds work that waits for a dependency. */
 function waitsForDependency(doc: Y.Doc): boolean {
   return doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
@@ -220,43 +198,59 @@ function gainedAnotherRoot(doc: Y.Doc): boolean {
   return false;
 }
 
+/** Applies one checked update to a trial document, or refuses it. */
+function joinUpdate(
+  doc: Y.Doc,
+  update: Uint8Array,
+  bounds: DocumentBounds,
+  slotsOf?: SlotsOf,
+): DocumentResult<WrittenDocument> {
+  const before = clocksOf(doc);
+  try {
+    Y.applyUpdate(doc, update);
+  } catch (error) {
+    if (error instanceof WorkLimitError) throw error;
+    return { ok: false, refusal: 'malformed' };
+  }
+  if (waitsForDependency(doc))
+    return { ok: false, refusal: 'missing-dependency' };
+  if (gainedAnotherRoot(doc))
+    return { ok: false, refusal: 'unsupported-structure' };
+  // A lone surrogate becomes U+FFFD when the text is encoded as UTF-8, so
+  // the stored bytes would differ from the text that the document holds.
+  // The document is the one door to the text, so the door refuses it.
+  const live = doc.getText(noteTextRoot);
+  const text = live.toJSON();
+  if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
+  if (slotsOf) keepWrittenCharacter(live, before, slotsOf(text));
+  return writtenDocument(doc, before, bounds);
+}
+
+/** Finds the ranges of a text that must hold one character each. */
+export type SlotsOf = (text: string) => readonly TextSlot[];
+
 /**
  * Applies one foreign update to a document, or refuses it.
  *
  * The update applies to a trial document. The caller's bytes never change,
  * so a refusal leaves the accepted state exactly as it was, and a later
  * valid update cannot activate refused work, because that work was never
- * stored.
+ * stored. Each slot that `slotsOf` finds in the new text then keeps one
+ * character, see `keepWrittenCharacter`.
  */
 export function applyDocumentUpdate(
   document: Uint8Array,
   update: Uint8Array,
   bounds: DocumentBounds = documentBounds,
-): DocumentResult<AppliedDocument> {
-  if (update.byteLength > bounds.maxUpdateBytes)
-    return { ok: false, refusal: 'too-large' };
-  const structure = checkStructure(update, bounds);
-  if (structure !== null) return { ok: false, refusal: structure };
+  slotsOf?: SlotsOf,
+): DocumentResult<WrittenDocument> {
+  const read = readUpdate(update, bounds);
+  if (typeof read === 'string') return { ok: false, refusal: read };
   const doc = loadDocument(document);
   try {
-    try {
-      Y.applyUpdate(doc, update);
-    } catch {
-      return { ok: false, refusal: 'malformed' };
-    }
-    if (waitsForDependency(doc))
+    if (waitsForInsertions(read, (client) => Y.getState(doc.store, client)))
       return { ok: false, refusal: 'missing-dependency' };
-    if (gainedAnotherRoot(doc))
-      return { ok: false, refusal: 'unsupported-structure' };
-    // A lone surrogate becomes U+FFFD when the text is encoded as UTF-8, so
-    // the stored bytes would differ from the text that the document holds.
-    // The document is the one door to the text, so the door refuses it.
-    const text = doc.getText(noteTextRoot).toJSON();
-    if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
-    const next = encodeDocument(doc);
-    if (next.byteLength > bounds.maxDocumentBytes)
-      return { ok: false, refusal: 'too-large' };
-    return { ok: true, value: { document: next, text } };
+    return joinUpdate(doc, update, bounds, slotsOf);
   } finally {
     doc.destroy();
   }
@@ -392,9 +386,10 @@ export function replaceDocumentText(
   document: Uint8Array,
   text: string,
   bounds: DocumentBounds = documentBounds,
-): DocumentResult<AppliedDocument> {
+): DocumentResult<WrittenDocument> {
   if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
   const doc = loadDocument(document);
+  const before = clocksOf(doc);
   try {
     const live = doc.getText(noteTextRoot);
     const current = live.toJSON();
@@ -405,10 +400,7 @@ export function replaceDocumentText(
         }
       });
     }
-    const next = encodeDocument(doc);
-    if (next.byteLength > bounds.maxDocumentBytes)
-      return { ok: false, refusal: 'too-large' };
-    return { ok: true, value: { document: next, text: live.toJSON() } };
+    return writtenDocument(doc, before, bounds);
   } finally {
     doc.destroy();
   }
@@ -440,10 +432,11 @@ export function editDocumentRanges(
   document: Uint8Array,
   edits: readonly DocumentRangeEdit[],
   bounds: DocumentBounds = documentBounds,
-): DocumentResult<AppliedDocument> {
+): DocumentResult<WrittenDocument> {
   if (edits.length > bounds.maxRangeEdits)
     return { ok: false, refusal: 'too-large' };
   const doc = loadDocument(document);
+  const before = clocksOf(doc);
   try {
     const live = doc.getText(noteTextRoot);
     const source = live.toJSON();
@@ -485,7 +478,9 @@ export function editDocumentRanges(
       }
     });
     const update = Y.encodeStateAsUpdate(doc, documentStateVector(document));
-    return applyDocumentUpdate(document, update, bounds);
+    const read = readUpdate(update, bounds);
+    if (typeof read === 'string') return { ok: false, refusal: read };
+    return writtenDocument(doc, before, bounds);
   } finally {
     doc.destroy();
   }

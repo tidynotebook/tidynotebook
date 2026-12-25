@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import {
+  isAllNotes,
   selectedFolderOrRoot,
   selectionForOpenNote,
 } from '../lib/folder-selection.ts';
@@ -18,7 +19,7 @@ export function useSelectedFolder({
   folders: readonly string[];
   loading: boolean;
 }) {
-  const { key: navigation } = useLocation();
+  const { key: navigation, pathname } = useLocation();
   const [selected, select] = useState('');
   useEffect(() => {
     select('');
@@ -30,6 +31,12 @@ export function useSelectedFolder({
   useEffect(() => {
     select((current) => selectionForOpenNote(current, openNotePath));
   }, [openNotePath, navigation]);
+  // All notes shows no folder, so a new note there goes outside every folder,
+  // from the button of the page and from the search. A folder that the person
+  // selects after that keeps the selection.
+  useEffect(() => {
+    if (isAllNotes(pathname)) select('');
+  }, [pathname]);
   // A folder that left the tree cannot be a parent. The list of an area that
   // has not answered yet holds nothing, so the check waits for the answer:
   // without that wait every background refresh would send the selection of

@@ -79,8 +79,8 @@ In Evernote, export a notebook in the **ENEX** format. Then choose the `.enex`
 file. You can choose more than one. The app also does this:
 
 - It puts the notes of each file in a folder with the name of that file.
-- It keeps the text styles, highlights, lists, tables, blocks of code, pictures
-  and tags.
+- It keeps the text styles, underlines, highlights, lists, tables, blocks of
+  code, pictures and tags.
 - It changes checkboxes and tasks to to-dos, at their place in the note.
 - It changes a link to another note to a link that works here, when you import
   the two notes together and only one note has that title.
@@ -97,8 +97,8 @@ text stays in Evernote.
 Choose the `.docx` files. Google Docs, LibreOffice and Pages can save a document
 as `.docx` too. Each document becomes one note. The app also does this:
 
-- It keeps the headings, text styles, highlights, links, lists, tables, blocks
-  of code, footnotes and pictures.
+- It keeps the headings, text styles, underlines, highlights, links, lists,
+  tables, blocks of code, footnotes and pictures.
 - It changes checkboxes to to-dos, equations to formulas, and the signs of the
   fonts Symbol and Wingdings to characters.
 - It gives a list with letters or Roman numbers the numbers 1, 2 and 3.
@@ -218,6 +218,8 @@ The zip file has:
 It does not have notes that are in Trash, older versions of notes, or the list of
 folders that are read-only for AI apps.
 
+The zip file has the name of the workspace.
+
 An export works on every plan. It needs a connection, and it has only the text
 that is already on the server. If something is waiting at the bottom of the
 sidebar, wait until the message goes away.
@@ -229,6 +231,8 @@ sidebar, wait until the message goes away.
   workspace already does not change, so you can import the same export two times.
 - A to-do of a person who is not in the workspace has no person after the import.
   In a workspace with only you, it is yours.
+- A name with `?`, `:`, `"` or `|` goes into a zip file as it is. Windows does not
+  permit these signs in file names. An import into Tidy Notebook keeps them.
 - One import can have up to 65,534 files and 4 GiB. If you have more, import one
   folder at a time.
 - A note can have up to 1 MB of text, and a picture up to 20 MB.

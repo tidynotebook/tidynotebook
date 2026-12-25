@@ -88,4 +88,6 @@ notes, [export them](export.md) first.
 2. Select **Delete permanently**.
 3. Type the name of the workspace, and select **Delete permanently** again.
 
-You cannot delete your last workspace.
+You cannot delete your last workspace. A workspace in which you are only a
+**Viewer** does not count, because you cannot write there. An API key follows the
+same rules: the key of an owner can delete a workspace.
