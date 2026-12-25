@@ -207,6 +207,35 @@ await test('each existing-note write refuses another head before a write', async
   }
 });
 
+await test('a write to a note in Trash says how to restore it, and a file is not called a note', async () => {
+  const patch = {
+    ...existing,
+    changes: [{ operation: 'insert_at_end', text: 'new' }],
+  };
+  for (const [name, input] of [
+    ['edit_note', { ...existing, text: 'New' }],
+    ['move_note', { ...existing, path: 'Moved.md' }],
+    ['patch_note', patch],
+  ] as const)
+    for (const [kind, wanted] of [
+      ['note', /in Trash.*delete_note and action restore/],
+      ['attachment', /not a live note/],
+    ] as const) {
+      const refused = await tool(name).run(input, {
+        grantId: 'unit-grant',
+        call: async (id) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          assert.equal(id, 'getFile');
+          const trashed = { revisionId: randomUUID(), kind, deleted: true };
+          return { status: 200, body: { ...head, kind, head: trashed } };
+        },
+      });
+      assert.equal(refused.isError, true);
+      assert.match(JSON.stringify(refused.content), wanted);
+    }
+});
+
 await test('an unchanged edit or move returns its version without a write', async () => {
   for (const [name, input] of [
     ['edit_note', { ...existing, text: head.head.text }],
@@ -1229,7 +1258,10 @@ await test('an append reports a used request, a refusal, and a note that moved o
     [{ status: 409, body: { code: 'mutation_reused' } }, /earlier attempt/],
     [{ status: 403, body: { code: 'read_only_folder' } }, /only read this/],
     [{ status: 409, body: { code: 'path_conflict' } }, /already uses/],
-    [{ status: 409, body: { code: 'in_trash' } }, /in Trash.*delete_note/],
+    [
+      { status: 409, body: { code: 'in_trash' } },
+      /in Trash.*delete_note and action restore/,
+    ],
     [{ status: 413, body: {} }, /too large/],
     [{ status: 422, body: {} }, /not valid/],
     [appended({ text: 'new' }, 'old', randomUUID()).answer, /"headMoved":true/],
