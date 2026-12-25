@@ -132,6 +132,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
+  "delete from read_only_folders\n         where workspace_id = $1 and path = any($2::text[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "delete from snapshots where token_hash = any($1)": {
     values: readonly [readonly (string | null)[] | null];
     row: {  };
@@ -210,6 +214,10 @@ export type Queries = {
   };
   "insert into public.reading_tickets\n        (ticket_digest, workspace_id, publication_id, issued_at, expires_at)\n      values ($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null];
+    row: {  };
+  };
+  "insert into read_only_folders (workspace_id, path, moved_from)\n         select $1, folder.path, folder.moved_from\n         from unnest($2::text[], $3::text[]) as folder(path, moved_from)\n         on conflict do nothing": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
   "insert into revision_contributors (workspace_id, revision_id, account_id)\n      select $1, added.revision_id, added.account_id\n        from unnest($2::uuid[], $3::uuid[]) as added(revision_id, account_id)": {
