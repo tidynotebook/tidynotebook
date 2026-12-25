@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
@@ -26,6 +26,9 @@ function editorBase({ accountId, view }: TaskListModel) {
 /** The line that adds tasks. */
 export function TaskAddLine({ page }: { page: TaskListModel }) {
   const { add, scope, view } = page;
+  const { added, send } = add;
+  // The editor has the typed text now. A later mount must not add it again.
+  useEffect(() => send({ type: 'placed' }), [added, send]);
   const base = editorBase(page);
   if (!base) return null;
   return (

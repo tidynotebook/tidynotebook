@@ -307,11 +307,10 @@ function PaletteDialog({
       inputRef.current?.focus();
     } else if (action.id === 'add-task' && taskTitle) {
       const title = encodeURIComponent(taskTitle);
-      closeThen(
-        () =>
-          void navigate(
-            `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${title}`,
-          ),
+      closeThen(() =>
+        frame.commands.current.addTask(
+          `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${title}`,
+        ),
       );
     } else closeThen(action.run);
   };

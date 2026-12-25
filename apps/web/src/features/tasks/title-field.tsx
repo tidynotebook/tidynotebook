@@ -104,9 +104,7 @@ export function TaskTitleField({
         placeholder="Task name"
         value={line}
         className={inlineTextAreaClassName('title')}
-        onChange={(event) =>
-          change(event.currentTarget.value.replace(/[\r\n]+/g, ' '))
-        }
+        onChange={(event) => change(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (
             event.key === 'Backspace' &&

@@ -5,6 +5,7 @@ import type {
 } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
+import { editorLoadFailure } from './editors-load.ts';
 import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
@@ -100,9 +101,7 @@ export function useTaskList(input: TaskListInput) {
       if (destination) change.show(`Reopened in ${destination.label}.`);
     },
   });
-  const editor = useRowEditor(groups, () =>
-    fail('The task editor could not load. Check the connection and try again.'),
-  );
+  const editor = useRowEditor(groups, () => fail(editorLoadFailure));
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({

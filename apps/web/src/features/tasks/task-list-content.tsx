@@ -14,11 +14,9 @@ import { TaskListRow } from './task-list-row.tsx';
 import { TaskScheduling } from './task-scheduling.tsx';
 import { rowMotion, taskRowKey } from './task-list-rows.ts';
 import type { TaskListInput } from './use-task-list-data.ts';
+import { useAddLine } from './use-add-line.ts';
 import { useTaskList, type TaskListModel } from './use-task-list.ts';
 
-const TaskAddLine = lazy(async () => ({
-  default: (await import('./task-list-editors.tsx')).TaskAddLine,
-}));
 const TaskListDetails = lazy(async () => ({
   default: (await import('./task-list-details.tsx')).TaskListDetails,
 }));
@@ -106,6 +104,7 @@ export function TaskListContent({
   const { history } = input;
   useDocumentTitle(page.selected?.title ?? page.list.label);
   const adding = page.add.open && !page.readOnly && !!view.store;
+  const editors = useAddLine(page);
   const empty = !adding && !loading && !view.failed && rows.length === 0;
   return (
     <Page
@@ -118,15 +117,12 @@ export function TaskListContent({
       }
     >
       <TaskListHeader page={page} />
-      {adding && (
-        <Suspense
-          fallback={
-            <LoadingState shape="list" rows={2} label="Loading task editor" />
-          }
-        >
-          <TaskAddLine page={page} />
-        </Suspense>
-      )}
+      {adding &&
+        (editors ? (
+          <editors.TaskAddLine page={page} />
+        ) : (
+          <LoadingState shape="list" rows={2} label="Loading task editor" />
+        ))}
       <TaskListNotices page={page} />
       {view.unreached && !completedList ? (
         <Notice message="The server did not answer. Your tasks show when it does." />

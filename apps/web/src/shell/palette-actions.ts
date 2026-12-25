@@ -44,6 +44,8 @@ const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
 export type PaletteCommands = {
   /** Opens an address inside the application. */
   readonly go: (path: string) => void;
+  /** Opens the add line of the task list at `path`. */
+  readonly addTask: (path: string) => void;
   readonly newNote: (folder: string) => void;
   readonly newFolder: (parent: string) => void;
   readonly openToday: () => void;
@@ -97,7 +99,7 @@ function createActions({
       keywords: 'create new reminder deadline',
       icon: 'new-note',
       run: () =>
-        commands.current.go(
+        commands.current.addTask(
           `/w/${workspaceId}/tasks/${taskList ?? 'today'}?add=1`,
         ),
     },

@@ -5,6 +5,16 @@ type Parser = Awaited<ReturnType<typeof loadTaskParser>>;
 
 let loadedParser: Parser | null = null;
 
+async function loadParser(): Promise<Parser> {
+  loadedParser = await loadTaskParser();
+  return loadedParser;
+}
+
+/** Loads the parser before an editor. The editor states a load that failed. */
+export async function prepareTaskParser(): Promise<void> {
+  await loadParser().catch(() => undefined);
+}
+
 export function useTaskParser(): { parser: Parser | null; failed: boolean } {
   const [parser, setParser] = useState<Parser | null>(loadedParser);
   const [failed, setFailed] = useState(false);
@@ -14,9 +24,8 @@ export function useTaskParser(): { parser: Parser | null; failed: boolean } {
       return;
     }
     let live = true;
-    void loadTaskParser()
+    void loadParser()
       .then((module) => {
-        loadedParser = module;
         if (live) setParser(module);
       })
       .catch(() => {

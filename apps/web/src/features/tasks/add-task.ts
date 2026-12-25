@@ -9,11 +9,14 @@ export type AddTaskState = {
   readonly added: number;
   /** Where the last task went, when it is not in the list on the page. */
   readonly addedTo: ReturnType<typeof newTaskDestination>;
+  /** What the person typed before the field of the next task was there. */
+  readonly typed: string;
 };
 
 export type AddTaskEvent =
   | { readonly type: 'open'; readonly date?: string }
-  | { readonly type: 'added' | 'noticeEnded' | 'close' }
+  | { readonly type: 'noticeEnded' | 'close' | 'placed' }
+  | { readonly type: 'added' | 'typed'; readonly typed: string }
   | { readonly type: 'saved'; readonly addedTo: AddTaskState['addedTo'] };
 
 export const closedAddTask: AddTaskState = {
@@ -21,6 +24,7 @@ export const closedAddTask: AddTaskState = {
   date: '',
   added: 0,
   addedTo: null,
+  typed: '',
 };
 
 export function addTaskReducer(
@@ -35,7 +39,11 @@ export function addTaskReducer(
     case 'saved':
       return { ...state, addedTo: event.addedTo };
     case 'added':
-      return { ...state, added: state.added + 1 };
+      return { ...state, added: state.added + 1, typed: event.typed };
+    case 'typed':
+      return { ...state, typed: event.typed };
+    case 'placed':
+      return { ...state, typed: '' };
     case 'noticeEnded':
       return { ...state, addedTo: null };
     case 'close':

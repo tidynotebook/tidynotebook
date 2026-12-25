@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { createSearchParams, useLocation, useSearchParams } from 'react-router';
 import { addTaskReducer, closedAddTask } from './add-task.ts';
+import { firstTyped } from './typed-ahead.ts';
 import { changeNoticeMs } from './use-change-notice.ts';
 
 /** The words of a new task that another page hands to the add line. */
@@ -58,6 +59,11 @@ export function useAddTask(
     open: offered && query.has('add'),
   });
   const { open, added, addedTo } = state;
+  const typed = firstTyped(state.typed);
+  const offeredWords =
+    added === 0
+      ? { ...words, title: query.get('title') ?? words.title }
+      : noTaskWords;
   useEffect(() => {
     if (!addedTo) return;
     const timeout = window.setTimeout(
@@ -79,12 +85,13 @@ export function useAddTask(
   }, [offered, query, navigation]);
   return {
     ...state,
-    words:
-      added === 0
-        ? { ...words, title: query.get('title') ?? words.title }
-        : noTaskWords,
+    words: {
+      ...offeredWords,
+      title: offeredWords.title + typed.line,
+      rest: typed.rest,
+    },
     send,
-    created: () => {
+    created: (typedNext: string) => {
       const { sharedItem } = words;
       if (added === 0 && sharedItem !== undefined) {
         void import('../../pwa/shared-item-saved.ts').then(
@@ -93,7 +100,7 @@ export function useAddTask(
         // A reload must not offer the same words again.
         setQuery(query, { replace: true });
       }
-      send({ type: 'added' });
+      send({ type: 'added', typed: typedNext });
     },
     close: (focusButton: boolean) => {
       restoreFocus.current = focusButton;

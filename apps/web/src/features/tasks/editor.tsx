@@ -1,6 +1,7 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -53,6 +54,8 @@ import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
+import { usePressOutside } from './use-press-outside.ts';
+import { useTypedAhead } from './use-typed-ahead.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 import { TaskTitleField } from './title-field.tsx';
 import {
@@ -112,10 +115,10 @@ function TaskEditor({
   self: TaskMember;
   zone: string;
   initialDate: string;
-  initialWords: { title: string; description: string };
+  initialWords: { title: string; description: string; rest: string | null };
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
-  created: () => void;
+  created: (typed: string) => void;
   save: (workspace: string, body: CreateTaskInput) => Promise<void>;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
@@ -178,38 +181,12 @@ function TaskEditor({
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
-  const pressInsideEditor = useRef(false);
   const finishOutside = useRef<() => void>(() => close(false));
-  useEffect(() => {
-    if (!existing && (line || description)) return;
-    function startPress() {
-      pressInsideEditor.current = false;
-    }
-    function outside(event: MouseEvent) {
-      if (
-        event.detail !== 0 &&
-        !pressInsideEditor.current &&
-        !(
-          event.target instanceof Element &&
-          event.target.closest(
-            existing
-              ? // The side panel shows more fields of the same task, so work
-                // there, in its pickers or on its sheet scrim keeps the editor.
-                '#task-add-notice, #frame-side, [data-frame-side-scrim], [role="dialog"]'
-              : '[aria-controls="task-line"], #task-add-notice',
-          )
-        )
-      )
-        finishOutside.current();
-    }
-    // By click capture the target is fixed, and the form can close before a row navigates.
-    document.addEventListener('pointerdown', startPress, true);
-    document.addEventListener('click', outside, true);
-    return () => {
-      document.removeEventListener('pointerdown', startPress, true);
-      document.removeEventListener('click', outside, true);
-    };
-  }, [existing, line, description, close]);
+  const pressInside = usePressOutside(
+    existing !== undefined,
+    line + description,
+    finishOutside,
+  );
   const order = localDateOrder(instant);
   const selectedZone =
     assignee === null
@@ -312,7 +289,9 @@ function TaskEditor({
         zone);
   const workspaceName =
     workspaces.find((item) => item.id === workspace)?.name ?? 'Workspace';
-  function changeTitle(value: string) {
+  function changeTitle(typed: string) {
+    // During the save of a new task, a line break ends the next one.
+    const value = busy ? typed : typed.replace(/[\r\n]+/g, ' ');
     setHideChoices(false);
     lineRanges.move(line, value);
     setLine(value);
@@ -336,22 +315,36 @@ function TaskEditor({
   };
   const newTask = (words: { title: string; description: string }) =>
     newTaskBody({ deviceId, occurrenceId, ...words, ...facts });
+  const isReady = !!parser || parserFailed;
+  const ahead = useTypedAhead({
+    line,
+    setLine,
+    field: titleField,
+    rest: initialWords.rest,
+    ready: isReady,
+    add: () => void add(),
+    created,
+    close,
+  });
   async function add() {
+    if (busy && !existing) ahead.enter();
     if (!parsed || !canAdd) return;
     setFailure('');
     if (existing) {
       if (await saveEdit(existing)) close(true);
       return;
     }
+    if ((timed || repeatRule) && !day) {
+      setFailure('Set a deadline date.');
+      return;
+    }
     setBusy(true);
+    ahead.start();
     try {
-      if ((timed || repeatRule) && !day) {
-        setFailure('Set a deadline date.');
-        return;
-      }
       await save(workspace, newTask({ title: parsed.title, description }));
-      created();
+      ahead.saved();
     } catch {
+      ahead.failed();
       setFailure('The task could not be saved on this device. Try again.');
     } finally {
       setBusy(false);
@@ -385,7 +378,13 @@ function TaskEditor({
     if (description === original.description)
       setDescription(liveTask.description);
   });
-  const draft = { existing, original, line, description, edited };
+  const draft = {
+    existing,
+    original,
+    line: ahead.words(),
+    description,
+    edited,
+  };
   useKeptDraft(workspace, draft, (words) => keep(workspace, newTask(words)));
   /** Writes the draft to the store as one edit. False keeps the editor open. */
   async function saveEdit({ task, update }: ExistingTask) {
@@ -429,14 +428,14 @@ function TaskEditor({
   }, [selected]);
   const editor = useRef<HTMLFormElement>(null);
   const placedCaret = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const field = titleField.current;
-    if (!existing || placedCaret.current || !field) return;
+    if (placedCaret.current || !field) return;
     placedCaret.current = true;
     field.setSelectionRange(field.value.length, field.value.length);
     // A touch opens the editor with no on-screen keyboard. A tap on a field
     // then puts the caret there.
-    if (existing.focusTitle === false)
+    if (existing?.focusTitle === false)
       editor.current?.focus({ preventScroll: true });
   });
   useEffect(() => {
@@ -475,7 +474,7 @@ function TaskEditor({
     />
   );
   const moreDetails = existing?.moreDetails ? existing.openPanel : undefined;
-  if (!parser && !parserFailed)
+  if (!isReady)
     return <LoadingState shape="list" rows={1} label="Loading task editor" />;
   return (
     <Card
@@ -501,9 +500,7 @@ function TaskEditor({
         event.preventDefault();
         void add();
       }}
-      onPointerDownCapture={() => {
-        pressInsideEditor.current = true;
-      }}
+      onPointerDownCapture={pressInside}
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
@@ -536,6 +533,7 @@ function TaskEditor({
           event.preventDefault();
           event.stopPropagation();
           if (existing || !busy) close(true);
+          else ahead.leave();
         }
         if (
           event.key === 'Enter' &&
@@ -877,7 +875,7 @@ export function TaskInlineEditor({
         },
       }}
       initialDate=""
-      initialWords={{ title: '', description: '' }}
+      initialWords={{ title: '', description: '', rest: null }}
       workspaces={[]}
       created={() => undefined}
       save={async () => undefined}

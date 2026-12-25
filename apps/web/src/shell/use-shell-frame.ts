@@ -15,6 +15,7 @@ import { today } from '../features/daily-notes/account-day.ts';
 import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
 import { useCreateNote } from '../features/notes/new-note.tsx';
 import { taskOfAddress } from '../features/tasks/task-path.ts';
+import { holdComingTaskName } from '../features/tasks/held-task-name.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
 import { knownFolderPaths } from '../lib/folder-selection.ts';
 import { createModuleLoad } from '../lib/module-load.ts';
@@ -213,6 +214,7 @@ export function useShellFrame(workspaceId: string) {
     openDialog({ kind: 'new-folder', parent });
   const commands: PaletteCommands = {
     go: (path) => void navigate(path),
+    addTask: (path) => holdComingTaskName(() => void navigate(path)),
     newNote: newNote.create,
     newFolder,
     openToday: () =>
