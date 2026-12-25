@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { picturesIn, withPictures } from './html.ts';
+import {
+  base64Loop,
+  bytesOfBase64,
+  picturesIn,
+  textOfPage,
+  withPictures,
+} from './html.ts';
 import { fromKeep } from './keep.ts';
 import { localDay } from './note-properties.ts';
 import { md5 } from './md5.ts';
@@ -365,7 +371,174 @@ await test('a page in HTML becomes a note, with the images in its text', async (
     'site/b.md': 'b\n',
     'attachments/site/a/image 1.png': '',
   });
-  assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'damaged' }]);
+  assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'limits' }]);
+});
+
+const enexNote = (title: string, content: string, rest = '') =>
+  `<note><title>${title}</title><content><![CDATA[<en-note>${content}</en-note>]]></content>${rest}</note>`;
+const enexFile = (type: string, name: string, data: string) =>
+  `<resource><data encoding="base64">${data}</data><mime>${type}</mime><resource-attributes><file-name>${name}</file-name></resource-attributes></resource>`;
+
+await test('a page that does not go through stays out alone', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'ok.md': 'ok',
+      'base.html': '<base href="/"><p>x</p>',
+      'deep.html': '<div>'.repeat(50_000),
+      'Big.enex': `<en-export>${enexNote('Big', `<div><en-todo/>${'word '.repeat(2_000_000)}</div>`)}${enexNote('Small', 's')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'ok.md': 'ok',
+    'base.md': 'x\n',
+    'Big/Small.md': 's\n',
+  });
+  assert.deepEqual(
+    new Map(left.map(({ path, reason }) => [path, reason])),
+    new Map([
+      ['Big/1/Big.md', 'size'],
+      ['deep.html', 'limits'],
+    ]),
+  );
+});
+
+await test('a notebook that stops inside a note is named as damaged', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'Cut.enex': `<en-export>${enexNote('One', '1')}${enexNote('Two', '2').slice(0, -20)}`,
+      'Whole.enex': `<en-export>${enexNote('Three', '3')}`,
+    }),
+  );
+  assert.deepEqual(texts, { 'Cut/One.md': '1\n', 'Whole/Three.md': '3\n' });
+  assert.deepEqual(left, [{ path: 'Cut.enex', reason: 'damaged' }]);
+});
+
+await test('the checkboxes of Evernote make to-dos in each form', async () => {
+  const { texts } = await imported(
+    await zipOf({
+      'A.enex': `<en-export>${enexNote(
+        'Shop',
+        '<en-todo/>milk<br/><en-todo checked="true"/>eggs<div><b><en-todo/>tea</b><en-todo></en-todo>jam</div>',
+        '<task><title>Pay</title><created>20200101T101112Z</created></task>',
+      )}${enexNote('', 'x', '<task><title>Pay</title></task>')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'A/Shop.md':
+      '- [ ] milk\n- [x] eggs\n- [ ] **tea**\n- [ ] jam\n\n* [ ] Pay\n',
+    'A/Untitled.md': 'x\n\n- [ ] Pay\n',
+  });
+});
+
+await test('a file of Evernote with a wrong hash keeps its place', async () => {
+  const media = (hash: string) =>
+    `<div><en-media type="image/png" hash="${hash}"/></div>`;
+  const { texts } = await imported(
+    await zipOf({
+      'A.enex': `<en-export>${enexNote(
+        'One',
+        `${media(id('0'))}${media(id('1'))}${media(id('2'))}`,
+        `${enexFile('image/png', 'a.png', base64)}${enexFile('image/heic', 'IMG.HEIC', btoa('heic'))}`,
+      )}</en-export>`,
+    }),
+  );
+  assert.equal(
+    texts['A/One.md'],
+    '![](../attachments/A/a.png)\n\nIMG.HEIC\n\n(a file that is not in the export)\n',
+  );
+});
+
+await test('a page keeps the letters of its encoding', () => {
+  const page = (head: string, ...bytes: readonly number[]) =>
+    textOfPage(
+      new Uint8Array([...new TextEncoder().encode(head), ...bytes]),
+    ).slice(head.length);
+  assert.equal(page('<meta charset="windows-1251">', 0xcf, 0xf0, 0xe8), 'При');
+  assert.equal(
+    page(
+      '<meta http-equiv=Content-Type content="text/html; charset=shift_jis">',
+      0x93,
+      0xfa,
+    ),
+    '日',
+  );
+  assert.equal(page('<meta charset="windows-1251">', 0xc3, 0xa9), 'é');
+  assert.equal(page('<meta charset="no-such-name">', 0xe9), 'é');
+});
+
+await test('base64 gives the same bytes with and without the browser', () => {
+  const bytes = Uint8Array.from({ length: 1000 }, (_, at) => (at * 7) % 256);
+  for (const length of [0, 1, 2, 3, 4, 999]) {
+    const part = bytes.slice(0, length);
+    const text = btoa(String.fromCharCode(...part)).replace(
+      /(.{76})/g,
+      '$1\r\n',
+    );
+    assert.deepEqual(base64Loop(text), part);
+    assert.deepEqual(bytesOfBase64(text.replaceAll('\r', '&#xD;')), part);
+  }
+  assert.equal(base64Loop('QUJ%').length, 0);
+});
+
+await test('images with no quotes come in, and the ones of a style do not', () => {
+  const html = `<style>a{background:url("data:image/png;base64,QUJD")}</style><img src=data:image/png;base64,QUJD alt=a>`;
+  const note = { path: 'a.html', name: 'a.md', origin: 0 };
+  assert.equal(picturesIn(html, note).length, 1);
+  assert.ok(
+    withPictures(html, note).endsWith('<img src=a.html/image%201.png alt=a>'),
+  );
+});
+
+await test('an export of Notion with files in HTML is still known', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      [`Home ${id('a')}.md`]: '# Home',
+      [`Home ${id('a')}/r.html`]: '<p>r</p>',
+      [`Home ${id('a')}/s.html`]: '<p>s</p>',
+    }),
+    await zipOf({
+      'index.html': '<p>i</p>',
+      [`Data ${id('b')}.html`]: '<p>d</p>',
+      [`Data ${id('b')}.csv`]: 'a,b\n1,2\n',
+    }),
+  );
+  assert.deepEqual(Object.keys(texts).sort(), [
+    'Data.md',
+    'Home.md',
+    'Home/r.md',
+    'Home/s.md',
+    'index.md',
+  ]);
+  assert.deepEqual(left, [{ path: `Data ${id('b')}.csv`, reason: 'kind' }]);
+});
+
+await test('text that opens many elements goes through in a short time', async () => {
+  const started = performance.now();
+  await imported(
+    await zipOf({
+      'A.enex': `<en-export>${[
+        '<div ',
+        '<div style="--en-task-group:true"',
+        '<en-crypt>',
+        '<a href="evernote:x">',
+        '<en-todo ',
+        '<li --en-checked:true ',
+      ]
+        .map((text) => enexNote('One', text.repeat(60_000)))
+        .join('')}</en-export>`,
+    }),
+  );
+  assert.ok(performance.now() - started < 20_000);
+});
+
+await test('the reading of the files stops when the person leaves', async () => {
+  const stopper = new AbortController();
+  const reading = readSource(
+    { files: [await zipOf({ 'a.html': 'a' })] },
+    stopper.signal,
+  );
+  stopper.abort();
+  await assert.rejects(reading, { name: 'AbortError' });
 });
 
 await test('an export of Notion in HTML loses the codes and keeps its links', async () => {

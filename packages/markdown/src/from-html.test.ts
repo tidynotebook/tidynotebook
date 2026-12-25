@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { markdownFromHtml } from './from-html.ts';
+import { MarkdownLimitError } from './limits.ts';
 
 const cases: readonly (readonly [string, string, string])[] = [
   [
@@ -68,9 +69,94 @@ const cases: readonly (readonly [string, string, string])[] = [
     '<style>a</style><script>b</script>c',
     'c\n',
   ],
+  [
+    'a mark around lines goes into each line',
+    '<b><div>Buy milk</div><div>Call Ann</div></b><mark><ul><li>x</li><li>y</li></ul></mark>',
+    '**Buy milk**\n\n**Call Ann**\n\n- ==x==\n- ==y==\n',
+  ],
+  [
+    'a text of Google Docs is not bold as a whole',
+    '<b style="font-weight:normal;"><p><span style="font-weight:700">First</span></p><p>Second</p><ul><li>x</li><li>y</li></ul></b>',
+    '**First**\n\nSecond\n\n- x\n- y\n',
+  ],
+  [
+    'marks that follow each other or stand in each other join',
+    '<b>a</b><b>b</b> <b>c <b>d</b></b>',
+    '**ab** **c d**\n',
+  ],
+  [
+    'a base does not change the addresses',
+    '<base href="https://s.example/d/"><a href="b.html">b</a> <img src="a/1.png">',
+    '[b](b.html) ![](a/1.png)\n',
+  ],
+  ['a base that is no address does no harm', '<base href="/">a', 'a\n'],
+  [
+    'the checkboxes of Notion make to-dos of one list',
+    '<ul class="to-do-list"><li><div class="checkbox checkbox-on"></div><span>a<div class="indented"></div></span></li></ul><ul class="to-do-list"><li><div class="checkbox checkbox-off"></div><span>b</span></li></ul>',
+    '- [x] a\n- [ ] b\n',
+  ],
+  [
+    'each line with a checkbox makes a to-do',
+    '<input type="checkbox">milk<br/><input type="checkbox" checked>eggs<p>x</p><p><b><input type="checkbox"> a</b> b <input type="checkbox">c</p>end',
+    '- [ ] milk\n- [x] eggs\n\nx\n\n- [ ] **a** b\n- [ ] c\n\nend\n',
+  ],
+  [
+    'two checkboxes in one item make two items',
+    '<ul><li><input type="checkbox">a<br><input type="checkbox">b</li><li>c</li></ul>',
+    '- [ ] a\n- [ ] b\n- c\n',
+  ],
+  [
+    'code, a checkbox and a table in a cell stay in the line',
+    '<table><tr><th>a</th><th>b</th></tr><tr><td><pre>1\n2|3</pre></td><td><input type="checkbox" checked>c<table><tr><td>d</td><td>e</td></tr></table></td></tr></table>',
+    '| a | b |\n| - | - |\n| `1 2\\|3` | \\[x] c d e |\n',
+  ],
+  [
+    'the caption of a table stays above it',
+    '<table><caption>Cap</caption><tr><td>a</td></tr></table>',
+    'Cap\n\n| a |\n| - |\n',
+  ],
+  [
+    'an image that a note cannot hold gives its words',
+    '<img src="data:image/svg+xml,<svg/>" alt="Map"> <img src=data:image/x,1> <img src="data:image/x,1" alt="">',
+    'Map (image)\n',
+  ],
+  [
+    'an amount is no formula, and two equals signs are no mark',
+    'Cost $5/day or US$10, A$B and a ==b== c',
+    'Cost \\$5/day or US\\$10, A\\$B and a \\==b\\== c\n',
+  ],
+  [
+    'a line at the start opens no properties, and a comment goes away',
+    '<hr>a: <!-- x -->b<hr>',
+    '***\n\na: b\n\n***\n',
+  ],
 ];
 
 for (const [name, html, markdown] of cases)
   await test(name, () => {
     assert.equal(markdownFromHtml(html), markdown);
   });
+
+await test('a page that asks for too much is refused in a short time', () => {
+  const many = 1_000_000_000;
+  const started = performance.now();
+  assert.match(
+    markdownFromHtml(
+      `<table><tr><td colspan=${String(many)}>a</td></tr></table>`,
+    ),
+    /^\| a \|/,
+  );
+  assert.match(
+    markdownFromHtml(
+      `<table>${`<tr><td colspan=1000 rowspan=1000>a</td></tr>`.repeat(20)}</table>`,
+    ),
+    /^\| a \|\n\| - \|\n\| a \|/,
+  );
+  for (const html of [
+    '<table><tr><td>'.repeat(1000),
+    '<div>'.repeat(50_000),
+    `<table>${'<tr><td>a</td></tr>'.repeat(200)}<tr>${'<td>a</td>'.repeat(200)}</tr></table>`,
+  ])
+    assert.throws(() => markdownFromHtml(html), MarkdownLimitError);
+  assert.ok(performance.now() - started < 20_000);
+});

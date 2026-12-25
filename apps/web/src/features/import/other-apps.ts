@@ -16,13 +16,19 @@ const ownManifest = /(?:^|\/)\.tidynotebook\/manifest\.json$/;
  */
 export async function fromOtherApps(
   files: readonly SourceFile[],
+  signal?: AbortSignal,
 ): Promise<readonly SourceFile[]> {
   const converted: SourceFile[] = [];
   for (const group of Map.groupBy(files, (file) => file.origin).values()) {
     const own = group.some(({ path }) => ownManifest.test(path));
     const notes = own
       ? group
-      : fromNotion(await fromHtml(await fromEvernote(await fromKeep(group))));
+      : fromNotion(
+          await fromHtml(
+            await fromEvernote(await fromKeep(group), signal),
+            signal,
+          ),
+        );
     for (const file of notes) converted.push(file);
     // One file of Evernote can hold many notes.
     if (converted.length > maxArchiveEntries)

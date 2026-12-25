@@ -284,14 +284,27 @@ async function titleOf(file: SourceFile): Promise<string> {
 
 type Database = { view?: SourceFile; all?: SourceFile };
 
+/** Whether most of the notes have the code of a page of Notion. */
+const mostCoded = (notes: readonly SourceFile[]): boolean =>
+  notes.filter(({ path }) => codedNote.test(path)).length * 2 > notes.length;
+
+/** One note with such a name does not make an export of Notion. */
+function isExport(notes: readonly SourceFile[]): boolean {
+  const pages = notes.filter(({ path }) => path.endsWith('.html'));
+  // An export has notes of one kind, and the others are attachments.
+  return (
+    mostCoded(notes.filter(({ path }) => path.endsWith('.md'))) ||
+    (pages.length * 2 > notes.length &&
+      mostCoded(pages.filter(({ path }) => !/(?:^|\/)index\.html$/.test(path))))
+  );
+}
+
 /** The files of one archive with the names of the pages, or as they are. */
 export function fromNotion(
   files: readonly SourceFile[],
 ): readonly SourceFile[] {
   const notes = files.filter(({ path }) => /\.(?:md|html)$/.test(path));
-  const coded = notes.filter(({ path }) => codedNote.test(path)).length;
-  // One note with such a name does not make an export of Notion.
-  if (coded * 2 <= notes.length) return files;
+  if (!isExport(notes)) return files;
 
   const paths = new Set(
     files.map(({ path }) => path.replace(database, '$1.csv')),
@@ -342,8 +355,8 @@ export function fromNotion(
     const name = cleanName(file.name ?? path);
     const [, base] = database.exec(path) ?? [];
     if (base !== undefined) {
-      // The export as HTML has a page with the table too.
-      if (paths.has(`${base}.html`)) return [];
+      // The page of the table comes in, and the report names this file.
+      if (paths.has(`${base}.html`)) return [{ ...file, name }];
       const { view, all } = databases.get(base) ?? {};
       const rows = all ?? view;
       if (rows === undefined || file !== (view ?? all)) return [];

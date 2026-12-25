@@ -156,7 +156,7 @@ export async function fromKeep(
   return files.flatMap((file): readonly SourceFile[] => {
     const { origin, path } = file;
     // The list of the files of the export.
-    if (path.endsWith('archive_browser.html')) return [];
+    if (/(?:^|\/)archive_browser\.html$/.test(path)) return [];
     const folder = folderOf(path);
     if (!folders.has(folder)) return [file];
     if (pages.has(path) || path === `${folder}Labels.txt`) return [];

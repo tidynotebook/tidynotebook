@@ -1,6 +1,7 @@
 /** Pages in HTML, such as a saved page or the HTML export of an app. */
 import {
   loadHtmlConverter,
+  MarkdownLimitError,
   markdownLimits,
   portableRelativePath,
 } from '@tidynotebook/markdown';
@@ -9,32 +10,87 @@ import type { SourceFile } from './sources.ts';
 import { ZipRefusedError } from './zip-reader.ts';
 
 const page = /\.html?$/i;
-const imageInText = /(["'])data:image\/([a-z]+)[^"',]*;base64,/gi;
+const imageInText =
+  /\bsrc\s*=\s*(["']?)data:image\/([a-z]+)[^"',\s>]*;base64,/gi;
 
 /** A larger page has its images in its text, and goes through one time. */
 const maxPageBytes = 64 * 1024 * 1024;
 
-/** The Markdown of a page. The converter loads only for an import with HTML. */
-export async function markdownOfHtml(html: string): Promise<string> {
+/**
+ * The Markdown of a page. A page that does not go through stays out alone. The
+ * converter loads only for an import with HTML.
+ */
+export async function markdownOfHtml(html: () => string): Promise<string> {
   const { markdownFromHtml } = await loadHtmlConverter();
   try {
-    return markdownFromHtml(html);
+    return markdownFromHtml(html());
   } catch (error) {
-    // The converter calls itself for each level of the page.
-    if (error instanceof RangeError)
-      throw new ZipRefusedError('This page has too many levels.');
-    throw error;
+    if (error instanceof MarkdownLimitError) throw error;
+    throw new ZipRefusedError('This page did not become a note.');
   }
 }
 
+const letters =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const noLetter = 255;
+const values = new Uint8Array(128).fill(noLetter);
+for (let value = 0; value < letters.length; value += 1)
+  values[letters.charCodeAt(value)] = value;
+
+/** For a browser with no `Uint8Array.fromBase64`. `atob` needs much memory. */
+export function base64Loop(text: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(Math.ceil(text.length / 4) * 3);
+  let length = 0;
+  let bits = 0;
+  let held = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    if (code === 32 || (code >= 9 && code <= 13)) continue;
+    // An equals sign ends the data.
+    if (code === 61) break;
+    const value = values[code] ?? noLetter;
+    if (value === noLetter) return new Uint8Array();
+    bits = ((bits << 6) | value) & 0xffffff;
+    held += 6;
+    if (held < 8) continue;
+    held -= 8;
+    bytes[length] = (bits >> held) & 255;
+    length += 1;
+  }
+  return bytes.slice(0, length);
+}
+
+/** What the types of this TypeScript library do not name yet. */
+type WithBase64 = Uint8ArrayConstructor & {
+  readonly fromBase64?: (text: string) => Uint8Array<ArrayBuffer>;
+};
+
 /** The bytes, or none when the text is damaged. */
 export function bytesOfBase64(text: string): Uint8Array<ArrayBuffer> {
+  const plain = text.includes('&') ? text.replace(/&#\w+;/g, '') : text;
+  const typed: WithBase64 = Uint8Array;
   try {
-    return Uint8Array.from(atob(text.replace(/&#\w+;|\s+/g, '')), (character) =>
-      character.charCodeAt(0),
-    );
+    return typed.fromBase64?.(plain) ?? base64Loop(plain);
   } catch {
     return new Uint8Array();
+  }
+}
+
+/** The text of a page, in the encoding that the page names. */
+export function textOfPage(bytes: Uint8Array): string {
+  const start = new TextDecoder('windows-1252').decode(bytes.subarray(0, 1024));
+  const name =
+    /<(?:meta|\?xml)\b[^<>]*?(?:charset|encoding)\s*=\s*["']?\s*([\w:-]+)/i.exec(
+      start,
+    )?.[1];
+  const { text, exact } = decodeText(bytes);
+  // A page that is correct UTF-8 is not in the other encoding that it names.
+  const known = exact && /[\u0080-\uffff]/.test(text);
+  if (name === undefined || known || /^utf/i.test(name)) return text;
+  try {
+    return new TextDecoder(name).decode(bytes);
+  } catch {
+    return text;
   }
 }
 
@@ -86,10 +142,18 @@ function* imagesIn(html: string): Generator<ImageInText> {
   )) {
     if (index < to) continue;
     const data = index + start.length;
-    to = html.indexOf(quote, data);
+    to = quote === '' ? endOfWord(html, data) : html.indexOf(quote, data);
     if (to < 0) return;
-    yield { type, from: index + 1, data, to };
+    const from = data - (start.length - start.search(/data:/i));
+    yield { type, from, data, to };
   }
+}
+
+/** Where an address with no quotes ends. */
+function endOfWord(html: string, from: number): number {
+  const end = /[\s>]/g;
+  end.lastIndex = from;
+  return end.exec(html)?.index ?? -1;
 }
 
 /** The images that stand in the text of a note. */
@@ -118,29 +182,35 @@ export function withPictures(html: string, note: Facts): string {
 /** The files with a Markdown note for each page, and its images beside it. */
 export async function fromHtml(
   files: readonly SourceFile[],
+  signal?: AbortSignal,
 ): Promise<readonly SourceFile[]> {
   const converted: SourceFile[] = [];
   for (const file of files) {
+    signal?.throwIfAborted();
     const { path, name = path, origin } = file;
-    if (!page.test(path) || file.size > maxPageBytes) {
+    if (file.refused !== undefined || !page.test(path)) {
       converted.push(file);
       continue;
     }
+    if (file.size > maxPageBytes) {
+      converted.push({ ...file, refused: 'size' });
+      continue;
+    }
     const note = { path, name: name.replace(page, '.md'), origin };
-    const textOf = async () => decodeText(await file.read()).text;
-    converted.push(
-      {
-        ...note,
-        // The Markdown is smaller than the page, so its own size decides.
-        size: Math.min(file.size, markdownLimits.maxInputBytes),
-        read: async () =>
-          new TextEncoder().encode(
-            await markdownOfHtml(withPictures(await textOf(), note)),
-          ),
+    const textOf = async () => textOfPage(await file.read());
+    converted.push({
+      ...note,
+      // The Markdown is smaller than the page, so its own size decides.
+      size: Math.min(file.size, markdownLimits.maxInputBytes),
+      read: async () => {
+        const html = await textOf();
+        return new TextEncoder().encode(
+          await markdownOfHtml(() => withPictures(html, note)),
+        );
       },
-      // A page that does not open gives its reason when the import reads it.
-      ...picturesIn(await textOf().catch(() => ''), note),
-    );
+    });
+    // A page that does not open gives its reason when the import reads it.
+    converted.push(...picturesIn(await textOf().catch(() => ''), note));
   }
   return converted;
 }
