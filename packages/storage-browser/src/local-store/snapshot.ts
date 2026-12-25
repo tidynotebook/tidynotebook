@@ -15,15 +15,21 @@ import {
   deletedFileTables,
   endChoicesOfLiveNotes,
 } from './deleted-words.ts';
-import { applyServerWork, feedWork, writeDocumentRow } from './documents.ts';
+import {
+  applyServerWork,
+  feedWork,
+  writeDocumentRow,
+  type DocumentKey,
+} from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard, type DocumentRow } from '../database.ts';
-import { validateAcceptedFile } from '../migrations.ts';
+import { validateAcceptedFile, validateCursor } from '../migrations.ts';
 import {
   createRemoteHeads,
   storeServedText,
   workspaceChangeFile,
 } from './remote-heads.ts';
+import type { RestoredServerChecks } from './restored-server.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -33,19 +39,96 @@ import {
 } from './shared.ts';
 import { createTrashFeed, loadTrashWords } from './trash-feed.ts';
 
-export type SnapshotSlice = Pick<
-  LocalStore,
-  | 'stageSnapshot'
-  | 'storeSnapshotRevision'
-  | 'storeSnapshotRevisions'
-  | 'activateSnapshot'
-  | 'readCursor'
-  | 'applyRemoteChanges'
-  | 'readCurrentAt'
-  | 'forgetPurgedFiles'
-  | 'keepInTrash'
-  | 'cacheServerNote'
->;
+export type SnapshotSlice = RestoredServerChecks &
+  Pick<
+    LocalStore,
+    | 'stageSnapshot'
+    | 'storeSnapshotRevision'
+    | 'storeSnapshotRevisions'
+    | 'activateSnapshot'
+    | 'readCursor'
+    | 'readCursorMark'
+    | 'applyRemoteChanges'
+    | 'readCurrentAt'
+    | 'forgetPurgedFiles'
+    | 'keepInTrash'
+    | 'cacheServerNote'
+  >;
+
+function readCursorMark(
+  { serverOrigin, db, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<string | null> {
+  return guard('reading the mark of the sync cursor', () =>
+    db.transaction('r', tables.cursors, async () => {
+      const stored: unknown = await tables.cursors.get([
+        serverOrigin,
+        accountId,
+        workspaceId,
+      ]);
+      return stored === undefined
+        ? null
+        : (validateCursor(stored).mark ?? null);
+    }),
+  );
+}
+
+/**
+ * Applies the accepted work of one note, and answers its text when it is known,
+ * with the document that this device holds now.
+ *
+ * The work applies to the document that this device holds, and the text that a
+ * reader sees comes from the result. A device that cannot apply the work keeps
+ * what it has; the next snapshot repairs it.
+ */
+async function acceptWork(
+  ctx: LocalStoreContext,
+  partition: Omit<DocumentKey, 'fileId'>,
+  file: NonNullable<RemoteChange['file']>,
+): Promise<{
+  readonly text: string | null;
+  readonly document: DocumentRow | null;
+}> {
+  let { text } = file;
+  let document: DocumentRow | null = null;
+  if (file.document !== null) {
+    const applied = await applyServerWork(
+      ctx.tables,
+      { ...partition, fileId: file.fileId },
+      file.document.epoch,
+      feedWork(file.document, file.deleted),
+    );
+    document = await writeDocumentRow(ctx.tables, applied.row);
+    text = applied.text;
+  }
+  if (text !== null)
+    text = await storeServedText(
+      ctx,
+      partition.accountId,
+      partition.workspaceId,
+      file.digest,
+      text,
+    );
+  return { text, document };
+}
+
+/** The checks after a restore of the server, whose code loads on demand. */
+function checksOnDemand(
+  load: () => Promise<RestoredServerChecks>,
+): RestoredServerChecks {
+  return {
+    async savesToCheck(...args) {
+      return (await load()).savesToCheck(...args);
+    },
+    async versionsToCheck(...args) {
+      return (await load()).versionsToCheck(...args);
+    },
+    async followServedHead(...args) {
+      return (await load()).followServedHead(...args);
+    },
+  };
+}
 
 export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -74,6 +157,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
     },
+    ...checksOnDemand(download),
 
     async cacheServerNote(
       accountId: string,
@@ -183,6 +267,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       );
     },
 
+    readCursorMark: (...args) => readCursorMark(ctx, ...args),
+
     readCurrentAt(
       accountId: string,
       workspaceId: string,
@@ -204,6 +290,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       syncVersion: number = syncProtocolVersion,
       taskAnswers = [],
       readStartedAt?: string,
+      mark?: string,
     ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
@@ -245,30 +332,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 await deleted.forget(change.purgedFileId);
                 continue;
               }
-              // The accepted work of a note applies to the document that this
-              // device holds, and the text that a reader sees comes from the
-              // result. A device that cannot apply the work keeps what it has;
-              // the next snapshot repairs it.
-              let acceptedText = file.text;
-              let document: DocumentRow | null = null;
-              if (file.document !== null) {
-                const applied = await applyServerWork(
-                  tables,
-                  { serverOrigin, accountId, workspaceId, fileId: file.fileId },
-                  file.document.epoch,
-                  feedWork(file.document, file.deleted),
-                );
-                document = await writeDocumentRow(tables, applied.row);
-                acceptedText = applied.text;
-              }
-              if (acceptedText !== null)
-                acceptedText = await storeServedText(
-                  ctx,
-                  accountId,
-                  workspaceId,
-                  file.digest,
-                  acceptedText,
-                );
+              const { text: acceptedText, document } = await acceptWork(
+                ctx,
+                partition,
+                file,
+              );
               const known: unknown = await tables.acceptedFiles.get([
                 serverOrigin,
                 accountId,
@@ -360,6 +428,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               accountId,
               workspaceId,
               cursor: nextCursor,
+              ...(mark !== undefined && { mark }),
               updatedAt: nowIso(),
               ...(changes.length === 0
                 ? { currentAt: readStartedAt ?? nowIso() }

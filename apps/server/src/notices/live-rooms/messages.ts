@@ -8,7 +8,7 @@ import {
 } from '@tidynotebook/storage-server';
 import { liveBounds } from '../live-bounds.ts';
 import { canonicalAwareness, writeAwareness } from './awareness.ts';
-import { applyUpdate } from './documents.ts';
+import { applyUpdate, isTooHeavy } from './documents.ts';
 import { consentCurrent, currentPeer, stopPeer } from './peers.ts';
 import { canWrite, type LiveState, type Peer } from './state.ts';
 
@@ -82,6 +82,12 @@ async function receiveUpdate(
       if (!(await currentPeer(state, peer)) || !canWrite(peer)) return;
       if (!consentCurrent(state, peer)) return;
       refusal = applyUpdate(state, peer.room, update);
+    }
+    const { key, head, document, members } = peer.room;
+    if (refusal === 'too-much-work' && isTooHeavy(state, key, head, document)) {
+      for (const member of members)
+        stopPeer(state, member, 'collaboration_off');
+      return;
     }
     if (refusal !== null) throw new Error('Invalid live update.');
   } catch {

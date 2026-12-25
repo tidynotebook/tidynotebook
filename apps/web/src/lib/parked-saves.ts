@@ -46,6 +46,8 @@ const codeSentences: Readonly<Record<string, string>> = {
   internal_error: failedSentence,
   storage_unavailable: failedSentence,
   unexpected_response: failedSentence,
+  document_too_complex:
+    'This note has too many changes to join in one save. Keep your text as a new note.',
   not_found: 'The server has no note to save this text into.',
   forbidden: 'The server does not allow a save of this note.',
   unrenderable_note:

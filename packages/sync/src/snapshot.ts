@@ -22,7 +22,10 @@ import {
   syncDefaultLimit,
   syncMaxLimit,
   syncProtocolVersion,
+  versionCheckLimit,
+  type FileVersion,
   type FrozenTaskItem,
+  type VersionState,
 } from '@tidynotebook/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
@@ -32,7 +35,9 @@ import {
   type LocalFileKind,
   type LocalStore,
   type RemoteChange,
+  type SnapshotFacts,
   type SnapshotFile,
+  type SnapshotRevision,
 } from './local-port.ts';
 import { downloadLimitCode } from './failure-codes.ts';
 import {
@@ -80,6 +85,8 @@ export type SnapshotNetwork = {
       readonly token: string;
       readonly cursor: string;
       readonly itemCount: number;
+      /** The mark of `cursor`, when the server gives marks. */
+      readonly mark?: string | undefined;
     }>
   >;
   page(
@@ -105,16 +112,30 @@ export type SnapshotNetwork = {
         signal: AbortSignal,
       ) => Promise<ServiceOutcome<readonly RevisionData[]>>)
     | undefined;
+  /** `mark` is absent for a server that does not compare the history. */
   changes(
     cursor: string,
     signal: AbortSignal,
     limit: number,
+    mark?: string,
   ): Promise<
     ServiceOutcome<{
       readonly changes: readonly ChangeRecord[];
       readonly nextCursor: string;
+      /** The mark of `nextCursor`, when the server gave one. */
+      readonly nextMark?: string | undefined;
     }>
   >;
+  /**
+   * Asks which versions the server has. Present only when the engine follows
+   * the history of a server that can go back to an earlier state.
+   */
+  checkVersions?:
+    | ((
+        versions: readonly FileVersion[],
+        signal: AbortSignal,
+      ) => Promise<ServiceOutcome<readonly VersionState[]>>)
+    | undefined;
 };
 
 /** How one pull run ended. `deferred` means transport failed; retry later. */
@@ -218,6 +239,15 @@ export async function pullPages(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
   const feed: FeedReads = { limit: syncDefaultLimit };
+  if (ctx.history?.isUnchecked && net.checkVersions !== undefined) {
+    const lost = await readLostRevisions(
+      await local.savesToCheck(accountId, workspaceId),
+      net.checkVersions,
+      ctx,
+    );
+    if (typeof lost === 'string') return { outcome: lost, more: false };
+    if (lost.size > 0) feed.restore = 'waits';
+  }
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -229,8 +259,11 @@ export async function pullPages(
       saveWaits,
       feed,
     );
-    if (read.outcome !== 'done' || !read.more)
-      return { outcome: read.outcome, more: false };
+    if (read.outcome !== 'done') return { outcome: read.outcome, more: false };
+    if (!read.more) {
+      if (ctx.history !== undefined) ctx.history.isUnchecked = false;
+      return { outcome: 'done', more: false };
+    }
     // A save that waits goes first: the turn ends between two pages, and
     // the next pass pushes before it reads on.
     if (await saveWaits()) return { outcome: 'done', more: true };
@@ -254,8 +287,15 @@ export async function pullAll(
     .outcome;
 }
 
-/** The size of the next feed page, which each page measures again. */
-type FeedReads = { limit: number };
+/** What the reads of one pull learn. */
+type FeedReads = {
+  /** The size of the next feed page, which each page measures again. */
+  limit: number;
+  /** Whether the server refused the mark, as an older one does. */
+  refusesMarks?: boolean;
+  /** Present when the server went back to an earlier state: its snapshot. */
+  restore?: 'waits' | 'read';
+};
 
 /** One page of the feed, and whether it held changes. */
 async function pullPage(
@@ -288,7 +328,7 @@ async function pullPage(
       states,
     );
   let base = await readCursor();
-  let cursor = base;
+  let cursor = feed.restore === 'waits' ? null : base;
   let hasGap = false;
   for (let round = 0; round < 2; round += 1) {
     try {
@@ -303,6 +343,7 @@ async function pullPage(
           saveWaits,
           keepHeld,
           base,
+          feed.restore === 'waits',
         );
         // A save that waits goes first, and a later pass stages a new plan
         // that keeps every revision this one read.
@@ -310,6 +351,7 @@ async function pullPage(
         if (fresh.status !== 'ready')
           return { outcome: fresh.status, more: false };
         cursor = fresh.cursor;
+        if (feed.restore === 'waits') feed.restore = 'read';
       }
       return await readFeed(cursor, 'compare');
     } catch (error: unknown) {
@@ -321,6 +363,11 @@ async function pullPage(
       hasGap = error.reason === documentGap;
       ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
       cursor = null;
+      if (error.reason === replacedHistory) {
+        feed.restore = 'waits';
+        // Every device of the server finds the restore at the same time.
+        await ctx.sleep(ctx.random() * restoreSpreadMs, ctx.signal);
+      }
       const stored = await readCursor();
       if (error.reason === incompleteSnapshot) {
         keepHeld = false;
@@ -335,6 +382,12 @@ async function pullPage(
   // The next pass tries again after a rest, and it keeps what this one read.
   return { outcome: 'deferred', more: false };
 }
+
+/** The restart after the server went back to an earlier state. */
+const replacedHistory = 'history-replaced';
+
+/** The longest random wait before the snapshot of a restored server. */
+export const restoreSpreadMs = 30_000;
 
 /** The restart of a snapshot that the store refused to activate. */
 const incompleteSnapshot = 'incomplete';
@@ -395,6 +448,7 @@ async function fullSnapshot(
   saveWaits: () => Promise<boolean>,
   keepHeld: boolean,
   baseCursor: string | null,
+  isReplaced: boolean,
 ): Promise<FreshSnapshot> {
   const started = await readWithRetry(ctx, (signal) => net.start(signal));
   if (started === null) return { status: 'deferred' };
@@ -516,22 +570,7 @@ async function fullSnapshot(
         await local.storeSnapshotRevisions(
           accountId,
           workspaceId,
-          fetched.value.map((revision) => ({
-            token,
-            revisionId: revision.revisionId,
-            fileId: revision.fileId,
-            path: revision.path,
-            kind: revision.fileKind,
-            deleted: revision.deleted,
-            digest: revision.digest,
-            text: revision.text,
-            document:
-              revision.document === null
-                ? null
-                : bytesOfBase64(revision.document),
-            epoch: revision.epoch,
-            serverTime: revision.serverTime,
-          })),
+          fetched.value.map((revision) => stagedRevision(token, revision)),
         );
         remaining = remaining.slice(fetched.value.length);
       } catch (error: unknown) {
@@ -548,9 +587,101 @@ async function fullSnapshot(
   );
   if (failure !== null) throw failure;
   if (stop !== null) return stop;
-  await orRestart(local.activateSnapshot(token, taskAnswers));
+  return activate(local, accountId, workspaceId, net, ctx, {
+    started: started.value,
+    files,
+    taskAnswers,
+    baseCursor,
+    isReplaced,
+  });
+}
+
+function stagedRevision(
+  token: string,
+  { fileKind, document, ...revision }: RevisionData,
+): SnapshotRevision {
+  return {
+    token,
+    revisionId: revision.revisionId,
+    fileId: revision.fileId,
+    path: revision.path,
+    kind: fileKind,
+    deleted: revision.deleted,
+    digest: revision.digest,
+    text: revision.text,
+    document: document === null ? null : bytesOfBase64(document),
+    epoch: revision.epoch,
+    serverTime: revision.serverTime,
+  };
+}
+
+/** Activates a complete snapshot, and keeps the words that the server lost. */
+async function activate(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+  snapshot: {
+    readonly started: {
+      readonly token: string;
+      readonly cursor: string;
+      readonly mark?: string | undefined;
+    };
+    readonly files: readonly SnapshotFile[];
+    readonly taskAnswers: readonly TaskQueueEntry[];
+    readonly baseCursor: string | null;
+    readonly isReplaced: boolean;
+  },
+): Promise<FreshSnapshot> {
+  const { started, files, taskAnswers, baseCursor, isReplaced } = snapshot;
+  let facts: SnapshotFacts = {};
+  if (net.checkVersions !== undefined) {
+    const lostRevisions = await readLostRevisions(
+      await local.versionsToCheck(accountId, workspaceId, files),
+      net.checkVersions,
+      ctx,
+    );
+    if (typeof lostRevisions === 'string') return { status: lostRevisions };
+    const isRestored =
+      isReplaced ||
+      lostRevisions.size > 0 ||
+      (baseCursor !== null && BigInt(baseCursor) > BigInt(started.cursor));
+    facts = { mark: started.mark, isRestored, lostRevisions };
+  }
+  const sentBack = await orRestart(
+    local.activateSnapshot(started.token, taskAnswers, facts),
+  );
   ctx.announce({ kind: 'snapshot-activated', count: files.length });
-  return { status: 'ready', cursor: started.value.cursor };
+  if (sentBack > 0) ctx.announce({ kind: 'work-returns', count: sentBack });
+  return { status: 'ready', cursor: started.cursor };
+}
+
+/** Asks the server for the versions, and answers those that it lost. */
+async function readLostRevisions(
+  versions: readonly FileVersion[],
+  check: NonNullable<SnapshotNetwork['checkVersions']>,
+  ctx: SyncContext,
+): Promise<ReadonlySet<string> | 'deferred' | 'paused' | 'access-lost'> {
+  const lost = new Set<string>();
+  for (let start = 0; start < versions.length; start += versionCheckLimit) {
+    const asked = versions.slice(start, start + versionCheckLimit);
+    const read = await readWithRetry(ctx, (signal) => check(asked, signal));
+    if (read === null) return 'deferred';
+    if (!read.ok) {
+      const { status, code } = read.problem;
+      if (status === 401) return 'paused';
+      // A request can reach an older replica during a rolling update.
+      if (code === routeNotFoundCode) return 'deferred';
+      if (status === 403 || status === 404) return 'access-lost';
+      throw new SyncFailedError(code, status);
+    }
+    if (read.value.length !== asked.length)
+      throw new SyncFailedError('snapshot_failed', 0);
+    for (const [index, { revisionId }] of asked.entries())
+      if (read.value[index] === 'unknown') lost.add(revisionId);
+  }
+  return lost;
 }
 
 /**
@@ -604,6 +735,30 @@ export function applyBatches(
   return parts;
 }
 
+/** Reads one page of the feed, with the mark when the server compares it. */
+async function readFeed(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+  cursor: string,
+  feed: FeedReads,
+) {
+  const read = (mark?: string) =>
+    readWithRetry(ctx, (signal) =>
+      net.changes(cursor, signal, feed.limit, mark),
+    );
+  if (net.checkVersions === undefined || feed.refusesMarks === true)
+    return read();
+  const mark = await local.readCursorMark(accountId, workspaceId);
+  const fed = await read(mark ?? 'none');
+  // A request can reach an older replica during a rolling update.
+  if (fed?.ok !== false || fed.problem.status !== 400) return fed;
+  feed.refusesMarks = true;
+  return read();
+}
+
 /**
  * Pulls one page of ordered changes and applies it.
  *
@@ -624,8 +779,14 @@ async function fetchAndApply(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
   const askedAt = performance.now();
-  const fed = await readWithRetry(ctx, (signal) =>
-    net.changes(cursor, signal, feed.limit),
+  const fed = await readFeed(
+    local,
+    accountId,
+    workspaceId,
+    net,
+    ctx,
+    cursor,
+    feed,
   );
   if (fed === null) return { outcome: 'deferred', more: false };
   if (!fed.ok) {
@@ -633,7 +794,11 @@ async function fetchAndApply(
     if (fed.problem.status === 403 || fed.problem.status === 404)
       return { outcome: 'access-lost', more: false };
     if (fed.problem.status === 410)
-      throw new SnapshotRestartNeeded('cursor-expired');
+      throw new SnapshotRestartNeeded(
+        fed.problem.code === 'history_replaced'
+          ? replacedHistory
+          : 'cursor-expired',
+      );
     throw new SyncFailedError(fed.problem.code, fed.problem.status);
   }
   // A page with few records says nothing about the time of a full one.
@@ -657,6 +822,7 @@ async function fetchAndApply(
         ctx.syncVersion ?? syncProtocolVersion,
         fed.value.changes.length === 0 ? taskAnswers : [],
         readStartedAt,
+        part.cursor === fed.value.nextCursor ? fed.value.nextMark : undefined,
       );
       // Another engine moved the cursor, so the rest of this page is old.
       if (!written) break;

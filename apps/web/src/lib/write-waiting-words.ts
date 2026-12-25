@@ -31,7 +31,7 @@ export type WordsPlace = {
   readonly workspaceId: string;
 };
 
-/** The most versions of one run, so a start never sends a flood of saves. */
+/** The most versions of one run, so a device never sends a flood of saves. */
 const versionLimit = 20;
 
 /**
@@ -43,6 +43,7 @@ async function writeVersion(
   store: WordsStore,
   { accountId, workspaceId }: WordsPlace,
   fileId: string,
+  isReturn: boolean,
 ): Promise<boolean> {
   const note = await store.readCachedNote(accountId, workspaceId, fileId);
   if (
@@ -58,8 +59,13 @@ async function writeVersion(
   // refuses the save when Trash arrives after this read, and the words wait.
   const [words] = await store.waitingWords(accountId, workspaceId, [fileId]);
   if (words?.sendsAtStart !== true) return false;
-  const names = await store.listHeldPaths(accountId, workspaceId);
-  if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+  // The words that the server lost go also when another note of this device has
+  // the name, because the server can hold them with the name that it knows. The
+  // person sees each name that the server refuses.
+  if (!isReturn) {
+    const names = await store.listHeldPaths(accountId, workspaceId);
+    if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+  }
   const entry = await store.checkpoint(
     {
       accountId,
@@ -79,33 +85,60 @@ async function writeVersion(
   return entry !== null;
 }
 
+/** What one run did. */
+export type WordsRun = {
+  /**
+   * `more` when the limit of one run left notes for the next one, and `stopped`
+   * when `mayWrite` refused.
+   */
+  readonly end: 'done' | 'more' | 'stopped';
+  /** The notes that the limit left. */
+  readonly left: readonly string[];
+  /** The notes that an editor has open, so this run passed over them. */
+  readonly open: readonly string[];
+};
+
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other, or those of `fileIds` alone. `mayWrite` is asked before each note.
+ * other. `mayWrite` is asked before each note. `fileIds` names the notes of the
+ * run; without it, the run takes each note whose words can go. `isReturn` means
+ * that a server lost the words.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
-  fileIds?: readonly string[],
-): Promise<void> {
-  const notes = await store.waitingWords(
-    place.accountId,
-    place.workspaceId,
-    fileIds,
-  );
+  {
+    fileIds: named,
+    isReturn = false,
+  }: {
+    readonly fileIds?: readonly string[] | undefined;
+    readonly isReturn?: boolean;
+  } = {},
+): Promise<WordsRun> {
+  const fileIds =
+    named ??
+    (await store.waitingWords(place.accountId, place.workspaceId)).flatMap(
+      ({ fileId, sendsAtStart }) => (sendsAtStart ? [fileId] : []),
+    );
+  const open: string[] = [];
   let versions = 0;
-  for (const { fileId, sendsAtStart } of notes) {
-    if (!sendsAtStart) continue;
-    if (versions >= versionLimit || !(await mayWrite())) return;
+  for (const [index, fileId] of fileIds.entries()) {
+    const left = fileIds.slice(index);
+    if (versions >= versionLimit) return { end: 'more', left, open };
+    if (!(await mayWrite())) return { end: 'stopped', left, open };
+    let isOpen = true;
     await whileNoteIsClosed(fileId, async () => {
+      isOpen = false;
       try {
-        if (await writeVersion(store, place, fileId)) versions += 1;
+        if (await writeVersion(store, place, fileId, isReturn)) versions += 1;
       } catch (failure: unknown) {
         // The note changed under the version. The other notes can still go.
         if (!isLocalStorageError(failure) || failure.kind !== 'stale')
           throw failure;
       }
     });
+    if (isOpen) open.push(fileId);
   }
+  return { end: 'done', left: [], open };
 }

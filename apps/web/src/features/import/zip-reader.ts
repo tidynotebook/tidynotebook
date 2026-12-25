@@ -41,7 +41,9 @@ const maxCommentBytes = 0xffff;
 
 export const tooManyFiles =
   'There are too many files for one import. Import one folder at a time.';
-const damaged = 'This ZIP file is damaged. Make it again, then import it.';
+const damaged =
+  'This ZIP file is damaged or not complete. Make it again, then import it.';
+const notZip = 'This file is not a ZIP file.';
 export const tooLarge =
   'This ZIP file is too large. Put the files in smaller ZIP files and import each one.';
 
@@ -63,7 +65,7 @@ async function viewOf(
 async function directoryOf(
   file: Blob,
 ): Promise<{ count: number; start: number; length: number }> {
-  check(file.size >= endBytes, 'This file is not a ZIP file.');
+  check(file.size >= endBytes, notZip);
   const tail = Math.min(file.size, endBytes + maxCommentBytes);
   const view = await viewOf(file, file.size - tail, tail);
   for (let at = tail - endBytes; at >= 0; at -= 1) {
@@ -76,7 +78,10 @@ async function directoryOf(
     check(start + length <= file.size);
     return { count, start, length };
   }
-  throw new ZipRefusedError('This file is not a ZIP file.');
+  const start = await viewOf(file, 0, 4);
+  throw new ZipRefusedError(
+    start.getUint32(0, true) === localSignature ? damaged : notZip,
+  );
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });

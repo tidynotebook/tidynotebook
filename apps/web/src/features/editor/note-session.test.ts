@@ -273,8 +273,11 @@ function openNote({
     page,
     clock,
     leave,
-    tell: async (kind: LocalChange['kind']) => {
-      heard({ ...change, kind });
+    tell: async (
+      kind: LocalChange['kind'],
+      more: Pick<LocalChange, 'isRestored'> = {},
+    ) => {
+      heard({ ...change, kind, ...more });
       await settle();
     },
     type: (text: string) => {
@@ -1331,6 +1334,26 @@ await test('an open note writes nothing after its data left the device', async (
     session.leavePage(true);
     assert.equal(log.includes('keep'), openedStored);
   }
+});
+
+await test('an editor hands its last keys to the next one after the server came back', async () => {
+  const { session, latest, type, tell, log, clock } = openNote();
+  session.reads.mount();
+  await settle();
+  type('Text a');
+  log.length = 0;
+  const told = tell('reset', { isRestored: true });
+  assert.equal(session.work.frozen(), true);
+  // The next editor reads the note after these writes.
+  await closedNotesEnd(latest.store, latest);
+  assert.deepEqual(
+    log.filter((entry) => entry !== 'join'),
+    ['append', 'draft Text a'],
+  );
+  await told;
+  log.length = 0;
+  await clock.pass(5000);
+  assert.deepEqual(log, []);
 });
 
 await test('a write that a reset skipped is never stated as a write', async () => {

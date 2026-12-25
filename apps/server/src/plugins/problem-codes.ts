@@ -53,6 +53,7 @@ export type ProblemCode =
   | 'document_dependency_missing'
   | 'document_unsupported'
   | 'document_too_large'
+  | 'document_too_complex'
   | 'sync_protocol_unsupported'
   | 'notices_unavailable'
   | 'quota_exceeded'
@@ -122,6 +123,8 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   document_unsupported:
     'The document work writes something other than the text of the note.',
   document_too_large: 'The document work passes a bound of the workspace.',
+  document_too_complex:
+    'The note has too many changes to join in one save. Send the saves one at a time, or keep the text as a new note.',
   sync_protocol_unsupported:
     'This deployment does not serve the sync protocol version of the caller.',
   notices_unavailable: 'This deployment does not open the notice stream now.',

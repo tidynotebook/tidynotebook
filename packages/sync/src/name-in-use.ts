@@ -113,7 +113,7 @@ export async function giveFreeNames(
   queue: NamingQueue,
   saves: readonly QueueEntry[],
   problem: Problem,
-): Promise<Exclude<PushOutcome, 'done' | 'held'> | 'renamed' | 'refused'> {
+): Promise<Exclude<PushOutcome, 'done' | 'held'> | 'changed' | 'refused'> {
   const { local, accountId, workspaceId, failures, pull } = queue;
   if (problem.code !== 'path_conflict') return 'refused';
   const refused = renamable(queue, saves, problem);
@@ -157,5 +157,5 @@ export async function giveFreeNames(
   if (!isRenamed) return 'refused';
   // The refused request is not stored, so its first save is free again.
   await local.reparentQueueEntry(accountId, first.input.mutationId, {});
-  return 'renamed';
+  return 'changed';
 }

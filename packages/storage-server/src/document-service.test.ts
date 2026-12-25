@@ -3,7 +3,9 @@ import test from 'node:test';
 import {
   acceptDocumentWork,
   addedContent,
+  fail,
   linesAt,
+  type AppliedDocument,
   type DocumentSave,
   type HeadState,
   type RevisionInput,
@@ -176,8 +178,8 @@ await test('added lines stay whole when a device changed the next heading offlin
       offset,
       linesAt(source, lines, offset),
     );
-    assert.ok(content.kind === 'markdown');
-    const { work } = content.document;
+    assert.ok(content.ok && content.value.kind === 'markdown');
+    const { work } = content.value.document;
     assert.ok(work.kind === 'update');
     assert.equal(textOn(device.value.bytes, work.update), result);
   }
@@ -186,8 +188,8 @@ await test('added lines stay whole when a device changed the next heading offlin
 await test('added lines that the document refuses go the way of a whole text', () => {
   const note = { text: words, epoch: 2 };
   const whole = (content: ReturnType<typeof addedContent>) => {
-    assert.ok(content.kind === 'markdown');
-    return content.document;
+    assert.ok(content.ok && content.value.kind === 'markdown');
+    return content.value.document;
   };
   const text = `${words}\nMore`;
   const expected = { work: { kind: 'text', text }, epoch: 2, observed: null };
@@ -199,5 +201,13 @@ await test('added lines that the document refuses go the way of a whole text', (
   assert.deepEqual(
     whole(addedContent(service, service.start('Other'), note, at, '\nMore')),
     expected,
+  );
+  const full = {
+    ...service,
+    editRanges: () => fail<AppliedDocument>('document_too_complex'),
+  };
+  assert.deepEqual(
+    addedContent(full, service.start(words), note, at, '\nMore'),
+    fail('document_too_complex'),
   );
 });

@@ -8,21 +8,20 @@
  */
 import type { WordsPlace, WordsStore } from './write-waiting-words.ts';
 
+type Writer = typeof import('./write-waiting-words.ts');
+
 /** How long a sign-out waits for the server before it asks. */
 export const settleLimitMs = 2000;
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other, or those of `fileIds` alone. `mayWrite` is asked before each note.
+ * other, as `writeWaitingWords` states.
  */
 export async function saveWaitingWords(
-  store: WordsStore,
-  place: WordsPlace,
-  mayWrite: () => Promise<boolean>,
-  fileIds?: readonly string[],
-): Promise<void> {
+  ...args: Parameters<Writer['writeWaitingWords']>
+): ReturnType<Writer['writeWaitingWords']> {
   const writer = await import('./write-waiting-words.ts');
-  await writer.writeWaitingWords(store, place, mayWrite, fileIds);
+  return writer.writeWaitingWords(...args);
 }
 
 /** Whether a save goes out, or a note holds words that can still go. */

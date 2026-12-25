@@ -191,7 +191,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/export.ts",
       "match": "function `createExportHandlers`",
-      "size": 395
+      "size": 391
     },
     {
       "rule": "max-lines-per-function",
@@ -805,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 832
+      "size": 819
     },
     {
       "rule": "complexity",
@@ -925,7 +925,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 335
+      "size": 321
     },
     {
       "rule": "max-lines-per-function",
@@ -1021,7 +1021,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 164
+      "size": 158
     },
     {
       "rule": "complexity",
@@ -1045,25 +1045,25 @@
       "rule": "complexity",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 51
+      "size": 50
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 172
+      "size": 170
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createOperations`",
-      "size": 224
+      "size": 221
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 323
+      "size": 300
     },
     {
       "rule": "max-lines-per-function",
@@ -1075,7 +1075,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/snapshot.ts",
       "match": "async function `fullSnapshot`",
-      "size": 162
+      "size": 152
     },
     {
       "rule": "complexity",
