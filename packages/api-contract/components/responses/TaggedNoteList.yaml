@@ -1,0 +1,5 @@
+description: The live notes that have one tag.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TaggedNoteList.yaml'

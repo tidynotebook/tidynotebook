@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   memberSettingsKey,
   memberSettingsUnsent,
+  readKeptSetting,
   refusalSentence,
   type MemberSettingsSource,
   type MemberSettingsState,
@@ -29,15 +30,6 @@ export type MemberSettings<T> = {
   /** Why the last change of a setting did not reach the server. */
   readonly saveProblem: string | null;
 };
-
-/** Reads one browser setting, or `null` when storage refuses. */
-function readStored(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
 
 /** Writes one browser setting. The copy is a cache, so a refusal is quiet. */
 function writeStored(key: string, value: string): void {
@@ -106,7 +98,7 @@ export function useMemberSettings<T>(
     const fresh = (): boolean =>
       current === scope.current && changes === change.current;
     const key = memberSettingsKey(source.name, accountId, workspaceId);
-    const cached = source.decode(readStored(key));
+    const cached = source.decode(readKeptSetting(key));
     confirmed.current = cached;
     setSettings(
       cached === null

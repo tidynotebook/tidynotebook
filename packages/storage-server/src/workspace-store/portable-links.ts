@@ -15,15 +15,26 @@ import {
 import {
   MarkdownLimitError,
   type ReferenceRewrite,
+  type Tag,
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
-import { files, noteDocuments, noteLinks, searchIndex } from '../schema.ts';
+import { tagRow } from '../note-tags.ts';
+import { noteTags } from '../note-tags-schema.ts';
+import {
+  files,
+  noteDocuments,
+  noteLinks,
+  revisions,
+  searchIndex,
+} from '../schema.ts';
 import {
   batchesOf,
+  livePathsBefore,
   movedPathsOf,
   targetsOf,
+  withLivePaths,
   type PreparedNotes,
 } from './prepared-notes.ts';
 
@@ -62,16 +73,16 @@ async function storedRewrite(
 }
 
 /**
- * The most links of one insert. Links go as arrays, because one statement
- * takes at most 65,535 parameters. The parts keep each statement below the
- * statement timeout.
+ * The most links of one insert. They go as arrays, because one
+ * statement takes at most 65,535 parameters. The parts keep each statement
+ * below the statement timeout.
  */
-const linksPerInsert = 10_000;
+const rowsPerInsert = 10_000;
 
-/** The most text of one insert of search rows, for the same reason. */
-const searchTextPerInsert = 512 * 1024;
+/** The most text of one insert of search or tag rows, for the same reason. */
+const textPerInsert = 512 * 1024;
 
-/** Replaces search and link rows for every accepted head in one write. */
+/** Replaces search, link and tag rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
   client: pg.PoolClient,
@@ -100,8 +111,19 @@ export async function updateAcceptedIndexes(
   const searchable = [...acceptedHeads.values()].filter(
     (tip) => !tip.deleted && tip.content.kind === 'markdown',
   );
+  const live = new Set(searchable.map(({ fileId }) => fileId));
+  const untagged = fileIds.filter((fileId) => !live.has(fileId));
+  if (untagged.length > 0)
+    await db
+      .delete(noteTags)
+      .where(
+        and(
+          eq(noteTags.workspaceId, workspaceId),
+          inArray(noteTags.fileId, untagged),
+        ),
+      );
   if (searchable.length === 0) return;
-  // One parse of each note gives its links and its readable text. The parse
+  // One parse of each note gives its links, tags and readable text. The parse
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
@@ -109,6 +131,7 @@ export async function updateAcceptedIndexes(
     readonly tip: StoredRevisionInput;
     readonly body: string;
     readonly targets: ReadonlySet<string>;
+    readonly tags: readonly Tag[];
   }[] = [];
   for (const tip of searchable) {
     // A turn between two notes lets the server answer other requests.
@@ -120,10 +143,15 @@ export async function updateAcceptedIndexes(
     }
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = await parseSearchableNote(text, tip.path);
-    linked.push({ tip, body: indexed.body, targets: targetsOf(indexed.links) });
+    linked.push({
+      tip,
+      body: indexed.body,
+      targets: targetsOf(indexed.links),
+      tags: indexed.tags,
+    });
   }
   const sized = linked.map((note) => ({ ...note, size: note.body.length }));
-  for (const part of batchesOf(sized, searchTextPerInsert))
+  for (const part of batchesOf(sized, textPerInsert))
     await db.insert(searchIndex).values(
       part.map(({ tip, body }) => ({
         workspaceId,
@@ -135,11 +163,12 @@ export async function updateAcceptedIndexes(
         textRule: searchTextRule,
       })),
     );
+  await writeTags(client, workspaceId, linked);
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );
-  for (let from = 0; from < links.length; from += linksPerInsert) {
-    const part = links.slice(from, from + linksPerInsert);
+  for (let from = 0; from < links.length; from += rowsPerInsert) {
+    const part = links.slice(from, from + rowsPerInsert);
     await client.query(
       `insert into note_links
          (workspace_id, source_file_id, source_revision_id, source_path, target_path)
@@ -157,17 +186,140 @@ export async function updateAcceptedIndexes(
   }
 }
 
+/** Writes one row for each note, so a move costs the same with many tags. */
+async function writeTags(
+  client: pg.PoolClient,
+  workspaceId: string,
+  notes: readonly {
+    readonly tip: StoredRevisionInput;
+    readonly tags: readonly Tag[];
+  }[],
+): Promise<void> {
+  const sized = notes.map(({ tip, tags }) => {
+    const row = JSON.stringify(tagRow(tip.fileId, tip.id, tags));
+    return { row, size: row.length };
+  });
+  for (const part of batchesOf(sized, textPerInsert))
+    await client.query(
+      `insert into note_tags (workspace_id, file_id, revision_id, keys, names)
+       select $1, note.file_id, note.revision_id, note.keys, note.names
+       from json_to_recordset($2)
+         as note(file_id uuid, revision_id uuid, keys text[], names text[])
+       on conflict (workspace_id, file_id) do update
+       set revision_id = excluded.revision_id,
+           keys = excluded.keys, names = excluded.names`,
+      [workspaceId, `[${part.map(({ row }) => row).join()}]`],
+    );
+}
+
 function preparedRewrite(
   prepared: PreparedNotes | null,
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
+  nextPath?: string,
 ) {
   if (prepared === null) return null;
   return prepared.rewrite(
     { text, digest: markdownDigest(text), path },
     movedPaths,
+    nextPath,
   );
+}
+
+/**
+ * The path of each version that the changeset brings back. The links of its
+ * text start at that path, and not at the path that the note has now. A caller
+ * can name a version next to another text, so only the same text counts.
+ */
+async function restoredPaths(
+  db: NodePgDatabase,
+  client: pg.PoolClient,
+  workspaceId: string,
+  input: AcceptedInput,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = input.revisions.flatMap(({ restoredFrom }) => restoredFrom ?? []);
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({
+      id: revisions.id,
+      fileId: revisions.fileId,
+      digest: revisions.contentDigest,
+    })
+    .from(revisions)
+    .where(
+      and(eq(revisions.workspaceId, workspaceId), inArray(revisions.id, ids)),
+    );
+  const versions = new Map(rows.map((row) => [row.id, row]));
+  const paths = await livePathsBefore(client, workspaceId, ids);
+  return new Map(
+    input.revisions.flatMap(({ id, fileId, content, restoredFrom }) => {
+      const version = versions.get(restoredFrom ?? '');
+      const path = paths.get(restoredFrom ?? '');
+      return path !== undefined &&
+        version?.fileId === fileId &&
+        version.digest === content.digest
+        ? [[id, path] as const]
+        : [];
+    }),
+  );
+}
+
+/** Whether a version comes back at another path than it was written at. */
+function bringsLinks(
+  input: AcceptedInput,
+  restored: ReadonlyMap<string, string>,
+): boolean {
+  return input.revisions.some(
+    ({ id, path }) => (restored.get(id) ?? path) !== path,
+  );
+}
+
+/** Where the links of a version start, and the moves that they follow. */
+function linkOrigin(
+  revision: StoredRevisionInput,
+  currentPath: string | undefined,
+  restored: ReadonlyMap<string, string>,
+  movedPaths: ReadonlyMap<string, string>,
+): { sourcePath: string; moves: ReadonlyMap<string, string> } {
+  const written = restored.get(revision.id);
+  if (written === undefined)
+    return { sourcePath: currentPath ?? revision.path, moves: movedPaths };
+  // In the text of a version, the path of that version is this note, and the
+  // path that this note has now was free or was another note. So the move of
+  // this note does not count, and the moves of the other notes do.
+  const moves = new Map(
+    [...movedPaths].filter(([, to]) => to !== revision.path),
+  );
+  if (written === revision.path) moves.delete(written);
+  else moves.set(written, revision.path);
+  return { sourcePath: written, moves };
+}
+
+/** The notes with a link to a path that moves. */
+async function linkingNotes(
+  db: NodePgDatabase,
+  client: pg.PoolClient,
+  workspaceId: string,
+  movedPaths: ReadonlyMap<string, string>,
+) {
+  if (movedPaths.size === 0) return [];
+  const inboundRows = await db
+    .select({ sourceFileId: noteLinks.sourceFileId })
+    .from(noteLinks)
+    .where(
+      and(
+        eq(noteLinks.workspaceId, workspaceId),
+        inArray(noteLinks.targetPath, [...movedPaths.keys()]),
+      ),
+    );
+  const sourceIds = new Set(inboundRows.map((row) => row.sourceFileId));
+  if (sourceIds.size === 0) return [];
+  const { rows } = await client.query(portableLinkSources, [
+    workspaceId,
+    [...sourceIds],
+  ]);
+  return rows;
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
@@ -181,7 +333,7 @@ export async function expandMovedReferences(
 ): Promise<Result<AcceptedInput>> {
   const submittedTips = tips(input);
   const submittedIds = [...submittedTips.keys()];
-  const current = await db
+  const stored = await db
     .select({
       fileId: files.id,
       path: files.path,
@@ -193,24 +345,23 @@ export async function expandMovedReferences(
     .where(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, submittedIds)),
     );
+  const current = await withLivePaths(
+    db,
+    client,
+    workspaceId,
+    stored,
+    submittedTips,
+  );
   const currentById = new Map(current.map((row) => [row.fileId, row]));
-  const movedPaths = movedPathsOf(current, submittedTips);
-  if (movedPaths.size === 0) return ok(input);
-  const inboundRows = await db
-    .select({ sourceFileId: noteLinks.sourceFileId })
-    .from(noteLinks)
-    .where(
-      and(
-        eq(noteLinks.workspaceId, workspaceId),
-        inArray(noteLinks.targetPath, [...movedPaths.keys()]),
-      ),
-    );
-  const sourceIds = new Set(inboundRows.map((row) => row.sourceFileId));
-  const sourceRows =
-    sourceIds.size === 0
-      ? []
-      : (await client.query(portableLinkSources, [workspaceId, [...sourceIds]]))
-          .rows;
+  const movedPaths = await movedPathsOf(
+    db,
+    workspaceId,
+    current,
+    submittedTips,
+  );
+  const restored = await restoredPaths(db, client, workspaceId, input);
+  if (movedPaths.size === 0 && !bringsLinks(input, restored)) return ok(input);
+  const sourceRows = await linkingNotes(db, client, workspaceId, movedPaths);
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
   // document that the changeset already accepted, so the two never disagree.
@@ -226,11 +377,16 @@ export async function expandMovedReferences(
       rewritten.push(revision);
       continue;
     }
-    const sourcePath = currentById.get(revision.fileId)?.path ?? revision.path;
+    const { sourcePath, moves } = linkOrigin(
+      revision,
+      currentById.get(revision.fileId)?.path,
+      restored,
+      movedPaths,
+    );
     const { text } = revision.content;
     const changed =
-      preparedRewrite(prepared, text, sourcePath, movedPaths) ??
-      (await rewriteMovedReferences(text, sourcePath, movedPaths));
+      preparedRewrite(prepared, text, sourcePath, moves, revision.path) ??
+      (await rewriteMovedReferences(text, sourcePath, moves, revision.path));
     // A folder that moves as a whole keeps the links between its notes.
     if (changed.text === text) {
       rewritten.push(revision);

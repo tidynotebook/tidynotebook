@@ -84,12 +84,19 @@ const TasksView = lazy(async () => ({
 const TagsView = lazy(async () => ({
   default: (await import('./features/tags/tags-page.tsx')).TagsView,
 }));
+const SearchView = lazy(async () => ({
+  default: (await import('./features/search/search-page.tsx')).SearchView,
+}));
 /** Load the Trash page only when its route opens. */
 const TrashView = lazy(async () => ({
   default: (await import('./features/trash/trash-page.tsx')).TrashView,
 }));
 const AttentionRoute = lazy(async () => ({
   default: (await import('./features/attention/attention.tsx')).AttentionRoute,
+}));
+const AppChangesView = lazy(async () => ({
+  default: (await import('./features/app-changes/app-changes.tsx'))
+    .AppChangesView,
 }));
 const SharePage = lazy(async () => ({
   default: (await import('./features/share/share-page.tsx')).SharePage,
@@ -259,6 +266,11 @@ const routes: RouteObject[] = [
                   handle: page('tags'),
                 },
                 {
+                  path: 'search',
+                  element: deferred(<SearchView />),
+                  handle: page('search'),
+                },
+                {
                   path: 'trash',
                   element: deferred(<TrashView />),
                   handle: page('trash'),
@@ -272,6 +284,11 @@ const routes: RouteObject[] = [
                   path: 'accounts',
                   element: deferred(<AccountsView />),
                   handle: page('accounts'),
+                },
+                {
+                  path: 'app-changes/:grantId',
+                  element: deferred(<AppChangesView />),
+                  handle: page('app-changes'),
                 },
                 {
                   path: 'attention',

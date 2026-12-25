@@ -1,10 +1,12 @@
 import { createNoteIndex } from '@tidynotebook/sync';
 import type {
+  DeviceQuestion,
+  DeviceQuestionReply,
   DeviceSearchFailed,
   DeviceSearchMessage,
   DeviceSearchOutput,
+  DeviceSearchQuery,
   DeviceSearchReply,
-  DeviceTagsReply,
 } from './device-search-protocol.ts';
 
 /**
@@ -38,10 +40,28 @@ function post(output: DeviceSearchOutput): void {
   self.postMessage(output);
 }
 
+/** The answer of the index, before the worker adds which question it was. */
+function answerOf(question: DeviceSearchQuery | DeviceQuestion) {
+  switch (question.type) {
+    case 'tags':
+      return { type: 'tags' as const, tags: index.tags() };
+    case 'list': {
+      const { query, sort, limit } = question;
+      return { type: 'list' as const, ...index.list(query, sort, limit) };
+    }
+    case 'related': {
+      const notes = index.related(question.fileId, question.limit);
+      return { type: 'related' as const, notes };
+    }
+    case 'query':
+      return { type: 'hits' as const, hits: index.search(question.query) };
+  }
+}
+
 /** Takes one message of the page: a change to the notes, or a query. */
 export default function handleDeviceSearch(
   message: DeviceSearchMessage,
-): DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | null {
+): DeviceSearchReply | DeviceQuestionReply | DeviceSearchFailed | null {
   if (message.type === 'use') {
     index.use(new Map(message.signals), message.zone);
     return null;
@@ -56,15 +76,11 @@ export default function handleDeviceSearch(
     return null;
   }
   try {
-    if (message.type === 'tags') {
-      const complete = index.complete();
-      if (!complete) answeredEarly = true;
-      return { type: 'tags', id: message.id, tags: index.tags(), complete };
-    }
-    const hits = index.search(message.query);
+    const { id } = message;
+    const reply = answerOf(message);
     const complete = index.complete();
     if (!complete) answeredEarly = true;
-    return { type: 'hits', id: message.id, hits, complete };
+    return { ...reply, id, complete };
   } catch {
     // An error that leaves the worker turns the search off for the session,
     // and the next query can be a good one.

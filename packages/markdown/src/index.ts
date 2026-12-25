@@ -41,6 +41,7 @@ export {
   extractAttachmentRefs,
   extractLinks,
   indexNote,
+  searchableLinkedNote,
   searchableNote,
 } from './links.ts';
 export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';
@@ -49,13 +50,17 @@ export {
   extractTags,
   readTag,
   renameTag,
+  restOfTag,
   scanTags,
+  frontMatterTagAt,
+  frontMatterTags,
   tagBeingTyped,
   tagKey,
   tagLevels,
   tagMaxLength,
   tagWithin,
 } from './tags.ts';
+export { frontMatterLines, isPlainTagValue } from './tag-property.ts';
 export type { TextPart } from './autolink-literals.ts';
 export { linkedTextParts } from './autolink-literals.ts';
 export type { MarkdownLimitReason, PartsMeasure } from './limits.ts';
@@ -182,3 +187,12 @@ export {
   utf8Bytes,
 } from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
+export type { LinkedHeading } from './heading-link.ts';
+export {
+  headingLinkPrefix,
+  headingLinks,
+  linkedHeadings,
+} from './heading-link.ts';
+
+/** Loads the converter from HTML, whose libraries only an import needs. */
+export const loadHtmlConverter = () => import('./from-html.ts');

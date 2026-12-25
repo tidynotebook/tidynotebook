@@ -12,6 +12,7 @@ import process from 'node:process';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { OperationalError } from '@tidynotebook/core';
 import {
+  extractTags,
   MarkdownLimitError,
   type MarkdownLimitReason,
   parseMarkdown,
@@ -19,7 +20,9 @@ import {
   type RelativeReference,
   relativeReferences,
   rewriteRelativeReferences,
+  type Tag,
 } from '@tidynotebook/markdown';
+import { indexedTags } from './note-tags.ts';
 import { searchableNote } from './search-text.ts';
 
 /** The length from which the worker parses a note. */
@@ -44,6 +47,7 @@ type SearchableNote = ReturnType<typeof searchableNote>;
 
 type NoteRequest =
   | { readonly kind: 'check'; readonly text: string }
+  | { readonly kind: 'tags'; readonly text: string }
   | { readonly kind: 'search'; readonly text: string; readonly path: string }
   | {
       readonly kind: 'references';
@@ -55,10 +59,12 @@ type NoteRequest =
       readonly text: string;
       readonly path: string;
       readonly movedPaths: ReadonlyMap<string, string>;
+      readonly nextPath: string | undefined;
     };
 
 type NoteResult = {
   readonly searchable?: SearchableNote;
+  readonly tags?: readonly Tag[];
   readonly rewrite?: ReferenceRewrite;
   readonly references?: readonly RelativeReference[];
 };
@@ -95,6 +101,8 @@ function parse(request: NoteRequest): NoteResult {
     case 'check':
       parseMarkdown(request.text);
       return {};
+    case 'tags':
+      return { tags: indexedTags(extractTags(request.text)) };
     case 'search':
       return { searchable: searchableNote(request.text, request.path) };
     case 'references':
@@ -105,6 +113,7 @@ function parse(request: NoteRequest): NoteResult {
           request.text,
           request.path,
           request.movedPaths,
+          request.nextPath,
         ),
       };
   }
@@ -285,6 +294,14 @@ export async function parseSearchableNote(
   return searchable;
 }
 
+/** The tags of a note, in the worker for a note of any length. */
+export async function readNoteTags(text: string): Promise<readonly Tag[]> {
+  const { tags } = await parseNote({ kind: 'tags', text }, 'worker');
+  if (tags === undefined)
+    throw new Error('Tidy Notebook: the note parser gave no tags.');
+  return tags;
+}
+
 /** `relativeReferences`, in the worker for a note of any length. */
 export async function readReferences(
   text: string,
@@ -304,12 +321,14 @@ export async function rewriteMovedReferences(
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
+  nextPath?: string,
 ): Promise<ReferenceRewrite> {
   const { rewrite } = await parseNote({
     kind: 'rewrite',
     text,
     path,
     movedPaths,
+    nextPath,
   });
   if (rewrite === undefined)
     throw new Error('Tidy Notebook: the note parser gave no rewrite.');

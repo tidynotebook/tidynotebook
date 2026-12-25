@@ -751,6 +751,9 @@ export const revisions = pgTable(
     documentVector: bytes('document_vector'),
     documentEpoch: integer('document_epoch'),
     merged: boolean('merged').notNull().default(false),
+    // The server made this revision to keep the links to a moved note. A
+    // caller cannot set it, so it does not come from the message.
+    linkUpdate: boolean('link_update').notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.id] }),
@@ -800,9 +803,7 @@ export const noteDocuments = pgTable(
     epoch: integer('epoch').notNull().default(1),
     bytes: bytes('bytes').notNull(),
     state: bytes('state').notNull(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    updatedAt: instant('updated_at').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.fileId] }),
@@ -1130,9 +1131,7 @@ export const portableMarkdownMigrationReport = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     sourcePath: text('source_path').notNull(),
     reference: text('reference').notNull(),
-    reportedAt: timestamp('reported_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    reportedAt: instant('reported_at').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({

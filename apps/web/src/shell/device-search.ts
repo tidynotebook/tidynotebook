@@ -3,12 +3,17 @@ import type {
   LocalChange,
   LocalSearchFile,
   NoteIndex,
+  NoteList,
+  NoteSort,
   NoteUse,
+  RelatedNote,
   TagNotes,
 } from '@tidynotebook/sync';
 import {
   datesDiffer,
   staleness,
+  type DeviceQuestion,
+  type DeviceQuestionReply,
   type DeviceSearchMessage,
   type DeviceSearchOutput,
 } from './device-search-protocol.ts';
@@ -104,24 +109,27 @@ type FoundHits = {
   readonly complete: boolean;
 };
 
-/** The tags of the notes, and false in `complete` when a tag can lack. */
-type FoundTags = {
-  readonly tags: readonly TagNotes[];
-  readonly complete: boolean;
-};
-
-/** The questions for the tags that wait for the worker. */
-const waitingTags = new Map<
+/** The questions apart from a query that wait for the worker. */
+const waitingAsks = new Map<
   number,
   {
-    readonly resolve: (answer: FoundTags) => void;
+    readonly resolve: (reply: DeviceQuestionReply) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
-export type DeviceTags = FoundTags & {
-  /** The version of each note that the tags come from. */
+/** What an answer about the notes of this device says beside the answer. */
+type FromDevice = {
+  /** False when the warm up had not parsed every note, so a part can lack. */
+  readonly complete: boolean;
+  /** The version of each note that the search holds. */
   readonly holds: ReadonlyMap<string, string>;
+};
+
+export type DeviceTags = FromDevice & { readonly tags: readonly TagNotes[] };
+export type DeviceList = FromDevice & NoteList;
+export type DeviceRelated = FromDevice & {
+  readonly notes: readonly RelatedNote[];
 };
 
 export type DeviceAnswer = FoundHits & {
@@ -171,8 +179,8 @@ function stopWorker(): void {
   next?.reject(error);
   for (const entry of waiting.values()) entry.reject(error);
   waiting.clear();
-  for (const entry of waitingTags.values()) entry.reject(error);
-  waitingTags.clear();
+  for (const entry of waitingAsks.values()) entry.reject(error);
+  waitingAsks.clear();
 }
 
 /** Sends one query to the worker, and the queued one after its answer. */
@@ -221,16 +229,15 @@ function post(message: DeviceSearchMessage): boolean {
         return;
       }
       const { id } = event.data;
-      if (event.data.type === 'tags') {
-        const { tags, complete } = event.data;
-        waitingTags.get(id)?.resolve({ tags, complete });
-        waitingTags.delete(id);
+      if (event.data.type !== 'failed' && event.data.type !== 'hits') {
+        waitingAsks.get(id)?.resolve(event.data);
+        waitingAsks.delete(id);
         return;
       }
       if (event.data.type === 'failed') {
         waiting.get(id)?.reject(new QueryFailed());
-        waitingTags.get(id)?.reject(new QueryFailed());
-        waitingTags.delete(id);
+        waitingAsks.get(id)?.reject(new QueryFailed());
+        waitingAsks.delete(id);
         return;
       }
       waiting.get(id)?.resolve({
@@ -445,31 +452,82 @@ export async function searchDevice(
   return { hits, complete, holds };
 }
 
-/** The tags of the notes that the last `prepareDeviceSearch` gave. */
-export async function deviceTags(): Promise<DeviceTags> {
+/** Asks the worker one question that no later question replaces. */
+function ask(question: DeviceQuestion): Promise<DeviceQuestionReply> {
+  return new Promise((resolve, reject) => {
+    waitingAsks.set(question.id, { resolve, reject });
+    if (post(question)) return;
+    waitingAsks.delete(question.id);
+    reject(new Error('The search worker holds no note.'));
+  });
+}
+
+/**
+ * The answer to one question, from the notes that the last
+ * `prepareDeviceSearch` gave. With no worker the page reads its own index.
+ */
+async function answerOf<Answer extends object>(
+  question: (id: number) => DeviceQuestion,
+  /** The answer in a reply of the worker, or `null` for another reply. */
+  ofReply: (reply: DeviceQuestionReply) => Answer | null,
+  ofIndex: (index: NoteIndex) => Answer,
+  nothing: Answer,
+): Promise<Answer & FromDevice> {
   await ready;
   const state = held;
-  if (state === null) return { tags: [], complete: true, holds: new Map() };
+  if (state === null) return { ...nothing, complete: true, holds: new Map() };
   const holds = state.notes;
   if (!workerFailed)
     try {
-      const found = await new Promise<FoundTags>((resolve, reject) => {
-        const id = (nextId += 1);
-        waitingTags.set(id, { resolve, reject });
-        if (post({ type: 'tags', id })) return;
-        waitingTags.delete(id);
-        reject(new Error('The search worker holds no note.'));
-      });
-      return { ...found, holds };
+      const reply = await ask(question((nextId += 1)));
+      const answer = ofReply(reply);
+      if (answer !== null)
+        return { ...answer, complete: reply.complete, holds };
     } catch (failure) {
       if (failure instanceof QueryFailed) throw failure;
     }
   const index = await pageIndexOf(state);
-  if (index === null) return { tags: [], complete: true, holds };
+  if (index === null) return { ...nothing, complete: true, holds };
+  index.use(use.signals, use.zone);
+  const answer = ofIndex(index);
   const complete = index.complete();
   if (!complete) readOnPage(state, index);
-  return { tags: index.tags(), complete, holds };
+  return { ...answer, complete, holds };
 }
+
+/** The first notes of all that match a query, with each place that matches. */
+export const listDevice = (
+  query: string,
+  sort: NoteSort,
+  limit: number,
+): Promise<DeviceList> =>
+  answerOf<NoteList>(
+    (id) => ({ type: 'list', id, query, sort, limit }),
+    (reply) => (reply.type === 'list' ? reply : null),
+    (index) => index.list(query, sort, limit),
+    { total: 0, notes: [] },
+  );
+
+/** The notes that share words, tags or links with one note. */
+export const relatedOnDevice = (
+  fileId: string,
+  limit: number,
+): Promise<DeviceRelated> =>
+  answerOf<Pick<DeviceRelated, 'notes'>>(
+    (id) => ({ type: 'related', id, fileId, limit }),
+    (reply) => (reply.type === 'related' ? reply : null),
+    (index) => ({ notes: index.related(fileId, limit) }),
+    { notes: [] },
+  );
+
+/** The tags of the notes. */
+export const deviceTags = (): Promise<DeviceTags> =>
+  answerOf<Pick<DeviceTags, 'tags'>>(
+    (id) => ({ type: 'tags', id }),
+    (reply) => (reply.type === 'tags' ? reply : null),
+    (index) => ({ tags: index.tags() }),
+    { tags: [] },
+  );
 
 /**
  * The index of the page with the notes of now, or `null` after a close.

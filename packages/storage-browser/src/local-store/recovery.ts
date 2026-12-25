@@ -9,6 +9,7 @@
  * work when another account signs in.
  */
 import type {
+  LocalChange,
   LocalStore,
   RecoveryInput,
   RecoveryRecord,
@@ -23,7 +24,7 @@ import {
 import { clearWorkspaceWrites } from './recovery/clear-writes.ts';
 import { clearIdlePartitions } from './recovery/idle-accounts.ts';
 import { privateTables } from './recovery/private-tables.ts';
-import { forgetReviews } from './reviews.ts';
+import { forgetKeptText } from './reviews.ts';
 import { writeRecovery, type LocalStoreContext } from './shared.ts';
 
 export type RecoverySlice = Pick<
@@ -119,36 +120,20 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
         db.transaction(
           'rw',
           [tables.recovery, tables.reviews],
-          async (): Promise<string | null> => {
+          async (): Promise<readonly LocalChange[]> => {
             const stored: unknown = await tables.recovery.get([
               serverOrigin,
               accountId,
               workspaceId,
               recoveryId,
             ]);
-            if (stored === undefined) return null;
-            const record = validateRecovery(stored);
-            await tables.recovery.delete([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              recoveryId,
-            ]);
-            // No note may offer a comparison with text that is gone.
-            await forgetReviews(
-              ctx,
-              accountId,
-              workspaceId,
-              record.fileId,
-              recoveryId,
-            );
-            return record.fileId;
+            return stored === undefined
+              ? []
+              : forgetKeptText(ctx, validateRecovery(stored));
           },
         ),
       );
-      if (removed === null) return;
-      publish({ accountId, workspaceId, fileId: removed, kind: 'conflict' });
-      publish({ accountId, workspaceId, fileId: removed, kind: 'review' });
+      for (const change of removed) publish(change);
     },
 
     async clearPrivateData(

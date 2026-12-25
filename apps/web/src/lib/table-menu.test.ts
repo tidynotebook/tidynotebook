@@ -71,6 +71,8 @@ await test('the column menu inserts, moves, aligns and deletes columns', () => {
       ['Align left', false],
       ['Align center', true],
       ['Align right', false],
+      ['Sort A to Z', false],
+      ['Sort Z to A', false],
       ['Delete column', false],
       ['Delete table', false],
     ],
@@ -81,6 +83,12 @@ await test('the column menu inserts, moves, aligns and deletes columns', () => {
       .filter((entry) => entry.group === 'move')
       .map((entry) => entry.id),
     ['table-move-column-left'],
+  );
+  // One row under the header has no order.
+  assert.ok(
+    !tableMenuEntries('column', { ...body, rows: 2 }).some(
+      (entry) => entry.group === 'sort',
+    ),
   );
   // The last column of a table stays.
   assert.ok(

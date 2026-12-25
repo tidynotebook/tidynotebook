@@ -136,6 +136,7 @@ export function TaskListContent({
       {groups.length > 0 && (
         <TaskGroups
           groups={groups}
+          drag={page.list.id === 'upcoming' ? page.drag : null}
           openGroups={page.openGroups}
           motionOf={({ task }) =>
             completedList ? undefined : rowMotion(page.attempts, task)

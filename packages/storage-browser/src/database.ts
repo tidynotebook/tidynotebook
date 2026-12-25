@@ -21,6 +21,7 @@ import {
   LocalStorageError,
   type CheckpointRecord,
   type Draft,
+  type FailedTries,
   type LocalAcceptedFile,
   type LocalContent,
   type LocalCursor,
@@ -72,6 +73,8 @@ export type QueueRow = {
   readonly digest: string | null;
   readonly errorCode: string | null;
   readonly createdAt: string;
+  /** No earlier release writes or reads it, and it needs no index. */
+  readonly failed?: FailedTries;
 };
 
 /**
@@ -354,6 +357,11 @@ export type Tables = {
       result: string;
       /** The revision that the command gave its task. */
       revision?: number;
+      /**
+       * Whether no answer of the server gave the revision. The device found the
+       * change in its task, and another device can have made the same change.
+       */
+      isAssumed?: true;
     },
     [string, string, string, string]
   >;

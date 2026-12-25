@@ -97,17 +97,23 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async markSending(...args) {
       return (await load()).markSending(...args);
     },
+    async noteFailedTry(...args) {
+      return (await load()).noteFailedTry(...args);
+    },
     async markConflict(...args) {
       return (await load()).markConflict(...args);
     },
     async discardQueueEntry(...args) {
       return (await load()).discardQueueEntry(...args);
     },
-    async parkedWorkHeld(...args) {
-      return (await load()).parkedWorkHeld(...args);
+    async takeParked(...args) {
+      return (await load()).takeParked(...args);
     },
     async reparentQueueEntry(...args) {
       return (await load()).reparentQueueEntry(...args);
+    },
+    async renameUnsentNote(...args) {
+      return (await load()).renameUnsentNote(...args);
     },
     async acknowledge(...args) {
       return (await load()).acknowledge(...args);

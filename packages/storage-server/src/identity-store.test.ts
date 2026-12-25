@@ -6,19 +6,29 @@ import {
   commitChangeset,
   createWorkspace,
   deleteWorkspace,
+  listAppChanges,
   listWorkspaces,
   purgeFiles,
+  restoreRevision,
   runWorkspaceErasure,
   searchFiles,
   startSnapshot,
   type InviteRole,
   type Role,
 } from '@tidynotebook/core';
-import { actorOf, signUp, type TestAccount } from '../testing/accounts.ts';
+import {
+  actorOf,
+  addMember,
+  connectApp,
+  signUp,
+  type TestAccount,
+} from '../testing/accounts.ts';
 import {
   changeNote,
+  changeNotes,
   newNote,
   refusalOf,
+  restoreNote,
   rowsOf,
   valueOf,
   writeNote,
@@ -414,4 +424,384 @@ void test('a client binding can pass a save and cannot pass a permanent deletion
     await bodyOf('notesapp_purge_files'),
     /DELETE FROM public\.files\b[^]*DELETE FROM public\.note_client_bindings\b/,
   );
+});
+
+void test('the owner of a grant reads the changes of its app, page by page, until the access ends', async () => {
+  const person = await signUp(database, 'app-owner');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+
+  const plan = await writeNote(store, actor, workspaceId, 'plan.md', 'One');
+  await writeNote(store, actor, workspaceId, 'index.md', '[Plan](plan.md)');
+  const edited = valueOf(
+    await changeNote(store, app, workspaceId, plan, { text: 'Two' }),
+  ).revisions[0];
+  assert.ok(edited);
+  const moved = valueOf(
+    await changeNote(
+      store,
+      app,
+      workspaceId,
+      { ...plan, head: edited.revisionId },
+      { text: 'Two', path: 'Work/plan.md' },
+    ),
+  ).revisions.find((revision) => revision.fileId === plan.fileId);
+  assert.ok(moved);
+  const made = await writeNote(store, app, workspaceId, 'made.md', 'New');
+  const gone = valueOf(
+    await changeNote(store, actor, workspaceId, made, 'delete'),
+  ).revisions[0];
+  assert.ok(gone);
+
+  const read = async (cursor: string | null, limit: number) =>
+    valueOf(
+      await listAppChanges(identities, actor, grantId, { cursor, limit }),
+    );
+  const all = await read(null, 50);
+  assert.equal(all.clientName, 'Paper Boat');
+  assert.equal(all.nextCursor, null);
+  const facts = all.changes.map((change) => [
+    change.before?.path ?? null,
+    change.path,
+    change.linkUpdate,
+    change.file.path,
+    change.file.deleted,
+  ]);
+  assert.deepEqual(facts[0], [null, 'made.md', false, 'made.md', true]);
+  assert.deepEqual(
+    new Set(facts.slice(1, 3).map((fact) => JSON.stringify(fact))),
+    new Set([
+      '["plan.md","Work/plan.md",false,"Work/plan.md",false]',
+      '["index.md","index.md",true,"index.md",false]',
+    ]),
+  );
+  assert.deepEqual(all.changes[3]?.before, {
+    revisionId: plan.head,
+    path: 'plan.md',
+    deleted: false,
+    sameApp: false,
+  });
+  assert.equal(
+    all.changes.find(({ revisionId }) => revisionId === moved.revisionId)
+      ?.before?.sameApp,
+    true,
+  );
+  assert.equal(all.changes[3]?.file.headRevisionId, moved.revisionId);
+  assert.deepEqual(
+    all.changes.map((change) => change.kind),
+    ['note', 'note', 'note', 'note'],
+  );
+
+  const paged = [];
+  let cursor: string | null = null;
+  do {
+    const page = await read(cursor, 1);
+    paged.push(...page.changes);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  assert.deepEqual(paged, all.changes);
+
+  const other = await signUp(database, 'app-stranger');
+  const page = { cursor: null, limit: null };
+  assert.equal(
+    refusalOf(
+      await listAppChanges(
+        identities,
+        actorOf(other, other.workspaceId, 'owner'),
+        grantId,
+        page,
+      ),
+    ),
+    'not_found',
+  );
+  await database.admin.query('delete from auth_oauth_consent where id = $1', [
+    grantId,
+  ]);
+  assert.equal(
+    refusalOf(await listAppChanges(identities, actor, grantId, page)),
+    'not_found',
+  );
+});
+
+void test('the changes of an app stay with its owner, and only in workspaces that the owner is in', async () => {
+  const person = await signUp(database, 'app-member');
+  const host = await signUp(database, 'app-host');
+  await addMember(database, host.workspaceId, person, 'editor');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = (workspaceId: string) => ({
+    ...actorOf(person, workspaceId, 'editor'),
+    appGrantId: grantId,
+  });
+  await writeNote(
+    store,
+    app(person.workspaceId),
+    person.workspaceId,
+    'own.md',
+    'Own',
+  );
+  await writeNote(
+    store,
+    app(host.workspaceId),
+    host.workspaceId,
+    'shared.md',
+    'Shared',
+  );
+
+  /** Asks the function itself, which must not trust its caller. */
+  const pathsFor = async (accountId: string) => {
+    const client = new pg.Client({ connectionString: database.appUrl });
+    await client.connect();
+    try {
+      await client.query('begin');
+      await client.query("select set_config('notesapp.account_id', $1, true)", [
+        accountId,
+      ]);
+      const { rows } = await client.query<{ path: string }>(
+        'select path from notesapp_app_changes($1, null, null, null, 50)',
+        [grantId],
+      );
+      return rows.map(({ path }) => path).sort();
+    } finally {
+      await client.end();
+    }
+  };
+  assert.deepEqual(await pathsFor(person.accountId), ['own.md', 'shared.md']);
+  assert.deepEqual(await pathsFor(host.accountId), []);
+
+  await database.admin.query(
+    'delete from memberships where workspace_id = $1 and account_id = $2',
+    [host.workspaceId, person.accountId],
+  );
+  assert.deepEqual(await pathsFor(person.accountId), ['own.md']);
+});
+
+void test('a version that comes back at its old path keeps its links', async () => {
+  const person = await signUp(database, 'link-keeper');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  await writeNote(store, actor, workspaceId, 'X.md', 'X');
+  const text = '[X](X.md) and [me](Plan.md)';
+  const plan = await writeNote(store, actor, workspaceId, 'Plan.md', text);
+  const read = async () => {
+    const { rows } = await database.admin.query<{ path: string; text: string }>(
+      `select f.path, c.markdown as text from files f
+         join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+         join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+        where f.id = $1`,
+      [plan.fileId],
+    );
+    return rows[0];
+  };
+  const back = async (head: string, path: string) => {
+    const mutationId = randomUUID();
+    const saved = valueOf(
+      await restoreRevision(
+        store,
+        actor,
+        {
+          workspaceId,
+          fileId: plan.fileId,
+          targetRevisionId: plan.head,
+          expectedHead: head,
+          revisionId: randomUUID(),
+          path,
+          message: null,
+          ids: {
+            mutationId,
+            deviceId: randomUUID(),
+            clientTime: new Date().toISOString(),
+          },
+        },
+        mutationId,
+      ),
+    ).revisions.find(({ fileId }) => fileId === plan.fileId);
+    assert.ok(saved);
+    return saved.revisionId;
+  };
+  const moved = valueOf(
+    await changeNote(store, actor, workspaceId, plan, {
+      text,
+      path: 'Work/Plan.md',
+    }),
+  ).revisions.find(({ fileId }) => fileId === plan.fileId);
+  assert.ok(moved);
+  assert.equal((await read())?.text, '[X](../X.md) and [me](Plan.md)');
+
+  const head = await back(moved.revisionId, 'Plan.md');
+  assert.deepEqual(await read(), { path: 'Plan.md', text });
+  await back(head, 'Old/Plan.md');
+  assert.deepEqual(await read(), {
+    path: 'Old/Plan.md',
+    text: '[X](../X.md) and [me](Plan.md)',
+  });
+});
+
+void test('two notes that change places keep the links of the version that comes back', async () => {
+  const person = await signUp(database, 'place-keeper');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  await writeNote(store, actor, workspaceId, 'X.md', 'X');
+  const text = '[X](X.md)';
+  const plan = await writeNote(store, actor, workspaceId, 'Plan.md', text);
+  const headOf = (saved: Awaited<ReturnType<typeof changeNote>>, id: string) =>
+    valueOf(saved).revisions.find(({ fileId }) => fileId === id)?.revisionId ??
+    assert.fail();
+  const drafted = headOf(
+    await changeNote(store, actor, workspaceId, plan, {
+      text,
+      path: 'Draft.md',
+    }),
+    plan.fileId,
+  );
+  const other = await writeNote(store, actor, workspaceId, 'Plan.md', 'Other');
+  valueOf(
+    await changeNotes(store, actor, workspaceId, [
+      { note: other, text: 'Other', path: 'Archive/Other.md' },
+      {
+        note: { ...plan, head: drafted },
+        text,
+        path: 'Plan.md',
+        restoredFrom: plan.head,
+      },
+    ]),
+  );
+  const { rows } = await database.admin.query<{ path: string; text: string }>(
+    `select f.path, c.markdown as text from files f
+       join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
+       join contents c on c.workspace_id = r.workspace_id and c.digest = r.content_digest
+      where f.id = $1`,
+    [plan.fileId],
+  );
+  assert.deepEqual(rows, [{ path: 'Plan.md', text }]);
+});
+
+void test('an edit in the same changeset as a move is not an update of links', async () => {
+  const person = await signUp(database, 'app-editor');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const one = await writeNote(store, actor, workspaceId, 'one.md', 'One');
+  const two = await writeNote(store, actor, workspaceId, 'two.md', 'Two');
+  await writeNote(store, actor, workspaceId, 'index.md', '[One](one.md)');
+  valueOf(
+    await changeNotes(store, { ...actor, appGrantId: grantId }, workspaceId, [
+      { note: one, text: 'One', path: 'Work/one.md' },
+      { note: two, text: 'Two by the app', path: 'two.md' },
+    ]),
+  );
+  const { changes } = valueOf(
+    await listAppChanges(identities, actor, grantId, {
+      cursor: null,
+      limit: null,
+    }),
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      changes.map(({ path, linkUpdate }) => [path, linkUpdate]),
+    ),
+    { 'Work/one.md': false, 'two.md': false, 'index.md': true },
+  );
+});
+
+void test('only the server marks an update of links, whatever message the app sends', async () => {
+  const person = await signUp(database, 'app-messenger');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+  const write = (path: string, text: string) =>
+    writeNote(store, actor, workspaceId, path, text);
+  const moved = await write('moved.md', 'Moved');
+  const edited = await write('edited.md', 'Edited');
+  const restored = await write('restored.md', 'First');
+  await write('index.md', '[Moved](moved.md)');
+  const second = valueOf(
+    await changeNote(store, actor, workspaceId, restored, { text: 'Second' }),
+  ).revisions[0]?.revisionId;
+  const message = 'Keep links after move.';
+  valueOf(
+    await changeNotes(store, app, workspaceId, [
+      { note: moved, text: 'Moved', path: 'Work/moved.md', message },
+      { note: edited, text: 'By the app', path: 'edited.md', message },
+      {
+        note: { ...restored, head: second ?? assert.fail() },
+        text: 'First',
+        path: 'restored.md',
+        restoredFrom: restored.head,
+        message,
+      },
+    ]),
+  );
+  const made = newNote(workspaceId, 'made.md', 'Made');
+  const imported = {
+    ...made,
+    revisions: made.revisions.map((one) => ({ ...one, message })),
+  };
+  valueOf(await commitChangeset(store, app, imported, imported.mutationId));
+  const { changes } = valueOf(
+    await listAppChanges(identities, actor, grantId, {
+      cursor: null,
+      limit: null,
+    }),
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      changes.map(({ path, linkUpdate }) => [path, linkUpdate]),
+    ),
+    {
+      'Work/moved.md': false,
+      'edited.md': false,
+      'restored.md': false,
+      'made.md': false,
+      'index.md': true,
+    },
+  );
+});
+
+void test('a version that the app brings back is its own change, and not an undo', async () => {
+  const person = await signUp(database, 'app-restorer');
+  const { workspaceId } = person;
+  const actor = actorOf(person, workspaceId, 'owner');
+  const grantId = await connectApp(database, person, 'Paper Boat');
+  const app = { ...actor, appGrantId: grantId };
+  const plan = await writeNote(store, actor, workspaceId, 'plan.md', 'One');
+  const headAfter = async (writer: typeof actor, head: string, text: string) =>
+    valueOf(
+      await changeNote(store, writer, workspaceId, { ...plan, head }, { text }),
+    ).revisions[0]?.revisionId ?? assert.fail();
+  const edited = await headAfter(app, plan.head, 'Two');
+  const words = await headAfter(actor, edited, 'Two and my words');
+  const newest = async () =>
+    valueOf(
+      await listAppChanges(identities, actor, grantId, {
+        cursor: null,
+        limit: null,
+      }),
+    ).changes[0];
+
+  const byApp = await restoreNote(
+    store,
+    app,
+    workspaceId,
+    { ...plan, head: words },
+    edited,
+  );
+  const change = await newest();
+  assert.equal(change?.revisionId, byApp.head);
+  assert.equal(change.before?.revisionId, words);
+  assert.equal(change.file.headRevisionId, byApp.head);
+  assert.equal(change.file.restoredFrom, null);
+
+  const undone = await restoreNote(store, actor, workspaceId, byApp, words);
+  assert.equal((await newest())?.file.restoredFrom, words);
+
+  const text = 'Later words of the person';
+  await changeNotes(store, actor, workspaceId, [
+    { note: undone, text, path: 'plan.md', restoredFrom: byApp.head },
+  ]);
+  const later = (await newest())?.file;
+  assert.notEqual(later?.headRevisionId, undone.head);
+  assert.equal(later?.restoredFrom, null);
 });

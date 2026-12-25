@@ -159,9 +159,11 @@ const titles: PageTitles = {
   tasks: 'Tasks',
   notes: 'All notes',
   tags: 'Tags',
+  search: 'Search',
   trash: 'Trash',
   published: 'Published links',
   accounts: 'Accounts',
+  'app-changes': 'App changes',
   attention: 'Needs attention',
   share: 'Save shared item',
   settings: 'Settings',
@@ -273,7 +275,7 @@ await test('each page below a top-level view names the page above it', () => {
   for (const page of framePages)
     assert.equal(
       pageParents[page] === null,
-      ['tasks', 'notes', 'tags', 'trash', 'published'].includes(page),
+      ['tasks', 'notes', 'tags', 'search', 'trash', 'published'].includes(page),
       page,
     );
   assert.equal(backTarget('tasks', 'w1', null), null);
@@ -290,6 +292,10 @@ await test('a page goes back to the page above it', () => {
   });
   assert.deepEqual(backTarget('accounts', 'w1', null), {
     to: '/w/w1?settings=account',
+    label: 'Back to Settings',
+  });
+  assert.deepEqual(backTarget('app-changes', 'w1', null), {
+    to: '/w/w1?settings=api-keys-apps',
     label: 'Back to Settings',
   });
   assert.deepEqual(backTarget('history', 'w1', 'f1'), {

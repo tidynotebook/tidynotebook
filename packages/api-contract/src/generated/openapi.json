@@ -427,6 +427,96 @@
         }
       }
     },
+    "/api/account/connected-apps/{grantId}/changes": {
+      "get": {
+        "operationId": "listConnectedAppChanges",
+        "summary": "List the changes that a connected app made.",
+        "description": "Lists the file versions that one connected app made for this account, in all workspaces of the account, newest first. Another account gets 404, and so does this account after the access of the app ends. Task changes are not in the list. With MCP authorization off, this operation answers 404.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "description": "Opaque identifier of the consent of the app.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Position returned in nextCursor by the preceding page.",
+            "schema": {
+              "$ref": "#/components/schemas/ConnectedAppChangeCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of changes to return. Defaults to 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changes of a connected app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAppChangePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/account/consent": {
       "post": {
         "operationId": "acceptLegalDocuments",
@@ -1196,6 +1286,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/ShownAccount"
           }
         ],
         "requestBody": {
@@ -8440,6 +8533,160 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/tags": {
+      "get": {
+        "operationId": "listTags",
+        "summary": "List the tags of the live notes in a workspace.",
+        "description": "Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. The index keeps at most 200 tags of one note, with the levels above them, and the list leaves out the others. To read more than one page, pass nextCursor as cursor.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of tags to return. The default is 500.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page of this workspace.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tags/notes": {
+      "get": {
+        "operationId": "listTaggedNotes",
+        "summary": "List the live notes that have one tag.",
+        "description": "Lists the accepted live notes that have a tag or a tag below it, in the order of their paths. The tag area finds the notes with area/topic too. The case of a letter makes no difference. A tag that no note has gives an empty list. The index keeps at most 200 tags of one note. To read more than one page, pass nextCursor as cursor.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "description": "The tag to find, with or without its number sign.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^[^\\u0000]+$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of notes to return. The default is 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page for this tag.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TaggedNoteList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/tasks": {
       "get": {
         "operationId": "listTasks",
@@ -11085,6 +11332,17 @@
           "$ref": "#/components/schemas/Uuid"
         }
       },
+      "ShownAccount": {
+        "name": "accountId",
+        "in": "query",
+        "required": false,
+        "style": "form",
+        "explode": true,
+        "description": "The account whose settings the device shows. The request is refused when the session belongs to another account, for example because another tab signed in to it. A client that keeps no settings can leave it out.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
       "FolderFilter": {
         "name": "folder",
         "in": "query",
@@ -12170,6 +12428,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/BacklinkList"
+            }
+          }
+        }
+      },
+      "TagList": {
+        "description": "The tags of the live notes of a workspace.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagList"
+            }
+          }
+        }
+      },
+      "TaggedNoteList": {
+        "description": "The live notes that have one tag.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TaggedNoteList"
             }
           }
         }
@@ -15227,6 +15505,169 @@
             "format": "date-time",
             "readOnly": true,
             "description": "Last token issue of this pair, or null when no token is issued yet."
+          }
+        }
+      },
+      "ConnectedAppChange": {
+        "type": "object",
+        "description": "One file version that a connected app made for this account.",
+        "additionalProperties": false,
+        "required": [
+          "workspaceId",
+          "changesetId",
+          "revisionId",
+          "fileId",
+          "kind",
+          "path",
+          "deleted",
+          "at",
+          "before",
+          "linkUpdate",
+          "file"
+        ],
+        "properties": {
+          "workspaceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "changesetId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "revisionId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "fileId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "attachment"
+            ]
+          },
+          "path": {
+            "$ref": "#/components/schemas/FilePath"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "True when the app moved the file to Trash."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "description": "The version before this one, or null when the app created the file.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revisionId",
+                  "path",
+                  "deleted",
+                  "sameApp"
+                ],
+                "properties": {
+                  "revisionId": {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  "path": {
+                    "$ref": "#/components/schemas/FilePath"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "sameApp": {
+                    "type": "boolean",
+                    "description": "True when this app made that version too. The list then has it, on this page or on a later one."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkUpdate": {
+            "type": "boolean",
+            "description": "True when the server made this version to keep the links of the file, because the app moved another file in the same change."
+          },
+          "file": {
+            "type": "object",
+            "description": "The file as it is now.",
+            "additionalProperties": false,
+            "required": [
+              "headRevisionId",
+              "path",
+              "deleted",
+              "restoredFrom"
+            ],
+            "properties": {
+              "headRevisionId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "path": {
+                "$ref": "#/components/schemas/FilePath"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "restoredFrom": {
+                "description": "The version that a person or another app brought back in the current version, or null.",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "ConnectedAppChangeCursor": {
+        "type": "string",
+        "description": "Opaque position in the changes of a connected app.",
+        "minLength": 1,
+        "maxLength": 100,
+        "pattern": "^[0-9]{1,17}\\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "ConnectedAppChangePage": {
+        "type": "object",
+        "description": "One page of the changes that a connected app made.",
+        "additionalProperties": false,
+        "required": [
+          "clientName",
+          "changes",
+          "nextCursor"
+        ],
+        "properties": {
+          "clientName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name that the client claims, or null when no name is supplied."
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppChange"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectedAppChangeCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -22048,6 +22489,133 @@
             ],
             "readOnly": true,
             "description": "The state vector of the document at this revision, so a reader can ask for exactly the work that it lacks. Null for an attachment."
+          }
+        }
+      },
+      "TagCount": {
+        "type": "object",
+        "description": "One tag and how many live notes have it or a tag below it.",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "notes"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The spelling that most of these notes use, with no number sign."
+          },
+          "notes": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 1
+          }
+        }
+      },
+      "TagList": {
+        "type": "object",
+        "description": "The tags of the live notes in the order of their keys.",
+        "additionalProperties": false,
+        "required": [
+          "tags",
+          "nextCursor",
+          "notesToRead"
+        ],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/TagCount"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
+          },
+          "notesToRead": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
+          }
+        }
+      },
+      "TaggedNote": {
+        "type": "object",
+        "description": "One live note that has the requested tag or a tag below it.",
+        "additionalProperties": false,
+        "required": [
+          "fileId",
+          "path",
+          "revisionId"
+        ],
+        "properties": {
+          "fileId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          },
+          "path": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilePath"
+              }
+            ],
+            "readOnly": true
+          },
+          "revisionId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          }
+        }
+      },
+      "TaggedNoteList": {
+        "type": "object",
+        "description": "The live notes of one tag in the order of their paths.",
+        "additionalProperties": false,
+        "required": [
+          "notes",
+          "nextCursor",
+          "notesToRead"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TaggedNote"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
+          },
+          "notesToRead": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
           }
         }
       },

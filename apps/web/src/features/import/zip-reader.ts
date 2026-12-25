@@ -39,6 +39,8 @@ const localSignature = 0x04034b50;
 const endBytes = 22;
 const maxCommentBytes = 0xffff;
 
+export const tooManyFiles =
+  'There are too many files for one import. Import one folder at a time.';
 const damaged = 'This ZIP file is damaged. Make it again, then import it.';
 const tooLarge =
   'This ZIP file is too large. Put the files in smaller ZIP files and import each one.';

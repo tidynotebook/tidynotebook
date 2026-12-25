@@ -60,6 +60,7 @@ function storeWith(sessions: SessionRecord[]): WorkspaceAdminStore & {
       run({
         ...tx,
         connectedApps: () => Promise.resolve([]),
+        appChanges: () => Promise.resolve({ changes: [], nextCursor: null }),
         revokeConnectedApp: () => Promise.resolve(false),
         channels: fail,
         apiKeys: fail,

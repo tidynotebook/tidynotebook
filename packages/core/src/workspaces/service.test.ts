@@ -136,6 +136,7 @@ function createFakeStore(): FakeStore {
   ): Promise<T> => {
     const tx: AccountTransaction = {
       connectedApps: () => Promise.resolve([]),
+      appChanges: () => Promise.resolve({ changes: [], nextCursor: null }),
       revokeConnectedApp: () => Promise.resolve(false),
       channels: () => {
         throw new Error('Unexpected channel access.');
@@ -472,6 +473,18 @@ await test('an appearance outside the union is rejected', async () => {
     startView: null,
     display: defaultDisplayPreferences,
   });
+});
+
+await test('a change for another account than the one of the session is refused', async () => {
+  const store = createFakeStore();
+  const change = { spellCheck: false };
+  const other = await updatePreferences(store, actorFor(alice), change, bob);
+  assert.equal(!other.ok && other.error.code, 'forbidden');
+  assert.equal(store.preferences.size, 0);
+  const own = await updatePreferences(store, actorFor(alice), change, alice);
+  assert.equal(own.ok, true);
+  assert.equal(store.preferences.get(alice)?.spellCheck, false);
+  assert.equal(store.preferences.has(bob), false);
 });
 
 await test('a change keeps every setting that it does not name', async () => {

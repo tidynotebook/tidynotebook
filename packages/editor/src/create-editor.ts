@@ -54,11 +54,12 @@ import {
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
-import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
+import { tableMenuOpener, type TableMenuOpener } from './table-menu-request.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
 import { spellCheck } from './spell-check.ts';
 import { slashMenu, type SlashMenu } from './slash-menu.ts';
+import { noteTags, type NoteTagSource } from './note-tags.ts';
 
 /** Optional behavior beyond the required creation signature. */
 export type CreateEditorOptions = {
@@ -132,6 +133,11 @@ export type CreateEditorOptions = {
    * No slash menu opens when absent.
    */
   readonly slashMenu?: SlashMenu | undefined;
+  /**
+   * The tags of the workspace, and what opens one. When absent, a tag has its
+   * look and no action.
+   */
+  readonly tags?: NoteTagSource | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -258,7 +264,9 @@ export function createEditor(
       ...(options.onLinkPreview === undefined
         ? []
         : [linkPreview(options.onLinkPreview)]),
+      // After the keys of a link, so Alt+Enter opens a link first.
       saveKeymap,
+      noteTags(options.tags),
       editorCommands(),
       ...(options.slashMenu === undefined
         ? []

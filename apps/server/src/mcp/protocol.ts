@@ -216,6 +216,9 @@ function contractCall(
   };
 }
 
+const hasLeft = (request: FastifyRequest) => (): boolean =>
+  request.raw.socket.destroyed;
+
 export function createMcpProtocol(
   dependencies: McpDependencies,
 ): ProtocolAdapter {
@@ -229,7 +232,7 @@ export function createMcpProtocol(
         config.origin,
         asksNotToTrack(request.headers),
       ),
-      () => request.raw.socket.destroyed,
+      hasLeft(request),
     );
   return {
     protocol: 'mcp',
@@ -347,6 +350,7 @@ export function createToolHandler(
   call: ContractCall,
   onToolCalled?: ToolCallListener,
   doNotTrack = false,
+  clientLeft?: () => boolean,
 ): (message: CallToolRequest) => Promise<CallToolResult> {
   return async (message) => {
     const report = (outcome: ToolCallOutcome): void =>
@@ -373,7 +377,13 @@ export function createToolHandler(
     }
     try {
       const result = await withToolDelegation(grant, tool.operations, () =>
-        runTool(tool, message.params.arguments ?? {}, call, grant.grantId),
+        runTool(
+          tool,
+          message.params.arguments ?? {},
+          call,
+          grant.grantId,
+          clientLeft,
+        ),
       );
       report(result.isError === true ? 'failed' : 'ok');
       return result;
@@ -392,6 +402,7 @@ export function createMcpServer(
   origin: string,
   onToolCalled?: ToolCallListener,
   doNotTrack = false,
+  clientLeft?: () => boolean,
 ): Server {
   const server = new Server(
     {
@@ -422,7 +433,7 @@ export function createMcpServer(
   }));
   server.setRequestHandler(
     'tools/call',
-    createToolHandler(grant, tools, call, onToolCalled, doNotTrack),
+    createToolHandler(grant, tools, call, onToolCalled, doNotTrack, clientLeft),
   );
   return server;
 }
@@ -438,7 +449,15 @@ async function serve(
 ): Promise<ProtocolResult> {
   const doNotTrack = asksNotToTrack(request.headers);
   const factory = () =>
-    createMcpServer(grant, tools, call, origin, onToolCalled, doNotTrack);
+    createMcpServer(
+      grant,
+      tools,
+      call,
+      origin,
+      onToolCalled,
+      doNotTrack,
+      hasLeft(request),
+    );
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers))
     if (typeof value === 'string') headers.set(name, value);

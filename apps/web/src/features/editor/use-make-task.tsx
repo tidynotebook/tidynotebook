@@ -9,7 +9,7 @@ import { outlineOf, taskLines, type EditorView } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 import type { MadeNoteTasks } from '../tasks/make-note-tasks.ts';
 import { useMakeNoteTasks } from '../tasks/use-make-note-tasks.ts';
-import { headingLinks } from '../../lib/heading-link.ts';
+import { headingLinks } from '@tidynotebook/markdown';
 import { isMakeTaskKey } from '../../lib/make-task-key.ts';
 import { MakeTaskToast } from './make-task-toast.tsx';
 

@@ -2,7 +2,10 @@ import type { NoteSignals, SearchHit } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalSearchFile,
+  NoteList,
+  NoteSort,
   NoteUse,
+  RelatedNote,
   TagNotes,
 } from '@tidynotebook/sync';
 
@@ -34,8 +37,30 @@ export type DeviceSearchUse = {
 /** Asks for the tags of the notes that the worker holds. */
 export type DeviceTagsQuery = { readonly type: 'tags'; readonly id: number };
 
+/** Asks for the first notes of all that match, with each place. */
+export type DeviceListQuery = {
+  readonly type: 'list';
+  readonly id: number;
+  readonly query: string;
+  readonly sort: NoteSort;
+  readonly limit: number;
+};
+
+/** Asks for the notes that are about the same things as one note. */
+export type DeviceRelatedQuery = {
+  readonly type: 'related';
+  readonly id: number;
+  readonly fileId: string;
+  readonly limit: number;
+};
+
 export type DeviceSearchMessage =
-  DeviceSearchSync | DeviceSearchQuery | DeviceSearchUse | DeviceTagsQuery;
+  | DeviceSearchSync
+  | DeviceSearchQuery
+  | DeviceSearchUse
+  | DeviceTagsQuery
+  | DeviceListQuery
+  | DeviceRelatedQuery;
 
 export type DeviceSearchReply = {
   readonly type: 'hits';
@@ -53,6 +78,21 @@ export type DeviceTagsReply = {
   readonly complete: boolean;
 };
 
+export type DeviceListReply = NoteList & {
+  readonly type: 'list';
+  readonly id: number;
+  /** False when the warm up had not parsed every note, so a note can lack. */
+  readonly complete: boolean;
+};
+
+export type DeviceRelatedReply = {
+  readonly type: 'related';
+  readonly id: number;
+  readonly notes: readonly RelatedNote[];
+  /** False when the warm up had not parsed every note, so a note can lack. */
+  readonly complete: boolean;
+};
+
 /** One query that the worker could not answer. It keeps its notes. */
 export type DeviceSearchFailed = {
   readonly type: 'failed';
@@ -66,7 +106,20 @@ export type DeviceSearchFailed = {
 export type DeviceSearchWarmed = { readonly type: 'warmed' };
 
 export type DeviceSearchOutput =
-  DeviceSearchReply | DeviceTagsReply | DeviceSearchFailed | DeviceSearchWarmed;
+  | DeviceSearchReply
+  | DeviceTagsReply
+  | DeviceListReply
+  | DeviceRelatedReply
+  | DeviceSearchFailed
+  | DeviceSearchWarmed;
+
+/** A question about the notes that the worker holds, apart from a query. */
+export type DeviceQuestion =
+  DeviceTagsQuery | DeviceListQuery | DeviceRelatedQuery;
+
+/** The answers to a {@link DeviceQuestion}. */
+export type DeviceQuestionReply =
+  DeviceTagsReply | DeviceListReply | DeviceRelatedReply;
 
 /** Whether a filter such as `after:today` can answer otherwise after a change. */
 export function datesDiffer(before: NoteUse, after: NoteUse): boolean {

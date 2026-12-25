@@ -19,7 +19,8 @@
  *    queued save, and announces the misfit once.
  * 4. Submit the queued mutations in parent order through `pushQueue`, which
  *    freezes each mutation on first send, batches unsent chains atomically,
- *    branches on stale heads, and preserves anything the server refuses.
+ *    branches on stale heads, and preserves anything the server refuses. A
+ *    push that fails does not stop the pull of the same pass.
  * 5. Pull the server state through `pullPages`: stage a snapshot, fetch its
  *    immutable revisions, activate only when complete, then consume ordered
  *    changes until an empty page. A dirty working copy is never replaced.
@@ -61,14 +62,13 @@ import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
 import {
   SyncFailedError,
-  pushQueue,
-  readWithRetry,
   type PushOutcome,
   type QueueNetwork,
   type ServiceOutcome,
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
+import { readWithRetry } from './send.ts';
 import {
   isPausedSession,
   sessionCheckOf,
@@ -88,11 +88,8 @@ import {
   servedProtocolOfProblem,
   type ProtocolFit,
 } from './protocol.ts';
-import {
-  createTaskSender,
-  pushTaskQueue,
-  type TaskSender,
-} from './task-queue.ts';
+import { pushChanges } from './push.ts';
+import { createTaskSender, type TaskSender } from './task-queue.ts';
 import { toProblem } from './problem.ts';
 
 /** The generated body of one submitted revision. */
@@ -216,6 +213,8 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
+  /** Whether a new note keeps its name although another note has it. */
+  readonly keepsName?: SyncContext['keepsName'];
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -304,6 +303,16 @@ export function createSyncEngine(
     if (notice.kind === 'retry') connectionPending = true;
     announce(notice);
   };
+  const environment: Omit<SyncContext, 'signal'> = {
+    sleep,
+    random,
+    clock,
+    id: newId,
+    announce: report,
+    watchResponse: observeResponseProgress,
+    watchReturn: options.watchReturn,
+    keepsName: options.keepsName,
+  };
 
   /**
    * One session verification: whether the session serves this engine, or why
@@ -316,15 +325,7 @@ export function createSyncEngine(
   async function verifyOnce(signal: AbortSignal): Promise<SessionCheck> {
     try {
       const outcome = await readWithRetry(
-        {
-          signal,
-          sleep,
-          random,
-          id: newId,
-          announce: report,
-          watchResponse: observeResponseProgress,
-          watchReturn: options.watchReturn,
-        },
+        { ...environment, signal },
         (attempt) => operations.verifySession(attempt),
       );
       return outcome === null ? 'deferred' : sessionCheckOf(outcome, accountId);
@@ -499,13 +500,8 @@ export function createSyncEngine(
         try {
           const ctx: SyncContext = {
             owner: ownerId,
+            ...environment,
             signal: pass.signal,
-            sleep,
-            random,
-            id: newId,
-            announce: report,
-            watchResponse: observeResponseProgress,
-            watchReturn: options.watchReturn,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save. Nothing is sent before both
@@ -560,40 +556,25 @@ export function createSyncEngine(
           };
           const pull = (): Promise<PushOutcome> =>
             pullNew(local, accountId, workspaceId, network, ctx);
-          const notePush = await pushQueue(
+          const pushed = await pushChanges(
             local,
             accountId,
             workspaceId,
             pass.operations,
             ctx,
             pull,
+            async () => {
+              const session = await verifyOnce(signal);
+              if (session === 'other-account' || session === 'consent')
+                return 'access-lost';
+              return session === 'ok' ? pull() : session;
+            },
           );
-          const pushed =
-            notePush === 'done' &&
-            pass.operations.sendTask &&
-            syncProtocolVersion >= 2
-              ? await pushTaskQueue(
-                  local.tasks,
-                  accountId,
-                  workspaceId,
-                  pass.operations.sendTask,
-                  ctx,
-                  async () => {
-                    const session = await verifyOnce(signal);
-                    if (session === 'other-account' || session === 'consent')
-                      return 'access-lost';
-                    return session === 'ok' ? pull() : session;
-                  },
-                )
-              : notePush;
           if (pushed === 'paused' || pushed === 'access-lost') {
             if (!(await refusedRest(pushed, noteSession, signal))) return;
             continue;
           }
-          if (pushed === 'deferred') {
-            if (!(await retryRest(signal))) return;
-            continue;
-          }
+          const wakesOfPush = wakes;
           // One pass reads until an empty page proves the end of the feed. A
           // turn that ends before that proof asks for the next pass at once,
           // so a backlog drains after one wake with no later notice.
@@ -604,8 +585,11 @@ export function createSyncEngine(
             network,
             ctx,
             pagesPerTurn,
+            // After a push that failed, only a new wake can bring a save that
+            // goes. The save that failed would end each pull at its start.
             async () =>
-              wakeRequested && saveWaits(local, accountId, workspaceId),
+              (pushed === 'done' ? wakeRequested : wakes !== wakesOfPush) &&
+              saveWaits(local, accountId, workspaceId, clock()),
           );
           const pulled = read.outcome;
           let stuck = false;
@@ -637,7 +621,7 @@ export function createSyncEngine(
             }
           }
           if (
-            !(await (pulled === 'deferred' || stuck
+            !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
               : rest(interval(), signal)))
           )

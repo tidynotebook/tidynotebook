@@ -23,6 +23,11 @@ change the heading.
 Two notes in the same folder cannot have the same name. A name cannot contain
 `/` or `\`.
 
+If you make a note with no connection, another device can use its name first. The
+app then adds a number to the name of your new note, for example **Plan 2**. A
+daily note keeps its date as its name, so the app asks you in **Needs attention**
+instead.
+
 ## Put notes in a folder
 
 1. Select **New folder** at the top of the sidebar.
@@ -56,7 +61,9 @@ any more. Add it again under its new name.
 
 ## Group notes with tags
 
-Write `#` and a word anywhere in a note, for example `#recipe`. Notes in
+Write `#` and a word anywhere in a note, for example `#recipe`. While you type,
+the app offers the tags that you have. Click a tag in the text to see its notes,
+or press <kbd>Alt + Enter</kbd> with the cursor in it. Notes in
 different folders can have the same tag, and a note can have many tags.
 
 When a note has a tag, **Tags** shows in the sidebar below **All notes**.
@@ -66,8 +73,9 @@ the notes.
 - **Make a tag below another tag:** put `/` between the words, for example
   `#recipe/dinner`. The tag `#recipe` then also shows the notes of
   `#recipe/dinner`.
-- **Keep tags out of the text:** put them in a list at the start of the note,
-  between two lines of `---`, for example `tags: [recipe, family]`.
+- **Keep tags out of the text:** type `/` and choose **Properties**. This makes
+  a small block at the start of the note, between two lines of `---`. Write the
+  tags there, for example `tags: [recipe, family]`.
 - **Remove a tag:** delete it from the notes. A tag with no notes goes away.
 
 Capital letters do not make a different tag. A number such as `#12`, a colour
@@ -81,6 +89,11 @@ text.
 
 Links continue to work when you rename or move a note. To see which notes link
 to the open note, look at **Links to this note** in the panel on the right.
+
+Select **Related notes** under these links to see notes about the same things. They
+share rare words or tags with the open note, or link to the same notes. Each one
+says what it shares. The list comes from the notes on your device, and leaves out
+the notes that have a link to or from the open note.
 
 To read a linked note and stay in the open one, let the pointer rest on the link.
 A card shows the start of the note. On a phone, press the link and hold. With the

@@ -53,8 +53,11 @@ import { typedMarkers } from './typed-markers.ts';
 import { tableControls } from './table-controls.ts';
 import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
+import { choicesAsOwnSteps } from './completion-step.ts';
+import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
+import { tableLineKeys } from './table-line-keys.ts';
 
 /** Opens the find panel with its replace field. */
 export const openFindAndReplace = openReplacePanel;
@@ -94,10 +97,13 @@ export function editorCommands(): Extension {
     // The keyboard of a phone that opens over the text keeps the caret in
     // view.
     caretInView(),
+    enterAfterFullTag,
     autocompletion({
-      // The list of notes after `[[` and `](`, and the slash menu of the
-      // blocks (issue 259).
-      override: [noteLinkCompletion, slashMenuCompletion],
+      // The list of notes after `[[` and `](`, the tags after `#`, and the
+      // slash menu of the blocks (issue 259).
+      override: [noteLinkCompletion, tagCompletion, slashMenuCompletion].map(
+        choicesAsOwnSteps,
+      ),
       icons: false,
       activateOnTyping: true,
       closeOnBlur: true,
@@ -114,6 +120,7 @@ export function editorCommands(): Extension {
     // A table is a grid over its text: the caret stays in a cell, and the
     // edit of a person keeps the pipes of the table.
     tableGridEditing(),
+    tableLineKeys,
     // A caret never rests in a drawn bullet or task box. The filters run from
     // the last one registered, so this one runs before the table filter and a
     // caret it moves into a table still lands in a cell.

@@ -62,22 +62,10 @@
       "size": 257
     },
     {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "async function",
-      "size": 27
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "async function",
-      "size": 160
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/incremental-tools.ts",
       "match": "function `incrementalTool`",
-      "size": 227
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",
@@ -89,13 +77,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "function `withNoteBatch`",
-      "size": 255
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/server/src/mcp/read-tools.ts",
-      "match": "async function `readNotePage`",
-      "size": 33
+      "size": 253
     },
     {
       "rule": "max-lines-per-function",
@@ -161,19 +143,19 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/register.ts",
       "match": "File",
-      "size": 883
+      "size": 881
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/register.ts",
       "match": "function `registerOperations`",
-      "size": 258
+      "size": 256
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 269
+      "size": 229
     },
     {
       "rule": "max-lines-per-function",
@@ -227,13 +209,13 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 39
+      "size": 38
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 175
+      "size": 173
     },
     {
       "rule": "max-lines-per-function",
@@ -519,12 +501,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/attention/attention.tsx",
-      "match": "function `AttentionRoute`",
-      "size": 203
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/web/src/features/daily-notes/calendar.tsx",
       "match": "function `SidebarCalendar`",
       "size": 167
@@ -620,7 +596,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 879
+      "size": 876
     },
     {
       "rule": "max-lines-per-function",
@@ -674,7 +650,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 258
+      "size": 250
     },
     {
       "rule": "complexity",
@@ -691,7 +667,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "File",
-      "size": 858
+      "size": 852
     },
     {
       "rule": "max-lines-per-function",
@@ -703,7 +679,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/pending-commands.ts",
       "match": "function `applyPendingTasks`",
-      "size": 31
+      "size": 30
     },
     {
       "rule": "complexity",
@@ -859,7 +835,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 869
+      "size": 860
     },
     {
       "rule": "complexity",
@@ -871,13 +847,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 555
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/editor/src/keymaps.ts",
-      "match": "File",
-      "size": 888
+      "size": 549
     },
     {
       "rule": "max-lines-per-function",
@@ -901,7 +871,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-controls.ts",
       "match": "File",
-      "size": 816
+      "size": 803
     },
     {
       "rule": "complexity",
@@ -919,7 +889,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 2000
+      "size": 1970
     },
     {
       "rule": "max-lines",
@@ -943,7 +913,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function `createFileActionsSlice`",
-      "size": 373
+      "size": 364
     },
     {
       "rule": "max-lines-per-function",
@@ -952,16 +922,10 @@
       "size": 312
     },
     {
-      "rule": "complexity",
-      "file": "packages/storage-browser/src/local-store/queue.ts",
-      "match": "async function",
-      "size": 30
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 443
+      "size": 378
     },
     {
       "rule": "complexity",
@@ -1009,7 +973,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 320
+      "size": 286
     },
     {
       "rule": "complexity",
@@ -1051,7 +1015,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1944
+      "size": 1941
     },
     {
       "rule": "max-lines-per-function",
@@ -1075,7 +1039,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 210
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",
@@ -1099,13 +1063,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 399
+      "size": 398
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 174
+      "size": 173
     },
     {
       "rule": "complexity",
@@ -1129,13 +1093,13 @@
       "rule": "complexity",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 55
+      "size": 51
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 191
+      "size": 172
     },
     {
       "rule": "max-lines-per-function",
@@ -1147,7 +1111,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 342
+      "size": 325
     },
     {
       "rule": "max-lines-per-function",
