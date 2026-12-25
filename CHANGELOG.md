@@ -38,7 +38,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Changed
 
 - The app opens your notes after two seconds when the connection is too slow to answer, and also when the server is not available. ([PR 1242](https://github.com/tidynotebook/tidynotebook/pull/1242))
-- **Needs attention** now shows the name of the task and what you changed. ([PR 1288](https://github.com/tidynotebook/tidynotebook/pull/1288))
+- **Needs attention** now shows the name of the to-do and what you changed. ([PR 1288](https://github.com/tidynotebook/tidynotebook/pull/1288))
 - Move a full section, a line of a paragraph, a quote, a table or its row with <kbd>Alt + Up</kbd> and <kbd>Alt + Down</kbd>, or with the arrow buttons above the note. Before, only an item of a list moved as a whole. ([PR 1268](https://github.com/tidynotebook/tidynotebook/pull/1268))
 - The format buttons above a note stand in groups, and on many phones you can see that the row scrolls. ([PR 1272](https://github.com/tidynotebook/tidynotebook/pull/1272))
 - The list of the notes that you opened last, and the open and empty folders of the sidebar, now belong to one account. A sign-out removes them from the device. ([PR 1273](https://github.com/tidynotebook/tidynotebook/pull/1273), [PR 1277](https://github.com/tidynotebook/tidynotebook/pull/1277))
