@@ -67,12 +67,15 @@ function edited(
   state: EditorState,
   edit: TableEdit,
   pos: number,
+  client: number,
 ): Uint8Array {
   const spec = tableEditSpec(state, edit, pos);
   // A column that is already in its new place gives no change.
   if (spec === null) return start;
   const session = openDocumentSession(start);
   const { text } = editorBinding(session);
+  assert.ok(text.doc);
+  text.doc.clientID = client;
   let moved = 0;
   state.update(spec).changes.iterChanges((from, to, _fromB, _toB, insert) => {
     if (to > from) text.delete(from + moved, to - from);
@@ -84,7 +87,12 @@ function edited(
   return update;
 }
 
-/** The merged text after two people edit a random cell of one table. */
+/**
+ * The merged text after two people edit a random cell of one table.
+ *
+ * The client numbers decide the order of two inserts at one place, so they come
+ * from the seed too. A run is then the same each time.
+ */
 function mergedEdits(
   source: string,
   random: ReturnType<typeof seededRandom>,
@@ -96,12 +104,16 @@ function mergedEdits(
     .filter((row) => row.kind !== 'delimiter')
     .flatMap((row) => row.cells.map((cell) => cell.textFrom));
   const start = startDocument(source);
-  const session = openDocumentSession(
-    edited(start, state, first, spots[random.below(spots.length)] ?? 0),
-  );
-  session.applyRemote(
-    edited(start, state, second, spots[random.below(spots.length)] ?? 0),
-  );
+  const by = (edit: TableEdit, client: number): Uint8Array =>
+    edited(
+      start,
+      state,
+      edit,
+      spots[random.below(spots.length)] ?? 0,
+      client + 2 * random.below(1000),
+    );
+  const session = openDocumentSession(by(first, 1));
+  session.applyRemote(by(second, 2));
   const merged = session.text();
   session.destroy();
   return merged;
@@ -143,6 +155,22 @@ const columnPairs: readonly Pair[] = [
   ['center and align', alignColumnEdit('center'), alignColumnEdit('right')],
 ];
 
+/** Two moves can mix the columns or write a cell two times. */
+const canMixColumns = 'move and move';
+
+/** The text of each cell between two pipes, row by row, without the dash line. */
+const cellTexts = (
+  state: EditorState,
+  pos: number,
+): readonly (readonly string[])[] =>
+  (tableAt(state, pos)?.rows ?? [])
+    .filter((row) => row.kind !== 'delimiter')
+    .map((row) =>
+      row.cells
+        .filter(({ to }) => to < row.to)
+        .map(({ textFrom, textTo }) => state.sliceDoc(textFrom, textTo)),
+    );
+
 for (const [name, first, second] of columnPairs)
   void test(`a repair makes the table again after ${name} of two people`, () => {
     let repaired = 0;
@@ -159,27 +187,33 @@ for (const [name, first, second] of columnPairs)
         );
         assert.ok(spec, merged);
         const state = parsedWhole(broken.update(spec).state);
-        const table = tableAt(state, at);
-        assert.ok(table, `${merged}\n=>\n${state.doc.toString()}`);
+        const change = `round ${round}\n${merged}\n=>\n${state.doc.toString()}`;
+        assert.ok(tableAt(state, at), change);
         const withoutDashes = (text: string): string =>
           text.replace(/^[|:\- ]*-[|:\- ]*$/m, '');
         assert.equal(
           withoutDashes(state.doc.toString()),
           withoutDashes(merged),
         );
-        const [header, ...body] = table.rows
-          .filter((row) => row.kind !== 'delimiter')
-          .map((row) =>
-            row.cells.map(({ textFrom, textTo }) =>
-              state.sliceDoc(textFrom, textTo),
-            ),
-          );
-        const isRight = body.every((row) =>
-          row.every(
-            (cell, x) => cell === '' || cell.endsWith(header?.[x] ?? '?'),
-          ),
-        );
-        assert.ok(isRight, state.doc.toString());
+        const [header = [], ...rows] = cellTexts(state, at);
+        const [, ...before] = cellTexts(stateOf(source), 3);
+        assert.equal(rows.length, before.length, change);
+        for (const [y, row] of rows.entries()) {
+          const shown = row.slice(0, header.length);
+          for (const cell of before[y] ?? [])
+            assert.ok(
+              shown.includes(cell) ||
+                !header.some((title) => title !== '' && cell.endsWith(title)),
+              `${cell} is lost in ${change}`,
+            );
+          if (name !== canMixColumns)
+            assert.ok(
+              row.every(
+                (cell, x) => cell === '' || cell.endsWith(header[x] ?? '?'),
+              ),
+              change,
+            );
+        }
         repaired += 1;
       }
     }
