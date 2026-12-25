@@ -11,6 +11,24 @@ const sameAnswerMs = 60_000;
 
 const mostAnswers = 1_000;
 
+/**
+ * How many searches by words run at the same time. Each one needs much of the
+ * processor of the database, so more of them would make the saves slow.
+ */
+const mostAtOnce = 4;
+let running = 0;
+
+/** Takes a place for a search by words. A `next` page always gets one. */
+export function startWords(next: boolean): boolean {
+  if (!next && running >= mostAtOnce) return false;
+  running += 1;
+  return true;
+}
+
+export function endWords(): void {
+  running -= 1;
+}
+
 /** The workspaces that rest, each with the end of its rest. */
 const resting = new Map<string, number>();
 const stopped = new Set<string>();

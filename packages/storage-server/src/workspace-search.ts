@@ -1,6 +1,7 @@
 /**
  * The search of one workspace: by the words of the notes, with the rules of a
- * device, or with the text index when that search cannot answer in time.
+ * device, or with the text index when that search cannot answer in time or when
+ * many of them run.
  *
  * A caller reads the pages of a search with the same query again and again. So
  * the kind of search that gave the first page gives the next ones too.
@@ -16,7 +17,12 @@ import {
 import { splitExcerpt } from './excerpt.ts';
 import { searchNotes } from './note-search.ts';
 import { conditionsOf } from './search-conditions.ts';
-import { lastKind, rememberKind } from './search-state.ts';
+import {
+  endWords,
+  lastKind,
+  rememberKind,
+  startWords,
+} from './search-state.ts';
 import { wholeWordsPattern } from './text-patterns.ts';
 
 /** Reads the words and the filters of a query, with the days of the person. */
@@ -68,7 +74,7 @@ async function filteredNotes(
          select from unnest($9::text[]) as refused(pattern)
          where s.body ~ refused.pattern or f.path ~ refused.pattern)
      order by f.updated_at desc, f.path
-     limit $10 /* not null: revision_id */`,
+     limit $10 /* not null: file_id, path, revision_id */`,
     [
       workspaceId,
       among,
@@ -134,17 +140,14 @@ export async function searchWorkspace(
   now = Date.now(),
 ): Promise<readonly SearchHit[]> {
   const last = lastKind(workspaceId, query, limit);
-  const found =
-    last === 'text'
-      ? null
-      : await searchNotes(
-          client,
-          workspaceId,
-          query,
-          limit,
-          now,
-          last === 'words',
-        );
+  const next = last === 'words';
+  let found: readonly SearchHit[] | null = null;
+  if (last !== 'text' && startWords(next))
+    try {
+      found = await searchNotes(client, workspaceId, query, limit, now, next);
+    } finally {
+      endWords();
+    }
   rememberKind(workspaceId, query, limit, found === null ? 'text' : 'words');
   return found ?? searchTexts(client, workspaceId, query, limit, now);
 }

@@ -504,6 +504,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { head: string | null; epoch: number; role: string; writable: boolean; color_slot: number; };
   };
+  "select f.id as file_id, f.path, f.head_revision_id as revision_id\n     from files f\n     left join search_index s\n       on s.workspace_id = f.workspace_id and s.file_id = f.id\n     left join note_terms t\n       on t.workspace_id = f.workspace_id and t.file_id = f.id\n      and t.revision_id = f.head_revision_id\n     left join note_tags g\n       on g.workspace_id = f.workspace_id and g.file_id = f.id\n      and g.revision_id = f.head_revision_id\n     where f.workspace_id = $1 and f.kind = 'note' and not f.deleted\n       and f.head_revision_id is not null\n       and ($2::uuid[] is null or f.id = any($2))\n       and ($3::text[] is null or substring(f.path from '^(?:.*/)?') = any($3))\n       and ($4::timestamptz is null or f.updated_at >= $4)\n       and ($5::timestamptz is null or f.updated_at < $5)\n       and ($6::text[] is null or array_to_string(t.holds, ' ') = any($6))\n       and ($7::text[] is null or g.keys @> $7)\n       and ($8::text[] is null or not g.keys && $8)\n       and not exists (\n         select from unnest($9::text[]) as refused(pattern)\n         where s.body ~ refused.pattern or f.path ~ refused.pattern)\n     order by f.updated_at desc, f.path\n     limit $10 /* not null: file_id, path, revision_id */": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | number | bigint | null];
+    row: { file_id: string; path: string; revision_id: string; };
+  };
   "select feature, reason, disabled_at as at from notesapp_disabled_features() /* not null: feature, reason, at */": {
     values: readonly [];
     row: { feature: string; reason: string; at: Date; };
@@ -516,9 +520,9 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null];
     row: { fileId: string; revisionId: string; text: string; };
   };
-  "select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */": {
-    values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null, string | null, readonly (string | null)[] | null, readonly (number | null)[] | null, number | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
-    row: { file_id: string; path: string; revision_id: string; changed_at: Date; length: number; terms: unknown; held: (string)[]; body: string | null; };
+  "select file_id, path, revision_id, changed_at, length, terms, typed, together, holding from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) /* not null: file_id, path, revision_id, changed_at, length, typed, together, holding[] */": {
+    values: readonly [string | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null, string | null, readonly (string | null)[] | null, number | null, number | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
+    row: { file_id: string; path: string; revision_id: string; changed_at: Date; length: number; terms: unknown; typed: boolean; together: boolean; holding: (number)[] | null; };
   };
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
     values: readonly [string | null, string | null, number | null];
@@ -1152,8 +1156,8 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { matches: boolean | null; };
   };
-  "select s.file_id,\n              case when length(s.body) <= $4 then s.body\n                   else substr(s.body, greatest(1, strpos(lower(s.body), $3) - 1000), $4)\n              end as body\n       from search_index s\n       where s.workspace_id = $1 and s.file_id = any($2::uuid[]) /* not null: body */": {
-    values: readonly [string | null, readonly (string | null)[] | null, string | null, number | null];
+  "select s.file_id, coalesce(part.body, s.body) as body\n       from search_index s\n       left join lateral (\n         with pieces as materialized (\n           select cut.at, cut.piece[1] as piece,\n                  cut.piece[1] || lead(cut.piece[1], 1, '') over (order by cut.at) as seen\n           from regexp_matches(s.body, '.{1,120}', 'g')\n             with ordinality as cut(piece, at)\n         ), best as (\n           select pieces.at\n           from pieces\n           order by (\n             select sum(case\n               when pieces.seen !~ (asked.pattern collate \"C\") then 0\n               when pieces.seen ~ ('(?<![[:alnum:]])(?:' || asked.pattern || ')' collate \"C\") then 1\n               else 0.1 end)\n             from unnest($3::text[]) as asked(pattern)\n           ) desc, pieces.at\n           limit 1\n         )\n         select string_agg(pieces.piece, '' order by pieces.at) as body\n         from pieces, best\n         where pieces.at between best.at - 1 and best.at + 4\n       ) part on length(s.body) > $4\n       where s.workspace_id = $1 and s.file_id = any($2::uuid[]) /* not null: file_id, body */": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
     row: { file_id: string; body: string; };
   };
   "select scope, version::text, key_marker as \"keyMarker\", upload_id_marker as \"uploadIdMarker\", client_order as \"clientOrder\"\n           from notesapp_next_archive_multipart_scan($1) /* not null: scope, version, clientOrder */": {
@@ -1184,9 +1188,9 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null, number | null, string | number | bigint | null];
     row: { state: string | null; other_disk_bytes: string | null; };
   };
-  "select term, notes, inside, near from public.notesapp_search_words($1, $2, $3, $4, $5, $6) /* not null: term, notes, inside, inside[], near, near[] */": {
-    values: readonly [string | null, readonly (string | null)[] | null, readonly (boolean | null)[] | null, readonly (boolean | null)[] | null, number | null, number | null];
-    row: { term: string; notes: number; inside: (string)[]; near: (string)[]; };
+  "select term, inside, near from public.notesapp_search_words($1, $2, $3, $4, $5) /* not null: term, inside, inside[], near, near[] */": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (boolean | null)[] | null, readonly (boolean | null)[] | null, number | null];
+    row: { term: string; inside: (string)[]; near: (string)[]; };
   };
   "select terms_version, privacy_version, accepted_at\n             from account_consents where account_id = $1 for update": {
     values: readonly [string | null];
@@ -1215,6 +1219,10 @@ export type Queries = {
   "select workspace_id, owner_account_id from public.notesapp_publication_by_token($1)": {
     values: readonly [string | null];
     row: { workspace_id: string | null; owner_account_id: string | null; };
+  };
+  "select zone from public.notesapp_search_state($1) /* not null: zone */": {
+    values: readonly [string | null];
+    row: { zone: string; };
   };
   "update account_consents\n                    set terms_version = $2, privacy_version = $3,\n                        accepted_at = now()\n                  where account_id = $1 and terms_version = $4\n                    and privacy_version = $5\n                  returning account_id": {
     values: readonly [string | null, string | null, string | null, string | null, string | null];

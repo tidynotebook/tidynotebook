@@ -27,12 +27,7 @@ import {
   type SearchHit,
 } from '@tidynotebook/core';
 import { localTimeoutStatement } from './database-workloads.ts';
-import {
-  folderPlace,
-  longestTerm,
-  quoted,
-  titlePlace,
-} from './note-terms.ts';
+import { folderPlace, longestTerm, quoted, titlePlace } from './note-terms.ts';
 import { queryBatch } from './pool.ts';
 import {
   conditionsOf,
@@ -317,7 +312,7 @@ async function hitsOf(
          from pieces, best
          where pieces.at between best.at - 1 and best.at + 4
        ) part on length(s.body) > $4
-       where s.workspace_id = $1 and s.file_id = any($2::uuid[]) /* not null: body */`,
+       where s.workspace_id = $1 and s.file_id = any($2::uuid[]) /* not null: file_id, body */`,
       [
         workspaceId,
         found.map(({ fileId }) => fileId),
