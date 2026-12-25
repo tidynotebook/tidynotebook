@@ -56,7 +56,7 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
-import { startPass } from './engine-pass.ts';
+import { startPass, type EnginePass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
@@ -300,9 +300,12 @@ function createTurn(
   };
 }
 
-/** The time until a busy server takes to-dos back, when it named one. */
-const untilReturn = ({ returnsAt = 0 }: ServerHistory, now: number): number =>
-  returnsAt > now ? returnsAt - now : Infinity;
+/** The shortest of these times and the one that a busy server named. */
+const soonest = (
+  { returnsAt = 0 }: ServerHistory,
+  now: number,
+  ...times: readonly number[]
+): number => Math.min(...times, returnsAt > now ? returnsAt - now : Infinity);
 
 const newHistory = ({ mayWrite }: EngineOptions): ServerHistory => ({
   isUnchecked: true,
@@ -427,14 +430,12 @@ export function createSyncEngine(
     }
   }
 
-  const untilSave = (): Promise<number> =>
-    msUntilNextSave(local, accountId, workspaceId, clock());
+  const untilSave = ({ startedAt }: EnginePass): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, startedAt, clock());
 
   /** A failed pass uses the polling rest even with a live notice stream. */
-  function retryRest(signal: AbortSignal): Promise<boolean> {
-    const longest = Math.min(pollIntervalMs, untilReturn(history, clock()));
-    return rest(Math.min(interval(), longest), signal);
-  }
+  const retryRest = (signal: AbortSignal): Promise<boolean> =>
+    rest(soonest(history, clock(), interval(), pollIntervalMs), signal);
 
   /**
    * The rest of a session that serves no sync. The application must read a
@@ -517,7 +518,7 @@ export function createSyncEngine(
         turn.begin();
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
-        const pass = startPass(signal, lease, operations);
+        const pass = startPass(signal, lease, operations, clock());
         try {
           const ctx: SyncContext = {
             owner: ownerId,
@@ -642,7 +643,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(Math.min(interval(), await untilSave()), signal)))
+              : rest(Math.min(interval(), await untilSave(pass)), signal)))
           )
             return;
         } catch (error: unknown) {

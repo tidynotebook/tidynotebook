@@ -3,6 +3,7 @@ import type { EngineOperations, LeaseGate } from './engine.ts';
 /** One pass of an engine, whose requests end with it. */
 export type EnginePass = {
   readonly signal: AbortSignal;
+  readonly startedAt: number;
   /** The operations of the engine. Each save asks for the lease first. */
   readonly operations: EngineOperations;
   /** Whether the pass ended because the tab lost the lease before a save. */
@@ -22,6 +23,7 @@ export function startPass(
   run: AbortSignal,
   lease: LeaseGate,
   operations: EngineOperations,
+  startedAt: number,
 ): EnginePass {
   const pass = new AbortController();
   let leaseLost = false;
@@ -47,6 +49,7 @@ export function startPass(
   const { sendTask, returnTasks } = operations;
   return {
     signal: pass.signal,
+    startedAt,
     operations: {
       ...operations,
       commit: whenHeld((input, signal) => operations.commit(input, signal)),

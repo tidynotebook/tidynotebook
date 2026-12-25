@@ -14,9 +14,12 @@ function plainLine(text: string): string | null {
     : line;
 }
 
-/** The favourite of a query, or `null` for a query that cannot be one. */
+/**
+ * The favourite of a query, or `null` for a query that cannot be one. More
+ * spaces find the same notes, so they make no second favourite.
+ */
 export function savedSearchOf(query: string): SavedSearch | null {
-  const line = plainLine(query);
+  const line = plainLine(query.replace(/\s+/g, ' '));
   return line === null ? null : { kind: 'search', query: line, name: line };
 }
 

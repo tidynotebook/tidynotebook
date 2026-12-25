@@ -600,12 +600,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/oauth/consent-view.tsx",
-      "match": "function `OAuthConsentView`",
-      "size": 152
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
       "size": 207
@@ -1063,7 +1057,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 300
+      "size": 298
     },
     {
       "rule": "max-lines-per-function",

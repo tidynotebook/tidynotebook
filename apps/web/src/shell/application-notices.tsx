@@ -16,6 +16,9 @@ import {
 import { useOnline } from '../features/editor/use-online.ts';
 import { planActionPath } from '../lib/hosted-plan.ts';
 import { syncStateIsQuiet } from '../lib/sync-state.ts';
+import { pageInput } from '../pwa/input-hold.ts';
+import { describeStorageFailure } from '../pwa/lifecycle.ts';
+import { storeAndHold, UpdateFailedError } from '../pwa/update.ts';
 import { UpdateNotice } from './pwa-notices.tsx';
 import { usePersistentStorage } from './use-persistent-storage.ts';
 import type { ShellFrameModel } from './use-shell-frame.ts';
@@ -58,6 +61,37 @@ function FailureNotice({
         {action}
       </Button>
     </Notice>
+  );
+}
+
+/** Offers the reload that starts the sync, after each typed word is stored. */
+function SyncNotLoadedNotice({
+  onFlushDrafts,
+}: {
+  readonly onFlushDrafts: () => Promise<void>;
+}) {
+  const [problem, setProblem] = useState<string | null>(null);
+  const reload = async (): Promise<void> => {
+    try {
+      await storeAndHold({ input: pageInput(), flushDrafts: onFlushDrafts });
+      window.location.reload();
+    } catch (failure) {
+      setProblem(
+        failure instanceof UpdateFailedError
+          ? failure.message
+          : describeStorageFailure(failure),
+      );
+    }
+  };
+  return (
+    <FailureNotice
+      message={
+        problem ??
+        'Sync did not load. Your work is on this device. Reload to send it.'
+      }
+      action="Reload"
+      run={() => void reload()}
+    />
   );
 }
 
@@ -132,11 +166,7 @@ export function ApplicationNotices({
         onStopQueue={syncSession.stop}
       />
       {sync.state.kind === 'not-loaded' && (
-        <FailureNotice
-          message="Sync did not load. Your work is on this device. Reload to send it."
-          action="Reload"
-          run={() => window.location.reload()}
-        />
+        <SyncNotLoadedNotice onFlushDrafts={flushNoteDraft} />
       )}
       <Suspense fallback={null}>
         <SharedItemNotice frame={frame} />

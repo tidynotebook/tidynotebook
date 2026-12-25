@@ -12,6 +12,11 @@ export type ConnectedAppRecord = {
   readonly lastUsedAt: string | null;
 };
 
+/** The part of a name that a person can read. Keys and apps use one rule. */
+export function withoutHiddenCharacters(name: string): string {
+  return name.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '');
+}
+
 export function listConnectedApps(
   store: WorkspaceAdminStore,
   actor: Actor,
