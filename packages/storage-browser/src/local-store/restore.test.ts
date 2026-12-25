@@ -292,6 +292,48 @@ await test('two tabs that restore a note at the same time bring it back one time
   assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
 });
 
+for (const isSent of [false, true])
+  await test(`a restore ends the deletion that closed another tab, sent: ${isSent}`, async (t) => {
+    const { store, draft, accept, trash, restore, waiting } = await heldNote(t);
+    const deletion = await trash();
+    if (isSent) await accept(deletion);
+    await store.saveDraft({
+      ...draft('Text of the tab'),
+      workingCopyId: 'tab',
+      knownPath: 'Plan.md',
+    });
+    const back = await restore();
+    const wait = (await waiting()).find(({ id }) => id === idOf(back));
+    assert.equal(wait?.restoredFrom, idOf(deletion));
+    assert.deepEqual(wait.parents, [idOf(deletion)]);
+    if (!isSent) await accept(deletion);
+    await accept(back);
+    const left = await store.readDraft(...place, 'tab');
+    assert.equal(left?.text, 'Text of the tab');
+  });
+
+for (const [name, path, restored] of [
+  ['keeps a newer name', 'Plan.md', 'New.md'],
+  ['takes the name of that tab', 'Trip.md', 'Trip.md'],
+] as const)
+  await test(`a restore after the close of another tab ${name}`, async (t) => {
+    const { store, draft, accept, trash, restore, shown } = await heldNote(t);
+    const [renamed] = await store.moveFiles(...place, [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    assert.ok(renamed);
+    await accept(renamed);
+    await trash();
+    await store.saveDraft({
+      ...draft('Text'),
+      workingCopyId: 'tab',
+      path,
+      knownPath: 'Plan.md',
+    });
+    await restore();
+    assert.deepEqual(await shown(), [restored, false, 'Text']);
+  });
+
 await test('a restore follows a deletion that another tab made meanwhile', async (t) => {
   const { store, open, accept, trash, shown, waiting } = await heldNote(t);
   await accept(await trash());
