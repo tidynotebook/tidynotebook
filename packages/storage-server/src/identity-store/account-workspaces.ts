@@ -28,11 +28,14 @@ export function accountWorkspaces(
       const rows = await client.query(
         `select page.*,
             (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count,
-            (select owner.account_id from memberships owner
-              where owner.workspace_id = page.id and owner.role = 'owner' limit 1) as owner_account_id
+            case when page.role <> 'owner' and page.owner_account_id is not null then
+              (select coalesce(member.display_name, member.email)
+                 from notesapp_workspace_member_page(page.id, null, page.owner_account_id) member) end as owner_name
            from (
              select w.id, w.name, w.personal, w.icon_text, w.icon_color,
-                    notesapp_member_role(w.id) as role
+                    notesapp_member_role(w.id) as role,
+                    (select owner.account_id from memberships owner
+                      where owner.workspace_id = w.id and owner.role = 'owner' limit 1) as owner_account_id
                from memberships m
                join workspaces w on w.id = m.workspace_id
               where m.account_id = $1
@@ -58,6 +61,7 @@ export function accountWorkspaces(
         ...(row.owner_account_id === null
           ? {}
           : { ownerAccountId: row.owner_account_id }),
+        ...(row.owner_name === null ? {} : { ownerName: row.owner_name }),
         ...(row.member_count > 1 ? { memberCount: row.member_count } : {}),
         ...customIconPart(storedIcon(row)),
       }));

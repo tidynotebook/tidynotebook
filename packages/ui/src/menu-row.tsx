@@ -63,7 +63,11 @@ export function MenuRow({
       aria-checked={item.selected}
       aria-haspopup={item.submenu ? 'menu' : undefined}
       aria-label={item.detail === undefined ? undefined : item.label}
-      aria-description={item.detail}
+      aria-description={
+        item.detail !== undefined && typeof item.hint === 'string'
+          ? `${item.hint}, ${item.detail}`
+          : item.detail
+      }
       tabIndex={tabIndex}
       data-menu-row={item.id}
       data-menu-input={showFocus ? 'keyboard' : 'pointer'}

@@ -31,7 +31,10 @@ On Tidy Notebook cloud, you need the Pro plan to share. See
 
 Each person gets an email with a link that works for 7 days. A person without an
 account can make one from the link. When they accept, the workspace shows in
-their list.
+their list, with your name below it.
+
+A link to a note opens only for the people in its workspace. Other people see
+**You cannot open this workspace**, so invite them first.
 
 If your server does not send email, the app shows you the link. Copy it and send
 it yourself.
