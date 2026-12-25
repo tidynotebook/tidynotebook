@@ -95,32 +95,46 @@ function joinLists(nodes: readonly RootContent[]): RootContent[] {
   return [...joined, ...gap];
 }
 
+type Line = {
+  readonly nodes: readonly RootContent[];
+  /** The item of a checkbox whose words come in the next block. */
+  readonly open: Element | null;
+};
+
+/** One line, with a list for each checkbox in it. */
+function lineOf(line: readonly RootContent[]): Line {
+  if (!line.some(holdsBox)) return { nodes: line, open: null };
+  const nodes: RootContent[] = [];
+  let open: Element | null = null;
+  for (const { box, words } of piecesOf(line)) {
+    const empty = words.every(isBlank);
+    if (box !== null) {
+      const item = itemOf(box, words);
+      open = empty ? item : null;
+      nodes.push(elementOf('ul', [item], { className: [linesClass] }));
+    } else if (!empty) {
+      open = null;
+      nodes.push(elementOf('div', words));
+    }
+  }
+  return { nodes, open };
+}
+
 /** The blocks with a list in the place of each line that has a checkbox. */
 export function withToDos(nodes: readonly RootContent[]): RootContent[] {
   const found: RootContent[] = [];
   let line: RootContent[] = [];
-  /** The item of a checkbox whose words come in the next block. */
-  let open: Element | null = null;
-  const endLine = () => {
-    if (!line.some(holdsBox)) for (const node of line) found.push(node);
-    else
-      for (const { box, words } of piecesOf(line))
-        if (box !== null) {
-          const item = itemOf(box, words);
-          open = words.every(isBlank) ? item : null;
-          found.push(elementOf('ul', [item], { className: [linesClass] }));
-        } else if (!words.every(isBlank)) {
-          open = null;
-          found.push(elementOf('div', words));
-        }
+  const endLine = (): Element | null => {
+    const { nodes: ended, open } = lineOf(line);
+    for (const node of ended) found.push(node);
     line = [];
+    return open;
   };
   for (const node of nodes)
     if (isBlock(node)) {
-      endLine();
+      const open = endLine();
       if (open === null || isList(node)) found.push(node);
       else open.children.push(node);
-      open = null;
     } else line.push(node);
   endLine();
   return joinLists(found);
