@@ -44,12 +44,8 @@ export { showFoundPlace } from './found-place.ts';
 export type { NoteTagSource, TagChoice } from './note-tags.ts';
 export { noteLinkText } from './completion.ts';
 export { openFindAndReplace, setNoteLinkSource } from './extensions.ts';
-export type {
-  FormatAction,
-  FormatActionId,
-  FormatScope,
-  TableActionId,
-} from './keymaps.ts';
+export type { FormatAction, FormatActionId, FormatScope } from './keymaps.ts';
+export type { TableActionId } from './table-actions.ts';
 export {
   formatActionApplies,
   formatActionOf,
@@ -61,7 +57,7 @@ export type {
   ScreenRect,
   TableMenuOpener,
   TableMenuRequest,
-} from './table-controls.ts';
+} from './table-menu-request.ts';
 export { tableControlLabels } from './table-controls.ts';
 export type { FormatContext } from './format-context.ts';
 export { plainTextContext } from './format-context.ts';

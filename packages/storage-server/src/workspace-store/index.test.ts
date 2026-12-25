@@ -19,6 +19,7 @@ import {
 import {
   actorOf,
   addMember,
+  connectApp,
   signUp,
   type TestAccount,
 } from '../../testing/accounts.ts';
@@ -81,17 +82,7 @@ void test('history marks the save of an app only for its owner, with a name unti
   const { actor, workspaceId } = person;
   const member = await signUp(database, 'reader');
   await addMember(database, workspaceId, member, 'editor');
-  const appGrantId = randomUUID();
-  await database.admin.query(
-    `insert into auth_oauth_client (id, client_id, name, redirect_uris, scopes, created_at)
-     values (gen_random_uuid(), 'app-with-name', 'Paper Boat', '{}', '{notes:write}', now())`,
-  );
-  await database.admin.query(
-    `insert into auth_oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
-     select $2, 'app-with-name', auth_user_id, '{notes:read,notes:write}', now(), now()
-     from account_identities where account_id = $1`,
-    [person.accountId, appGrantId],
-  );
+  const appGrantId = await connectApp(database, person, 'Paper Boat');
   const app = { ...actor, appGrantId };
   const note = await writeNote(store, app, workspaceId, 'app.md', 'One');
   const marks = async (reader: Actor) =>

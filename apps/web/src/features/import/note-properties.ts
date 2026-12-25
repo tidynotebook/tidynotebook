@@ -15,11 +15,14 @@ export function noteProperties({
   created,
   edited = '',
   pinned = false,
+  source = '',
 }: {
   readonly labels: readonly string[];
   readonly created: string;
   readonly edited?: string;
   readonly pinned?: boolean;
+  /** The address of the page that the note shows. */
+  readonly source?: string;
 }): string {
   const tags = labels
     .map((label) => label.trim())
@@ -33,6 +36,7 @@ export function noteProperties({
     ...(created === '' ? [] : [`created: ${created}`]),
     ...(edited === '' ? [] : [`edited: ${edited}`]),
     ...(pinned ? ['pinned: true'] : []),
+    ...(source === '' ? [] : [`source: ${JSON.stringify(source)}`]),
   ];
   return lines.length === 0 ? '' : `---\n${lines.join('\n')}\n---\n\n`;
 }

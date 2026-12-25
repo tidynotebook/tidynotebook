@@ -31,6 +31,42 @@ export const portableLinkSources = `SELECT f.id AS "fileId", f.path, f.head_revi
   WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'
     AND f.id = ANY($2::uuid[])`;
 
+/**
+ * The path of each revision $2, or for a deletion the last live path before it.
+ * More than 10 deletions in a row give no path.
+ *
+ * The workspace is a column of the outer side, for the reason that
+ * archiveNotes in archive-queries.ts states. MATERIALIZED keeps it a column,
+ * because the planner can put the constant of a subquery into the lookup.
+ */
+export const livePathsOfRevisions = `WITH RECURSIVE wanted AS MATERIALIZED (
+    SELECT $1::uuid AS workspace_id, unnest($2::uuid[]) AS id
+  ), line AS (
+    SELECT wanted.id AS start, r.workspace_id, r.id, r.path, r.deleted, 0 AS step
+    FROM wanted
+    CROSS JOIN LATERAL (
+      SELECT r.workspace_id, r.id, r.path, r.deleted FROM revisions r
+      WHERE r.workspace_id = wanted.workspace_id AND r.id = wanted.id
+      LIMIT 1
+    ) r
+    UNION ALL
+    SELECT l.start, p.workspace_id, p.id, p.path, p.deleted, l.step + 1
+    FROM line l
+    CROSS JOIN LATERAL (
+      SELECT e.workspace_id, e.parent_id FROM revision_parents e
+      WHERE e.workspace_id = l.workspace_id AND e.child_id = l.id
+        AND e.ordinal = 0
+      LIMIT 1
+    ) e
+    CROSS JOIN LATERAL (
+      SELECT p.workspace_id, p.id, p.path, p.deleted FROM revisions p
+      WHERE p.workspace_id = e.workspace_id AND p.id = e.parent_id
+      LIMIT 1
+    ) p
+    WHERE l.deleted AND l.step < 10
+  )
+  SELECT start AS id, path FROM line WHERE NOT deleted /* not null: id, path */`;
+
 /** The size of each live note of these file IDs. */
 export const movedNoteSizes = `SELECT f.id AS "fileId", c.size
   FROM files f

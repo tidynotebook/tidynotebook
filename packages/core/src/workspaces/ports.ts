@@ -8,7 +8,10 @@ import type {
   TaskPreferences,
   TaskPreferencesChange,
 } from '../tasks/preferences.ts';
-import type { ConnectedAppRecord } from '../identity/connected-apps.ts';
+import type {
+  AppChangePage,
+  ConnectedAppRecord,
+} from '../identity/connected-apps.ts';
 /**
  * Storage ports for accounts and workspaces.
  *
@@ -178,6 +181,12 @@ export type AccountTransaction = {
   channels(): AccountChannels;
   /** Public facts of this account's grants, without a token or a digest. */
   connectedApps(): Promise<readonly ConnectedAppRecord[]>;
+  /** The versions that the app of one grant made, newest first. */
+  appChanges(
+    grantId: string,
+    cursor: string | null,
+    limit: number,
+  ): Promise<Omit<AppChangePage, 'clientName'>>;
   /** Ends one consent and all its credentials. False means no such grant. */
   revokeConnectedApp(grantId: string): Promise<boolean>;
   /** Key metadata of this account only. No token or digest is returned. */

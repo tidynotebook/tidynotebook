@@ -1,6 +1,6 @@
 {
-  "id": "90734b02-27be-41a4-89f8-1a89b1285289",
-  "prevId": "95e970b3-8fea-4c8f-90d1-c34db473a483",
+  "id": "bac231f7-148a-42d2-81d4-0a8258e1455b",
+  "prevId": "4ede326d-def2-448e-bfbc-431ad426aabb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5574,6 +5574,13 @@
         },
         "merged": {
           "name": "merged",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "link_update": {
+          "name": "link_update",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

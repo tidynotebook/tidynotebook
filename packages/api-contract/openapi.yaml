@@ -114,6 +114,8 @@ paths:
     $ref: './paths/api_account_connected-apps.yaml'
   /api/account/connected-apps/{grantId}:
     $ref: './paths/api_account_connected-apps_grantId.yaml'
+  /api/account/connected-apps/{grantId}/changes:
+    $ref: './paths/api_account_connected-apps_grantId_changes.yaml'
   /.well-known/oauth-authorization-server/api/auth:
     $ref: './paths/.well-known_oauth-authorization-server_api_auth.yaml'
   /api/auth/oauth2/register:
@@ -1336,6 +1338,12 @@ components:
       $ref: './components/schemas/McpMetadata.yaml'
     ConnectedApp:
       $ref: './components/schemas/ConnectedApp.yaml'
+    ConnectedAppChange:
+      $ref: './components/schemas/ConnectedAppChange.yaml'
+    ConnectedAppChangeCursor:
+      $ref: './components/schemas/ConnectedAppChangeCursor.yaml'
+    ConnectedAppChangePage:
+      $ref: './components/schemas/ConnectedAppChangePage.yaml'
     ConnectedAppList:
       $ref: './components/schemas/ConnectedAppList.yaml'
     OAuthTokenRequest:

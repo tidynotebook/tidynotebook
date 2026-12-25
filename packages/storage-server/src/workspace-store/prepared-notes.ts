@@ -32,9 +32,13 @@ import {
   type RelativeReference,
   type Tag,
 } from '@tidynotebook/markdown';
-import { movedNoteSizes, portableLinkSources } from '../key-lookup-queries.ts';
+import {
+  livePathsOfRevisions,
+  movedNoteSizes,
+  portableLinkSources,
+} from '../key-lookup-queries.ts';
 import { parseSearchableNote, readReferences } from '../note-parser.ts';
-import { noteDocuments, noteLinks } from '../schema.ts';
+import { files, noteDocuments, noteLinks } from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
 /** The rows that the search index, the links and the tags of one note need. */
@@ -53,6 +57,7 @@ export type PreparedNotes = {
       readonly path: string;
     },
     movedPaths: ReadonlyMap<string, string>,
+    nextPath?: string,
   ) => ReferenceRewrite | null;
   readonly indexed: (digest: string, path: string) => IndexedNote | null;
 };
@@ -143,11 +148,11 @@ function emptyResults(): Results {
     references,
     notes,
     bytes: 0,
-    rewrite({ text, digest, path }, movedPaths) {
+    rewrite({ text, digest, path }, movedPaths, nextPath) {
       const found = references.get(keyOf(digest, path));
       return found === undefined
         ? null
-        : moveReferences(text, path, found, movedPaths);
+        : moveReferences(text, path, found, movedPaths, nextPath);
     },
     indexed: (digest, path) => notes.get(keyOf(digest, path)) ?? null,
   };
@@ -162,25 +167,120 @@ function keepsText(revision: RevisionInput): boolean {
   );
 }
 
-/** The new path of each live file that keeps living at another path. */
-export function movedPathsOf(
-  current: readonly {
-    readonly fileId: string;
-    readonly path: string;
-    readonly deleted: boolean;
-  }[],
+type CurrentFile = {
+  readonly fileId: string;
+  readonly path: string;
+  readonly deleted: boolean;
+};
+
+/**
+ * The path that each revision has, or the last live path before it when it is
+ * a deletion. A deletion can name a path that the note never had.
+ */
+export async function livePathsBefore(
+  client: pg.PoolClient,
+  workspaceId: string,
+  revisionIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (revisionIds.length === 0) return new Map();
+  const { rows } = await client.query(livePathsOfRevisions, [
+    workspaceId,
+    [...revisionIds],
+  ]);
+  return new Map(rows.map(({ id, path }) => [id, path]));
+}
+
+/**
+ * The files, where each file that comes back from Trash has the last path that
+ * it lived at.
+ */
+export async function withLivePaths<File extends CurrentFile>(
+  db: NodePgDatabase,
+  client: pg.PoolClient,
+  workspaceId: string,
+  current: readonly File[],
+  tips: ReadonlyMap<string, { readonly deleted: boolean }>,
+): Promise<readonly File[]> {
+  const gone = current.filter(
+    ({ fileId, deleted }) => deleted && tips.get(fileId)?.deleted === false,
+  );
+  if (gone.length === 0) return current;
+  const heads = await db
+    .select({ fileId: files.id, head: files.headRevisionId })
+    .from(files)
+    .where(
+      and(
+        eq(files.workspaceId, workspaceId),
+        inArray(
+          files.id,
+          gone.map(({ fileId }) => fileId),
+        ),
+      ),
+    );
+  const headOf = new Map(heads.map(({ fileId, head }) => [fileId, head]));
+  const paths = await livePathsBefore(
+    client,
+    workspaceId,
+    heads.flatMap(({ head }) => head ?? []),
+  );
+  return current.map((file) => ({
+    ...file,
+    path: paths.get(headOf.get(file.fileId) ?? '') ?? file.path,
+  }));
+}
+
+/**
+ * The new path of each file that lives at another path after the changeset.
+ *
+ * A note that comes back from Trash at another path moves too, so the links to
+ * its path in Trash follow it. When another file has or had that path, a link
+ * can mean that file, so the links stay as they are.
+ */
+export async function movedPathsOf(
+  db: NodePgDatabase,
+  workspaceId: string,
+  current: readonly CurrentFile[],
   tips: ReadonlyMap<
     string,
     { readonly path: string; readonly deleted: boolean }
   >,
-): Map<string, string> {
-  const movedPaths = new Map<string, string>();
-  for (const { fileId, path, deleted } of current) {
+): Promise<Map<string, string>> {
+  const moves = current.flatMap(({ fileId, path, deleted }) => {
     const tip = tips.get(fileId);
-    if (tip !== undefined && !deleted && !tip.deleted && tip.path !== path)
-      movedPaths.set(path, tip.path);
-  }
-  return movedPaths;
+    return tip === undefined || tip.deleted || tip.path === path
+      ? []
+      : { fileId, from: path, to: tip.path, fromTrash: deleted };
+  });
+  const trashPaths = moves
+    .filter(({ fromTrash }) => fromTrash)
+    .map(({ from }) => from);
+  const holders =
+    trashPaths.length === 0
+      ? []
+      : await db
+          .select({ fileId: files.id, path: files.path })
+          .from(files)
+          .where(
+            and(
+              eq(files.workspaceId, workspaceId),
+              // Both values let the read use the index of the paths.
+              inArray(files.deleted, [true, false]),
+              inArray(files.path, trashPaths),
+            ),
+          );
+  const taken = new Set([...tips.values()].map(({ path }) => path));
+  return new Map(
+    moves
+      .filter(
+        ({ fileId, from, fromTrash }) =>
+          !fromTrash ||
+          (!taken.has(from) &&
+            holders.every(
+              (holder) => holder.path !== from || holder.fileId === fileId,
+            )),
+      )
+      .map(({ from, to }) => [from, to]),
+  );
 }
 
 type Plan = {
@@ -230,11 +330,14 @@ async function planOf(
     const planned = await planChangeset(tx, actor, input, preconditionMode);
     if (planned === null) return null;
     const tips = new Map(planned.revisions.map((tip) => [tip.fileId, tip]));
-    const current = [...planned.heads].map(([fileId, head]) => ({
-      fileId,
-      ...head,
-    }));
-    const movedPaths = movedPathsOf(current, tips);
+    const current = await withLivePaths(
+      db,
+      client,
+      workspaceId,
+      [...planned.heads].map(([fileId, head]) => ({ fileId, ...head })),
+      tips,
+    );
+    const movedPaths = await movedPathsOf(db, workspaceId, current, tips);
     if (movedPaths.size === 0) return null;
     if (await namesOtherGeneration(db, workspaceId, planned.revisions))
       return null;

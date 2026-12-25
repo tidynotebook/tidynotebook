@@ -41,6 +41,7 @@ export {
   extractAttachmentRefs,
   extractLinks,
   indexNote,
+  searchableLinkedNote,
   searchableNote,
 } from './links.ts';
 export type { NoteTag, Tag, TagMark, TagRename } from './tags.ts';
@@ -192,3 +193,6 @@ export {
   headingLinks,
   linkedHeadings,
 } from './heading-link.ts';
+
+/** Loads the converter from HTML, whose libraries only an import needs. */
+export const loadHtmlConverter = () => import('./from-html.ts');

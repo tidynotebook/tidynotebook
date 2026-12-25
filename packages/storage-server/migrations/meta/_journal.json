@@ -670,7 +670,14 @@
     {
       "idx": 95,
       "version": "7",
-      "when": 1798153032025,
+      "when": 1798154198900,
+      "tag": "0095_app_change_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798165443374,
       "tag": "0096_note_tags",
       "breakpoints": true
     }

@@ -136,6 +136,7 @@ function createFakeStore(): FakeStore {
   ): Promise<T> => {
     const tx: AccountTransaction = {
       connectedApps: () => Promise.resolve([]),
+      appChanges: () => Promise.resolve({ changes: [], nextCursor: null }),
       revokeConnectedApp: () => Promise.resolve(false),
       channels: () => {
         throw new Error('Unexpected channel access.');

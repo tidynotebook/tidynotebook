@@ -65,6 +65,7 @@ export function useImport(
   const controller = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const attempt = useRef(0);
+  const reading = useRef<AbortController | null>(null);
   const openWorkspace = useRef(workspaceId);
 
   const show = useCallback((next: ImportState): void => {
@@ -77,9 +78,12 @@ export function useImport(
       if (busy.current) return;
       attempt.current += 1;
       const mine = attempt.current;
+      reading.current?.abort();
+      const stopper = new AbortController();
+      reading.current = stopper;
       show({ step: 'reading' });
       void Promise.all([
-        readSource(input),
+        readSource(input, stopper.signal),
         pathsInUse(store, accountId, workspaceId),
       ]).then(
         ([source, held]) => {
@@ -114,6 +118,7 @@ export function useImport(
   const leave = useCallback(() => {
     if (busy.current) return;
     attempt.current += 1;
+    reading.current?.abort();
     show(nothing);
   }, [show]);
 

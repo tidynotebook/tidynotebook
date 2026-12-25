@@ -75,11 +75,8 @@ import {
   type LoadedAttachment,
 } from '../../lib/attachment-content.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-import {
-  requestDiff,
-  requestDiffSeries,
-  type DiffPair,
-} from './diff-worker.ts';
+import type { DiffPair } from './diff-budget.ts';
+import { requestDiff, requestDiffSeries } from './diff-worker.ts';
 import {
   controlsWhenShown,
   currentVersionText,

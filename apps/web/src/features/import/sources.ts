@@ -7,10 +7,8 @@ import {
   readZipEntry,
   type ZipEntry,
   ZipRefusedError,
+  tooManyFiles,
 } from './zip-reader.ts';
-
-const tooManyFiles =
-  'There are too many files for one import. Import one folder at a time.';
 
 /** What a person chose or dropped. */
 export type ImportInput = {
@@ -30,11 +28,11 @@ export type SourceFile = {
    * a file of its own origin.
    */
   readonly origin: number;
-  /** A ZIP file that did not open, or a note in the trash of its app. */
-  readonly refused?: 'zip' | 'trash';
+  /** Why the file stays out, when that is known before the plan. */
+  readonly refused?: 'zip' | 'trash' | 'damaged' | 'size';
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   /** The file of the disk, which can go on without a copy in memory. */
-  readonly file?: File;
+  readonly file?: Blob;
   /** The entry of an archive, whose packed bytes can go on unchanged. */
   readonly entry?: ZipEntry;
 };
@@ -178,12 +176,16 @@ async function addZip(
 }
 
 /** Reads the list of the files. The content of each one is read later. */
-export async function readSource(input: ImportInput): Promise<ImportSource> {
+export async function readSource(
+  input: ImportInput,
+  signal?: AbortSignal,
+): Promise<ImportSource> {
   const list = new SourceList();
   const origins = new Origins();
   for (const folder of input.folders ?? [])
     list.add(await filesOfFolder(folder));
   for (const file of input.files) {
+    signal?.throwIfAborted();
     // A ZIP file inside a chosen folder is a file of that folder.
     if (file.webkitRelativePath !== '' || !isZip(file.name)) {
       list.add([ofFile(file, file.webkitRelativePath || file.name)]);
@@ -209,6 +211,6 @@ export async function readSource(input: ImportInput): Promise<ImportSource> {
       (input.files.length === 1
         ? (input.files[0]?.name.replace(/\.[^.]+$/, '') ?? '')
         : ''),
-    files: await fromOtherApps(list.files),
+    files: await fromOtherApps(list.files, signal),
   };
 }

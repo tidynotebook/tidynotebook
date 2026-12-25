@@ -1,4 +1,5 @@
 import {
+  Inline,
   Stack,
   Button,
   DialogBody,
@@ -11,6 +12,7 @@ import {
 
 import { SettingsDialog } from './settings-dialog.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router';
 import {
   listConnectedApps,
   revokeConnectedApp,
@@ -37,6 +39,8 @@ import { usePhoneSettings } from './use-phone-settings.ts';
 
 export function ConnectedAppSettings(): ReactNode {
   const phone = usePhoneSettings();
+  const navigate = useNavigate();
+  const { workspaceId = '' } = useParams();
   const [apps, setApps] = useState<readonly ConnectedApp[] | null>(null);
   const [error, setError] = useState('');
   const [load, setLoad] = useState(0);
@@ -106,19 +110,34 @@ export function ConnectedAppSettings(): ReactNode {
                   )
                 }
                 control={
-                  <Button
-                    variant="secondary"
-                    tone="danger"
-                    label={`Revoke ${connectedAppName(app)}`}
-                    buttonRef={(button) => {
-                      if (button === null)
-                        revokeButtons.current.delete(app.grantId);
-                      else revokeButtons.current.set(app.grantId, button);
-                    }}
-                    onClick={() => setRevoking(app)}
-                  >
-                    Revoke
-                  </Button>
+                  <Inline gap={2} align="center">
+                    {app.scopes.includes('notes:write') ? (
+                      <Button
+                        variant="secondary"
+                        label={`See the changes of ${connectedAppName(app)}`}
+                        onClick={() => {
+                          void navigate(
+                            `/w/${workspaceId}/app-changes/${encodeURIComponent(app.grantId)}`,
+                          );
+                        }}
+                      >
+                        Changes
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="secondary"
+                      tone="danger"
+                      label={`Revoke ${connectedAppName(app)}`}
+                      buttonRef={(button) => {
+                        if (button === null)
+                          revokeButtons.current.delete(app.grantId);
+                        else revokeButtons.current.set(app.grantId, button);
+                      }}
+                      onClick={() => setRevoking(app)}
+                    >
+                      Revoke
+                    </Button>
+                  </Inline>
                 }
               />
             ))}

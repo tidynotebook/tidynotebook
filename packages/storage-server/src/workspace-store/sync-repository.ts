@@ -281,9 +281,7 @@ export function syncRepository(
       );
       if (!expanded.ok) return expanded;
       const acceptedInput = expanded.value;
-      const fileIds = [
-        ...new Set(acceptedInput.revisions.map((revision) => revision.fileId)),
-      ].sort();
+      const fileIds = fileIdsOf(acceptedInput);
       return withAcceptSavepoint(
         client,
         () =>
@@ -293,6 +291,7 @@ export function syncRepository(
             acceptedInput,
             digest,
             fileIds,
+            new Set(input.revisions.map(({ id }) => id)),
             superseded,
             recordRevisionContributors,
           ),
@@ -393,6 +392,23 @@ function documentOf(
   return input.documents.find((document) => document.fileId === fileId);
 }
 
+/**
+ * The document work of one revision. The feed sends one record per revision,
+ * so the work of a save and the vector that follows it belong to its row.
+ */
+function documentWorkOf(input: AcceptedInput, fileId: string) {
+  const document = documentOf(input, fileId);
+  return {
+    documentUpdate: document?.update ?? null,
+    documentVector: document?.vector ?? null,
+    documentEpoch: document?.epoch ?? null,
+    merged: document?.merged ?? false,
+  };
+}
+
+const fileIdsOf = (input: AcceptedInput): readonly string[] =>
+  [...new Set(input.revisions.map((revision) => revision.fileId))].sort();
+
 async function insertChangeset(
   {
     client,
@@ -429,6 +445,7 @@ async function writeChangeset(
   input: AcceptedInput,
   digest: string,
   fileIds: readonly string[],
+  submitted: ReadonlySet<string>,
   superseded: readonly SupersededHead[],
   recordRevisionContributors: boolean,
 ): Promise<Result<AcceptedChangeset>> {
@@ -695,12 +712,9 @@ async function writeChangeset(
         clientTime: clientTime(revision),
         message: revision.message,
         restoredFrom: revision.restoredFrom,
-        // The feed sends one record per revision, so the work of this save
-        // and the vector that follows it belong to the revision row.
-        documentUpdate: documentOf(input, revision.fileId)?.update ?? null,
-        documentVector: documentOf(input, revision.fileId)?.vector ?? null,
-        documentEpoch: documentOf(input, revision.fileId)?.epoch ?? null,
-        merged: documentOf(input, revision.fileId)?.merged ?? false,
+        ...documentWorkOf(input, revision.fileId),
+        // The server adds a revision only to keep the links to a moved note.
+        linkUpdate: !submitted.has(revision.id),
       })),
     )
     .returning({ id: revisions.id, serverTime: revisions.serverTime });
