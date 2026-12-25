@@ -10,6 +10,7 @@ import { taskKey, type CompletionFeedback } from './completion-feedback.ts';
 import {
   headingMotion,
   knownTaskRecords,
+  openTaskRows,
   tabStopRow,
   taskListRows,
 } from './task-list-rows.ts';
@@ -86,16 +87,20 @@ await test('a row that leaves stays in its group and out of the group action', (
       },
     ],
   ]);
-  const { groups, openGroups } = taskListRows({
+  const order = {
     list: 'today',
     known: knownTaskRecords([completed(leaving).task, stays], [], []),
-    attempts,
     account: 'account',
     now,
     zone: 'UTC',
     zoneOf: () => 'UTC',
     sort: 'default',
-  });
+  } as const;
+  const { groups, openGroups } = taskListRows(
+    order,
+    openTaskRows(order),
+    attempts,
+  );
   const idsOf = (rows: Iterable<{ task: { id: string } }> = []) =>
     Array.from(rows, ({ task }) => task.id);
   assert.deepEqual(
