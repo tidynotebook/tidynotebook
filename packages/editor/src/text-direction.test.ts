@@ -64,6 +64,21 @@ await test('all lines of a quote take the direction of its first letter', () => 
   assert.deepEqual(linesOf('> One\n>\n> خبز'), []);
 });
 
+await test('a block keeps its direction when its first letter is out of view', () => {
+  const quote = `> خبز\n${'> English words\n'.repeat(20)}`;
+  const from = quote.indexOf('> English', 100);
+  const to = from + 32;
+  const linesFrom = (doc: string): number =>
+    rightToLeftLines(stateOf(doc), [{ from, to }]).length;
+  assert.equal(linesFrom(quote), 3);
+  assert.equal(linesFrom(quote.replace('خبز', 'One')), 0);
+  const line = `خبز ${'English words '.repeat(20)}`;
+  assert.deepEqual(
+    rightToLeftLines(stateOf(line), [{ from: 100, to: 200 }]),
+    [0],
+  );
+});
+
 /** The direction of each cell of a table, in the order of the text. */
 function cellsOf(doc: string): readonly (string | null)[] {
   const { layout, directed } = buildPreview(

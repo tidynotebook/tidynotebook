@@ -87,6 +87,12 @@ export function startsRightToLeft(
   }
 }
 
+const isQuote = ({ name }: SyntaxNode): boolean => name === 'Blockquote';
+
+/** The quote or the line at a position, which can start out of view. */
+const blockAt = (state: EditorState, position: number): PreviewRange =>
+  outermost(state, position, isQuote) ?? state.doc.lineAt(position);
+
 /**
  * The starts of the visible lines that run from right to left, in order.
  *
@@ -97,7 +103,13 @@ export function rightToLeftLines(
   state: EditorState,
   visible: readonly PreviewRange[],
 ): readonly number[] {
-  if (!visible.some(({ from, to }) => hasRightToLeft(state.sliceDoc(from, to))))
+  if (
+    !visible.some(
+      ({ from, to }) =>
+        hasRightToLeft(state.sliceDoc(from, to)) ||
+        startsRightToLeft(state, blockAt(state, from)),
+    )
+  )
     return [];
   const starts = new Set<number>();
   const quotes = new Map<number, boolean>();
@@ -116,7 +128,7 @@ export function rightToLeftLines(
         line.from + (line.text.length - line.text.trimStart().length);
       if (outermost(state, text, ({ name }) => plainBlocks.has(name)) !== null)
         continue;
-      const quote = outermost(state, text, ({ name }) => name === 'Blockquote');
+      const quote = outermost(state, text, isQuote);
       const isRightToLeft =
         quote === null
           ? hasRightToLeft(line.text) && startsRightToLeft(state, line)
