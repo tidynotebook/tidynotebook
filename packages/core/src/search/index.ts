@@ -47,5 +47,5 @@ export {
   wordWeights,
 } from './meanings.ts';
 export type { RankedNote, WordLists } from './ranking.ts';
-export { queryTerms, rankMatches } from './ranking.ts';
+export { holdsText, queryTerms, rankMatches } from './ranking.ts';
 export { typingErrors } from './typing-errors.ts';

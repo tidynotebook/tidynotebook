@@ -176,7 +176,8 @@ function candidates(
   return scores;
 }
 
-const holdsText = (note: RankedNote, text: string): boolean =>
+/** Whether the path or the body of a note holds a folded text. */
+export const holdsText = (note: RankedNote, text: string): boolean =>
   note.foldedPath.includes(text) || note.body?.folded.includes(text) === true;
 
 /** The best `limit` notes for a query, in order. */

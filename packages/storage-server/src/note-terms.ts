@@ -31,7 +31,7 @@ const countedPlaces = 4;
  * A query has at most 256 characters, so it finds a longer word by its start.
  * PostgreSQL refuses a word of more than 2,046 bytes.
  */
-const longestTerm = 256;
+export const longestTerm = 256;
 
 /** PostgreSQL refuses a vector of 1,048,576 bytes. */
 export const mostVectorBytes = 1_000_000;

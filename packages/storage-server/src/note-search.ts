@@ -10,6 +10,7 @@ import {
   enoughNotes,
   excerptOf,
   foldText,
+  holdsText,
   holdsWords,
   inFolder,
   insideWeightOf,
@@ -21,6 +22,7 @@ import {
   queryTerms,
   rankMatches,
   readFilters,
+  wordsOf,
   wordWeights,
   type Meaning,
   type NoteFilter,
@@ -30,13 +32,25 @@ import {
   type SearchHit,
 } from '@tidynotebook/core';
 import { tagKey } from '@tidynotebook/markdown';
-import { folderPlace, holdsLists, quoted, titlePlace } from './note-terms.ts';
+import { localTimeoutStatement } from './database-workloads.ts';
+import {
+  folderPlace,
+  holdsLists,
+  longestTerm,
+  quoted,
+  titlePlace,
+} from './note-terms.ts';
+import { queryBatch } from './pool.ts';
+import { postgresFailure } from './workspace-store/errors.ts';
 
 /** How many notes the database gives to the ranking. */
 const mostCandidates = 200;
 
 /** A word that this many notes hold is not looked for inside other words. */
 const manyNotes = 400;
+
+/** The most words that the database gives for the inside of a word. */
+const mostInside = 200;
 
 /** The most parts that an excerpt has in the contract. */
 const mostExcerptParts = 128;
@@ -52,6 +66,8 @@ type AskedWord = {
   readonly starts: string | null;
   readonly words: readonly string[];
   readonly match: string;
+  /** True when a note that holds the letters of the word is in `match`. */
+  readonly complete: boolean;
 };
 
 type Candidate = RankedNote & {
@@ -75,6 +91,17 @@ type Conditions = {
   readonly without: readonly string[];
   /** Words with a space or a sign, which need the text of the note. */
   readonly withoutText: readonly string[];
+};
+
+const noConditions: Conditions = {
+  folders: null,
+  from: null,
+  to: null,
+  holds: null,
+  tags: null,
+  otherTags: null,
+  without: [],
+  withoutText: [],
 };
 
 const listOrNull = <T>(values: readonly T[]): readonly T[] | null =>
@@ -200,6 +227,12 @@ async function askedWords(
         whole ? quoted(term) : `${quoted(term)}:*`,
         ...words.map(quoted),
       ].join(' | '),
+      complete:
+        !whole &&
+        insideWeightOf(term) > 0 &&
+        term.length <= longestTerm &&
+        notes < manyNotes &&
+        inside.length < mostInside,
     };
   });
 }
@@ -207,31 +240,36 @@ async function askedWords(
 const rarityOf = (notes: number, holding: number): number =>
   Math.log(1 + notes / Math.max(1, holding));
 
+/** What the notes of one read of the database must hold. */
+type Asked = {
+  readonly words: readonly AskedWord[];
+  readonly texts: readonly QueryPart[];
+  readonly conditions: Conditions;
+  /** False when the words only make the read of the texts shorter. */
+  readonly byWords: boolean;
+  readonly limit: number;
+};
+
 async function findCandidates(
   client: pg.PoolClient,
   workspaceId: string,
   parts: readonly QueryPart[],
-  words: readonly AskedWord[],
-  conditions: Conditions,
+  { words, texts, conditions, byWords, limit }: Asked,
   together: string | null,
   size: { readonly notes: number; readonly averageLength: number },
-  limit: number,
 ): Promise<readonly Candidate[]> {
-  const texts = parts
-    .filter((part) => part.exact || isPreferred(part) || words.length === 0)
-    .map(({ text }) => text);
   const inName = words.map(({ term, starts }) =>
     starts === null ? `${quoted(term)}:A` : `${quoted(term)}:*A`,
   );
   const { rows } = await client.query(
-    'select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */',
+    'select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */',
     [
       workspaceId,
       words.map((word) => `(${word.match})`).join(' & '),
       conditions.without.length === 0
         ? null
-        : conditions.without.map((word) => `!${quoted(word)}`).join(' & '),
-      inName,
+        : conditions.without.map(quoted).join(' | '),
+      byWords ? inName : [],
       words.map(({ term }) => `${quoted(term)}:A`),
       parts
         .filter((part) => !isPreferred(part))
@@ -242,7 +280,9 @@ async function findCandidates(
       size.averageLength,
       words.flatMap(({ starts }) => starts ?? []),
       words.flatMap((word) => word.words),
-      texts,
+      texts.map(({ text }) => text),
+      parts.filter(isPreferred).map(({ text }) => text),
+      conditions.withoutText.map(patternOf),
       together,
       conditions.folders,
       conditions.from,
@@ -253,7 +293,7 @@ async function findCandidates(
       limit,
     ],
   );
-  return rows.map((row) => ({
+  const notes = rows.map((row) => ({
     fileId: row.file_id,
     path: row.path,
     foldedPath: foldText(row.path),
@@ -266,6 +306,24 @@ async function findCandidates(
       folded: [foldText(row.body ?? ''), ...row.held].join('\n'),
     },
   }));
+  // The database reads no accent, so these notes can hold less or more.
+  return notes.filter(
+    (note) =>
+      texts.every(({ text }) => holdsText(note, text)) &&
+      !conditions.withoutText.some(
+        (words) =>
+          holdsWords(note.foldedPath, words) ||
+          holdsWords(note.body.folded, words),
+      ),
+  );
+}
+
+/** The pattern that finds what `holdsWords` finds. */
+function patternOf(words: string): string {
+  const text = words.replace(/[!-/:-@[-`{-~]/g, String.raw`\$&`);
+  return wordsOf(words).some(({ unspaced }) => unspaced)
+    ? text
+    : `(?<![[:alnum:]])${text}(?![[:alnum:]])`;
 }
 
 const termRows = (json: unknown): readonly TermRow[] =>
@@ -366,24 +424,24 @@ async function hitsOf(
  * The best notes for a query, or `null` while the words of a live note are not
  * read yet.
  */
-export async function searchNotes(
+async function findNotes(
   client: pg.PoolClient,
   workspaceId: string,
   query: string,
   limit: number,
-  clock: { readonly now: number; readonly zone: string },
+  now: number,
 ): Promise<readonly SearchHit[] | null> {
-  const { text, filters } = readFilters(query, clock.now, clock.zone);
-  const parts = queryParts(text);
-  if (parts.length === 0 && filters.length === 0) return [];
   const {
     rows: [state],
   } = await client.query(
-    'select notes, read, average_length from public.notesapp_search_state($1) /* not null: notes, read, average_length */',
+    'select notes, read, average_length, zone from public.notesapp_search_state($1) /* not null: notes, read, average_length, zone */',
     [workspaceId],
   );
   if (state === undefined) return [];
   if (state.read < state.notes) return null;
+  const { text, filters } = readFilters(query, now, state.zone);
+  const parts = queryParts(text);
+  if (parts.length === 0 && filters.length === 0) return [];
   const size = {
     notes: state.notes,
     averageLength: Math.max(1, state.average_length),
@@ -392,19 +450,38 @@ export async function searchNotes(
   const words = await askedWords(client, workspaceId, parts, state.notes);
   const together =
     parts.length > 1 ? foldText(text).replace(/\s+/g, ' ').trim() : null;
-  const find = (asked: readonly AskedWord[]) =>
+  const find = (asked: Partial<Asked>) =>
     findCandidates(
       client,
       workspaceId,
       parts,
-      asked,
-      conditions,
+      {
+        words,
+        texts: parts.filter((part) => part.exact || words.length === 0),
+        conditions,
+        byWords: words.length > 0,
+        limit: parts.length === 0 ? limit : Math.max(limit, mostCandidates),
+        ...asked,
+      },
       together,
       size,
-      parts.length === 0 ? limit : Math.max(limit, mostCandidates),
     );
-  let notes = await find(words);
-  if (notes.length === 0 && words.length > 0) notes = await find([]);
+  let notes = await find({});
+  if (
+    notes.length === 0 &&
+    words.some(({ complete }) => !complete) &&
+    (parts.some((part) => part.exact && part.terms.length === 0) ||
+      (await find({ texts: [], conditions: noConditions, limit: 1 })).length ===
+        0)
+  )
+    // A word inside another word is not in the words of a note, but its text
+    // has it. As on a device, a note that holds each word and that only a
+    // filter or a phrase refuses is enough to not read the other texts.
+    notes = await find({
+      words: words.filter(({ complete }) => complete),
+      texts: parts,
+      byWords: false,
+    });
   const found =
     parts.length === 0
       ? notes
@@ -421,15 +498,42 @@ export async function searchNotes(
                 { changedAt, openedAt: null, opens: 0 },
               ]),
             ),
-            now: clock.now,
-            passes: ({ foldedPath, body }) =>
-              !conditions.withoutText.some(
-                (words) =>
-                  holdsWords(foldedPath, words) ||
-                  (body !== null && holdsWords(body.folded, words)),
-              ),
+            now,
+            passes: () => true,
           },
           limit,
         );
   return hitsOf(client, workspaceId, found, parts);
+}
+
+/** How long one statement of a search can take. */
+const searchTimeMs = 600;
+
+/**
+ * The best notes for a query, with the rules of a device.
+ *
+ * It answers `null` when a live note has no words yet, and when the database
+ * needs too much time. The caller then uses the text index. The savepoint
+ * keeps the transaction open after a time limit, and brings the limit of the
+ * transaction back.
+ */
+export async function searchNotes(
+  client: pg.PoolClient,
+  workspaceId: string,
+  query: string,
+  limit: number,
+  now = Date.now(),
+): Promise<readonly SearchHit[] | null> {
+  await queryBatch(client, [
+    'savepoint note_search',
+    localTimeoutStatement({ statementTimeoutMs: searchTimeMs }),
+  ]);
+  let found: readonly SearchHit[] | null = null;
+  try {
+    found = await findNotes(client, workspaceId, query, limit, now);
+  } catch (error: unknown) {
+    if (postgresFailure(error)?.code !== '57014') throw error;
+  }
+  await client.query('rollback to savepoint note_search');
+  return found;
 }

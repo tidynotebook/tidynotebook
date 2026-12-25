@@ -17,6 +17,7 @@ import { noteTags } from '../note-tags-schema.ts';
 import { noteTerms } from '../note-terms-schema.ts';
 import { noteLinks, searchIndex } from '../schema.ts';
 import { splitExcerpt } from '../excerpt.ts';
+import { searchNotes } from '../note-search.ts';
 import { assertUuid } from './errors.ts';
 import type { RepositoryContext } from './context.ts';
 
@@ -27,6 +28,8 @@ export function searchRepository(
   const { client, db, workspaceId } = context;
   return {
     async search(query: string, limit: number): Promise<readonly SearchHit[]> {
+      const found = await searchNotes(client, workspaceId, query, limit);
+      if (found !== null) return found;
       const result = await client.query(
         'select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */',
         [workspaceId, query, limit],
