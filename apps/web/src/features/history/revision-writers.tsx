@@ -5,7 +5,10 @@ import type { ReactNode } from 'react';
 import { connectedAppMark } from '../../lib/connected-apps.ts';
 import { initialOf } from '../../lib/initial.ts';
 
-/** The people of a version, and the connected app that wrote it for them. */
+/**
+ * The people of a version, and the connected app that wrote it for them. The
+ * server gives no person for a version in which it only updated links.
+ */
 export function RevisionWriters({
   revision,
   expanded,
@@ -23,7 +26,12 @@ export function RevisionWriters({
             expanded={expanded}
           />
         </>
-      ) : null}
+      ) : revision.contributors === undefined ? null : (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="truncate">Links updated</span>
+        </>
+      )}
       {revision.app === undefined ? null : (
         <RevisionApp name={revision.app.name} />
       )}

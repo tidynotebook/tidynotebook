@@ -713,8 +713,8 @@ async function writeChangeset(
         message: revision.message,
         restoredFrom: revision.restoredFrom,
         ...documentWorkOf(input, revision.fileId),
-        // The server adds a revision only to keep the links to a moved note.
-        linkUpdate: !submitted.has(revision.id),
+        // The server adds a revision only to update links.
+        linkUpdate: input.linkUpdate === true || !submitted.has(revision.id),
       })),
     )
     .returning({ id: revisions.id, serverTime: revisions.serverTime });
