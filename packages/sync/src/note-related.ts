@@ -75,8 +75,8 @@ type Shared = {
   readonly words: string[];
   readonly tags: string[];
   readonly links: string[];
-  /** The words of the open note behind `words`, each one time. */
-  readonly sources: Set<TextWord>;
+  /** The runs with no spaces that count already, or `null` for none. */
+  runs: Set<TextWord> | null;
 };
 
 /** One tag or one linked note of the open note, and the notes that have it. */
@@ -182,7 +182,7 @@ export function relatedNotes<Note extends ComparedNote>(
   const sharedWith = (other: number): Shared => {
     let found = shared.get(other);
     if (found === undefined) {
-      found = { score: 0, words: [], tags: [], links: [], sources: new Set() };
+      found = { score: 0, words: [], tags: [], links: [], runs: null };
       shared.set(other, found);
     }
     return found;
@@ -224,8 +224,11 @@ export function relatedNotes<Note extends ComparedNote>(
       if (other === place) continue;
       const found = sharedWith(other);
       // A run with no spaces gives many terms, and it is one word here.
-      if (found.sources.has(word)) continue;
-      found.sources.add(word);
+      if (word.unspaced) {
+        found.runs ??= new Set();
+        if (found.runs.has(word)) continue;
+        found.runs.add(word);
+      }
       const length =
         (notes[other]?.body?.length ?? 0) / Math.max(1, size.averageLength);
       const count = Math.abs(postings.counts[at] ?? 0);
@@ -251,9 +254,9 @@ export function relatedNotes<Note extends ComparedNote>(
     facts,
   })).flatMap(({ note: other, facts }) =>
     other === undefined ||
-    linked(other) ||
     // One word can be a chance.
-    facts.words.length + 2 * (facts.tags.length + facts.links.length) < 2
+    facts.words.length + 2 * (facts.tags.length + facts.links.length) < 2 ||
+    linked(other)
       ? []
       : [{ other, facts }],
   );
