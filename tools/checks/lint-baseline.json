@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1039
+      "size": 1036
     },
     {
       "rule": "max-lines-per-function",
@@ -1057,13 +1057,13 @@
       "rule": "complexity",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 44
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 398
+      "size": 353
     },
     {
       "rule": "max-lines-per-function",

@@ -14,10 +14,14 @@ CREATE TABLE "tag_renames" (
 	"workspace_id" uuid NOT NULL,
 	"id" uuid NOT NULL,
 	"from_name" text NOT NULL,
+	"from_key" text NOT NULL,
 	"to_name" text NOT NULL,
+	"to_key" text NOT NULL,
 	"state" text NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
+	"step_id" uuid,
+	"step_until" timestamp with time zone,
 	CONSTRAINT "tag_renames_workspace_id_id_pk" PRIMARY KEY("workspace_id","id"),
 	CONSTRAINT "tag_renames_state_check" CHECK ("tag_renames"."state" in ('renaming', 'renamed', 'undoing', 'undone'))
 );
@@ -55,7 +59,7 @@ CREATE POLICY workspace_change ON public.tag_renames
 --> statement-breakpoint
 GRANT SELECT ON public.tag_renames TO notesapp_app;
 --> statement-breakpoint
-GRANT UPDATE (state, expires_at) ON public.tag_renames TO notesapp_app;
+GRANT UPDATE (step_id, step_until) ON public.tag_renames TO notesapp_app;
 --> statement-breakpoint
 CREATE TRIGGER tag_renames_locked_guard
 	BEFORE INSERT OR UPDATE OR DELETE ON public.tag_renames
@@ -172,6 +176,36 @@ END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_add_undo_usage(p_workspace_id uuid, p_rename_id uuid, p_file_id uuid, p_text_delta bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+BEGIN
+  IF public.notesapp_member_role(p_workspace_id) IS NULL
+    OR public.notesapp_member_role(p_workspace_id) NOT IN ('owner', 'admin', 'editor')
+    OR p_text_delta NOT BETWEEN 0 AND 2097152
+    OR NOT EXISTS (SELECT 1 FROM public.tag_rename_notes n
+        JOIN public.tag_renames r ON r.workspace_id = n.workspace_id AND r.id = n.rename_id
+       WHERE n.workspace_id = p_workspace_id AND n.rename_id = p_rename_id
+         AND n.file_id = p_file_id AND n.state = 'renamed' AND r.state = 'undoing') THEN
+    RAISE EXCEPTION 'notesapp: invalid undo of a rename' USING ERRCODE = '42501';
+  END IF;
+  PERFORM public.notesapp_require_writable(p_workspace_id);
+  UPDATE public.workspace_usage
+     SET bytes_used = bytes_used + p_text_delta, text_bytes = text_bytes + p_text_delta
+   WHERE workspace_id = p_workspace_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'notesapp: the workspace has no usage record' USING ERRCODE = '23503';
+  END IF;
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_add_undo_usage(uuid, uuid, uuid, bigint) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_add_undo_usage(uuid, uuid, uuid, bigint) TO notesapp_app;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_cleanup_tag_renames(p_batch integer)
  RETURNS integer
  LANGUAGE plpgsql
@@ -210,8 +244,71 @@ REVOKE ALL ON FUNCTION public.notesapp_cleanup_tag_renames(integer) FROM PUBLIC,
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_cleanup_tag_renames(integer) TO notesapp_app;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_start_tag_rename(p_workspace_id uuid, p_id uuid, p_from text, p_to text, p_key text, p_full integer, p_days integer)
- RETURNS void
+CREATE OR REPLACE FUNCTION public.notesapp_move_tag_rename(p_workspace_id uuid, p_id uuid, p_state text, p_days integer)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  held record;
+BEGIN
+  IF public.notesapp_member_role(p_workspace_id) IS NULL
+    OR public.notesapp_member_role(p_workspace_id) NOT IN ('owner', 'admin', 'editor') THEN
+    RAISE EXCEPTION 'notesapp: the member cannot write'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.notesapp_require_writable(p_workspace_id);
+  SELECT r.state, r.to_key, r.started_at INTO held
+    FROM public.tag_renames r
+   WHERE r.workspace_id = p_workspace_id AND r.id = p_id AND r.expires_at > now()
+     FOR UPDATE;
+  IF NOT FOUND OR (held.state, p_state) NOT IN (
+      ('renaming', 'renamed'), ('renaming', 'undoing'), ('renamed', 'undoing'),
+      ('undoing', 'undone')) THEN
+    RAISE EXCEPTION 'notesapp: the rename cannot take this state'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_state = 'undoing' THEN
+    IF EXISTS (SELECT 1 FROM public.tag_renames r
+        WHERE r.workspace_id = p_workspace_id AND r.id <> p_id AND r.expires_at > now()
+          AND r.state IN ('renaming', 'undoing')) THEN
+      RETURN 'tag_rename_open';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.tag_renames r
+        WHERE r.workspace_id = p_workspace_id AND r.id <> p_id AND r.expires_at > now()
+          AND r.state = 'renamed' AND r.started_at > held.started_at
+          AND (r.from_key = held.to_key
+            OR starts_with(r.from_key, held.to_key || '/')
+            OR starts_with(held.to_key, r.from_key || '/'))
+          AND EXISTS (SELECT 1 FROM public.tag_rename_notes later
+            JOIN public.tag_rename_notes own
+              ON own.workspace_id = later.workspace_id AND own.file_id = later.file_id
+             AND own.rename_id = p_id AND own.state = 'renamed'
+           WHERE later.workspace_id = r.workspace_id AND later.rename_id = r.id
+             AND later.state = 'renamed')) THEN
+      RETURN 'tag_rename_newer';
+    END IF;
+  END IF;
+  IF p_state IN ('renamed', 'undone') THEN
+    DELETE FROM public.tag_rename_notes n
+     WHERE n.workspace_id = p_workspace_id AND n.rename_id = p_id
+       AND (n.state IN ('waiting', 'same') OR (p_state = 'undone' AND n.state = 'kept'));
+  END IF;
+  UPDATE public.tag_renames r
+     SET state = p_state,
+         expires_at = greatest(r.expires_at, now() + make_interval(days => p_days))
+   WHERE r.workspace_id = p_workspace_id AND r.id = p_id;
+  RETURN NULL;
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_move_tag_rename(uuid, uuid, text, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_move_tag_rename(uuid, uuid, text, integer) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_start_tag_rename(p_workspace_id uuid, p_id uuid, p_from text, p_from_key text, p_to text, p_to_key text, p_full integer, p_days integer, p_most integer)
+ RETURNS text
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public'
@@ -223,8 +320,34 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.notesapp_require_writable(p_workspace_id);
-  INSERT INTO public.tag_renames (workspace_id, id, from_name, to_name, state, expires_at)
-  VALUES (p_workspace_id, p_id, p_from, p_to, 'renaming',
+  IF EXISTS (SELECT 1 FROM public.tag_renames r
+      WHERE r.workspace_id = p_workspace_id AND r.id = p_id) THEN
+    RETURN 'mutation_reused';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.tag_renames r
+      WHERE r.workspace_id = p_workspace_id AND r.expires_at > now()
+        AND r.state IN ('renaming', 'undoing')) THEN
+    RETURN 'tag_rename_open';
+  END IF;
+  IF (SELECT count(*) FROM public.tag_renames r
+      WHERE r.workspace_id = p_workspace_id AND r.expires_at > now()
+        AND r.state = 'renamed') >= p_most THEN
+    RETURN 'tag_rename_limit';
+  END IF;
+  IF NOT (SELECT room.enough
+      FROM public.notesapp_tag_rename_room(p_workspace_id, p_from_key, p_full) room) THEN
+    RETURN CASE WHEN public.notesapp_allows_quota_cleanup(p_workspace_id)
+      THEN 'managed_quota' ELSE 'quota' END;
+  END IF;
+  UPDATE public.tag_renames r SET expires_at = now()
+   WHERE r.workspace_id = p_workspace_id AND r.id IN (
+     SELECT old.id FROM public.tag_renames old
+      WHERE old.workspace_id = p_workspace_id AND old.expires_at > now()
+        AND old.state = 'undone'
+      ORDER BY old.started_at DESC, old.id
+      OFFSET p_most);
+  INSERT INTO public.tag_renames (workspace_id, id, from_name, from_key, to_name, to_key, state, expires_at)
+  VALUES (p_workspace_id, p_id, p_from, p_from_key, p_to, p_to_key, 'renaming',
           now() + make_interval(days => p_days));
   INSERT INTO public.tag_rename_notes (workspace_id, rename_id, file_id, state)
   SELECT p_workspace_id, p_id, t.file_id, 'waiting'
@@ -233,13 +356,14 @@ BEGIN
       ON f.workspace_id = t.workspace_id AND f.id = t.file_id
      AND f.head_revision_id = t.revision_id AND NOT f.deleted
    WHERE t.workspace_id = p_workspace_id
-     AND (p_key = ANY (t.keys) OR cardinality(t.keys) >= p_full);
+     AND (p_from_key = ANY (t.keys) OR cardinality(t.keys) >= p_full);
+  RETURN NULL;
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_start_tag_rename(uuid, uuid, text, text, text, integer, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_start_tag_rename(uuid, uuid, text, text, text, text, integer, integer, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_start_tag_rename(uuid, uuid, text, text, text, integer, integer) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_start_tag_rename(uuid, uuid, text, text, text, text, integer, integer, integer) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_tag_rename_candidates(p_workspace_id uuid, p_key text, p_full integer, p_after uuid, p_limit integer)
  RETURNS TABLE(file_id uuid, remaining integer)
@@ -267,6 +391,51 @@ $function$;
 REVOKE ALL ON FUNCTION public.notesapp_tag_rename_candidates(uuid, text, integer, uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_tag_rename_candidates(uuid, text, integer, uuid, integer) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_tag_rename_room(p_workspace_id uuid, p_key text, p_full integer)
+ RETURNS TABLE(bytes bigint, enough boolean)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  needed bigint;
+BEGIN
+  IF NOT public.notesapp_is_member(p_workspace_id) THEN
+    RETURN;
+  END IF;
+  SELECT coalesce(sum(c.size + 2 * (1024 + 512)), 0)::bigint INTO needed
+    FROM public.note_tags t
+    JOIN public.files f
+      ON f.workspace_id = t.workspace_id AND f.id = t.file_id
+     AND f.head_revision_id = t.revision_id AND NOT f.deleted
+    JOIN public.revisions v
+      ON v.workspace_id = f.workspace_id AND v.id = f.head_revision_id
+    JOIN public.contents c
+      ON c.workspace_id = v.workspace_id AND c.digest = v.content_digest
+   WHERE t.workspace_id = p_workspace_id
+     AND (p_key = ANY (t.keys) OR cardinality(t.keys) >= p_full);
+  RETURN QUERY
+    SELECT needed,
+           needed = 0
+           OR (used.bytes + needed <= a.limit_bytes - 1048576
+             AND (a.text_limit_bytes IS NULL
+               OR used.texts + needed <= a.text_limit_bytes - 1048576))
+      FROM public.accounts a
+     CROSS JOIN LATERAL (
+       SELECT coalesce(sum(u.bytes_used), 0) AS bytes, coalesce(sum(u.text_bytes), 0) AS texts
+         FROM public.workspace_usage u
+         JOIN public.memberships m ON m.workspace_id = u.workspace_id
+         JOIN public.workspaces w ON w.id = u.workspace_id AND w.deleting_at IS NULL
+        WHERE m.account_id = a.id AND m.role = 'owner'
+     ) used
+     WHERE a.id = public.notesapp_workspace_owner(p_workspace_id);
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_tag_rename_room(uuid, text, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_tag_rename_room(uuid, text, integer) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_tag_renames(p_workspace_id uuid, p_id uuid, p_limit integer)
  RETURNS TABLE(id uuid, from_name text, to_name text, state text, started_at timestamp with time zone, expires_at timestamp with time zone, waiting integer, renamed integer, kept integer, undone integer, not_undone integer)

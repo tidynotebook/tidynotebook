@@ -12,6 +12,8 @@ required:
   - left
   - examples
   - exceptions
+  - storageBytes
+  - enoughStorage
   - nextCursor
 properties:
   notesToRead:
@@ -60,6 +62,20 @@ properties:
     maxItems: 100
     items:
       $ref: './TagRenameNote.yaml'
+  storageBytes:
+    type: [integer, 'null']
+    readOnly: true
+    minimum: 0
+    description: >-
+      The bytes that the rename and its undo store. Only the first page has
+      this number.
+  enoughStorage:
+    type: [boolean, 'null']
+    readOnly: true
+    description: >-
+      Whether the owner of the workspace has room for these bytes. A rename
+      starts only with room, and its undo is possible without it. Only the
+      first page has this value.
   nextCursor:
     type: [string, 'null']
     readOnly: true

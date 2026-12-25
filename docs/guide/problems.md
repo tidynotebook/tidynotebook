@@ -281,6 +281,19 @@ Another rename of a tag is not complete in this workspace.
 
 Go on with that rename or undo it. Then start the new one.
 
+### `tag_rename_limit`
+
+This workspace has as many renames of tags to undo as it may.
+
+A rename leaves this list seven days after it ended. Undo one that you do not
+need, or start the new one later.
+
+### `tag_rename_newer`
+
+A newer rename changed the same tag in the same notes.
+
+Undo the newer rename first. Then undo this one.
+
 ### `tags_unread`
 
 The server did not read the tags of each note yet.

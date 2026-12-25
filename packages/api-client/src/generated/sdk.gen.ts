@@ -2476,7 +2476,7 @@ export const listTagRenames = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Start the rename of a tag in all notes.
  *
- * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, and tags_unread while the server did not read the tags of each note yet.
+ * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 20 renames that can be undone. The start needs room for the bytes that the preview gives.
  */
 export const startTagRename = <ThrowOnError extends boolean = false>(options: Options<StartTagRenameData, ThrowOnError>): RequestResult<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError>({
     security: [{

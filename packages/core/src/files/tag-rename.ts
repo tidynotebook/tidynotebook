@@ -25,16 +25,20 @@ import {
 } from './model.ts';
 import {
   documentRefusals,
-  type AppliedDocument,
   type DocumentRangeEdit,
-  type DocumentService,
-  type HeadState,
-  type StoredDocument,
   type TransactOptions,
   type WorkspaceStore,
   type WorkspaceTransaction,
 } from './ports.ts';
 import { permitRead, stableRead } from './permit.ts';
+import {
+  planRename,
+  planUndo,
+  renameProblem,
+  stays,
+  type LiveNote,
+  type NotePlan,
+} from './tag-rename-note.ts';
 import type { TagFill } from './tags.ts';
 
 /** `renaming` and `undoing` have notes left. Only these two are open. */
@@ -54,7 +58,8 @@ export type TagRenameNoteState =
  *
  * - `too-long`: a tag below the renamed one would get too long;
  * - `unclear`: the new text would not read as the new tag;
- * - `front-matter`: the property names the tag in a form that is not read;
+ * - `front-matter`: the property names the tag in a form that is not read, or
+ *   one of the two names has one character there;
  * - `too-many`: the note has more places than one save can change;
  * - `in-trash`: the note is in Trash;
  * - `edited`: a later edit changed a renamed tag;
@@ -110,12 +115,42 @@ export type TagRenameNoteChange = {
   readonly undoEpoch?: number | null;
 };
 
+/** What an earlier rename, which can still be undone, keeps of one note. */
+export type EarlierNote = Pick<TagRename, 'renameId' | 'from' | 'to'> &
+  Pick<RenamedNote, 'undoWork' | 'undoEpoch'> & {
+    /** The newer renames whose undo comes before its own undo. */
+    readonly waitsFor: readonly string[];
+  };
+
+export type EarlierUndo = {
+  readonly renameId: string;
+  readonly undoWork: Uint8Array;
+};
+
 export type TagName = { readonly name: string; readonly key: string };
+
+export type TagRenameRefusal = Extract<
+  DomainErrorCode,
+  | 'mutation_reused'
+  | 'tag_rename_open'
+  | 'tag_rename_limit'
+  | 'tag_rename_newer'
+  | 'quota'
+  | 'managed_quota'
+>;
 
 /** The rows of the renames. A rename whose time is over is not there. */
 export type TagRenameRepository = {
-  /** Writes a rename with the list of its notes. */
-  start(renameId: string, from: TagName, to: TagName): Promise<void>;
+  /** Writes a rename with the list of its notes, or says why it cannot. */
+  start(
+    renameId: string,
+    from: TagName,
+    to: TagName,
+  ): Promise<TagRenameRefusal | null>;
+  /** The bytes that a rename of this tag and its undo store. */
+  room(
+    key: string,
+  ): Promise<{ readonly bytes: number; readonly enough: boolean }>;
   /** The newest renames, or the one with this identifier. */
   list(renameId?: string): Promise<readonly TagRename[]>;
   /** The notes that a rename of this tag reads, after a file identifier. */
@@ -130,6 +165,14 @@ export type TagRenameRepository = {
     state: TagRenameNoteState,
     limit: number,
   ): Promise<readonly RenamedNote[]>;
+  /** Whether another rename can still be undone. */
+  hasEarlier(renameId: string): Promise<boolean>;
+  /** What the other renames keep of one note, the newest first. */
+  earlierNotes(
+    renameId: string,
+    fileId: string,
+  ): Promise<readonly EarlierNote[]>;
+  setUndoWork(fileId: string, undo: EarlierUndo): Promise<void>;
   exceptions(
     renameId: string,
     after: string | null,
@@ -137,13 +180,16 @@ export type TagRenameRepository = {
   ): Promise<readonly TagRenameException[]>;
   /**
    * Writes the new state of a rename, and moves the end of its undo when that
-   * is less than `days` away.
+   * is less than `days` away. Or says why the rename cannot take the state.
    */
-  setState(
+  move(
     renameId: string,
     state: TagRenameState,
     days: number,
-  ): Promise<void>;
+  ): Promise<TagRenameRefusal | null>;
+  /** Takes the turn of a rename for one step, or gives `false`. */
+  hold(renameId: string, stepId: string, seconds: number): Promise<boolean>;
+  release(renameId: string, stepId: string): Promise<void>;
   /** Locks one note, and tells whether both states are still these. */
   claim(
     renameId: string,
@@ -162,7 +208,7 @@ export type TagRenameRepository = {
 export type TagTextRename = {
   readonly text: string;
   readonly edits: readonly DocumentRangeEdit[];
-  readonly problem: 'too-long' | 'unclear' | null;
+  readonly problem: 'too-long' | 'unclear' | 'front-matter' | null;
   readonly unread: readonly unknown[];
 };
 
@@ -185,6 +231,10 @@ const maxRenameNotesPerStep = 50;
 export const maxRenameExceptionPageSize = 100;
 /** One request then answers long before a client stops waiting. */
 const stepMs = 2000;
+/** A step that ends without a word, as in a crash, gives its turn back then. */
+const stepTurnSeconds = 15;
+/** The wait of a request that finds another step at work. */
+const otherStepMs = 1000;
 /** The first page of a preview is short, because a person waits for it. */
 const firstPageMs = 300;
 /**
@@ -193,9 +243,6 @@ const firstPageMs = 300;
  */
 const restPerWork = 1;
 const attempts = 3;
-/** The largest edit of one document, and how many of them one note takes. */
-const editsAtOnce = 100;
-const mostEdits = 1000;
 const mostExamples = 3;
 const notesPerPreview = 100;
 /** The documents that a preview holds in memory at the same time. */
@@ -212,11 +259,6 @@ async function permitWrite(
   if (role === null) return fail('forbidden');
   return authorize(actor, workspaceId, role, 'write');
 }
-
-type LiveNote = {
-  readonly head: HeadState;
-  readonly document: StoredDocument;
-};
 
 /** The notes among these that are live now, with their documents. */
 function readNotes(
@@ -246,131 +288,6 @@ function readNotes(
   );
 }
 
-/** Edits a document at any number of places, from the last to the first. */
-function editDocument(
-  service: DocumentService,
-  document: Uint8Array,
-  edits: readonly DocumentRangeEdit[],
-): Result<AppliedDocument> {
-  let written: Result<AppliedDocument> = fail('invalid_content');
-  let bytes = document;
-  for (let end = edits.length; end > 0; end -= editsAtOnce) {
-    written = service.editRanges(
-      bytes,
-      edits.slice(Math.max(0, end - editsAtOnce), end),
-    );
-    if (!written.ok) return written;
-    bytes = written.value.bytes;
-  }
-  return written;
-}
-
-/** The edits that change the text after `edits` back. */
-function reversed(
-  source: string,
-  edits: readonly DocumentRangeEdit[],
-): readonly DocumentRangeEdit[] {
-  let moved = 0;
-  return edits.map(({ offset, length, text }) => {
-    const back = {
-      offset: offset + moved,
-      length: text.length,
-      text: source.slice(offset, offset + length),
-    };
-    moved += text.length - length;
-    return back;
-  });
-}
-
-/** What a step does with one note. */
-type NotePlan = {
-  readonly change: TagRenameNoteChange;
-  /** The document work to save, or `null` for a note that stays. */
-  readonly save: Uint8Array | null;
-};
-
-const stays = (
-  state: TagRenameNoteState,
-  reason: TagRenameReason | null,
-): NotePlan => ({ change: { state, reason }, save: null });
-
-/** Why a rename does not change this text, or `null` when it does. */
-function renameProblem(renamed: TagTextRename): TagRenameReason | null {
-  if (renamed.problem !== null) return renamed.problem;
-  if (renamed.edits.length > mostEdits) return 'too-many';
-  return renamed.edits.length === 0 && renamed.unread.length > 0
-    ? 'front-matter'
-    : null;
-}
-
-async function planRename(
-  store: TagRenameStore,
-  { document }: LiveNote,
-  from: string,
-  to: string,
-): Promise<NotePlan> {
-  const service = store.documents;
-  const source = service.readText(document.bytes);
-  const renamed = await store.renameTag(source, from, to);
-  const problem = renameProblem(renamed);
-  if (problem !== null) return stays('kept', problem);
-  if (renamed.edits.length === 0) return stays('same', null);
-  const after = editDocument(service, document.bytes, renamed.edits);
-  if (!after.ok || after.value.text !== renamed.text)
-    return stays('kept', 'refused');
-  const back = editDocument(
-    service,
-    after.value.bytes,
-    reversed(source, renamed.edits),
-  );
-  if (!back.ok || back.value.text !== source) return stays('kept', 'refused');
-  return {
-    change: {
-      state: 'renamed',
-      reason: renamed.unread.length > 0 ? 'front-matter' : null,
-      undoWork: service.delta(
-        back.value.bytes,
-        service.stateVector(after.value.bytes),
-      ),
-      undoEpoch: document.epoch,
-    },
-    save: service.delta(after.value.bytes, service.stateVector(document.bytes)),
-  };
-}
-
-/**
- * The undo of one note. The stored work applies to a copy first. The note
- * changes only when a rename of the copy gives the text of now again, so the
- * undo changes the names of tags and nothing else.
- */
-async function planUndo(
-  store: TagRenameStore,
-  { document }: LiveNote,
-  { undoWork, undoEpoch }: RenamedNote,
-  from: string,
-  to: string,
-): Promise<NotePlan> {
-  const service = store.documents;
-  if (undoWork === null || undoEpoch !== document.epoch)
-    return stays('left', 'edited');
-  const after = service.apply(document.bytes, undoWork);
-  if (!after.ok) return stays('left', 'edited');
-  const text = after.value.text;
-  const source = service.readText(document.bytes);
-  if (text === source) return stays('left', 'edited');
-  const again = await store.renameTag(text, from, to);
-  const exact =
-    again.problem === null &&
-    again.edits.length > 0 &&
-    (again.text === source ||
-      again.text === (await store.renameTag(source, from, to)).text);
-  if (!exact) return stays('left', 'edited');
-  return {
-    change: { state: 'undone', reason: null },
-    save: undoWork,
-  };
-}
-
 /** Whether a refused save tells about this note, and not the workspace. */
 function refusesNote(code: DomainErrorCode): boolean {
   return (
@@ -385,8 +302,20 @@ function refusesNote(code: DomainErrorCode): boolean {
  * of the notes that it cannot change.
  */
 const steps = {
-  rename: { state: 'renaming', takes: 'waiting', keeps: 'kept' },
-  undo: { state: 'undoing', takes: 'renamed', keeps: 'left' },
+  rename: {
+    state: 'renaming',
+    takes: 'waiting',
+    keeps: 'kept',
+    ended: 'renamed',
+    days: tagRenameUndoDays,
+  },
+  undo: {
+    state: 'undoing',
+    takes: 'renamed',
+    keeps: 'left',
+    ended: 'undone',
+    days: undoStepDays,
+  },
 } as const;
 
 export type TagRenameAction = keyof typeof steps;
@@ -397,14 +326,25 @@ type Step = {
   readonly workspaceId: string;
   readonly rename: TagRename;
   readonly action: TagRenameAction;
+  readonly hasEarlier: boolean;
 };
+
+/** The transaction with saves that a full account takes too. */
+const savingUndo = (
+  tx: WorkspaceTransaction,
+  undoOfRename: string,
+): WorkspaceTransaction => ({
+  ...tx,
+  accept: (actor, input, digest, superseded) =>
+    tx.accept(actor, { ...input, undoOfRename }, digest, superseded),
+});
 
 /** Saves one note and its mark, or gives `false` when the note moved on. */
 async function settleNote(
   { store, actor, workspaceId, rename, action }: Step,
   fileId: string,
   live: LiveNote | null,
-  { change, save }: NotePlan,
+  { change, save, earlier = [] }: NotePlan,
 ): Promise<Result<boolean>> {
   const { renameId, from, to } = rename;
   const { state, takes, keeps } = steps[action];
@@ -427,7 +367,7 @@ async function settleNote(
       const mutationId = generateUUID();
       const accepted = await acceptWithDocuments(
         store.documents,
-        tx,
+        action === 'undo' ? savingUndo(tx, renameId) : tx,
         actor,
         {
           workspaceId,
@@ -470,6 +410,7 @@ async function settleNote(
         return ok(true);
       }
       await renames.setNote(renameId, fileId, change);
+      for (const undo of earlier) await renames.setUndoWork(fileId, undo);
       return ok(true);
     },
     { ...writing, hint: 'held' },
@@ -482,6 +423,15 @@ async function stepNote(step: Step, note: RenamedNote): Promise<Result<void>> {
   const { from, to } = rename;
   const { fileId } = note;
   const { keeps } = steps[action];
+  const chain =
+    action === 'rename' && step.hasEarlier
+      ? await store.transact(
+          actor,
+          workspaceId,
+          (tx) => tx.tagRenames().earlierNotes(rename.renameId, fileId),
+          stableRead,
+        )
+      : [];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const read = await readNotes(store, actor, workspaceId, [fileId]);
     if (!read.ok) return read;
@@ -490,7 +440,7 @@ async function stepNote(step: Step, note: RenamedNote): Promise<Result<void>> {
       live === null
         ? stays(keeps, 'in-trash')
         : action === 'rename'
-          ? await planRename(store, live, from, to)
+          ? await planRename(store, live, rename, chain)
           : await planUndo(store, live, note, from, to);
     const settled = await settleNote(step, fileId, live, plan);
     if (!settled.ok) return settled;
@@ -509,50 +459,66 @@ async function readRename(
   return rename === undefined ? fail('not_found') : ok(rename);
 }
 
+type NextNotes = {
+  readonly rename: TagRename;
+  readonly notes: readonly RenamedNote[];
+  /** Another step works, so this one does nothing. */
+  readonly busy: boolean;
+  readonly hasEarlier: boolean;
+};
+
 /**
- * Starts an undo at its first step, ends a rename or an undo that has no notes
- * left, and gives the rename with the notes of the next step.
+ * Opens or closes one step. It starts an undo at its first step, ends a rename
+ * or an undo that has no notes left, and gives the rename with its next notes.
+ * One step works at a time, so a client that sends many at once does not take
+ * the turns of other saves.
  */
 function nextNotes(
-  store: TagRenameStore,
-  actor: Actor,
-  workspaceId: string,
+  { store, actor, workspaceId, action }: Omit<Step, 'rename' | 'hasEarlier'>,
   renameId: string,
-  action: TagRenameAction,
-  hint: { readonly hint?: 'sent' } = {},
-): Promise<Result<{ rename: TagRename; notes: readonly RenamedNote[] }>> {
-  return store.transact<
-    Result<{ rename: TagRename; notes: readonly RenamedNote[] }>
-  >(
+  stepId: string,
+  part: 'open' | 'close',
+): Promise<Result<NextNotes>> {
+  return store.transact<Result<NextNotes>>(
     actor,
     workspaceId,
     async (tx) => {
       const permitted = await permitWrite(tx, actor, workspaceId);
       if (!permitted.ok) return permitted;
       const renames = tx.tagRenames();
-      let rename = await readRename(renames, renameId);
-      if (!rename.ok) return rename;
-      const { state: active, takes } = steps[action];
-      const { state } = rename.value;
-      const starts =
-        action === 'undo' && (state === 'renaming' || state === 'renamed');
-      if (!starts && state !== active)
-        return ok({ rename: rename.value, notes: [] });
-      const notes = await renames.notes(renameId, takes, maxRenameNotesPerStep);
-      const ended = action === 'rename' ? 'renamed' : 'undone';
-      const next = notes.length === 0 ? ended : active;
-      if (next !== state) {
-        await renames.setState(
-          renameId,
-          next,
-          action === 'rename' ? tagRenameUndoDays : undoStepDays,
-        );
-        rename = await readRename(renames, renameId);
-        if (!rename.ok) return rename;
+      if (part === 'close') await renames.release(renameId, stepId);
+      const read = await readRename(renames, renameId);
+      if (!read.ok) return read;
+      const { state: active, takes, ended, days } = steps[action];
+      const { state } = read.value;
+      const answer = async (
+        notes: readonly RenamedNote[],
+        busy = false,
+      ): Promise<Result<NextNotes>> => {
+        const rename = await readRename(renames, renameId);
+        const hasEarlier =
+          notes.length > 0 && (await renames.hasEarlier(renameId));
+        return rename.ok
+          ? ok({ rename: rename.value, notes, busy, hasEarlier })
+          : rename;
+      };
+      if (state !== active) {
+        if (action === 'rename' || state === 'undone') return answer([]);
+        const refusal = await renames.move(renameId, active, days);
+        if (refusal !== null) return fail(refusal);
       }
-      return ok({ rename: rename.value, notes });
+      if (
+        part === 'open' &&
+        !(await renames.hold(renameId, stepId, stepTurnSeconds))
+      )
+        return answer([], true);
+      const notes = await renames.notes(renameId, takes, maxRenameNotesPerStep);
+      if (notes.length > 0) return answer(notes);
+      await renames.release(renameId, stepId);
+      const refusal = await renames.move(renameId, ended, days);
+      return refusal === null ? answer([]) : fail(refusal);
     },
-    { ...writing, ...hint },
+    part === 'close' ? { ...writing, hint: 'sent' } : writing,
   );
 }
 
@@ -567,7 +533,7 @@ const rest = (ms: number) =>
  * A step that does not fit the state changes nothing, so a late request to go
  * on never works against an undo. A failure of the workspace, such as a full
  * storage, stops the step. The notes before it stay done, and the next step
- * goes on after them.
+ * goes on after them. A full storage never stops an undo.
  */
 export async function stepTagRename(
   store: TagRenameStore,
@@ -576,11 +542,14 @@ export async function stepTagRename(
   renameId: string,
   action: TagRenameAction,
 ): Promise<Result<TagRename>> {
-  const first = await nextNotes(store, actor, workspaceId, renameId, action);
-  if (!first.ok || first.value.notes.length === 0)
-    return first.ok ? ok(first.value.rename) : first;
-  const { rename, notes } = first.value;
-  const step = { store, actor, workspaceId, rename, action };
+  const scope = { store, actor, workspaceId, action };
+  const stepId = generateUUID();
+  const first = await nextNotes(scope, renameId, stepId, 'open');
+  if (!first.ok) return first;
+  const { rename, notes, busy, hasEarlier } = first.value;
+  if (busy) await rest(otherStepMs);
+  if (notes.length === 0) return ok(rename);
+  const step = { ...scope, rename, hasEarlier };
   const end = Date.now() + stepMs;
   let done: Result<void> = ok(undefined);
   for (const note of notes) {
@@ -590,9 +559,7 @@ export async function stepTagRename(
     if (!done.ok || now >= end) break;
     await rest((now - started) * restPerWork);
   }
-  const last = await nextNotes(store, actor, workspaceId, renameId, action, {
-    hint: 'sent',
-  });
+  const last = await nextNotes(scope, renameId, stepId, 'close');
   if (!done.ok) return done;
   return last.ok ? ok(last.value.rename) : last;
 }
@@ -623,13 +590,9 @@ export function startTagRename(
         return held.from === from.name && held.to === to.name
           ? ok(held)
           : fail('mutation_reused');
-      const open = (await renames.list()).some(
-        ({ state }) => state === 'renaming' || state === 'undoing',
-      );
-      if (open) return fail('tag_rename_open');
       if ((await tx.notesToRead()) > 0) return fail('tags_unread');
-      await renames.start(renameId, from, to);
-      return readRename(renames, renameId);
+      const refusal = await renames.start(renameId, from, to);
+      return refusal === null ? readRename(renames, renameId) : fail(refusal);
     },
     writing,
   );
@@ -708,6 +671,12 @@ export type TagRenamePreview = {
   readonly left: number;
   readonly examples: readonly TagRenameExample[];
   readonly exceptions: readonly TagRenameException[];
+  /**
+   * The bytes that the rename and its undo store, and whether the owner of the
+   * workspace has room for them. Only the first page has them.
+   */
+  readonly storageBytes: number | null;
+  readonly enoughStorage: boolean | null;
   readonly next: string | null;
 };
 
@@ -755,12 +724,12 @@ export async function previewTagRename(
       async (tx) => {
         const permitted = await permitWrite(tx, actor, workspaceId);
         if (!permitted.ok) return permitted;
+        const renames = tx.tagRenames();
         return ok({
           notesToRead: await tx.notesToRead(),
           exists: (await tx.taggedNotes(to.key, 1)).length > 0,
-          ...(await tx
-            .tagRenames()
-            .candidates(from.key, after, notesPerPreview)),
+          room: after === null ? await renames.room(from.key) : null,
+          ...(await renames.candidates(from.key, after, notesPerPreview)),
         });
       },
       stableRead,
@@ -771,7 +740,7 @@ export async function previewTagRename(
     page = await open();
   }
   if (!page.ok) return page;
-  const { fileIds, left, notesToRead, exists } = page.value;
+  const { fileIds, left, notesToRead, exists, room } = page.value;
   const examples: TagRenameExample[] = [];
   const exceptions: TagRenameException[] = [];
   let notes = 0;
@@ -817,6 +786,8 @@ export async function previewTagRename(
     left: Math.max(0, left - read),
     examples,
     exceptions,
+    storageBytes: room?.bytes ?? null,
+    enoughStorage: room?.enough ?? null,
     next: left > read ? (fileIds[read - 1] ?? null) : null,
   });
 }

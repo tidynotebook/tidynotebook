@@ -5,17 +5,32 @@
  * The changes of one note and of the state go through the row policies.
  */
 import type {
+  EarlierNote,
+  EarlierUndo,
   RenamedNote,
   TagRename,
   TagRenameException,
   TagRenameNoteChange,
   TagRenameNoteState,
   TagRenameReason,
+  TagRenameRefusal,
   TagRenameRepository,
   TagRenameState,
 } from '@tidynotebook/core';
 import { tagRenameUndoDays } from '@tidynotebook/core';
-import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type pg from 'pg';
 import { mostTagsPerNote } from '../note-tags.ts';
 import { files } from '../schema.ts';
@@ -24,6 +39,8 @@ import type { RepositoryContext } from './context.ts';
 
 const firstFile = '00000000-0000-0000-0000-000000000000';
 const mostRenames = 50;
+/** The renames that a workspace can still undo, and as many undone ones. */
+const mostStoredRenames = 20;
 const cleanupBatch = 1000;
 
 const states: readonly TagRenameState[] = [
@@ -32,6 +49,23 @@ const states: readonly TagRenameState[] = [
   'undoing',
   'undone',
 ];
+
+const refusals: readonly TagRenameRefusal[] = [
+  'mutation_reused',
+  'tag_rename_open',
+  'tag_rename_limit',
+  'tag_rename_newer',
+  'quota',
+  'managed_quota',
+];
+
+function refusalOf(value: string | null | undefined): TagRenameRefusal | null {
+  if (value === null || value === undefined) return null;
+  const refusal = refusals.find((known) => known === value);
+  if (refusal === undefined)
+    throw new Error('Tidy Notebook: a rename has an unknown refusal.');
+  return refusal;
+}
 
 function stateOf(value: string): TagRenameState {
   const state = states.find((known) => known === value);
@@ -46,20 +80,37 @@ export function tagRenamesRepository(
   const { client, db, workspaceId } = context;
   return {
     ...tagRenameChanges(context),
+    ...earlierRenames(context),
 
-    async start(renameId, from, to): Promise<void> {
-      await client.query(
-        'select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7)',
+    async start(renameId, from, to): Promise<TagRenameRefusal | null> {
+      const { rows } = await client.query(
+        'select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7, $8, $9) as refusal',
         [
           workspaceId,
           renameId,
           from.name,
-          to.name,
           from.key,
+          to.name,
+          to.key,
           mostTagsPerNote,
           tagRenameUndoDays,
+          mostStoredRenames,
         ],
       );
+      return refusalOf(rows[0]?.refusal);
+    },
+
+    async room(key): Promise<{ bytes: number; enough: boolean }> {
+      const { rows } = await client.query(
+        `select bytes, enough
+           from public.notesapp_tag_rename_room($1, $2, $3)
+           /* not null: bytes, enough */`,
+        [workspaceId, key, mostTagsPerNote],
+      );
+      return {
+        bytes: Number(rows[0]?.bytes ?? 0),
+        enough: rows[0]?.enough ?? false,
+      };
     },
 
     async list(renameId?: string): Promise<readonly TagRename[]> {
@@ -159,6 +210,101 @@ export function tagRenamesRepository(
   };
 }
 
+const sameBranch = (one: string, other: string): boolean =>
+  one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
+
+/** The undo work of the other renames, which a new rename makes fit again. */
+function earlierRenames({
+  db,
+  workspaceId,
+}: RepositoryContext): Pick<
+  TagRenameRepository,
+  'hasEarlier' | 'earlierNotes' | 'setUndoWork'
+> {
+  const canBeUndone = and(
+    eq(tagRenames.workspaceId, workspaceId),
+    eq(tagRenames.state, 'renamed'),
+    gt(tagRenames.expiresAt, sql`now()`),
+  );
+  return {
+    async hasEarlier(renameId: string): Promise<boolean> {
+      const found = await db
+        .select({ id: tagRenames.id })
+        .from(tagRenames)
+        .where(and(canBeUndone, ne(tagRenames.id, renameId)))
+        .limit(1);
+      return found.length > 0;
+    },
+
+    async earlierNotes(
+      renameId: string,
+      fileId: string,
+    ): Promise<readonly EarlierNote[]> {
+      const [own] = await db
+        .select({ fromKey: tagRenames.fromKey })
+        .from(tagRenames)
+        .where(
+          and(
+            eq(tagRenames.workspaceId, workspaceId),
+            eq(tagRenames.id, renameId),
+          ),
+        );
+      if (own === undefined) return [];
+      const rows = await db
+        .select({
+          renameId: tagRenames.id,
+          from: tagRenames.fromName,
+          fromKey: tagRenames.fromKey,
+          to: tagRenames.toName,
+          toKey: tagRenames.toKey,
+          undoWork: tagRenameNotes.undoWork,
+          undoEpoch: tagRenameNotes.undoEpoch,
+        })
+        .from(tagRenames)
+        .innerJoin(
+          tagRenameNotes,
+          and(
+            eq(tagRenameNotes.workspaceId, tagRenames.workspaceId),
+            eq(tagRenameNotes.renameId, tagRenames.id),
+          ),
+        )
+        .where(
+          and(
+            canBeUndone,
+            ne(tagRenames.id, renameId),
+            eq(tagRenameNotes.fileId, fileId),
+            eq(tagRenameNotes.state, 'renamed'),
+          ),
+        )
+        .orderBy(desc(tagRenames.startedAt), asc(tagRenames.id));
+      const newer = [{ renameId, fromKey: own.fromKey }];
+      return rows.map(({ fromKey, toKey, ...note }) => {
+        const waitsFor = newer
+          .filter((rename) => sameBranch(rename.fromKey, toKey))
+          .map((rename) => rename.renameId);
+        newer.push({ renameId: note.renameId, fromKey });
+        return { ...note, waitsFor };
+      });
+    },
+
+    async setUndoWork(
+      fileId: string,
+      { renameId, undoWork }: EarlierUndo,
+    ): Promise<void> {
+      await db
+        .update(tagRenameNotes)
+        .set({ undoWork })
+        .where(
+          and(
+            eq(tagRenameNotes.workspaceId, workspaceId),
+            eq(tagRenameNotes.renameId, renameId),
+            eq(tagRenameNotes.fileId, fileId),
+          ),
+        );
+    },
+  };
+}
+
 /** The changes of the state of a rename and of its notes. */
 function tagRenameChanges({
   client,
@@ -166,24 +312,55 @@ function tagRenameChanges({
   workspaceId,
 }: RepositoryContext): Pick<
   TagRenameRepository,
-  'setState' | 'claim' | 'setNote'
+  'move' | 'hold' | 'release' | 'claim' | 'setNote'
 > {
   return {
-    async setState(
+    async move(
       renameId: string,
       state: TagRenameState,
       days: number,
-    ): Promise<void> {
-      await db
+    ): Promise<TagRenameRefusal | null> {
+      const { rows } = await client.query(
+        'select public.notesapp_move_tag_rename($1, $2, $3, $4) as refusal',
+        [workspaceId, renameId, state, days],
+      );
+      return refusalOf(rows[0]?.refusal);
+    },
+
+    async hold(
+      renameId: string,
+      stepId: string,
+      seconds: number,
+    ): Promise<boolean> {
+      const held = await db
         .update(tagRenames)
         .set({
-          state,
-          expiresAt: sql`greatest(${tagRenames.expiresAt}, now() + make_interval(days => ${days}))`,
+          stepId,
+          stepUntil: sql`now() + make_interval(secs => ${seconds})`,
         })
         .where(
           and(
             eq(tagRenames.workspaceId, workspaceId),
             eq(tagRenames.id, renameId),
+            or(
+              isNull(tagRenames.stepUntil),
+              lte(tagRenames.stepUntil, sql`now()`),
+            ),
+          ),
+        )
+        .returning({ id: tagRenames.id });
+      return held.length > 0;
+    },
+
+    async release(renameId: string, stepId: string): Promise<void> {
+      await db
+        .update(tagRenames)
+        .set({ stepId: null, stepUntil: null })
+        .where(
+          and(
+            eq(tagRenames.workspaceId, workspaceId),
+            eq(tagRenames.id, renameId),
+            eq(tagRenames.stepId, stepId),
           ),
         );
     },

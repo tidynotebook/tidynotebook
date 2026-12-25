@@ -63,25 +63,37 @@ async function open(texts: readonly string[]) {
     notes.push(
       await writeNote(store, actor, workspaceId, `${String(index)}.md`, text),
     );
+  const renamer = (renameId: string) => {
+    const step = (action: TagRenameAction, over: TagRenameStore = store) =>
+      stepTagRename(over, actor, workspaceId, renameId, action);
+    return {
+      renameId,
+      step,
+      start: (from: string, to: string) =>
+        startTagRename(store, actor, workspaceId, renameId, tag(from), tag(to)),
+      /** Sends steps until the rename has no note left. */
+      run: async (action: TagRenameAction): Promise<TagRename> => {
+        for (;;) {
+          const rename = valueOf(await step(action));
+          if (rename.state === 'renamed' || rename.state === 'undone')
+            return rename;
+        }
+      },
+    };
+  };
   const renameId = randomUUID();
-  const step = (action: TagRenameAction, over: TagRenameStore = store) =>
-    stepTagRename(over, actor, workspaceId, renameId, action);
   return {
+    ...renamer(renameId),
+    /** Another rename in the same workspace, with all its steps. */
+    next: async (from: string, to: string) => {
+      const other = renamer(randomUUID());
+      valueOf(await other.start(from, to));
+      await other.run('rename');
+      return other;
+    },
     workspaceId,
     actor,
     notes,
-    renameId,
-    step,
-    start: (from: string, to: string) =>
-      startTagRename(store, actor, workspaceId, renameId, tag(from), tag(to)),
-    /** Sends steps until the rename has no note left. */
-    run: async (action: TagRenameAction): Promise<TagRename> => {
-      for (;;) {
-        const rename = valueOf(await step(action));
-        if (rename.state === 'renamed' || rename.state === 'undone')
-          return rename;
-      }
-    },
     texts: () => textsOf(actor, workspaceId, notes),
     exceptions: async () => {
       const page = valueOf(
@@ -548,6 +560,14 @@ void test('random edits before and after a rename stay after its undo', async ()
       await opened.texts(),
       notes.map((words) => textOf(words, 'renamed')),
     );
+    if (from === 'area') {
+      const newer = await opened.next(to, 'third');
+      assert.equal((await newer.run('undo')).undone, 20);
+      assert.deepEqual(
+        await opened.texts(),
+        notes.map((words) => textOf(words, 'renamed')),
+      );
+    }
     assert.equal((await opened.run('undo')).undone, 20);
     assert.deepEqual(
       await opened.texts(),
@@ -609,6 +629,8 @@ void test('the preview counts the places and names the notes that stay', async (
       left: 0,
       examples: [`#field/${long}`, 'A line with #field and #field'],
       exceptions: [],
+      storageBytes: 6244,
+      enoughStorage: true,
       next: null,
     },
   );
@@ -744,4 +766,313 @@ void test('the erase of a workspace deletes its renames and their undo work', as
     { rename_id: other.renameId },
     { rename_id: other.renameId },
   ]);
+});
+
+const matter = (tags: string) => `---\ntags: ${tags}\n---\n\nText\n`;
+
+void test('a tag of one character in the properties keeps its note as it is', async () => {
+  for (const [from, to, tags] of [
+    ['猫', '犬', '[猫]'],
+    ['a', 'b', 'a'],
+    ['b', 'area', 'b'],
+    ['area', 'b', '[other, area]'],
+    ['😀', 'area', '[😀]'],
+  ] as const) {
+    const texts = Array.from({ length: 4 }, () => matter(tags));
+    const opened = await open([...texts, `${matter('[x1]')}#${from}\n`]);
+    const { actor, workspaceId, notes } = opened;
+    const seen = await Promise.all(
+      notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
+    );
+    valueOf(await opened.start(from, to));
+    const { renamed, kept } = await opened.run('rename');
+    assert.deepEqual([from, renamed, kept], [from, 1, 4]);
+    assert.deepEqual(
+      await opened.exceptions(),
+      [0, 1, 2, 3].map((name) => `${String(name)}.md kept front-matter`),
+    );
+    const end = texts[0]?.indexOf(from, 9) ?? 0;
+    for (const [index, note] of notes.slice(0, 4).entries())
+      await editNote(
+        actor,
+        workspaceId,
+        note,
+        [{ offset: end + from.length, length: 0, text: ', 鳥' }],
+        seen[index],
+      );
+    const later = matter(tags.replace(from, `${from}, 鳥`));
+    assert.deepEqual((await opened.texts()).slice(0, 4), [
+      later,
+      later,
+      later,
+      later,
+    ]);
+    await opened.run('undo');
+    assert.equal((await opened.texts())[4], `${matter('[x1]')}#${from}\n`);
+  }
+});
+
+void test('a longer tag in the properties stays beside text that was typed offline', async () => {
+  for (const [from, to] of [
+    ['猫犬', '鳥魚'],
+    ['ab', 'cb'],
+    ['a/b', 'c/b'],
+  ] as const) {
+    const opened = await open(
+      Array.from({ length: 12 }, () => matter(`[${from}]`)),
+    );
+    const { actor, workspaceId, notes } = opened;
+    const seen = await Promise.all(
+      notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
+    );
+    await opened.start(from, to);
+    assert.equal((await opened.run('rename')).renamed, 12);
+    for (const [index, note] of notes.entries())
+      await editNote(
+        actor,
+        workspaceId,
+        note,
+        [
+          { offset: 11, length: 0, text: 'x1, ' },
+          { offset: 11 + from.length, length: 0, text: ', x2' },
+        ],
+        seen[index],
+      );
+    assert.deepEqual(
+      [...new Set(await opened.texts())],
+      [matter(`[x1, ${to}, x2]`)],
+    );
+    assert.equal((await opened.run('undo')).undone, 12);
+    assert.deepEqual(
+      [...new Set(await opened.texts())],
+      [matter(`[x1, ${from}, x2]`)],
+    );
+  }
+});
+
+const rowsOf = async (renameId: string) =>
+  (
+    await database.admin.query(
+      'select state from tag_rename_notes where rename_id = $1',
+      [renameId],
+    )
+  ).rows.map(({ state }) => state);
+
+void test('an ended undo keeps no row of a note that it did not change', async () => {
+  const { start, step, run, renameId } = await open(
+    Array.from({ length: 60 }, () => '#area'),
+  );
+  await start('area', 'field');
+  const { waiting, renamed } = valueOf(await step('rename'));
+  assert.ok(waiting > 0 && renamed > 0);
+  await run('undo');
+  assert.deepEqual(new Set(await rowsOf(renameId)), new Set(['undone']));
+  assert.equal((await rowsOf(renameId)).length, renamed);
+});
+
+void test('a workspace stores a limited number of renames', async () => {
+  const { actor, workspaceId, run, start } = await open(['#area']);
+  await start('area', 'field');
+  await run('rename');
+  const add = (state: string, count: number) =>
+    database.admin.query(
+      `insert into tag_renames (workspace_id, id, from_name, from_key, to_name, to_key, state, expires_at)
+       select $1, gen_random_uuid(), 'x', 'x', 'y', 'y', $2, now() + interval '3 days'
+         from generate_series(1, $3)`,
+      [workspaceId, state, count],
+    );
+  const again = () =>
+    startTagRename(
+      store,
+      actor,
+      workspaceId,
+      randomUUID(),
+      tag('field'),
+      tag('area'),
+    );
+  await add('renamed', 19);
+  assert.equal(refusalOf(await again()), 'tag_rename_limit');
+  await database.admin.query(
+    `update tag_renames set state = 'undone' where workspace_id = $1 and from_key = 'x'`,
+    [workspaceId],
+  );
+  await add('undone', 30);
+  valueOf(await again());
+  const { rows } = await database.admin.query(
+    'select count(*)::integer as held from tag_renames where workspace_id = $1 and expires_at > now()',
+    [workspaceId],
+  );
+  assert.ok(rows[0]?.held <= 22);
+});
+
+/** Leaves this much room to the owner of a workspace. */
+const leaveRoom = (workspaceId: string, bytes: number) =>
+  database.admin.query(
+    `update accounts set limit_bytes = $2 + (
+       select sum(u.bytes_used) from workspace_usage u join memberships o using (workspace_id)
+        where o.account_id = accounts.id and o.role = 'owner')
+      where id = (select account_id from memberships where workspace_id = $1 and role = 'owner')`,
+    [workspaceId, bytes],
+  );
+
+const reserve = 1024 * 1024;
+
+void test('a rename starts only with room for all its notes', async () => {
+  const { actor, workspaceId, start } = await open(
+    Array.from({ length: 5 }, (_, at) => `#area ${'text '.repeat(200 + at)}`),
+  );
+  const enough = async () =>
+    valueOf(
+      await previewTagRename(
+        store,
+        actor,
+        workspaceId,
+        tag('area'),
+        tag('field'),
+        null,
+      ),
+    ).enoughStorage;
+  await leaveRoom(workspaceId, reserve + 10_000);
+  assert.equal(await enough(), false);
+  assert.equal(refusalOf(await start('area', 'field')), 'quota');
+  await leaveRoom(workspaceId, reserve + 40_000);
+  assert.equal(await enough(), true);
+  assert.equal(valueOf(await start('area', 'field')).waiting, 5);
+});
+
+void test('a full storage stops a rename and never its undo', async () => {
+  const opened = await open(Array.from({ length: 60 }, () => '#area here'));
+  const { actor, workspaceId, notes, start, step, run } = opened;
+  await start('area', 'field');
+  valueOf(await step('rename'));
+  const first = await opened.head(notes[0] ?? assert.fail());
+  const changed = (await opened.texts()).findIndex((text) =>
+    text.startsWith('#field'),
+  );
+  const note = await opened.head(notes[changed] ?? assert.fail());
+  await editNote(actor, workspaceId, note, [
+    { offset: 0, length: 0, text: 'Later. ' },
+  ]);
+  await leaveRoom(workspaceId, 0);
+  assert.equal(refusalOf(await step('rename')), 'quota');
+  const { undone, notUndone, state } = await run('undo');
+  assert.deepEqual([state, notUndone], ['undone', 0]);
+  assert.ok(undone > 0);
+  assert.deepEqual(
+    new Set(await opened.texts()),
+    new Set(['#area here', 'Later. #area here']),
+  );
+  assert.equal(
+    refusalOf(
+      await changeNote(store, actor, workspaceId, first, {
+        text: 'New text of a person',
+      }),
+    ),
+    'quota',
+  );
+});
+
+void test('an undo waits for the undo of a newer rename of the same tag', async () => {
+  const { start, step, run, next, texts } = await open(['#a1 and #c1']);
+  await start('a1', 'b1');
+  await run('rename');
+  const other = await next('c1', 'd1');
+  const newer = await next('b1', 'e1');
+  assert.deepEqual(await texts(), ['#e1 and #d1']);
+  assert.equal(refusalOf(await step('undo')), 'tag_rename_newer');
+  await newer.step('undo');
+  await newer.run('undo');
+  assert.equal((await run('undo')).undone, 1);
+  assert.deepEqual(await texts(), ['#a1 and #d1']);
+  await other.run('undo');
+  assert.deepEqual(await texts(), ['#a1 and #c1']);
+});
+
+void test('an undo waits until another rename is complete', async () => {
+  const { actor, workspaceId, start, step, run } = await open(['#a1 #c1']);
+  await start('a1', 'b1');
+  await run('rename');
+  valueOf(
+    await startTagRename(
+      store,
+      actor,
+      workspaceId,
+      randomUUID(),
+      tag('c1'),
+      tag('d1'),
+    ),
+  );
+  assert.equal(refusalOf(await step('undo')), 'tag_rename_open');
+});
+
+void test('undos from the newest rename to the oldest give each name back', async () => {
+  const opened = await open([
+    '---\ntags: [Area, home]\n---\n#area and #AREA/part',
+    '#area first #area',
+  ]);
+  const { actor, workspaceId, start, run, next, texts, notes } = opened;
+  const type = async (index: number, text: string, atEnd = true) => {
+    const note = notes[index];
+    assert.ok(note);
+    const held = (await texts())[index] ?? '';
+    await editNote(actor, workspaceId, await opened.head(note), [
+      { offset: atEnd ? held.length : 0, length: 0, text },
+    ]);
+  };
+  await start('area', 'field');
+  await run('rename');
+  await type(0, ' then #area by a person');
+  const second = await next('field', 'field2');
+  await type(0, ', more');
+  const third = await next('field2/part', 'other');
+  const fourth = await next('field2', 'fie');
+  await type(1, 'Top ', false);
+  assert.deepEqual(await texts(), [
+    '---\ntags: [fie, home]\n---\n#fie and #other then #area by a person, more',
+    'Top #fie first #fie',
+  ]);
+  for (const { run: runOther } of [third, fourth, second])
+    assert.equal((await runOther('undo')).notUndone, 0);
+  await type(0, ' end');
+  assert.equal((await run('undo')).notUndone, 0);
+  assert.deepEqual(await texts(), [
+    '---\ntags: [Area, home]\n---\n#area and #AREA/part then #area by a person, more end',
+    'Top #area first #area',
+  ]);
+});
+
+void test('a rename does one step at a time', async () => {
+  const { start, step } = await open(Array.from({ length: 80 }, () => '#area'));
+  await start('area', 'field');
+  let working = 0;
+  let most = 0;
+  const counted: TagRenameStore = {
+    ...store,
+    renameTag: async (...names) => {
+      working += 1;
+      most = Math.max(most, working);
+      try {
+        return await renameTagInText(...names);
+      } finally {
+        working -= 1;
+      }
+    },
+  };
+  const answers = await Promise.all(
+    Array.from({ length: 6 }, () => step('rename', counted)),
+  );
+  for (const answer of answers) valueOf(answer);
+  assert.equal(most, 1);
+  assert.ok(valueOf(await step('rename')).renamed > 0);
+});
+
+void test('the identifier of an expired rename starts no other one', async () => {
+  const { start, run, renameId } = await open(['#area']);
+  await start('area', 'field');
+  await run('rename');
+  await database.admin.query(
+    'update tag_renames set expires_at = now() where id = $1',
+    [renameId],
+  );
+  assert.equal(refusalOf(await start('field', 'area')), 'mutation_reused');
 });

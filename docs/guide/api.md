@@ -95,6 +95,13 @@ To put the old name back, send `{"action":"undo"}` until the `state` is
 stay. A note where a person changed the tag after the rename keeps the new name.
 `/tag-renames/your-new-uuid/notes` lists these notes.
 
+A note stays as it is when its property `tags` has the tag and the old or the
+new name has only one character. Change the tag in that note yourself.
+
+A workspace keeps at most 20 renames that can be undone. When a newer rename
+changed the same tag again, undo the newer one first. A rename starts only when
+the owner has room for `storageBytes` of the preview. An undo needs no room.
+
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 

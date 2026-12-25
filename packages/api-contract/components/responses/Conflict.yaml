@@ -5,7 +5,8 @@ description: >-
   was already used for another operation. A save of a note adds
   epoch_mismatch, which means that the note holds another generation of
   its document, so the device reads the current document before it saves
-  again. The rename of a tag adds tag_rename_open and tags_unread.
+  again. The rename of a tag adds tag_rename_open, tag_rename_limit,
+  tag_rename_newer and tags_unread.
 content:
   application/problem+json:
     schema:

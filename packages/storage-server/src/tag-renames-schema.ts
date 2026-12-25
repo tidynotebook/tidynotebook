@@ -39,12 +39,17 @@ export const tagRenames = pgTable(
     id: uuid('id').notNull(),
     /** The names without `#`, as the person wrote them. */
     fromName: text('from_name').notNull(),
+    fromKey: text('from_key').notNull(),
     toName: text('to_name').notNull(),
+    toKey: text('to_key').notNull(),
     state: text('state').notNull().$type<TagRenameState>(),
     startedAt: timestamp('started_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** The step that works now, so two of them never work at one time. */
+    stepId: uuid('step_id'),
+    stepUntil: timestamp('step_until', { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.id] }),

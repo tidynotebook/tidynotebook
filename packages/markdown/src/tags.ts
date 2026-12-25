@@ -453,15 +453,20 @@ export type TagRename = {
   /**
    * Why the note stays as it is: a tag below the renamed one gets too long, or
    * the new text would not read as the new tags or an address would change. A
-   * note over the limits of the parser, before or after, is `unclear` too.
+   * note over the limits of the parser, before or after, is `unclear` too. A
+   * tag of one character in the front matter is `front-matter`: an edit cannot
+   * keep it apart from text that another device adds beside it, and the same
+   * is true for a new name of one character and its undo.
    */
-  readonly problem: 'too-long' | 'unclear' | null;
+  readonly problem: 'too-long' | 'unclear' | 'front-matter' | null;
   /**
    * The front matter values that can name the tag in a form that this module
    * does not read. They stay as they are.
    */
   readonly unread: readonly SourceRange[];
 };
+
+const isOneCharacter = (text: string): boolean => /^.$/u.test(text);
 
 /**
  * The note with the tag `from` renamed to `to`, and with each tag below it
@@ -504,6 +509,12 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
     keys.push(tagKey(name));
     if (name === tag.name) continue;
     if (name.normalize('NFC').length > tagMaxLength) return stays('too-long');
+    if (
+      tag.place === 'front-matter' &&
+      (isOneCharacter(source.slice(range.from, range.to)) ||
+        isOneCharacter(name))
+    )
+      return stays('front-matter');
     text += source.slice(at, range.from) + name;
     at = range.to;
     // With the `#`, the range of the shortest tag has two characters, and an
