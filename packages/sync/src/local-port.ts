@@ -600,17 +600,18 @@ export type ParkedSaveKey = {
 /**
  * The work of one parked save, as a Retry sends it again.
  *
- * `deletion` moves the note to Trash. `name` gives the note a path and has no
+ * `deletion` moves the note to Trash. `restore` brings it back. `name` gives the note a path and has no
  * text work. `document` is text work that the document of the note holds. A
  * Retry of these two saves the document as it stands, with every later word,
  * and `epoch` is its generation. `text` is work that the document lacks, so
  * only the kept text has it. `gone` means that the queue does not hold the
  * save any more, but this device has the note, which can have later words.
- * `trashed` means that the note is in Trash and takes no new version. A Retry
- * then writes nothing.
+ * `trashed` means that the note is in Trash on this device and takes no new
+ * version. A Retry then writes nothing. A note that only another device deleted
+ * is live here, and its work goes to the server as for each other live note.
  */
 export type ParkedWork =
-  | { readonly kind: 'deletion' }
+  | { readonly kind: 'deletion' | 'restore' }
   | { readonly kind: 'name' | 'document'; readonly epoch: number }
   | { readonly kind: 'text' | 'gone' | 'trashed' };
 
@@ -996,6 +997,26 @@ export type LocalStore = {
   ): Promise<readonly QueueEntry[]>;
 
   /**
+   * Brings one note back from Trash, with or without a connection.
+   *
+   * The note takes the path of before its deletion, or a free one beside it,
+   * and the text of its document. The version names the deletion that it ends
+   * in `restoredFrom`. The server brings the note back only when that deletion
+   * is still the newest version, so a restore that arrives late never undoes a
+   * later deletion, and it cannot bring back a note that is deleted for good.
+   * The file, each working copy and the queue change in one transaction.
+   *
+   * The answer is `null` when the note is not in Trash here, also after an
+   * earlier restore that waits. Rejects with a `stale` failure when this device
+   * does not hold the text of the note, and only the server can restore it.
+   */
+  restoreFile(
+    accountId: string,
+    workspaceId: string,
+    fileId: string,
+  ): Promise<QueueEntry | null>;
+
+  /**
    * Keeps one note that a screen read from the server.
    *
    * The write is refused for a file this device already holds, so it never
@@ -1108,6 +1129,7 @@ export type LocalStore = {
    * work. The document of a `document` save gets the mark of words that no
    * version holds. For `text`, the kept text is the only copy, so it stays
    * until the caller has written it. For `gone` and `trashed`, nothing changes.
+   * For `restore`, the note is in Trash again, and its document holds its words.
    */
   takeParked(
     accountId: string,
@@ -1132,15 +1154,16 @@ export type LocalStore = {
   ): Promise<QueueEntry | null>;
 
   /**
-   * Gives a note that the server never took another path, in place.
+   * Gives a note that the server holds at no path another one, in place: a
+   * note that the server never took, or one that comes back from Trash.
    *
    * Each save of the note that waits takes the path, with its version, the
    * file and each working copy that had a path of those saves. No version is
    * written, so words that no version holds stay unsaved work. The saves lose
    * their frozen digests. The caller knows that the server refused them.
    *
-   * Answers `false` and changes nothing when the server holds the note or no
-   * save of it waits.
+   * Answers `false` and changes nothing when the server holds the note live or
+   * no such save of it waits.
    */
   renameUnsentNote(
     accountId: string,
@@ -1757,13 +1780,19 @@ export type LocalStore = {
    * the server refused it. The words of such a file are not kept. The note
    * comes before the request, because the feed can bring the deletion before
    * the answer, and another tab can read that feed.
+   *
+   * Answers the files that took the note. A file that is live on this device,
+   * for example after a restore that waits, or that has a save that waits,
+   * takes no choice, and the caller must not delete it. A device that is full
+   * notes nothing and still answers. Without an answer the device could not read
+   * its notes, and the caller must delete none of them.
    */
   setDeletedHere(
     accountId: string,
     workspaceId: string,
     fileIds: readonly string[],
     isDeleted: boolean,
-  ): Promise<void>;
+  ): Promise<readonly string[]>;
 
   /** Closes the database connection. A schema upgrade needs every tab to. */
   close(): Promise<void>;

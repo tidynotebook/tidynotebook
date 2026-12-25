@@ -841,6 +841,115 @@ await test('a save with no text work leaves a note in Trash', async () => {
   assert.equal(state.files.get(fileId)?.deleted, true);
 });
 
+/** A note that a device saw in Trash, and what later requests make of it. */
+async function trashedNote() {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const actor = actorWith(['read', 'write']);
+  const fileId = id('f');
+  const path = 'notes/one.md';
+  const text = 'the words';
+  const send = async (
+    parent: RevisionInput | null,
+    seed: Partial<RevisionInput>,
+    after: readonly Partial<RevisionInput>[] = [],
+  ) => {
+    const base = { fileId, path, content: seenOnly(text) };
+    const revisions: RevisionInput[] = [];
+    let last = parent;
+    for (const one of [seed, ...after]) {
+      const parents = last === null ? [] : [last.id];
+      last = await revision({ ...base, parents, ...one });
+      revisions.push(last);
+    }
+    const input = changeset(revisions, {
+      expectedHeads: { [fileId]: parent?.id ?? null },
+    });
+    accepted(await commitChangeset(store, actor, input, input.mutationId));
+    return { input, last: last ?? assert.fail('The request is empty.') };
+  };
+  const { last: first } = await send(null, { content: content(text) });
+  const { last: tombstone } = await send(first, { deleted: true });
+  const head = () => {
+    const { headRevisionId, deleted } =
+      state.files.get(fileId) ?? assert.fail('The note is gone.');
+    const stored = state.revisions.get(headRevisionId ?? '');
+    return { deleted, text: stored?.text, restoredFrom: stored?.restoredFrom };
+  };
+  const live = { deleted: false, text, restoredFrom: null };
+  const restore = (from: RevisionInput) => ({ restoredFrom: from.id });
+  return { state, store, actor, first, tombstone, send, head, live, restore };
+}
+
+await test('a restore brings the note of the named deletion back', async () => {
+  const { state, store, actor, tombstone, send, head, live, restore } =
+    await trashedNote();
+  const { input } = await send(tombstone, restore(tombstone));
+  assert.deepEqual(head(), live);
+
+  const before = structuredClone(state);
+  accepted(await commitChangeset(store, actor, input, input.mutationId));
+  const again = { ...input, mutationId: id('m') };
+  accepted(await commitChangeset(store, actor, again, again.mutationId));
+  assert.deepEqual(state.files, before.files);
+  assert.deepEqual(state.revisions, before.revisions);
+});
+
+await test('a restore never undoes a later deletion', async () => {
+  const { tombstone, send, head, restore } = await trashedNote();
+  const { last } = await send(tombstone, restore(tombstone));
+  await send(last, { deleted: true });
+  await send(tombstone, restore(tombstone));
+  assert.equal(head().deleted, true);
+});
+
+await test('a restore never undoes a later deletion of the same request', async () => {
+  const { tombstone, send, head, restore } = await trashedNote();
+  const deletion = id('r');
+  await send(tombstone, restore(tombstone), [
+    { id: deletion, deleted: true },
+    { parents: [deletion, tombstone.id], ...restore(tombstone) },
+  ]);
+  assert.equal(head().deleted, true);
+});
+
+await test('a restore of a note that is back changes no text', async () => {
+  const { tombstone, send, head, live, restore } = await trashedNote();
+  await send(tombstone, restore(tombstone));
+  await send(tombstone, restore(tombstone));
+  assert.deepEqual(head(), live);
+});
+
+await test('one request deletes a note, restores it and renames it', async () => {
+  const { first, tombstone, send, head, live } = await trashedNote();
+  // Another device deleted the note first, so both deletions are in the chain.
+  const own = id('r');
+  await send(first, { id: own, deleted: true }, [
+    { restoredFrom: own },
+    { path: 'notes/two.md' },
+  ]);
+  assert.notEqual(own, tombstone.id);
+  assert.deepEqual(head(), live);
+});
+
+await test('a restore cannot bring back a note that is deleted for good', async () => {
+  const { state, store, actor, tombstone, head } = await trashedNote();
+  state.purged.add(tombstone.fileId);
+  const restored = await revision({
+    ...tombstone,
+    id: id('r'),
+    parents: [tombstone.id],
+    deleted: false,
+    restoredFrom: tombstone.id,
+  });
+  const input = changeset([restored], {
+    expectedHeads: { [tombstone.fileId]: tombstone.id },
+  });
+  const refused = await commitChangeset(store, actor, input, 'restore');
+  assert.equal(rejected(refused).code, 'purged');
+  assert.equal(head().deleted, true);
+});
+
 await test('a duplicate of accepted work never leaves Trash', async () => {
   // The update repeats work that the document already holds, so it adds
   // nothing and the note stays in Trash.

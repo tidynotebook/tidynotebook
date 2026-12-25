@@ -30,6 +30,8 @@ export type LocalTrashFile = {
   readonly path: string;
   readonly deleted: boolean;
   readonly updatedAt: string;
+  readonly acceptedHeadRevisionId: string | null;
+  readonly localHeadRevisionId: string | null;
 };
 
 /**
@@ -69,6 +71,10 @@ export function trashActionLayerClassName(hidden: boolean): string {
  * A note that this device deleted while offline has no place in the server
  * list yet. A note that another device deleted can be absent from the local
  * cache. Both belong in Trash, so the two lists join on the file identifier.
+ *
+ * A note that is live on this device is not in Trash here. Its restore can
+ * still wait, or the server can refuse it, and the server lists the note until
+ * then. To empty Trash must not delete that note and its new words.
  */
 export function mergeTrash(
   remote: readonly RemoteTrashFile[],
@@ -76,22 +82,29 @@ export function mergeTrash(
   removedFileIds: ReadonlySet<string> = new Set(),
 ): readonly TrashItem[] {
   const merged = new Map<string, TrashItem>();
+  const live = new Set<string>();
   for (const file of local) {
-    if (!file.deleted) continue;
+    if (!file.deleted) {
+      live.add(file.fileId);
+      continue;
+    }
     merged.set(file.fileId, {
       fileId: file.fileId,
       path: file.path,
       deletedAt: file.updatedAt,
-      pending: true,
+      pending:
+        file.acceptedHeadRevisionId === null ||
+        file.localHeadRevisionId !== file.acceptedHeadRevisionId,
     });
   }
   for (const file of remote)
-    merged.set(file.fileId, {
-      fileId: file.fileId,
-      path: file.path,
-      deletedAt: file.deletedAt,
-      pending: false,
-    });
+    if (!live.has(file.fileId))
+      merged.set(file.fileId, {
+        fileId: file.fileId,
+        path: file.path,
+        deletedAt: file.deletedAt,
+        pending: false,
+      });
   return [...merged.values()]
     .filter((file) => !removedFileIds.has(file.fileId))
     .sort((left, right) => {

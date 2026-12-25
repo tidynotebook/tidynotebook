@@ -8,7 +8,7 @@ import {
   notificationAddress,
   opensShell,
   preloadedResponse,
-  servedByWorker,
+  servedByWorker as servedByWorkerOfBuild,
   type RoutedRequest,
 } from './routing.ts';
 
@@ -18,6 +18,14 @@ const origin = 'https://notes.invalid';
 function asked(url: string, mode = 'cors', method = 'GET'): RoutedRequest {
   return { url, mode, method };
 }
+
+const buildFiles = new Set(['/assets/shell-AbCd.js']);
+
+const servedByWorker = (
+  request: RoutedRequest,
+  from: string,
+  pinned: ReadonlySet<string>,
+): boolean => servedByWorkerOfBuild(request, from, pinned, buildFiles);
 
 await test('a same-origin static asset is one the worker may keep', () => {
   assert.ok(isCacheableAsset(asked(`${origin}/assets/shell-AbCd.js`), origin));
@@ -102,6 +110,18 @@ await test('a static asset and pinned bytes stay with the worker', () => {
   assert.equal(
     servedByWorker(asked(`${origin}/api/attachments/two`), origin, pinned),
     false,
+  );
+});
+
+await test('a part of another build goes past the worker', () => {
+  const none = new Set<string>();
+  assert.equal(
+    servedByWorker(asked(`${origin}/assets/shell-EfGh.js`), origin, none),
+    false,
+  );
+  // A file with a fixed name is a file of each build.
+  assert.ok(
+    servedByWorker(asked(`${origin}/fonts/writing/one.woff2`), origin, none),
   );
 });
 

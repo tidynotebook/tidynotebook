@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   addReadOnlyFolder,
+  commitChangeset,
   createWorkspace,
   deleteWorkspace,
   listReadOnlyFolders,
   removeReadOnlyFolder,
+  updateFileChangeset,
   type Actor,
 } from '@tidynotebook/core';
 import {
@@ -22,9 +24,11 @@ import {
   refusalOf,
   restoreNote,
   rowsOf,
+  submission,
   textsOf,
   valueOf,
   writeNote,
+  type Note,
 } from '../../testing/content.ts';
 import { openTestDatabase, type TestDatabase } from '../../testing/database.ts';
 import { createDocumentService } from '../document-service.ts';
@@ -188,6 +192,77 @@ void test('a note that a person brings back below a mark has the mark at once', 
     refusalOf(await changeNote(store, app, workspaceId, back, { text: '2' })),
     'read_only_folder',
   );
+});
+
+/** Changes one note some times in one request, as a device without a connection does. */
+function changeInSteps(
+  writer: Actor,
+  workspaceId: string,
+  note: Note,
+  steps: readonly { readonly path: string; readonly deleted?: true }[],
+) {
+  const input = updateFileChangeset({
+    workspaceId,
+    fileId: note.fileId,
+    revisionId: randomUUID(),
+    expectedHead: note.head,
+    path: note.path,
+    content: {
+      kind: 'markdown',
+      document: { epoch: 1, observed: null, work: { kind: 'none' } },
+    },
+    deleted: false,
+    message: null,
+    ids: submission(),
+  });
+  const [base] = input.revisions;
+  if (base === undefined) throw new Error('The change has no revision.');
+  let parent = note.head;
+  const revisions = steps.map(({ path, deleted = false }, index) => {
+    const id = index === 0 ? base.id : randomUUID();
+    const restoredFrom = index === 0 ? note.head : null;
+    const one = { ...base, id, path, deleted, parents: [parent], restoredFrom };
+    parent = id;
+    return one;
+  });
+  const chain = { ...input, revisions };
+  return commitChangeset(store, writer, chain, chain.mutationId);
+}
+
+void test('an app cannot bring a note back from Trash through a marked folder', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const trash = async (path: string): Promise<Note> => {
+    const note = await writeNote(store, actor, workspaceId, path, 'Text');
+    const { revisions } = valueOf(
+      await changeNote(store, actor, workspaceId, note, 'delete'),
+    );
+    return movedNote(revisions, note);
+  };
+  const inside = await trash('Work/a.md');
+  const outside = await trash('b.md');
+  await mark(actor, workspaceId, 'Work');
+  const refused = async (
+    note: Note,
+    ...steps: Parameters<typeof changeInSteps>[3]
+  ) =>
+    assert.equal(
+      refusalOf(await changeInSteps(app, workspaceId, note, steps)),
+      'read_only_folder',
+    );
+  await refused(inside, { path: 'Work/a.md' });
+  await refused(inside, { path: 'Work/a.md' }, { path: 'a.md', deleted: true });
+  await refused(inside, { path: 'a.md' }, { path: 'a.md', deleted: true });
+  await refused(outside, { path: 'Work/b.md' }, { path: 'b.md' });
+  assert.deepEqual(await textsOf(database, workspaceId), {});
+
+  valueOf(await changeInSteps(app, workspaceId, outside, [{ path: 'b.md' }]));
+  const back = [{ path: 'Work/a.md' }, { path: 'Job/a.md' }];
+  valueOf(await changeInSteps(actor, workspaceId, inside, back));
+  assert.deepEqual(await textsOf(database, workspaceId), {
+    'b.md': 'Text',
+    'Job/a.md': 'Text',
+  });
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Work']);
 });
 
 void test('the mark follows a rename in parts, and no part is open to an app', async () => {
