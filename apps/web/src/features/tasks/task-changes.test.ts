@@ -4,7 +4,7 @@ import type { Task } from '@tidynotebook/core';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { Window } from 'happy-dom';
-import { setStepDone, taskSteps } from '../../lib/task-steps.ts';
+import { checkStep, taskSteps } from '../../lib/task-steps.ts';
 import { createTaskChanges } from './task-changes.ts';
 import { createTaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
@@ -285,7 +285,7 @@ await test('quick changes of the steps each keep the one before', async () => {
     device.changes.describe(described, (description) => {
       const step = taskSteps(described.description)[at];
       assert.ok(step);
-      return setStepDone(description, step, true);
+      return { description: checkStep(description, step, true) };
     });
   await tick(0);
   await tick(1);
