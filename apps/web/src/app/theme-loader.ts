@@ -2,7 +2,8 @@ import { track } from '../lib/product-analytics.ts';
 import { loadUntilReady } from '../lib/load-until-ready.ts';
 import { whenIdle } from '../lib/when-idle.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
+import type { Preferences } from '@tidynotebook/api-client';
+import { changePreferences } from './shown-account.ts';
 import { isDefaultDisplay, isThemeFamilyId } from '@tidynotebook/core';
 import {
   appearanceStorageKey,
@@ -155,11 +156,9 @@ export function useThemeLoader(stored: Preferences | null): ThemeValue {
     (nextChoice: AppearanceChoice, nextFamily: string | null): void => {
       if (!store(nextChoice, nextFamily)) return;
       async function sync(): Promise<void> {
-        const result = await updatePreferences({
-          body: {
-            appearance: nextChoice,
-            ...(nextFamily === null ? {} : { themeFamily: nextFamily }),
-          },
+        const result = await changePreferences({
+          appearance: nextChoice,
+          ...(nextFamily === null ? {} : { themeFamily: nextFamily }),
         });
         if (result.error !== undefined)
           setSyncError(

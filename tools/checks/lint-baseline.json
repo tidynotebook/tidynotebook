@@ -155,7 +155,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 269
+      "size": 256
     },
     {
       "rule": "max-lines-per-function",
@@ -853,13 +853,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 555
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/editor/src/keymaps.ts",
-      "match": "File",
-      "size": 888
+      "size": 549
     },
     {
       "rule": "max-lines-per-function",
@@ -883,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-controls.ts",
       "match": "File",
-      "size": 816
+      "size": 803
     },
     {
       "rule": "complexity",
@@ -901,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 2000
+      "size": 1971
     },
     {
       "rule": "max-lines",

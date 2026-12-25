@@ -46,6 +46,7 @@ Your notes keep their folders. The app also does this for you:
 - It puts pictures in the folder `attachments` and corrects the links to them.
 - It changes links such as `[[Plan]]` and `![[photo.png]]` to normal Markdown
   links.
+- It changes web pages (`.html`) to notes.
 - It leaves out files that are not notes or pictures, damaged files, and the
   settings folders of other apps. It tells you which files it left out.
 
@@ -70,6 +71,25 @@ one, choose all of them together. The app also does this:
 A database with more than 10,000 cells stays out, and the report names it. The
 pages of its rows come in. A view of a database that Notion does not put in the
 export has a link that does not open.
+
+### Notes from Evernote
+
+In Evernote, export a notebook in the **ENEX** format. Then choose the `.enex`
+file. You can choose more than one. The app also does this:
+
+- It puts the notes of each file in a folder with the name of that file.
+- It keeps the text styles, highlights, lists, tables, blocks of code, pictures
+  and tags.
+- It changes checkboxes and tasks to to-dos, at their place in the note.
+- It changes a link to another note to a link that works here, when you import
+  the two notes together and only one note has that title.
+- It writes in the properties of the note the days when you made and changed it,
+  and the address of the web page that you clipped.
+
+These parts of a note do not come in: PDF files and other files that are not
+pictures, encrypted text, fonts, the colors of text and highlights, and the
+reminders and due dates of tasks. A note keeps the names of the files. Encrypted
+text stays in Evernote.
 
 ### Notes from Google Keep
 

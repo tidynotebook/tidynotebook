@@ -32,27 +32,15 @@ import { moveLineDown, moveLineUp } from '@codemirror/commands';
 import { EditorView, type Command, type KeyBinding } from '@codemirror/view';
 import { editingTransaction } from './commands.ts';
 import {
-  addColumnEdit,
-  addRowEdit,
-  alignColumnEdit,
   cellAboveEdit,
   cellBelowEdit,
-  deleteTableSpec,
-  insertColumnLeftEdit,
-  insertRowAboveEdit,
   inTableCell,
-  moveColumnLeftEdit,
-  moveColumnRightEdit,
-  moveRowDownEdit,
-  moveRowUpEdit,
   nextCellEdit,
   previousCellEdit,
-  removeColumnEdit,
-  removeRowEdit,
   tableEditSpec,
   tablesIn,
-  type TableEdit,
 } from './table-grid.ts';
+import { tableActionRows, type TableActionId } from './table-actions.ts';
 import type { FormatContext } from './format-context.ts';
 import { asOwnStep, keepsLineMove, moveByOneSpec } from './move-by-one.ts';
 import { toggleInlineSpec } from './inline-toggle.ts';
@@ -652,15 +640,22 @@ export function lineBreakSpec(state: EditorState): TransactionSpec | null {
   });
 }
 
-/** Turns a spec producing function into a CodeMirror command. */
+/**
+ * Turns a spec producing function into a CodeMirror command. With `ownStep`,
+ * one undo takes back the command and not the text typed just before it.
+ */
 function dispatching(
   build: (state: EditorState) => TransactionSpec | null,
+  ownStep = false,
 ): Command {
   return (view: EditorView): boolean => {
     if (view.state.readOnly) return false;
     const spec = build(view.state);
     if (spec === null) return false;
-    view.dispatch(view.state.update(editingTransaction(spec)));
+    const run = (): void =>
+      view.dispatch(view.state.update(editingTransaction(spec)));
+    if (ownStep) asOwnStep(view.state, run);
+    else run();
     return true;
   };
 }
@@ -875,114 +870,6 @@ export type FormatActionId =
   | 'move-item-down'
   | TableActionId;
 
-/** Every action on the rows and the columns of a table. */
-export type TableActionId =
-  | 'table-row-above'
-  | 'table-row-below'
-  | 'table-column-left'
-  | 'table-column-right'
-  | 'table-move-row-up'
-  | 'table-move-row-down'
-  | 'table-move-column-left'
-  | 'table-move-column-right'
-  | 'table-delete-row'
-  | 'table-delete-column'
-  | 'table-delete'
-  | 'table-align-left'
-  | 'table-align-center'
-  | 'table-align-right';
-
-/** The transaction of one table action at `pos`, or at the caret. */
-type TableActionSpec = (
-  state: EditorState,
-  pos?: number,
-) => TransactionSpec | null;
-
-/** The transaction of one edit of the grid of a table. */
-function gridEdit(edit: TableEdit): TableActionSpec {
-  return (state, pos) => tableEditSpec(state, edit, pos);
-}
-
-/**
- * The edit of each table action, and its name.
- *
- * The command palette runs one at the caret, and the menu of a row or a
- * column runs one at the cell of its handle, so both run one edit of
- * `table-grid.ts`.
- */
-const tableActionRows: readonly {
-  readonly id: TableActionId;
-  readonly label: string;
-  readonly spec: TableActionSpec;
-}[] = [
-  {
-    id: 'table-row-above',
-    label: 'Insert row above',
-    spec: gridEdit(insertRowAboveEdit),
-  },
-  {
-    id: 'table-row-below',
-    label: 'Insert row below',
-    spec: gridEdit(addRowEdit),
-  },
-  {
-    id: 'table-column-left',
-    label: 'Insert column left',
-    spec: gridEdit(insertColumnLeftEdit),
-  },
-  {
-    id: 'table-column-right',
-    label: 'Insert column right',
-    spec: gridEdit(addColumnEdit),
-  },
-  {
-    id: 'table-move-row-up',
-    label: 'Move row up',
-    spec: gridEdit(moveRowUpEdit),
-  },
-  {
-    id: 'table-move-row-down',
-    label: 'Move row down',
-    spec: gridEdit(moveRowDownEdit),
-  },
-  {
-    id: 'table-move-column-left',
-    label: 'Move column left',
-    spec: gridEdit(moveColumnLeftEdit),
-  },
-  {
-    id: 'table-move-column-right',
-    label: 'Move column right',
-    spec: gridEdit(moveColumnRightEdit),
-  },
-  {
-    id: 'table-delete-row',
-    label: 'Delete row',
-    spec: gridEdit(removeRowEdit),
-  },
-  {
-    id: 'table-delete-column',
-    label: 'Delete column',
-    spec: gridEdit(removeColumnEdit),
-  },
-  { id: 'table-delete', label: 'Delete table', spec: deleteTableSpec },
-  {
-    id: 'table-align-left',
-    label: 'Align left',
-    spec: gridEdit(alignColumnEdit('left')),
-  },
-  {
-    id: 'table-align-center',
-    label: 'Align center',
-    spec: gridEdit(alignColumnEdit('center')),
-  },
-  {
-    id: 'table-align-right',
-    label: 'Align right',
-    spec: gridEdit(alignColumnEdit('right')),
-  },
-];
-
 /**
  * Where a format action applies.
  *
@@ -1057,7 +944,9 @@ function formatAction(
   id: FormatActionId,
   label: string,
   key: string | null,
-  run: { readonly command: Command } | { readonly spec: FormatSpec },
+  run:
+    | { readonly command: Command }
+    | { readonly spec: FormatSpec; readonly ownStep?: true },
   scope: FormatScope,
   stopPropagation?: true,
 ): FormatAction {
@@ -1067,7 +956,7 @@ function formatAction(
     key,
     keys: key === null ? null : shortcutKeys(key),
     ...('spec' in run
-      ? { command: dispatching(run.spec), spec: run.spec }
+      ? { command: dispatching(run.spec, run.ownStep), spec: run.spec }
       : { command: run.command, spec: null }),
     scope,
     stopPropagation,
@@ -1176,7 +1065,7 @@ export const formatActions: readonly FormatAction[] = [
       row.id,
       row.label,
       null,
-      { spec: (state) => row.spec(state) },
+      { spec: (state) => row.spec(state), ownStep: true },
       'table',
     ),
   ),
@@ -1205,6 +1094,7 @@ export function formatActionApplies(
   if (action.id === 'table-move-row-up') return context.row > 1;
   if (action.id === 'table-move-row-down')
     return context.bodyRow && context.row < context.rows - 1;
+  if (action.id.startsWith('table-sort')) return context.rows > 2;
   if (action.id === 'table-move-column-left') return context.column > 0;
   if (action.id === 'table-move-column-right')
     return context.column < context.columns - 1;
@@ -1223,10 +1113,9 @@ export function runTableAction(
   if (view.state.readOnly) return false;
   const row = tableActionRows.find((candidate) => candidate.id === id);
   if (row === undefined) return false;
-  const spec = row.spec(view.state, pos);
-  if (spec !== null) view.dispatch(view.state.update(editingTransaction(spec)));
+  const done = dispatching((state) => row.spec(state, pos), true)(view);
   view.focus();
-  return spec !== null;
+  return done;
 }
 
 /**

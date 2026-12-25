@@ -162,14 +162,32 @@ export function searchableNote(
   readonly contents: NoteContents;
   readonly text: string;
 } {
+  return searchableOf(parseMarkdown(source), source, options);
+}
+
+/** {@link searchableNote} with the note links, from the same one parse. */
+export function searchableLinkedNote(
+  source: string,
+  sourcePath: string,
+  options: ReadableTextOptions = {},
+): ReturnType<typeof searchableNote> & { readonly links: readonly NoteLink[] } {
   const tree = parseMarkdown(source);
   return {
-    headings: headingsOf(tree),
-    tags: tagsOf(tree, source),
-    contents: contentsOf(tree),
-    text: readableTextOf(tree, options),
+    ...searchableOf(tree, source, options),
+    links: linksOf(tree, source, sourcePath),
   };
 }
+
+const searchableOf = (
+  tree: Root,
+  source: string,
+  options: ReadableTextOptions,
+): ReturnType<typeof searchableNote> => ({
+  headings: headingsOf(tree),
+  tags: tagsOf(tree, source),
+  contents: contentsOf(tree),
+  text: readableTextOf(tree, options),
+});
 
 /** The note links of a parsed tree of `source`, in source order. */
 function linksOf(

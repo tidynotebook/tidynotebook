@@ -10,8 +10,8 @@ above the note, such as **Bold** or **Bullet list**.
 
 You can also type `/` at the start of a line or after a space. A menu opens with
 all that you can insert: headings, lists, a table, an image, code, a note box, a
-formula, a diagram, a divider, a footnote, a link to a note, and the date. Your last
-choices stand at the top.
+formula, a diagram, a divider, a footnote, a link to a note, the properties, and the
+date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
 for Python code, and `/template` shows your templates.
@@ -67,6 +67,8 @@ to see it larger.
 4. Press <kbd>Enter</kbd> in an empty last row to leave the table.
 
 To add, move or delete a row or a column, select the small handle beside it.
+The menu of a column also sorts the rows: **Sort A to Z** or **Sort Z to A**.
+Numbers, prices and dates such as `2026-01-31` sort by their value.
 <kbd>Alt + Up</kbd> and <kbd>Alt + Down</kbd> also move the row, and from the
 first row they move the table.
 You can also copy cells from a spreadsheet and paste them into a table.

@@ -1,4 +1,9 @@
-import { configureClient } from '@tidynotebook/api-client';
+import {
+  configureClient,
+  updatePreferences,
+  type PreferencesInput,
+} from '@tidynotebook/api-client';
+import { keptAccountId } from './kept-account.ts';
 
 /** The account of the page, which the device can name before the server does. */
 type ShownAccount = {
@@ -26,15 +31,42 @@ export const isConfirmedAccount = (accountId: string): boolean =>
 const freeWrites =
   /^\/api\/(?:auth\/(?:sign-in|sign-out|request-password-reset|reset-password)|registrations|setup|notification-receipt|workspaces\/[^/]+\/(?:changesets|sync|tasks|favorites))(?:\/|$)/;
 
+/** Whether another tab of this browser signed in to another account. */
+function isLeftBehind(accountId: string): boolean {
+  const kept = keptAccountId();
+  return kept !== null && kept !== accountId;
+}
+
 /**
  * Whether a write must wait. The page shows the account of the device until
- * the server names one, and the cookie can belong to another account, which
- * would then take the change.
+ * the server names one, and the account that it showed before another tab
+ * signed in. The cookie can then belong to another account, which would take
+ * the change.
  */
 export function holdsWrite(path: string): boolean {
-  if (shown === null || shown.confirmed || freeWrites.test(path)) return false;
+  if (shown === null || freeWrites.test(path)) return false;
+  if (shown.confirmed && !isLeftBehind(shown.accountId)) return false;
   shown.recheck();
   return true;
+}
+
+/**
+ * Changes the settings of the account that the page shows. The server refuses
+ * the change when the session belongs to another account, and the page then
+ * reads the account again.
+ */
+export async function changePreferences(
+  body: PreferencesInput,
+  signal?: AbortSignal,
+) {
+  const page = shown;
+  const result = await updatePreferences({
+    body,
+    ...(page === null ? {} : { query: { accountId: page.accountId } }),
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (result.response?.status === 403) page?.recheck();
+  return result;
 }
 
 /** Points the client of the page at its origin. */

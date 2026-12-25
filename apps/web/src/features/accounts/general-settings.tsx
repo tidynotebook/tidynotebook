@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  updatePreferences,
   type PreferencesInput,
   type StartView,
 } from '@tidynotebook/api-client';
@@ -12,6 +11,7 @@ import {
   Switch,
 } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
+import { changePreferences } from '../../app/shown-account.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingChoiceRow, SettingsSection } from './settings-section.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -68,7 +68,7 @@ export function GeneralSettings() {
     setBusy(true);
     setProblem('');
     try {
-      const result = await updatePreferences({ body });
+      const result = await changePreferences(body);
       if (!result.data) throw new Error();
       session.adoptPreferences(result.data);
       track('settings.changed', { setting: 'other' });

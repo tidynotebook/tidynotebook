@@ -8,6 +8,7 @@ import {
 import { webLogger } from '../logging.ts';
 import { problemMessage } from './problem-message.ts';
 import {
+  changePreferences,
   holdsWrite,
   isConfirmedAccount,
   showAccount,
@@ -90,4 +91,51 @@ await test('a held write reaches no server and says what to do', async (t) => {
   pageOf(t, true);
   await updatePreferences({ body: { spellCheck: true } });
   assert.deepEqual(sent, ['GET', 'PUT']);
+});
+
+/** The account that this browser kept last, from any tab. */
+function keep(t: TestContext, accountId: string): void {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  t.after(() => {
+    if (before === undefined) Reflect.deleteProperty(globalThis, 'window');
+    else Object.defineProperty(globalThis, 'window', before);
+  });
+  const localStorage = { getItem: () => JSON.stringify({ accountId }) };
+  Object.defineProperty(globalThis, 'window', {
+    value: { localStorage },
+    configurable: true,
+  });
+}
+
+await test('a write waits after another tab signed in to another account', (t) => {
+  const rechecks = pageOf(t, true);
+  keep(t, 'a');
+  for (const path of heldPaths) assert.equal(holdsWrite(path), false, path);
+  keep(t, 'b');
+  for (const path of heldPaths) assert.equal(holdsWrite(path), true, path);
+  for (const path of freePaths) assert.equal(holdsWrite(path), false, path);
+  assert.equal(rechecks(), heldPaths.length);
+});
+
+await test('a change of the settings names the account of the page', async (t) => {
+  t.mock.method(webLogger, 'emit', () => {});
+  let status = 200;
+  const asked: (string | undefined)[] = [];
+  t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    asked.push(request.url.split('?')[1]);
+    return Response.json({}, { status });
+  });
+  startClient('https://notes.example.test');
+  const rechecks = pageOf(t, true);
+  await changePreferences({ spellCheck: true });
+  assert.deepEqual(asked, ['accountId=a']);
+  assert.equal(rechecks(), 0);
+  status = 403;
+  const refused = await changePreferences({ spellCheck: true });
+  assert.equal(refused.data, undefined);
+  assert.equal(rechecks(), 1);
+  showAccount(null);
+  await changePreferences({ appearance: 'dark' });
+  assert.deepEqual(asked, ['accountId=a', 'accountId=a', undefined]);
+  assert.equal(rechecks(), 1);
 });

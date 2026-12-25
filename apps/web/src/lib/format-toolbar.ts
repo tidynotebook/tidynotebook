@@ -139,6 +139,8 @@ const paletteWords: Readonly<Partial<Record<FormatActionId, string>>> = {
   'table-align-left': 'table column',
   'table-align-center': 'table column middle',
   'table-align-right': 'table column',
+  'table-sort-ascending': 'table column order ascending rows',
+  'table-sort-descending': 'table column order descending rows',
 };
 
 /**
