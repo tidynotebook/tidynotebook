@@ -36,6 +36,7 @@
  * on the screen for editing and for a copy.
  */
 import {
+  focusImageButton,
   imageText,
   shownImage,
   showsReference,
@@ -816,23 +817,19 @@ class RichWidgetType extends WidgetType {
             ? undefined
             : trackImageReference(editor, editor.posAtDOM(parent), source);
         this.resolvers.onOpenImage?.({
-          focusOpener: () => {
-            let button: HTMLButtonElement | undefined = open;
-            if (!open.isConnected && editor !== null) {
-              const target = reference?.current() ?? null;
-              if (target === null) return false;
-              button = Array.from(
-                editor.contentDOM.querySelectorAll<HTMLButtonElement>(
-                  `.${imageOpenClassName}`,
-                ),
-              ).find((candidate) => showsReference(editor, candidate, target));
-            }
-            button?.focus({ preventScroll: true });
-            return (
-              button !== undefined &&
-              button.ownerDocument.activeElement === button
-            );
-          },
+          focusOpener: () =>
+            focusImageButton(
+              open,
+              editor?.contentDOM.getElementsByClassName(imageOpenClassName),
+              (button) => {
+                const target = reference?.current() ?? null;
+                return (
+                  editor !== null &&
+                  target !== null &&
+                  showsReference(editor, button, target)
+                );
+              },
+            ),
           remove: reference?.remove,
           resize: reference?.resize,
           width: view.width,

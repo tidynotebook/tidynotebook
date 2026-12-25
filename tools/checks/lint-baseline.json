@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/widgets.ts",
       "match": "File",
-      "size": 881
+      "size": 878
     },
     {
       "rule": "max-lines-per-function",

@@ -83,6 +83,33 @@ export function showsReference(
   return imageReferenceAt(view.state, position, source)?.from === from;
 }
 
+/** Puts the focus on the button of the picture, also when it is drawn again. */
+export function focusImageButton(
+  opener: HTMLElement,
+  buttons: HTMLCollectionOf<Element> | undefined,
+  shows: (button: HTMLElement) => boolean,
+): boolean {
+  const page = opener.ownerDocument;
+  const focus = (): boolean => {
+    const button = opener.isConnected
+      ? opener
+      : Array.from(buttons ?? []).find(
+          (candidate) => candidate instanceof HTMLElement && shows(candidate),
+        );
+    if (!(button instanceof HTMLElement)) return false;
+    button.focus({ preventScroll: true });
+    return page.activeElement === button;
+  };
+  const focused = focus();
+  // A table measures its columns for the new width in the next frame and draws
+  // the button again, which drops the focus to the page.
+  if (focused)
+    requestAnimationFrame(() => {
+      if (page.activeElement === page.body) focus();
+    });
+  return focused;
+}
+
 export function removeImageSpec(state: EditorState): TransactionSpec | null {
   const target = state.field(imageRemovalTarget, false);
   if (
