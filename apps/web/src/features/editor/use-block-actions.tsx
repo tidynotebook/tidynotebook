@@ -9,6 +9,8 @@ import {
 } from 'react';
 import {
   blockUnitAt,
+  repairTable,
+  repairTableSpec,
   runBlockAction,
   type EditorView,
 } from '@tidynotebook/editor';
@@ -16,6 +18,7 @@ import {
   blockCopyMessage,
   blockDeletedMessage,
   blockRows,
+  repairTableRow,
 } from '../../lib/block-rows.ts';
 import { copyNoticeMs } from '../../lib/copy-note.ts';
 import type { PaletteAction } from '../../lib/palette-items.ts';
@@ -40,7 +43,10 @@ export function useBlockActions(
     const state = viewRef.current?.state;
     const unit = state === undefined ? null : blockUnitAt(state);
     if (state === undefined || unit === null) return [];
-    return blockRows(
+    const repair = repairTableRow(() => {
+      if (viewRef.current !== null) repairTable(viewRef.current);
+    });
+    const blocks = blockRows(
       { noun: unit.noun, canDuplicate: unit.duplicate !== null },
       state.readOnly,
       {
@@ -65,6 +71,7 @@ export function useBlockActions(
         },
       },
     );
+    return repairTableSpec(state) === null ? blocks : [repair, ...blocks];
   }, [viewRef, removed]);
   return {
     rows,

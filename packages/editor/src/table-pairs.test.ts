@@ -15,11 +15,13 @@ import {
 import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
 import { seededRandom } from '../../markdown/test-data/random.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
+import { repairTableSpec } from './repair-table.ts';
 import {
   type TableEdit,
   addColumnEdit,
   addRowEdit,
   alignColumnEdit,
+  moveColumnEdit,
   removeColumnEdit,
   tableAt,
   tableEditSpec,
@@ -38,7 +40,10 @@ function randomTable(
   const columns = 2 + random.below(4);
   const header = Array.from({ length: columns }, (_, index) => `H${index}`);
   const body = Array.from({ length: 2 + random.below(6) }, () =>
-    header.map(() => random.pick(words)),
+    header.map((name) => {
+      const word = random.pick(words);
+      return word === '' ? '' : `${word} ${name}`;
+    }),
   );
   if (dashes === null)
     return writeTable({
@@ -64,7 +69,8 @@ function edited(
   pos: number,
 ): Uint8Array {
   const spec = tableEditSpec(state, edit, pos);
-  assert.ok(spec);
+  // A column that is already in its new place gives no change.
+  if (spec === null) return start;
   const session = openDocumentSession(start);
   const { text } = editorBinding(session);
   let moved = 0;
@@ -78,7 +84,32 @@ function edited(
   return update;
 }
 
-const pairs: readonly (readonly [string, TableEdit, TableEdit])[] = [
+/** The merged text after two people edit a random cell of one table. */
+function mergedEdits(
+  source: string,
+  random: ReturnType<typeof seededRandom>,
+  first: TableEdit,
+  second: TableEdit,
+): string {
+  const state = stateOf(source);
+  const spots = (tableAt(state, 3)?.rows ?? [])
+    .filter((row) => row.kind !== 'delimiter')
+    .flatMap((row) => row.cells.map((cell) => cell.textFrom));
+  const start = startDocument(source);
+  const session = openDocumentSession(
+    edited(start, state, first, spots[random.below(spots.length)] ?? 0),
+  );
+  session.applyRemote(
+    edited(start, state, second, spots[random.below(spots.length)] ?? 0),
+  );
+  const merged = session.text();
+  session.destroy();
+  return merged;
+}
+
+type Pair = readonly [string, TableEdit, TableEdit];
+
+const pairs: readonly Pair[] = [
   ['add row and add row', addRowEdit, addRowEdit],
   ['add column and add row', addColumnEdit, addRowEdit],
   ['add column and add column', addColumnEdit, addColumnEdit],
@@ -93,22 +124,64 @@ for (const [name, first, second] of pairs)
       const random = seededRandom(5);
       for (let round = 0; round < 60; round++) {
         const source = `T\n\n${randomTable(random, dashes)}\n\nEnd`;
-        const state = stateOf(source);
-        const spots = (tableAt(state, 3)?.rows ?? [])
-          .filter((row) => row.kind !== 'delimiter')
-          .flatMap((row) => row.cells.map((cell) => cell.textFrom));
-        const start = startDocument(source);
-        const session = openDocumentSession(
-          edited(start, state, first, spots[random.below(spots.length)] ?? 0),
-        );
-        session.applyRemote(
-          edited(start, state, second, spots[random.below(spots.length)] ?? 0),
-        );
-        const merged = session.text();
-        session.destroy();
+        const merged = mergedEdits(source, random, first, second);
         assert.ok(
           tableAt(stateOf(merged), merged.indexOf('|')),
           `round ${round}\n${source}\n=>\n${merged}`,
         );
       }
     });
+
+/** The dash line after a change of the columns by two people can be wrong. */
+const columnPairs: readonly Pair[] = [
+  ['delete and delete', removeColumnEdit, removeColumnEdit],
+  ['delete and add', removeColumnEdit, addColumnEdit],
+  ['delete and move', removeColumnEdit, moveColumnEdit(0)],
+  ['move and move', moveColumnEdit(0), moveColumnEdit(1)],
+  ['center and delete', alignColumnEdit('center'), removeColumnEdit],
+  ['align and move', alignColumnEdit('right'), moveColumnEdit(0)],
+  ['center and align', alignColumnEdit('center'), alignColumnEdit('right')],
+];
+
+for (const [name, first, second] of columnPairs)
+  void test(`a repair makes the table again after ${name} of two people`, () => {
+    let repaired = 0;
+    for (const dashes of [null, '---']) {
+      const random = seededRandom(9);
+      for (let round = 0; round < 60; round++) {
+        const source = `T\n\n${randomTable(random, dashes)}\n\nEnd`;
+        const merged = mergedEdits(source, random, first, second);
+        const at = merged.indexOf('H');
+        const broken = stateOf(merged);
+        if (at < 0 || tableAt(broken, at) !== null) continue;
+        const spec = repairTableSpec(
+          broken.update({ selection: { anchor: at } }).state,
+        );
+        assert.ok(spec, merged);
+        const state = parsedWhole(broken.update(spec).state);
+        const table = tableAt(state, at);
+        assert.ok(table, `${merged}\n=>\n${state.doc.toString()}`);
+        const withoutDashes = (text: string): string =>
+          text.replace(/^[|:\- ]*-[|:\- ]*$/m, '');
+        assert.equal(
+          withoutDashes(state.doc.toString()),
+          withoutDashes(merged),
+        );
+        const [header, ...body] = table.rows
+          .filter((row) => row.kind !== 'delimiter')
+          .map((row) =>
+            row.cells.map(({ textFrom, textTo }) =>
+              state.sliceDoc(textFrom, textTo),
+            ),
+          );
+        const isRight = body.every((row) =>
+          row.every(
+            (cell, x) => cell === '' || cell.endsWith(header?.[x] ?? '?'),
+          ),
+        );
+        assert.ok(isRight, state.doc.toString());
+        repaired += 1;
+      }
+    }
+    assert.ok(repaired > 0);
+  });
