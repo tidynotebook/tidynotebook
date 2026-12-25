@@ -16,7 +16,13 @@ import {
   shownPosition,
   type FoldAction,
 } from './heading-fold.ts';
-import { ySyncAnnotation } from 'y-codemirror.next';
+import {
+  openDocumentSession,
+  startDocument,
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
+import { YSyncConfig, ySyncAnnotation } from 'y-codemirror.next';
+import { historyStep } from './history-controls.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 
 const note = [
@@ -247,6 +253,11 @@ await test('a selection of the whole note has all the text', () => {
   assert.deepEqual(foldsOf(first), []);
 });
 
+const session = openDocumentSession(startDocument(note));
+test.after(() => session.destroy());
+const { awareness, text } = editorBinding(session);
+const fromDocument = ySyncAnnotation.of(new YSyncConfig(text, awareness));
+
 /** A change that comes from another person. */
 const remote = (
   state: EditorState,
@@ -254,7 +265,7 @@ const remote = (
 ): EditorState =>
   changed(state, {
     ...(changes === undefined ? {} : { changes }),
-    annotations: ySyncAnnotation.of(null),
+    annotations: fromDocument,
   });
 
 await test('a change of another person in the hidden text keeps it closed', () => {
@@ -270,6 +281,20 @@ await test('a change of another person in the hidden text keeps it closed', () =
     const next = remote(beds(), changes);
     assert.equal(shown(next).replace(/\n{3,}/, '\n\n'), bedsFolded);
     assert.equal(foldsOf(next).length, 1);
+  }
+});
+
+await test('an own undo and redo in the hidden text open it', () => {
+  const herbs = note.indexOf('Herbs');
+  for (const changes of [
+    { from: herbs, insert: 'New ' },
+    { from: herbs, to: herbs + 5 },
+  ]) {
+    const next = changed(beds(), {
+      changes,
+      annotations: [fromDocument, historyStep.of(true)],
+    });
+    assert.deepEqual(foldsOf(next), []);
   }
 });
 
