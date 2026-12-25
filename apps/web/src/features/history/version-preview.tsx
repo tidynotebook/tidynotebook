@@ -70,9 +70,7 @@ export default function VersionPreview({
   const pathRef = useRef(path);
   pathRef.current = path;
   const { attachmentUrls, scan } = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    { store, accountId, workspaceId },
     pathRef,
     text,
     noRecentAttachments,

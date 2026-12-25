@@ -398,6 +398,74 @@ async function forgetDeletedFile(
   return true;
 }
 
+/** Whether each version of the note on this device holds only `text`. */
+async function eachVersionHolds(
+  ctx: LocalStoreContext,
+  { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
+  text: string,
+): Promise<boolean> {
+  const versions: unknown[] = await ctx.tables.checkpoints
+    .where(inNote)
+    .equals([serverOrigin, accountId, workspaceId, fileId])
+    .toArray();
+  for (const row of versions) {
+    const { digest } = validateCheckpoint(row);
+    if ((await bodyOfDigest(ctx, accountId, workspaceId, digest)) !== text)
+      return false;
+  }
+  return true;
+}
+
+/** Removes one note that the server never held and in which no person wrote. */
+export async function dropUnsentNote(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  { fileId, path, madeText }: Parameters<LocalStore['dropUnsentNote']>[2],
+): Promise<boolean> {
+  const { serverOrigin, db, tables, publish } = ctx;
+  const key = { serverOrigin, accountId, workspaceId, fileId };
+  const isDropped = await guard('removing an empty note', () =>
+    db.transaction(
+      'rw',
+      [...deletedFileTables(tables), tables.taskQueue],
+      async () => {
+        const file = await fileOf(tables, key);
+        if (file?.path !== path || file.acceptedHeadRevisionId !== null)
+          return false;
+        const saves = await queueRowsOf(ctx, accountId, workspaceId);
+        const isShared = saves.some(
+          ({ input: { revisions } }) =>
+            revisions.some((revision) => revision.fileId === fileId) &&
+            revisions.some((revision) => revision.fileId !== fileId),
+        );
+        if (isShared) return false;
+        const tasks = await tables.taskQueue
+          .where('[serverOrigin+accountId+workspaceId]')
+          .equals([serverOrigin, accountId, workspaceId])
+          .toArray();
+        if (
+          tasks.some(({ command }) => JSON.stringify(command).includes(fileId))
+        )
+          return false;
+        const { texts } = await unsentWords(ctx, key);
+        if (
+          texts.some((text) => text !== madeText) ||
+          !(await eachVersionHolds(ctx, key, madeText ?? ''))
+        )
+          return false;
+        await removeFile(ctx, key);
+        await removeUnusedTexts(tables, key);
+        return true;
+      },
+    ),
+  );
+  if (isDropped)
+    for (const kind of ['purge', 'queue'] as const)
+      publish({ accountId, workspaceId, fileId, kind });
+  return isDropped;
+}
+
 /** The notes of one workspace that one read or answer names as deleted. */
 export function createDeletedFiles(
   ctx: LocalStoreContext,
@@ -445,6 +513,24 @@ export function createDeletedFiles(
           ctx.publish({ accountId, workspaceId, fileId, kind: 'conflict' });
     },
   };
+}
+
+/** Forgets the files that the server deleted for good. */
+export async function forgetPurgedFiles(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileIds: readonly string[],
+): Promise<void> {
+  if (fileIds.length === 0) return;
+  const deleted = createDeletedFiles(ctx, accountId, workspaceId);
+  await guard('forgetting purged files', () =>
+    ctx.db.transaction('rw', deletedFileTables(ctx.tables), async () => {
+      for (const fileId of fileIds) await deleted.forget(fileId);
+      await deleted.finish();
+    }),
+  );
+  deleted.announce();
 }
 
 /**

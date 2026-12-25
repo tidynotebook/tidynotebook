@@ -46,6 +46,7 @@ import {
   failedImageView,
   imageOpenLabel,
   isExternalImage,
+  missingImageText,
 } from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
@@ -595,10 +596,9 @@ export function widgetView(
       : { kind: 'video', card };
   }
   if (widget.kind === 'image') {
-    const openLabel =
-      resolvers.onOpenImage === undefined
-        ? null
-        : imageOpenLabel(widget.content);
+    const openLabel = resolvers.onOpenImage
+      ? imageOpenLabel(widget.content)
+      : null;
     const shown = {
       kind: 'image',
       alt: widget.content,
@@ -610,7 +610,7 @@ export function widgetView(
     if (attachmentIdOf(widget.destination) === null)
       return { ...shown, url: widget.destination, external: true };
     const url = resolvers.resolveAttachment?.(widget.destination) ?? null;
-    if (url === null) return source('The attachment is not ready yet.');
+    if (url === null) return source(missingImageText());
     return { ...shown, url, external: false };
   }
   if (widget.kind === 'math-inline' || widget.kind === 'math-display') {
