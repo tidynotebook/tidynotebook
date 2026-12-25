@@ -1,0 +1,39 @@
+diff --git a/lib/index.js b/lib/index.js
+index 636fa650c9b6d903bf29e52a5e2d8e0d157996bd..6fc4ca6032f738376010a3eff8af8cc1fe2a4957 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -282,7 +282,6 @@
+  */
+ 
+ import {convert} from 'unist-util-is'
+-import {color} from 'unist-util-visit-parents/do-not-use-color'
+ 
+ /** @type {Readonly<ActionTuple>} */
+ const empty = []
+@@ -481,26 +480,6 @@ export function visitParents(
+    *   Visit `node`.
+    */
+   function factory(node, index, parents) {
+-    const value = /** @type {Record<string, unknown>} */ (
+-      node && typeof node === 'object' ? node : {}
+-    )
+-
+-    if (typeof value.type === 'string') {
+-      const name =
+-        // `hast`
+-        typeof value.tagName === 'string'
+-          ? value.tagName
+-          : // `xast`
+-            typeof value.name === 'string'
+-            ? value.name
+-            : undefined
+-
+-      Object.defineProperty(visit, 'name', {
+-        value:
+-          'node (' + color(node.type + (name ? '<' + name + '>' : '')) + ')'
+-      })
+-    }
+-
+     return visit
+ 
+     function visit() {
