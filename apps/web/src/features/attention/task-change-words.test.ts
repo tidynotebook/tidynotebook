@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
+import {
+  lostTaskRefusal,
+  type QueuedTaskCommand,
+  type TaskQueueEntry,
+} from '@tidynotebook/sync';
 import { taskChangeWords, waitingChanges } from './task-change-words.ts';
 
 type Edit = Extract<
@@ -97,6 +101,20 @@ await test('a change without words says what it does, and a conflict names the f
   assert.equal(title, 'Task change');
   assert.deepEqual(lines, ['Move the task to Trash']);
   assert.equal(cause, 'Changed on another device: name, assignee.');
+});
+
+await test('a task of only this device says that Apply again makes a new one', () => {
+  const { title, lines, cause } = taskChangeWords(
+    row(create, 1, lostTaskRefusal),
+    undefined,
+    [],
+  );
+  assert.equal(title, 'Call the bank');
+  assert.deepEqual(lines, ['Deadline: Fri 25 Dec']);
+  assert.equal(
+    cause,
+    'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.',
+  );
 });
 
 await test('a refused new task also shows the later words that wait for it', () => {

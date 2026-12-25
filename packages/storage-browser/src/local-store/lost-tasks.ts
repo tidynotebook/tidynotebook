@@ -6,11 +6,12 @@
  * gave to this device, until the server answers its return. The list shows the
  * state with the higher revision.
  */
-import type {
-  FrozenTaskItem,
-  Task,
-  TaskCompletion,
-  TaskReturnResult,
+import {
+  returnedCompletionLimit,
+  type FrozenTaskItem,
+  type Task,
+  type TaskCompletion,
+  type TaskReturnResult,
 } from '@tidynotebook/core';
 import type {
   LostTask,
@@ -25,7 +26,7 @@ import {
 } from '../database.ts';
 import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
-import { keepForPerson } from './refused-returns.ts';
+import { keepForPerson, keepReplacedTexts } from './refused-returns.ts';
 import { followReturn } from './task-gaps.ts';
 import {
   keyInPartition as keyOf,
@@ -58,12 +59,20 @@ const without = (
   return rows.filter(({ id }) => !ids.has(id));
 };
 
+const newestFirst = (rows: readonly TaskCompletion[]) =>
+  rows.toSorted((a, b) => (a.completedAt < b.completedAt ? 1 : -1));
+
+/** The IDs of as many completions as one request can hold. */
+const sharedOf = (rows: readonly TaskCompletion[]) => ({
+  sharedIds: newestFirst(rows)
+    .slice(0, returnedCompletionLimit)
+    .map(({ id }) => id),
+});
+
 const newest = (task: Task, served: Task | undefined): Task =>
   served !== undefined && served.revision > task.revision ? served : task;
 
-type HeldTask = Omit<LostTaskState, 'completionIds'> & {
-  readonly waits: boolean;
-};
+type HeldTask = LostTaskState & { readonly waits: boolean };
 
 /** What this device holds, with the answers that the feed did not bring. */
 class DeviceTasks {
@@ -81,8 +90,9 @@ class DeviceTasks {
     if ((this.tasks.get(task.id)?.task.revision ?? 0) >= task.revision) return;
     this.tasks.set(task.id, {
       task,
+      completionIds: [],
       knownAt: later(knownAt, acceptedAt ?? null),
-      waits: true,
+      waits: false,
     });
     if (accepted.kind === 'completed')
       this.completions.set(accepted.completion.id, accepted.completion);
@@ -130,7 +140,7 @@ async function keepLostTasks(
     .equals(key)
     .toArray())
     device.tasks.set(task.id, {
-      ...(lost ?? { task, knownAt: at }),
+      ...(lost ?? { task, completionIds: [], knownAt: at }),
       waits: lost !== undefined,
     });
   for (const { completion } of await tables.completions
@@ -153,11 +163,15 @@ async function keepLostTasks(
     // A to-do in Trash is not sent again.
     if ((answers === null && !waits) || task.trashedAt !== null) continue;
     const now = servedTasks.get(task.id);
-    const [ours, theirs] = [completionsOf, servedCompletions].map(
-      (rows) => rows.get(task.id) ?? [],
-    );
+    const ours = completionsOf.get(task.id) ?? [];
+    const theirs = servedCompletions.get(task.id) ?? [];
     const completions = without(ours, theirs);
     // Later snapshots can hold completions that this device did not see.
+    const had = new Set(
+      waits
+        ? [...lost.completionIds, ...(lost.sharedIds ?? [])]
+        : ours.map(({ id }) => id),
+    );
     const reopenedIds = new Set([
       ...(lost.reopenedIds ?? []),
       ...(answers === null ? [] : without(theirs, ours).map(({ id }) => id)),
@@ -175,6 +189,7 @@ async function keepLostTasks(
       lost: {
         ...lost,
         completionIds: completions.map(({ id }) => id),
+        ...sharedOf(theirs.filter(({ id }) => had.has(id))),
         ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
         ...(now && { served: now }),
       },
@@ -186,6 +201,56 @@ async function keepLostTasks(
       kept.map((completion) => ({ ...partition, completion })),
     );
   };
+}
+
+const taskCompletions = (
+  tables: Tables,
+  partition: TaskPartition,
+  taskId: string,
+) =>
+  tables.completions
+    .where('[serverOrigin+accountId+workspaceId+completion.taskId]')
+    .equals(keyOf(partition, taskId));
+
+/** The completions of a to-do after a command whose answer the server lost. */
+async function completionsAfter(
+  tables: Tables,
+  partition: TaskPartition,
+  accepted: Extract<
+    NonNullable<TaskQueueEntry['accepted']>,
+    { readonly task: Task }
+  >,
+  lost: LostTaskState | undefined,
+): Promise<Pick<LostTaskState, 'completionIds' | 'sharedIds' | 'reopenedIds'>> {
+  const { sharedIds = [] } =
+    lost ??
+    sharedOf(
+      (
+        await taskCompletions(tables, partition, accepted.task.id).toArray()
+      ).map(({ completion }) => completion),
+    );
+  const { completionIds = [], reopenedIds = [] } = lost ?? {};
+  const others = (ids: readonly string[], one: string) =>
+    ids.filter((id) => id !== one);
+  if (accepted.kind === 'completed') {
+    const { completion } = accepted;
+    await tables.completions.put({ ...partition, completion });
+    return {
+      completionIds: [...others(completionIds, completion.id), completion.id],
+      sharedIds,
+      reopenedIds: others(reopenedIds, completion.id),
+    };
+  }
+  if (accepted.kind === 'reopened') {
+    const { completionId } = accepted;
+    await tables.completions.delete(keyOf(partition, completionId));
+    return {
+      completionIds: others(completionIds, completionId),
+      sharedIds: others(sharedIds, completionId),
+      reopenedIds: [...others(reopenedIds, completionId), completionId],
+    };
+  }
+  return { completionIds, sharedIds, reopenedIds };
 }
 
 /**
@@ -206,27 +271,19 @@ export async function keepLostAnswers(
     const served = row?.lost ? row.lost.served : row?.task;
     const known = row?.lost?.task ?? row?.task;
     if ((known?.revision ?? 0) >= task.revision) continue;
-    const completionIds = new Set(row?.lost?.completionIds);
-    const reopenedIds = new Set(row?.lost?.reopenedIds);
-    if (accepted.kind === 'completed') {
-      const { completion } = accepted;
-      completionIds.add(completion.id);
-      reopenedIds.delete(completion.id);
-      await tables.completions.put({ ...partition, completion });
-    }
-    if (accepted.kind === 'reopened') {
-      completionIds.delete(accepted.completionId);
-      reopenedIds.add(accepted.completionId);
-      await tables.completions.delete(keyOf(partition, accepted.completionId));
-    }
+    const completions = await completionsAfter(
+      tables,
+      partition,
+      accepted,
+      row?.lost,
+    );
     if (task.trashedAt !== null) continue;
     await tables.tasks.put({
       ...partition,
       task: newest(task, row?.task),
       lost: {
         task,
-        completionIds: [...completionIds],
-        ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
+        ...completions,
         knownAt: later(at, acceptedAt ?? null),
         ...(served && { served }),
       },
@@ -249,16 +306,22 @@ export function readLostTasks(
         accountId,
         workspaceId,
       )) {
-        const rows = await tables.completions.bulkGet(
-          lost.completionIds.map((id) => keyOf(partition, id)),
-        );
+        const read = async (ids: readonly string[] = []) =>
+          newestFirst(
+            (
+              await tables.completions.bulkGet(
+                ids.map((id) => keyOf(partition, id)),
+              )
+            ).flatMap((row) => row?.completion ?? []),
+          );
         found.push({
           task: lost.task,
           knownAt: lost.knownAt,
           reopened: lost.reopenedIds ?? [],
-          completions: rows
-            .flatMap((row) => row?.completion ?? [])
-            .sort((a, b) => (a.completedAt < b.completedAt ? 1 : -1)),
+          completions: [
+            ...(await read(lost.completionIds)),
+            ...(await read(lost.sharedIds)),
+          ],
         });
       }
       return found;
@@ -271,7 +334,7 @@ async function settleOne(
   tables: Tables,
   partition: TaskPartition,
   sent: LostTask,
-  { result, task, completionIds: taken = [] }: TaskReturnResult,
+  { result, task, conflicts, completionIds: taken = [] }: TaskReturnResult,
   by: { readonly now: string; readonly deviceId: string },
 ): Promise<void> {
   const { id } = sent.task;
@@ -281,10 +344,7 @@ async function settleOne(
   const { lost, ...rest } = row;
   if (result === 'purged') {
     await tables.tasks.delete(keyOf(partition, id));
-    await tables.completions
-      .where('[serverOrigin+accountId+workspaceId+completion.taskId]')
-      .equals(keyOf(partition, id))
-      .delete();
+    await taskCompletions(tables, partition, id).delete();
     return;
   }
   if (task === undefined) {
@@ -310,10 +370,24 @@ async function settleOne(
     task: isNewer ? row.task : task,
     // The next request names the same revision, or its completions look old.
     ...(completionIds.length > 0 && {
-      lost: { ...lost, completionIds, stored: task },
+      lost: {
+        ...lost,
+        completionIds,
+        sharedIds: [...taken, ...(lost.sharedIds ?? [])].slice(
+          0,
+          returnedCompletionLimit,
+        ),
+        stored: task,
+      },
     }),
   });
   await followReturn(tables, partition, lost.stored ?? lost.task, task);
+  // Each later request for the same to-do gets the same answer.
+  if (conflicts && lost.stored === undefined)
+    await keepReplacedTexts(tables, partition, lost.task, task, {
+      conflicts,
+      deviceId: by.deviceId,
+    });
 }
 
 export async function settleLostTasks(

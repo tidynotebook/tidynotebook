@@ -8,9 +8,16 @@
 import {
   lostTaskRefusal,
   taskCommandDigest,
+  writableRepeat,
   type QueuedTaskCommand,
+  type TaskQueueEntry,
 } from '@tidynotebook/sync';
-import { generateUUID, type Task } from '@tidynotebook/core';
+import {
+  generateUUID,
+  type Task,
+  type TaskReminder,
+  type TaskReturnResult,
+} from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import type { LostTaskState, Tables } from '../database.ts';
 import { followReturn, waitingOf } from './task-gaps.ts';
@@ -39,8 +46,8 @@ function creationOf(
         task.assigneeId !== null && isMember(task.assigneeId)
           ? task.assigneeId
           : null,
-      repeat: task.repeat && structuredClone(task.repeat),
-      reminders: task.reminders.flatMap((reminder) =>
+      repeat: task.repeat && writableRepeat(task.repeat),
+      reminders: task.reminders.flatMap<TaskReminder>((reminder) =>
         reminder.kind !== 'absolute'
           ? [{ ...reminder }]
           : reminder.spent
@@ -50,6 +57,76 @@ function creationOf(
       ...(url && { source: { url } }),
     },
   };
+}
+
+/** Puts a command that the person must decide on in the queue. */
+async function addRefused(
+  tables: Tables,
+  partition: TaskPartition,
+  command: QueuedTaskCommand,
+  row: Pick<TaskQueueEntry, 'refusal' | 'conflicts' | 'createdAt'>,
+  /** The first waiting command that must stay behind this one. */
+  behind?: TaskQueueEntry,
+): Promise<void> {
+  const place = [
+    partition.serverOrigin,
+    partition.accountId,
+    partition.workspaceId,
+  ];
+  const last = await tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between([...place, 0], [...place, Number.MAX_SAFE_INTEGER], true, true)
+    .last();
+  await tables.taskQueue.add({
+    ...partition,
+    ...row,
+    sequence: behind ? behind.sequence - 0.5 : (last?.sequence ?? 0) + 1,
+    mutationId: command.body.mutationId,
+    command,
+    digest: await Dexie.waitFor(
+      taskCommandDigest(partition.workspaceId, command),
+    ),
+  });
+}
+
+/**
+ * Keeps the texts of a to-do that a later text on the server replaced, as an
+ * edit that is in conflict with the change of another device.
+ */
+export async function keepReplacedTexts(
+  tables: Tables,
+  partition: TaskPartition,
+  { id, title, description }: Task,
+  { revision }: Task,
+  {
+    conflicts,
+    deviceId,
+  }: {
+    readonly conflicts: NonNullable<TaskReturnResult['conflicts']>;
+    readonly deviceId: string;
+  },
+): Promise<void> {
+  await addRefused(
+    tables,
+    partition,
+    {
+      operation: 'updateTask',
+      taskId: id,
+      body: {
+        mutationId: generateUUID(),
+        deviceId,
+        seenRevision: revision,
+        command: {
+          kind: 'edit',
+          fields: {
+            ...(conflicts.includes('title') && { title }),
+            ...(conflicts.includes('description') && { description }),
+          },
+        },
+      },
+    },
+    { refusal: 'field_conflict', conflicts },
+  );
 }
 
 /** Moves a to-do that the server did not take to Needs attention. */
@@ -75,23 +152,17 @@ export async function keepForPerson(
       : { id: task.id, occurrenceId: task.occurrenceId },
   );
   const [behind] = served ? [] : await waitingOf(tables, partition, task.id);
-  const last = await tables.taskQueue
-    .where('[serverOrigin+accountId+workspaceId+sequence]')
-    .between([...place, 0], [...place, Number.MAX_SAFE_INTEGER], true, true)
-    .last();
-  await tables.taskQueue.add({
-    ...partition,
-    // The creation comes before the changes that wait for it.
-    sequence: behind ? behind.sequence - 0.5 : (last?.sequence ?? 0) + 1,
-    mutationId: command.body.mutationId,
+  await addRefused(
+    tables,
+    partition,
     command,
-    createdAt: task.createdAt ?? now,
-    digest: await Dexie.waitFor(
-      taskCommandDigest(partition.workspaceId, command),
-    ),
-    refusal: lostTaskRefusal,
-    conflicts: [],
-  });
+    {
+      refusal: lostTaskRefusal,
+      conflicts: [],
+      createdAt: task.createdAt ?? now,
+    },
+    behind,
+  );
   const key = keyInPartition(partition, task.id);
   if (served) {
     await tables.tasks.put({ ...partition, task: served });

@@ -218,7 +218,7 @@ await test('the newer state stays in the list and waits until the server has it'
     ]),
     [
       ['made', 1, [], at(5)],
-      ['water', 5, ['two'], at(5)],
+      ['water', 5, ['two', 'one'], at(5)],
     ],
   );
 
@@ -456,7 +456,7 @@ await test('completions over the limit of one request go with the next one', asy
       rest.task.revision,
       completions.map(({ id }) => id),
     ]),
-    [[4, left]],
+    [[4, [...left, taken]]],
   );
   // A command counts from the first answer, and not two times.
   await store.tasks.enqueue(...place, edit('later', 'run', 8, { title: 'R' }));
@@ -464,10 +464,65 @@ await test('completions over the limit of one request go with the next one', asy
     taskId: 'run',
     result: 'returned',
     task: { ...task, revision: 9 },
-    completionIds: left,
+    completionIds: [...left, taken],
   });
   assert.deepEqual(await seenOf(store), [9]);
   assert.deepEqual((await shownOf(store)).completions, [taken, ...left].sort());
+});
+
+await test('a text that a later one replaced waits in Needs attention one time', async (t) => {
+  const { store } = await openDevice(t);
+  const mine = taskOf('plan', {
+    title: 'Mine',
+    description: 'typed words',
+    revision: 6,
+  });
+  await takeSnapshot(store, '9', [
+    itemOf(mine, ...['one', 'two'].map((id) => completionOf(id, 'plan'))),
+  ]);
+  await takeSnapshot(store, '3', [itemOf(taskOf('plan'))], {
+    isRestored: true,
+  });
+  const [lost] = await store.tasks.lost(...place);
+  assert.ok(lost);
+  const answer = {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...mine, title: 'Theirs', revision: 7 },
+    conflicts: ['title'],
+  } as const;
+  const [first, second] = lost.completions;
+  assert.ok(first && second);
+  await store.tasks.settleLost(
+    ...place,
+    [{ ...lost, completions: [first] }],
+    [{ ...answer, completionIds: [first.id] }],
+  );
+  // The device still names the completion that the server took.
+  assert.deepEqual(
+    (await store.tasks.lost(...place)).map(({ completions }) =>
+      completions.map(({ id }) => id),
+    ),
+    [[second.id, first.id]],
+  );
+  await settle(store, { ...answer, completionIds: [first.id, second.id] });
+  assert.deepEqual(await store.tasks.lost(...place), []);
+  assert.deepEqual(
+    (await store.tasks.list(...place)).map(
+      ({ refusal, conflicts, command }) => [
+        refusal,
+        conflicts,
+        command.operation === 'updateTask' && command.body.command,
+      ],
+    ),
+    [
+      [
+        'field_conflict',
+        ['title'],
+        { kind: 'edit', fields: { title: 'Mine' } },
+      ],
+    ],
+  );
 });
 
 await test('a sign-out keeps the to-dos that only this device has', async (t) => {

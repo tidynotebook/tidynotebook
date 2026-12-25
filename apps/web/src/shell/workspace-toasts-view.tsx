@@ -37,7 +37,7 @@ export function WorkspaceToastsView({
         >
           {returned.work.kept > 0 ? (
             <Link
-              className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+              className={buttonClassName({ variant: 'secondary', size: 'compact' })}
               to={`/w/${workspaceId}/attention`}
             >
               Show

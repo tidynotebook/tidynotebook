@@ -57,6 +57,7 @@ const lostOf = (id: string, completions = 0): LostTask => ({
       due: null,
       completedAt: new Date(now - index).toISOString(),
       completedBy: 'me',
+      checkedSteps: [0],
     }),
   ),
 });
@@ -200,6 +201,7 @@ await test('lost to-dos go before the waiting commands, and the notice counts th
     'occurrenceId',
     'due',
     'completedAt',
+    'checkedSteps',
   ]);
   assert.equal('createdBy' in (first ?? {}), false);
 });

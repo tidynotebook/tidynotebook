@@ -30,7 +30,10 @@ import { createTaskSender } from './task-queue.ts';
 /** A to-do as the server gave it to this device before the loss. */
 export type LostTask = {
   readonly task: Task;
-  /** The completions that the server lost. The newest ones go first. */
+  /**
+   * The completions that this device had. The ones that the server lost go
+   * first, and in each part the newest ones.
+   */
   readonly completions: readonly TaskCompletion[];
   /** The completions that the server has, and that were taken back. */
   readonly reopened: readonly string[];
@@ -79,7 +82,7 @@ export const taskOperations = (
   returnTasks: createTaskReturnSender(workspaceId, headers),
 });
 
-function writableRepeat({ pattern, ...rule }: RepeatRule) {
+export function writableRepeat({ pattern, ...rule }: RepeatRule) {
   return {
     ...rule,
     pattern:
@@ -109,12 +112,15 @@ function bodyOf(
     source: task.source,
     reminders: [...task.reminders],
     ...(task.createdAt !== undefined && { createdAt: task.createdAt }),
-    completions: completions.map(({ id, occurrenceId, due, completedAt }) => ({
-      id,
-      occurrenceId,
-      due,
-      completedAt,
-    })),
+    completions: completions.map(
+      ({ id, occurrenceId, due, completedAt, checkedSteps }) => ({
+        id,
+        occurrenceId,
+        due,
+        completedAt,
+        ...(checkedSteps && { checkedSteps: [...checkedSteps] }),
+      }),
+    ),
     reopened: reopened.slice(0, completionLimit),
     knownFor: Math.min(Math.max(elapsed, 0), longestTime),
   };
