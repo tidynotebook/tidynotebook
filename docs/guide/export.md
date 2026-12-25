@@ -161,6 +161,21 @@ the export.
 Open the note, select **Note actions**, and then select **Export as Markdown**.
 Your browser downloads the file.
 
+## Export one folder
+
+In the sidebar, open the menu of the folder and select **Export as ZIP**. Keep
+the window open until your browser saves the file.
+
+The zip file has the notes of the folder and of the folders in it, and the
+pictures that these notes show. The notes keep their place, so the links between
+them work after you unpack the file. A link to a note in a different folder does
+not open. To-dos with a date or a reminder are not in this file. For these,
+export all your notes.
+
+If a note or a picture does not load, the app tells you before you save the file.
+A folder can have up to 250 MB. An import of the zip file puts the notes and the
+pictures back in the same folders.
+
 ## Export all your notes
 
 1. Open the workspace that you want to export.

@@ -6,7 +6,11 @@
  * everything back in its place.
  */
 import { maxArchiveEntries } from '@tidynotebook/core';
-import { extractAttachmentRefs } from '@tidynotebook/markdown';
+import {
+  convertWikiLinks,
+  extractAttachmentRefs,
+  wikiLinkResolver,
+} from '@tidynotebook/markdown';
 import type { LocalFileSummary } from '@tidynotebook/sync';
 import { referenceLines } from '../editor/attachment-reader.ts';
 import { packBytes, writeZip, type PackedFile } from '../import/zip-writer.ts';
@@ -151,14 +155,20 @@ export async function makeFolderZip(
     };
   }
 
+  const pictureFiles = (await ports.listFiles()).filter(
+    ({ kind, deleted }) => kind === 'attachment' && !deleted,
+  );
+  const resolve = wikiLinkResolver(pictureFiles.map(({ path }) => path));
   const shownPaths = new Set<string>();
   const shownRevisions = new Set<string>();
   const texts = await packAll('notes', notes, async (note) => {
     const text = await ports.readText(note.fileId);
-    const lines = referenceLines(text);
-    for (const { targetPath, revisionId } of lines === null
+    // The file keeps the text of the person. Only this look for pictures reads
+    // `![[map.png]]` as a normal picture.
+    const plain = convertWikiLinks(text, note.path, resolve).text;
+    for (const { targetPath, revisionId } of referenceLines(plain) === null
       ? []
-      : extractAttachmentRefs(text, note.path)) {
+      : extractAttachmentRefs(plain, note.path)) {
       if (revisionId !== null) shownRevisions.add(revisionId);
       else if (targetPath !== null) shownPaths.add(targetPath);
     }
@@ -176,12 +186,9 @@ export async function makeFolderZip(
   const wanted = new Map<string, { revision: string; updatedAt: string }>();
   let unknown = 0;
   if (shownPaths.size + shownRevisions.size > 0) {
-    const pictures = (await ports.listFiles()).filter(
-      ({ kind, deleted }) => kind === 'attachment' && !deleted,
-    );
-    const byPath = new Map(pictures.map((file) => [file.path, file]));
+    const byPath = new Map(pictureFiles.map((file) => [file.path, file]));
     const byRevision = new Map(
-      pictures.map((file) => [file.acceptedHeadRevisionId, file]),
+      pictureFiles.map((file) => [file.acceptedHeadRevisionId, file]),
     );
     for (const file of [
       ...[...shownPaths].map((path) => byPath.get(path)),

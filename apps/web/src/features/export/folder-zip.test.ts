@@ -72,6 +72,19 @@ await test('a folder export has its notes and only the pictures they show', asyn
   });
 });
 
+await test('a picture in double brackets comes with its note, and the text stays', async () => {
+  const text = 'Plan ![[b.png]] and `![[c.png]]`';
+  const zip = await makeFolderZip(
+    'Work',
+    [{ fileId: 'n', path: 'Work/Wiki.md' }],
+    ports({ readText: () => Promise.resolve(text) }),
+  );
+  assert.deepEqual(Object.fromEntries(await contentOf(zip)), {
+    'Work/Wiki.md': text,
+    'attachments/b.png': 'bytes b',
+  });
+});
+
 await test('the file of a folder below another one has the name of the folder', () => {
   assert.equal(folderZipName('Work/Trips'), 'Trips.zip');
 });
