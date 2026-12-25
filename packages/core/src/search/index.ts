@@ -36,3 +36,15 @@ export {
   inFolder,
   readFilters,
 } from './filters.ts';
+export type { NoteExcerpts } from './excerpt.ts';
+export { excerptOf, excerptsOf } from './excerpt.ts';
+export type { Meaning, Postings } from './meanings.ts';
+export {
+  enoughNotes,
+  insideWeightOf,
+  mistypedWords,
+  wordWeights,
+} from './meanings.ts';
+export type { RankedNote, WordLists } from './ranking.ts';
+export { rankMatches } from './ranking.ts';
+export { typingErrors } from './typing-errors.ts';
