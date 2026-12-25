@@ -18402,7 +18402,16 @@ export type GetReportPageData = {
          */
         token: PublishedSecret;
     };
-    query?: never;
+    query?: {
+        /**
+         * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
+         */
+        note?: PublishedNoteReference;
+        /**
+         * The reading ticket of a link that has a password. The reader carries it in the address, because a picture inside a server built page sets no header and the reader path sets no cookie. Without a ticket, the page asks for the password.
+         */
+        ticket?: PublishedSecret;
+    };
     url: '/published/{token}/report';
 };
 
