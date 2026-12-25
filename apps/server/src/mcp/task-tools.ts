@@ -714,7 +714,7 @@ const completeTask = taskWriteTool(
   {
     name: 'complete_task',
     description:
-      'Complete a task occurrence. Give workspaceId, taskId, seenRevision and occurrenceId. To reopen the last completion, give seenRevision and completionId and set action to reopen. The occurrenceId or completionId selects what changes. An older seenRevision is accepted, and later edits of the task stay. The outcome unchanged means that this call completed nothing, because the occurrence is already completed or is not the current one. The completion of a repeating task moves it to its next date and opens all its steps, the lines - [x] in the description, again. A reopen puts the checks back, unless the description changed after the completion. This can change reminders for configured Slack or Discord channels. Reports a completion that is not the last one.',
+      'Complete a task occurrence. Give workspaceId, taskId, seenRevision and occurrenceId. To reopen the last completion, give seenRevision and completionId and set action to reopen. The occurrenceId or completionId selects what changes. An older seenRevision is accepted, and later edits of the task stay. The outcome unchanged means that this call completed nothing, because the occurrence is already completed or is not the current one. When a completion moves a repeating task to its next date, each checked step, a line - [x] in the description, becomes - [ ]. To undo this, reopen that completion: the checks come back, unless the description changed after the completion. This can change reminders for configured Slack or Discord channels. Reports a completion that is not the last one.',
     inputSchema: {
       type: 'object',
       oneOf: [
