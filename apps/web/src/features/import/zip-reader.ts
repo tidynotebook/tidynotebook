@@ -42,7 +42,7 @@ const maxCommentBytes = 0xffff;
 export const tooManyFiles =
   'There are too many files for one import. Import one folder at a time.';
 const damaged = 'This ZIP file is damaged. Make it again, then import it.';
-const tooLarge =
+export const tooLarge =
   'This ZIP file is too large. Put the files in smaller ZIP files and import each one.';
 
 function check(condition: boolean, message = damaged): asserts condition {

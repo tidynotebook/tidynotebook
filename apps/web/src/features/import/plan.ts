@@ -33,7 +33,10 @@ export type LeftReason =
   | 'pixels'
   | 'limits'
   | 'zip'
-  | 'trash';
+  | 'trash'
+  | 'word'
+  | 'password'
+  | 'large';
 
 export type LeftFile = { readonly path: string; readonly reason: LeftReason };
 
@@ -264,7 +267,20 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   limits:
     'notes with a structure that is too deep or a table that is too large',
   trash: 'notes in the trash of the other app',
+  word: 'files in the old format of Word. Save each one as .docx, then import it',
+  password:
+    'Word files with a password. Remove the password, then import each one',
+  large: 'Word files that are too large to open',
 };
+
+/** What stays out of the notes that come in, or an empty text. */
+export function extrasLine(files: readonly PlannedFile[]): string {
+  const sources = files.map(({ source }) => source);
+  const extras = [...new Set(sources.flatMap(({ extras = [] }) => extras))];
+  return extras.length === 0
+    ? ''
+    : `The ${new Intl.ListFormat('en').format(extras)} of Word files do not come in.`;
+}
 
 /** The files that stay out, one line for each reason. */
 export function leftLines(

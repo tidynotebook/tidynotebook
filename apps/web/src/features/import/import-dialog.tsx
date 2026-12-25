@@ -29,6 +29,7 @@ import { notesAndImages } from '../../lib/import-result.ts';
 import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
 import {
+  extrasLine,
   leftLines,
   planImport,
   storableFolder,
@@ -138,6 +139,7 @@ function PreviewStep({
   const notes = plan.files.filter((file) => file.kind === 'note').length;
   const pictures = plan.files.length - notes;
   const nothing = plan.files.length === 0;
+  const extras = extrasLine(plan.files);
   return (
     <>
       <DialogBody>
@@ -147,6 +149,9 @@ function PreviewStep({
             ? 'No note and no image comes in from these files.'
             : `${notesAndImages(notes, pictures)} ${plan.files.length === 1 ? 'comes' : 'come'} in.`}
         </p>
+        {extras === '' ? null : (
+          <p className="text-secondary text-muted">{extras}</p>
+        )}
         <FolderField
           id="import-target"
           label="Import into"
@@ -309,9 +314,9 @@ function ChooseStep({
       <DialogBody>
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
-          Choose Markdown, text, HTML and image files, or a ZIP file of them. A
-          folder of Obsidian and the exports of Notion, Evernote and Google Keep
-          work too.
+          Choose Markdown, text, Word, HTML and image files, or a ZIP file of
+          them. A folder of Obsidian and the exports of Notion, Evernote and
+          Google Keep work too.
         </p>
         <p className="text-secondary text-muted">
           You see what comes in before anything changes.
