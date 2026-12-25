@@ -779,12 +779,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/web/src/shell/files.tsx",
-      "match": "function `FilesProvider`",
-      "size": 158
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspace-dialogs.tsx",
       "match": "function `EditWorkspaceDialog`",
       "size": 202
@@ -889,7 +883,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 1969
+      "size": 1966
     },
     {
       "rule": "max-lines",

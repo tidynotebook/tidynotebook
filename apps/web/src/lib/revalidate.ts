@@ -50,3 +50,22 @@ export function msUntilRevalidate(
   const waited = now - lastAt;
   return waited >= intervalMs ? 0 : intervalMs - waited;
 }
+
+/**
+ * How long a full list lasts, in milliseconds: 50 to 70 minutes.
+ *
+ * A return to the page refreshes the list from the feed until then. `random`
+ * is from 0 to 1. It spreads the reads, so that the devices that started at
+ * one time do not all read at one time again.
+ */
+export function fullListAgeMs(random: number): number {
+  return (50 + 20 * random) * 60_000;
+}
+
+/**
+ * Whether a full list is too old. A clock that a person set back puts the end
+ * further away than any list lasts, so that list is too old as well.
+ */
+export function isListExpired(expiresAt: number, now: number): boolean {
+  return now >= expiresAt || expiresAt - now > fullListAgeMs(1);
+}
