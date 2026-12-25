@@ -1841,11 +1841,14 @@ export type LocalStore = {
    * Keeps the words of notes for which the server refused a save, because they
    * are in Trash. The saves leave the queue, and their words stay in the
    * document until a restore. The notes are then in Trash here too, also when a
-   * restore of this device waited.
+   * restore of this device waited. A save of a new name alone still goes to the
+   * server.
    *
    * Answers `false` when the newest head that this device read of a note is
    * live. With `unknownDeletion`, such a note leaves the list, because this
-   * device read a state of the server that does not name the deletion.
+   * device read a state of the server that does not name the deletion. A note
+   * also leaves the list when the server refused the restore of the newest
+   * deletion that this device knows, because each later restore would name it.
    */
   keepInTrash(
     accountId: string,

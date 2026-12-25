@@ -25,6 +25,7 @@ import type {
   SupersededHead,
 } from './model.ts';
 import { fail, ok } from './model.ts';
+import { restoreFile } from './trash.ts';
 import type {
   AppliedDocument,
   DeletedFilePage,
@@ -936,6 +937,52 @@ await test('a restore of a note that is back changes no text', async () => {
   await send(tombstone, restore(tombstone));
   assert.deepEqual(head(), live);
 });
+
+for (const [name, change, path] of [
+  [
+    'a late rename',
+    async ({ first, send }) => send(first, { path: 'notes/two.md' }),
+    'notes/two.md',
+  ],
+  [
+    'a late restore',
+    async ({ tombstone, send, restore }) => {
+      const { last } = await send(tombstone, restore(tombstone));
+      await send(last, { deleted: true });
+      await send(tombstone, restore(tombstone));
+    },
+    'notes/one.md',
+  ],
+] satisfies readonly [
+  string,
+  (note: Awaited<ReturnType<typeof trashedNote>>) => Promise<unknown>,
+  string,
+][])
+  await test(`the server restores the text of a note in Trash after ${name}`, async () => {
+    const note = await trashedNote();
+    const { state, store, actor, first, head, live } = note;
+    await change(note);
+    assert.equal(head().deleted, true);
+    accepted(
+      await restoreFile(
+        store,
+        actor,
+        {
+          workspaceId,
+          fileId: first.fileId,
+          revisionId: id('r'),
+          ids: {
+            mutationId: id('m'),
+            deviceId: 'device-1',
+            clientTime: first.clientTime,
+          },
+        },
+        'restore',
+      ),
+    );
+    assert.deepEqual(head(), live);
+    assert.equal(state.files.get(first.fileId)?.path, path);
+  });
 
 await test('one request deletes a note, restores it and renames it', async () => {
   const { first, tombstone, send, head, live } = await trashedNote();

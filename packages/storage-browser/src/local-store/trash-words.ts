@@ -1,10 +1,11 @@
 /**
  * The unsent words of a note that the server has in Trash.
  *
- * Only a restore brings such a note back, so a save of it must not wait in the
- * queue. The words go back into the document of the note, which is in Trash on
+ * Only a restore brings such a note back, so a save of its text must not wait in
+ * the queue. The words go back into the document of the note, which is in Trash on
  * this device too. A restore then sends them one time, and a permanent deletion
- * moves them to Needs attention.
+ * moves them to Needs attention. A new name still goes to the server, which gives
+ * it to the note in Trash.
  */
 import { readDocumentText } from '@tidynotebook/note-document';
 import type { LocalChange } from '@tidynotebook/sync';
@@ -14,6 +15,7 @@ import {
   deletedFileTables,
   draftWords,
   forgetUnlisted,
+  queuedTexts,
   textBreak,
 } from './deleted-words.ts';
 import { discardSave } from './discarded-work.ts';
@@ -25,6 +27,8 @@ import {
 import { queueRowsOf } from './parked.ts';
 import {
   draftsOfFile,
+  showRestored,
+  unknownPath,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
@@ -33,6 +37,9 @@ type Revision = QueueRow['input']['revisions'][number];
 
 const isText = ({ content }: Revision): boolean =>
   content.kind === 'markdown' && content.document.work.kind === 'update';
+
+const isRename = (revision: Revision): boolean =>
+  !revision.deleted && revision.restoredFrom === null && !isText(revision);
 
 async function readFile(
   { tables }: LocalStoreContext,
@@ -49,9 +56,9 @@ async function readFile(
 
 type WaitingSaves = {
   /**
-   * The waiting saves of one note, the newest first, so that none has to move
-   * to another parent when they leave. A save of several notes is a move or a
-   * deletion, which the server accepts, and Needs attention lists a refused one.
+   * The waiting saves of one note, the newest first, so that few have to move
+   * to another parent when they leave. A save of several notes is not one of
+   * them, because its other notes must still go to the server.
    */
   readonly saves: readonly QueueRow[];
   /**
@@ -96,42 +103,74 @@ const isDecidedByServer = ({ saves, canBeSent }: WaitingSaves): boolean => {
   );
 };
 
+/**
+ * Whether a waiting save can still name the note: a new name of this device, or
+ * a restore of the newest deletion. A name of another device must not come back
+ * to the older one with any other save.
+ */
+const namesNote = (
+  { saves }: WaitingSaves,
+  { acceptedHeadRevisionId }: FileRow,
+): boolean =>
+  saves.some(({ input }) =>
+    input.revisions.some(
+      (revision) =>
+        isRename(revision) ||
+        (revision.restoredFrom !== null &&
+          revision.restoredFrom === acceptedHeadRevisionId),
+    ),
+  );
+
 /** Marks the document, so that the next version after a restore has the words. */
 async function markWords(
   ctx: LocalStoreContext,
   key: DocumentKey,
+  hadSave: boolean,
 ): Promise<void> {
   const row = await readDocumentRow(ctx.tables, key);
   if (row !== null)
     await writeDocumentRow(ctx.tables, {
       ...row,
       unversioned: true,
-      discarded: false,
+      // Words that the person gave up do not go out with a restore.
+      discarded: !hadSave && row.discarded === true,
     });
 }
 
 /**
- * Moves the words of the drafts of one note to the place that keeps them, and
- * removes the drafts. A draft would show the note live. Answers whether the
- * document holds words of a draft that the server can lack.
+ * Moves the words of the saves and the drafts of one note to the place that
+ * keeps them. The drafts leave, because a draft would show the note live, and
+ * so does each save that is not a new name alone. Answers the newest name that
+ * still waits.
  */
-async function takeDrafts(
+async function takeWork(
   ctx: LocalStoreContext,
   key: DocumentKey,
-  file: FileRow,
-): Promise<boolean> {
+  file: FileRow | null,
+  saves: readonly QueueRow[],
+): Promise<string | null> {
   const { serverOrigin, accountId, workspaceId, fileId } = key;
+  const renames = saves.filter(({ input }) => input.revisions.every(isRename));
+  // The words are read first. A restore that leaves makes each draft a deleted
+  // one, and the words of a deleted draft count for nothing.
   const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
   const row = await readDocumentRow(ctx.tables, key);
   const words = await draftWords(ctx, drafts, row, file);
+  const saved = await queuedTexts(ctx, key, row);
   // A draft can name no document state, although the document has its text.
   const text = row === null ? null : readDocumentText(row.bytes);
   const outside = words.outside.filter((draft) => draft !== text);
-  if (outside.length > 0)
+  const areInDocument =
+    words.areInDocument || outside.length < words.outside.length;
+  const kept = new Set([
+    ...saved.flatMap((save) => (save.text === text ? [] : (save.text ?? []))),
+    ...outside,
+  ]);
+  if (kept.size > 0)
     await writeRecovery(ctx, accountId, workspaceId, {
       fileId,
-      path: file.path,
-      text: outside.join(textBreak),
+      path: file?.path ?? drafts[0]?.path ?? unknownPath,
+      text: [...kept].join(textBreak),
       reason: 'save_refused',
       code: 'in_trash',
     });
@@ -143,7 +182,11 @@ async function takeDrafts(
       workingCopyId,
     ]),
   );
-  return words.areInDocument || outside.length < words.outside.length;
+  const hadSave = saves.some(({ input }) => input.revisions.some(isText));
+  for (const save of saves)
+    if (!renames.includes(save)) await discardSave(ctx, save, 'keep');
+  if (areInDocument || hadSave) await markWords(ctx, key, hadSave);
+  return renames[0]?.input.revisions.at(-1)?.id ?? null;
 }
 
 /**
@@ -152,34 +195,39 @@ async function takeDrafts(
  * `deletedFileTables` and has written the newest head of the server.
  *
  * The server decides first on some saves, unless it `refused` one of them.
+ * `servedPath` is the name that the server has for the note.
  */
 export async function keepWordsInTrash(
   ctx: LocalStoreContext,
   key: DocumentKey,
-  refused = false,
+  {
+    refused = false,
+    servedPath,
+  }: { readonly refused?: boolean; readonly servedPath?: string } = {},
 ): Promise<boolean> {
-  const before = await readFile(ctx, key);
-  if (before === null || before.acceptedPath !== null) return false;
+  const stored = await readFile(ctx, key);
+  if (stored === null || stored.acceptedPath !== null) return false;
   const waiting = await savesOf(ctx, key);
+  const before =
+    servedPath === undefined || namesNote(waiting, stored)
+      ? stored
+      : { ...stored, path: servedPath };
+  if (before !== stored) await ctx.tables.acceptedFiles.put(before);
   if (!refused && isDecidedByServer(waiting)) return false;
-  const { saves } = waiting;
-  const hasText = saves.some(({ input }) => input.revisions.some(isText));
-  for (const save of saves) await discardSave(ctx, save, 'keep');
+  const renamed = await takeWork(ctx, key, before, waiting.saves);
   const file = (await readFile(ctx, key)) ?? before;
-  const areInDocument = await takeDrafts(ctx, key, file);
-  if (areInDocument || hasText) await markWords(ctx, key);
   await ctx.tables.acceptedFiles.put({
     ...file,
     deleted: true,
-    localHeadRevisionId: file.acceptedHeadRevisionId,
+    localHeadRevisionId: renamed ?? file.acceptedHeadRevisionId,
   });
   return true;
 }
 
 /**
- * Keeps the words of one note that the server refuses as a note in Trash, but
- * that this device read as live. A snapshot leaves a note in Trash out, so this
- * device cannot know the deletion, and the note leaves the list.
+ * Keeps the words of one note that the server refuses as a note in Trash for a
+ * deletion that this device cannot know, because a snapshot leaves a note in
+ * Trash out. The note leaves the list, and the server does its next restore.
  */
 async function forgetTrashed(
   ctx: LocalStoreContext,
@@ -187,11 +235,9 @@ async function forgetTrashed(
 ): Promise<void> {
   const { accountId, workspaceId, fileId } = key;
   const { saves } = await savesOf(ctx, key);
-  const hasText = saves.some(({ input }) => input.revisions.some(isText));
-  for (const save of saves) await discardSave(ctx, save, 'keep');
-  if (hasText) await markWords(ctx, key);
+  await takeWork(ctx, key, await readFile(ctx, key), saves);
   const rows = await queueRowsOf(ctx, accountId, workspaceId);
-  // A move of several notes must still go to the server.
+  // A new name and a save of several notes must still go to the server.
   if (
     !rows.some(({ input }) =>
       input.revisions.some((revision) => revision.fileId === fileId),
@@ -208,15 +254,26 @@ async function forgetTrashed(
 export async function followSnapshot(
   ctx: LocalStoreContext,
   partition: Omit<DocumentKey, 'fileId'>,
-  items: Iterable<{ readonly fileId: string; readonly deleted: boolean }>,
+  items: Iterable<{
+    readonly fileId: string;
+    readonly deleted: boolean;
+    readonly path: string;
+  }>,
   before: ReadonlyMap<string, FileRow>,
 ): Promise<string[]> {
   const restored: string[] = [];
-  for (const { fileId, deleted } of items) {
+  for (const { fileId, deleted, path } of items) {
     const file = before.get(fileId);
     if (file === undefined) continue;
     if (!deleted) {
-      if (file.deleted) restored.push(fileId);
+      if (!file.deleted) continue;
+      restored.push(fileId);
+      await showRestored(
+        ctx,
+        partition.accountId,
+        partition.workspaceId,
+        fileId,
+      );
       continue;
     }
     const key = { ...partition, fileId };
@@ -226,9 +283,27 @@ export async function followSnapshot(
       now !== null &&
       (!now.deleted || now.localHeadRevisionId !== now.acceptedHeadRevisionId)
     )
-      await keepWordsInTrash(ctx, key);
+      await keepWordsInTrash(ctx, key, { servedPath: path });
   }
   return restored;
+}
+
+/**
+ * Whether the server refused the restore of the newest deletion that this
+ * device knows. Each later restore here would name the same deletion.
+ */
+async function isDeletedAgain(
+  ctx: LocalStoreContext,
+  key: DocumentKey,
+): Promise<boolean> {
+  const head = (await readFile(ctx, key))?.acceptedHeadRevisionId ?? null;
+  const { saves } = await savesOf(ctx, key);
+  return (
+    head !== null &&
+    saves.some(({ input }) =>
+      input.revisions.some(({ restoredFrom }) => restoredFrom === head),
+    )
+  );
 }
 
 /** `LocalStore.keepInTrash`, which states the rules. */
@@ -245,11 +320,12 @@ export async function keepInTrash(
       const taken: string[] = [];
       for (const fileId of fileIds) {
         const key = { serverOrigin, accountId, workspaceId, fileId };
-        if (await keepWordsInTrash(ctx, key, true)) taken.push(fileId);
-        else if (unknownDeletion) {
+        if (await isDeletedAgain(ctx, key)) await forgetTrashed(ctx, key);
+        else if (!(await keepWordsInTrash(ctx, key, { refused: true }))) {
+          if (!unknownDeletion) continue;
           await forgetTrashed(ctx, key);
-          taken.push(fileId);
         }
+        taken.push(fileId);
       }
       return taken;
     }),

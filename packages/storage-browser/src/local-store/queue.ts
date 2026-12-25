@@ -178,9 +178,13 @@ function fileAfterAnswer(
     fileId,
     kind: file?.kind ?? 'note',
     path: later?.path ?? checkpoint.path,
-    deleted: later?.deleted ?? checkpoint.deleted,
+    deleted: later?.deleted ?? acceptedPath === null,
     acceptedHeadRevisionId: revisionId,
-    acceptedHeadDigest: checkpoint.digest,
+    // A rename of a note in Trash states a text that the server did not take.
+    acceptedHeadDigest:
+      acceptedPath === null && !checkpoint.deleted
+        ? (file?.acceptedHeadDigest ?? checkpoint.digest)
+        : checkpoint.digest,
     acceptedPath,
     localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
     updatedAt: ctx.nowIso(),
@@ -387,6 +391,15 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       const acceptedPath = acceptedPathOf(result, checkpoint);
       const next = fileAfterAnswer(ctx, file, checkpoint, acceptedPath, isRead);
       await tables.acceptedFiles.put(next);
+      // Another device restored the note before this rename arrived.
+      if (file?.deleted === true && !next.deleted)
+        changes.push({
+          accountId,
+          workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
       await dropSettledDrafts(ctx, checkpoint, file, next, isRead);
 
       for (const row of advanceFollowers(

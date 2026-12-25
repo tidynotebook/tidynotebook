@@ -126,7 +126,7 @@ const fileOf = (tables: Tables, key: DocumentKey): Promise<FileRow | null> =>
     );
 
 /** The texts of the queued saves of one note, and whether `row` holds each. */
-async function queuedTexts(
+export async function queuedTexts(
   ctx: LocalStoreContext,
   { accountId, workspaceId, fileId }: DocumentKey,
   row: DocumentRow | null,

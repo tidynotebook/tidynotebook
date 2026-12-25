@@ -1,6 +1,6 @@
 import type { RemoteChange } from '@tidynotebook/sync';
 import { guard, type DocumentRow, type FileRow } from '../database.ts';
-import type { LocalStoreContext } from './shared.ts';
+import { showRestored, type LocalStoreContext } from './shared.ts';
 
 export type TrashFeed = {
   /**
@@ -8,7 +8,11 @@ export type TrashFeed = {
    * before, and `isDirty` tells that work of this device waited on it.
    */
   readonly follow: (
-    file: { readonly fileId: string; readonly deleted: boolean },
+    file: {
+      readonly fileId: string;
+      readonly deleted: boolean;
+      readonly path: string;
+    },
     current: FileRow | null,
     isDirty: boolean,
     document: DocumentRow | null,
@@ -36,16 +40,21 @@ export async function createTrashFeed(
   const trashed: string[] = [];
   const restored: string[] = [];
   return {
-    async follow({ fileId, deleted }, current, isDirty, document) {
+    async follow({ fileId, deleted, path }, current, isDirty, document) {
       if (!deleted) {
         // This device can keep words of a note that it does not list.
         const hasWords =
           document?.unversioned === true && document.discarded !== true;
         if (current?.deleted ?? hasWords) restored.push(fileId);
+        if (current?.deleted === true && isDirty)
+          await showRestored(ctx, accountId, workspaceId, fileId);
         return;
       }
       const key = { serverOrigin, accountId, workspaceId, fileId };
-      if (isDirty && (await words?.keepWordsInTrash(ctx, key)))
+      if (
+        isDirty &&
+        (await words?.keepWordsInTrash(ctx, key, { servedPath: path }))
+      )
         trashed.push(fileId);
     },
     announce() {
