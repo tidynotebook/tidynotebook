@@ -3,6 +3,7 @@ import type {
   TaskQueueEntry,
   RecoveryRecord,
 } from '@tidynotebook/sync';
+import { createCoalescedRead } from '../../lib/coalesced-read.ts';
 import { type ParkedSave, parkedSaves } from '../../lib/parked-saves.ts';
 import { useState, useCallback, useEffect } from 'react';
 import { useChannelAttention } from '../../pwa/channel-attention.ts';
@@ -38,7 +39,7 @@ export function useParkedSaves(
     }
     const activeStore = store;
     let cancelled = false;
-    const load = async (): Promise<void> => {
+    const load = createCoalescedRead(async () => {
       try {
         const [kept, commands] = await Promise.all([
           activeStore.recover(accountId, workspaceId),
@@ -55,8 +56,8 @@ export function useParkedSaves(
       } catch {
         if (!cancelled) setError('Kept work is unavailable on this device.');
       }
-    };
-    void load();
+    });
+    load.ask();
     const unsubscribe = activeStore.subscribe((change) => {
       // Draft writes happen on every keystroke and never change kept work,
       // so only the durable kinds trigger a reread.
@@ -67,10 +68,11 @@ export function useParkedSaves(
           change.kind === 'queue' ||
           change.kind === 'reset')
       )
-        void load();
+        load.ask();
     });
     return () => {
       cancelled = true;
+      load.stop();
       unsubscribe();
     };
   }, [store, accountId, workspaceId, generation]);

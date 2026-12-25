@@ -205,6 +205,42 @@ const queueChange = (entry: QueueRow): LocalChange => ({
   kind: 'queue',
 });
 
+/**
+ * The queue of one workspace while one answer is applied. It is read one time,
+ * because an answer can accept a hundred saves of a queue of thousands.
+ */
+type ReadQueue = {
+  /** The saves that wait, by mutation, in submission order. */
+  readonly waiting: Map<string, QueueRow>;
+  /** Whether a save waits for a decision of the person. */
+  readonly holdsParked: boolean;
+};
+
+/** Reads the queue of each workspace one time, inside one transaction. */
+function queueReader(ctx: LocalStoreContext, accountId: string) {
+  const queues = new Map<string, ReadQueue>();
+  return async (workspaceId: string): Promise<ReadQueue> => {
+    const known = queues.get(workspaceId);
+    if (known !== undefined) return known;
+    const rows = await queueRowsOf(ctx, accountId, workspaceId);
+    const read = {
+      waiting: new Map(rows.map((row) => [row.mutationId, row])),
+      holdsParked: rows.some((row) => row.state === 'conflict'),
+    };
+    queues.set(workspaceId, read);
+    return read;
+  };
+}
+
+/**
+ * Takes an accepted save out of the read queue, and answers the later ones. Its
+ * row is gone from the table, so no later answer may write it again.
+ */
+function takeSaved({ waiting }: ReadQueue, entry: QueueRow): QueueRow[] {
+  waiting.delete(entry.mutationId);
+  return [...waiting.values()].filter((row) => row.sequence > entry.sequence);
+}
+
 /** Removes the drafts of a file that an accepted version leaves without work. */
 const dropSettledDrafts = async (
   ctx: LocalStoreContext,
@@ -253,6 +289,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     accountId: string,
     result: AcceptedChangeset,
     rebasedQueue: Map<string, QueueRow>,
+    readQueue: ReturnType<typeof queueReader>,
     changes: LocalChange[],
   ): Promise<QueueRow | null> => {
     const entry =
@@ -273,12 +310,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
     // The entry leaves the queue, so every tab reads the queue again.
     // Only the lease tab sends, and the others learn from this alone
     // that the save reached the server.
-    changes.push({
-      accountId,
-      workspaceId,
-      fileId: entry.input.revisions[0]?.fileId ?? null,
-      kind: 'queue',
-    });
+    changes.push(queueChange(entry));
     await tables.queue.delete([
       serverOrigin,
       accountId,
@@ -289,9 +321,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       .where('[serverOrigin+accountId+workspaceId+mutationId]')
       .equals([serverOrigin, accountId, workspaceId, entry.mutationId])
       .toArray();
-    const laterQueue = (await queueRowsOf(ctx, accountId, workspaceId)).filter(
-      (row) => row.sequence > entry.sequence,
-    );
+    const laterQueue = takeSaved(await readQueue(workspaceId), entry);
     const accepted = new Set(result.revisionIds);
     const readTo = await storedCursor(ctx, accountId, workspaceId);
     const isRead = readTo !== null && BigInt(readTo) >= BigInt(result.cursor);
@@ -610,12 +640,14 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
           ],
           async () => {
             const rebasedQueue = new Map<string, QueueRow>();
+            const readQueue = queueReader(ctx, accountId);
             const applied: QueueRow[] = [];
             for (const result of results) {
               const entry = await applyResult(
                 accountId,
                 result,
                 rebasedQueue,
+                readQueue,
                 changes,
               );
               if (entry !== null) applied.push(entry);
@@ -626,7 +658,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             // server holds every word of it now. This step also changes the
             // waiting saves, so it reads them after the write above.
             for (const entry of applied)
-              changes.push(...(await dropSupersededSaves(ctx, entry)));
+              if ((await readQueue(entry.workspaceId)).holdsParked)
+                changes.push(...(await dropSupersededSaves(ctx, entry)));
           },
         ),
       );

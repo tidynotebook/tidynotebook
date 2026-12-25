@@ -31,6 +31,7 @@ const old = {
 
 const ofTwoAccounts = {
   'notesapp.open-folders:a:one': '["Work"]',
+  'notesapp.recent-folders:a:one': '["Work"]',
   'notesapp.empty-folders:a:one': '["Ideas"]',
   'notesapp.empty-folders:ab:one': '["Plans"]',
   'notesapp.theme': 'dark',

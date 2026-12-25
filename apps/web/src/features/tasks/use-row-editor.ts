@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
 import { editAnchor, keepEditedRow, type EditAnchor } from './edit-anchor.ts';
-import type { RowDraft } from './editor.tsx';
+import type { DraftDescription, RowDraft } from './row-draft.ts';
 import type { TaskRowEditor } from './task-list-editors.tsx';
 import type { TaskRow } from './lists.ts';
 import type { TaskGroups } from './task-list-rows.ts';
@@ -22,9 +22,12 @@ const editRowKey = ({ task, completion }: TaskRow) =>
 export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
   const [edit, setEdit] = useState<RowEdit | null>(null);
   const drafts = useRef<{ key: string; draft: RowDraft } | null>(null);
+  const description = useRef<DraftDescription | null>(null);
   return {
     edit,
     drafts,
+    /** The description in the open editor. */
+    description,
     /** The groups with the edited row in the place where its edit started. */
     groups: edit ? keepEditedRow(groups, edit.anchor, editRowKey) : groups,
     start: (task: Task, focusTitle = true) => {

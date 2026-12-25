@@ -18,6 +18,7 @@ import {
   type Task,
   type TaskCompletion,
 } from '@tidynotebook/core';
+import { stepCount } from '../../lib/task-step-count.ts';
 import { NoteSourceName } from './note-source-name.tsx';
 import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
@@ -111,15 +112,29 @@ export function TaskPanelMarks({
   open,
   linkNote = false,
 }: {
-  task: Pick<Task, 'reminders' | 'repeat' | 'source' | 'workspaceId'>;
+  task: Pick<
+    Task,
+    'description' | 'reminders' | 'repeat' | 'source' | 'workspaceId'
+  >;
   /** Opens the note that the task comes from, in place of the side panel. */
   linkNote?: boolean;
   open?: ((field: TaskPanelField, opener: HTMLElement) => void) | undefined;
 }) {
+  const steps = stepCount(task.description);
   const source = sourceAddress(task.source?.url);
   const note = sourceNote(task);
   return (
     <>
+      {!!steps.total && (
+        <PanelMark
+          field="steps"
+          open={open}
+          label={`${steps.done} of ${steps.total} steps done`}
+        >
+          <CheckIcon className="size-icon-property shrink-0" />
+          {steps.done}/{steps.total}
+        </PanelMark>
+      )}
       {!!task.reminders.length && (
         <PanelMark
           field="reminders"

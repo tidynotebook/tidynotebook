@@ -1368,9 +1368,9 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
   };
-  "with history as (\n       select revision, command,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ? 'due'))\n     ) select coalesce(max(revision) filter (where command='edit'),0) >\n              coalesce(max(revision) filter (where command='complete' and remaining>0),0) as edited\n       from history": {
+  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command='complete' and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command='edit' and revision > completed": {
     values: readonly [string | null, string | null];
-    row: { edited: boolean | null; };
+    row: { due: boolean | null; description: boolean | null; };
   };
   "with recursive accepted(id) as (\n           select head_revision_id\n             from public.files\n            where workspace_id = $1 and id = $2 and deleted = false\n           union\n           select parent.parent_id\n             from accepted current\n             join public.revision_parents parent\n               on parent.workspace_id = $1 and parent.child_id = current.id\n         )\n         select exists(\n           select 1 from accepted where id = $3\n         ) as accepted": {
     values: readonly [string | null, string | null, string | null];

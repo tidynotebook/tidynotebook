@@ -39,6 +39,8 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { FolderField, FolderTreePicker } from './folder-tree-picker.tsx';
 import { applyMoves } from './apply-moves.ts';
+import { RecentTargets } from './recent-targets.tsx';
+import { useRecentTargets } from './use-recent-targets.ts';
 import {
   createFolderReveal,
   type CreateFolderReveal,
@@ -198,6 +200,17 @@ function startFolder(items: readonly DragItem[]): string {
   return folderOf(first.kind === 'note' ? first.path : first.folder);
 }
 
+/** The folder that holds each row of the move, when there is one. */
+function sharedFolder(items: readonly DragItem[]): string | undefined {
+  const start = startFolder(items);
+  return items.every(
+    (item) =>
+      folderOf(item.kind === 'note' ? item.path : item.folder) === start,
+  )
+    ? start
+    : undefined;
+}
+
 /**
  * Moves one note, one folder or a selection of rows into a folder that
  * already exists, or into a new one that New folder here names.
@@ -243,6 +256,8 @@ export function MoveItemsDialog({
   readonly returnFocus?: (() => void) | undefined;
 }): ReactNode {
   const [target, setTarget] = useState('');
+  const { recent, add } = useRecentTargets(open, accountId, workspaceId);
+  const moveButton = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const movedFolders = items.flatMap((item) =>
@@ -268,6 +283,12 @@ export function MoveItemsDialog({
     setBusy(false);
   }, [open]);
 
+  const currentFolder = sharedFolder(items);
+  const choose = (folder: string): void => {
+    setTarget(folder);
+    setError(null);
+  };
+
   const outcome = planMove(items, target, area, emptyFolders);
   const message = error ?? outcome.problem;
   const move = (): void => {
@@ -292,6 +313,7 @@ export function MoveItemsDialog({
       }
       for (const rewrite of plan.folderMoves)
         onFolderMoved(rewrite.from, rewrite.to);
+      add(target);
       onClose();
     })();
   };
@@ -318,19 +340,22 @@ export function MoveItemsDialog({
           <p className="text-secondary text-muted">
             <WrapText>{moveSubject(items)}</WrapText>
           </p>
+          <RecentTargets
+            recent={recent}
+            folders={folders}
+            refuses={(folder) => folder === currentFolder || isDisabled(folder)}
+            selected={target}
+            onSelect={(folder) => {
+              choose(folder);
+              // The button is disabled until the new target is drawn.
+              window.requestAnimationFrame(() => moveButton.current?.focus());
+            }}
+          />
           <FolderTreePicker
             folders={folders}
             searchPlacement="header"
             selected={target}
-            currentFolder={
-              items.every(
-                (item) =>
-                  folderOf(item.kind === 'note' ? item.path : item.folder) ===
-                  startFolder(items),
-              )
-                ? startFolder(items)
-                : undefined
-            }
+            currentFolder={currentFolder}
             label={`Move ${moveSubject(items)} to`}
             rootName="All notes, at the top"
             isDisabled={isDisabled}
@@ -338,10 +363,7 @@ export function MoveItemsDialog({
               movedFolders.includes(folder) ? 'this folder' : null
             }
             autoFocus
-            onSelect={(folder) => {
-              setTarget(folder);
-              setError(null);
-            }}
+            onSelect={choose}
           />
           {message === null ? null : (
             <Notice tone="problem" message={message} />
@@ -354,6 +376,7 @@ export function MoveItemsDialog({
           <Button
             variant="primary"
             type="submit"
+            buttonRef={moveButton}
             disabled={busy || outcome.plan === null || outcome.problem !== null}
           >
             Move
