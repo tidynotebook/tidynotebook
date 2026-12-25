@@ -25,9 +25,9 @@ import {
   type DocumentKey,
 } from './documents.ts';
 import { queueRowsOf } from './parked.ts';
+import { showRestored } from './restored-name.ts';
 import {
   draftsOfFile,
-  showRestored,
   unknownPath,
   writeRecovery,
   type LocalStoreContext,

@@ -340,7 +340,33 @@ type WorkspacePartition = {
   readonly workspaceId: string;
 };
 
-export type TaskRow = WorkspacePartition & { readonly task: Task };
+export type TaskRow = WorkspacePartition & {
+  readonly task: Task;
+  /** The state that the server lost, until the server answers its return. */
+  readonly lost?: LostTaskState;
+};
+export type LostTaskState = {
+  readonly task: Task;
+  /** The completions of this to-do that the server lost. */
+  readonly completionIds: readonly string[];
+  /** The completions that both this device and the server had. */
+  readonly sharedIds?: readonly string[];
+  /** The ones of `sharedIds` that the server got in an answered request. */
+  readonly sentIds?: readonly string[];
+  /**
+   * The completions that the list does not show. Present for a person who can
+   * only read: the list shows `served`, and the device keeps the lost state.
+   */
+  readonly hidden?: readonly TaskCompletion[];
+  /** The completions that the server has, and that were taken back. */
+  readonly reopenedIds?: readonly string[];
+  /** The state after the first request, when not all completions fitted in it. */
+  readonly stored?: Task;
+  /** When this device last knew that the state was the newest one. */
+  readonly knownAt: string | null;
+  /** The to-do as the server has it now. Absent when the server has none. */
+  readonly served?: Task;
+};
 export type CompletionRow = WorkspacePartition & {
   readonly completion: TaskCompletion;
 };
@@ -367,6 +393,11 @@ export type Tables = {
        * A change that counts this one names no newer revision for the field.
        */
       known?: Readonly<Partial<Record<string, number>>>;
+      /**
+       * Only in the note of a return, which has the to-do in place of a
+       * command. The revision that the device knew before `revision`.
+       */
+      returnedFrom?: number;
     },
     [string, string, string, string]
   >;

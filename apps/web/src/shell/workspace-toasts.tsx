@@ -13,6 +13,7 @@ import {
   strandedTasks,
 } from '../features/tasks/unsaved-tasks.ts';
 import { useSession } from '../app/session.ts';
+import { hasReturnedWork } from '../lib/returned-notes.ts';
 import {
   onSecondDayNotes,
   storedSecondDayNotes,
@@ -51,7 +52,7 @@ export function WorkspaceToasts({
     !changed.visible &&
     tasks.length === 0 &&
     recoveryNotice == null &&
-    returned.count === 0 &&
+    !hasReturnedWork(returned.work) &&
     dayNotes === ''
   )
     return null;

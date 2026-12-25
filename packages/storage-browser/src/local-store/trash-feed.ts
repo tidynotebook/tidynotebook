@@ -1,6 +1,7 @@
 import type { RemoteChange } from '@tidynotebook/sync';
 import { guard, type DocumentRow, type FileRow } from '../database.ts';
-import { showRestored, type LocalStoreContext } from './shared.ts';
+import { showRestored } from './restored-name.ts';
+import type { LocalStoreContext } from './shared.ts';
 
 export type TrashFeed = {
   /**

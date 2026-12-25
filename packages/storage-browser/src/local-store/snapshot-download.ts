@@ -40,9 +40,10 @@ import {
 import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
+import { lostTaskKeeper } from './lost-tasks.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
+import { confirmTaskAnswers } from './task-answers.ts';
 import { followSnapshot } from './trash-words.ts';
-import { confirmTaskAnswers } from './tasks.ts';
 
 /** Content bodies to check in one read during activation. */
 const snapshotContentCheckBatchSize = 32;
@@ -403,31 +404,29 @@ export function createSnapshotDownload(
                 .toArray())
                 retained.add(copy.fileId);
             }
-            for (const file of knownFiles.values()) {
-              if (byFile.has(file.fileId) || keptFiles.has(file.fileId))
-                continue;
-              if (queuedFiles.has(file.fileId)) {
+            for (const [fileId, file] of knownFiles) {
+              if (byFile.has(fileId) || keptFiles.has(fileId)) continue;
+              if (queuedFiles.has(fileId)) {
                 await tables.acceptedFiles.put({ ...file, isLeftOut: true });
                 continue;
               }
-              if (upgrade && retained.has(file.fileId)) {
+              if (upgrade && retained.has(fileId)) {
                 await tables.acceptedFiles.delete([
                   serverOrigin,
                   accountId,
                   workspaceId,
-                  file.fileId,
+                  fileId,
                 ]);
-              } else
-                await forgetUnlisted(ctx, accountId, workspaceId, file.fileId);
-              forgotten.push(file.fileId);
+              } else await forgetUnlisted(ctx, accountId, workspaceId, fileId);
+              forgotten.push(fileId);
             }
             let taskAnswersRemoved = 0;
             if (plan.syncVersion === 2) {
               await replaceTaskMirror(
                 tables,
                 partition,
-                token,
-                plan.taskCount ?? 0,
+                plan,
+                lostTaskKeeper(tables, partition, facts, taskAnswers),
               );
               taskAnswersRemoved = await confirmTaskAnswers(
                 tables,

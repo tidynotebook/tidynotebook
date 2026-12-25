@@ -311,7 +311,7 @@ void test('a change after the restore stays, and the other fields come back', as
   );
   assert.equal(answer?.task?.title, 'After restore');
   assert.equal(answer.task.description, 'Lost words');
-  assert.equal(answer.task.revision, 4);
+  assert.equal(answer.task.revision, 5);
 });
 
 void test('a to-do that was deleted for good does not come back', async () => {

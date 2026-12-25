@@ -273,6 +273,43 @@ const dropSettledDrafts = async (
     await dropSavedDrafts(ctx, checkpoint);
 };
 
+/** Another device restored the note before a rename of this device arrived. */
+const changesOfRestore = (
+  before: FileRow | null,
+  { accountId, workspaceId, fileId, deleted }: FileRow,
+): LocalChange[] =>
+  before?.deleted === true && !deleted
+    ? [{ accountId, workspaceId, fileId, kind: 'file', restored: true }]
+    : [];
+
+/**
+ * Forgets each note of an accepted save that a full download left out after the
+ * server took the save. The feed is past it, so nothing else would take the
+ * note off the list.
+ */
+async function forgetLeftOut(
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, input }: QueueRow,
+  waiting: ReadonlyMap<string, QueueRow>,
+): Promise<void> {
+  const inUse = new Set(
+    [...waiting.values()].flatMap((row) =>
+      row.input.revisions.map(({ fileId }) => fileId),
+    ),
+  );
+  for (const fileId of new Set(input.revisions.map((one) => one.fileId))) {
+    if (inUse.has(fileId)) continue;
+    const stored: unknown = await ctx.tables.acceptedFiles.get([
+      ctx.serverOrigin,
+      accountId,
+      workspaceId,
+      fileId,
+    ]);
+    if (stored !== undefined && validateAcceptedFile(stored).isLeftOut === true)
+      await forgetUnlisted(ctx, accountId, workspaceId, fileId);
+  }
+}
+
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
 
@@ -396,15 +433,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       const acceptedPath = acceptedPathOf(result, checkpoint);
       const next = fileAfterAnswer(ctx, file, checkpoint, acceptedPath, isRead);
       await tables.acceptedFiles.put(next);
-      // Another device restored the note before this rename arrived.
-      if (file?.deleted === true && !next.deleted)
-        changes.push({
-          accountId,
-          workspaceId,
-          fileId,
-          kind: 'file',
-          restored: true,
-        });
+      changes.push(...changesOfRestore(file, next));
       await dropSettledDrafts(ctx, checkpoint, file, next, isRead);
 
       for (const row of advanceFollowers(
@@ -417,26 +446,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       ))
         rebasedQueue.set(row.mutationId, row);
     }
-    // The feed passed the save, and the note is still where it was before a full
-    // download that left it out, so nothing else would take it off the list.
-    for (const [fileId] of newest) {
-      const stored: unknown = await tables.acceptedFiles.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-      ]);
-      const waits = [...(await readQueue(workspaceId)).waiting.values()].some(
-        ({ input }) =>
-          input.revisions.some((revision) => revision.fileId === fileId),
-      );
-      if (
-        !waits &&
-        stored !== undefined &&
-        validateAcceptedFile(stored).isLeftOut
-      )
-        await forgetUnlisted(ctx, accountId, workspaceId, fileId);
-    }
+    await forgetLeftOut(ctx, entry, (await readQueue(workspaceId)).waiting);
     // A receipt confirms this write. Only applying feed records can
     // advance the read cursor, or this device can miss intervening edits.
     await tables.receipts.put({

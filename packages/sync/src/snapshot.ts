@@ -30,6 +30,7 @@ import {
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
 import type { TaskQueueEntry } from './task-queue.ts';
+import type { TaskReturnSender } from './task-returns.ts';
 import {
   LocalStorageError,
   type LocalFileKind,
@@ -136,6 +137,8 @@ export type SnapshotNetwork = {
         signal: AbortSignal,
       ) => Promise<ServiceOutcome<readonly VersionState[]>>)
     | undefined;
+  /** Gives to-dos back. It is present with `checkVersions`. */
+  returnTasks?: TaskReturnSender | undefined;
 };
 
 /** How one pull run ended. `deferred` means transport failed; retry later. */
@@ -227,6 +230,7 @@ export const pagesPerTurn = 10;
  * before that proof, and the caller schedules another turn after it yields.
  * `saveWaits` ends the turn early after a page, so a save never waits for a
  * long backlog. Each page moves the cursor in its own transaction, as before.
+ * To-dos that the server lost need another turn too, because a push sends them.
  */
 export async function pullPages(
   local: LocalStore,
@@ -261,8 +265,11 @@ export async function pullPages(
     );
     if (read.outcome !== 'done') return { outcome: read.outcome, more: false };
     if (!read.more) {
-      if (ctx.history !== undefined) ctx.history.isUnchecked = false;
-      return { outcome: 'done', more: false };
+      if (ctx.history === undefined) return { outcome: 'done', more: false };
+      ctx.history.isUnchecked = false;
+      const isFound = ctx.history.lostTasks === 'found';
+      if (isFound) ctx.history.lostTasks = 'waits';
+      return { outcome: 'done', more: isFound };
     }
     // A save that waits goes first: the turn ends between two pages, and
     // the next pass pushes before it reads on.
@@ -285,6 +292,37 @@ export async function pullAll(
 ): Promise<PullOutcome> {
   return (await pullPages(local, accountId, workspaceId, net, ctx, Infinity))
     .outcome;
+}
+
+/**
+ * Reads the feed to its end before a to-do command goes to a server that can
+ * have lost its to-do. `held` means that a new save must go first or that the
+ * read failed: the later read of the pass then gives the same failure.
+ */
+export async function readHistory(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+  saveWaits: () => Promise<boolean>,
+): Promise<PullOutcome | 'held'> {
+  try {
+    const { outcome } = await pullPages(
+      local,
+      accountId,
+      workspaceId,
+      net,
+      ctx,
+      Infinity,
+      saveWaits,
+    );
+    return outcome === 'done' && ctx.history?.isUnchecked ? 'held' : outcome;
+  } catch (error: unknown) {
+    if (!(error instanceof SyncFailedError)) throw error;
+    // A device whose downloads reached their limit still sends.
+    return isDownloadLimit(error) ? 'done' : 'held';
+  }
 }
 
 /** What the reads of one pull learn. */
@@ -652,6 +690,8 @@ async function activate(
   const sentBack = await orRestart(
     local.activateSnapshot(started.token, taskAnswers, facts),
   );
+  if (facts.isRestored && net.returnTasks && ctx.history)
+    ctx.history.lostTasks = 'found';
   ctx.announce({ kind: 'snapshot-activated', count: files.length });
   if (sentBack > 0) ctx.announce({ kind: 'work-returns', count: sentBack });
   return { status: 'ready', cursor: started.cursor };
@@ -760,6 +800,24 @@ async function readFeed(
 }
 
 /**
+ * Whether the feed ended without the state that an accepted command gave a
+ * to-do. The local store then compares it with the state that it holds.
+ */
+async function hasUnreadAnswer(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  taskAnswers: readonly TaskQueueEntry[],
+): Promise<boolean> {
+  if (taskAnswers.length === 0) return false;
+  const read = new Set(taskAnswers.map(({ mutationId }) => mutationId));
+  return (await local.tasks.list(accountId, workspaceId)).some(
+    ({ accepted, mutationId }) =>
+      accepted !== undefined && 'task' in accepted && read.has(mutationId),
+  );
+}
+
+/**
  * Pulls one page of ordered changes and applies it.
  *
  * File changes resolve their immutable revision before anything is stored;
@@ -808,6 +866,11 @@ async function fetchAndApply(
       performance.now() - askedAt,
       syncMaxLimit,
     );
+  const isEnd = fed.value.changes.length === 0;
+  const isTaskLost =
+    isEnd &&
+    net.checkVersions !== undefined &&
+    (await hasUnreadAnswer(local, accountId, workspaceId, taskAnswers));
   const parts = applyBatches(fed.value.changes, fed.value.nextCursor);
   let applied = 0;
   let fromCursor = cursor;
@@ -820,9 +883,10 @@ async function fetchAndApply(
         part.cursor,
         fromCursor,
         ctx.syncVersion ?? syncProtocolVersion,
-        fed.value.changes.length === 0 ? taskAnswers : [],
+        isEnd ? taskAnswers : [],
         readStartedAt,
         part.cursor === fed.value.nextCursor ? fed.value.nextMark : undefined,
+        isTaskLost,
       );
       // Another engine moved the cursor, so the rest of this page is old.
       if (!written) break;
@@ -837,6 +901,7 @@ async function fetchAndApply(
       throw new SnapshotRestartNeeded(documentGap);
     throw error;
   }
+  if (isTaskLost && applied > 0 && ctx.history) ctx.history.lostTasks = 'found';
   const fileCount = parts
     .slice(0, applied)
     .flatMap((part) => part.changes)
