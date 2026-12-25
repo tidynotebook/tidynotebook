@@ -9,6 +9,7 @@ import {
 import { taskKey, type CompletionFeedback } from './completion-feedback.ts';
 import {
   headingMotion,
+  isLongList,
   knownTaskRecords,
   openTaskRows,
   tabStopRow,
@@ -128,4 +129,19 @@ await test('a heading stays while one of its rows stays', () => {
   assert.equal(headingMotion(['leaving', 'leaving']), 'leaving');
   assert.equal(headingMotion(['leaving', 'checked']), undefined);
   assert.equal(headingMotion(['restoring', undefined]), undefined);
+});
+
+await test('a list is long from 150 rows, counted over all of its groups', () => {
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ task: task(`t${index}`) }));
+  const split = (first: number, second: number) =>
+    [
+      ['2026-12-03', rows(first)],
+      ['2026-12-04', rows(second)],
+    ] as const;
+  assert.equal(isLongList([]), false);
+  assert.equal(isLongList([['', rows(149)]]), false);
+  assert.equal(isLongList([['', rows(150)]]), true);
+  assert.equal(isLongList(split(75, 74)), false);
+  assert.equal(isLongList(split(75, 75)), true);
 });
