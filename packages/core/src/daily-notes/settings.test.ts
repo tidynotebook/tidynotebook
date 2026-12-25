@@ -100,6 +100,9 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     backlinks: unused,
     tags: unused,
     taggedNotes: unused,
+    tagRenames: () => {
+      throw new Error('No rename of a tag is expected.');
+    },
     notesToRead: unused,
     unreadNotes: unused,
     isAcceptedRevision: unused,

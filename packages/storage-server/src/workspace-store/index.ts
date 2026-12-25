@@ -59,6 +59,10 @@ import { createNoteRefresh } from '../note-refresh.ts';
 import { createTagFill } from '../tag-fill.ts';
 import { createWorkspaceTurns } from '../workspace-turns.ts';
 import { tagsRepository } from './tags-repository.ts';
+import {
+  cleanupTagRenames,
+  tagRenamesRepository,
+} from './tag-renames-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
@@ -249,6 +253,11 @@ export type WorkspaceStoreHandle = WorkspaceStore &
     /** Brings the words of each workspace up to its notes. */
     settleSearchWords(): Promise<void>;
     /**
+     * Deletes the renames of a tag that can no longer be undone, with the
+     * undo work of their notes. Returns the number of deleted rows.
+     */
+    cleanupTagRenames(): Promise<number>;
+    /**
      * The identity setting of one pooled connection outside a transaction.
      *
      * The value must be `null`. The transaction identity is set with the local
@@ -307,6 +316,7 @@ function createTransaction(
     ...favoritesRepository(context),
     ...readOnlyFoldersRepository(context),
     ...tagsRepository(context),
+    tagRenames: () => tagRenamesRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
     ...trashRepository(context),
@@ -619,9 +629,8 @@ export function openWorkspaceStore(
       return reportPublication(pool, report);
     },
 
-    async cleanupPublications(cutoff: Date): Promise<PublicationCleanupResult> {
-      return withClient((client) => runPublicationCleanup(client, cutoff));
-    },
+    cleanupPublications: (cutoff) =>
+      withClient((client) => runPublicationCleanup(client, cutoff)),
 
     async probePublicationWrite(): Promise<string> {
       return probePublicationWrite(pool, {
@@ -635,6 +644,7 @@ export function openWorkspaceStore(
 
     cleanupSync: (now) => withClient((client) => runSyncCleanup(client, now)),
     settleSearchWords: () => settleSearchWords(withClient),
+    cleanupTagRenames: () => cleanupTagRenames(withClient),
 
     async readPooledIdentity(): Promise<string | null> {
       const client = await pool.connect();

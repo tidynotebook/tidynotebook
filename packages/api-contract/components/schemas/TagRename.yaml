@@ -1,0 +1,76 @@
+type: object
+description: >-
+  One rename of a tag in all notes. Each note counts in one of the five
+  numbers.
+additionalProperties: false
+required:
+  - renameId
+  - from
+  - to
+  - state
+  - startedAt
+  - undoUntil
+  - waiting
+  - renamed
+  - kept
+  - undone
+  - notUndone
+properties:
+  renameId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    readOnly: true
+  from:
+    type: string
+    readOnly: true
+    description: The old name, with no number sign.
+  to:
+    type: string
+    readOnly: true
+    description: The new name, with no number sign.
+  state:
+    type: string
+    readOnly: true
+    enum:
+      - renaming
+      - renamed
+      - undoing
+      - undone
+    description: >-
+      renaming and undoing have notes left, so send the next step. renamed and
+      undone are complete.
+  startedAt:
+    type: string
+    readOnly: true
+    format: date-time
+    description: Instant at which the rename started.
+  undoUntil:
+    type: string
+    readOnly: true
+    format: date-time
+    description: Instant after which the rename and its undo are deleted.
+  waiting:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that the rename did not read yet.
+  renamed:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that have the new name.
+  kept:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that the rename did not change.
+  undone:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that have the old name again.
+  notUndone:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that keep the new name after the undo.

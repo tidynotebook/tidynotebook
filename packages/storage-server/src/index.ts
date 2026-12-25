@@ -68,6 +68,7 @@ export { readOnlyTransactionCode } from './workspace-store/publication-transacti
 export { markdownLimitCode } from './markdown-limits.ts';
 export {
   checkNote,
+  renameTagInText,
   setNoteParserObserver,
   startNoteParser,
   stopNoteParser,

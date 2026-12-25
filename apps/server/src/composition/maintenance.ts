@@ -159,6 +159,7 @@ function maintenanceJobs(
     // Each staged upload and each import that nobody finished.
     { name: 'objects', run: () => cleanupObjects() },
     { name: 'publications', run: () => cleanupPublications() },
+    { name: 'tag-renames', run: () => content.cleanupTagRenames() },
     {
       name: 'pending',
       // A sign-up that nobody verified in time leaves nothing. The used

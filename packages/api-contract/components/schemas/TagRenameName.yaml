@@ -1,0 +1,5 @@
+description: The name of a tag, with or without its number sign.
+type: string
+minLength: 1
+maxLength: 256
+pattern: '^[^\u0000]+$'
