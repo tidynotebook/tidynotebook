@@ -619,22 +619,6 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(false);
   }
 
-  setAttachmentPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isAttachmentPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  setHistoryPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isHistoryPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
   setSignOutMarker(account: string): Promise<void> {
     this.markers.add(account);
     return Promise.resolve();
