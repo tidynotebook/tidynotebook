@@ -167,6 +167,7 @@ async function askedWords(
   client: pg.PoolClient,
   workspaceId: string,
   parts: readonly QueryPart[],
+  most: number,
 ): Promise<readonly AskedWord[]> {
   const terms = [...queryTerms(parts)];
   if (terms.length === 0) return [];
@@ -190,7 +191,7 @@ async function askedWords(
     const words = [...inside, ...mistyped.keys()];
     return {
       term,
-      notes: notes + words.length,
+      notes: Math.min(most, notes + words.length),
       weightOf: (word) =>
         whole && word !== term ? 0 : sure(word) || (mistyped.get(word) ?? 0),
       starts: whole ? null : term,
@@ -213,30 +214,32 @@ async function findCandidates(
   words: readonly AskedWord[],
   conditions: Conditions,
   together: string | null,
-  notes: number,
+  size: { readonly notes: number; readonly averageLength: number },
   limit: number,
 ): Promise<readonly Candidate[]> {
   const texts = parts
     .filter((part) => part.exact || isPreferred(part) || words.length === 0)
     .map(({ text }) => text);
-  const match = [
-    ...words.map((word) => `(${word.match})`),
-    ...conditions.without.map((word) => `!${quoted(word)}`),
-  ].join(' & ');
+  const inName = words.map(({ term, starts }) =>
+    starts === null ? `${quoted(term)}:A` : `${quoted(term)}:*A`,
+  );
   const { rows } = await client.query(
-    'select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */',
+    'select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */',
     [
       workspaceId,
-      match === '' ? null : match,
-      words.length === 0
+      words.map((word) => `(${word.match})`).join(' & '),
+      conditions.without.length === 0
         ? null
-        : words
-            .map(({ term, starts }) =>
-              starts === null ? quoted(term) : `${quoted(term)}:*`,
-            )
-            .join(' & '),
+        : conditions.without.map((word) => `!${quoted(word)}`).join(' & '),
+      inName,
+      words.map(({ term }) => `${quoted(term)}:A`),
+      parts
+        .filter((part) => !isPreferred(part))
+        .reduce((letters, { text }) => letters + text.length, 0),
+      parts[0]?.text ?? '',
       words.map((word) => word.match),
-      words.map((word) => rarityOf(notes, word.notes)),
+      words.map((word) => rarityOf(size.notes, word.notes)),
+      size.averageLength,
       words.flatMap(({ starts }) => starts ?? []),
       words.flatMap((word) => word.words),
       texts,
@@ -381,8 +384,12 @@ export async function searchNotes(
   );
   if (state === undefined) return [];
   if (state.read < state.notes) return null;
+  const size = {
+    notes: state.notes,
+    averageLength: Math.max(1, state.average_length),
+  };
   const conditions = await conditionsOf(client, workspaceId, filters);
-  const words = await askedWords(client, workspaceId, parts);
+  const words = await askedWords(client, workspaceId, parts, state.notes);
   const together =
     parts.length > 1 ? foldText(text).replace(/\s+/g, ' ').trim() : null;
   const find = (asked: readonly AskedWord[]) =>
@@ -393,7 +400,7 @@ export async function searchNotes(
       asked,
       conditions,
       together,
-      state.notes,
+      size,
       parts.length === 0 ? limit : Math.max(limit, mostCandidates),
     );
   let notes = await find(words);
@@ -407,7 +414,7 @@ export async function searchNotes(
           {
             lists: listsOf(words, notes),
             notes,
-            size: { notes: state.notes, averageLength: state.average_length },
+            size,
             signals: new Map(
               notes.map(({ fileId, changedAt }) => [
                 fileId,

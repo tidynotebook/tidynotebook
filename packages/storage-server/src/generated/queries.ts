@@ -540,8 +540,8 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null];
     row: { fileId: string; revisionId: string; text: string; };
   };
-  "select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */": {
-    values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null, readonly (number | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
+  "select file_id, path, revision_id, changed_at, length, terms, held, body from public.notesapp_search_candidates($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) /* not null: file_id, path, revision_id, changed_at, length, held, held[] */": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null, string | null, readonly (string | null)[] | null, readonly (number | null)[] | null, number | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, string | null, readonly (string | null)[] | null, Date | string | null, Date | string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, number | null];
     row: { file_id: string; path: string; revision_id: string; changed_at: Date; length: number; terms: unknown; held: (string)[]; body: string | null; };
   };
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
