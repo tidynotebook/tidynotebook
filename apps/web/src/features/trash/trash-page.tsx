@@ -52,7 +52,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
 import { generateUUID, type Task } from '@tidynotebook/core';
 
-import { emptyStateIcon } from '../../shell/action-icons.tsx';
+import { actionIcon } from '../../shell/action-icons.tsx';
 import {
   deleteForGood,
   localProblemMessage,
@@ -127,7 +127,7 @@ export function TrashView(): ReactNode {
       <Page>
         <PageHeader title="Trash" />
         <EmptyState
-          icon={emptyStateIcon(trashPageGlyph)}
+          icon={actionIcon(trashPageGlyph, 20)}
           title="This address names no trash"
           description="Open your notes and choose Trash in the sidebar."
         />
@@ -335,7 +335,7 @@ function TrashList({
       emptyState={
         !loading && deletedTasks.length === 0 && items.length === 0 ? (
           <EmptyState
-            icon={emptyStateIcon(trashPageGlyph)}
+            icon={actionIcon(trashPageGlyph, 20)}
             title="The trash is empty"
             description="Notes and tasks stay here until you restore them or delete them permanently."
           />

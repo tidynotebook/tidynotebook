@@ -10,16 +10,16 @@
  * and the glyph anywhere else.
  */
 import type { BlockNoun } from '@tidynotebook/editor';
-import type { ActionIconName } from './palette-items.ts';
+import type { FrameIconName } from './palette-items.ts';
 
 /** The word of an action that removes something for good. */
 export const deleteForGoodLabel = 'Delete';
 
 /** The glyph of an action that removes something for good. */
-export const deleteGlyph: ActionIconName = 'delete';
+export const deleteGlyph: FrameIconName = 'delete';
 
 /** The glyph of the Trash page, where a person restores and deletes notes. */
-export const trashPageGlyph: ActionIconName = 'trash';
+export const trashPageGlyph: FrameIconName = 'trash';
 
 /** A folder is removed while its notes go to Trash. */
 export const deleteFolderLabel = 'Delete folder';
