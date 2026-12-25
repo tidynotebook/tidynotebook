@@ -7,6 +7,8 @@ import { indexNote } from './links.ts';
 import {
   distinctTags,
   extractTags,
+  frontMatterTagAt,
+  frontMatterTags,
   readTag,
   renameTag,
   scanTags,
@@ -520,4 +522,49 @@ await test('a rename over the limits of the parser changes nothing', () => {
   });
   const long = `#work ${'x'.repeat(markdownLimits.maxInputBytes)}`;
   assert.deepEqual(rename(long, 'work', 'job'), { text: long, ...stays });
+});
+
+await test('the properties name the same tags alone and in a note', () => {
+  for (const front of [
+    '---\ntags: [one, "two", \'a/b\', 12, not-, #c]\n',
+    '---\ntitle: A #no\ntags:\n  - one\n  - "#two"\n  - two words\n',
+    '---\ntags: one, two\nother: three\n',
+    '---\ntitle: A\n',
+    '---\n',
+  ])
+    assert.deepEqual(
+      frontMatterTags(front).map(({ name, from, to }) => [name, from, to]),
+      extractTags(`${front}---\nText\n`).map(({ name, range }) => [
+        name,
+        range.from,
+        range.to,
+      ]),
+      front,
+    );
+});
+
+await test('a tag has a place only in the values of the property tags', () => {
+  const placeOf = (text: string) => {
+    const position = text.indexOf('‸');
+    const front = text.replace('‸', '');
+    const place = frontMatterTagAt(front, position);
+    return place === null ? null : front.slice(place.from, place.to);
+  };
+  for (const [text, word] of [
+    ['---\ntags: ‸\n', ''],
+    ['---\ntags: re‸\n', 're'],
+    ['---\ntags: [one, re‸ad, two]\n', 'read'],
+    ['---\ntags: [one, ‸]\n', ''],
+    ['---\ntags: ["re‸"]\n', 're'],
+    ['---\ntags: ["#re‸"]\n', 're'],
+    ['---\ntags:\n  - one\n  - re‸\n', 're'],
+    ['---\ntags:\n  - ‸\n', ''],
+    ['---\ntags:‸\n', null],
+    ['---\nta‸gs: one\n', null],
+    ['---\ntitle: re‸\ntags: one\n', null],
+    ['---\ntags: one # re‸\n', null],
+    ['---\ntags: ["one"‸]\n', null],
+    ['---\ntags:\n  - two wo‸rds\n', null],
+  ] as const)
+    assert.equal(placeOf(text), word, text);
 });

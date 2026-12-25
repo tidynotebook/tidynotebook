@@ -8,6 +8,7 @@
 import { startCompletion } from '@codemirror/autocomplete';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { codeLanguages, type AlertTone } from '@tidynotebook/markdown';
+import { propertiesCommand } from './front-matter.ts';
 import { continuationOf } from './keymaps.ts';
 import { parseListLine } from './list-line.ts';
 import { insideLiteral } from './literal-context.ts';
@@ -176,6 +177,7 @@ export const insertCommands: readonly SlashCommand[] = [
     `  Idea --> Draft --> Done${caretMark}`,
     '```',
   ]),
+  propertiesCommand,
   block('divider', 'Divider', 'line rule separator hr break', [
     // `- ---` is a line and no item, so a line in an empty item needs this mark.
     '___',
