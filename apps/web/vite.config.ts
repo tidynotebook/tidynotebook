@@ -109,6 +109,13 @@ const pagesWithoutShell = [
   'src/shell/not-found.tsx',
 ];
 
+/**
+ * Matches the package modules that each workspace page loads with the frame,
+ * and that no page without the shell loads.
+ */
+const framePart =
+  /\/packages\/(?:core\/dist\/(?:daily-notes\/path|dates\/(?:calendar|clock|format)|files\/read|tasks\/time|templates\/model|workspaces\/collaboration)|ui\/dist\/(?:deferred-dialog|dialog-loading|held-typing))\.js$/;
+
 /** The module graph that a chunk group reads. */
 type ModuleGraph = {
   getModuleInfo: (
@@ -146,6 +153,7 @@ function frameChunk(
       frame = reached([shellModule], graph);
       shared = reached(pagesWithoutShell, graph);
     }
+    if (framePart.test(id)) return 'frame';
     if (!frame.has(id) || id === resolve(directory, shellModule)) return null;
     return shared.has(id) ? 'frame-shared' : 'frame';
   };
@@ -604,11 +612,6 @@ export default defineConfig(({ command }) => ({
             {
               name: 'task-commands',
               test: /\/packages\/core\/dist\/tasks\/(?:lifecycle|occurrence|model)\.js$/,
-              includeDependenciesRecursively: false,
-            },
-            {
-              name: 'date-math',
-              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
               includeDependenciesRecursively: false,
             },
             {
