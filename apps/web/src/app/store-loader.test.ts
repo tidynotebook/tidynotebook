@@ -18,16 +18,37 @@ const { createRoot } = await import('react-dom/client');
 
 await test('a late removal leaves the data of an account that another tab opened', async () => {
   const cleared: (string | null)[] = [];
-  const store = {
-    clearIdleAccounts: (accountId: string | null) => {
-      cleared.push(accountId);
-      return Promise.resolve([]);
+  const openNow = (accountId: string) =>
+    page.localStorage.setItem(
+      'notesapp.cached-account',
+      JSON.stringify({ accountId }),
+    );
+  /** A store whose code loads while another tab opens an account. */
+  const storeDuring = (load: () => void) => ({
+    clearIdleAccounts: async (
+      accountId: string | null,
+      stillSignedIn?: () => boolean,
+    ) => {
+      await Promise.resolve();
+      load();
+      if (stillSignedIn?.() === true) cleared.push(accountId);
+      return [];
     },
-  };
-  await clearOtherAccounts(store, 'a', 'b');
+  });
+  openNow('a');
+  await clearOtherAccounts(
+    storeDuring(() => openNow('b')),
+    'a',
+  );
   assert.deepEqual(cleared, []);
-  await clearOtherAccounts(store, 'a', 'a');
-  await clearOtherAccounts(store, 'a', null);
+  await clearOtherAccounts(
+    storeDuring(() => openNow('a')),
+    'a',
+  );
+  await clearOtherAccounts(
+    storeDuring(() => page.localStorage.clear()),
+    'a',
+  );
   assert.deepEqual(cleared, ['a', 'a']);
 });
 
