@@ -34,6 +34,7 @@ import {
 } from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
+import { allWordsSaved } from '../../pwa/input-hold.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import {
   blankFields,
@@ -230,6 +231,8 @@ function MailSettingsForm({
       });
       if (result.error !== undefined)
         return { kind: 'failed', message: problemMessage(result.error) };
+      // The server has the password now, and an empty field keeps it there.
+      setForm((current) => ({ ...current, password: '' }));
       onSaved();
       return {
         kind: 'done',
@@ -260,6 +263,7 @@ function MailSettingsForm({
       fill
       noValidate
       className="ui-dialog-form"
+      {...(changed ? {} : allWordsSaved)}
       onSubmit={(event): void => {
         event.preventDefault();
         save();

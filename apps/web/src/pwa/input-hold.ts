@@ -20,6 +20,9 @@ export type PageInput = {
 /** Marks a field that stores its words when it loses the focus. */
 export const savesOnLeave = { 'data-saves-on-leave': '' } as const;
 
+/** Marks a form that stays open while its store has all of its words. */
+export const allWordsSaved = { 'data-all-words-saved': '' } as const;
+
 /** Marks a control that a person can use while the page takes no input. */
 export const usableDuringUpdate = { 'data-usable-during-update': '' } as const;
 
@@ -34,7 +37,7 @@ const wordFields =
 
 /** Fields with no words to keep, and fields that keep them without help. */
 const keptFields =
-  '.cm-editor *, [role="combobox"], [data-list-search], [data-saves-on-leave]:not([aria-invalid="true"])';
+  '.cm-editor *, [role="combobox"], [data-list-search], [data-saves-on-leave]:not([aria-invalid="true"]), [data-all-words-saved] *';
 
 type WordField = HTMLInputElement | HTMLTextAreaElement;
 

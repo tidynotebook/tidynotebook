@@ -35,7 +35,7 @@ export const closeOthersTimeoutMs = 10_000;
 /** How long the leader waits for the new version to take over. */
 export const startTimeoutMs = 10_000;
 
-/** How long a tab that closes waits for its own text to be stored. */
+/** How long a tab waits for each last step of its own store. */
 export const storeTimeoutMs = 10_000;
 
 /**
@@ -87,6 +87,7 @@ export type UpdateFailure =
   | 'not-ready'
   | 'other-tab-open'
   | 'open-words'
+  | 'store-slow'
   | 'start-failed';
 
 /** An update that stopped for one known reason. */
@@ -118,6 +119,8 @@ export function updateFailureMessage(reason: UpdateFailure): string {
     return `Another tab of ${productName} did not close. Close the other tabs, then try again.`;
   if (reason === 'open-words')
     return 'A field in this tab has words that are not saved. Save or clear them, then try again.';
+  if (reason === 'store-slow')
+    return 'This device needs too much time to store your text, so this tab stays open. Try again in a moment.';
   return 'The new version could not start. Your work is stored on this device. Reload this tab.';
 }
 
@@ -254,7 +257,7 @@ export async function storeAndHold(
   try {
     await input.hold();
     refuseOpenWords();
-    await ports.flushDrafts();
+    await within(storeTimeoutMs, ports.flushDrafts());
   } catch (failure) {
     input.release();
     throw failure;
@@ -274,7 +277,7 @@ export async function storeAndHold(
 export async function runUpdate(ports: LeaderPorts): Promise<void> {
   const worker = await readyWorker(ports.registration);
   if (ports.input.openWords()) throw new UpdateFailedError('open-words');
-  await ports.flushDrafts();
+  await within(storeTimeoutMs, ports.flushDrafts());
   ports.post({ type: 'NOTESAPP_CLOSE_FOR_UPDATE' });
   try {
     if (!(await ports.tabs.closeOthers()))
@@ -287,8 +290,7 @@ export async function runUpdate(ports: LeaderPorts): Promise<void> {
     ports.post({ type: 'NOTESAPP_UPDATE_SETTLED' });
     throw failure;
   }
-  await stopSync(ports);
-  await ports.closeStore();
+  await closeTab(ports);
   const started = worker === null ? true : await activate(worker);
   ports.post({ type: 'NOTESAPP_UPDATE_SETTLED' });
   if (!started) throw new UpdateFailedError('start-failed');
@@ -296,18 +298,22 @@ export async function runUpdate(ports: LeaderPorts): Promise<void> {
 }
 
 /**
- * Stops the sync of a tab whose text is stored. A sync that does not end
- * keeps no text back, so the tab closes without it.
+ * Stops the sync and closes the store of a tab whose text is stored. A step
+ * that does not end keeps no text back, so the tab goes on without it.
  */
-async function stopSync(ports: Pick<LeaderPorts, 'stopQueue'>): Promise<void> {
-  await within(storeTimeoutMs, ports.stopQueue()).catch(() => undefined);
+async function closeTab({
+  stopQueue,
+  closeStore,
+}: Pick<LeaderPorts, 'stopQueue' | 'closeStore'>): Promise<void> {
+  for (const step of [stopQueue, closeStore])
+    await within(storeTimeoutMs, step()).catch(() => undefined);
 }
 
-/** Rejects when `work` takes longer than `ms`. */
+/** Rejects when a step of the store takes longer than `ms`. */
 function within(ms: number, work: Promise<void>): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error('The tab did not finish in time.'));
+      reject(new UpdateFailedError('store-slow'));
     }, ms);
     work.then(resolve, reject).finally(() => {
       clearTimeout(timer);
@@ -338,18 +344,14 @@ export async function closeForUpdate(
   ports: FollowerPorts,
 ): Promise<'closed' | 'kept' | 'open-words'> {
   try {
-    await storeAndHold({
-      input: ports.input,
-      flushDrafts: () => within(storeTimeoutMs, ports.flushDrafts()),
-    });
+    await storeAndHold(ports);
   } catch (failure) {
     return failure instanceof UpdateFailedError &&
       failure.reason === 'open-words'
       ? 'open-words'
       : 'kept';
   }
-  await stopSync(ports);
-  await ports.closeStore();
+  await closeTab(ports);
   ports.leave();
   return 'closed';
 }

@@ -93,6 +93,11 @@ await test('only typed words that no field stores itself are open words', () => 
   type('#task', ' ');
   assert.equal(input.openWords(), false);
   type('#task', 'Buy milk');
+  // The form stays open after its save, until the next letter.
+  field('form').setAttribute('data-all-words-saved', '');
+  assert.equal(input.openWords(), false);
+  field('form').removeAttribute('data-all-words-saved');
+  assert.equal(input.openWords(), true);
   field('form').remove();
   assert.equal(input.openWords(), false);
   stop();

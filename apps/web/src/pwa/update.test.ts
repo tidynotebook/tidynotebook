@@ -445,6 +445,29 @@ await test('a step that never ends does not keep a tab stopped', async (t) => {
   assert.equal(await closed, 'closed');
   assert.deepEqual(log, ['hold', 'flush', 'close', 'leave']);
 
+  // The first store of the leader ends, and the last one does not.
+  log.length = 0;
+  let stores = 0;
+  const slow = assert.rejects(
+    runUpdate(
+      leaderPorts(log, {
+        flushDrafts: () => ((stores += 1) === 1 ? Promise.resolve() : never()),
+      }),
+    ),
+    failedWith('store-slow'),
+  );
+  await wait(storeTimeoutMs);
+  await slow;
+  assert.equal(log.includes('release'), true);
+  assert.equal(log.includes('reload'), false);
+
+  // Its text is stored, so a database that does not close stops nothing.
+  log.length = 0;
+  const updated = runUpdate(leaderPorts(log, { closeStore: never }));
+  await wait(storeTimeoutMs);
+  await updated;
+  assert.equal(log.at(-1), 'reload');
+
   const stuck = fakeWorker('installed', 'activating');
   const failed = assert.rejects(
     runUpdate(
@@ -463,6 +486,7 @@ await test('every failure has one sentence with no code', () => {
     'not-ready',
     'other-tab-open',
     'open-words',
+    'store-slow',
     'start-failed',
   ];
   for (const reason of reasons) {
