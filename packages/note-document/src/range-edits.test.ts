@@ -248,6 +248,80 @@ await test('a new text goes in at the border of a whole character', () => {
     assert.deepEqual(lengths, [old.length / 2, 1, old.length / 2]);
   }
 });
+await test('text that a device typed in an equal part of a replaced range stays at its place', () => {
+  const base = startDocument('The area is north of the lake.');
+  const changes = [
+    { offset: 4, length: 25, text: 'FIELD is north of the lake' },
+  ];
+  for (const edit of Object.values(edits))
+    for (const _round of rounds)
+      assert.equal(
+        mergedWith(edit, base, changes, { offset: 17, length: 0, text: 'ern' }),
+        'The FIELD is northern of the lake.',
+      );
+});
+await test('text typed beside a range with equal ends stays on its side', () => {
+  for (const [old, next] of [
+    ['area is north', 'FIELD is north'],
+    ['north area', 'north FIELD'],
+    ['the area is', 'the FIELD is'],
+    ['work', 'work/new'],
+    ['area', 'my area'],
+    ['x area', 'Y area'],
+    ['area x', 'area Y'],
+    ['aaa', 'aaaa'],
+    ['👩‍👧👍🏽', '👩‍👧👍🏽x'],
+  ] as const) {
+    const base = startDocument(`#${old} end`);
+    const changes = [{ offset: 1, length: old.length, text: next }];
+    const end = 1 + old.length;
+    for (const _round of rounds) {
+      const typed = { length: 0, text: '-' };
+      assert.equal(
+        mergedWith(edits.ranges, base, changes, { ...typed, offset: 1 }),
+        `#-${next} end`,
+      );
+      assert.equal(
+        mergedWith(edits.ranges, base, changes, { ...typed, offset: end }),
+        `#${next}- end`,
+      );
+    }
+  }
+});
+await test('a range that is equal to its new text changes nothing', () => {
+  const base = startDocument('The area is north.');
+  const same = { offset: 4, length: 4, text: 'area' };
+  assert.deepEqual(
+    documentStateVector(edits.ranges(base, [same]).document),
+    documentStateVector(base),
+  );
+  assert.deepEqual(edits.ranges(base, [same]).document, base);
+});
+await test('an equal start or end stops at a whole character', () => {
+  for (const [old, next, inserted] of [
+    ['ab👍🏽cd', 'ab👍🏿cd', '👍🏿'],
+    ['abe\u0301cd', 'abe\u0300cd', 'e\u0300'],
+    ['ab👩‍👧cd', 'ab👨‍👧cd', '👨‍👧'],
+    ['ab🇮🇳cd', 'ab🇮🇹cd', '🇮🇹'],
+    ['ab🇮🇳cd', 'ab🇲🇳cd', '🇲🇳'],
+    ['ab\r\ncd', 'ab\ncd', '\n'],
+  ] as const) {
+    const doc = new Y.Doc();
+    const base = startDocument(old);
+    Y.applyUpdate(doc, base);
+    let added = '';
+    doc.getText('text').observe((event) => {
+      for (const part of event.delta)
+        if (typeof part.insert === 'string') added += part.insert;
+    });
+    Y.applyUpdate(
+      doc,
+      edits.ranges(base, [{ offset: 0, length: old.length, text: next }])
+        .document,
+    );
+    assert.equal(added, inserted);
+  }
+});
 await test('random edits without another writer give exactly the asked text', () => {
   const parts = ['a', 'b ', '\n', '\r\n', 'é', 'e\u0301', '😀', '👩‍👧', 'word '];
   const { below, pick } = random(11);
@@ -261,8 +335,14 @@ await test('random edits without another writer give exactly the asked text', ()
     for (let index = 0; index < pieces.length;) {
       const count = 1 + below(4);
       const length = pieces.slice(index, index + count).join('').length;
+      const kept = pieces.slice(index, index + count);
+      kept[below(count)] = pick(parts);
       if (below(2) === 0)
-        changes.push({ offset, length, text: words(5).join('') });
+        changes.push({
+          offset,
+          length,
+          text: (below(2) === 0 ? words(5) : kept).join(''),
+        });
       offset += length;
       index += count;
     }
