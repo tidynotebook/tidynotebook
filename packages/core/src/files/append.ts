@@ -21,15 +21,18 @@ import {
   ok,
   type AcceptedChangeset,
   type ChangesetInput,
+  type ContentRef,
   type Result,
 } from './model.ts';
 import {
   createFileChangeset,
+  markdownContent,
   updateFileChangeset,
   workspaceText,
   type SubmissionIds,
 } from './operations.ts';
 import type {
+  DocumentService,
   FileRecord,
   WorkspaceStore,
   WorkspaceTransaction,
@@ -59,17 +62,52 @@ export type AppendInput = {
   readonly ids: SubmissionIds;
 };
 
-/** The text with `lines` at an offset, each of them a whole line. */
-export function insertLines(
-  source: string,
-  lines: string,
-  offset: number,
-): string {
+/** What goes in at an offset, so that each of the lines is a whole line. */
+export function linesAt(source: string, lines: string, offset: number): string {
   const before = source.slice(0, offset);
   const after = source.slice(offset);
   const start = before === '' || /[\r\n]$/.test(before) ? '' : '\n';
-  const end = after === '' || /[\r\n]$/.test(lines) ? '' : '\n';
-  return before + start + lines + end + after;
+  if (after === '') return start + lines;
+  const end = /[\r\n]$/.test(lines) ? '' : '\n';
+  // The words of an underlined heading take a line just above them into the
+  // heading, so an empty line goes between.
+  const apart =
+    /^ {0,3}#/.test(after) || /(?:\n|\r)[ \t]*(?:\r\n|\n|\r)$/.test(lines + end)
+      ? ''
+      : '\n';
+  return start + lines + end + apart;
+}
+
+/**
+ * The save of a note that gets `added` at an offset.
+ *
+ * The document takes the words at exactly this place. A save of the complete
+ * text would make the document look for the place, and it can then find it
+ * inside the next heading, which another device perhaps changes offline.
+ */
+export function addedContent(
+  service: Pick<DocumentService, 'delta' | 'editRanges' | 'stateVector'>,
+  document: Uint8Array | undefined,
+  note: { readonly text: string; readonly epoch: number },
+  offset: number,
+  added: string,
+): ContentRef {
+  const text = note.text.slice(0, offset) + added + note.text.slice(offset);
+  const written =
+    document &&
+    service.editRanges(document, [{ offset, length: 0, text: added }]);
+  // A refused edit goes the usual way, which gives the refusal its words.
+  if (document === undefined || !written?.ok || written.value.text !== text)
+    return workspaceText(text, note.epoch);
+  const update = service.delta(
+    written.value.bytes,
+    service.stateVector(document),
+  );
+  return markdownContent({
+    work: { kind: 'update', update },
+    epoch: note.epoch,
+    observed: null,
+  });
 }
 
 /** The text of a live note, with the version that holds it. */
@@ -138,6 +176,45 @@ export async function dailyNoteFor(
   });
 }
 
+/** The note that gets the lines, or the daily note to make. */
+async function findNote(
+  tx: DailyReads & Pick<WorkspaceTransaction, 'purgedFiles'>,
+  target: AppendInput['target'],
+): Promise<Result<NoteNow | NewNote>> {
+  if (!('fileId' in target)) return dailyNoteFor(tx, target);
+  const { fileId } = target;
+  if ((await tx.purgedFiles([fileId])).length > 0)
+    return fail('purged', [fileId]);
+  const file = await tx.file(fileId);
+  const now = file === null ? null : await noteNow(tx, file);
+  return now === null ? fail('not_found', [fileId]) : ok(now);
+}
+
+/**
+ * Finds the end of the section, and keeps the answer for the same text.
+ *
+ * The search parses the note, which takes long for a large one. So it runs one
+ * time before the workspace lock, and again under the lock only for a note
+ * that changed in between.
+ */
+async function sectionSearch(
+  store: WorkspaceStore,
+  actor: Actor,
+  { workspaceId, target, sectionEnd }: AppendInput,
+): Promise<(source: string) => number | null> {
+  if (sectionEnd === undefined) return (source) => source.length;
+  const early = await store.transact(
+    actor,
+    workspaceId,
+    (tx) => findNote(tx, target),
+    { readOnly: true, isolation: 'repeatable-read' },
+  );
+  if (!early.ok) return sectionEnd;
+  const { text } = early.value;
+  const end = sectionEnd(text);
+  return (source) => (source === text ? end : sectionEnd(source));
+}
+
 /** Adds lines to one note. Only the workspace decides where they go. */
 export async function appendText(
   store: WorkspaceStore,
@@ -146,6 +223,7 @@ export async function appendText(
   digest: string,
 ): Promise<Result<AcceptedChangeset>> {
   const { workspaceId, target, revisionId, ids } = input;
+  const endOf = await sectionSearch(store, actor, input);
   return store.transact<Result<AcceptedChangeset>>(
     actor,
     workspaceId,
@@ -161,42 +239,28 @@ export async function appendText(
           ? ok(replayedOutcome(receipt.outcome))
           : fail('mutation_reused');
 
-      let note: NoteNow | NewNote;
-      if ('fileId' in target) {
-        const { fileId } = target;
-        if ((await tx.purgedFiles([fileId])).length > 0)
-          return fail('purged', [fileId]);
-        const file = await tx.file(fileId);
-        const now = file === null ? null : await noteNow(tx, file);
-        if (now === null) return fail('not_found', [fileId]);
-        note = now;
-      } else {
-        const daily = await dailyNoteFor(tx, target);
-        if (!daily.ok) return daily;
-        note = daily.value;
-      }
-
-      const offset =
-        input.sectionEnd === undefined
-          ? note.text.length
-          : input.sectionEnd(note.text);
+      const found = await findNote(tx, target);
+      if (!found.ok) return found;
+      const note = found.value;
+      const offset = endOf(note.text);
       if (offset === null)
         return fail(
           'heading_not_found',
           'file' in note ? [note.file.fileId] : [],
         );
-      const text = insertLines(note.text, input.text, offset);
+      const added = linesAt(note.text, input.text, offset);
       const shared = { workspaceId, revisionId, message: null, ids };
 
       let changeset: ChangesetInput;
       if ('file' in note) {
         const { fileId, path } = note.file;
+        const document = (await tx.documents([fileId])).get(fileId)?.bytes;
         changeset = updateFileChangeset({
           ...shared,
           fileId,
           expectedHead: note.head,
           path,
-          content: workspaceText(text, note.epoch),
+          content: addedContent(store.documents, document, note, offset, added),
           deleted: false,
         });
       } else {
@@ -205,10 +269,17 @@ export async function appendText(
           ...shared,
           fileId: target.newFileId,
           path: note.path,
-          content: workspaceText(text, 1),
+          content: addedContent(
+            store.documents,
+            undefined,
+            { text: note.text, epoch: 1 },
+            offset,
+            added,
+          ),
         });
       }
       return acceptWithDocuments(store.documents, tx, actor, changeset, digest);
     },
+    { workload: 'changeset' },
   );
 }

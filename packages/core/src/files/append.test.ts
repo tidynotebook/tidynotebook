@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { DailyNoteSettings } from '../daily-notes/model.ts';
-import { dailyNoteFor, insertLines } from './append.ts';
+import { dailyNoteFor, linesAt } from './append.ts';
 import type { FileRecord, RevisionRecord } from './ports.ts';
 
 await test('added lines are whole lines and change nothing else', () => {
@@ -15,8 +15,17 @@ await test('added lines are whole lines and change nothing else', () => {
     ['# A\nx\n# B', 'New', 6, '# A\nx\nNew\n# B'],
     ['# A\nx\n# B', 'New\n', 6, '# A\nx\nNew\n# B'],
     ['# B', 'New', 0, 'New\n# B'],
+    ['x\nB\n=', 'New', 2, 'x\nNew\n\nB\n='],
+    ['x\nB\n=', 'New\n', 2, 'x\nNew\n\nB\n='],
+    ['x\nB\n=', 'New\n\n', 2, 'x\nNew\n\nB\n='],
+    ['x\r\nB\r\n=', 'New\r\n\r\n', 3, 'x\r\nNew\r\n\r\nB\r\n='],
   ] as const)
-    assert.equal(insertLines(source, lines, offset), expected);
+    assert.equal(
+      source.slice(0, offset) +
+        linesAt(source, lines, offset) +
+        source.slice(offset),
+      expected,
+    );
 });
 
 const live = (fileId: string, more: Partial<FileRecord> = {}): FileRecord => ({
