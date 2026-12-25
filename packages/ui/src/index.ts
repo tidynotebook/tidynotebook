@@ -110,6 +110,7 @@ export {
 } from './control-classes.ts';
 export {
   taskRowEditClassNames,
+  taskStepClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
 export { controlStripClassName, tabClassName } from './strip-classes.ts';
