@@ -12,7 +12,7 @@ export const isElement = (
 export const styleOf = (element: Element): string =>
   String(element.properties['style'] ?? '');
 
-const classesOf = (element: Element): readonly string[] => {
+export const classesOf = (element: Element): readonly string[] => {
   const { className } = element.properties;
   return Array.isArray(className) ? className.map(String) : [];
 };
