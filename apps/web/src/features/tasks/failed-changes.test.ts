@@ -3,7 +3,9 @@
  * real rules of the server.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import {
   applyTaskCommand,
   type Task,
@@ -25,7 +27,27 @@ import { saveEdits, undoEdits, type SavedEdit } from './task-edits.ts';
 
 const area = ['me', 'workspace'] as const;
 const hour = 3_600_000;
-type Fields = Partial<Pick<Task, 'title' | 'description' | 'priority'>>;
+const fieldNames = [
+  'title',
+  'description',
+  'priority',
+  'due',
+  'assigneeId',
+  'repeat',
+] as const;
+type Command = Extract<
+  QueuedTaskCommand,
+  { operation: 'updateTask' }
+>['body']['command'];
+type Fields = Pick<
+  Extract<Command, { kind: 'edit' }>['fields'],
+  (typeof fieldNames)[number]
+>;
+const editOf = (fields: Fields) => ({
+  kind: 'edit' as const,
+  fields,
+  ...(fields.due !== undefined && { nextOccurrenceId: randomUUID() }),
+});
 /** `stores` keeps the change and still answers with an error. */
 type Fault = 'fails' | 'stores';
 
@@ -41,7 +63,7 @@ const first: Task = {
   assigneeId: null,
   createdBy: 'owner',
   createdByGrant: null,
-  due: null,
+  due: { date: '2026-12-25' },
   repeat: null,
   priority: 4,
   reminders: [],
@@ -61,7 +83,7 @@ function serverOf(faults: ReadonlyMap<string, Fault>, id: string) {
   const write = (fields: Fields, seenRevision?: number): TaskAnswer => {
     const outcome = applyTaskCommand(
       task,
-      { kind: 'edit', fields, seenRevision },
+      { ...editOf(fields), seenRevision },
       {
         role: 'owner',
         at: '2026-12-25T10:00:00Z',
@@ -160,7 +182,7 @@ async function setUp(
           deviceId: 'device',
           mutationId,
           seenRevision: task.revision,
-          command: { kind: 'edit', fields },
+          command: editOf(fields),
         },
       },
       follows,
@@ -529,6 +551,8 @@ type Typed = {
   readonly follows?: string;
   /** Whether an editor that was open for some time wrote it. */
   readonly isOpen?: true;
+  /** The changes of this device that an open editor did not show. */
+  readonly unseen?: ReadonlySet<string>;
   /** Whether it is on top of a waiting change of such an editor. */
   readonly isOnOpen?: boolean;
   /** Whether it is a part of one change of many tasks. */
@@ -542,14 +566,16 @@ type Known = {
   /** What the other device wrote, by the revision of the server. */
   readonly foreign: Map<number, Fields>;
   /** The changes of this device, by the revision that they gave the task. */
-  readonly own: Map<number, Typed>;
+  readonly own: Map<number, Typed & { readonly id: string }>;
+  /** The changes of this device that the server answered. */
+  readonly answered: Set<string>;
   /** The revisions of changes that the server took only in part. */
   readonly partial: Set<number>;
   writes: Partial<Record<TaskEditField, number>>;
 };
 
 /** One person who types while the server fails, and another device. */
-async function randomDay(t: TestContext, seed: number) {
+async function randomDay(t: TestContext, seed: number, isWide = false) {
   const random = randomOf(seed);
   const typed = new Map<string, Typed>();
   const gone = new Set<string>();
@@ -560,6 +586,7 @@ async function randomDay(t: TestContext, seed: number) {
         known: first.revision,
         foreign: new Map(),
         own: new Map(),
+        answered: new Set(),
         partial: new Set(),
         writes: {},
       },
@@ -579,12 +606,15 @@ async function randomDay(t: TestContext, seed: number) {
     const { known } = of(id);
     const hidden: Typed['known'] = {};
     for (const change of counted)
-      for (const field of ['title', 'description', 'priority'] as const) {
+      for (const field of fieldNames) {
         const last = typed.get(change)?.known[field];
         if (last !== undefined)
           hidden[field] = Math.max(hidden[field] ?? 0, last);
       }
-    return { title: known, description: known, priority: known, ...hidden };
+    return {
+      ...Object.fromEntries(fieldNames.map((field) => [field, known])),
+      ...hidden,
+    };
   };
   const only = (known: Typed['known'], fields: Fields): Typed['known'] =>
     Object.fromEntries(
@@ -600,6 +630,30 @@ async function randomDay(t: TestContext, seed: number) {
     });
   let count = 0;
   const word = () => `word ${String((count += 1))}`;
+  /** A new value of a field that is not a text. */
+  const choice = (): Fields => {
+    const next = (count += 1);
+    return (
+      random.pick<Fields>([
+        { due: { date: `${String(2030 + next)}-01-01` } },
+        { assigneeId: `member-${String(next)}` },
+        {
+          repeat: {
+            pattern: { frequency: 'daily' },
+            interval: next,
+            anchor: '2026-12-25',
+          },
+        },
+      ]) ?? {}
+    );
+  };
+  /** The same words as always, and in a wide day often other fields too. */
+  const more = (fields: Fields): Fields =>
+    !isWide || random.chance(0.4)
+      ? fields
+      : random.chance(0.7)
+        ? choice()
+        : { ...fields, ...choice() };
   const app = await setUp(t, (command, answer) => {
     assert.ok('taskId' in command);
     const task = of(command.taskId);
@@ -612,11 +666,12 @@ async function randomDay(t: TestContext, seed: number) {
     if (answer === null || !('kind' in answer)) return;
     assert.notDeepEqual(answer, { kind: 'refused', reason: 'invalid' });
     if (!('task' in answer)) return;
+    task.answered.add(command.body.mutationId);
     const seen = (field: keyof Fields) =>
       own.follows === undefined
         ? (own.known[field] ?? 0)
         : revisionOf(answers.get(own.follows));
-    const fields = (['title', 'description', 'priority'] as const).filter(
+    const fields = fieldNames.filter(
       (field) => own.fields[field] !== undefined,
     );
     const isConflict = 'conflicts' in answer && answer.conflicts.length > 0;
@@ -649,7 +704,21 @@ async function randomDay(t: TestContext, seed: number) {
             'a change from an older screen replaced newer words',
           );
       }
-    if (answer.kind === 'applied') task.own.set(answer.task.revision, own);
+    if (answer.kind === 'applied' && writes !== before)
+      for (const field of fields) {
+        const hidden = task.own.get(before[field] ?? 0);
+        assert.ok(
+          before[field] === writes[field] ||
+            !hidden ||
+            !own.unseen?.has(hidden.id),
+          'an older screen replaced own words that it did not show',
+        );
+      }
+    if (answer.kind === 'applied')
+      task.own.set(answer.task.revision, {
+        ...own,
+        id: command.body.mutationId,
+      });
     if (isConflict && answer.kind === 'applied')
       partial.add(answer.task.revision);
     // The screen does not take the task of a refused change.
@@ -662,12 +731,13 @@ async function randomDay(t: TestContext, seed: number) {
   };
   const type = async () => {
     const before = await app.seen();
-    const fields = random.pick<Fields>([
+    const words = random.pick<Fields>([
       { title: word() },
       { description: word() },
       { title: word(), description: word() },
     ]);
-    assert.ok(fields);
+    assert.ok(words);
+    const fields = more(words);
     const id = `edit-${String(count)}`;
     typed.set(id, {
       taskId: 'task',
@@ -682,26 +752,39 @@ async function randomDay(t: TestContext, seed: number) {
   let editor: {
     readonly task: ShownTask;
     readonly known: Typed['known'];
+    readonly read: ReadonlySet<string>;
   } | null = null;
   const openEditor = async () => {
     if (editor !== null) return;
     const task = await app.seen();
-    editor = { task, known: knownOf(task) };
+    editor = {
+      task,
+      known: knownOf(task),
+      read: new Set(of('task').answered),
+    };
   };
   const saveEditor = async () => {
     if (editor === null) return;
-    const { task, known } = editor;
+    const { task, known, read } = editor;
     editor = null;
-    const fields = random.chance(0.5)
-      ? { title: word() }
-      : { description: word() };
+    const fields = more(
+      random.chance(0.5) ? { title: word() } : { description: word() },
+    );
     const id = `editor-${String(count)}`;
+    const waiting = (await app.shown()).find((one) => one.id === 'task');
+    const shown = new Set([...(task.counted ?? []), ...read]);
+    const unseen = new Set(
+      [...(waiting?.counted ?? []), ...of('task').answered].filter(
+        (change) => !shown.has(change),
+      ),
+    );
     typed.set(id, {
       taskId: 'task',
       fields,
       before: task,
       known: only(known, fields),
       isOpen: true,
+      unseen,
     });
     await app.edit(id, fields, undefined, task);
   };
@@ -710,7 +793,11 @@ async function randomDay(t: TestContext, seed: number) {
     if (!id || !last || last.follows !== undefined || gone.has(id)) return;
     if (last.isOpen || last.isOfMany) return;
     const now = await app.seen();
-    if (Object.entries(last.fields).some(([f, v]) => Reflect.get(now, f) !== v))
+    if (
+      Object.entries(last.fields).some(
+        ([f, v]) => !isDeepStrictEqual(Reflect.get(now, f), v),
+      )
+    )
       return;
     const fields = Object.fromEntries(
       Object.keys(last.fields).map((f) => [f, Reflect.get(last.before, f)]),
@@ -805,12 +892,13 @@ async function randomDay(t: TestContext, seed: number) {
         const id = random.pick(taskIds) ?? 'task';
         const server = app.serverFor(id);
         const { revision, priority } = server.task;
-        const fields = random.pick<Fields>([
+        const words = random.pick<Fields>([
           { title: word() },
           { description: word() },
           { priority: priority === 1 ? 2 : 1 },
         ]);
-        assert.ok(fields);
+        assert.ok(words);
+        const fields = more(words);
         server.write(fields);
         assert.equal(server.task.revision, revision + 1);
         of(id).foreign.set(server.task.revision, fields);
@@ -861,12 +949,12 @@ async function randomDay(t: TestContext, seed: number) {
         own.map(({ mutationId }) => mutationId),
         'the revision on the screen counts other changes',
       );
-      for (const field of ['title', 'description', 'priority'] as const) {
+      for (const field of fieldNames) {
         const last = own
           .map(({ fields }) => fields[field])
           .findLast((value) => value !== undefined);
         if (last !== undefined)
-          assert.equal(
+          assert.deepEqual(
             task[field],
             last,
             'a waiting change is not on the screen',
@@ -894,10 +982,14 @@ const revisionOf = (answer?: TaskAnswer): number =>
 await test('random work with failures loses and replaces no words', async (t) => {
   const seeds = Number(process.env['SEEDS'] ?? 20);
   // Each day closes its store, so the memory does not grow with the days.
-  // In day 5208, an old editor is saved while a change waits in Needs attention.
+  // The last days replaced unseen values before each field had its own number.
   for (const seed of [
     ...Array.from({ length: seeds }, (_, day) => day + 1),
-    5208,
+    ...[5208, 10484, 20495, 50300, 50417, 51703],
   ])
     await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
+  for (let seed = 1; seed <= seeds; seed += 1)
+    await t.test(`seed ${String(seed)} with all fields`, (day) =>
+      randomDay(day, seed, true),
+    );
 });

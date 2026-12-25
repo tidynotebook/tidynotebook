@@ -79,21 +79,12 @@ export type TaskQueueEntry = {
    */
   readonly follows?: string;
   /**
-   * The sequence of the last command that does not count this one in the
-   * revision that it names. Only a command that waited in Needs attention and
-   * goes again has it.
+   * The last revision whose value the person saw, for each field that the
+   * command edits. Absent in a command of an earlier version of the app.
    */
-  readonly uncountedTo?: number;
-  /**
-   * The mutation IDs of the changes of the task that the screen did not show at
-   * this change: it was older than they are, or they were in Needs attention.
-   */
+  readonly seen?: Readonly<Partial<Record<string, number>>>;
+  /** The earlier changes of the task that the screen of this one did not show. */
   readonly unseen?: readonly string[];
-  /**
-   * The revision that the server gave to each field in an earlier change that
-   * this one counts. So the person saw the field at that revision.
-   */
-  readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
 
 export type TaskDirectoryMember = TaskMember & {
@@ -208,6 +199,8 @@ export type TaskQueueStore = {
     workspaceId: string,
     mutationId: string,
     replacement: QueuedTaskCommand | null,
+    /** The waiting changes that the revision of the replacement includes. */
+    counted?: readonly string[],
   ): Promise<void>;
 };
 

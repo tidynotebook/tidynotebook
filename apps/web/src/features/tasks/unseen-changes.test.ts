@@ -4,9 +4,13 @@
  * other one that the person never saw.
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import {
   applyTaskCommand,
+  completeTask,
+  completionFields,
+  createTask,
   type Task,
   type TaskEditField,
 } from '@tidynotebook/core';
@@ -38,7 +42,7 @@ const first: Task = {
   assigneeId: null,
   createdBy: 'owner',
   createdByGrant: null,
-  due: null,
+  due: { date: '2026-12-25' },
   repeat: null,
   priority: 4,
   reminders: [],
@@ -47,7 +51,7 @@ const first: Task = {
   trashToken: null,
 };
 
-async function setUp(t: Pick<TestContext, 'after'>) {
+async function setUp(t: Pick<TestContext, 'after'>, isNew = false) {
   const store = await openLocalStore('https://notes.example.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
@@ -132,11 +136,59 @@ async function setUp(t: Pick<TestContext, 'after'>) {
       );
       return mutationId;
     },
+    async complete() {
+      const { occurrenceId, revision } = await device.seen();
+      await store.tasks.enqueue(...area, {
+        operation: 'completeTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: `complete-${String((edits += 1))}`,
+          seenRevision: revision,
+          completionId: `done-${String(edits)}`,
+          occurrenceId,
+        },
+      });
+    },
     /** The server takes the next change, and its answer is on its way. */
     async send() {
       const entry = await waiting();
       if (!entry) return;
       const { body, operation } = entry.command;
+      if (operation === 'completeTask') {
+        const outcome = completeTask(task, {
+          ...body,
+          accountId: 'me',
+          role: 'owner',
+          at: '2026-12-25T10:00:00Z',
+          today: '2026-12-25',
+        });
+        if (outcome.kind === 'unchanged') {
+          answers.set(entry.mutationId, { ...outcome, task, conflicts: [] });
+          return;
+        }
+        assert.ok(outcome.kind === 'completed');
+        for (const field of completionFields(task, outcome.task))
+          Object.assign(fieldRevisions, { [field]: outcome.task.revision });
+        task = outcome.task;
+        answers.set(entry.mutationId, outcome);
+        return;
+      }
+      if (operation === 'createTask') {
+        const outcome = createTask(body, {
+          accountId: 'me',
+          workspaceId: 'workspace',
+          role: 'owner',
+          member: () => true,
+          automaticId: null,
+          grantId: null,
+          clientId: null,
+        });
+        assert.ok(outcome.kind === 'created');
+        task = outcome.task;
+        answers.set(entry.mutationId, { kind: 'applied', task, conflicts: [] });
+        return;
+      }
       assert.ok(operation === 'updateTask');
       const { command } = body;
       assert.ok(command.kind === 'edit' || command.kind === 'setReminder');
@@ -150,7 +202,11 @@ async function setUp(t: Pick<TestContext, 'after'>) {
     async settle() {
       const entry = await waiting();
       const answer = entry && answers.get(entry.mutationId);
-      if (answer) await store.tasks.settle(...area, entry, answer);
+      const again = async () => {
+        if (answer) await store.tasks.settle(...area, entry, answer);
+      };
+      await again();
+      return again;
     },
     async sendAll() {
       while (await waiting()) {
@@ -164,7 +220,19 @@ async function setUp(t: Pick<TestContext, 'after'>) {
     discard: (mutationId: string) =>
       store.tasks.resolve(...area, mutationId, null),
   };
-  await device.feed();
+  if (isNew)
+    await store.tasks.enqueue(...area, {
+      operation: 'createTask',
+      body: {
+        mutationId: 'create',
+        deviceId: 'device',
+        id: 'task',
+        occurrenceId: first.occurrenceId,
+        title: 'New',
+        position: 'b',
+      },
+    });
+  else await device.feed();
   return device;
 }
 
@@ -173,6 +241,7 @@ const edit = (
 ): Command => ({
   kind: 'edit',
   fields,
+  ...(fields.due !== undefined && { nextOccurrenceId: randomUUID() }),
 });
 const changes: Record<string, (value: string) => Command> = {
   title: (value) => edit({ title: value }),
@@ -181,6 +250,14 @@ const changes: Record<string, (value: string) => Command> = {
   priority: (value) =>
     edit({ priority: value === '41' ? 1 : value === '31' ? 2 : 3 }),
   assignee: (value) => edit({ assigneeId: value }),
+  repeat: (value) =>
+    edit({
+      repeat: {
+        pattern: { frequency: 'daily' },
+        interval: Number(value),
+        anchor: '2026-12-25',
+      },
+    }),
   reminders: (value) => ({
     kind: 'setReminder',
     reminder: {
@@ -255,17 +332,73 @@ for (const isAnswered of [true, false])
     assert.equal((await device.refused()).length, 1);
   });
 
-await test('a save from a screen that does not show a quick change yet gets no conflict', async (t) => {
+for (const isAnswered of [true, false])
+  await test(`a save from a screen that never showed a ${isAnswered ? 'saved' : 'waiting'} change keeps the words of it`, async (t) => {
+    const device = await setUp(t);
+    const old = await device.seen();
+    await device.edit(edit({ description: 'Mine' }));
+    if (isAnswered) await device.sendAll();
+    await device.edit(edit({ description: 'Mine, but older' }), old);
+    await device.edit(edit({ title: 'My name' }), old);
+    await device.sendAll();
+    assert.equal(device.server.description, 'Mine');
+    assert.equal(device.server.title, 'My name');
+    assert.equal((await device.refused()).length, 1);
+  });
+
+await test('a second answer to the same change raises no number again', async (t) => {
   const device = await setUp(t);
-  const old = await device.seen();
-  await device.edit(edit({ description: 'Mine' }));
-  await device.edit(edit({ description: 'Mine and more' }), old);
-  await device.edit(edit({ title: 'My name' }), old);
+  await device.edit(edit({ title: 'Mine' }));
+  await device.edit(edit({ title: 'Mine again', description: 'Mine' }));
+  await device.send();
+  device.other(edit({ description: 'Words of Mia' }));
+  await device.feed();
+  const again = await device.settle();
+  await again();
+  await again();
   await device.sendAll();
+  assert.equal(device.server.title, 'Mine again');
+  assert.equal(device.server.description, 'Words of Mia');
+  assert.equal((await device.refused()).length, 1);
+});
+
+await test('the changes of a new to-do that waits all reach the server', async (t) => {
+  const device = await setUp(t, true);
+  await device.edit(edit({ title: 'New name' }));
+  await device.edit(edit({ title: 'Newer name', description: 'Mine' }));
+  await device.edit(edit({ description: 'Mine and more' }));
+  await device.sendAll();
+  assert.equal(device.server.title, 'Newer name');
   assert.equal(device.server.description, 'Mine and more');
-  assert.equal(device.server.title, 'My name');
   assert.deepEqual(await device.refused(), []);
 });
+
+for (const isBetween of [true, false])
+  await test(`a new date after the completion of a repeating task: ${isBetween ? 'with' : 'without'} a change of another device`, async (t) => {
+    const device = await setUp(t);
+    await device.edit(
+      edit({
+        due: { date: '2026-12-25' },
+        repeat: {
+          pattern: { frequency: 'daily' },
+          interval: 1,
+          anchor: '2026-12-25',
+        },
+      }),
+    );
+    await device.sendAll();
+    await device.complete();
+    assert.equal((await device.seen()).due?.date, '2026-12-26');
+    if (isBetween) device.other(edit({ due: { date: '2027-03-01' } }));
+    await device.edit(edit({ due: { date: '2027-01-10' } }));
+    await device.sendAll();
+    const refused = await device.refused();
+    assert.equal(refused.length, isBetween ? 1 : 0);
+    assert.equal(
+      device.server.due?.date,
+      isBetween ? '2027-03-01' : '2027-01-10',
+    );
+  });
 
 await test('a save from an old screen keeps the fields that it read', async (t) => {
   const device = await setUp(t);

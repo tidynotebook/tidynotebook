@@ -650,7 +650,7 @@ await test('Discard of a task change corrects the revision that the later ones n
     [
       ['two', 4],
       ['other', 9],
-      ['three', 5],
+      ['three', 4],
     ],
   );
   for (const { command, digest } of left)
@@ -780,7 +780,7 @@ await test('a task change that the server can hold goes again as the same reques
   await tasks.resolve(accountId, workspaceId, 'one', before.command);
   const [again] = await tasks.list(accountId, workspaceId);
   const { failed: _tries, ...fresh } = before;
-  assert.deepEqual(again, { ...fresh, refusal: null, uncountedTo: 4 });
+  assert.deepEqual(again, { ...fresh, refusal: null });
   await tasks.settle(accountId, workspaceId, again, {
     kind: 'refused',
     reason: 'invalid',
@@ -877,13 +877,13 @@ for (const isStored of [false, true])
       left,
       isStored
         ? [
-            ['reopen', 4],
-            ['later', 5],
-            ['other-reopen', 6],
+            ['reopen', 3],
+            ['later', 3],
+            ['other-reopen', 3],
           ]
         : [
             ['later', 3],
-            ['other-reopen', 4],
+            ['other-reopen', 3],
           ],
     );
   });
