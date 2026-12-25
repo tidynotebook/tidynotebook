@@ -58,6 +58,21 @@ const rename = (over: Partial<TagRename>): TagRename => ({
 });
 const unknown = { mine: false, tags: null };
 
+await test('only the newest undo of the same names speaks for a saved search', () => {
+  const undone = { renamed: 0, undone: 3, state: 'undone' } as const;
+  const list = [
+    rename({ ...undone, renameId: 'new' }),
+    rename({ ...undone, renameId: 'old' }),
+    rename({ ...undone, renameId: 'left', notUndone: 1 }),
+  ];
+  assert.deepEqual(
+    list.map((one) =>
+      isSettledUndo(one, list, ['area'], [search('tag:field')]),
+    ),
+    [false, true, false],
+  );
+});
+
 await test('an old undo is settled when no note and no saved search is left', () => {
   const settled = (
     over: Partial<TagRename>,

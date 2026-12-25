@@ -34,7 +34,8 @@ export function searchChanges(
 
 /**
  * Whether the page of all tags has nothing to say about an old undo: each note
- * has its old tag again, and no saved search waits for a change.
+ * has its old tag again, and no saved search waits for a change. The newest undo
+ * of the same names speaks for the saved searches.
  */
 export function isSettledUndo(
   rename: TagRename,
@@ -43,6 +44,11 @@ export function isSettledUndo(
   favourites: readonly Favorite[],
 ): boolean {
   if (rename.state !== 'undone' || rename.notUndone > 0) return false;
+  const newest = renames.find(
+    ({ state, from, to }) =>
+      state === 'undone' && from === rename.from && to === rename.to,
+  );
+  if (newest?.renameId !== rename.renameId) return true;
   const step = tagStepOf(rename, renames, { mine: false, tags });
   return step === null || searchChanges(favourites, step).length === 0;
 }
