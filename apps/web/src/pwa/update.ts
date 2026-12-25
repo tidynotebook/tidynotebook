@@ -21,6 +21,7 @@ import {
   type LocalStore,
 } from '@tidynotebook/sync';
 import { productName } from '@tidynotebook/core';
+import type { PageInput } from './input-hold.ts';
 
 /** The channel that carries the messages of an update between tabs. */
 export const updateChannelName = 'notesapp-update';
@@ -30,6 +31,18 @@ export const openTabLockName = 'notesapp-open-tab';
 
 /** How long the leader waits for every other tab to close. */
 export const closeOthersTimeoutMs = 10_000;
+
+/** How long the leader waits for the new version to take over. */
+export const startTimeoutMs = 10_000;
+
+/** How long a tab waits for each last step of its own store. */
+export const storeTimeoutMs = 10_000;
+
+/**
+ * How long a closed tab waits for the end of the update. It is longer than each
+ * wait of the leader, so only a leader that is gone runs into it.
+ */
+export const closedTimeoutMs = 30_000;
 
 /** A message of an update between tabs. */
 export type UpdateMessage =
@@ -73,6 +86,8 @@ export type UpdateFailure =
   | 'install-failed'
   | 'not-ready'
   | 'other-tab-open'
+  | 'open-words'
+  | 'store-slow'
   | 'start-failed';
 
 /** An update that stopped for one known reason. */
@@ -102,6 +117,10 @@ export function updateFailureMessage(reason: UpdateFailure): string {
     return 'The new version is not ready yet. Your work stays on this device. Try again later.';
   if (reason === 'other-tab-open')
     return `Another tab of ${productName} did not close. Close the other tabs, then try again.`;
+  if (reason === 'open-words')
+    return 'A field in this tab has words that are not saved. Save or clear them, then try again.';
+  if (reason === 'store-slow')
+    return 'This device needs too much time to store your text, so this tab stays open. Try again in a moment.';
   return 'The new version could not start. Your work is stored on this device. Reload this tab.';
 }
 
@@ -135,6 +154,7 @@ export type OpenTabs = {
 export type LeaderPorts = {
   /** The worker registration, or `null` where no worker is installed. */
   readonly registration: UpdateRegistration | null;
+  readonly input: PageInput;
   /** Writes every in-memory buffer of this tab to the local store. */
   readonly flushDrafts: () => Promise<void>;
   /** Stops every sync engine of this tab and waits for its lease cleanup. */
@@ -197,25 +217,51 @@ export async function readyWorker(
 function activate(worker: UpdateWorker): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let remove = (): void => {};
+    const end = (started: boolean): void => {
+      clearTimeout(timer);
+      remove();
+      resolve(started);
+    };
+    const timer = setTimeout(() => {
+      end(false);
+    }, startTimeoutMs);
     const settle = (): void => {
       const state = worker.state();
-      if (state === 'activated') {
-        remove();
-        resolve(true);
-      } else if (state === 'redundant') {
-        remove();
-        resolve(false);
-      }
+      if (state === 'activated') end(true);
+      else if (state === 'redundant') end(false);
     };
     remove = worker.onStateChange(settle);
     try {
       worker.postMessage({ type: 'NOTESAPP_SKIP_WAITING' });
       settle();
     } catch {
-      remove();
-      resolve(false);
+      end(false);
     }
   });
+}
+
+/**
+ * Stores every word of this tab, and lets no later word in.
+ *
+ * The input stays stopped on success, so nothing on the screen is newer than
+ * the store. A failure gives the input back.
+ */
+export async function storeAndHold(
+  ports: Pick<LeaderPorts, 'input' | 'flushDrafts'>,
+): Promise<void> {
+  const { input } = ports;
+  const refuseOpenWords = (): void => {
+    if (input.openWords()) throw new UpdateFailedError('open-words');
+  };
+  refuseOpenWords();
+  try {
+    await input.hold();
+    refuseOpenWords();
+    await within(storeTimeoutMs, ports.flushDrafts());
+  } catch (failure) {
+    input.release();
+    throw failure;
+  }
 }
 
 /**
@@ -224,31 +270,60 @@ function activate(worker: UpdateWorker): Promise<boolean> {
  * The order is the rule. A failure before the other tabs close leaves every
  * tab as it was. The text of this tab is stored before the other tabs are
  * asked to close and again before this tab closes, so the last keystrokes
- * are stored too. The new version starts only when no tab holds unstored
- * text, and this tab reloads only after the new worker is active.
+ * are stored too. This tab takes no input from that last store until it
+ * reloads. The new version starts only when no tab holds unstored text, and
+ * this tab reloads only after the new worker is active.
  */
 export async function runUpdate(ports: LeaderPorts): Promise<void> {
   const worker = await readyWorker(ports.registration);
-  await ports.flushDrafts();
+  if (ports.input.openWords()) throw new UpdateFailedError('open-words');
+  await within(storeTimeoutMs, ports.flushDrafts());
   ports.post({ type: 'NOTESAPP_CLOSE_FOR_UPDATE' });
-  if (!(await ports.tabs.closeOthers())) {
+  try {
+    if (!(await ports.tabs.closeOthers()))
+      throw new UpdateFailedError('other-tab-open');
+    await storeAndHold(ports);
+  } catch (failure) {
     ports.tabs.reopen();
     // A tab that closed has stored its text, so it reloads into the version
     // that is still active and keeps working.
     ports.post({ type: 'NOTESAPP_UPDATE_SETTLED' });
-    throw new UpdateFailedError('other-tab-open');
+    throw failure;
   }
-  await ports.flushDrafts();
-  await ports.stopQueue();
-  await ports.closeStore();
+  await closeTab(ports);
   const started = worker === null ? true : await activate(worker);
   ports.post({ type: 'NOTESAPP_UPDATE_SETTLED' });
   if (!started) throw new UpdateFailedError('start-failed');
   ports.reload();
 }
 
+/**
+ * Stops the sync and closes the store of a tab whose text is stored. A step
+ * that does not end keeps no text back, so the tab goes on without it.
+ */
+async function closeTab({
+  stopQueue,
+  closeStore,
+}: Pick<LeaderPorts, 'stopQueue' | 'closeStore'>): Promise<void> {
+  for (const step of [stopQueue, closeStore])
+    await within(storeTimeoutMs, step()).catch(() => undefined);
+}
+
+/** Rejects when a step of the store takes longer than `ms`. */
+function within(ms: number, work: Promise<void>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new UpdateFailedError('store-slow'));
+    }, ms);
+    work.then(resolve, reject).finally(() => {
+      clearTimeout(timer);
+    });
+  });
+}
+
 /** Every effect of a tab that another tab asks to close. */
 export type FollowerPorts = {
+  readonly input: PageInput;
   readonly flushDrafts: () => Promise<void>;
   readonly stopQueue: () => Promise<void>;
   readonly closeStore: () => Promise<void>;
@@ -259,21 +334,24 @@ export type FollowerPorts = {
 /**
  * Closes this tab for an update that another tab leads.
  *
- * Returns `kept` when the text could not be stored. The tab then keeps its
+ * Returns `kept` when the text could not be stored in time, and `open-words`
+ * when a field has words that only a person can store. The tab then keeps its
  * store, its sync and its lock, so the leader cannot start the new version
  * and nothing of this tab is lost. Returns `closed` when the tab stored its
- * text and closed. It then reloads when the leader settles.
+ * text and closed. It takes no input, and reloads when the leader settles.
  */
 export async function closeForUpdate(
   ports: FollowerPorts,
-): Promise<'closed' | 'kept'> {
+): Promise<'closed' | 'kept' | 'open-words'> {
   try {
-    await ports.flushDrafts();
-  } catch {
-    return 'kept';
+    await storeAndHold(ports);
+  } catch (failure) {
+    return failure instanceof UpdateFailedError &&
+      failure.reason === 'open-words'
+      ? 'open-words'
+      : 'kept';
   }
-  await ports.stopQueue();
-  await ports.closeStore();
+  await closeTab(ports);
   ports.leave();
   return 'closed';
 }
