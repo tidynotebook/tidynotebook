@@ -75,6 +75,11 @@ export type TaskQueueEntry = {
    * not show at this change, because it was older than they are.
    */
   readonly unseen?: readonly string[];
+  /**
+   * The revision that the server gave to each field in an earlier change that
+   * this one counts. So the person saw the field at that revision.
+   */
+  readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
 
 export type TaskDirectoryMember = TaskMember & {

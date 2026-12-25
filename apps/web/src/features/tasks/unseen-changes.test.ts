@@ -365,3 +365,88 @@ await test('a change of another field keeps what the person read', async (t) => 
   assert.equal(device.server.description, 'Words of Mia and mine');
   assert.equal((await device.refused()).length, 1);
 });
+
+await test('a save of two fields does not refuse the next quick saves of one of them', async (t) => {
+  const device = await setUp(t);
+  await device.edit(edit({ description: 'one' }));
+  await device.edit(edit({ description: 'two', title: 'Mine' }));
+  await device.edit(edit({ description: 'three' }));
+  await device.edit(edit({ description: 'four' }));
+  device.other(edit({ priority: 1 }));
+  await device.sendAll();
+  assert.equal(device.server.description, 'four');
+  assert.equal(device.server.priority, 1);
+  assert.equal((await device.refused()).length, 1);
+});
+
+for (const [name, theirs, held, refusals] of [
+  ['another field', { priority: 1 }, 'three', 1],
+  ['the same field', { description: 'Words of Mia' }, 'Words of Mia', 3],
+] as const)
+  await test(`quick saves of two fields after a change of ${name} by another device`, async (t) => {
+    const device = await setUp(t);
+    await device.edit(edit({ description: 'one' }));
+    await device.edit(edit({ description: 'two', title: 'Mine' }));
+    await device.edit(edit({ description: 'three', title: 'Mine again' }));
+    device.other(edit(theirs));
+    await device.sendAll();
+    assert.equal(device.server.description, held);
+    assert.equal((await device.refused()).length, refusals);
+  });
+
+await test('words of another device between two quick saves stay after a save of two fields', async (t) => {
+  const device = await setUp(t);
+  await device.edit(edit({ description: 'one' }));
+  await device.edit(edit({ description: 'two', title: 'Mine' }));
+  await device.edit(edit({ description: 'three' }));
+  device.other(edit({ priority: 1 }));
+  await device.send();
+  await device.settle();
+  device.other(edit({ description: 'Words of Mia' }));
+  await device.feed();
+  await device.edit(edit({ description: 'four' }));
+  await device.sendAll();
+  assert.equal(device.server.description, 'Words of Mia');
+});
+
+await test('a save of two fields from a screen that was open during both answers gets no conflict', async (t) => {
+  const device = await setUp(t);
+  await device.edit(edit({ description: 'Mine' }));
+  await device.edit(edit({ title: 'My name' }));
+  const open = await device.seen();
+  await device.sendAll();
+  await device.edit(
+    edit({ description: 'Mine and more', title: 'My new name' }),
+    open,
+  );
+  await device.sendAll();
+  assert.equal(device.server.description, 'Mine and more');
+  assert.equal(device.server.title, 'My new name');
+  assert.deepEqual(await device.refused(), []);
+});
+
+await test('a save of two fields after a quick save of each of them gets no conflict', async (t) => {
+  const device = await setUp(t);
+  await device.edit(edit({ title: 'Mine' }));
+  await device.edit(edit({ description: 'one' }));
+  await device.edit(edit({ title: 'Mine again', description: 'two' }));
+  device.other(edit({ priority: 1 }));
+  await device.sendAll();
+  assert.equal(device.server.title, 'Mine again');
+  assert.equal(device.server.description, 'two');
+  assert.deepEqual(await device.refused(), []);
+});
+
+await test('words of another device between two quick saves of two fields stay', async (t) => {
+  const device = await setUp(t);
+  await device.edit(edit({ title: 'Mine' }));
+  await device.edit(edit({ description: 'one' }));
+  await device.edit(edit({ title: 'Mine again', description: 'two' }));
+  device.other(edit({ priority: 1 }));
+  await device.send();
+  await device.settle();
+  device.other(edit({ title: 'Mia' }));
+  await device.sendAll();
+  assert.equal(device.server.title, 'Mia');
+  assert.equal((await device.refused()).length, 1);
+});

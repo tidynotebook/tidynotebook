@@ -262,7 +262,7 @@ async function storeAnswer(
           conflicts: 'conflicts' in answer ? answer.conflicts : [],
         }
       : null;
-  const known = knownFields(row.command, result);
+  const known = knownFields(row, result);
   await tables.taskReceipts.put({
     serverOrigin: row.serverOrigin,
     accountId: row.accountId,
