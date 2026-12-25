@@ -31,6 +31,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { tsvector } from './column-types.ts';
 
 export {
   installationSettings,
@@ -51,16 +52,6 @@ const bytes = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
   toDriver: (value: Uint8Array) => Buffer.from(value),
   fromDriver: (value: Buffer) => new Uint8Array(value),
-});
-
-/**
- * A PostgreSQL text search vector.
- *
- * The database writes it from other columns, so the application never reads
- * or writes it and the type carries no conversion.
- */
-export const tsvector = customType<{ data: string }>({
-  dataType: () => 'tsvector',
 });
 
 const instant = <T extends string>(name: T) =>
@@ -1057,9 +1048,8 @@ export const searchIndex = pgTable(
     // made again by `src/note-refresh.ts`, so a change of the rule
     // reaches every note and not only the notes that a person saves again.
     textRule: integer('text_rule').notNull().default(0),
-    // Whether the note can hold a link of version 0.1.0, which the next use by
-    // a person who can write changes. It is apart from the rule, because the
-    // words of the note are complete without this change.
+    // Whether a person who can write must still change a link of version 0.1.0.
+    // It is apart from the rule: the words of the note are already complete.
     oldLinks: boolean('old_links').notNull().default(false),
     // The weighted vector of the title and the body, stored when the row is
     // written. A search matches, ranks and tests the title on it, so no

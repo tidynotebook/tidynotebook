@@ -10,7 +10,8 @@ import {
   text,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { files, tsvector, workspaces } from './schema.ts';
+import { tsvector } from './column-types.ts';
+import { files, workspaces } from './schema.ts';
 
 /**
  * The words of one live note as the search index of a device keeps them, from

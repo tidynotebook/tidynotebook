@@ -29,11 +29,7 @@ import { parseSearchableNote } from './note-parser.ts';
 import { noteTerms, type NoteTerms } from './note-terms.ts';
 import { changeOldLinks } from './old-links.ts';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
-import {
-  mayHoldOldLink,
-  noteTitle,
-  searchTextRule,
-} from './search-text.ts';
+import { mayHoldOldLink, noteTitle, searchTextRule } from './search-text.ts';
 import { settleSome } from './search-words.ts';
 import {
   DatabaseFailure,
@@ -62,8 +58,8 @@ export type NoteRefreshLimits = {
 };
 
 const defaultLimits: NoteRefreshLimits = {
-  batchNotes: 50,
-  batchBytes: 1024 * 1024,
+  batchNotes: 25,
+  batchBytes: 256 * 1024,
   writeLength: 64 * 1024,
   waiting: 100,
   againMs: 60 * 60_000,
