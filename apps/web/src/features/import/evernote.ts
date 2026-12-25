@@ -19,31 +19,13 @@ import { md5 } from './md5.ts';
 import { localDay, noteProperties } from './note-properties.ts';
 import { maxPictureBytes } from './plan.ts';
 import type { SourceFile } from './sources.ts';
+import { decodedXml } from './xml.ts';
 
 const noteEnd = '</note>';
 
 /** A part of a text holds all of the text in memory, and a copy does not. */
 const copied = (text: string) =>
   new TextDecoder().decode(new TextEncoder().encode(text));
-
-const entities: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-};
-
-function decoded(text: string): string {
-  return text.replace(
-    /&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|apos));/gi,
-    (whole, decimal?: string, hex?: string, name?: string) => {
-      if (name !== undefined) return entities[name.toLowerCase()] ?? whole;
-      const code = decimal === undefined ? parseInt(hex ?? '', 16) : +decimal;
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-    },
-  );
-}
 
 const escaped = (text: string) =>
   text
@@ -65,7 +47,7 @@ function inside(xml: string, name: string): readonly string[] {
 }
 
 const textIn = (xml: string, name: string) =>
-  copied(decoded(inside(xml, name)[0] ?? '').trim());
+  copied(decodedXml(inside(xml, name)[0] ?? '').trim());
 
 /** Each note of the file, and `null` when the file stops before its end. */
 async function* notesOf(
@@ -203,7 +185,7 @@ function plainHtml(
     /<a\b[^<>]*href="evernote:[^<>]*>/g,
     '</a>',
     (words) => {
-      const title = decoded(words.replace(/<[^<>]*>/g, '')).trim();
+      const title = decodedXml(words.replace(/<[^<>]*>/g, '')).trim();
       const address = noteAt(title);
       return address === null
         ? words
@@ -316,7 +298,7 @@ function partsOf(xml: string): {
   const cdata = content.split('<![CDATA[').slice(1);
   const enml =
     cdata.length === 0
-      ? decoded(content.replace(/^<content[^>]*>/, ''))
+      ? decodedXml(content.replace(/^<content[^>]*>/, ''))
       : cdata.map((part) => part.slice(0, part.lastIndexOf(']]>'))).join('');
   return {
     html: enml
@@ -382,7 +364,7 @@ function filesOfNote(
   const note = { path, name: `${notebook}/${stored}.md`, origin };
   const { files, elements } = resourcesOf(facts, path, place);
   const properties = noteProperties({
-    labels: inside(own, 'tag').map((tag) => copied(decoded(tag))),
+    labels: inside(own, 'tag').map((tag) => copied(decodedXml(tag))),
     created: dayOf(own, 'created'),
     edited: dayOf(own, 'updated'),
     source: textIn(own, 'source-url'),

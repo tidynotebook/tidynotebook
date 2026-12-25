@@ -7655,9 +7655,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -8050,9 +8047,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -25819,9 +25813,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -31568,9 +31559,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -32471,9 +32459,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [

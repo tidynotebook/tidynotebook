@@ -18,7 +18,7 @@ A key can do almost everything that you can do, and it can also delete notes
 permanently. A key cannot open **Billing**. Keep it like a password. Do not put
 it in your source code.
 
-You can have up to 25 keys.
+You can have up to 25 keys. You can make an API key only in **Settings**.
 
 ## Try the key
 
