@@ -39,7 +39,7 @@ To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
 - In a paragraph or in code, the line moves.
 - A quote, a picture or a selection of more blocks moves as one piece.
 
-To copy, duplicate or delete a block, put the cursor in it and press
+To copy, duplicate, move or delete a block, put the cursor in it and press
 <kbd>Ctrl + P</kbd>, or <kbd>Cmd + P</kbd> on a Mac. On a phone, select
 **Search**. Then type `block`, `item` or `section`:
 
@@ -49,6 +49,10 @@ To copy, duplicate or delete a block, put the cursor in it and press
 - After you delete, select **Undo** in the message to get the text back.
 - If a section is closed, **Delete section** only opens it. Delete again to remove
   it.
+- **Move section to a new note** makes a note in the same folder, with the section
+  in it, and leaves a link in its place. It also works without a connection. The note takes its name from the
+  heading or from the first words. If you select **Undo**, the text comes back
+  and the new note stays.
 - A table has its own menu for its rows and columns.
 
 ## Work with lists
