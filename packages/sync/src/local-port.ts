@@ -866,6 +866,8 @@ export type AccessRecoveryCopy = {
   readonly identity: string;
   readonly path: string;
   readonly text: string;
+  /** The change of a to-do that `text` holds, so a person can read it. */
+  readonly task?: import('./task-queue.ts').QueuedTaskCommand;
 };
 
 export type LocalStore = {
@@ -1536,36 +1538,6 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
     digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one attachment digest for offline use. */
-  setAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one attachment digest is pinned for offline use. */
-  isAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one historic revision for offline use. */
-  setHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one historic revision is pinned for offline use. */
-  isHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
   ): Promise<boolean>;
 
   /**

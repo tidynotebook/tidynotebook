@@ -21,7 +21,11 @@ import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial-recheck.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
-import { cachedAccount, rememberAccount } from './kept-account.ts';
+import {
+  cachedAccount,
+  keptAccountId,
+  rememberAccount,
+} from './kept-account.ts';
 import { isConfirmedAccount, showAccount } from './shown-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
@@ -122,6 +126,7 @@ export function useSessionLoader(
   readonly account: Account | null;
   readonly error: string | null;
   readonly confirmed: boolean;
+  readonly ended: boolean;
   readonly adoptPreferences: (preferences: Preferences) => void;
   readonly adoptProfileName: (name: string) => void;
   readonly recheck: () => void;
@@ -133,6 +138,7 @@ export function useSessionLoader(
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [ended, setEnded] = useState(false);
   // The session epoch. A load of the session and a sign-out move it on, and a
   // read of the account again that started in an earlier one is dropped.
   const epoch = useRef(0);
@@ -146,6 +152,7 @@ export function useSessionLoader(
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
+      setEnded(false);
       setConfirmed(false);
       const read = generation === 0 ? initialAccount : getAccount();
       let isOpen = false;
@@ -172,6 +179,7 @@ export function useSessionLoader(
             import('../pwa/shared-item-arrival.ts')
               .then(({ disownArrival }) => disownArrival(search))
               .catch(() => {});
+          setEnded(keptAccountId() !== null);
           rememberAccount(null);
           setAccount(null);
           setStatus('signed-out');
@@ -187,7 +195,6 @@ export function useSessionLoader(
         ) {
           setAccount(cached);
           setStatus('signed-in');
-          setError('The account is offline. Local notes remain available.');
           return;
         }
         setAccount(null);
@@ -243,6 +250,7 @@ export function useSessionLoader(
       },
       signOut: () => {
         rechecked.current += 1;
+        setEnded(true);
         rememberAccount(null);
         setAccount(null);
         setStatus('signed-out');
@@ -274,6 +282,7 @@ export function useSessionLoader(
     account,
     error,
     confirmed,
+    ended,
     adoptPreferences,
     adoptProfileName,
     recheck,
