@@ -116,14 +116,34 @@ function warnBeforeLeaving(event: BeforeUnloadEvent): void {
   if (noteWordsWait()) event.preventDefault();
 }
 
+/**
+ * The person went to another page before the note opened. The note still gets
+ * the words when it opens later. The address of the browser counts, because
+ * the page of a slow note, or of the note before it, shows later.
+ */
+export function leaveNoteTyping(): void {
+  for (const opening of openings)
+    if (
+      opening.fileId !== null &&
+      !opening.stranded &&
+      !window.location.pathname.endsWith(`/${opening.fileId}`)
+    ) {
+      if (isBlank(opening)) end(opening);
+      else fail(opening, 'The note is not open.');
+      opening.typing.end();
+    }
+}
+
 function setOpenings(next: readonly Opening[]): void {
   if (openings.length === 0) {
     document.addEventListener('focusin', keepFocus);
     window.addEventListener('beforeunload', warnBeforeLeaving);
+    window.addEventListener('popstate', leaveNoteTyping);
   }
   if (next.length === 0) {
     document.removeEventListener('focusin', keepFocus);
     window.removeEventListener('beforeunload', warnBeforeLeaving);
+    window.removeEventListener('popstate', leaveNoteTyping);
   }
   openings = next;
   changed();
@@ -255,23 +275,6 @@ export function noteWordsFor(fileId: string): NoteWords | null {
       else fail(opening, problem);
     },
   };
-}
-
-/**
- * The person went to another page before the note opened. The note still gets
- * the words when it opens later.
- */
-export function leaveNoteTyping(pathname: string): void {
-  for (const opening of openings)
-    if (
-      opening.fileId !== null &&
-      !opening.stranded &&
-      !pathname.endsWith(`/${opening.fileId}`)
-    ) {
-      if (isBlank(opening)) end(opening);
-      else fail(opening, 'The note is not open.');
-      opening.typing.end();
-    }
 }
 
 /** Hears each change of the words that wait. */

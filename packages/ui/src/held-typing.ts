@@ -39,6 +39,8 @@ export function holdTyping(
   if (isTouchInput()) field.inputMode = 'none';
   field.setAttribute('aria-label', label);
   field.className = 'sr-only fixed left-0 top-0';
+  // Without this, Safari makes a no-break space of a space at an end.
+  field.style.whiteSpace = 'pre';
   const keys: HTMLElement = field;
   keys.addEventListener('compositionstart', () => {
     composing = true;

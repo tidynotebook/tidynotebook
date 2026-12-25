@@ -14,6 +14,7 @@ import {
 class FakeElement extends EventTarget {
   value = '';
   className = '';
+  readonly style = {};
   isConnected = true;
   readonly kind: 'old note' | 'field' | 'button';
   constructor(kind: 'old note' | 'field' | 'button') {
@@ -46,6 +47,7 @@ class FakePage extends EventTarget {
 }
 
 let page = new FakePage();
+const address = { pathname: '' };
 const names = ['document', 'window', 'Element', 'HTMLElement'] as const;
 const before = names.map((name) =>
   Object.getOwnPropertyDescriptor(globalThis, name),
@@ -55,7 +57,10 @@ beforeEach(() => {
   const target = new EventTarget();
   const values = [
     page,
-    Object.assign(target, { matchMedia: () => ({ matches: false }) }),
+    Object.assign(target, {
+      location: address,
+      matchMedia: () => ({ matches: false }),
+    }),
     FakeElement,
     FakeElement,
   ];
@@ -179,12 +184,24 @@ await test('words show when the person leaves, and the note gets them later', ()
   const typing = holdNoteTyping(newNote);
   typing.opens('note-1');
   type('garden');
-  leaveNoteTyping('/w/home/notes/note-1');
+  address.pathname = '/w/home/notes/note-1';
+  leaveNoteTyping();
   assert.equal(strandedWords(home), null);
-  leaveNoteTyping('/w/home/notes/note-2');
+  address.pathname = '/w/home/notes/note-2';
+  window.dispatchEvent(new Event('popstate'));
   assert.equal(strandedWords(home)?.words, 'garden');
   assert.equal(noteWordsFor('note-1')?.take(), 'garden');
   assert.equal(strandedWords(home), null);
+});
+
+await test('the late page of an earlier note does not end the next one', () => {
+  address.pathname = '/w/home/notes/note-1';
+  const next = holdNoteTyping(newNote);
+  next.opens('note-2');
+  address.pathname = '/w/home/notes/note-2';
+  leaveNoteTyping();
+  type('garden');
+  assert.equal(noteWordsFor('note-2')?.take(), 'garden');
 });
 
 await test('a note that a person can only read gives the words back', () => {

@@ -44,7 +44,6 @@ export function WorkspaceToasts({
 }): ReactNode {
   const { recoveryNotice } = useWorkspace();
   const location = useLocation();
-  const { key, pathname } = location;
   const accountId = useSession().account?.accountId ?? null;
   const state: unknown = location.state;
   const joined =
@@ -54,7 +53,7 @@ export function WorkspaceToasts({
     strandedWords({ accountId, workspaceId }),
   );
   useEffect(() => keepNoteTypingOf(accountId), [accountId]);
-  useEffect(() => leaveNoteTyping(pathname), [key, pathname]);
+  useEffect(leaveNoteTyping, [location.key]);
   if (
     !joined &&
     !changed.visible &&
