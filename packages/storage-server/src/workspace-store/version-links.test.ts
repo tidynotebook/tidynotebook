@@ -127,6 +127,31 @@ void test('a version from Trash follows the move of the note that has its path i
   assert.deepEqual(await texts(), { 'P.md': 'See [B](Y.md)', 'Y.md': 'B' });
 });
 
+void test('links follow the last live path, and not the path that a deletion names', async () => {
+  const { write, change, restore, texts } = await workspaceOf('odd-deleter');
+  const costs = await write('C.md', 'C');
+  await write('A.md', '[C](C.md)');
+  await write('D.md', '[Not there](P.md)');
+  const gone = await change({ ...costs, path: 'P.md' }, 'delete');
+  await restore(gone, { ...costs, path: 'W/C.md' });
+  assert.deepEqual(await texts(), {
+    'A.md': '[C](W/C.md)',
+    'D.md': '[Not there](P.md)',
+    'W/C.md': 'C',
+  });
+});
+
+void test('new words that name a version keep their links', async () => {
+  const { write, change, changeAll, texts } =
+    await workspaceOf('version-namer');
+  await write('W/X.md', 'X');
+  const first = await write('N.md', 'First');
+  const note = await change(first, { text: 'Second', path: 'W/N.md' });
+  const text = 'New words and [X](X.md)';
+  await changeAll([{ note, text, path: 'W/N.md', restoredFrom: first.head }]);
+  assert.equal((await texts())['W/N.md'], text);
+});
+
 async function headOf({ fileId }: Note): Promise<string> {
   const { rows } = await database.admin.query<{ head: string }>(
     'select head_revision_id as head from files where id = $1',

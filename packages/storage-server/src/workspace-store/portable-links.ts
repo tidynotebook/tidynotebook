@@ -28,8 +28,10 @@ import {
 } from '../schema.ts';
 import {
   batchesOf,
+  livePathsBefore,
   movedPathsOf,
   targetsOf,
+  withLivePaths,
   type PreparedNotes,
 } from './prepared-notes.ts';
 
@@ -180,7 +182,8 @@ function preparedRewrite(
 
 /**
  * The path of each version that the changeset brings back. The links of its
- * text start at that path, and not at the path that the note has now.
+ * text start at that path, and not at the path that the note has now. A caller
+ * can name a version next to another text, so only the same text counts.
  */
 async function restoredPaths(
   db: NodePgDatabase,
@@ -190,41 +193,56 @@ async function restoredPaths(
   const ids = input.revisions.flatMap(({ restoredFrom }) => restoredFrom ?? []);
   if (ids.length === 0) return new Map();
   const rows = await db
-    .select({ id: revisions.id, path: revisions.path })
+    .select({
+      id: revisions.id,
+      fileId: revisions.fileId,
+      digest: revisions.contentDigest,
+    })
     .from(revisions)
     .where(
       and(eq(revisions.workspaceId, workspaceId), inArray(revisions.id, ids)),
     );
-  return new Map(rows.map(({ id, path }) => [id, path]));
+  const versions = new Map(rows.map((row) => [row.id, row]));
+  const paths = await livePathsBefore(db, workspaceId, ids);
+  return new Map(
+    input.revisions.flatMap(({ id, fileId, content, restoredFrom }) => {
+      const version = versions.get(restoredFrom ?? '');
+      const path = paths.get(restoredFrom ?? '');
+      return path !== undefined &&
+        version?.fileId === fileId &&
+        version.digest === content.digest
+        ? [[id, path] as const]
+        : [];
+    }),
+  );
 }
 
 /** Whether a version comes back at another path than it was written at. */
 function bringsLinks(
   input: AcceptedInput,
-  pathOfVersion: ReadonlyMap<string, string>,
+  restored: ReadonlyMap<string, string>,
 ): boolean {
-  return input.revisions.some(({ restoredFrom, path }) => {
-    const written = pathOfVersion.get(restoredFrom ?? '');
-    return written !== undefined && written !== path;
-  });
+  return input.revisions.some(
+    ({ id, path }) => (restored.get(id) ?? path) !== path,
+  );
 }
 
 /** Where the links of a version start, and the moves that they follow. */
 function linkOrigin(
   revision: StoredRevisionInput,
   currentPath: string | undefined,
-  pathOfVersion: ReadonlyMap<string, string>,
+  restored: ReadonlyMap<string, string>,
   movedPaths: ReadonlyMap<string, string>,
 ): { sourcePath: string; moves: ReadonlyMap<string, string> } {
-  const written = pathOfVersion.get(revision.restoredFrom ?? '');
+  const written = restored.get(revision.id);
   if (written === undefined)
     return { sourcePath: currentPath ?? revision.path, moves: movedPaths };
   // In the text of a version, the path of that version is this note, and the
-  // path that this note has now was free or was another note. The move from
-  // that path can belong to another note, because Trash holds no path.
-  const moves = new Map(movedPaths);
-  if (currentPath !== undefined && moves.get(currentPath) === revision.path)
-    moves.delete(currentPath);
+  // path that this note has now was free or was another note. So the move of
+  // this note does not count, and the moves of the other notes do.
+  const moves = new Map(
+    [...movedPaths].filter(([, to]) => to !== revision.path),
+  );
   if (written === revision.path) moves.delete(written);
   else moves.set(written, revision.path);
   return { sourcePath: written, moves };
@@ -267,7 +285,7 @@ export async function expandMovedReferences(
 ): Promise<Result<AcceptedInput>> {
   const submittedTips = tips(input);
   const submittedIds = [...submittedTips.keys()];
-  const current = await db
+  const stored = await db
     .select({
       fileId: files.id,
       path: files.path,
@@ -279,6 +297,7 @@ export async function expandMovedReferences(
     .where(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, submittedIds)),
     );
+  const current = await withLivePaths(db, workspaceId, stored);
   const currentById = new Map(current.map((row) => [row.fileId, row]));
   const movedPaths = await movedPathsOf(
     db,
@@ -286,9 +305,8 @@ export async function expandMovedReferences(
     current,
     submittedTips,
   );
-  const pathOfVersion = await restoredPaths(db, workspaceId, input);
-  if (movedPaths.size === 0 && !bringsLinks(input, pathOfVersion))
-    return ok(input);
+  const restored = await restoredPaths(db, workspaceId, input);
+  if (movedPaths.size === 0 && !bringsLinks(input, restored)) return ok(input);
   const sourceRows = await linkingNotes(db, client, workspaceId, movedPaths);
   const rewritten: StoredRevisionInput[] = [];
   // The documents that this changeset writes, by file. A rewrite edits the
@@ -308,7 +326,7 @@ export async function expandMovedReferences(
     const { sourcePath, moves } = linkOrigin(
       revision,
       currentById.get(revision.fileId)?.path,
-      pathOfVersion,
+      restored,
       movedPaths,
     );
     const { text } = revision.content;

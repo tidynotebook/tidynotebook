@@ -794,6 +794,14 @@ void test('a version that the app brings back is its own change, and not an undo
   assert.equal(change.file.headRevisionId, byApp.head);
   assert.equal(change.file.restoredFrom, null);
 
-  await restoreNote(store, actor, workspaceId, byApp, words);
+  const undone = await restoreNote(store, actor, workspaceId, byApp, words);
   assert.equal((await newest())?.file.restoredFrom, words);
+
+  const text = 'Later words of the person';
+  await changeNotes(store, actor, workspaceId, [
+    { note: undone, text, path: 'plan.md', restoredFrom: byApp.head },
+  ]);
+  const later = (await newest())?.file;
+  assert.notEqual(later?.headRevisionId, undone.head);
+  assert.equal(later?.restoredFrom, null);
 });

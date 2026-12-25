@@ -14,9 +14,11 @@ AS $function$
     r.link_update,
     f.head_revision_id, f.path, f.deleted,
     -- The app can restore a version too. That is a change of the app, and not an undo of its work.
+    -- A caller can name a version next to another text, so only the same text of the same file counts.
     CASE WHEN (SELECT s.source_id FROM public.app_changes s
       WHERE s.workspace_id = h.workspace_id AND s.changeset_id = h.changeset_id) IS DISTINCT FROM a.source_id
-    THEN h.restored_from END
+    THEN (SELECT v.id FROM public.revisions v WHERE v.workspace_id = h.workspace_id AND v.id = h.restored_from
+      AND v.file_id = h.file_id AND v.content_digest = h.content_digest) END
   FROM (
     -- The page comes from the index first. One more change than the page fills
     -- the place of the change that the cursor names. The conditions are not

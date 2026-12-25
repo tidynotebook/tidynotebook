@@ -11,7 +11,7 @@
  * the same path. It parses every other note itself.
  */
 import { createHash } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import {
@@ -33,7 +33,13 @@ import {
 } from '@tidynotebook/markdown';
 import { movedNoteSizes, portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, readReferences } from '../note-parser.ts';
-import { files, noteDocuments, noteLinks } from '../schema.ts';
+import {
+  files,
+  noteDocuments,
+  noteLinks,
+  revisionParents,
+  revisions,
+} from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
 /** The rows that the search index and the links of one note need. */
@@ -167,6 +173,69 @@ type CurrentFile = {
   readonly deleted: boolean;
 };
 
+/** More deletions than this in a row give no path, so the links stay. */
+const mostDeletions = 100;
+
+/**
+ * The path that each revision has, or the last live path before it when it is
+ * a deletion. A deletion can name a path that the note never had.
+ */
+export async function livePathsBefore(
+  db: NodePgDatabase,
+  workspaceId: string,
+  revisionIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  if (revisionIds.length === 0) return new Map();
+  const { rows } = await db.execute<{ id: string; path: string }>(sql`
+    with recursive line as (
+      select r.id as start, r.id, r.path, r.deleted, 0 as step
+      from ${revisions} r
+      where r.workspace_id = ${workspaceId}::uuid
+        and r.id = any(${sql.param(revisionIds)}::uuid[])
+      union all
+      select l.start, p.id, p.path, p.deleted, l.step + 1
+      from line l
+      join ${revisionParents} e
+        on e.workspace_id = ${workspaceId}::uuid and e.child_id = l.id and e.ordinal = 0
+      join ${revisions} p on p.workspace_id = e.workspace_id and p.id = e.parent_id
+      where l.deleted and l.step < ${mostDeletions}
+    )
+    select start as id, path from line where not deleted`);
+  return new Map(rows.map(({ id, path }) => [id, path]));
+}
+
+/** The files, where each file in Trash has the last path that it lived at. */
+export async function withLivePaths<File extends CurrentFile>(
+  db: NodePgDatabase,
+  workspaceId: string,
+  current: readonly File[],
+): Promise<readonly File[]> {
+  const gone = current.filter(({ deleted }) => deleted);
+  if (gone.length === 0) return current;
+  const heads = await db
+    .select({ fileId: files.id, head: files.headRevisionId })
+    .from(files)
+    .where(
+      and(
+        eq(files.workspaceId, workspaceId),
+        inArray(
+          files.id,
+          gone.map(({ fileId }) => fileId),
+        ),
+      ),
+    );
+  const headOf = new Map(heads.map(({ fileId, head }) => [fileId, head]));
+  const paths = await livePathsBefore(
+    db,
+    workspaceId,
+    heads.flatMap(({ head }) => head ?? []),
+  );
+  return current.map((file) => ({
+    ...file,
+    path: paths.get(headOf.get(file.fileId) ?? '') ?? file.path,
+  }));
+}
+
 /**
  * The new path of each file that lives at another path after the changeset.
  *
@@ -268,10 +337,11 @@ async function planOf(
     const planned = await planChangeset(tx, actor, input, preconditionMode);
     if (planned === null) return null;
     const tips = new Map(planned.revisions.map((tip) => [tip.fileId, tip]));
-    const current = [...planned.heads].map(([fileId, head]) => ({
-      fileId,
-      ...head,
-    }));
+    const current = await withLivePaths(
+      db,
+      workspaceId,
+      [...planned.heads].map(([fileId, head]) => ({ fileId, ...head })),
+    );
     const movedPaths = await movedPathsOf(db, workspaceId, current, tips);
     if (movedPaths.size === 0) return null;
     if (await namesOtherGeneration(db, workspaceId, planned.revisions))
