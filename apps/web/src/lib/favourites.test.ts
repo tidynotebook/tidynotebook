@@ -11,6 +11,11 @@ import type { NoteSummary } from './note-list.ts';
 
 const note = (fileId: string): Favorite => ({ kind: 'note', fileId });
 const folder = (path: string): Favorite => ({ kind: 'folder', path });
+const search: Favorite = {
+  kind: 'search',
+  query: 'tag:idea',
+  name: 'Ideas',
+};
 const summary = (fileId: string, path: string): NoteSummary => ({
   fileId,
   path,
@@ -22,13 +27,14 @@ const summary = (fileId: string, path: string): NoteSummary => ({
 
 await test('a kept copy reads back as it was written', () => {
   const held = {
-    items: [note('a'), folder('Work/Plans')],
+    items: [note('a'), folder('Work/Plans'), search],
     pending: [
       { type: 'add', item: note('b') },
       { type: 'move', item: note('b'), before: note('a') },
       { type: 'move', item: note('a'), before: null },
       { type: 'replace', item: folder('Work'), with: folder('Job') },
       { type: 'remove', item: note('a') },
+      { type: 'add', item: search },
     ],
     batch: { id: 'one', count: 2 },
     round: 3,
@@ -63,6 +69,7 @@ await test('a kept copy keeps what this version can read', () => {
 const list = [
   note('a'),
   folder('Work'),
+  search,
   note('gone'),
   note('b'),
   folder('Old'),

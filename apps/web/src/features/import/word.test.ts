@@ -225,7 +225,7 @@ await test('the forms of Google Docs, LibreOffice and Pages work', async () => {
           '<w:pPr><w:numPr><w:numId w:val="2"/></w:numPr></w:pPr>',
         ),
         style('PreformattedText', 'Preformatted Text'),
-        style('Quotations', 'Quotations'),
+        style('Quotations', 'Block Quotation'),
       ),
       'word/numbering.xml': numbering(
         form(1, level(0, 'none', '')),
@@ -633,7 +633,7 @@ await test('raised and lowered words do not change a value', async () => {
 
 10^(5.2)
 
-xᵃ x^(q) x\\_(max)
+xᵃ x^(q) x_(max)
 
 (a+b)^(q)
 

@@ -85,7 +85,8 @@ function kindOfName(name: string): ParagraphKind | undefined {
   if (name === 'subtitle') return 'text';
   const level = /^heading ([1-9])$/.exec(name)?.[1];
   if (level !== undefined) return { heading: levelOf(Number(level)) };
-  if (/^(?:intense )?quot(?:e|ations)$|^block text$/.test(name)) return 'quote';
+  if (/^(?:intense )?quot(?:e|ations)$|^block (?:text|quotation)$/.test(name))
+    return 'quote';
   return codeName.test(name) ? 'code' : undefined;
 }
 

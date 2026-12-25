@@ -186,3 +186,14 @@ await test('each row has its own id and writes a caret', () => {
     assert.ok(selection.main.head > 6);
   }
 });
+
+await test('a video stands on its own line, and the caret waits for the address', () => {
+  const video = insertCommands.find(({ id }) => id === 'video');
+  assert.ok(video?.spec);
+  for (const [text, expected] of [
+    ['‸', '![](‸)\n'],
+    ['Text ‸', 'Text\n\n![](‸)\n'],
+    ['- ‸\n- b', '- ![](‸)\n\n- b'],
+  ] as const)
+    assert.equal(applied(text, video.spec), expected, text);
+});

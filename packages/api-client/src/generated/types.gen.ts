@@ -1466,7 +1466,7 @@ export type ExpectedHeads = {
 };
 
 /**
- * One note or one folder that a member keeps as a favorite.
+ * One note, one folder or one search that a member keeps as a favorite.
  */
 export type Favorite = {
     kind: 'note';
@@ -1477,6 +1477,16 @@ export type Favorite = {
      * The path of the folder, for example Work/Plans.
      */
     path: string;
+} | {
+    kind: 'search';
+    /**
+     * The search as the member typed it, with no space around it.
+     */
+    query: string;
+    /**
+     * The name that the member gave to the search.
+     */
+    name: string;
 };
 
 /**

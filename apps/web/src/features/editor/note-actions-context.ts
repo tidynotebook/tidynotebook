@@ -33,6 +33,8 @@ export type NoteScreenActions = {
    * open note gives them, so the frame loads no editor code.
    */
   readonly formatRows: () => readonly FormatPaletteRow[];
+  /** The palette rows for the block at the cursor, read as `formatRows`. */
+  readonly blockRows: () => readonly PaletteAction[];
   /** Folds the sections of the open note on this device, or opens them. */
   readonly fold: (action: FoldAction) => void;
   /**

@@ -87,13 +87,13 @@ export function isEditOfAPerson(transaction: Transaction): boolean {
   );
 }
 
-/** The event of a move of whole blocks, which keeps every table whole. */
-export const blockMoveEvent = 'input.format.move';
+/** The event of an edit of whole blocks, which keeps every table whole. */
+export const wholeBlocksEvent = 'input.format.move';
 
 /** Whether an edit can reach into a table and break its structure. */
 export function canBreakTable(transaction: Transaction): boolean {
   return (
-    isEditOfAPerson(transaction) && !transaction.isUserEvent(blockMoveEvent)
+    isEditOfAPerson(transaction) && !transaction.isUserEvent(wholeBlocksEvent)
   );
 }
 
