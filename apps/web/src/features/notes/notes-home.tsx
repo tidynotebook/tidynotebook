@@ -108,10 +108,6 @@ export function NotesHomeView(): ReactNode {
   const total = files.notes.length;
   const online = useOnline();
   const unavailable = files.listUnavailable;
-  const offlineMessage =
-    unavailable && total === 0
-      ? 'Offline. Connect to the internet to load your notes.'
-      : 'Offline. Some notes may need a connection to open.';
   const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const actions = readOnly ? null : (
     <Button
@@ -155,9 +151,14 @@ export function NotesHomeView(): ReactNode {
           }
         />
         {online ? <PlanStorageNotice /> : null}
-        {!online ? (
-          <Notice tone="info" message={offlineMessage} />
-        ) : unavailable ? (
+        {!unavailable ? null : !online ? (
+          total === 0 ? (
+            <Notice
+              tone="info"
+              message="Offline. Connect to the internet to load your notes."
+            />
+          ) : null
+        ) : (
           <Notice
             tone="problem"
             message={
@@ -170,7 +171,7 @@ export function NotesHomeView(): ReactNode {
               Try again
             </Button>
           </Notice>
-        ) : null}
+        )}
         {newNote.error === null ? null : (
           <Notice tone="problem" message={newNote.error} />
         )}

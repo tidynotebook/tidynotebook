@@ -50,6 +50,7 @@ import {
 import type { PublicationScope } from '@tidynotebook/core';
 
 import { copyText } from '../../platform.ts';
+import { useOnline } from '../editor/use-online.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
   closedLinkSentence,
@@ -126,6 +127,26 @@ function ClosedLink({
 
   const sentence = closedLinkSentence(scope, links, Date.now());
   return sentence === null ? null : <Notice message={sentence} />;
+}
+
+function ConnectionNotice(): ReactNode {
+  return useOnline() ? null : (
+    <Notice message="You need a connection to publish." />
+  );
+}
+
+function PublishButton({ busy }: { readonly busy: boolean }): ReactNode {
+  const online = useOnline();
+  return (
+    <Button
+      variant="primary"
+      size="compact"
+      disabled={busy || !online}
+      type="submit"
+    >
+      {busy ? 'Publishing' : 'Publish'}
+    </Button>
+  );
 }
 
 /** Publishes one note or one folder and shows the new link one time. */
@@ -276,6 +297,7 @@ export function PublishDialog({
                 }}
               />
             </Stack>
+            <ConnectionNotice />
             {failure === '' ? null : (
               <Notice tone="problem" message={failure}>
                 {planLimit && role === 'owner' ? <HostedPlanUpgrade /> : null}
@@ -286,14 +308,7 @@ export function PublishDialog({
             <Button variant="secondary" size="compact" onClick={requestClose}>
               Cancel
             </Button>
-            <Button
-              variant="primary"
-              size="compact"
-              disabled={busy}
-              type="submit"
-            >
-              {busy ? 'Publishing' : 'Publish'}
-            </Button>
+            <PublishButton busy={busy} />
           </DialogFooter>
         </Form>
       ) : (
