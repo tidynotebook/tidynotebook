@@ -46,9 +46,13 @@ not follow in these cases:
 - the new folder has other notes, also in Trash
 - the notes go one level up, to the folder above
 - the notes move in parts, more than 15 minutes apart
+- you put a new note in the old folder while you move the notes in parts
 
 The link then stays at the old folder. It shows the notes that stay there, and
 each note that you put with them.
+
+The app cannot see why notes move. If you move the last notes of a folder by
+hand to a new folder, the link goes with them, as with a rename.
 
 When no notes are left in the folder, for example because all of them went to
 Trash, the link shows no notes. If you bring the same notes back, the link shows

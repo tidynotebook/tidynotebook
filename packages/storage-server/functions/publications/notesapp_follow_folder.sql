@@ -6,7 +6,8 @@
 -- device. A folder above the old one is no new name of it, and a note in Trash
 -- there can come back. A note that was in the old folder before the first of
 -- these notes left holds the link. A later one belongs to a new folder with the
--- old name.
+-- old name, except when this device put it there before its last note left. The
+-- person then still uses the old folder.
 --
 -- A link that does not move stays open. When its folder has no notes, the first
 -- notes that come must be its own. Another note closes it, and it stays closed.
@@ -22,6 +23,7 @@ DECLARE
 	v_empty boolean;
 	v_recent timestamptz;
 	v_first_left timestamptz;
+	v_last_left timestamptz;
 	v_left bigint;
 	v_here uuid[];
 	v_there uuid[];
@@ -67,7 +69,8 @@ BEGIN
 				AND NOT f.deleted AND f.head_revision_id IS NOT NULL
 				AND starts_with(f.path, p_folder || '/')
 		);
-		SELECT min(o.left_at), count(*) INTO v_first_left, v_left
+		SELECT min(o.left_at), max(o.left_at), count(*)
+		INTO v_first_left, v_last_left, v_left
 		FROM (
 			SELECT max(s.left_at) AS left_at
 			FROM public.notesapp_note_stays(p_workspace_id, v_there, v_former, v_recent) s
@@ -81,6 +84,22 @@ BEGIN
 			FROM public.notesapp_note_stays(p_workspace_id, v_here, v_former, v_first_left) s
 			WHERE s.came_at < v_first_left
 				AND (s.left_at IS NULL OR s.left_at >= v_first_left)
+		) AND NOT EXISTS (
+			-- This device put a note here before its last note left, or wrote a new one
+			-- in the same change: no rename. A note that comes from another folder in
+			-- the same change can be a second rename.
+			SELECT 1 FROM public.revisions r
+			JOIN public.changesets c
+				ON c.workspace_id = r.workspace_id AND c.id = r.changeset_id
+			WHERE r.workspace_id = p_workspace_id AND r.file_id = ANY(v_here)
+				AND NOT r.deleted AND starts_with(r.path, v_former || '/')
+				AND c.actor_account_id = public.notesapp_current_account()
+				AND c.device_id = p_device_id AND c.server_time >= v_first_left
+				AND (c.server_time < v_last_left OR NOT EXISTS (
+					SELECT 1 FROM public.revisions o
+					WHERE o.workspace_id = r.workspace_id AND o.file_id = r.file_id
+						AND o.server_time < v_last_left
+				))
 		) THEN
 			UPDATE public.publications
 			SET scope_path = p_folder, folder_since = clock_timestamp(), folder_empty = false

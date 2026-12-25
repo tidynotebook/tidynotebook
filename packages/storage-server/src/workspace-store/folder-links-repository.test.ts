@@ -67,9 +67,14 @@ class Workspace {
     this.own = { actor: actorOf(owner, this.id, 'owner'), deviceId: 'laptop' };
   }
 
+  /** Writes each note on a device of its own. */
   async write(...paths: readonly string[]): Promise<void> {
+    for (const path of paths) await this.writeOn(randomUUID(), path);
+  }
+
+  async writeOn(deviceId: string, ...paths: readonly string[]): Promise<void> {
     for (const path of paths) {
-      const input = newNote(this.id, path, path);
+      const input = { ...newNote(this.id, path, path), deviceId };
       const { revisions } = valueOf(
         await commitChangeset(store, this.own.actor, input, input.mutationId),
       );
@@ -258,6 +263,52 @@ void test('a link stays behind when the parts of a rename are more than 15 minut
   await space.move({ 'Trip/b.md': 'Tour/b.md' });
   assert.deepEqual(await link.opens(), []);
   await space.write('Trip/private.md');
+  assert.equal(await link.opens(), 'closed');
+});
+
+void test('a link stays at a folder that the person still uses when its first notes leave', async () => {
+  const space = await workspace('Blog/a.md', 'Blog/b.md');
+  const link = await space.publish('Blog');
+  await space.move({ 'Blog/a.md': 'Archive/a.md' });
+  await space.wait(10);
+  await space.writeOn('laptop', 'Blog/c.md');
+  assert.deepEqual(await link.opens(), ['Blog/b.md', 'Blog/c.md']);
+  await space.move({ 'Blog/b.md': 'Archive/b.md' });
+  await space.write('Archive/secret.md', 'Blog/d.md');
+  assert.deepEqual(await link.opens(), ['Blog/c.md', 'Blog/d.md']);
+});
+
+void test('a link does not follow notes that make room for a new one in the same change', async () => {
+  const space = await workspace('Blog/a.md', 'Blog/b.md');
+  const link = await space.publish('Blog');
+  const created = newNote(space.id, 'Blog/c.md', 'c');
+  const moved = ['a', 'b'].map((name) => {
+    const note = space.note(`Blog/${name}.md`);
+    return updateFileChangeset({
+      workspaceId: space.id,
+      fileId: note.fileId,
+      revisionId: randomUUID(),
+      expectedHead: note.head,
+      path: `Archive/${name}.md`,
+      content: workspaceText(note.path, 1),
+      deleted: false,
+      message: null,
+      ids: submission(),
+    });
+  });
+  const input = {
+    ...created,
+    deviceId: space.own.deviceId,
+    expectedHeads: Object.assign(
+      {},
+      ...[created, ...moved].map(({ expectedHeads }) => expectedHeads),
+    ),
+    revisions: [created, ...moved].flatMap(({ revisions }) => revisions),
+  };
+  valueOf(
+    await commitChangeset(store, space.own.actor, input, input.mutationId),
+  );
+  await space.write('Archive/secret.md', 'Blog/d.md');
   assert.equal(await link.opens(), 'closed');
 });
 
@@ -816,6 +867,14 @@ type Moment = {
   readonly places: Map<string, Place>;
 };
 
+type Touch = {
+  readonly note: string;
+  readonly place: Place;
+  readonly deviceId: string;
+  /** The index of its moment. */
+  readonly moment: number;
+};
+
 type ModelLink = {
   path: string;
   /** The moment in which the link came to its present folder. */
@@ -830,6 +889,8 @@ const isLiveIn = (folder: string, place: Place | undefined) =>
 /** The rule of the folder links, told over a full record of each moment. */
 class Model {
   readonly moments: Moment[] = [{ minute: 0, deviceId: '', places: new Map() }];
+  /** Each change of a note. */
+  readonly touches: Touch[] = [];
   readonly links: ModelLink[] = [];
   minute = 0;
 
@@ -865,7 +926,10 @@ class Model {
     for (const [note, place] of changes)
       if (place === null) places.delete(note);
       else places.set(note, place);
+    const moment = this.moments.length;
     this.moments.push({ minute: this.minute, deviceId, places });
+    for (const [note, place] of changes)
+      if (place !== null) this.touches.push({ note, place, deviceId, moment });
     if (hasRule)
       for (const link of this.links) if (!link.closed) this.#follow(link);
     for (const [note, place] of changes)
@@ -934,9 +998,17 @@ class Model {
     );
     if (leaves.includes(-1)) return null;
     const first = Math.min(...leaves);
-    return this.liveIn(link.path).some((note) =>
-      this.was(first - 1, link.path, note),
-    )
+    const here = this.liveIn(link.path);
+    const stillUsed = this.touches.some(
+      ({ note, place, deviceId, moment }) =>
+        moment >= first &&
+        deviceId === this.moments[last]?.deviceId &&
+        here.includes(note) &&
+        isLiveIn(link.path, place) &&
+        !(moment === last && this.moments[last - 1]?.places.has(note)),
+    );
+    return stillUsed ||
+      here.some((note) => this.was(first - 1, link.path, note))
       ? null
       : to;
   }
@@ -988,11 +1060,12 @@ class Day {
 
   async write(folder = this.#pick(dayFolders)): Promise<void> {
     const name = `${folder}/n${String(this.#told.length)}.md`;
-    this.#told.push(`write ${name}`);
-    await this.#run(() => this.space.write(name));
+    const deviceId = this.#pick(dayDevices);
+    this.#told.push(`${deviceId} writes ${name}`);
+    await this.#run(() => this.space.writeOn(deviceId, name));
     this.model.change(
       new Map([[name, { path: name, deleted: false }]]),
-      'device',
+      deviceId,
       this.#hasRule,
     );
     await this.#check();

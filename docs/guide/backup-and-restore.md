@@ -85,6 +85,14 @@ place of `docker compose` here too.
    the new server has another address, first change `TIDYNOTEBOOK_ORIGIN` in
    `.env`.
 
+5. **Check the published links**
+
+   Each link is again as it was at the time of the backup. A link that you
+   revoked later is open again. Tell each person who publishes notes to look at
+   **Published links**, and to revoke each link that must be closed. Do this
+   before the devices connect, because a device can send notes to a folder that
+   a link shows.
+
 ## Test a backup
 
 A backup is safe only when you know that you can restore it. You can do a test on
