@@ -33,6 +33,7 @@ await test('the menu groups its rows by what they act on', () => {
       ['copy-link', 'share'],
       ['copy-markdown', 'share'],
       ['export', 'share'],
+      ['export-html', 'share'],
       ['print', 'share'],
     ],
   );
@@ -54,6 +55,7 @@ await test('a row with no dialog behind it is absent', () => {
     'copy-link',
     'copy-markdown',
     'export',
+    'export-html',
     'print',
   ]);
 });

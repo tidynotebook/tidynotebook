@@ -405,6 +405,7 @@ export const actionIconNames = [
   'ordered-list',
   'publish',
   'published-links',
+  'share',
   'accounts',
   'quote',
   'rename',

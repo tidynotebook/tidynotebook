@@ -268,6 +268,7 @@ export {
   CopyIcon,
   DownloadIcon,
   PrintIcon,
+  ShareIcon,
   ExpandAllIcon,
   MailIcon,
   FileTextIcon,
@@ -475,3 +476,4 @@ export {
 
 export { frameEdgeHover } from './motion.ts';
 export { Picker } from './picker.tsx';
+export { noteElementLook, noteFileLook } from './note-file-classes.ts';

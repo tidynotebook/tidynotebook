@@ -34,6 +34,7 @@ export type NoteMenuAction =
   | 'open'
   | 'history'
   | 'favourite'
+  | 'share'
   | 'publish'
   | 'rename'
   | 'move'
@@ -42,6 +43,7 @@ export type NoteMenuAction =
   | 'copy-markdown'
   | 'attach-image'
   | 'export'
+  | 'export-html'
   | 'print'
   | 'move-to-trash';
 
@@ -69,6 +71,8 @@ export type NoteMenuOffer = {
   readonly canMove: boolean;
   /** False when the screen holds no Publish dialog. */
   readonly canPublish: boolean;
+  /** False where the browser has no share window. */
+  readonly canShare?: boolean | undefined;
   /** True when the note is a favourite, so the row removes it. */
   readonly favourite?: boolean | undefined;
   /** The menu the rows are for. The header is the default. */
@@ -129,6 +133,13 @@ const allRows: readonly (NoteMenuRow & {
     surfaces: ['header'],
   },
   {
+    id: 'share',
+    label: 'Share…',
+    icon: 'share',
+    group: 'share',
+    surfaces: ['header'],
+  },
+  {
     id: 'publish',
     label: 'Publish',
     icon: 'publish',
@@ -155,6 +166,13 @@ const allRows: readonly (NoteMenuRow & {
     icon: 'export',
     group: 'share',
     surfaces: ['header', 'tree'],
+  },
+  {
+    id: 'export-html',
+    label: 'Export as HTML',
+    icon: 'export',
+    group: 'share',
+    surfaces: ['header'],
   },
   {
     id: 'print',
@@ -196,7 +214,8 @@ export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
       (row) =>
         row.surfaces.includes(surface) &&
         (row.id !== 'move' || offer.canMove) &&
-        (row.id !== 'publish' || offer.canPublish),
+        (row.id !== 'publish' || offer.canPublish) &&
+        (row.id !== 'share' || offer.canShare === true),
     )
     .map(({ id, label, icon, group }) => ({
       id,

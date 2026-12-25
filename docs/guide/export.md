@@ -158,8 +158,26 @@ the export.
 
 ## Export one note
 
-Open the note, select **Note actions**, and then select **Export as Markdown**.
-Your browser downloads the file.
+Open the note, select **Note actions**, and then select one of these:
+
+- **Export as Markdown** downloads the text of the note.
+- **Export as HTML** downloads one file with the look and the pictures of the
+  note. It opens in each browser, also without a connection.
+
+The HTML file has no script and asks no server. It does not have the properties
+and the comments of the note, or the address of another note. A picture of
+another website is a link. A diagram shows its source. The file takes 15 MB of
+pictures, and a message tells you when a picture is not in the file.
+
+## Share a note with another app
+
+Open the note, select **Note actions**, and then select **Share…**. Select
+**Text** for the words of the note, or **File** for the HTML file. Then select
+**Share** and choose the app. Nothing leaves your device before you choose.
+
+You see **Share…** only if your browser has a share window. Most phones have
+one. To give a person a link in place of a copy, [publish the
+note](published-links.md).
 
 ## Export all your notes
 

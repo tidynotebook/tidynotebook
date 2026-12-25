@@ -58,6 +58,8 @@ const note: NoteScreenActions = {
   makeTask: null,
   attachImage: null,
   exportMarkdown: null,
+  exportHtml: () => {},
+  share: null,
   printNote: () => {},
   copyMarkdown: null,
   publish: null,
@@ -113,6 +115,7 @@ await test('a note gives only the actions that it offers', () => {
       'history',
       'favourite-note',
       'heading-link',
+      'export-note-html',
       'print-note',
     ],
   );

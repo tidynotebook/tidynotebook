@@ -132,7 +132,8 @@ Open the note and select **Note actions** at the top of the page:
 - **Make a copy** makes a second note with the same text.
 - **Copy link** copies a link for you and the members of the workspace.
 - **Copy as Markdown** copies the text.
-- **Export as Markdown** downloads the note as a file.
+- **Share…** gives the text or a file of the note to another app of your device.
+- **Export as Markdown** and **Export as HTML** download the note as a file.
 - **Print note** prints it, or saves it as a PDF.
 - **Version history** shows [older versions](saving-and-history.md).
 - **Publish** makes a [link for other people](published-links.md).

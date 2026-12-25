@@ -194,6 +194,12 @@ function noteActions(
       keywords: 'export download save file markdown',
       icon: 'export',
     }),
+    ...offered(note.exportHtml, {
+      id: 'export-note-html',
+      label: 'Export this note as HTML',
+      keywords: 'export download save file html web page',
+      icon: 'export',
+    }),
     ...offered(note.printNote, {
       id: 'print-note',
       label: 'Print note',
@@ -205,6 +211,12 @@ function noteActions(
       label: 'Copy this note as Markdown',
       keywords: 'copy clipboard markdown text whole all source',
       icon: 'copy-markdown',
+    }),
+    ...offered(note.share, {
+      id: 'share-note',
+      label: 'Share this note with another app',
+      keywords: 'share send message mail text file',
+      icon: 'share',
     }),
     ...offered(note.publish, {
       id: 'publish-note',
