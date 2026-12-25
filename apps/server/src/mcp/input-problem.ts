@@ -139,6 +139,7 @@ function variantProblems(
   variants: readonly Fields[],
   value: unknown,
   path: string,
+  exclusive: boolean,
 ): readonly Problem[] {
   const selector = selectorOf(variants);
   if (selector !== undefined) {
@@ -172,7 +173,7 @@ function variantProblems(
   if (matching.length === 1) return [];
   if (matching.length > 1) {
     const names = [...new Set(matching.flatMap(({ required }) => required))];
-    return names.length < 2
+    return names.length < 2 || !exclusive
       ? []
       : [other(`Give only one of ${words(names, 'or')}.`)];
   }
@@ -313,7 +314,9 @@ function problemsOf(
     (schema.properties !== undefined || schema.required !== undefined)
       ? objectProblems(schema, fieldsOf(value), path)
       : []),
-    ...(variants.length === 0 ? [] : variantProblems(variants, value, path)),
+    ...(variants.length === 0
+      ? []
+      : variantProblems(variants, value, path, schema.anyOf === undefined)),
     ...(Array.isArray(value) && schema.items !== undefined
       ? value
           .slice(0, 100)

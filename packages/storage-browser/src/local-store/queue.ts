@@ -9,15 +9,12 @@
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
-import {
-  observedOf,
-  type LocalChange,
-  type LocalConflict,
-  type LocalStore,
-  type ObservedSave,
-  type QueueEntry,
+import type {
+  LocalChange,
+  LocalConflict,
+  LocalStore,
+  QueueEntry,
 } from '@tidynotebook/sync';
-import { observeDocument, observedCovers } from '@tidynotebook/note-document';
 import {
   accountRange,
   guard,
@@ -35,7 +32,6 @@ import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
-  readDocumentRow,
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
@@ -43,6 +39,7 @@ import {
   dropSupersededSaves,
   moveChildrenOffParked,
   queueRowsOf,
+  readParkedWork,
 } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
@@ -61,7 +58,7 @@ export type QueueSlice = Pick<
   | 'noteFailedTry'
   | 'markConflict'
   | 'discardQueueEntry'
-  | 'parkedWorkHeld'
+  | 'parkedWork'
   | 'reparentQueueEntry'
   | 'acknowledge'
   | 'listLocalConflicts'
@@ -561,48 +558,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const change of changes) publish(change);
     },
 
-    parkedWorkHeld(
-      accountId: string,
-      workspaceId: string,
-      mutationId: string,
-      fileId: string,
-    ): Promise<number | null> {
-      return guard('reading the work of a parked save', () =>
-        db.transaction(
-          'r',
-          [tables.queue, tables.documents, tables.documentUpdates],
-          async () => {
-            const entry = await queueEntryOf(accountId, mutationId);
-            if (
-              entry === null ||
-              entry.workspaceId !== workspaceId ||
-              entry.state !== 'conflict'
-            )
-              return null;
-            const revisions = entry.input.revisions.filter(
-              (revision) => revision.fileId === fileId,
-            );
-            const row = await readDocumentRow(tables, {
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId,
-            });
-            if (row === null || revisions.length === 0) return null;
-            const held: ObservedSave = {
-              epoch: row.epoch,
-              state: observeDocument(row.bytes),
-            };
-            return revisions.every((revision) => {
-              const saved = observedOf(revision);
-              return saved !== null && observedCovers(held, saved);
-            })
-              ? row.epoch
-              : null;
-          },
-        ),
-      );
-    },
+    parkedWork: (...args) => readParkedWork(ctx, ...args),
 
     async reparentQueueEntry(
       accountId: string,

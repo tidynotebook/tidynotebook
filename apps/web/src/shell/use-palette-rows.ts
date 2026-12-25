@@ -1,6 +1,5 @@
 /** The rows that the palette lists for the text of its field. */
 import { useCallback, useMemo } from 'react';
-import type { NoteSignals } from '@tidynotebook/core';
 import { deadlineLabel } from '../features/tasks/date-labels.ts';
 import { taskDeadlineList } from '../features/tasks/lists.ts';
 import type { useTasks } from '../features/tasks/use-tasks.ts';
@@ -20,7 +19,11 @@ import {
   recentNotes,
   type RankedActions,
 } from '../lib/palette-ranking.ts';
+import { filterChoices } from '../lib/palette-filters.ts';
+import { readFilters, type NoteSignals } from '@tidynotebook/core';
+import type { TagNotes } from '@tidynotebook/sync';
 import type { Row } from './palette-row.tsx';
+import { searchAddress } from '../lib/search-address.ts';
 import type { PaletteNoteStep } from './use-palette-note.ts';
 
 /** How many notes the list can hold at once. */
@@ -53,6 +56,12 @@ export function groupLabel(
   if (row.kind === 'action') return stepLabel ?? 'Actions';
   if (row.kind === 'note') return recent ? 'Recent notes' : 'Notes';
   if (row.kind === 'task') return 'Tasks';
+  if (row.kind === 'filter')
+    return row.choice.name === 'in'
+      ? 'Folders'
+      : row.choice.name === 'tag'
+        ? 'Tags'
+        : 'Filters';
   return stepLabel ?? null;
 }
 
@@ -82,6 +91,7 @@ export function markOf(list: readonly Row[], chosen: string | null): number {
 export function usePaletteRows({
   query,
   hits,
+  tags,
   notes,
   signals,
   openFileId,
@@ -93,6 +103,7 @@ export function usePaletteRows({
 }: {
   readonly query: string;
   readonly hits: readonly PaletteHit[];
+  readonly tags: readonly TagNotes[];
   readonly notes: readonly PaletteNote[];
   readonly signals: ReadonlyMap<string, NoteSignals>;
   readonly openFileId: string | null;
@@ -153,7 +164,31 @@ export function usePaletteRows({
           ),
           ...actions.map(actionRow),
         ];
-      const ranked = rankActions(text, actions);
+      const typing = filterChoices(text, notes, tags);
+      const filterRows = (typing?.choices ?? []).map((choice): Row => ({
+        kind: 'filter',
+        id: `palette-filter-${encodeURIComponent(choice.label)}`,
+        choice,
+      }));
+      const matches = rankNotes(text, notes, found, noteLimit, signals);
+      const noteRows: readonly Row[] =
+        matches.length === 0
+          ? []
+          : [
+              ...matches.map(noteRow),
+              {
+                kind: 'page',
+                id: 'palette-search-page',
+                to: searchAddress(workspaceId, { query: text, sort: 'match' }),
+              },
+            ];
+      const { text: words, filters } = readFilters(text);
+      // A filter asks for notes, so no action and no task answers it.
+      if (filters.length > 0 || words === '')
+        return typing?.exact === true
+          ? [...noteRows, ...filterRows]
+          : [...filterRows, ...noteRows];
+      const ranked = rankActions(words, actions);
       const actionRows = actionRowsOf(ranked);
       const addTask = actions.find((action) => action.id === 'add-task');
       const suggestion: readonly Row[] =
@@ -167,14 +202,33 @@ export function usePaletteRows({
                 suggested: true,
               },
             ];
-      const noteRows = rankNotes(text, notes, found, noteLimit, signals).map(
-        noteRow,
-      );
       return ranked.sure
-        ? [...actionRows, ...suggestion, ...noteRows, ...taskRows(text)]
-        : [...suggestion, ...noteRows, ...taskRows(text), ...actionRows];
+        ? [
+            ...filterRows,
+            ...actionRows,
+            ...suggestion,
+            ...noteRows,
+            ...taskRows(words),
+          ]
+        : [
+            ...filterRows,
+            ...suggestion,
+            ...noteRows,
+            ...taskRows(words),
+            ...actionRows,
+          ];
     },
-    [noteStep, choices, notes, signals, openFileId, actions, taskRows],
+    [
+      noteStep,
+      choices,
+      notes,
+      tags,
+      signals,
+      openFileId,
+      actions,
+      taskRows,
+      workspaceId,
+    ],
   );
   const rows = useMemo(() => build(query, hits), [build, query, hits]);
   return { rows, build };

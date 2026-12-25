@@ -15,6 +15,7 @@ import {
   type LocalWorkspaceFiles,
   type LocalStore,
   type NoteDocument,
+  type ParkedWork,
   type QueueEntry,
   type RecoveryInput,
   type RecoveryRecord,
@@ -344,8 +345,8 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  parkedWorkHeld(): Promise<number | null> {
-    return Promise.resolve(null);
+  parkedWork(): Promise<ParkedWork> {
+    return Promise.resolve({ kind: 'text' });
   }
 
   reparentQueueEntry(

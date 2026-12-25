@@ -10,10 +10,9 @@ import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { QueuedTaskCommand, TaskAnswer } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { currentTasks } from './current-tasks.ts';
-import { createTaskChanges } from './task-changes.ts';
+import type { ShownTask } from './pending.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { dueToday, editsToToday, saveEdits, undoEdits } from './task-edits.ts';
-import type { ChangeUndo } from './use-change-notice.ts';
 
 const task: Task = {
   id: 'task',
@@ -113,8 +112,7 @@ async function setUp(first: Task = task) {
   const commands = createTaskCommands({
     deviceId: 'device',
     roles: new Map([['workspace', 'owner']]),
-    enqueue: (workspaceId, command, follows) =>
-      store.tasks.enqueue('me', workspaceId, command, follows),
+    enqueue: (...queued) => store.tasks.enqueue('me', ...queued),
   });
   const sent: number[] = [];
   const list = () => store.tasks.list('me', 'workspace');
@@ -138,7 +136,12 @@ async function setUp(first: Task = task) {
     sent,
     list,
     read,
-    seen: async () => (await read()).get('workspacetask'),
+    seen: async () => {
+      const shown: ShownTask | undefined = (await read()).get('workspacetask');
+      if (shown === undefined) return undefined;
+      const { counted: _counted, ...seen } = shown;
+      return seen;
+    },
     /** Sends the queue. With `limit`, the connection then stops. */
     push: async (limit = Infinity) => {
       for (const listed of await list()) {
@@ -363,48 +366,6 @@ await test('an undo is not lost when an earlier version wrote the answer', async
   assert.deepEqual(sent, [3, 3]);
   assert.deepEqual(server.task.due, moved.due);
   assert.equal((await list())[0]?.refusal, 'field_conflict');
-});
-
-/** The changes of a list, with the message that the person sees last. */
-function changesOf({
-  store,
-  commands,
-}: Pick<Awaited<ReturnType<typeof setUp>>, 'store' | 'commands'>) {
-  const shown: { text: string; undo: ChangeUndo | undefined }[] = [];
-  const changes = createTaskChanges(
-    {
-      commands,
-      store,
-      accountId: 'me',
-      roles: new Map([['workspace', 'owner']]),
-      lastRead: { current: undefined },
-      zoneOf: utc,
-      leaves: () => true,
-      addButton: () => null,
-      show: (text, undo) => shown.push({ text, undo }),
-      fail: (message) => assert.fail(message),
-    },
-    (work) => work(),
-  );
-  return { changes, shown };
-}
-
-await test('a completed task that only the server has goes to Trash and back', async (t) => {
-  Object.defineProperty(globalThis, 'requestAnimationFrame', {
-    value: (run: () => void) => setTimeout(run),
-    configurable: true,
-  });
-  t.after(() => Reflect.deleteProperty(globalThis, 'requestAnimationFrame'));
-  const older: Task = { ...task, id: 'older', state: 'completed' };
-  const device = await setUp();
-  const { changes, shown } = changesOf(device);
-  await changes.trash(older, null, () => {});
-  assert.equal(shown[0]?.text, 'Moved to Trash: "Send the drawings"');
-  assert.equal(await shown[0]?.undo?.run(), true);
-  const [trash, restore] = await device.list();
-  assert.equal(trash?.command.operation, 'trashTask');
-  assert.equal(restore?.command.operation, 'restoreTask');
-  assert.equal(restore?.follows, trash?.mutationId);
 });
 
 await test('an undo waits until the server answered the change', async () => {

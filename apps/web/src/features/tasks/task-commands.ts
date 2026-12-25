@@ -11,6 +11,7 @@ import type {
   UpdateTaskInput,
 } from '@tidynotebook/api-client';
 import type { QueuedTaskCommand } from '@tidynotebook/sync';
+import type { ShownTask } from './pending.ts';
 
 export type TaskCommandPorts = {
   readonly deviceId: string;
@@ -21,6 +22,7 @@ export type TaskCommandPorts = {
         workspaceId: string,
         command: QueuedTaskCommand,
         follows?: string,
+        counted?: readonly string[],
       ) => Promise<unknown>)
     | null;
 };
@@ -50,17 +52,18 @@ export function createTaskCommands({
     workspaceId: string,
     command: QueuedTaskCommand,
     follows?: string,
+    counted?: readonly string[],
   ) {
     const role = writerRole(workspaceId);
     if (!enqueue || !role) throw new Error('This workspace is read only.');
-    await enqueue(workspaceId, command, follows);
+    await enqueue(workspaceId, command, follows, counted);
     return role;
   }
 
+  /** Changes a task. `task` is the copy that the person saw. */
   function update(
-    task: Task,
+    task: ShownTask,
     command: UpdateTaskInput['command'],
-    seenRevision = task.revision,
     { mutationId, follows }: CommandLink = {},
   ) {
     return write(
@@ -68,9 +71,10 @@ export function createTaskCommands({
       {
         operation: 'updateTask',
         taskId: task.id,
-        body: { ...ids(mutationId), seenRevision, command },
+        body: { ...ids(mutationId), seenRevision: task.revision, command },
       },
       follows,
+      task.counted,
     );
   }
 

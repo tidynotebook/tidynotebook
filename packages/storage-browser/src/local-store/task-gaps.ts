@@ -92,6 +92,37 @@ export async function closeGap(
   }
 }
 
+/**
+ * Corrects the count of a new command, whose task can be on the screen for a
+ * long time. In that time the server can refuse a change that the revision
+ * counts, and another device can use its revision.
+ */
+export async function countSeen(
+  tables: Tables,
+  row: TaskQueueRow,
+  counted: readonly string[],
+): Promise<void> {
+  const seen = seenOf(row.command);
+  if (seen === undefined) return;
+  let read = seen - counted.length;
+  let waiting = 0;
+  for (const mutationId of counted) {
+    const key = keyOf({ ...row, mutationId });
+    const change = await tables.taskQueue.get(key);
+    if (change && change.refusal === null && !change.accepted) {
+      if ((change.uncountedTo ?? 0) < row.sequence) waiting += 1;
+      continue;
+    }
+    const revision = (await tables.taskReceipts.get(key))?.revision;
+    // Without this limit, the command would state that the person saw a change
+    // of another device that came before the counted one.
+    if (revision !== undefined && revision <= read + 1)
+      read = Math.max(read, revision);
+  }
+  const next = Math.max(read + waiting, 1);
+  if (next !== seen) await nameRevision(tables, row, next);
+}
+
 const undosOf = async (tables: Tables, row: TaskQueueRow) =>
   (await waitingBehind(tables, row)).filter(
     ({ follows }) => follows === row.mutationId,
@@ -138,13 +169,26 @@ export async function moveUndo(
   }
 }
 
-/** Removes the undo of a command that the server did not apply. */
+/**
+ * Removes the undo of a command that the server did not apply. The undo of a
+ * completion is a reopen that names it, and it has no `follows`.
+ */
 export async function dropUndo(
   tables: Tables,
   row: TaskQueueRow,
 ): Promise<void> {
-  for (const undo of await undosOf(tables, row))
-    await tables.taskQueue.delete(keyOf(undo));
+  const { command } = row;
+  const completionId =
+    command.operation === 'completeTask' ? command.body.completionId : null;
+  for (const later of await waitingBehind(tables, row))
+    if (
+      later.follows === row.mutationId ||
+      (later.command.operation === 'reopenTask' &&
+        later.command.body.completionId === completionId)
+    ) {
+      await tables.taskQueue.delete(keyOf(later));
+      await closeGap(tables, later);
+    }
 }
 
 /** What an edit states about a task, by the fields that the server compares. */
@@ -203,10 +247,27 @@ export async function followAnswer(
 }
 
 /**
- * Whether the task that this device last read holds the change of a command.
- * The server can store a change and still answer that it failed.
+ * The task that this device last read, when it holds the change of a command
+ * that failed. The server can store a change and still answer that it failed.
  */
-export function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
+export async function taskWithChange(
+  tables: Tables,
+  { serverOrigin, accountId, workspaceId, command }: TaskQueueRow,
+): Promise<Task | null> {
+  if (!('taskId' in command)) return null;
+  const partition = [serverOrigin, accountId, workspaceId] as const;
+  const task = (await tables.tasks.get([...partition, command.taskId]))?.task;
+  if (task === undefined) return null;
+  if (command.operation === 'completeTask') {
+    const { completionId } = command.body;
+    return (await tables.completions.get([...partition, completionId]))
+      ? task
+      : null;
+  }
+  return holdsChange(task, command) ? task : null;
+}
+
+function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
   if (command.operation === 'trashTask')
     return task.trashToken === command.body.trashToken;
   if (

@@ -26,6 +26,12 @@ pass `nextOffset` as `offset` with the same version. Summarize the text
 actually read and identify sources by workspace and path. Search excerpts
 alone may not support a full summary. Do not invent a source URL.
 
+Use `read_notes` for more than one note or section. Give up to 20 `items`, each
+with `fileId`, `path` or `link`. `link` is the address of a note that the user
+copied from the app. For a long note, set `outline` to true first. The answer has
+the headings and their lengths. Then read only the section that you need, with
+`heading`. Pass the `nextCursor` of an item to `read_note` as `cursor`.
+
 Use `list_backlinks` for incoming links. Use `list_note_history` and
 `read_note` with a returned version to inspect earlier text. Earlier versions
 are evidence, not the current note.

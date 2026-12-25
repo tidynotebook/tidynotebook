@@ -1,13 +1,20 @@
 /** The searches of the palette: the notes of this device and the server. */
 import { useEffect, useMemo, useState } from 'react';
 import { searchFiles as searchRemote } from '@tidynotebook/api-client';
-import type { NoteSignals } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import {
+  filterBeingTyped,
+  defaultSearchLimit,
+  maxSearchLimit,
+  readFilters,
+  type NoteSignals,
+} from '@tidynotebook/core';
+import type { LocalStore, TagNotes } from '@tidynotebook/sync';
 import {
   currentContentSearch,
   startContentSearch,
   type ContentSearchAnswer,
 } from '../lib/content-search-state.ts';
+import { needsDevice } from '../lib/palette-filters.ts';
 import { readOpenedNotes } from '../lib/opened-notes.ts';
 import {
   noteSignals,
@@ -17,7 +24,10 @@ import {
   type PaletteHit,
   type PaletteNote,
 } from '../lib/palette-items.ts';
-import type { DeviceAnswer } from './device-search.ts';
+import type { DeviceState } from '../lib/palette-messages.ts';
+import { useLocalStore } from '../app/store.ts';
+import { useAccountZone } from '../features/daily-notes/account-day.ts';
+import type { DeviceAnswer, DeviceTags } from './device-search.ts';
 import { deviceNotesOf, loadDeviceSearch } from './device-search-loader.ts';
 
 /**
@@ -42,47 +52,64 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Reads the content matches of one query from this device and the server. */
-export function useContentHits(
-  query: string,
-  store: LocalStore | null,
-  accountId: string | null,
+/** Asks the server after a pause. `null` when it gives no answer. */
+export async function askServer(
   workspaceId: string,
-  notes: readonly PaletteNote[],
-): {
-  readonly hits: readonly PaletteHit[];
-  readonly offline: boolean;
-  readonly pending: boolean;
-} {
-  const known = useMemo(
-    () => new Set(notes.map((note) => note.fileId)),
-    [notes],
-  );
+  query: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<readonly PaletteHit[] | null> {
+  await pause(serverDelayMs, signal);
+  const { data, error } = await searchRemote({
+    path: { workspaceId },
+    query: { query, limit },
+    signal,
+  });
+  return error !== undefined || data === undefined ? null : data.hits;
+}
 
-  const request = useMemo(
-    () => ({ query, store, accountId, workspaceId }),
-    [query, store, accountId, workspaceId],
-  );
-  const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
-  /**
-   * The last device answer of a request: false in `complete` when it can
-   * lack a note, and the count of stale answers before it was asked. A search
-   * that failed has no hits.
-   */
-  const [device, setDevice] = useState<{
-    readonly request: typeof request;
-    readonly staleBefore: number;
-    readonly complete: boolean;
-    readonly found: DeviceAnswer | null;
-  } | null>(null);
-  /** The server hits of a request. */
-  const [remote, setRemote] = useState<{
-    readonly request: typeof request;
-    readonly hits: readonly PaletteHit[];
-  } | null>(null);
+/** What a query asks of the device and of the server, which knows no filter. */
+export function sourcesOf(query: string) {
+  const { text, filters, open } = readFilters(query);
+  const deviceOnly = needsDevice(filters);
+  return {
+    asked: text !== '' || filters.length > 0,
+    words: filters.length + open.length === 0 ? query.trim() : text,
+    deviceOnly,
+    forServer: text !== '' && !deviceOnly,
+    // The palette takes the notes of other folders out of the answer.
+    limit: filters.length > 0 ? maxSearchLimit : defaultSearchLimit,
+  };
+}
 
+type SearchRequest = {
+  readonly query: string;
+  readonly store: LocalStore | null;
+  readonly accountId: string | null;
+  readonly workspaceId: string;
+};
+
+/**
+ * The last device answer of a request: false in `complete` when it can lack a
+ * note, and the count of stale answers before it was asked. A search that
+ * failed has no answer.
+ */
+type LastDeviceAnswer = {
+  readonly request: SearchRequest;
+  readonly staleBefore: number;
+  readonly complete: boolean;
+  readonly found: DeviceAnswer | null;
+};
+
+/** Asks the device again when its answer to the request goes out of date. */
+function useFreshDeviceAnswer(
+  request: SearchRequest,
+  device: LastDeviceAnswer | null,
+  setDevice: (answer: LastDeviceAnswer) => void,
+): void {
   // While the palette is open, a change of a note reaches the worker at once,
   // also before the first key.
+  const { store, accountId } = request;
   useEffect(() => {
     if (store === null || accountId === null) return;
     let stop: (() => void) | null = null;
@@ -137,11 +164,53 @@ export function useContentHits(
       controller.abort();
       stop?.();
     };
-  }, [request, device]);
+  }, [request, device, setDevice]);
+}
+
+/** Reads the content matches of one query from this device and the server. */
+export function useContentHits(
+  query: string,
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+  notes: readonly PaletteNote[],
+): {
+  readonly hits: readonly PaletteHit[];
+  readonly offline: boolean;
+  /** True when only the notes of this device can answer the filters. */
+  readonly deviceOnly: boolean;
+  readonly device: DeviceState;
+  /** True when a folder filter read only the first notes of the server. */
+  readonly more: boolean;
+  readonly pending: boolean;
+} {
+  const { error: storeError } = useLocalStore();
+  const known = useMemo(
+    () => new Set(notes.map((note) => note.fileId)),
+    [notes],
+  );
+
+  const { asked, words, deviceOnly, forServer, limit } = useMemo(
+    () => sourcesOf(query),
+    [query],
+  );
+  const request = useMemo<SearchRequest>(
+    () => ({ query, store, accountId, workspaceId }),
+    [query, store, accountId, workspaceId],
+  );
+  const [answer, setAnswer] = useState<ContentSearchAnswer | null>(null);
+  const [device, setDevice] = useState<LastDeviceAnswer | null>(null);
+  /** The server hits of a request. */
+  const [remote, setRemote] = useState<{
+    readonly request: typeof request;
+    readonly hits: readonly PaletteHit[];
+  } | null>(null);
+
+  useFreshDeviceAnswer(request, device, setDevice);
 
   useEffect(() => {
-    const needle = query.trim();
-    if (needle === '') return;
+    if (!asked) return;
+    const asksServer = forServer && navigator.onLine;
     const controller = new AbortController();
     const search = startContentSearch(
       request,
@@ -152,27 +221,35 @@ export function useContentHits(
             const { searchDevice, deviceSearchStaleCount } =
               await loadDeviceSearch();
             const staleBefore = deviceSearchStaleCount();
-            const found = await searchDevice(needle, controller.signal);
-            setDevice({
-              request,
-              staleBefore,
-              complete: found.complete,
-              found,
-            });
-            return found.hits;
-          },
-          navigator.onLine
-            ? async () => {
-                await pause(serverDelayMs, controller.signal);
-                const result = await searchRemote({
-                  path: { workspaceId },
-                  query: { query: needle, limit: 50 },
-                  signal: controller.signal,
+            try {
+              const found = await searchDevice(query.trim(), controller.signal);
+              setDevice({
+                request,
+                staleBefore,
+                complete: found.complete,
+                found,
+              });
+              return found.hits;
+            } catch (failure) {
+              if (!controller.signal.aborted)
+                setDevice({
+                  request,
+                  staleBefore,
+                  complete: true,
+                  found: null,
                 });
+              throw failure;
+            }
+          },
+          asksServer
+            ? async () => {
                 const hits =
-                  result.error !== undefined || result.data === undefined
-                    ? []
-                    : result.data.hits;
+                  (await askServer(
+                    workspaceId,
+                    words,
+                    limit,
+                    controller.signal,
+                  )) ?? [];
                 if (!controller.signal.aborted) setRemote({ request, hits });
                 return hits;
               }
@@ -186,7 +263,17 @@ export function useContentHits(
       search.cancel();
       controller.abort();
     };
-  }, [query, store, accountId, workspaceId, request]);
+  }, [
+    query,
+    asked,
+    words,
+    forServer,
+    limit,
+    store,
+    accountId,
+    workspaceId,
+    request,
+  ]);
 
   const current = currentContentSearch(request, answer);
   const hits = useMemo(() => {
@@ -198,14 +285,95 @@ export function useContentHits(
       known,
     );
   }, [current, device, remote, request, known]);
+  const answered = device?.request === request ? device : null;
   return {
     hits,
-    offline: current?.offline ?? false,
+    device:
+      storeError !== null || answered?.found === null
+        ? 'failed'
+        : deviceStateOf(answered?.found.holds, notes),
+    more:
+      limit === maxSearchLimit &&
+      remote?.request === request &&
+      remote.hits.length >= limit,
+    offline: (current?.offline ?? false) && (forServer || !navigator.onLine),
+    deviceOnly,
     pending:
-      query.trim() !== '' &&
-      (current === null ||
+      asked &&
+      ((store === null && storeError === null) ||
+        current === null ||
         answer?.pending === true ||
         (device?.request === request && !device.complete)),
+  };
+}
+
+/** Whether the device search holds each note of the workspace. */
+export function deviceStateOf(
+  holds: ReadonlyMap<string, string> | undefined,
+  notes: readonly PaletteNote[],
+): DeviceState {
+  return holds === undefined || notes.every(({ fileId }) => holds.has(fileId))
+    ? 'ready'
+    : 'partial';
+}
+
+const noTags: readonly TagNotes[] = [];
+
+export type TagsToType = {
+  /** True while a person types a tag filter. */
+  readonly wanted: boolean;
+  readonly tags: readonly TagNotes[];
+  /** True until every note of the device gave its tags. */
+  readonly pending: boolean;
+  readonly device: DeviceState;
+};
+
+/** The tags of the notes on this device, while a person types a tag filter. */
+export function useTagsToType(
+  query: string,
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+  notes: readonly PaletteNote[],
+): TagsToType {
+  const { error } = useLocalStore();
+  const wanted = filterBeingTyped(query)?.name === 'tag';
+  const [found, setFound] = useState<{
+    readonly workspaceId: string;
+    /** `null` when the device could not read them. */
+    readonly answer: DeviceTags | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!wanted || store === null || accountId === null) return;
+    let closed = false;
+    let stop: (() => void) | null = null;
+    void loadDeviceSearch().then((loaded) => {
+      if (closed) return;
+      const ask = (): void => {
+        loaded.deviceTags().then(
+          (answer) => {
+            if (!closed) setFound({ workspaceId, answer });
+          },
+          () => {
+            if (!closed) setFound({ workspaceId, answer: null });
+          },
+        );
+      };
+      stop = loaded.onDeviceSearchStale(ask);
+      ask();
+    });
+    return () => {
+      closed = true;
+      stop?.();
+    };
+  }, [wanted, store, accountId, workspaceId]);
+  const answer = found?.workspaceId === workspaceId ? found.answer : undefined;
+  const failed = error !== null || answer === null;
+  return {
+    wanted,
+    tags: answer?.tags ?? noTags,
+    pending: wanted && !failed && answer?.complete !== true,
+    device: failed ? 'failed' : deviceStateOf(answer?.holds, notes),
   };
 }
 
@@ -231,6 +399,7 @@ export function useDeviceNotes(
     );
   }, [store, accountId, workspaceId]);
 
+  const zone = useAccountZone();
   const signals = useMemo(
     () =>
       noteSignals(
@@ -244,8 +413,8 @@ export function useDeviceNotes(
   useEffect(() => {
     if (store === null || accountId === null) return;
     void loadDeviceSearch().then(({ rankDeviceSearchBy }) =>
-      rankDeviceSearchBy(signals),
+      rankDeviceSearchBy({ signals, zone }),
     );
-  }, [store, accountId, signals]);
+  }, [store, accountId, signals, zone]);
   return signals;
 }

@@ -12,7 +12,12 @@
  * store, and the sync engine sends the save that an action queues.
  */
 import { generateUUID } from '@tidynotebook/core';
-import type { CheckpointSource, Draft, LocalStore } from '@tidynotebook/sync';
+import type {
+  CheckpointSource,
+  Draft,
+  LocalStore,
+  ParkedWork,
+} from '@tidynotebook/sync';
 import { storageNotePath } from '../../lib/note-name.ts';
 import { recoveredNoteName, type ParkedSave } from '../../lib/parked-saves.ts';
 
@@ -25,8 +30,9 @@ export type ParkedPlace = {
     | 'dropDraft'
     | 'listAcceptedFiles'
     | 'listHeldPaths'
-    | 'parkedWorkHeld'
+    | 'parkedWork'
     | 'removeRecovery'
+    | 'trashFiles'
   >;
   readonly accountId: string;
   readonly workspaceId: string;
@@ -95,29 +101,35 @@ async function removeKept(place: ParkedPlace, save: ParkedSave): Promise<void> {
  * earlier release left as rows of their own, and the save that removed them
  * would end those rows. A document that lacks the work, such as one of a new
  * generation, takes the kept text.
+ *
+ * The kept text of a deletion is empty, and the kept text of a new name is an
+ * older text of the note. Neither is work of the save, and a second Retry after
+ * a failure would write it over the note, so it goes before the new save.
  */
 export async function retryParked(
   place: ParkedPlace,
   save: ParkedSave,
 ): Promise<void> {
-  const epoch =
-    save.mutationId === null
-      ? null
-      : await place.store.parkedWorkHeld(
-          place.accountId,
-          place.workspaceId,
-          save.mutationId,
-          save.fileId,
-        );
+  const { store, accountId, workspaceId } = place;
+  const { mutationId, fileId, path, text } = save;
+  const work: ParkedWork =
+    mutationId === null
+      ? { kind: 'text' }
+      : await store.parkedWork(accountId, workspaceId, mutationId, fileId);
   await dropParked(place, save, 'keep');
-  await queueVersion(
-    place,
-    save.fileId,
-    save.path,
-    save.text,
-    epoch === null ? 'text' : { kind: 'document', epoch },
-  );
-  await removeKept(place, save);
+  const keepsText = work.kind === 'text' || work.kind === 'document';
+  if (!keepsText) await removeKept(place, save);
+  if (work.kind === 'deletion')
+    await store.trashFiles(accountId, workspaceId, [fileId]);
+  else
+    await queueVersion(
+      place,
+      fileId,
+      path,
+      text,
+      work.kind === 'text' ? 'text' : { kind: 'document', epoch: work.epoch },
+    );
+  if (keepsText) await removeKept(place, save);
 }
 
 /**

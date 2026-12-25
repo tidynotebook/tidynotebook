@@ -27,27 +27,12 @@ function holds(task: Task, { due, priority }: EditFields) {
   );
 }
 
-/** Saves each change on its own. Answers the ones that this device holds. */
-export async function saveEdits(
-  commands: Commands,
-  edits: readonly TaskEdit[],
+/** Saves each item on its own. Answers the ones that this device holds. */
+export async function saveEach<T, R>(
+  items: readonly T[],
+  save: (item: T) => Promise<R>,
 ) {
-  const results = await Promise.allSettled(
-    edits.map(async ({ task, fields }): Promise<SavedEdit> => {
-      const mutationId = generateUUID();
-      await commands.update(
-        task,
-        {
-          kind: 'edit',
-          fields,
-          ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
-        },
-        task.revision,
-        { mutationId },
-      );
-      return { task, fields, mutationId };
-    }),
-  );
+  const results = await Promise.allSettled(items.map(save));
   return {
     saved: results.flatMap((result) =>
       result.status === 'fulfilled' ? [result.value] : [],
@@ -55,6 +40,21 @@ export async function saveEdits(
     failed: results.some(({ status }) => status === 'rejected'),
   };
 }
+
+export const saveEdits = (commands: Commands, edits: readonly TaskEdit[]) =>
+  saveEach(edits, async ({ task, fields }): Promise<SavedEdit> => {
+    const mutationId = generateUUID();
+    await commands.update(
+      task,
+      {
+        kind: 'edit',
+        fields,
+        ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
+      },
+      { mutationId },
+    );
+    return { task, fields, mutationId };
+  });
 
 /** Moves each deadline to today in the time zone of its own task. */
 export function editsToToday(
@@ -95,9 +95,13 @@ export async function undoEdits(
   commands: Commands,
   edits: readonly SavedEdit[],
   current: ReadonlyMap<string, Task>,
+  /** The undos that an earlier try saved. This one adds its own. */
+  undone = new Set<string>(),
 ) {
-  const results = await Promise.allSettled(
-    edits.map(async ({ task, fields, mutationId }) => {
+  const { saved, failed } = await saveEach(
+    edits,
+    async ({ task, fields, mutationId }) => {
+      if (undone.has(mutationId)) return true;
       const now = current.get(taskKey(task));
       if (
         !now ||
@@ -118,14 +122,11 @@ export async function undoEdits(
             nextOccurrenceId: task.occurrenceId,
           }),
         },
-        task.revision,
         { follows: mutationId },
       );
+      undone.add(mutationId);
       return true;
-    }),
+    },
   );
-  return {
-    undone: results.filter((r) => r.status === 'fulfilled' && r.value).length,
-    failed: results.some(({ status }) => status === 'rejected'),
-  };
+  return { undone: saved.filter(Boolean).length, failed };
 }

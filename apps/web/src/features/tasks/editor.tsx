@@ -73,7 +73,8 @@ export type RowDraft = {
 type ExistingTask = {
   task: Task;
   zone: string;
-  update: (fields: EditFields, revision: number) => Promise<boolean>;
+  /** Saves `fields` as a change of `seen`, the copy that the draft started from. */
+  update: (seen: Task, fields: EditFields) => Promise<boolean>;
   draft?: {
     read: () => RowDraft | undefined;
     write: (draft: RowDraft) => void;
@@ -417,7 +418,7 @@ function TaskEditor({
     if (!edited || !original) return true;
     setBusy(true);
     try {
-      if (await update(edited, original.revision)) return true;
+      if (await update(original, edited)) return true;
       setFailure('The task could not be saved on this device. Try again.');
       return false;
     } finally {
@@ -808,10 +809,7 @@ export function TaskInlineEditor({
    * to another group and mounts a new editor keeps it.
    */
   drafts: { current: { key: string; draft: RowDraft } | null };
-  write: (
-    command: UpdateTaskInput['command'],
-    revision: number,
-  ) => Promise<boolean>;
+  write: (seen: Task, command: UpdateTaskInput['command']) => Promise<boolean>;
   /** The list that a saved task moves to, when it leaves this one. */
   destinationOf: (task: Task) => { label: string } | null | undefined;
   moved: (label: string) => void;
@@ -864,17 +862,14 @@ export function TaskInlineEditor({
             if (!closed.current) drafts.current = { key, draft };
           },
         },
-        update: async (fields, revision) => {
-          const saved = await write(
-            {
-              kind: 'edit',
-              fields,
-              ...(fields.due !== undefined
-                ? { nextOccurrenceId: generateUUID() }
-                : {}),
-            },
-            revision,
-          );
+        update: async (seen, fields) => {
+          const saved = await write(seen, {
+            kind: 'edit',
+            fields,
+            ...(fields.due !== undefined
+              ? { nextOccurrenceId: generateUUID() }
+              : {}),
+          });
           const destination =
             saved &&
             destinationOf({
