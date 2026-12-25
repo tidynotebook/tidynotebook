@@ -80,6 +80,8 @@ export type SnapshotNetwork = {
       readonly token: string;
       readonly cursor: string;
       readonly itemCount: number;
+      /** The mark of `cursor`, when the server gives marks. */
+      readonly mark?: string | undefined;
     }>
   >;
   page(
@@ -105,16 +107,22 @@ export type SnapshotNetwork = {
         signal: AbortSignal,
       ) => Promise<ServiceOutcome<readonly RevisionData[]>>)
     | undefined;
+  /** `mark` is absent for a server that does not compare the history. */
   changes(
     cursor: string,
     signal: AbortSignal,
     limit: number,
+    mark?: string,
   ): Promise<
     ServiceOutcome<{
       readonly changes: readonly ChangeRecord[];
       readonly nextCursor: string;
+      /** The mark of `nextCursor`, when the server gave one. */
+      readonly nextMark?: string | undefined;
     }>
   >;
+  /** Whether the server compares the mark of a cursor with its history. */
+  readonly comparesMarks?: boolean;
 };
 
 /** How one pull run ended. `deferred` means transport failed; retry later. */
@@ -218,6 +226,7 @@ export async function pullPages(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
   const feed: FeedReads = { limit: syncDefaultLimit };
+  const hasLostSave = await receiptCheck(local, accountId, workspaceId, ctx);
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -229,13 +238,37 @@ export async function pullPages(
       saveWaits,
       feed,
     );
-    if (read.outcome !== 'done' || !read.more)
-      return { outcome: read.outcome, more: false };
+    if (read.outcome !== 'done') return { outcome: read.outcome, more: false };
+    if (!read.more) {
+      if (feed.isRestored === true || !(await hasLostSave()))
+        return { outcome: 'done', more: false };
+      feed.isRestored = true;
+    }
     // A save that waits goes first: the turn ends between two pages, and
     // the next pass pushes before it reads on.
     if (await saveWaits()) return { outcome: 'done', more: true };
   }
   return { outcome: 'done', more: true };
+}
+
+/**
+ * Answers how to ask, at the end of the feed, whether the server lost a save
+ * that it accepted. Only a stop of the app or of the connection can come
+ * between the answer to a save and the read that brings it.
+ */
+async function receiptCheck(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  ctx: SyncContext,
+): Promise<() => Promise<boolean>> {
+  if (ctx.checksReceipts !== true) return () => Promise.resolve(false);
+  const startedAt = new Date((ctx.clock ?? Date.now)()).toISOString();
+  const since = await local.readCursor(accountId, workspaceId);
+  return () =>
+    since === null
+      ? Promise.resolve(false)
+      : local.holdsLostSave(accountId, workspaceId, since, startedAt);
 }
 
 /**
@@ -254,8 +287,15 @@ export async function pullAll(
     .outcome;
 }
 
-/** The size of the next feed page, which each page measures again. */
-type FeedReads = { limit: number };
+/** What the reads of one pull learn. */
+type FeedReads = {
+  /** The size of the next feed page, which each page measures again. */
+  limit: number;
+  /** Whether the server refused the mark, as an older one does. */
+  refusesMarks?: boolean;
+  /** Whether the server went back to an earlier state. */
+  isRestored?: boolean;
+};
 
 /** One page of the feed, and whether it held changes. */
 async function pullPage(
@@ -288,7 +328,7 @@ async function pullPage(
       states,
     );
   let base = await readCursor();
-  let cursor = base;
+  let cursor = feed.isRestored === true ? null : base;
   let hasGap = false;
   for (let round = 0; round < 2; round += 1) {
     try {
@@ -303,6 +343,7 @@ async function pullPage(
           saveWaits,
           keepHeld,
           base,
+          feed.isRestored === true,
         );
         // A save that waits goes first, and a later pass stages a new plan
         // that keeps every revision this one read.
@@ -321,6 +362,11 @@ async function pullPage(
       hasGap = error.reason === documentGap;
       ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
       cursor = null;
+      if (error.reason === replacedHistory) {
+        feed.isRestored = true;
+        // Every device of the server finds the restore at the same time.
+        await ctx.sleep(ctx.random() * restoreSpreadMs, ctx.signal);
+      }
       const stored = await readCursor();
       if (error.reason === incompleteSnapshot) {
         keepHeld = false;
@@ -335,6 +381,12 @@ async function pullPage(
   // The next pass tries again after a rest, and it keeps what this one read.
   return { outcome: 'deferred', more: false };
 }
+
+/** The restart after the server went back to an earlier state. */
+const replacedHistory = 'history-replaced';
+
+/** The longest random wait before the snapshot of a restored server. */
+export const restoreSpreadMs = 30_000;
 
 /** The restart of a snapshot that the store refused to activate. */
 const incompleteSnapshot = 'incomplete';
@@ -395,6 +447,7 @@ async function fullSnapshot(
   saveWaits: () => Promise<boolean>,
   keepHeld: boolean,
   baseCursor: string | null,
+  isReplaced: boolean,
 ): Promise<FreshSnapshot> {
   const started = await readWithRetry(ctx, (signal) => net.start(signal));
   if (started === null) return { status: 'deferred' };
@@ -548,9 +601,59 @@ async function fullSnapshot(
   );
   if (failure !== null) throw failure;
   if (stop !== null) return stop;
-  await orRestart(local.activateSnapshot(token, taskAnswers));
+  const isRestored =
+    isReplaced ||
+    (baseCursor !== null && BigInt(baseCursor) > BigInt(started.value.cursor));
+  const lostRevisions =
+    baseCursor === null
+      ? new Set<string>()
+      : await readLostRevisions(
+          await local.revisionsToAsk(accountId, workspaceId, files, isRestored),
+          net,
+          ctx,
+        );
+  if (typeof lostRevisions === 'string') return { status: lostRevisions };
+  const sentBack = await orRestart(
+    local.activateSnapshot(token, taskAnswers, {
+      mark: started.value.mark,
+      isRestored,
+      lostRevisions,
+    }),
+  );
   ctx.announce({ kind: 'snapshot-activated', count: files.length });
+  if (sentBack > 0) ctx.announce({ kind: 'work-returns', count: sentBack });
   return { status: 'ready', cursor: started.value.cursor };
+}
+
+/** Asks the server for each revision, and answers those that it does not know. */
+async function readLostRevisions(
+  revisionIds: readonly string[],
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+): Promise<ReadonlySet<string> | 'deferred' | 'paused' | 'access-lost'> {
+  const lost = new Set<string>();
+  const waiting = [...revisionIds];
+  let stop: 'deferred' | 'paused' | 'access-lost' | null = null;
+  const reader = async (): Promise<void> => {
+    for (;;) {
+      const revisionId = waiting.shift();
+      if (revisionId === undefined || stop !== null) return;
+      const read = await readWithRetry(ctx, (signal) =>
+        net.revision(revisionId, signal),
+      );
+      if (read === null) stop = 'deferred';
+      else if (!read.ok) {
+        const { status, code } = read.problem;
+        if (status === 401) stop = 'paused';
+        else if (status === 403) stop = 'access-lost';
+        else if (status === 404) lost.add(revisionId);
+        // The server deleted this one for good, so it did not lose it.
+        else if (status !== 410) throw new SyncFailedError(code, status);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: snapshotFetchConcurrency }, reader));
+  return stop ?? lost;
 }
 
 /**
@@ -624,16 +727,31 @@ async function fetchAndApply(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
   const askedAt = performance.now();
-  const fed = await readWithRetry(ctx, (signal) =>
-    net.changes(cursor, signal, feed.limit),
-  );
+  const mark =
+    net.comparesMarks === true && feed.refusesMarks !== true
+      ? ((await local.readCursorMark(accountId, workspaceId)) ?? 'none')
+      : undefined;
+  const readFeed = (sent?: string) =>
+    readWithRetry(ctx, (signal) =>
+      net.changes(cursor, signal, feed.limit, sent),
+    );
+  let fed = await readFeed(mark);
+  // A request can reach an older replica during a rolling update.
+  if (mark !== undefined && fed?.ok === false && fed.problem.status === 400) {
+    feed.refusesMarks = true;
+    fed = await readFeed();
+  }
   if (fed === null) return { outcome: 'deferred', more: false };
   if (!fed.ok) {
     if (fed.problem.status === 401) return { outcome: 'paused', more: false };
     if (fed.problem.status === 403 || fed.problem.status === 404)
       return { outcome: 'access-lost', more: false };
     if (fed.problem.status === 410)
-      throw new SnapshotRestartNeeded('cursor-expired');
+      throw new SnapshotRestartNeeded(
+        fed.problem.code === 'history_replaced'
+          ? replacedHistory
+          : 'cursor-expired',
+      );
     throw new SyncFailedError(fed.problem.code, fed.problem.status);
   }
   // A page with few records says nothing about the time of a full one.
@@ -657,6 +775,7 @@ async function fetchAndApply(
         ctx.syncVersion ?? syncProtocolVersion,
         fed.value.changes.length === 0 ? taskAnswers : [],
         readStartedAt,
+        part.cursor === fed.value.nextCursor ? fed.value.nextMark : undefined,
       );
       // Another engine moved the cursor, so the rest of this page is old.
       if (!written) break;

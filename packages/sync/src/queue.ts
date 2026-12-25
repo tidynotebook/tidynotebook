@@ -138,6 +138,11 @@ export type SyncNotice =
     }
   | { readonly kind: 'snapshot-restart'; readonly reason: string }
   | { readonly kind: 'snapshot-activated'; readonly count: number }
+  /**
+   * The server lost accepted work of `count` notes, for example after a restore
+   * from a backup. This device holds that work and sends it again.
+   */
+  | { readonly kind: 'work-returns'; readonly count: number }
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change
@@ -201,6 +206,8 @@ export type SyncContext = {
    * note does. Such a note never takes another name by itself.
    */
   readonly keepsName?: ((path: string) => boolean) | undefined;
+  /** Whether a pull compares the accepted saves with the feed at its end. */
+  readonly checksReceipts?: boolean;
 };
 
 /**
@@ -211,8 +218,11 @@ export type SyncContext = {
 export type PushOutcome =
   'done' | 'held' | 'deferred' | 'paused' | 'access-lost';
 
-/** `renamed` means that refused notes have a free name now and can go again. */
-type Submitted = PushOutcome | 'renamed';
+/**
+ * `changed` means that refused saves have a free name or another place now and
+ * can go again.
+ */
+type Submitted = PushOutcome | 'changed';
 
 /**
  * Brings the local accepted state up to date.
@@ -410,6 +420,24 @@ async function keepAsRecoveredNote(
 }
 
 /**
+ * What a read of the server did to a refused save. A restored server makes the
+ * device put its waiting saves on the state that the server has now, and such
+ * a save goes again.
+ */
+async function savedAfterPull(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  { input }: QueueEntry,
+): Promise<'same' | 'done' | 'changed'> {
+  const now = (await local.pending(accountId, workspaceId)).find(
+    (entry) => entry.input.mutationId === input.mutationId,
+  );
+  if (now === undefined) return 'done';
+  return now.digest === null ? 'changed' : 'same';
+}
+
+/**
  * Recovers one queued mutation that the server refused with a stale head.
  *
  * The accepted state is read again first, because a refused precondition
@@ -442,6 +470,8 @@ async function recoverStaleHead(
 ): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
+  const after = await savedAfterPull(local, accountId, workspaceId, entry);
+  if (after !== 'same') return after;
   const files = refusedFiles(entry, problem);
   const tips = new Map<string, boolean>();
   for (const revision of entry.input.revisions)
@@ -646,7 +676,7 @@ export async function pushQueue(
             failures,
           );
     if (sent === 'done') break;
-    if (sent === 'renamed') {
+    if (sent === 'changed') {
       if (failures.tried.size > 0) pushed = 'held';
       continue;
     }
@@ -669,7 +699,7 @@ export async function pushQueue(
       failures,
     );
     if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done' && sent !== 'renamed') return sent;
+    else if (sent !== 'done' && sent !== 'changed') return sent;
   }
 }
 
@@ -872,9 +902,19 @@ async function submitSingle(
     if (after === 'gone') return 'done';
     const pulled = await pull();
     if (pulled !== 'done') return pulled;
+    const read = await savedAfterPull(local, accountId, workspaceId, entry);
+    if (read !== 'same') return read;
     if (await settleByFeed(queue, entry)) return 'done';
     if (after !== 'waits')
       return keepFailed(local, accountId, ctx, entry, failures, after);
+  }
+  // The work builds on words that the server does not have. After a restore of
+  // the server, the read below puts the save on the words that it has.
+  if (outcome.problem.code === 'document_dependency_missing') {
+    const pulled = await pull();
+    if (pulled !== 'done') return pulled;
+    const read = await savedAfterPull(local, accountId, workspaceId, entry);
+    if (read !== 'same') return read;
   }
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only

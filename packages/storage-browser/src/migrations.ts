@@ -358,6 +358,9 @@ export function validateCursor(value: unknown): CursorRow {
     ...(row['currentAt'] === undefined
       ? {}
       : { currentAt: text(row, 'currentAt', 'cursor') }),
+    ...(row['mark'] === undefined
+      ? {}
+      : { mark: text(row, 'mark', 'cursor') }),
   };
 }
 

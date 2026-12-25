@@ -185,6 +185,16 @@ export type LeaseState = {
   readonly provable: boolean;
 };
 
+/** What the reads of a snapshot told about the server. */
+export type SnapshotFacts = {
+  /** The mark of the cursor of the snapshot, when the server gave one. */
+  readonly mark?: string | undefined;
+  /** Whether the server went back to an earlier state. */
+  readonly isRestored?: boolean;
+  /** The accepted revisions of this device that the server does not know. */
+  readonly lostRevisions?: ReadonlySet<string>;
+};
+
 /** One file as it must appear in local navigation. */
 export type LocalFileSummary = {
   readonly fileId: string;
@@ -482,6 +492,12 @@ export type LocalCursor = {
    * device held every change of the server at that time.
    */
   readonly currentAt?: string;
+  /**
+   * The mark that the server gave with `cursor`. The server compares it with
+   * its own history, so a device sees that the server went back to a backup.
+   * Absent when the server gave none.
+   */
+  readonly mark?: string;
 };
 
 /**
@@ -1711,11 +1727,47 @@ export type LocalStore = {
    * their drafts, and their queued mutations: a remote head never replaces a
    * dirty working copy. A draft that differs from the snapshot head counts as
    * local work.
+   *
+   * Accepted work of this device that the server lost becomes work with no
+   * version again, so it goes back to the server. The answer is the number of
+   * notes with such work.
    */
   activateSnapshot(
     token: string,
     taskAnswers?: readonly import('./task-queue.ts').TaskQueueEntry[],
-  ): Promise<void>;
+    facts?: SnapshotFacts,
+  ): Promise<number>;
+
+  /**
+   * The accepted revisions of this device that say, when the server does not
+   * know them, that the server lost work. `served` names the files of the
+   * snapshot. The revision of each live note that the snapshot leaves out is
+   * one. With `isRestored`, so is each head that the snapshot does not name.
+   */
+  revisionsToAsk(
+    accountId: string,
+    workspaceId: string,
+    served: readonly SnapshotFile[],
+    isRestored: boolean,
+  ): Promise<readonly string[]>;
+
+  /**
+   * Whether the server lost a save that it accepted after the position
+   * `since`. The caller read the feed to its end, and that read started at
+   * `readStartedAt`, so the feed had to bring each earlier accepted save.
+   */
+  holdsLostSave(
+    accountId: string,
+    workspaceId: string,
+    since: string,
+    readStartedAt: string,
+  ): Promise<boolean>;
+
+  /** The mark of the stored cursor, or `null`. */
+  readCursorMark(
+    accountId: string,
+    workspaceId: string,
+  ): Promise<string | null>;
 
   /** The commit ordered position this device consumed, or `null`. */
   readCursor(
@@ -1759,6 +1811,8 @@ export type LocalStore = {
      * current as of that time, not as of its arrival.
      */
     readStartedAt?: string,
+    /** The mark of `nextCursor`, when the server gave one. */
+    mark?: string,
   ): Promise<boolean>;
 
   /**

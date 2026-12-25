@@ -49,6 +49,7 @@ export type {
   ParkedWork,
   ServerNote,
   HeldFile,
+  SnapshotFacts,
   SnapshotFile,
   StagedSnapshot,
   WaitingWords,

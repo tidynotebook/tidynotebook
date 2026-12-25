@@ -20,6 +20,7 @@ import {
   type RecoveryInput,
   type RecoveryRecord,
   type RemoteChange,
+  type SnapshotFacts,
   type SnapshotFile,
   type SnapshotRevision,
   type WaitingWords,
@@ -98,6 +99,41 @@ export class FakeStore implements LocalStore {
 
   /** The frozen text of each local revision, as a checkpoint holds it. */
   readonly revisionTexts = new Map<string, string>();
+
+  /** The mark of each stored cursor. */
+  readonly marks = new Map<string, string>();
+  /** What the reads of each activated snapshot told. */
+  readonly snapshotFacts: SnapshotFacts[] = [];
+  /** Whether each question for the revisions named a restored server. */
+  readonly askedRestored: boolean[] = [];
+  toAsk: readonly string[] = [];
+  sentBack = 0;
+  lostSave = false;
+
+  readCursorMark(account: string, workspace: string): Promise<string | null> {
+    return Promise.resolve(
+      this.marks.get(this.key(account, workspace)) ?? null,
+    );
+  }
+
+  revisionsToAsk(
+    _account: string,
+    _workspace: string,
+    _served: readonly SnapshotFile[],
+    isRestored: boolean,
+  ): Promise<readonly string[]> {
+    this.askedRestored.push(isRestored);
+    return Promise.resolve(this.toAsk);
+  }
+
+  holdsLostSave(): Promise<boolean> {
+    return Promise.resolve(this.lostSave);
+  }
+
+  private keepMark(key: string, mark: string | undefined): void {
+    if (mark === undefined) this.marks.delete(key);
+    else this.marks.set(key, mark);
+  }
 
   readCurrentAt(): Promise<string | null> {
     return Promise.resolve(null);
@@ -739,7 +775,11 @@ export class FakeStore implements LocalStore {
       await this.storeSnapshotRevision(account, workspace, revision);
   }
 
-  activateSnapshot(token: string): Promise<void> {
+  activateSnapshot(
+    token: string,
+    _taskAnswers?: unknown,
+    facts: SnapshotFacts = {},
+  ): Promise<number> {
     const staged = this.staged.get(token);
     if (staged === undefined)
       throw new LocalStorageError('corrupt', 'no staged snapshot');
@@ -755,7 +795,9 @@ export class FakeStore implements LocalStore {
       this.key(staged.accountId, staged.workspaceId),
       staged.cursor,
     );
-    return Promise.resolve();
+    this.keepMark(this.key(staged.accountId, staged.workspaceId), facts.mark);
+    this.snapshotFacts.push(facts);
+    return Promise.resolve(this.sentBack);
   }
 
   readCursor(account: string, workspace: string): Promise<string | null> {
@@ -773,6 +815,7 @@ export class FakeStore implements LocalStore {
     _syncVersion?: number,
     _taskAnswers?: unknown,
     readStartedAt?: string,
+    mark?: string,
   ): Promise<boolean> {
     if (this.applyFailure !== null) {
       const failure = this.applyFailure;
@@ -785,6 +828,7 @@ export class FakeStore implements LocalStore {
     this.applied.push({ changes, nextCursor });
     this.readStarts.push(readStartedAt);
     this.cursors.set(key, nextCursor);
+    this.keepMark(key, mark);
     return Promise.resolve(true);
   }
 

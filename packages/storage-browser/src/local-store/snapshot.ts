@@ -18,7 +18,7 @@ import {
 import { applyServerWork, feedWork, writeDocumentRow } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
-import { validateAcceptedFile } from '../migrations.ts';
+import { validateAcceptedFile, validateCursor } from '../migrations.ts';
 import {
   createRemoteHeads,
   storeServedText,
@@ -38,7 +38,10 @@ export type SnapshotSlice = Pick<
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
+  | 'holdsLostSave'
+  | 'revisionsToAsk'
   | 'readCursor'
+  | 'readCursorMark'
   | 'applyRemoteChanges'
   | 'readCurrentAt'
   | 'forgetPurgedFiles'
@@ -71,6 +74,12 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     },
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
+    },
+    async holdsLostSave(...args) {
+      return (await download()).holdsLostSave(...args);
+    },
+    async revisionsToAsk(...args) {
+      return (await download()).revisionsToAsk(...args);
     },
 
     async cacheServerNote(
@@ -181,6 +190,24 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       );
     },
 
+    readCursorMark(
+      accountId: string,
+      workspaceId: string,
+    ): Promise<string | null> {
+      return guard('reading the mark of the sync cursor', () =>
+        db.transaction('r', tables.cursors, async () => {
+          const stored: unknown = await tables.cursors.get([
+            serverOrigin,
+            accountId,
+            workspaceId,
+          ]);
+          return stored === undefined
+            ? null
+            : (validateCursor(stored).mark ?? null);
+        }),
+      );
+    },
+
     readCurrentAt(
       accountId: string,
       workspaceId: string,
@@ -202,6 +229,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       syncVersion: number = syncProtocolVersion,
       taskAnswers = [],
       readStartedAt?: string,
+      mark?: string,
     ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
@@ -362,6 +390,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               accountId,
               workspaceId,
               cursor: nextCursor,
+              ...(mark !== undefined && { mark }),
               updatedAt: nowIso(),
               ...(changes.length === 0
                 ? { currentAt: readStartedAt ?? nowIso() }

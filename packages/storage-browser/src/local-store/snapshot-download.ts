@@ -24,6 +24,13 @@ import { endChoicesOfLiveNotes, forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
+  dropLostReceipts,
+  holdsLostSave,
+  keepLostWork,
+  lostFilesOf,
+  revisionsToAsk,
+} from './restored-server.ts';
+import {
   bodyOfDigest,
   storedCursor,
   type HeadState,
@@ -46,6 +53,8 @@ export function createSnapshotDownload(
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
+  | 'holdsLostSave'
+  | 'revisionsToAsk'
 > {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
   const {
@@ -62,7 +71,10 @@ export function createSnapshotDownload(
     storeSnapshotRevisions: (accountId, workspaceId, revisions) =>
       storeSnapshotRevisions(ctx, accountId, workspaceId, revisions),
 
-    async activateSnapshot(token, taskAnswers = []) {
+    holdsLostSave: (...args) => holdsLostSave(ctx, ...args),
+    revisionsToAsk: (...args) => revisionsToAsk(ctx, ...args),
+
+    async activateSnapshot(token, taskAnswers = [], facts = {}) {
       const activated = await guard('activating a snapshot', () =>
         db.transaction(
           'rw',
@@ -182,7 +194,20 @@ export function createSnapshotDownload(
               byFile.set(item.fileId, item);
             const partition = { serverOrigin, accountId, workspaceId };
             await endChoicesOfLiveNotes(tables, partition, byFile.values());
-            await writeSnapshotDocuments(tables, partition, byFile.values());
+            const lostFiles = lostFilesOf(knownFiles.values(), facts);
+            const back = await keepLostWork(
+              ctx,
+              knownFiles,
+              byFile,
+              lostFiles,
+              await writeSnapshotDocuments(
+                tables,
+                partition,
+                byFile.values(),
+                lostFiles,
+              ),
+            );
+            if (facts.isRestored) await dropLostReceipts(ctx, plan);
             const draftKeys = await tables.drafts
               .where('[serverOrigin+accountId+workspaceId+fileId]')
               .between(range.lower, range.upper, true, true)
@@ -321,7 +346,7 @@ export function createSnapshotDownload(
               .toArray())
               for (const revision of validateLegacySave(row).revisions)
                 queuedFiles.add(revision.fileId);
-            const keptFiles = new Set(heldFiles.values());
+            const keptFiles = new Set([...heldFiles.values(), ...back.kept]);
             const forgotten: string[] = [];
             const previousCursor = await tables.cursors.get([
               serverOrigin,
@@ -378,6 +403,7 @@ export function createSnapshotDownload(
               accountId,
               workspaceId,
               cursor: plan.cursor,
+              ...(facts.mark !== undefined && { mark: facts.mark }),
               updatedAt: nowIso(),
               ...(await keptCurrentAt(accountId, workspaceId)),
             });
@@ -389,11 +415,12 @@ export function createSnapshotDownload(
               fileIds: [...byFile.keys(), ...forgotten],
               tasks: plan.syncVersion === 2,
               taskAnswersRemoved,
+              sentBack: back.count,
             };
           },
         ),
       );
-      if (activated === null) return;
+      if (activated === null) return 0;
       if (activated.tasks)
         publish({
           accountId: activated.accountId,
@@ -424,6 +451,14 @@ export function createSnapshotDownload(
         fileId: null,
         kind: 'cursor',
       });
+      if (facts.isRestored)
+        publish({
+          accountId: activated.accountId,
+          workspaceId: activated.workspaceId,
+          fileId: null,
+          kind: 'reset',
+        });
+      return activated.sentBack;
     },
   };
 }

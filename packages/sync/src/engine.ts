@@ -168,6 +168,7 @@ export type ProtocolNetwork = {
     ServiceOutcome<{
       readonly versions: readonly number[];
       readonly snapshotRevisionBatches?: boolean;
+      readonly cursorMarks?: boolean;
     }>
   >;
 };
@@ -215,6 +216,11 @@ export type EngineOptions = {
   readonly watchReturn?: SyncContext['watchReturn'];
   /** Whether a new note keeps its name although another note has it. */
   readonly keepsName?: SyncContext['keepsName'];
+  /**
+   * Whether the engine finds out that the server went back to an earlier state
+   * and lost accepted work. The device then sends that work again.
+   */
+  readonly followsHistory?: boolean;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -303,6 +309,7 @@ export function createSyncEngine(
     if (notice.kind === 'retry') connectionPending = true;
     announce(notice);
   };
+  const followsHistory = options.followsHistory === true;
   const environment: Omit<SyncContext, 'signal'> = {
     sleep,
     random,
@@ -342,9 +349,11 @@ export function createSyncEngine(
    * A failure that names no legacy server is not a protocol answer, so it
    * stops the cycle as an unexpected answer and sends nothing.
    */
-  async function readProtocolFit(
-    ctx: SyncContext,
-  ): Promise<{ fit: ProtocolFit; snapshotRevisionBatches: boolean } | null> {
+  async function readProtocolFit(ctx: SyncContext): Promise<{
+    fit: ProtocolFit;
+    snapshotRevisionBatches: boolean;
+    cursorMarks: boolean;
+  } | null> {
     const outcome = await readWithRetry(ctx, (signal) =>
       operations.syncProtocol(signal),
     );
@@ -356,6 +365,7 @@ export function createSyncEngine(
           versions: outcome.value.versions,
         }),
         snapshotRevisionBatches: outcome.value.snapshotRevisionBatches === true,
+        cursorMarks: outcome.value.cursorMarks === true,
       };
     const served = servedProtocolOfProblem(outcome.problem);
     if (served === null)
@@ -363,6 +373,7 @@ export function createSyncEngine(
     return {
       fit: protocolFit(syncProtocolVersion, served),
       snapshotRevisionBatches: false,
+      cursorMarks: false,
     };
   }
 
@@ -502,6 +513,7 @@ export function createSyncEngine(
             owner: ownerId,
             ...environment,
             signal: pass.signal,
+            checksReceipts: followsHistory && connectionPending,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save. Nothing is sent before both
@@ -536,7 +548,7 @@ export function createSyncEngine(
             if (!(await retryRest(signal))) return;
             continue;
           }
-          const { fit, snapshotRevisionBatches } = readProtocol;
+          const { fit, snapshotRevisionBatches, cursorMarks } = readProtocol;
           noteFit(fit);
           if (fit !== 'compatible') {
             if (!(await rest(interval(), signal))) return;
@@ -546,10 +558,11 @@ export function createSyncEngine(
           // before it decides what to do with the refused mutation.
           const network: SnapshotNetwork = {
             ...operations,
-            changes: (cursor, attempt, limit) => {
+            changes: (cursor, attempt, limit, mark) => {
               wakesAtRead = wakes;
-              return operations.changes(cursor, attempt, limit);
+              return operations.changes(cursor, attempt, limit, mark);
             },
+            comparesMarks: followsHistory && cursorMarks,
             revisionBatch: snapshotRevisionBatches
               ? operations.revisionBatch
               : undefined,
@@ -750,6 +763,7 @@ function createOperations(
           token: sent.data.token,
           cursor: sent.data.cursor,
           itemCount: sent.data.itemCount,
+          mark: sent.data.cursorMark,
         },
       };
     },
@@ -828,14 +842,19 @@ function createOperations(
         })),
       };
     },
-    async changes(cursor, signal, limit) {
+    async changes(cursor, signal, limit, mark) {
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
         // Earlier version 1 servers accept only the cursor parameter.
         query:
           syncProtocolVersion >= 2
-            ? { cursor, version: syncProtocolVersion, limit }
+            ? {
+                cursor,
+                version: syncProtocolVersion,
+                limit,
+                ...(mark !== undefined && { cursorMark: mark }),
+              }
             : { cursor },
         signal,
       });
@@ -883,6 +902,7 @@ function createOperations(
             };
           }),
           nextCursor: sent.data.nextCursor,
+          nextMark: sent.data.nextCursorMark,
         },
       };
     },
@@ -898,6 +918,7 @@ function createOperations(
         value: {
           versions: sent.data.versions,
           snapshotRevisionBatches: sent.data.snapshotRevisionBatches === true,
+          cursorMarks: sent.data.cursorMarks === true,
         },
       };
     },
