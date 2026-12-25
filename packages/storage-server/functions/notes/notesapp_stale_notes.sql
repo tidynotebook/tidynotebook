@@ -1,6 +1,7 @@
 -- The next live notes whose search row is missing, has an older rule than
--- p_rule, or belongs to another version, in the order of their identifiers: at
--- most p_limit notes, and at most p_bytes of text or one note.
+-- p_rule, belongs to another version, or waits for a change of its old links, in
+-- the order of their identifiers: at most p_limit notes, and at most p_bytes of
+-- text or one note.
 CREATE OR REPLACE FUNCTION public.notesapp_stale_notes(p_workspace_id uuid, p_after uuid, p_rule integer, p_limit integer, p_bytes integer)
  RETURNS TABLE(file_id uuid, revision_id uuid, path text, row_rule integer, markdown text)
  LANGUAGE plpgsql
@@ -22,7 +23,7 @@ BEGIN
        WHERE f.workspace_id = p_workspace_id AND f.id > p_after
          AND f.kind = 'note' AND NOT f.deleted
          AND f.head_revision_id IS NOT NULL
-         AND coalesce(s.text_rule, -1) < p_rule
+         AND (s.old_links OR coalesce(s.text_rule, -1) < p_rule)
        ORDER BY f.id
        LIMIT least(greatest(p_limit, 1), 100)
     ), sized AS (

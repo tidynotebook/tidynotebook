@@ -14,6 +14,7 @@ import type {
   WorkspaceTransaction,
 } from '@tidynotebook/core';
 import { noteTags } from '../note-tags-schema.ts';
+import { noteTerms } from '../note-terms-schema.ts';
 import { noteLinks, searchIndex } from '../schema.ts';
 import { splitExcerpt } from '../excerpt.ts';
 import { assertUuid } from './errors.ts';
@@ -97,6 +98,14 @@ export function searchRepository(
           and(
             eq(noteTags.workspaceId, workspaceId),
             inArray(noteTags.fileId, ids),
+          ),
+        );
+      await db
+        .delete(noteTerms)
+        .where(
+          and(
+            eq(noteTerms.workspaceId, workspaceId),
+            inArray(noteTerms.fileId, ids),
           ),
         );
     },

@@ -47,9 +47,23 @@ export function copiedCode(text: string): string {
   return text.endsWith('\n') ? text.slice(0, -1) : text;
 }
 
+/** The class of a block whose long lines wrap. */
+export const wrappedCodeClass = 'whitespace-pre-wrap';
+
 /**
- * The classes of the copy control of a published block, at the end of the
+ * Whether a block has a Wrap switch: a line is longer than the card, or the
+ * switch is on and the reader needs it to go back.
+ */
+export function wrapSwitchShown(
+  { scrollWidth, clientWidth }: Pick<Element, 'scrollWidth' | 'clientWidth'>,
+  wrapped: boolean,
+): boolean {
+  return wrapped || scrollWidth > clientWidth;
+}
+
+/**
+ * The classes of the actions of a published block, at the end of the
  * bar at the top of the card. The label stands at the start of the bar.
  */
 export const publishedCopyPlace =
-  'absolute right-1 top-0 md:right-2 md:top-1.5';
+  'absolute flex right-1 top-0 md:right-2 md:top-1.5';
