@@ -39,8 +39,8 @@ function undone(first: string, changes: readonly Change[], isAndroid = false) {
     }, origin);
     state = transaction.state;
   }
-  const seen = [text.toString()];
-  while (undoManager.undo() !== null) seen.push(text.toString());
+  const seen = [text.toJSON()];
+  while (undoManager.undo() !== null) seen.push(text.toJSON());
   session.destroy();
   return seen;
 }
