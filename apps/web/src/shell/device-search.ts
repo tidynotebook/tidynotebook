@@ -6,17 +6,16 @@ import type {
   NoteList,
   NoteSort,
   NoteUse,
+  RelatedNote,
   TagNotes,
 } from '@tidynotebook/sync';
 import {
   datesDiffer,
   staleness,
-  type DeviceListQuery,
-  type DeviceListReply,
+  type DeviceQuestion,
+  type DeviceQuestionReply,
   type DeviceSearchMessage,
   type DeviceSearchOutput,
-  type DeviceTagsQuery,
-  type DeviceTagsReply,
 } from './device-search-protocol.ts';
 import DeviceSearchWorker from './device-search-worker.ts?worker';
 
@@ -110,31 +109,27 @@ type FoundHits = {
   readonly complete: boolean;
 };
 
-/** The tags of the notes, and false in `complete` when a tag can lack. */
-type FoundTags = {
-  readonly tags: readonly TagNotes[];
-  readonly complete: boolean;
-};
-
-type FoundList = NoteList & { readonly complete: boolean };
-
 /** The questions apart from a query that wait for the worker. */
 const waitingAsks = new Map<
   number,
   {
-    readonly resolve: (reply: DeviceTagsReply | DeviceListReply) => void;
+    readonly resolve: (reply: DeviceQuestionReply) => void;
     readonly reject: (error: Error) => void;
   }
 >();
 
-export type DeviceTags = FoundTags & {
-  /** The version of each note that the tags come from. */
+/** What an answer about the notes of this device says beside the answer. */
+type FromDevice = {
+  /** False when the warm up had not parsed every note, so a part can lack. */
+  readonly complete: boolean;
+  /** The version of each note that the search holds. */
   readonly holds: ReadonlyMap<string, string>;
 };
 
-export type DeviceList = FoundList & {
-  /** The version of each note that the search holds. */
-  readonly holds: ReadonlyMap<string, string>;
+export type DeviceTags = FromDevice & { readonly tags: readonly TagNotes[] };
+export type DeviceList = FromDevice & NoteList;
+export type DeviceRelated = FromDevice & {
+  readonly notes: readonly RelatedNote[];
 };
 
 export type DeviceAnswer = FoundHits & {
@@ -234,7 +229,7 @@ function post(message: DeviceSearchMessage): boolean {
         return;
       }
       const { id } = event.data;
-      if (event.data.type === 'tags' || event.data.type === 'list') {
+      if (event.data.type !== 'failed' && event.data.type !== 'hits') {
         waitingAsks.get(id)?.resolve(event.data);
         waitingAsks.delete(id);
         return;
@@ -458,9 +453,7 @@ export async function searchDevice(
 }
 
 /** Asks the worker one question that no later question replaces. */
-function ask(
-  question: DeviceTagsQuery | DeviceListQuery,
-): Promise<DeviceTagsReply | DeviceListReply> {
+function ask(question: DeviceQuestion): Promise<DeviceQuestionReply> {
   return new Promise((resolve, reject) => {
     waitingAsks.set(question.id, { resolve, reject });
     if (post(question)) return;
@@ -470,55 +463,71 @@ function ask(
 }
 
 /**
- * The first notes of all that match a query, with each place that matches,
- * from the notes that the last `prepareDeviceSearch` gave.
+ * The answer to one question, from the notes that the last
+ * `prepareDeviceSearch` gave. With no worker the page reads its own index.
  */
-export async function listDevice(
+async function answerOf<Answer extends object>(
+  question: (id: number) => DeviceQuestion,
+  /** The answer in a reply of the worker, or `null` for another reply. */
+  ofReply: (reply: DeviceQuestionReply) => Answer | null,
+  ofIndex: (index: NoteIndex) => Answer,
+  nothing: Answer,
+): Promise<Answer & FromDevice> {
+  await ready;
+  const state = held;
+  if (state === null) return { ...nothing, complete: true, holds: new Map() };
+  const holds = state.notes;
+  if (!workerFailed)
+    try {
+      const reply = await ask(question((nextId += 1)));
+      const answer = ofReply(reply);
+      if (answer !== null)
+        return { ...answer, complete: reply.complete, holds };
+    } catch (failure) {
+      if (failure instanceof QueryFailed) throw failure;
+    }
+  const index = await pageIndexOf(state);
+  if (index === null) return { ...nothing, complete: true, holds };
+  index.use(use.signals, use.zone);
+  const answer = ofIndex(index);
+  const complete = index.complete();
+  if (!complete) readOnPage(state, index);
+  return { ...answer, complete, holds };
+}
+
+/** The first notes of all that match a query, with each place that matches. */
+export const listDevice = (
   query: string,
   sort: NoteSort,
   limit: number,
-): Promise<DeviceList> {
-  await ready;
-  const state = held;
-  if (state === null)
-    return { total: 0, notes: [], complete: true, holds: new Map() };
-  const holds = state.notes;
-  if (!workerFailed)
-    try {
-      const id = (nextId += 1);
-      const reply = await ask({ type: 'list', id, query, sort, limit });
-      if (reply.type === 'list') return { ...reply, holds };
-    } catch (failure) {
-      if (failure instanceof QueryFailed) throw failure;
-    }
-  const index = await pageIndexOf(state);
-  if (index === null) return { total: 0, notes: [], complete: true, holds };
-  index.use(use.signals, use.zone);
-  const list = index.list(query, sort, limit);
-  const complete = index.complete();
-  if (!complete) readOnPage(state, index);
-  return { ...list, complete, holds };
-}
+): Promise<DeviceList> =>
+  answerOf<NoteList>(
+    (id) => ({ type: 'list', id, query, sort, limit }),
+    (reply) => (reply.type === 'list' ? reply : null),
+    (index) => index.list(query, sort, limit),
+    { total: 0, notes: [] },
+  );
 
-/** The tags of the notes that the last `prepareDeviceSearch` gave. */
-export async function deviceTags(): Promise<DeviceTags> {
-  await ready;
-  const state = held;
-  if (state === null) return { tags: [], complete: true, holds: new Map() };
-  const holds = state.notes;
-  if (!workerFailed)
-    try {
-      const reply = await ask({ type: 'tags', id: (nextId += 1) });
-      if (reply.type === 'tags') return { ...reply, holds };
-    } catch (failure) {
-      if (failure instanceof QueryFailed) throw failure;
-    }
-  const index = await pageIndexOf(state);
-  if (index === null) return { tags: [], complete: true, holds };
-  const complete = index.complete();
-  if (!complete) readOnPage(state, index);
-  return { tags: index.tags(), complete, holds };
-}
+/** The notes that share words, tags or links with one note. */
+export const relatedOnDevice = (
+  fileId: string,
+  limit: number,
+): Promise<DeviceRelated> =>
+  answerOf<Pick<DeviceRelated, 'notes'>>(
+    (id) => ({ type: 'related', id, fileId, limit }),
+    (reply) => (reply.type === 'related' ? reply : null),
+    (index) => ({ notes: index.related(fileId, limit) }),
+    { notes: [] },
+  );
+
+/** The tags of the notes. */
+export const deviceTags = (): Promise<DeviceTags> =>
+  answerOf<Pick<DeviceTags, 'tags'>>(
+    (id) => ({ type: 'tags', id }),
+    (reply) => (reply.type === 'tags' ? reply : null),
+    (index) => ({ tags: index.tags() }),
+    { tags: [] },
+  );
 
 /**
  * The index of the page with the notes of now, or `null` after a close.
