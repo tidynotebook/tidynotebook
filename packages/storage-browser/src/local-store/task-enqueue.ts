@@ -37,7 +37,7 @@ export function createTaskEnqueue(
     command: QueuedTaskCommand,
     digest: string,
     links: Links,
-  ) => Promise<void>,
+  ) => Promise<unknown>,
   changed: (accountId: string, workspaceId: string) => void,
 ): TaskQueueStore['enqueue'] {
   let waiting: Write[] = [];

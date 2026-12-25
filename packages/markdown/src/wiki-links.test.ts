@@ -55,7 +55,19 @@ await test('each form of a wiki link becomes a standard link', () => {
   );
   assert.equal(
     home('![[cat.png|300]]'),
+    '![cat.png|300](../attachments/Vault/cat.png)',
+  );
+  assert.equal(
+    home('![[cat.png|A cat|300x200]]'),
+    '![A cat|300](../attachments/Vault/cat.png)',
+  );
+  assert.equal(
+    home('![[cat.png|9000]]'),
     '![cat.png](../attachments/Vault/cat.png)',
+  );
+  assert.equal(
+    home('| a |\n| - |\n| ![[cat.png\\|300]] |'),
+    '| a |\n| - |\n| ![cat.png\\|300](../attachments/Vault/cat.png) |',
   );
   assert.equal(
     home('![[img/dog.jpg|A dog]]'),
