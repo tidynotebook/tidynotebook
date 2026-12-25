@@ -167,13 +167,82 @@ function LinksHeader({
   );
 }
 
+/** One link: what it opens, two facts about it, and Revoke. */
+function LinkRow({
+  link,
+  workspaceId,
+  now,
+  disabled,
+  onRevoke,
+}: {
+  readonly link: PublishedLink;
+  readonly workspaceId: string;
+  readonly now: number;
+  readonly disabled: boolean;
+  readonly onRevoke: () => void;
+}): ReactNode {
+  const { notes, emptyFolders } = useFiles();
+  const name = linkTitle(link.scope, notes);
+  const target = openableLinkScope(link, notes, emptyFolders, now);
+  const home = `/w/${workspaceId}`;
+  const facts = linkFacts(link, notesInScope(link.scope, notes), now);
+  return (
+    <ListRow contentEdge className="flex-wrap">
+      <span
+        className="inline-flex shrink-0 items-center text-muted"
+        aria-hidden="true"
+      >
+        <LinkIcon />
+      </span>
+      <div className="min-w-0 flex-1">
+        {target === null ? (
+          <p className="m-0 truncate text-body text-strong">{name}</p>
+        ) : (
+          <Link
+            to={
+              target.kind === 'note' ? `${home}/notes/${target.fileId}` : home
+            }
+            state={
+              target.kind === 'folder'
+                ? { revealFolder: target.path }
+                : undefined
+            }
+            className={`block truncate text-body text-accent underline ${focusOutline}`}
+            aria-label={
+              target.kind === 'note'
+                ? `Open note ${name}`
+                : `Show folder ${name}`
+            }
+          >
+            {name}
+          </Link>
+        )}
+        <MetaFacts facts={facts.slice(0, shownLinkFacts)} />
+      </div>
+      {link.takenDown ? null : (
+        <Inline gap={2} align="center" as="div" className="shrink-0">
+          <Button
+            variant="secondary"
+            size="compact"
+            disabled={disabled}
+            label={`Revoke the link to ${name}`}
+            onClick={onRevoke}
+          >
+            Revoke
+          </Button>
+        </Inline>
+      )}
+    </ListRow>
+  );
+}
+
 /** The listing and the one action of the screen. */
 function PublishedLinksList({
   workspaceId,
 }: {
   readonly workspaceId: string;
 }): ReactNode {
-  const files = useFiles();
+  const { notes } = useFiles();
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [generation, setGeneration] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
@@ -205,7 +274,6 @@ function PublishedLinksList({
   }, [workspaceId, generation]);
 
   const now = useNow();
-  const notes = files.notes;
   const rows = useMemo(
     () =>
       state.kind === 'ready'
@@ -300,82 +368,16 @@ function PublishedLinksList({
               Your links
             </h2>
             <ul className={pageListClassName()}>
-              {rows.map((link) => {
-                const name = linkTitle(link.scope, notes);
-                const target = openableLinkScope(
-                  link,
-                  notes,
-                  files.emptyFolders,
-                  now,
-                );
-                const home = `/w/${workspaceId}`;
-                const facts = linkFacts(
-                  link,
-                  notesInScope(link.scope, notes),
-                  now,
-                );
-                return (
-                  <ListRow
-                    contentEdge
-                    key={link.publicationId}
-                    className="flex-wrap"
-                  >
-                    <span
-                      className="inline-flex shrink-0 items-center text-muted"
-                      aria-hidden="true"
-                    >
-                      <LinkIcon />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {target === null ? (
-                        <p className="m-0 truncate text-body text-strong">
-                          {name}
-                        </p>
-                      ) : (
-                        <Link
-                          to={
-                            target.kind === 'note'
-                              ? `${home}/notes/${target.fileId}`
-                              : home
-                          }
-                          state={
-                            target.kind === 'folder'
-                              ? { revealFolder: target.path }
-                              : undefined
-                          }
-                          className={`block truncate text-body text-accent underline ${focusOutline}`}
-                          aria-label={
-                            target.kind === 'note'
-                              ? `Open note ${name}`
-                              : `Show folder ${name}`
-                          }
-                        >
-                          {name}
-                        </Link>
-                      )}
-                      <MetaFacts facts={facts.slice(0, shownLinkFacts)} />
-                    </div>
-                    {link.takenDown ? null : (
-                      <Inline
-                        gap={2}
-                        align="center"
-                        as="div"
-                        className="shrink-0"
-                      >
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          disabled={busy !== null}
-                          label={`Revoke the link to ${name}`}
-                          onClick={() => setAsked(link)}
-                        >
-                          Revoke
-                        </Button>
-                      </Inline>
-                    )}
-                  </ListRow>
-                );
-              })}
+              {rows.map((link) => (
+                <LinkRow
+                  key={link.publicationId}
+                  link={link}
+                  workspaceId={workspaceId}
+                  now={now}
+                  disabled={busy !== null}
+                  onRevoke={() => setAsked(link)}
+                />
+              ))}
             </ul>
           </section>
         )}
