@@ -1,5 +1,5 @@
 /** The note moves that can need a message, until the server has them. */
-import { cachedObject, memberSettingsKey } from '../lib/member-settings.ts';
+import { cachedObject } from '../lib/member-settings.ts';
 import { noNoteMoves, type NoteMoves } from '../lib/note-moves.ts';
 import { folderMovesOf, keptMoves, listOf, moveOf } from './kept-moves.ts';
 
@@ -23,9 +23,6 @@ export function parseNoteMoves(source: string | null): NoteMoves {
     folders: folderMovesOf(kept['folders']),
   };
 }
-
-export const noteMovesKey = (accountId: string, workspaceId: string): string =>
-  memberSettingsKey('note-moves', accountId, workspaceId);
 
 export const { load: loadNoteMoves, keep: keepNoteMoves } = keptMoves(
   parseNoteMoves,

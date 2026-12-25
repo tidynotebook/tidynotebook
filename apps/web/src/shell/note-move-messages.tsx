@@ -5,24 +5,47 @@ import {
   removeReadOnlyFolder,
 } from '@tidynotebook/api-client';
 import { useLocalStore } from '../app/store.ts';
+import type { MoveSignal } from '../features/folders/move-signal.ts';
 import { settingsAnswer } from '../lib/member-settings.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
 import {
+  noNoteMoves,
   noteMoveNotices,
+  noteMovesOf,
+  withNoteMoves,
   withoutNotes,
   type NoteMove,
   type NoteMoveNotice,
 } from '../lib/note-moves.ts';
-import { useFiles } from './files-context.ts';
-import {
-  keepNoteMoves,
-  loadNoteMoves,
-  noteMovesKey,
-} from './note-moves-kept.ts';
+import { useFiles, type FilesValue } from './files-context.ts';
+import { noteMovesKey } from './note-moves-key.ts';
+import { keepNoteMoves, loadNoteMoves } from './note-moves-kept.ts';
 
 const noticeMs = 8000;
 const retryMs = 30_000;
 const answerLimitMs = 20_000;
+
+/**
+ * Keeps a finished move that can need a message, with the lists from before it.
+ * Answers whether there is one.
+ */
+export function keepMove(
+  accountId: string,
+  signal: MoveSignal,
+  before: Pick<FilesValue, 'notes' | 'paths'> | undefined,
+): boolean {
+  const key = noteMovesKey(accountId, signal.workspaceId);
+  const kept = loadNoteMoves(key);
+  const next =
+    signal.kind === 'folder-moved'
+      ? { ...noNoteMoves, folders: [signal.folder] }
+      : before === undefined
+        ? noNoteMoves
+        : noteMovesOf(before.notes, before.paths, signal.moves);
+  if (kept.notes.length + next.notes.length === 0) return false;
+  keepNoteMoves(key, withNoteMoves(kept, next));
+  return true;
+}
 
 /** `kept` for a mark that a person set in the meantime, which stays. */
 type Undone = 'removed' | 'kept' | 'failed';

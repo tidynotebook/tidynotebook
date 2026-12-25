@@ -7,30 +7,23 @@ import {
   type ReactNode,
 } from 'react';
 import { useSession } from '../app/session.ts';
-import { onMove, type MoveSignal } from '../features/folders/move-signal.ts';
+import { onMove } from '../features/folders/move-signal.ts';
 import type { PathMove } from '../lib/folder-moves.ts';
-import {
-  noteMovesOf,
-  withNoteMoves,
-  type NoteMoves,
-} from '../lib/note-moves.ts';
+import { readKeptSetting } from '../lib/member-settings.ts';
 import { useFiles } from './files-context.ts';
 import {
   addFolderMove,
   folderMovesKey,
   loadFolderMoves,
 } from './folder-moves-kept.ts';
-import {
-  keepNoteMoves,
-  loadNoteMoves,
-  noteMovesKey,
-} from './note-moves-kept.ts';
+import { noteMovesKey } from './note-moves-key.ts';
 
 // A part that did not load must not close the screen. The moves are kept, so
 // the next start of the app sends them.
 const nothing = () => ({ default: () => null });
+const noteMovePart = () => import('./note-move-messages.tsx');
 const NoteMoveMessages = lazy(() =>
-  import('./note-move-messages.tsx').then(
+  noteMovePart().then(
     (part) => ({ default: part.NoteMoveMessages }),
     nothing,
   ),
@@ -69,34 +62,32 @@ export function ReadOnlyMoves({
     const kept = loadFolderMoves(folderMovesKey(accountId, workspaceId));
     if (kept.moves.length + kept.marks.length > 0)
       setFolderMoves((count) => count + 1);
-    if (loadNoteMoves(noteMovesKey(accountId, workspaceId)).notes.length > 0)
+    if (readKeptSetting(noteMovesKey(accountId, workspaceId)) !== null)
       setNoteMoves((count) => count + 1);
   }, [accountId, workspaceId]);
   useEffect(() => {
     if (accountId === null) return;
-    const started = new WeakMap<readonly PathMove[], NoteMoves>();
-    const add = (key: string, next: NoteMoves): void => {
-      keepNoteMoves(key, withNoteMoves(loadNoteMoves(key), next));
-      setNoteMoves((count) => count + 1);
-    };
-    return onMove((signal: MoveSignal) => {
-      const key = noteMovesKey(accountId, signal.workspaceId);
+    const started = new WeakMap<readonly PathMove[], typeof listed.current>();
+    return onMove((signal) => {
       if (signal.kind === 'notes-start') {
-        const before = listed.current;
-        started.set(
-          signal.moves,
-          noteMovesOf(before.notes, before.paths, signal.moves),
-        );
-      } else if (signal.kind === 'notes-moved') {
-        const next = started.get(signal.moves);
-        if (next !== undefined && next.notes.length > 0) add(key, next);
-      } else {
-        const { folder } = signal;
-        addFolderMove(folderMovesKey(accountId, signal.workspaceId), folder);
-        setFolderMoves((count) => count + 1);
-        if (loadNoteMoves(key).notes.length > 0)
-          add(key, { notes: [], newFolders: [], folders: [folder] });
+        started.set(signal.moves, listed.current);
+        return;
       }
+      if (signal.kind === 'folder-moved') {
+        addFolderMove(
+          folderMovesKey(accountId, signal.workspaceId),
+          signal.folder,
+        );
+        setFolderMoves((count) => count + 1);
+      }
+      const before =
+        signal.kind === 'notes-moved' ? started.get(signal.moves) : undefined;
+      void noteMovePart()
+        .then(({ keepMove }) => {
+          if (keepMove(accountId, signal, before))
+            setNoteMoves((count) => count + 1);
+        })
+        .catch(() => undefined);
     });
   }, [accountId]);
   if (accountId === null) return null;
