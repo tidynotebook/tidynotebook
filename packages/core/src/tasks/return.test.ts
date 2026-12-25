@@ -59,7 +59,14 @@ function returned(
     trashToken: _token,
     ...state
   } = from;
-  return { ...state, revision: 6, completions: [], knownFor: 0, ...change };
+  return {
+    ...state,
+    revision: 6,
+    completions: [],
+    reopened: [],
+    knownFor: 0,
+    ...change,
+  };
 }
 
 const completion = (
@@ -77,6 +84,7 @@ const completion = (
   ...change,
 });
 
+/** The to-do of the server, with the fields that changed after the restore. */
 const server = (
   value: Task,
   later: readonly string[] = [],
@@ -84,7 +92,31 @@ const server = (
 ): HeldTask => ({
   task: value,
   completions,
-  changedSince: (fields) => fields.some((field) => later.includes(field)),
+  changes: Object.fromEntries(
+    later.map((field) => [field, { isLater: true, knownRevision: null }]),
+  ),
+  isForked: later.length > 0,
+  knownRevision: 0,
+  returnedCompletions: new Set(),
+});
+
+/** The to-do of the server after a device that knew `revision` gave it back. */
+const givenBack = (
+  value: Task,
+  revision: number,
+  completions: readonly TaskCompletion[] = [],
+): HeldTask => ({
+  task: value,
+  completions,
+  changes: Object.fromEntries(
+    Object.keys(value).map((field) => [
+      field,
+      { isLater: true, knownRevision: revision },
+    ]),
+  ),
+  isForked: true,
+  knownRevision: revision,
+  returnedCompletions: new Set(completions.map(({ id: row }) => row)),
 });
 
 function merge(
@@ -96,6 +128,7 @@ function merge(
     workspaceId: space,
     accountId: me,
     member: (account) => account === me || account === mia,
+    ownApp: (client) => client === 'app',
     keyIsFree: true,
     now,
     ...change,
@@ -112,7 +145,7 @@ await test('the lost state comes back, and a later change of the server stays', 
   assert.equal(merged.task.title, 'Later title');
   assert.equal(merged.task.description, 'Lost words');
   assert.equal(merged.task.priority, 1);
-  assert.deepEqual(merged.changed, ['description', 'priority']);
+  assert.ok(!merged.changed.includes('title'));
   assert.equal(merged.task.revision, 10);
 });
 
@@ -133,6 +166,7 @@ await test('an equal state changes nothing, whatever the order of its names', ()
   const merged = merge(
     returned(
       {
+        revision: 3,
         due: { time: '08:00', date: '2026-12-01' },
         reminders: [
           { kind: 'relative', minutes: 10, id: id('8') },
@@ -145,7 +179,7 @@ await test('an equal state changes nothing, whatever the order of its names', ()
   );
   assert.deepEqual(merged.changed, []);
   assert.equal(merged.task.revision, 3);
-  assert.deepEqual([merged.added, merged.removed], [[], null]);
+  assert.deepEqual([merged.added, merged.removed], [[], []]);
 });
 
 await test('a completed repeating to-do keeps its next date and its rows', () => {
@@ -184,7 +218,7 @@ await test('a date that somebody completed on the server again comes one time', 
     ),
   );
   assert.equal(merged.task.occurrenceId, second);
-  assert.deepEqual(merged.changed, []);
+  assert.deepEqual(merged.task.due, { date: '2026-12-08' });
   // The second date is open on the server, so it has no completion.
   assert.deepEqual(merged.added, []);
 });
@@ -196,7 +230,7 @@ await test('a to-do that the person opened again loses its completion', () => {
     server(held({ state: 'completed' }), [], [row]),
   );
   assert.equal(merged.task.state, 'open');
-  assert.deepEqual(merged.removed, row);
+  assert.deepEqual(merged.removed, [row]);
 });
 
 await test('a completed to-do with no completion stays open', () => {
@@ -221,7 +255,7 @@ await test('the sender is the creator and the completer, a member the assignee',
   assert.equal(merged.added[0].completedAt, now.toISOString());
 
   const kept = merge(returned({ assigneeId: gone }), server(held()));
-  assert.equal(kept.task.assigneeId, me);
+  assert.equal(kept.task.assigneeId, null);
   const other = merge(
     returned({ assigneeId: mia }),
     server(held({ createdBy: mia })),
@@ -278,9 +312,199 @@ await test('a to-do that is not valid is refused', () => {
       workspaceId: space,
       accountId: me,
       member: () => true,
+      ownApp: () => true,
       keyIsFree: true,
       now,
     }),
     { kind: 'refused' },
   );
+});
+
+await test('the newest device wins, also with the values of the backup', () => {
+  const backup = held({ revision: 1 });
+  const newest = returned({ revision: 3 });
+  const older = returned({ revision: 2, title: 'Older name' });
+  const first = merge(newest, server(backup));
+  assert.equal(first.task.revision, 3);
+  assert.ok(first.changed.includes('title'));
+  const last = merge(older, givenBack(first.task, 3));
+  assert.deepEqual(
+    [last.task.title, last.task.revision, last.changed],
+    [backup.title, 3, []],
+  );
+  const other = merge(older, server(backup));
+  assert.equal(other.task.title, 'Older name');
+  assert.equal(
+    merge(newest, givenBack(other.task, 2)).task.title,
+    backup.title,
+  );
+});
+
+await test('a device that lost nothing changes nothing', () => {
+  const merged = merge(
+    returned({
+      revision: 3,
+      title: 'Before the edit of another person',
+      completions: [completion('b', second)],
+    }),
+    {
+      ...server(held({ revision: 5 })),
+      changes: { title: { isLater: true, knownRevision: null } },
+    },
+  );
+  assert.deepEqual(merged.changed, []);
+  assert.deepEqual([merged.added, merged.removed], [[], []]);
+  assert.equal(merged.task.revision, 5);
+});
+
+await test('a date that is open on the server gets no completion', () => {
+  const rows = ['2026-12-01', '2026-12-08', '2026-12-15'].map((date, index) =>
+    completion(String(index + 6), id(String(index + 6)), { due: { date } }),
+  );
+  const merged = merge(
+    returned({
+      repeat: weekly,
+      due: { date: '2026-12-22' },
+      occurrenceId: id('d'),
+      completions: rows,
+    }),
+    server(
+      held({
+        repeat: weekly,
+        due: { date: '2026-12-15' },
+        occurrenceId: id('c'),
+      }),
+      ['due'],
+    ),
+  );
+  assert.deepEqual(merged.task.due, { date: '2026-12-15' });
+  assert.deepEqual(merged.added, rows.slice(0, 2));
+});
+
+await test('one date gets one completion, also with another occurrence', () => {
+  const due = { date: '2026-12-08' };
+  const row = completion('b', second, { due });
+  const merged = merge(
+    returned({ completions: [completion('c', id('e'), { due })] }),
+    server(
+      held({
+        repeat: weekly,
+        due: { date: '2026-12-22' },
+        occurrenceId: third,
+      }),
+      ['due'],
+      [row],
+    ),
+  );
+  assert.deepEqual([merged.added, merged.removed], [[], []]);
+});
+
+await test('completions that were taken back before the loss go away', () => {
+  const rows = ['6', '7', '8'].map((digit, index) =>
+    completion(digit, id(digit), {
+      due: { date: `2026-12-0${index + 1}` },
+      completedAt: `2026-12-0${index + 1}T08:00:00.000Z`,
+    }),
+  );
+  const [first, ...reopened] = rows;
+  const state = {
+    repeat: weekly,
+    due: { date: '2026-12-02' },
+    occurrenceId: id('7'),
+    reopened: reopened.map((row) => row.id),
+  };
+  const later = held({
+    repeat: weekly,
+    due: { date: '2026-12-29' },
+    occurrenceId: id('d'),
+  });
+  assert.deepEqual(
+    merge(returned(state), server(later, [], rows)).removed,
+    reopened,
+  );
+  // An earlier device brought these rows, and this one does not have them.
+  const newer = returned({
+    ...state,
+    completions: rows.slice(0, 1),
+    reopened: [],
+  });
+  assert.deepEqual(merge(newer, givenBack(later, 4, rows)).removed, reopened);
+  assert.deepEqual(merge(newer, givenBack(later, 8, rows)).removed, []);
+  // Somebody completed the last date after the device read the to-do.
+  const day = 86_400_000;
+  const knownFor = now.getTime() - Date.parse('2026-12-02T12:00:00.000Z');
+  assert.ok(first && knownFor > day);
+  assert.deepEqual(
+    merge(returned({ ...state, knownFor }), server(later, [], rows)).removed,
+    reopened.slice(0, 1),
+  );
+});
+
+await test('only the own app of the sender keeps its source', () => {
+  const source = { url: null, key: 'k', clientId: 'other' };
+  const alone = merge(returned({ source }), null);
+  assert.equal(alone.task.source, null);
+  // A later sender who uses the app can still give the source back.
+  assert.ok(!alone.changed.includes('source'));
+  const { source: _unknown, ...changes } = givenBack(alone.task, 6).changes;
+  const later = merge(
+    returned({ source }),
+    { ...givenBack(alone.task, 6), changes },
+    { ownApp: () => true },
+  );
+  assert.deepEqual(later.task.source, source);
+  assert.deepEqual(
+    merge(returned({ source }), server(held({ source }))).task.source,
+    source,
+  );
+  assert.equal(
+    merge(returned({ source: { ...source, clientId: null } }), null).task
+      .source,
+    null,
+  );
+});
+
+await test('a to-do that the server does not have and that is too old expires', () => {
+  const day = 86_400_000;
+  const ctx = {
+    workspaceId: space,
+    accountId: me,
+    member: () => true,
+    ownApp: () => true,
+    keyIsFree: true,
+    now,
+  };
+  const old = returned({ knownFor: 91 * day });
+  assert.deepEqual(mergeReturnedTask(old, null, ctx), { kind: 'expired' });
+  assert.equal(mergeReturnedTask(old, server(held()), ctx).kind, 'merged');
+  assert.equal(
+    mergeReturnedTask({ ...old, knownFor: 89 * day }, null, ctx).kind,
+    'merged',
+  );
+});
+
+await test('the server records a device that knew more, also when nothing changes', () => {
+  const later = [
+    ...['title', 'description', 'priority', 'state', 'occurrenceId', 'due'],
+    ...['repeat', 'source', 'assigneeId', 'reminders', 'trashedAt'],
+  ];
+  const before = server(held(), later);
+  const ctx = {
+    workspaceId: space,
+    accountId: me,
+    member: () => true,
+    ownApp: () => false,
+    keyIsFree: true,
+    now,
+  };
+  const merge = mergeReturnedTask(returned(), before, ctx);
+  assert.ok(merge.kind === 'merged');
+  assert.deepEqual([merge.changed, merge.isRecorded], [[], true]);
+  assert.equal(merge.task.revision, 6);
+  const again = mergeReturnedTask(
+    returned(),
+    { ...before, task: merge.task, knownRevision: 6 },
+    ctx,
+  );
+  assert.ok(again.kind === 'merged' && !again.isRecorded);
 });

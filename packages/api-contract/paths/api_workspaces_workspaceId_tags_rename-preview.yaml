@@ -1,0 +1,55 @@
+get:
+  operationId: previewTagRename
+  summary: Show what the rename of a tag would change.
+  description: >-
+    Tries the rename on some notes and saves nothing. A note with 200 tags or
+    more is read too, because the tag index does not hold all its tags. To read
+    all notes, pass nextCursor as cursor until it is null. A rename can start
+    before that: it follows the same rules, and lists each note that it does
+    not change.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - name: from
+      in: query
+      required: true
+      style: form
+      explode: true
+      description: The tag to rename.
+      schema:
+        $ref: '../components/schemas/TagRenameName.yaml'
+    - name: to
+      in: query
+      required: true
+      style: form
+      explode: true
+      description: The new name of the tag.
+      schema:
+        $ref: '../components/schemas/TagRenameName.yaml'
+    - name: cursor
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: The opaque cursor from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+  responses:
+    '200':
+      $ref: '../components/responses/TagRenamePreview.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

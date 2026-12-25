@@ -1,6 +1,6 @@
 import type { Role, Task } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
-import { tasksWithPending } from './pending.ts';
+import { tasksWithPending, type ShownTask } from './pending.ts';
 
 /** The tasks of a workspace with every change that this device holds. */
 export async function currentTasks({
@@ -15,7 +15,7 @@ export async function currentTasks({
   readonly workspaceId: string;
   readonly role: Role;
   readonly zoneOf: (task: Task) => string;
-}): Promise<readonly Task[]> {
+}): Promise<readonly ShownTask[]> {
   const view = await store.tasks.readView(accountId, workspaceId);
   const { tasks } = await tasksWithPending(
     view.tasks,

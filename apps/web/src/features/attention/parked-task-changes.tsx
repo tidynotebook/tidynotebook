@@ -87,14 +87,14 @@ export function ParkedTaskChanges({
                     variant="secondary"
                     onClick={() =>
                       act(async () => {
-                        await applyTaskAgain(
+                        const { message } = await applyTaskAgain(
                           store,
                           accountId,
                           workspaceId,
                           role,
                           entry,
                         );
-                        return 'The task change is ready to send.';
+                        return message ?? 'The task change is ready to send.';
                       }, 'Apply again')
                     }
                   >

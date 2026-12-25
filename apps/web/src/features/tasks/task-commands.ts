@@ -89,9 +89,16 @@ export function createTaskCommands({
         operation: 'updateTask',
         taskId: task.id,
         body: { ...ids(mutationId), seenRevision: task.revision, command },
+        ...(command.kind === 'edit' &&
+          command.fields.description !== undefined && {
+            before: task.description,
+            ...(task.startDescription !== undefined && {
+              start: task.startDescription,
+            }),
+          }),
       },
       follows,
-      task.counted,
+      task.counted ?? [],
     );
     rememberRename(task, command);
     return role;

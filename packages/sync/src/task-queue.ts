@@ -41,7 +41,21 @@ import { sendUntilAnswer } from './send.ts';
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
   | { operation: 'emptyTaskTrash'; body: EmptyTaskTrashInput }
-  | { operation: 'updateTask'; taskId: string; body: UpdateTaskInput }
+  | {
+      operation: 'updateTask';
+      taskId: string;
+      body: UpdateTaskInput;
+      /**
+       * The description that the person changed. It stays on this device, and
+       * says which lines a change that goes again must put in the newest one.
+       */
+      before?: string;
+      /**
+       * The description before the first change of it that waited at that time.
+       * So the lines of `before` that a discarded change wrote are known.
+       */
+      start?: string;
+    }
   | { operation: 'completeTask'; taskId: string; body: CompleteTaskInput }
   | { operation: 'reopenTask'; taskId: string; body: ReopenTaskInput }
   | { operation: 'restoreTask'; taskId: string; body: RestoreTaskInput }
@@ -70,6 +84,16 @@ export type TaskQueueEntry = {
    * goes again has it.
    */
   readonly uncountedTo?: number;
+  /**
+   * The mutation IDs of the waiting changes of the task that the screen did
+   * not show at this change, because it was older than they are.
+   */
+  readonly unseen?: readonly string[];
+  /**
+   * The revision that the server gave to each field in an earlier change that
+   * this one counts. So the person saw the field at that revision.
+   */
+  readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
 
 export type TaskDirectoryMember = TaskMember & {

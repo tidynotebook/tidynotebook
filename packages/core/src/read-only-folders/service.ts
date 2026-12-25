@@ -13,6 +13,7 @@ import { permitRead } from '../files/permit.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
   dropMark,
+  moveMark,
   readOnlyFor,
   setMark,
   type ReadOnlyFolder,
@@ -54,16 +55,26 @@ function changeMarks(
   );
 }
 
-/** Marks a folder, or changes nothing when a person already marked it. */
+/**
+ * Marks a folder, or changes nothing when a person already marked it.
+ *
+ * The server cannot tell that a folder has a new name, so the application sends
+ * its former path as `movedFrom`. The former mark goes only when that folder
+ * holds no file, also in Trash.
+ */
 export function addReadOnlyFolder(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
   path: string,
+  movedFrom: string | null = null,
 ): Promise<Result<readonly ReadOnlyFolder[]>> {
-  return changeMarks(store, actor, workspaceId, async (tx) =>
-    isStoredFolderPath(path) ? setMark(tx, path) : fail('invalid_path'),
-  );
+  return changeMarks(store, actor, workspaceId, async (tx) => {
+    if (!isStoredFolderPath(path)) return fail('invalid_path');
+    return movedFrom === null
+      ? setMark(tx, path)
+      : moveMark(tx, movedFrom, path);
+  });
 }
 
 /** Removes the mark of a folder, or changes nothing when it has none. */
