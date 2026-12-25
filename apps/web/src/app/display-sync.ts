@@ -1,4 +1,5 @@
 import type { Preferences } from '@tidynotebook/api-client';
+import { unsentDisplayKey } from '../lib/browser-records.ts';
 import { afterLast } from '../lib/after-last.ts';
 import { showDisplay } from '../lib/display-settings.ts';
 import { accountFamily } from '../lib/imported-themes.ts';
@@ -8,14 +9,12 @@ import { keptAccountId } from './kept-account.ts';
 import { changePreferences, isConfirmedAccount } from './shown-account.ts';
 import { readStored } from './stored-value.ts';
 
-const unsentStorageKey = 'notesapp.display-unsent';
-
 /** The changes of this device that the account does not have yet. */
 export const unsentDisplay = createUnsentDisplay({
-  read: () => readStored(unsentStorageKey),
+  read: () => readStored(unsentDisplayKey),
   write(source) {
     try {
-      window.localStorage.setItem(unsentStorageKey, source);
+      window.localStorage.setItem(unsentDisplayKey, source);
       return true;
     } catch {
       return false;

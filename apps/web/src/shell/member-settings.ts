@@ -12,6 +12,7 @@
  * and this hook holds every other part, so the two cannot drift apart.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { writeRecord } from '../app/kept-account.ts';
 import {
   memberSettingsKey,
   memberSettingsUnsent,
@@ -30,15 +31,6 @@ export type MemberSettings<T> = {
   /** Why the last change of a setting did not reach the server. */
   readonly saveProblem: string | null;
 };
-
-/** Writes one browser setting. The copy is a cache, so a refusal is quiet. */
-function writeStored(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // The server keeps the settings, so the next start asks it again.
-  }
-}
 
 /**
  * The settings of the member, read once for each workspace and kept here.
@@ -115,7 +107,7 @@ export function useMemberSettings<T>(
           return;
         }
         confirmed.current = answer.settings;
-        writeStored(key, source.encode(answer.settings));
+        writeRecord(accountId, key, source.encode(answer.settings));
         setSettings({ status: 'ready', settings: answer.settings });
       })
       .catch(() => {
@@ -155,7 +147,7 @@ export function useMemberSettings<T>(
           return;
         }
         // The copy of this device is the copy of the scope of the change.
-        writeStored(key, source.encode(answer.settings));
+        writeRecord(accountId, key, source.encode(answer.settings));
         if (current !== scope.current) return;
         confirmed.current = answer.settings;
         // The newest change shows what the server stored. An earlier one

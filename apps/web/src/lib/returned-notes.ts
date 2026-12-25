@@ -6,11 +6,14 @@
  * settings thus keep that the words wait, until a tab made all versions, and
  * the number of the notes, until a tab shows it to the person.
  */
+import type { AccountRecord } from './browser-records.ts';
 import { memberSettingsKey, readKeptSetting } from './member-settings.ts';
 import type { WordsPlace } from './write-waiting-words.ts';
 
-const keyOf = (name: string, { accountId, workspaceId }: WordsPlace): string =>
-  memberSettingsKey(name, accountId, workspaceId);
+const keyOf = (
+  name: AccountRecord,
+  { accountId, workspaceId }: WordsPlace,
+): string => memberSettingsKey(name, accountId, workspaceId);
 const countKey = (place: WordsPlace) => keyOf('returned-notes', place);
 const wordsKey = (place: WordsPlace) => keyOf('returned-words', place);
 

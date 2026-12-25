@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import type { TagRename } from '@tidynotebook/api-client';
+import { showAccount } from '../../app/shown-account.ts';
 import { createRenameRuns, problemOf, sendStep } from './tag-rename-runs.ts';
 
 const renameId = '3b2f1c1e-5a0a-4f7e-9d5e-0f5d2f7c1a11';
 const workspaceId = '7f1a5f6e-1d5b-4c53-8d0b-1a5b0f1f2a10';
+
+const accountId = 'me';
+const show = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+show(accountId);
 
 const rename = (over: Partial<TagRename>): TagRename => ({
   renameId,
@@ -82,7 +88,7 @@ void test('an undo does not wait for a step with no answer', async (t) => {
           signal.addEventListener('abort', () => reject(signal.reason));
         }),
   );
-  const runs = createRenameRuns(workspaceId);
+  const runs = createRenameRuns(accountId, workspaceId);
   const running = runs.run(renameId, 'rename', () => {});
   await new Promise((resolve) => {
     setImmediate(resolve);
@@ -122,7 +128,7 @@ void test('a rename whose last step changed notes and then failed has stopped', 
     return json({ code: 'tag_rename_storage', status: 413 }, 413);
   });
   const nextList = () => new Promise<void>((resolve) => lists.push(resolve));
-  const runs = createRenameRuns(workspaceId);
+  const runs = createRenameRuns(accountId, workspaceId);
   const first = nextList();
   await runs.run(renameId, 'rename', () => {});
   await first;
@@ -143,9 +149,21 @@ void test('a failure goes away only when its action is complete', async (t) => {
       : json({ code: 'tag_rename_storage', status: 413 }, 413),
   );
   for (const action of ['rename', 'undo'] as const) {
-    const runs = createRenameRuns(workspaceId);
+    const runs = createRenameRuns(accountId, workspaceId);
     await runs.run(renameId, action, () => {});
     await runs.read();
     assert.equal(runs.state().failure === null, action === 'rename');
   }
+});
+
+void test('a rename sends no step after its account left the page', async (t) => {
+  t.after(() => show(accountId));
+  const asked = serve(t, () => {
+    show('other');
+    return json(rename({ waiting: 3, renamed: 2 }));
+  });
+  const runs = createRenameRuns(accountId, workspaceId);
+  await runs.run(renameId, 'rename', () => {});
+  assert.deepEqual(asked, ['rename']);
+  assert.match(runs.state().failure?.message ?? '', /select Continue/i);
 });
