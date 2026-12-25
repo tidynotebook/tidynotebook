@@ -22,8 +22,8 @@ export type FilesValue = {
   readonly shown: boolean;
   /**
    * The server answered, failed or took more than 5 seconds, and the notes of
-   * this device are read. A name that is not in the list before that can still
-   * be in use.
+   * this device are read or its storage did not open. A name that is not in
+   * the list before that can still be in use.
    */
   readonly complete: boolean;
   readonly listUnavailable: boolean;

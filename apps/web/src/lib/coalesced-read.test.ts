@@ -48,6 +48,24 @@ await test('an ask after a read ends runs at once', async () => {
   assert.equal(read.runs, 2);
 });
 
+await test('the change of an ask is seen after a read that starts later', async () => {
+  const read = controlledRead();
+  const coalesced = createCoalescedRead(read.run);
+  await coalesced.seen();
+  let seen = 0;
+  const count = () => {
+    seen += 1;
+  };
+  coalesced.ask();
+  void coalesced.seen().then(count);
+  coalesced.ask();
+  void coalesced.seen().then(count);
+  await read.finish();
+  assert.equal(seen, 1);
+  await read.finish();
+  assert.equal(seen, 2);
+});
+
 await test('a failed read lets the next ask run', async () => {
   let runs = 0;
   const coalesced = createCoalescedRead(() => {
