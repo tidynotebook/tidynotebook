@@ -28,6 +28,10 @@ const SharedItemNotice = lazy(async () => ({
   default: (await import('./shared-item-notice.tsx')).SharedItemNotice,
 }));
 
+const ImageNotice = lazy(async () => ({
+  default: (await import('./image-notice.tsx')).ImageNotice,
+}));
+
 /** Whether this session already created one version of any note. */
 function useSavedOnce(): boolean {
   const saved = useNoteSaveFact((report) => report?.lastSavedAt != null);
@@ -137,6 +141,15 @@ export function ApplicationNotices({
       <Suspense fallback={null}>
         <SharedItemNotice frame={frame} />
       </Suspense>
+      {frame.store !== null && frame.accountId !== null && (
+        <Suspense fallback={null}>
+          <ImageNotice
+            store={frame.store}
+            accountId={frame.accountId}
+            notes={frame.files.notes}
+          />
+        </Suspense>
+      )}
       {session.error !== null && <Notice tone="info" message={session.error} />}
       {theme.syncError !== null && (
         <Notice tone="info" message={theme.syncError} />
