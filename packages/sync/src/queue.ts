@@ -217,8 +217,8 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
-  /** What the app knows about the notes of a day. */
-  readonly dayNotes?: DayNotes | undefined;
+  /** Loads what the app knows about the notes of a day. */
+  readonly dayNotes?: (() => Promise<DayNotes>) | undefined;
 };
 
 /**

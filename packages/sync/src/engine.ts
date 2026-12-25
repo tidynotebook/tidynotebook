@@ -213,7 +213,7 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
-  /** What the app knows about the notes of a day. */
+  /** Loads what the app knows about the notes of a day. */
   readonly dayNotes?: SyncContext['dayNotes'];
 };
 

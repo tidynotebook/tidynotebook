@@ -3,6 +3,7 @@ import { maxSegmentBytes, type RevisionInput } from '@tidynotebook/core';
 import type { PassFailures } from './failed-tries.ts';
 import type { HeldPath, LocalStore, QueueEntry } from './local-port.ts';
 import type {
+  DayNotes,
   Problem,
   PullChanges,
   PushOutcome,
@@ -104,8 +105,8 @@ async function settleDay(
   { local, accountId, workspaceId, ctx }: NamingQueue,
   { fileId, path, clientTime }: RevisionInput,
   first: HeldPath | undefined,
+  dayNotes: DayNotes | null,
 ): Promise<'gone' | 'stays'> {
-  const { dayNotes } = ctx;
   if (first === undefined || dayNotes?.isDayPath(path) !== true) return 'stays';
   const isGone = await local.dropUnsentNote(
     accountId,
@@ -155,6 +156,8 @@ export async function giveFreeNames(
   const waiting = (await local.pending(accountId, workspaceId))
     .filter(({ state }) => state !== 'conflict')
     .flatMap(({ input }) => input.revisions);
+  // A note without them still gets a free name, only without a message.
+  const dayNotes = (await ctx.dayNotes?.().catch(() => null)) ?? null;
   const given: string[] = [];
   let isRenamed = false;
   for (const [fileId, path] of refused) {
@@ -166,7 +169,7 @@ export async function giveFreeNames(
     if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
-    if ((await settleDay(queue, last, holder)) === 'gone') {
+    if ((await settleDay(queue, last, holder, dayNotes)) === 'gone') {
       isRenamed = true;
       continue;
     }
@@ -178,7 +181,7 @@ export async function giveFreeNames(
           last.path,
           [...held.map((other) => other.path), ...tried, ...given],
           tried,
-          ctx.dayNotes?.isDayPath,
+          dayNotes?.isDayPath,
         )
       : last.path;
     if (await local.renameUnsentNote(accountId, workspaceId, fileId, toPath)) {

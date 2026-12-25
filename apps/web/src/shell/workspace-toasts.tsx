@@ -1,7 +1,11 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useWorkspace } from '../app/workspace.ts';
-import { useSecondDayNote } from './second-day-note.ts';
+import { useSession } from '../app/session.ts';
+import {
+  onSecondDayNotes,
+  storedSecondDayNotes,
+} from '../lib/second-day-record.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 const Toasts = lazy(async () => ({
@@ -18,14 +22,17 @@ export function WorkspaceToasts({
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
-  const dayNote = useSecondDayNote(workspaceId);
-  if (!joined && !changed.visible && recoveryNotice == null && dayNote === null)
+  const accountId = useSession().account?.accountId ?? '';
+  const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
+    storedSecondDayNotes(accountId, workspaceId),
+  );
+  if (!joined && !changed.visible && recoveryNotice == null && dayNotes === '')
     return null;
   return (
     <Suspense>
       <Toasts
         workspaceId={workspaceId}
-        dayNote={dayNote}
+        dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
       />
     </Suspense>

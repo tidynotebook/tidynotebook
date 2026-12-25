@@ -6,12 +6,13 @@ import {
   dayNotesOf,
   forgetSecondDayNote,
   keepSecondDayNote,
-  onSecondDayNotes,
   secondDayNotes,
 } from './second-day-notes.ts';
+import { onSecondDayNotes, storedSecondDayNotes } from './second-day-record.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 Object.defineProperty(globalThis, 'window', { value: page });
+Object.defineProperty(globalThis, 'Event', { value: page.Event });
 
 const member = ['me', 'area'] as const;
 const path = 'Journal/2026-12-31.md';
@@ -38,6 +39,9 @@ await test('the settings of the member say which note is the note of a day', asy
   assert.equal(isDayPath(path), true);
   assert.equal(isDayPath('Journal/2026-12-31 2.md'), false);
   assert.equal(isDayPath('Daily notes/2026-12-31.md'), false);
+  const other = dayNotesOf(store, 'me', 'other area');
+  assert.equal(other.isDayPath('Daily notes/2026-12-31.md'), true);
+  assert.equal(other.isDayPath('New note.md'), false);
   const madeAt = new Date(2026, 11, 25, 9, 5).toISOString();
   assert.equal(
     await firstText(path, madeAt),
@@ -46,6 +50,7 @@ await test('the settings of the member say which note is the note of a day', asy
 });
 
 await test('a second note of a day stays known until the person reads it', () => {
+  assert.equal(storedSecondDayNotes(...member), '');
   let changes = 0;
   const stop = onSecondDayNotes(() => {
     changes += 1;
@@ -69,6 +74,9 @@ await test('a second note of a day stays known until the person reads it', () =>
     secondDayNotes(...member).map(({ fileId }) => fileId),
     ['empty'],
   );
-  assert.equal(changes, 3);
+  assert.notEqual(storedSecondDayNotes(...member), '');
+  forgetSecondDayNote(...member, 'empty');
+  assert.equal(storedSecondDayNotes(...member), '');
+  assert.equal(changes, 4);
   stop();
 });

@@ -266,10 +266,10 @@ await test('a restored note whose name is in use now gets a free one', async () 
 
 const day = 'Daily notes/2026-12-31.md';
 
-const dayNotes = {
+const dayNotes = async () => ({
   isDayPath: (path: string) => path === day,
   firstText: async () => '# Plan',
-};
+});
 
 const secondDayNote = (isGone: boolean) => ({
   kind: 'second-day-note',
@@ -299,6 +299,17 @@ await test('a number that an earlier pass gave to a note of a day counts on', as
   const { net, sent } = server([day, path]);
   await push(store, net, [day, path], { dayNotes });
   assert.deepEqual(sent.at(-1), ['first: Daily notes/2026-12-31 3.md']);
+  nothingWaits(store);
+});
+
+await test('a note of a day gets a free name when the app cannot load its days', async () => {
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const { notices } = await push(store, net, [day], {
+    dayNotes: () => Promise.reject(new Error('No code.')),
+  });
+  assert.deepEqual(sent.at(-1), ['first: Daily notes/2026-12-31 2.md']);
+  assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
   nothingWaits(store);
 });
 

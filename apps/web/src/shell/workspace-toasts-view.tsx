@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { Toast, ToastStack } from '@tidynotebook/ui';
-import type { SecondDayNote } from './second-day-note.ts';
+import { SecondDayToast } from './second-day-toast.tsx';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
-import { RecoveryToastView } from './workspace-recovery-toast-view.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 
 export function WorkspaceToastsView({
   workspaceId,
-  dayNote,
+  dayNotes,
   dismissRoleChange,
 }: {
   readonly workspaceId: string;
-  readonly dayNote: SecondDayNote | null;
+  /** The second notes of a day, as this device keeps them. */
+  readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
 }): ReactNode {
   return (
@@ -23,8 +23,8 @@ export function WorkspaceToastsView({
           onDismiss={dismissRoleChange}
         />
       ) : null}
-      {dayNote === null ? null : (
-        <RecoveryToastView notice={dayNote.notice} dismiss={dayNote.dismiss} />
+      {dayNotes === '' ? null : (
+        <SecondDayToast workspaceId={workspaceId} stored={dayNotes} />
       )}
       <WorkspaceRecoveryToast />
     </ToastStack>

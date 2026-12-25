@@ -21,8 +21,10 @@ import {
   writeKeptNoteKeys,
 } from './kept-note-keys.ts';
 import { memberSettingsKey, readKeptSetting } from './member-settings.ts';
-
-const record = 'second-day-notes';
+import {
+  secondDayRecord as record,
+  tellSecondDayNotes,
+} from './second-day-record.ts';
 
 const gone = 'gone';
 
@@ -78,18 +80,6 @@ export type KeptDayNote = {
   readonly isGone: boolean;
 };
 
-const heard = new Set<() => void>();
-
-/** Runs `listener` when this tab or another one changes the kept notes. */
-export function onSecondDayNotes(listener: () => void): () => void {
-  heard.add(listener);
-  window.addEventListener('storage', listener);
-  return () => {
-    heard.delete(listener);
-    window.removeEventListener('storage', listener);
-  };
-}
-
 export function secondDayNotes(
   accountId: string,
   workspaceId: string,
@@ -118,7 +108,7 @@ function change(
       keys,
     ),
   );
-  for (const listener of [...heard]) listener();
+  tellSecondDayNotes();
 }
 
 export function keepSecondDayNote(
