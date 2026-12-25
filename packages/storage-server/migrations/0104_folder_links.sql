@@ -71,6 +71,7 @@ DECLARE
 	v_empty boolean;
 	v_recent timestamptz;
 	v_first_left timestamptz;
+	v_last_left timestamptz;
 	v_left bigint;
 	v_here uuid[];
 	v_there uuid[];
@@ -116,7 +117,8 @@ BEGIN
 				AND NOT f.deleted AND f.head_revision_id IS NOT NULL
 				AND starts_with(f.path, p_folder || '/')
 		);
-		SELECT min(o.left_at), count(*) INTO v_first_left, v_left
+		SELECT min(o.left_at), max(o.left_at), count(*)
+		INTO v_first_left, v_last_left, v_left
 		FROM (
 			SELECT max(s.left_at) AS left_at
 			FROM public.notesapp_note_stays(p_workspace_id, v_there, v_former, v_recent) s
@@ -130,6 +132,21 @@ BEGIN
 			FROM public.notesapp_note_stays(p_workspace_id, v_here, v_former, v_first_left) s
 			WHERE s.came_at < v_first_left
 				AND (s.left_at IS NULL OR s.left_at >= v_first_left)
+		) AND NOT EXISTS (
+			-- A note came here before the last one left, or a new one in the same change:
+			-- no rename. For a note from another folder in the same change, only the
+			-- server knows the order, and it then gives no p_folder.
+			SELECT 1 FROM public.revisions r
+			JOIN public.changesets c
+				ON c.workspace_id = r.workspace_id AND c.id = r.changeset_id
+			WHERE r.workspace_id = p_workspace_id AND r.file_id = ANY(v_here)
+				AND NOT r.deleted AND starts_with(r.path, v_former || '/')
+				AND c.server_time >= v_first_left
+				AND (c.server_time < v_last_left OR NOT EXISTS (
+					SELECT 1 FROM public.revisions o
+					WHERE o.workspace_id = r.workspace_id AND o.file_id = r.file_id
+						AND o.server_time < v_last_left
+				))
 		) THEN
 			UPDATE public.publications
 			SET scope_path = p_folder, folder_since = clock_timestamp(), folder_empty = false

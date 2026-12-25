@@ -10,6 +10,7 @@
  * content disposition, which is the one place that knows the stored path.
  */
 import type { ImportResult } from '../../lib/import-result.ts';
+import { mustShow } from '../../app/shown-account.ts';
 import { readAllWorkspaces } from '../../lib/workspace-pages.ts';
 import {
   abortWorkspaceImport,
@@ -53,6 +54,9 @@ function problemDetail(error: unknown): string {
   const detail: unknown = Object.fromEntries(Object.entries(error))['detail'];
   return typeof detail === 'string' ? detail : '';
 }
+
+const unreachable =
+  'The server could not be reached. Connect to the network and try again.';
 
 /** The message of a refused download. */
 export function downloadRefusalMessage(error: unknown): string {
@@ -223,6 +227,7 @@ export async function downloadNote(
   fileId: string,
 ): Promise<void> {
   const answer = await exportNote({ path: { workspaceId, fileId } });
+  if (answer.response === undefined) throw new Error(unreachable);
   if (answer.error !== undefined || answer.data === undefined)
     throw refuse(answer.error);
   save(
@@ -249,8 +254,7 @@ export function exportCheckMessage(status: number): string {
     return downloadRefusalMessage({ code: 'export_too_large' });
   if (status === 429)
     return downloadRefusalMessage({ code: 'archive_job_running' });
-  if (status === 0)
-    return 'The server could not be reached. Connect to the network and try again.';
+  if (status === 0) return unreachable;
   return 'The download did not start. Try again.';
 }
 
@@ -480,13 +484,16 @@ function waitFor(milliseconds: number, signal?: AbortSignal): Promise<void> {
 }
 
 async function sendImportWithRetries(
+  accountId: string | null,
   step: 'part' | 'delete',
   send: () => Promise<ImportAnswer>,
   delays: readonly number[],
   signal?: AbortSignal,
 ): Promise<ImportAnswer> {
-  const attempt = () =>
-    send().catch((error: unknown): ImportAnswer => ({ error }));
+  const attempt = () => {
+    mustShow(accountId);
+    return send().catch((error: unknown): ImportAnswer => ({ error }));
+  };
   let answer = await attempt();
   for (const delay of delays) {
     if (signal?.aborted || importResponse(step, answer).action !== 'retry')
@@ -541,12 +548,20 @@ export class ImportCancellationPendingError extends Error {
   }
 }
 
+/** The account of an import, and the workspace that it fills. */
+export type ImportPlace = {
+  readonly accountId: string | null;
+  readonly workspaceId: string;
+};
+
 async function discardImport(
-  workspaceId: string,
+  place: ImportPlace,
   importId: string,
   refusal: Error,
 ): Promise<void> {
+  const { accountId, workspaceId } = place;
   const answer = await sendImportWithRetries(
+    accountId,
     'delete',
     () => abortWorkspaceImport({ path: { workspaceId, importId } }),
     [1_000],
@@ -561,31 +576,30 @@ async function discardImport(
           ? 'Storage is temporarily unavailable. Retry cancellation to remove the saved parts.'
           : 'Cancellation is pending. Retry cancellation to remove the saved parts.'));
   throw new ImportCancellationPendingError(refusal, message, () =>
-    discardImport(workspaceId, importId, refusal),
+    discardImport(place, importId, refusal),
   );
 }
 
 /** Removes the saved parts of an upload that a person gives up. */
 export function cancelImport(
-  workspaceId: string,
+  place: ImportPlace,
   importId: string,
 ): Promise<void> {
-  return discardImport(
-    workspaceId,
-    importId,
-    new Error('The import was cancelled.'),
-  );
+  return discardImport(place, importId, new Error('The import was cancelled.'));
 }
 
 /** Retries completion with the upload that already holds the ZIP. */
 export async function resumeImport(
-  workspaceId: string,
+  place: ImportPlace,
   importId: string,
 ): Promise<ImportResult> {
-  const complete = () =>
-    completeWorkspaceImport({ path: { workspaceId, importId } }).catch(
+  const { accountId, workspaceId } = place;
+  const complete = async () => {
+    mustShow(accountId);
+    return completeWorkspaceImport({ path: { workspaceId, importId } }).catch(
       (error: unknown) => ({ error, data: undefined }),
     );
+  };
   const answer = await completeWithRetries(complete, (delay) => waitFor(delay));
   if (answer.error !== undefined || answer.data === undefined) {
     const { action } = importResponse('complete', answer);
@@ -595,8 +609,7 @@ export async function resumeImport(
         importRefusalMessage(answer.error),
       );
     const refusal = refuseImport(answer.error);
-    if (action === 'delete')
-      await discardImport(workspaceId, importId, refusal);
+    if (action === 'delete') await discardImport(place, importId, refusal);
     throw refusal;
   }
   return answer.data;
@@ -618,7 +631,7 @@ export async function resumeImport(
  * last part, because the server then stores the files.
  */
 export async function importAll(
-  workspaceId: string,
+  place: ImportPlace,
   file: Blob,
   {
     signal,
@@ -629,6 +642,8 @@ export async function importAll(
     readonly onProgress?: (sent: number) => void;
   } = {},
 ): Promise<ImportResult> {
+  const { accountId, workspaceId } = place;
+  mustShow(accountId);
   const started = await startWorkspaceImport({
     path: { workspaceId },
     body: { size: file.size },
@@ -645,6 +660,7 @@ export async function importAll(
       const body = file.slice(part.start, part.end);
       onProgress?.(part.start);
       const sent = await sendImportWithRetries(
+        accountId,
         'part',
         () =>
           sendWorkspaceImportPart({
@@ -656,7 +672,7 @@ export async function importAll(
         signal,
       );
       if (signal?.aborted) {
-        await cancelImport(workspaceId, importId);
+        await cancelImport(place, importId);
         signal.throwIfAborted();
       }
       const { action } = importResponse('part', sent);
@@ -668,12 +684,11 @@ export async function importAll(
           () => sendFrom(part.partNumber),
         );
       const refusal = refuseImport(sent.error);
-      if (action === 'delete')
-        await discardImport(workspaceId, importId, refusal);
+      if (action === 'delete') await discardImport(place, importId, refusal);
       throw refusal;
     }
     onProgress?.(file.size);
-    return resumeImport(workspaceId, importId);
+    return resumeImport(place, importId);
   }
   return sendFrom(1);
 }

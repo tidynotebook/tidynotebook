@@ -21,6 +21,13 @@ import {
   type Peer,
 } from './state.ts';
 
+/** Shows a page that joins where the other people are. */
+function sendOthers(peer: Peer): void {
+  for (const other of peer.room.members)
+    if (other !== peer && other.awareness !== null)
+      writeAwareness(peer, other.awareness);
+}
+
 export async function joinNote(
   state: LiveState,
   connection: LiveConnection,
@@ -45,6 +52,7 @@ export async function joinNote(
         role: existing.role,
         colorSlot: existing.colorSlot,
       });
+      sendOthers(existing);
     });
     return;
   }
@@ -142,9 +150,7 @@ export async function joinNote(
       role: peer.role,
       colorSlot: peer.colorSlot,
     });
-    for (const other of target.members)
-      if (other !== peer && other.awareness !== null)
-        writeAwareness(peer, other.awareness);
+    sendOthers(peer);
     await sendPresence(state, note.workspaceId);
   });
   if (reading.changed) refreshRoom(state, target);

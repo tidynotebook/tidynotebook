@@ -1,34 +1,136 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearAccount } from './sign-out.ts';
+import { Window } from 'happy-dom';
+import { writeRecord } from '../app/kept-account.ts';
+import { writeFolderList } from '../lib/folder-lists.ts';
+import {
+  keepImage,
+  keptImagesOf,
+  type ImageCaches,
+} from '../lib/kept-images.ts';
+import { recordOpenedNote } from '../lib/opened-notes.ts';
+import { tellHasTags } from '../shell/tag-knowledge.ts';
+import { signOutKeepingWork, signOutRemovingWork } from './sign-out.ts';
 
-await test('an account that leaves the device takes its favourites with it', async (t) => {
-  const waits = JSON.stringify({
-    items: [],
-    pending: [{ type: 'add', item: { kind: 'folder', path: 'Work' } }],
-  });
-  const kept = new Map([
-    ['notesapp.favourites:a:one', waits],
-    ['notesapp.favourites:b:one', waits],
-  ]);
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
-  t.after(() => {
-    if (original === undefined) Reflect.deleteProperty(globalThis, 'window');
-    else Object.defineProperty(globalThis, 'window', original);
-  });
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: {
-      localStorage: {
-        get length() {
-          return kept.size;
-        },
-        key: (at: number) => [...kept.keys()][at] ?? null,
-        getItem: (key: string) => kept.get(key) ?? null,
-        removeItem: (key: string) => void kept.delete(key),
-      },
-    },
-  });
-  await clearAccount(null, 'a');
-  assert.deepEqual([...kept.keys()], ['notesapp.favourites:b:one']);
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  localStorage: page.localStorage,
+  Event: page.Event,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { imageQueue } = await import('../features/editor/image-queue.ts');
+
+const waits = JSON.stringify({
+  items: [],
+  pending: [{ type: 'add', item: { kind: 'folder', path: 'Work' } }],
 });
+const keys = () =>
+  Object.keys(page.localStorage).filter((key) => key.includes(':'));
+
+for (const [name, signOut, left] of [
+  ['removes', () => signOutRemovingWork(null, 'a'), []],
+  ['keeps', () => signOutKeepingWork(null), ['notesapp.favourites:a:one']],
+] as const)
+  await test(`a sign-out without a connection ${name} the work and closes the account`, async (t) => {
+    t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+    page.localStorage.clear();
+    page.localStorage.setItem('notesapp.favourites:a:one', waits);
+    page.localStorage.setItem('notesapp.workspaces:a', '[{"name":"Secret"}]');
+    page.localStorage.setItem('notesapp.cached-account', '{"accountId":"a"}');
+    await signOut();
+    assert.deepEqual(keys(), left);
+    assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
+    assert.equal(page.localStorage.getItem('notesapp.open-account'), 'ends');
+  });
+
+await test('late work of a page brings no record back and still changes the ones that stayed', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+  page.localStorage.clear();
+  page.localStorage.setItem('notesapp.workspace:a', 'one');
+  page.localStorage.setItem('notesapp.empty-folders:a:one', '["Secret"]');
+  await signOutKeepingWork(null);
+  writeFolderList('empty-folders', 'a', 'one', ['Secret']);
+  recordOpenedNote('a', 'one', 'note');
+  tellHasTags('a', 'one', true);
+  writeRecord('a', 'notesapp.workspace:a', 'two');
+  assert.deepEqual(keys(), ['notesapp.workspace:a']);
+  assert.equal(page.localStorage.getItem('notesapp.workspace:a'), 'two');
+});
+
+/** A cache storage with one cache. */
+function memoryCaches(): ImageCaches {
+  const entries = new Map<string, Response>();
+  const urlOf = (request: RequestInfo | URL): string =>
+    request instanceof Request
+      ? request.url
+      : page.location.origin + String(request);
+  return {
+    has: () => Promise.resolve(true),
+    delete: () => Promise.resolve(false),
+    open: () =>
+      Promise.resolve({
+        put: async (request, response) => {
+          entries.set(urlOf(request), response);
+        },
+        match: async (request) => entries.get(urlOf(request))?.clone(),
+        delete: async (request) => entries.delete(urlOf(request)),
+        keys: async () => [...entries.keys()].map((url) => new Request(url)),
+      }),
+  };
+}
+
+for (const [name, signOut, left] of [
+  ['removes', () => signOutRemovingWork(null, 'a'), 0],
+  ['keeps', () => signOutKeepingWork(null), 2],
+] as const)
+  await test(`a sign-out stops the images on their way and ${name} their files`, async (t) => {
+    const caches = memoryCaches();
+    Object.defineProperty(globalThis, 'caches', {
+      value: caches,
+      configurable: true,
+    });
+    t.after(() => Reflect.deleteProperty(globalThis, 'caches'));
+    t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+    const file = new File(['image'], 'photo.png', { type: 'image/png' });
+    const note = { workspaceId: 'one', fileId: 'note' };
+    for (const accountId of ['a', 'b'])
+      await keepImage(
+        caches,
+        {
+          ...note,
+          id: `earlier-${accountId}`,
+          accountId,
+          noteName: 'Plan',
+          fileName: file.name,
+          order: 1,
+          place: null,
+        },
+        file,
+      );
+    let isStopped = false;
+    const source = {
+      upload: (_note: unknown, _file: unknown, signal: AbortSignal) =>
+        new Promise<never>((_, reject) => {
+          signal.addEventListener('abort', () => {
+            isStopped = true;
+            reject(signal.reason);
+          });
+        }),
+      write: () => Promise.reject(new Error('Nothing went up.')),
+    };
+    const place = { place: null, replaces: 0 };
+    imageQueue.add(
+      source,
+      { ...note, accountId: 'a', name: 'Plan' },
+      [file],
+      place,
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    await signOut();
+    assert.ok(isStopped);
+    assert.deepEqual(imageQueue.state().images, []);
+    assert.equal((await keptImagesOf(caches, 'a')).length, left);
+    assert.equal((await keptImagesOf(caches, 'b')).length, 1);
+  });

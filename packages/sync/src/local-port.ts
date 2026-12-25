@@ -609,13 +609,19 @@ export type NoteDocument = {
  * document, and a diff of it would write a revert or a second copy of remote
  * work as work of this device. `epoch` is the generation of the document
  * that the editor holds. A stored document of another generation holds none
- * of its work, so the checkpoint is refused as `stale`.
+ * of its work, so the checkpoint is refused as `stale`. `wasStored` has the
+ * meaning that it has in `mergeNoteWork`.
  *
  * `text`: a writer with no open document, such as a new note or a text that
  * a person places, so the checkpoint writes the text into the document.
  */
 export type CheckpointSource =
-  { readonly kind: 'document'; readonly epoch: number } | 'text';
+  | {
+      readonly kind: 'document';
+      readonly epoch: number;
+      readonly wasStored?: boolean;
+    }
+  | 'text';
 
 /** One parked save of one note, with the kept text that shows it. */
 export type ParkedSaveKey = {
@@ -866,6 +872,8 @@ export type AccessRecoveryCopy = {
   readonly identity: string;
   readonly path: string;
   readonly text: string;
+  /** The change of a to-do that `text` holds, so a person can read it. */
+  readonly task?: import('./task-queue.ts').QueuedTaskCommand;
 };
 
 export type LocalStore = {
@@ -889,9 +897,13 @@ export type LocalStore = {
    *
    * The design's target is at most 150 ms after input. A write with a lower
    * `sequence` than the stored one is ignored, so a late save cannot undo a
-   * newer one.
+   * newer one. `wasStored` states that this device held the document of the
+   * note. When the document and the cursor of the workspace are both missing,
+   * the data of the account left this device and the draft is refused as
+   * `stale`. A note that only itself was deleted for good keeps its cursor, so
+   * its last words are still stored.
    */
-  saveDraft(draft: Draft): Promise<void>;
+  saveDraft(draft: Draft, wasStored?: boolean): Promise<void>;
 
   /**
    * The text of one local revision, or `null` when this device holds none.
@@ -1508,7 +1520,9 @@ export type LocalStore = {
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
    * it. `isOwn` states that the person typed the work, so it waits as an
-   * append does until a version holds it.
+   * append does until a version holds it. `wasStored` states that this device
+   * held the document, so a missing one left the device, for example at a
+   * sign-out in another tab, and the work is refused as `stale`.
    */
   mergeNoteWork(
     accountId: string,
@@ -1517,6 +1531,7 @@ export type LocalStore = {
     epoch: number,
     update: Uint8Array,
     isOwn?: boolean,
+    wasStored?: boolean,
   ): Promise<NoteDocument>;
 
   /**
@@ -1538,59 +1553,14 @@ export type LocalStore = {
     digest: string,
   ): Promise<boolean>;
 
-  /** Pins or unpins one attachment digest for offline use. */
-  setAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one attachment digest is pinned for offline use. */
-  isAttachmentPinned(
-    accountId: string,
-    workspaceId: string,
-    digest: string,
-  ): Promise<boolean>;
-
-  /** Pins or unpins one historic revision for offline use. */
-  setHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-    pinned: boolean,
-  ): Promise<void>;
-
-  /** Whether one historic revision is pinned for offline use. */
-  isHistoryPinned(
-    accountId: string,
-    workspaceId: string,
-    revisionId: string,
-  ): Promise<boolean>;
-
-  /**
-   * Records that one account signed out while offline.
-   *
-   * The marker survives `clearPrivateData` so reconnect can revoke the
-   * server session before any private content is restored. It is cleared
-   * only after that revocation succeeds.
-   */
-  setSignOutMarker(accountId: string): Promise<void>;
-
-  /** Whether one account carries a pending offline sign-out marker. */
-  hasSignOutMarker(accountId: string): Promise<boolean>;
-
-  /** Clears the offline sign-out marker after revocation succeeds. */
-  clearSignOutMarker(accountId: string): Promise<void>;
-
   /**
    * Deletes the private local data of one account.
    *
    * With a workspace ID only that partition is cleared, otherwise every
    * workspace of the account. Drafts, checkpoints, contents, accepted
    * metadata, queue entries, receipts, staged snapshots, cursors, recovery
-   * records, and workspace preferences are removed. The account-wide
-   * sign-out marker and the device identity survive.
+   * records, and workspace preferences are removed. The device identity
+   * survives.
    */
   clearPrivateData(accountId: string, workspaceId?: string): Promise<void>;
 
@@ -1619,7 +1589,7 @@ export type LocalStore = {
    * stays, out of view, until its own account signs in or signs out. Every
    * other partition of another account goes, as `clearPrivateData` removes
    * one, and so do the account-wide settings of an account that keeps no
-   * partition. The sign-out marker and the device identity survive.
+   * partition. The device identity survives.
    *
    * The check and the deletion are one transaction, so no write of another
    * tab lands between them. Answers the accounts that keep a partition.
@@ -1846,6 +1816,24 @@ export type LocalStore = {
     workspaceId: string,
     fileIds: readonly string[],
   ): Promise<void>;
+
+  /**
+   * Removes a note that the server never held and in which no person wrote.
+   * `madeText` is the text that the app wrote in it, `null` for none.
+   *
+   * Answers `false` and changes nothing when the note or a version of it holds
+   * another text, when it has another path, when a to-do that waits names it, or
+   * when a save of it holds another file too.
+   */
+  dropUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    note: {
+      readonly fileId: string;
+      readonly path: string;
+      readonly madeText: string | null;
+    },
+  ): Promise<boolean>;
 
   /**
    * Notes that the person deletes these files for good on this device, or that

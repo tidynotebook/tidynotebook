@@ -86,16 +86,6 @@ export function PaletteIcon(props: IconProps): ReactNode {
   );
 }
 
-/** A key for program access. */
-export function KeyIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <circle cx="16" cy="8" r="5" />
-      <path d="m12.5 11.5-9.5 9.5v-5l3-3h3v-3" />
-    </IconFrame>
-  );
-}
-
 /** A report that needs attention. */
 export function FlagIcon(props: IconProps): ReactNode {
   return (

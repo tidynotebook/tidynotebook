@@ -19,6 +19,7 @@ import type { Task, TaskCompletion } from '../tasks/model.ts';
 import type { Actor, Role } from '../identity/actor.ts';
 import type {
   AcceptedChangeset,
+  AppAccessChange,
   AcceptedInput,
   AcceptedRevision,
   DomainErrorCode,
@@ -312,6 +313,8 @@ export type SnapshotRevisionRecord = Pick<
 /** One stored revision as its commit accepted it, with that commit. */
 export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
   readonly cursor: string;
+  /** What the changeset of this revision changed for the connected apps. */
+  readonly appAccess: AppAccessChange | undefined;
 };
 
 /** Reads and the one write of an open workspace transaction. */

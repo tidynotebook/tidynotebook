@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
-import { UpdateNotice } from './pwa-notices.tsx';
+import { UpdateNotice } from './update-notice.tsx';
+import './pwa-notices.tsx';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 

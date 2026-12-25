@@ -27,7 +27,9 @@ export function usePaletteFrame(
   workspaces: readonly Workspace[],
   newest: PaletteCommands,
 ): PaletteFrame {
-  const { list: taskList } = useParams();
+  const { list } = useParams();
+  // Completed takes no new task.
+  const taskList = list === 'completed' ? undefined : list;
   const { account } = useSession();
   const { notes, loading, limitNotice } = useFiles();
   const { settings: templates } = useTemplates();

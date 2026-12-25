@@ -381,3 +381,29 @@ await test('a released note opens again with every change and no start work', ()
   second.release();
   again.release();
 });
+
+await test('the same cursor of another person shows again after a new join', (t) => {
+  const other = openBoundNote(startDocument('one\n'), 'one\n');
+  const note = openBoundNote(startDocument('one\n'), 'one\n');
+  t.after(() => {
+    other.release();
+    note.release();
+  });
+  let sent: Uint8Array | null = null;
+  other.onAwarenessLocal((update) => {
+    sent = update;
+  });
+  other.setLiveUser('Ana', 'teal');
+  assert.ok(sent);
+  const page: Pick<
+    ReturnType<typeof editorBinding>,
+    'awareness'
+  > = EditorState.create({ extensions: note.extension }).facet(ySyncFacet);
+  const shown = () => page.awareness.getStates().has(other.clientId());
+  note.receiveAwareness(sent);
+  assert.equal(shown(), true);
+  note.clearRemoteAwareness();
+  assert.equal(shown(), false);
+  note.receiveAwareness(sent);
+  assert.equal(shown(), true);
+});

@@ -5,7 +5,11 @@ import type {
   TaskDirectoryMember,
   TaskQueueEntry,
 } from '@tidynotebook/sync';
-import { taskChangeWords, waitingChanges } from './task-change-words.ts';
+import {
+  taskChangeText,
+  taskChangeWords,
+  waitingChanges,
+} from './task-change-words.ts';
 
 type Edit = Extract<
   Extract<QueuedTaskCommand, { operation: 'updateTask' }>['body']['command'],
@@ -213,4 +217,33 @@ await test('a conflict can come from another person only when there is one', () 
     cause:
       'Changed by another person, in another tab or on another device: assignee.',
   });
+});
+
+await test('the text of a change holds the complete description', () => {
+  const change = edit({ description: 'Same line\nNew line' });
+  assert.ok(change.operation === 'updateTask');
+  assert.equal(
+    taskChangeText(
+      { ...change, before: 'Same line\nOld line' },
+      'Call the bank',
+    ),
+    'Task: Call the bank\n\nDescription: Same line\nNew line',
+  );
+  assert.equal(
+    taskChangeText(
+      {
+        operation: 'completeTask',
+        taskId: 'task',
+        body: {
+          mutationId: 'done',
+          deviceId: 'device',
+          seenRevision: 1,
+          occurrenceId: 'occurrence',
+          completionId: 'completion',
+        },
+      },
+      'Call the bank',
+    ),
+    'Task: Call the bank\n\nComplete the task',
+  );
 });

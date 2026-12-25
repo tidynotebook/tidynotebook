@@ -96,6 +96,7 @@ export function NoteGroups({
           aria-labelledby={noteGroupHeadingId(group.label)}
         >
           <SectionHeading
+            level={2}
             id={noteGroupHeadingId(group.label)}
             label={group.label}
           />

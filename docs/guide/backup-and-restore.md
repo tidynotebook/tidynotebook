@@ -81,9 +81,19 @@ place of `docker compose` here too.
 
 4. **Look at your notes**
 
-   Open the app at its usual address and sign in. Open some notes and images. If
-   the new server has another address, first change `TIDYNOTEBOOK_ORIGIN` in
-   `.env`.
+   Open the app at its usual address in a private window of the browser, and
+   sign in. Open some notes and images. If the new server has another address,
+   first change `TIDYNOTEBOOK_ORIGIN` in `.env`.
+
+   Your usual browser can have notes that wait to go to the server. It sends
+   them when you open the app there, so do step 5 first.
+
+5. **Check the published links**
+
+   Each link is again as it was at the time of the backup. A link that you
+   revoked later is open again. Look at **Published links** in the private
+   window, and revoke each link that must be closed. Ask each person who
+   publishes notes to do the same before they use the app.
 
 ## Test a backup
 

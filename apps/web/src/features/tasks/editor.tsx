@@ -1,9 +1,11 @@
 import { taskMemberName } from '../../lib/task-member-name.ts';
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -31,7 +33,6 @@ import {
   WorkspaceIcon,
   Notice,
   Menu,
-  inlineTextAreaClassName,
   taskRowEditClassNames,
   LoadingState,
   controlStripClassName,
@@ -45,6 +46,7 @@ import {
   type KeptRowDraft,
   type RowDraft,
 } from './row-draft.ts';
+import type { EarlyText } from './early-editor.tsx';
 import { TaskCheck, TaskPanelMarks } from './task-facts.tsx';
 import { type TaskPanelField } from './task-panel-field.ts';
 import { AssigneeMemberRow, TaskChoices } from './task-choices.tsx';
@@ -53,7 +55,11 @@ import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
-import { taskTextFieldClassName } from './title-field-classes.ts';
+import { placeCaret } from './place-caret.ts';
+import type { TaskWords } from './unsaved-tasks.ts';
+import { usePressOutside } from './use-press-outside.ts';
+import { DescriptionField } from './description-field.tsx';
+import { editorCard } from './editor-card.ts';
 import { TaskTitleField } from './title-field.tsx';
 import {
   newTaskBody,
@@ -90,6 +96,8 @@ type ExistingTask = {
   focusTitle?: boolean;
   /** False once another task, or no task, is selected. */
   selected?: boolean;
+  /** Saves at once: the person pressed Enter before this editor was there. */
+  isDone?: boolean | undefined;
 };
 
 function TaskEditor({
@@ -101,10 +109,11 @@ function TaskEditor({
   initialWords,
   workspaceId,
   workspaces,
-  created,
   save,
   keep,
   close,
+  caret,
+  focus,
   existing,
 }: {
   accountId: string;
@@ -115,10 +124,13 @@ function TaskEditor({
   initialWords: { title: string; description: string };
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
-  created: () => void;
-  save: (workspace: string, body: CreateTaskInput) => Promise<void>;
+  /** Takes a new task over, with the words that the person typed. */
+  save: (workspace: string, body: CreateTaskInput, words: TaskWords) => void;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
+  /** The place of the caret in the name. It is at the end without it. */
+  caret?: EarlyText | undefined;
+  focus?: boolean;
   existing?: ExistingTask | undefined;
 }) {
   // The task that the draft started from. Save sends only the fields that the
@@ -141,6 +153,7 @@ function TaskEditor({
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
+  const details = useRef<HTMLTextAreaElement>(null);
   // The options keep the order of the facts in the row, which has no mark for
   // P4. The order stays the same until the editor closes.
   const [priorityFirst] = useState(
@@ -153,63 +166,35 @@ function TaskEditor({
   const [manualRepeat, setRepeat] = useState<TaskRepeat | null | undefined>(
     kept?.repeat,
   );
-  useRowDraft(
-    existing?.draft,
-    original && {
-      original,
-      line,
-      description,
-      date,
-      time,
-      assignee,
-      priority,
-      ranges,
-      repeat: manualRepeat,
-    },
-    (task, words) => {
-      setOriginal(task);
-      setDescription(words);
-    },
-  );
-  const [occurrenceId] = useState(generateUUID);
   const [workspace, setWorkspace] = useState(
     original?.workspaceId ?? workspaceId,
   );
+  const rowDraft: RowDraft = {
+    original,
+    workspaceId: workspace,
+    line,
+    description,
+    date,
+    time,
+    assignee,
+    priority,
+    ranges,
+    repeat: manualRepeat,
+  };
+  useRowDraft(existing?.draft, rowDraft, (task, words) => {
+    setOriginal(task);
+    setDescription(words);
+  });
+  const [occurrenceId] = useState(generateUUID);
   const directory = useTaskDirectory();
   const members = directory.get(workspace);
   const people = members?.length ? members : [self];
-  const pressInsideEditor = useRef(false);
   const finishOutside = useRef<() => void>(() => close(false));
-  useEffect(() => {
-    if (!existing && (line || description)) return;
-    function startPress() {
-      pressInsideEditor.current = false;
-    }
-    function outside(event: MouseEvent) {
-      if (
-        event.detail !== 0 &&
-        !pressInsideEditor.current &&
-        !(
-          event.target instanceof Element &&
-          event.target.closest(
-            existing
-              ? // The side panel shows more fields of the same task, so work
-                // there, in its pickers or on its sheet scrim keeps the editor.
-                '#task-add-notice, #frame-side, [data-frame-side-scrim], [role="dialog"]'
-              : '[aria-controls="task-line"], #task-add-notice',
-          )
-        )
-      )
-        finishOutside.current();
-    }
-    // By click capture the target is fixed, and the form can close before a row navigates.
-    document.addEventListener('pointerdown', startPress, true);
-    document.addEventListener('click', outside, true);
-    return () => {
-      document.removeEventListener('pointerdown', startPress, true);
-      document.removeEventListener('click', outside, true);
-    };
-  }, [existing, line, description, close]);
+  const pressInside = usePressOutside(
+    existing !== undefined,
+    line + description,
+    finishOutside,
+  );
   const order = localDateOrder(instant);
   const selectedZone =
     assignee === null
@@ -343,19 +328,12 @@ function TaskEditor({
       if (await saveEdit(existing)) close(true);
       return;
     }
-    setBusy(true);
-    try {
-      if ((timed || repeatRule) && !day) {
-        setFailure('Set a deadline date.');
-        return;
-      }
-      await save(workspace, newTask({ title: parsed.title, description }));
-      created();
-    } catch {
-      setFailure('The task could not be saved on this device. Try again.');
-    } finally {
-      setBusy(false);
+    if ((timed || repeatRule) && !day) {
+      setFailure('Set a deadline date.');
+      return;
     }
+    const body = newTask({ title: parsed.title, description });
+    save(workspace, body, { line, description });
   }
   const liveTask = existing?.task;
   const edited =
@@ -429,15 +407,16 @@ function TaskEditor({
   }, [selected]);
   const editor = useRef<HTMLFormElement>(null);
   const placedCaret = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const field = titleField.current;
-    if (!existing || placedCaret.current || !field) return;
+    if (placedCaret.current || !field) return;
     placedCaret.current = true;
-    field.setSelectionRange(field.value.length, field.value.length);
+    if (existing?.isDone) void add();
     // A touch opens the editor with no on-screen keyboard. A tap on a field
     // then puts the caret there.
-    if (existing.focusTitle === false)
+    if (focus && existing?.focusTitle === false)
       editor.current?.focus({ preventScroll: true });
+    placeCaret(field, details.current, caret);
   });
   useEffect(() => {
     const root = editor.current;
@@ -483,27 +462,13 @@ function TaskEditor({
       id={existing ? undefined : 'task-line'}
       aria-label={existing ? 'Edit task' : 'New task'}
       ref={editor}
-      className={`data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap${existing ? ' ' + taskRowEditClassNames.card : ''}`}
-      onFocus={(event) => {
-        const form = event.currentTarget;
-        if (
-          event.target instanceof HTMLTextAreaElement &&
-          form.contains(event.target)
-        )
-          form.setAttribute('data-text-focus', '');
-      }}
-      onBlur={(event) => {
-        if (event.target instanceof HTMLTextAreaElement)
-          event.currentTarget.removeAttribute('data-text-focus');
-      }}
+      {...editorCard(existing !== undefined)}
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
         void add();
       }}
-      onPointerDownCapture={() => {
-        pressInsideEditor.current = true;
-      }}
+      onPointerDownCapture={pressInside}
       onKeyDown={(event) => {
         if (
           event.defaultPrevented ||
@@ -535,7 +500,7 @@ function TaskEditor({
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          if (existing || !busy) close(true);
+          close(true);
         }
         if (
           event.key === 'Enter' &&
@@ -573,23 +538,15 @@ function TaskEditor({
             change={changeTitle}
             keepAsText={keepAsText}
             memberName={name}
-            autoFocus={existing?.focusTitle ?? true}
+            autoFocus={focus && existing?.focusTitle !== false}
             readOnly={saving}
           />
-          <div
-            className={`${taskTextFieldClassName} ${taskRowEditClassNames.description}`}
-          >
-            <textarea
-              rows={1}
-              aria-label="Description"
-              placeholder="Description"
-              enterKeyHint="done"
-              value={description}
-              readOnly={saving}
-              className={inlineTextAreaClassName('description')}
-              onChange={(event) => setDescription(event.currentTarget.value)}
-            />
-          </div>
+          <DescriptionField
+            field={details}
+            value={description}
+            readOnly={saving}
+            change={setDescription}
+          />
           {ambiguous && !hideChoices && (
             <Stack gap={1}>
               <span role="status">Choose a member</span>
@@ -708,11 +665,7 @@ function TaskEditor({
           </Button>
         )}
         <Inline gap={2} justify="end">
-          <Button
-            variant="ghost"
-            disabled={!existing && busy}
-            onClick={() => close(true)}
-          >
+          <Button variant="ghost" onClick={() => close(true)}>
             Cancel
           </Button>
           <Button type="submit" disabled={!canAdd}>
@@ -727,14 +680,17 @@ function TaskEditor({
 export function TaskComposer({
   editorKey,
   addedTo,
+  failed,
   ...props
 }: ComponentProps<typeof TaskEditor> & {
   editorKey: number;
   addedTo: ReturnType<typeof newTaskDestination>;
+  failed: ReactNode;
 }) {
   return (
     <Stack gap={{ fine: 2, coarse: 1 }}>
       <TaskEditor key={editorKey} {...props} />
+      {failed}
       <div
         id="task-add-notice"
         role="status"
@@ -773,13 +729,13 @@ export function TaskInlineEditor({
   moreDetails,
   focusTitle,
   selected,
+  isDone,
   ...props
 }: Omit<
   ComponentProps<typeof TaskEditor>,
   | 'initialDate'
   | 'initialWords'
   | 'workspaces'
-  | 'created'
   | 'save'
   | 'keep'
   | 'existing'
@@ -804,6 +760,7 @@ export function TaskInlineEditor({
   moreDetails: boolean;
   focusTitle: boolean;
   selected: boolean;
+  isDone: boolean | undefined;
 }) {
   const key = task.workspaceId + task.id;
   const left = useRef(false);
@@ -840,6 +797,7 @@ export function TaskInlineEditor({
         moreDetails,
         focusTitle,
         selected,
+        isDone,
         draft: {
           description: draftDescription,
           read: () =>
@@ -879,8 +837,7 @@ export function TaskInlineEditor({
       initialDate=""
       initialWords={{ title: '', description: '' }}
       workspaces={[]}
-      created={() => undefined}
-      save={async () => undefined}
+      save={() => undefined}
       keep={async () => undefined}
     />
   );

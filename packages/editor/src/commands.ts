@@ -16,6 +16,7 @@ import { EditorState } from '@codemirror/state';
 import type { SyntaxNode } from '@lezer/common';
 import type { EditorView } from '@codemirror/view';
 import { parseMarkdown, readWikiLink } from '@tidynotebook/markdown';
+import { documentHistory } from './history-controls.ts';
 import { linkAround, linkTarget, targetText } from './link-target.ts';
 import { wikiLinkNode } from './wiki-link-syntax.ts';
 
@@ -69,6 +70,49 @@ export function insertText(view: EditorView, text: string): void {
     view.state.update(editingTransaction(insertTextSpec(view.state, text))),
   );
   view.focus();
+}
+
+/** Text for the range `from` to `to`. `end` is the offset in it that follows. */
+export type PlacedText = {
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+  readonly end: number;
+};
+
+/**
+ * Writes `text` at a place that the person chose earlier. A caret or a
+ * selection that still waits there goes after the text. Any other one stays,
+ * and the text does not scroll, because the person works at another place.
+ */
+export function placedTextSpec(
+  state: EditorState,
+  { from, to, text, end }: PlacedText,
+): TransactionSpec {
+  const { main } = state.selection;
+  const waits = main.from === from && main.to === to;
+  return {
+    changes: { from, to, insert: text },
+    ...(waits ? { selection: { anchor: from + end } } : {}),
+    scrollIntoView: waits,
+    userEvent: 'input',
+  };
+}
+
+/** Writes text as `placedTextSpec` says, as an undo step of its own. */
+export function insertPlacedText(view: EditorView, placed: PlacedText): void {
+  const spec = placedTextSpec(view.state, placed);
+  const history = view.state.facet(documentHistory);
+  history?.closeStep();
+  view.dispatch(view.state.update(editingTransaction(spec)));
+  history?.closeStep();
+  if (spec.selection === undefined) return;
+  const focused = view.dom.ownerDocument.activeElement;
+  const typesElsewhere =
+    focused?.matches(
+      'input:not([type="file"]), textarea, [contenteditable="true"]',
+    ) === true && !view.dom.contains(focused);
+  if (!typesElsewhere) view.focus();
 }
 
 /**

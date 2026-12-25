@@ -85,7 +85,6 @@ export class FakeStore implements LocalStore {
   rebased: string[] = [];
   recovery: RecoveryRecord[] = [];
   recoverySeq = 1;
-  markers = new Set<string>();
   applied: {
     readonly changes: readonly RemoteChange[];
     readonly nextCursor: string;
@@ -619,36 +618,6 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(false);
   }
 
-  setAttachmentPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isAttachmentPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  setHistoryPinned(): Promise<void> {
-    return Promise.resolve();
-  }
-
-  isHistoryPinned(): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
-  setSignOutMarker(account: string): Promise<void> {
-    this.markers.add(account);
-    return Promise.resolve();
-  }
-
-  hasSignOutMarker(account: string): Promise<boolean> {
-    return Promise.resolve(this.markers.has(account));
-  }
-
-  clearSignOutMarker(account: string): Promise<void> {
-    this.markers.delete(account);
-    return Promise.resolve();
-  }
-
   clearIdleAccounts(): Promise<readonly string[]> {
     return Promise.reject(new Error('the engine never clears other accounts'));
   }
@@ -843,6 +812,23 @@ export class FakeStore implements LocalStore {
     fileIds: readonly string[],
   ): Promise<readonly string[]> {
     return Promise.resolve(fileIds);
+  }
+
+  /** The text that a test gives to the notes that it can drop. */
+  droppable: string | null = null;
+
+  async dropUnsentNote(
+    account: string,
+    workspace: string,
+    {
+      fileId,
+      madeText,
+    }: { readonly fileId: string; readonly madeText: string | null },
+  ): Promise<boolean> {
+    if (this.droppable === null || this.droppable !== (madeText ?? ''))
+      return false;
+    await this.forgetPurgedFiles(account, workspace, [fileId]);
+    return true;
   }
 
   forgetPurgedFiles(

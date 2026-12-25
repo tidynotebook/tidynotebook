@@ -48,6 +48,7 @@ export function useTaskSelection(
 
   return {
     opener,
+    show,
     /**
      * Shows a task that this device just created. The list must hold it
      * first, because the server cannot answer for a task that still waits.

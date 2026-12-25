@@ -57,18 +57,8 @@ The app sends your changes when the connection comes back.
 When a connection is too slow to answer, the app opens the notes of this device
 after about two seconds.
 
-You need a connection to add a picture, restore an older version, publish,
-import, export, or delete something permanently.
-
-## See pictures and older versions offline
-
-Your notes are always on your device. Pictures and older versions use more
-space, so you choose if you want them:
-
-1. Open **Settings**, then **Offline**.
-2. Turn on **Images**, **Older versions** or both.
-
-This setting is only for the device that you use.
+You need a connection to add a picture, see or restore an older version,
+publish, import, export, or delete something permanently.
 
 ## Use two devices at the same time
 
@@ -84,7 +74,12 @@ the message.
 The app asks what to do with changes that are not on the server yet:
 
 - **Sign out and keep them** keeps them on this device until you sign in again.
-- **Remove and sign out** deletes them. Use this on a computer that is not yours.
+- **Remove and sign out** deletes them, and everything else that the app keeps of
+  your account on this device. Use this on a computer that is not yours.
+
+You can also sign out without a connection. The app closes your account at once.
+The next time that the app is open with a connection, it ends the session on the
+server first, before a person can sign in.
 
 When your device did not store the last words, for example because it is full,
 the app tells you in the window where you sign out. Close the question and copy
@@ -93,3 +88,7 @@ the words to a safe place, because a sign-out can remove them.
 ## When there is a new version of the app
 
 The app shows a message. Select **Update now** when you are ready.
+
+The app saves your words first. Then it takes no typing for a moment, and opens
+again with the new version. If a field in one of your tabs has words that are not
+saved, the app does not update. Save or clear these words, then try again.

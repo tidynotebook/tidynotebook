@@ -54,12 +54,21 @@ export type SharedContent = {
   readonly files: readonly File[];
 };
 
+/** The name and the words that the person typed on the page of an item. */
+export type SharedEdit = {
+  /** The part of the item that they are for, as `saved` counts. */
+  readonly saved: number;
+  readonly name: string;
+  readonly text: string;
+};
+
 export type SharedItem = SharedContent & {
   readonly id: string;
   /** The account of the arrival, or `null` when nobody was signed in. */
   readonly owner: string | null;
   /** How many notes of the item exist already, after a save that stopped. */
   readonly saved: number;
+  readonly edit: SharedEdit | null;
 };
 
 /** The parts of the cache storage that the items use. */
@@ -129,6 +138,15 @@ function count(record: object, name: string): number {
   return typeof value === 'number' ? value : 0;
 }
 
+function parseEdit(value: unknown): SharedEdit | null {
+  if (value === null || typeof value !== 'object') return null;
+  return {
+    saved: count(value, 'saved'),
+    name: text(value, 'name'),
+    text: text(value, 'text'),
+  };
+}
+
 function parseStored(value: unknown): StoredItem | null {
   if (value === null || typeof value !== 'object') return null;
   const files: unknown = Reflect.get(value, 'files');
@@ -139,6 +157,7 @@ function parseStored(value: unknown): StoredItem | null {
     url: text(value, 'url'),
     owner: text(value, 'owner') || null,
     saved: count(value, 'saved'),
+    edit: parseEdit(Reflect.get(value, 'edit')),
     bytes: count(value, 'bytes'),
     files: files.map((file: unknown) => {
       const record = file !== null && typeof file === 'object' ? file : {};
@@ -259,6 +278,7 @@ export async function keepSharedItem(
         url: item.url,
         owner,
         saved: 0,
+        edit: null,
         bytes,
         files: item.files.map(({ name, type }) => ({ name, type })),
       });
@@ -331,7 +351,7 @@ export function arrivalOf(item: Pick<SharedItem, 'id'>): number {
 export async function updateSharedItem(
   caches: ItemCaches,
   id: string,
-  change: Partial<Pick<SharedItem, 'owner' | 'saved'>>,
+  change: Partial<Pick<SharedItem, 'owner' | 'saved' | 'edit'>>,
 ): Promise<void> {
   await changing(async () => {
     if (!(await caches.has(sharedCacheName))) return;

@@ -15,8 +15,15 @@ import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
+import { taskWordsWait } from '../features/tasks/coming-task.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
-import { findWaitingWork, type WaitingWork } from '../lib/waiting-words.ts';
+import {
+  findWaitingWork,
+  settleLimitMs,
+  within,
+  type WaitingWork,
+} from '../lib/waiting-words.ts';
+import type { Besides } from './sign-out-question.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
@@ -32,7 +39,7 @@ export function useSignOut(workspaceId: string): {
   const session = useSession();
   const store = useLocalStore();
   const [waiting, setWaiting] = useState<WaitingWork>('none');
-  const [sharedToo, setSharedToo] = useState(false);
+  const [besides, setBesides] = useState<readonly Besides[]>([]);
   const checking = useRef(false);
   const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
@@ -48,18 +55,31 @@ export function useSignOut(workspaceId: string): {
     checking.current = true;
     setBusy(true);
     const signOut = async (): Promise<void> => {
+      const startedAt = performance.now();
+      const { imageQueue } = await import('../features/editor/image-queue.ts');
       const found = await findWaitingWork(
         activeStore,
         { accountId, workspaceId },
         mayWrite && navigator.onLine,
-        { save: saveOpenNotes, unwritten: hasUnwrittenWords },
+        {
+          save: saveOpenNotes,
+          unwritten: () => hasUnwrittenWords() || taskWordsWait(),
+          images: imageQueue,
+        },
       );
       const shared = await import('../pwa/shared-items.ts')
         .then((items) => items.sharedItemWaits(accountId))
         .catch(() => false);
-      setSharedToo(shared);
+      const others: Besides[] = shared ? ['shared'] : [];
+      if (imageQueue.waitsFor(accountId)) {
+        const left = settleLimitMs - (performance.now() - startedAt);
+        const keeps = await within(left, imageQueue.keeps(accountId), false);
+        others.unshift(keeps ? 'image' : 'unkept');
+      }
+      setBesides(others);
+      const [other] = others;
       if (found !== 'none') setWaiting(found);
-      else if (shared) setWaiting('shared');
+      else if (other !== undefined) setWaiting(other);
       else await session.signOut();
     };
     void signOut().finally(() => {
@@ -72,9 +92,8 @@ export function useSignOut(workspaceId: string): {
     waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
-          workspaceId={workspaceId}
           waiting={waiting}
-          sharedToo={sharedToo}
+          besides={besides}
           onClose={() => {
             setWaiting('none');
           }}

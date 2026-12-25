@@ -22,7 +22,10 @@ export type FolderLink = {
 
 /** What one change did with the notes in the folder of a link. */
 export type FolderChange = {
-  /** The one folder that all the notes that left went to, or `null`. */
+  /**
+   * The one folder that all the notes that left went to, or `null`. It is `null`
+   * too when a note came into the folder before the last one left.
+   */
   readonly to: string | null;
   /** The notes that came into the folder. */
   readonly arrived: readonly string[];
@@ -39,8 +42,8 @@ export type FolderLinkRepository = {
    * The link moves only when each live note in `to` was on it, and left its
    * folder in the last 15 minutes with a change of this account and device. The
    * clock of the server decides. It does not move while its folder has a note
-   * that was there before them, when `to` has a note in Trash, or when `to` is
-   * above the old folder.
+   * that came before the last of them left, when `to` has a note in Trash, or
+   * when `to` is above the old folder.
    *
    * The link closes when notes come into its empty folder and one of them was
    * never on it. The first notes of a folder that had none yet do not close it.
@@ -78,6 +81,28 @@ function newFolder(
   );
   const [folder = ''] = folders;
   return folders.size === 1 && folder !== '' ? folder : null;
+}
+
+/** Whether a note came into the folder before the last of `left` went out. */
+function isStillUsed(
+  folder: string,
+  steps: readonly NewState[],
+  arrived: readonly string[],
+  left: readonly { readonly tip: NewState }[],
+): boolean {
+  const cameAt = steps.findIndex(
+    (step) => arrived.includes(step.fileId) && isIn(folder, step),
+  );
+  if (cameAt < 0) return false;
+  return left.some(({ tip }) => {
+    const inside = steps.findLastIndex(
+      (step) => step.fileId === tip.fileId && isIn(folder, step),
+    );
+    const leftAt = steps.findIndex(
+      (step, index) => index > inside && step.fileId === tip.fileId,
+    );
+    return cameAt < leftAt;
+  });
 }
 
 /**
@@ -127,7 +152,9 @@ export async function followFolderLinks(
       return [{ tip, last: last?.path ?? old.path }];
     });
     await links.follow(link, {
-      to: newFolder(folder, moves),
+      to: isStillUsed(folder, notes, arrived, left)
+        ? null
+        : newFolder(folder, moves),
       arrived,
       deviceId,
     });

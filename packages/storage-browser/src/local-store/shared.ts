@@ -103,9 +103,6 @@ export async function writeRecovery(
   return record;
 }
 
-/** The account-wide preference that records an offline sign-out. */
-export const signOutMarkerName = 'signout-marker';
-
 /** One state of a file that a draft can be compared with. */
 export type HeadState = {
   readonly path: string;

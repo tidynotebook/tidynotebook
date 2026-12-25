@@ -91,7 +91,6 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
       ['Preferences', 'Appearance and editor'],
       ['Preferences', 'Tasks'],
       ['Preferences', 'Notifications'],
-      ['Preferences', 'Offline'],
       ['Workspace', 'Members'],
       ['Workspace', 'Daily notes'],
       ['Workspace', 'Templates'],
@@ -148,11 +147,11 @@ await test('the settings parameter opens and closes Settings on any address', ()
   assert.equal(settingsValueOf('?q=1&settings=account'), 'account');
   assert.equal(searchWithSettings('', 'account'), '?settings=account');
   assert.equal(
-    searchWithSettings('?q=1&settings=offline', 'account'),
+    searchWithSettings('?q=1&settings=members', 'account'),
     '?q=1&settings=account',
   );
-  assert.equal(searchWithSettings('?q=1&settings=offline', null), '?q=1');
-  assert.equal(searchWithSettings('?settings=offline', null), '');
+  assert.equal(searchWithSettings('?q=1&settings=members', null), '?q=1');
+  assert.equal(searchWithSettings('?settings=members', null), '');
   assert.equal(searchWithSettings('', ''), '?settings=');
   assert.ok(isSettingsRoute('/w/one/settings'));
   assert.ok(isSettingsRoute('/w/one/settings/account'));
@@ -187,14 +186,14 @@ await test('an old Settings address opens the modal over the last page or All no
   // An unknown page opens the first section.
   assert.equal(target(null, 'nothing'), '/w/one?settings=appearance');
   // A route of another workspace, or an old Settings route, never counts.
-  assert.equal(target('/w/two/notes/n1', 'offline'), '/w/one?settings=offline');
+  assert.equal(target('/w/two/notes/n1', 'members'), '/w/one?settings=members');
   assert.equal(
-    target('/w/one/settings/offline', 'offline'),
-    '/w/one?settings=offline',
+    target('/w/one/settings/members', 'members'),
+    '/w/one?settings=members',
   );
   assert.equal(
-    target('/w/onetwo/notes/n1', 'offline'),
-    '/w/one?settings=offline',
+    target('/w/onetwo/notes/n1', 'members'),
+    '/w/one?settings=members',
   );
 });
 
