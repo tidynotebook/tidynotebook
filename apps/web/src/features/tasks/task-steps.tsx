@@ -21,6 +21,7 @@ import {
   taskMarkClassName,
   taskStepClassNames,
 } from '@tidynotebook/ui';
+import { savesOnLeave } from '../../pwa/input-hold.ts';
 import {
   createStepList,
   type ChangeDescription,
@@ -69,6 +70,7 @@ function StepWords({
 }) {
   return (
     <textarea
+      {...savesOnLeave}
       rows={1}
       aria-label={'Step ' + text}
       enterKeyHint="done"

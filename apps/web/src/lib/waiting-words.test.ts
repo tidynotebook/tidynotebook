@@ -401,6 +401,42 @@ await test('a sign-out sends the words first and then asks nothing', async (t) =
   assert.deepEqual(await store.pending(...area), []);
 });
 
+await test('a slow image does not stop the words of a closed note at a sign-out', async (t) => {
+  const { store, saves } = await afterCrash(t, ['Plan']);
+  const { promise: reached, resolve } = Promise.withResolvers<void>();
+  const images = {
+    running: () => true,
+    settled: () => {
+      resolve();
+      return new Promise<void>(() => {});
+    },
+  };
+  const open = { ...noOpenNote, images };
+  await foundAtLimit(t, reached, store, place, true, open);
+  assert.deepEqual(await saves(), [['Plan.md', 'Text words']]);
+});
+
+await test('a sign-out sends the words of an image that went up in time', async (t) => {
+  const { store } = await afterCrash(t, []);
+  let isUp = false;
+  const saved: boolean[] = [];
+  const open: OpenNotes = {
+    ...savedBy(() => {
+      saved.push(isUp);
+      return Promise.resolve();
+    }),
+    images: {
+      running: () => !isUp,
+      settled: () => {
+        isUp = true;
+        return Promise.resolve();
+      },
+    },
+  };
+  assert.equal(await findWaitingWork(store, place, true, open), 'none');
+  assert.deepEqual(saved, [false, true]);
+});
+
 await test('a sign-out waits for the last version of an open note', async (t) => {
   const { store, id, run } = await afterCrash(t, ['Plan']);
   sendAll(t, store);

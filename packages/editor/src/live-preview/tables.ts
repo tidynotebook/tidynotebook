@@ -219,20 +219,12 @@ export const tableNodes = (draw: PreviewCanvas): NodeDrawers => {
     },
     TableHeader: row,
     TableRow: row,
-    // A pipe in a cell is text a person wrote, and its backslash exists only
-    // because a bare pipe would start a new cell in the source. The grid
-    // shows the pipe alone, and the backslash comes back when the selection
-    // touches it, as the source of every inline construct does. An escape
-    // anywhere else keeps its backslash.
+    // The backslash only says that the next character is text, such as a pipe
+    // in a cell. A draft table shows its source.
     Escape: (node, parent) => {
-      if (
-        draft ||
-        parent !== 'TableCell' ||
-        draw.doc.sliceString(node.from, node.to) !== '\\|' ||
-        draw.touches(node.from, node.to)
-      )
-        return true;
-      draw.hide(node.from, node.from + 1);
+      const isInDraft = draft && parent === 'TableCell';
+      if (!isInDraft && !draw.touches(node.from, node.to))
+        draw.hide(node.from, node.from + 1);
       return false;
     },
     TableDelimiter: (node, parent) => {
