@@ -133,4 +133,19 @@ void test('a rename whose last step changed notes and then failed has stopped', 
   renamed = 5;
   await runs.read();
   assert.equal(runs.state().stopped, false);
+  assert.notEqual(runs.state().failure, null);
+});
+
+void test('a failure goes away only when its action is complete', async (t) => {
+  serve(t, (action) =>
+    action === ''
+      ? json({ renames: [rename({ state: 'renamed', waiting: 0 })] })
+      : json({ code: 'tag_rename_storage', status: 413 }, 413),
+  );
+  for (const action of ['rename', 'undo'] as const) {
+    const runs = createRenameRuns(workspaceId);
+    await runs.run(renameId, action, () => {});
+    await runs.read();
+    assert.equal(runs.state().failure === null, action === 'rename');
+  }
 });

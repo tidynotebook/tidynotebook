@@ -13,6 +13,7 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
+  actionOf,
   isOpen,
   renameProblemText,
   runSteps,
@@ -173,8 +174,15 @@ export function createRenameRuns(workspaceId: string) {
       before !== undefined &&
       open !== undefined &&
       (ended || JSON.stringify(before) === JSON.stringify(open));
+    const complete = data.renames.some(
+      (rename) =>
+        rename.renameId === state.failure?.renameId &&
+        !isOpen(rename) &&
+        actionOf(rename) === wanted,
+    );
     set({
       renames: data.renames,
+      failure: complete ? null : state.failure,
       stopped,
       still: stopped ? state.still + 1 : 0,
     });
