@@ -40,6 +40,7 @@ import {
   HistoryIcon,
   ItalicIcon,
   KeyboardIcon,
+  KeyIcon,
   LinkIcon,
   MoonIcon,
   MoveIcon,
@@ -76,6 +77,7 @@ import type { ActionIconName } from '../lib/palette-items.ts';
 const actionIcons: Readonly<
   Record<ActionIconName, (props: IconProps) => ReactNode>
 > = {
+  'app-access': KeyIcon,
   'align-center': AlignCenterIcon,
   'align-left': AlignLeftIcon,
   'align-right': AlignRightIcon,
@@ -134,6 +136,8 @@ const actionIcons: Readonly<
   'theme-light': SunIcon,
   'theme-system': ComputerIcon,
   today: CalendarDayIcon,
+  'previous-day': ArrowLeftIcon,
+  'next-day': ArrowRightIcon,
   trash: TrashIcon,
   workspace: WorkspaceIcon,
 };

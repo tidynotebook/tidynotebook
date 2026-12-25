@@ -1785,7 +1785,7 @@ export const listFiles = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Create a file with its first revision.
  *
- * Creates a file that does not exist yet, together with the first revision of its content. The client assigns the file, revision, and mutation identifiers, so a retry that lost its answer repeats the same operation instead of creating a second file. The answer carries a strong entity tag that names the accepted revision.
+ * Creates a file that does not exist yet, together with the first revision of its content, as Markdown in `text` or as the document work of a device. The client assigns the file, revision, and mutation identifiers, so a retry that lost its answer repeats the same operation instead of creating a second file. The answer carries a strong entity tag that names the accepted revision.
  */
 export const createFile = <ThrowOnError extends boolean = false>(options: Options<CreateFileData, ThrowOnError>): RequestResult<CreateFileResponses, CreateFileErrors, ThrowOnError> => (options.client ?? client).post<CreateFileResponses, CreateFileErrors, ThrowOnError>({
     security: [{
@@ -2368,7 +2368,7 @@ export const listReadOnlyFolders = <ThrowOnError extends boolean = false>(option
 /**
  * Mark a folder that apps can only read.
  *
- * Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.
+ * Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. With `movedFrom`, the mark of a renamed folder goes to its new path when the old folder has no file, also in Trash. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.
  */
 export const addReadOnlyFolder = <ThrowOnError extends boolean = false>(options: Options<AddReadOnlyFolderData, ThrowOnError>): RequestResult<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError> => (options.client ?? client).post<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError>({
     security: [{

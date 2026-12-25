@@ -28,6 +28,7 @@ import {
   type StepRow,
 } from './step-list.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
+import { useKeptWords } from './use-kept-draft.ts';
 
 const linkProps = (href: string, name: string) => {
   const page = /^https?:/i.test(href);
@@ -159,9 +160,11 @@ function Step({
 
 /** The line that adds steps. A pasted list gives one step for each line. */
 function AddStep({
+  workspaceId,
   list,
   field,
 }: {
+  workspaceId: string;
   list: StepList;
   field: React.RefObject<HTMLTextAreaElement | null>;
 }) {
@@ -171,8 +174,18 @@ function AddStep({
     setText('');
     if (!(await list.add(text))) setText((typed) => typed || text);
   }
-  const closed = useEffectEvent(() => void add());
+  const isKept = useRef(false);
+  const closed = useEffectEvent(() => {
+    if (!isKept.current) void add();
+  });
   useEffect(() => () => closed(), []);
+  useKeptWords(workspaceId, async () => {
+    isKept.current = true;
+    setText('');
+    if (await list.keep(text)) return;
+    setText((typed) => typed || text);
+    throw new Error('The words of the steps are not in the queue.');
+  });
   return (
     <Inline gap={3} align="start" className="text-muted">
       <span className={taskStepClassNames.mark}>
@@ -247,7 +260,7 @@ export function TaskDescription({
   task,
   change,
 }: {
-  task: Pick<Task, 'id' | 'description'>;
+  task: Pick<Task, 'id' | 'workspaceId' | 'description'>;
   /** Saves a change of the steps, or `undefined` for a reader. */
   change: ChangeDescription | undefined;
 }) {
@@ -291,7 +304,9 @@ export function TaskDescription({
           </Stack>
         ),
       )}
-      {change && <AddStep list={list} field={field} />}
+      {change && (
+        <AddStep workspaceId={task.workspaceId} list={list} field={field} />
+      )}
     </Stack>
   );
 }

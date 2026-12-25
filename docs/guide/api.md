@@ -18,6 +18,9 @@ A key can do almost everything that you can do, and it can also delete notes
 permanently. A key cannot open **Billing**. Keep it like a password. Do not put
 it in your source code.
 
+A key cannot change the notes in a folder that you made
+[read-only for AI apps](mcp.md#keep-a-folder-read-only-for-agents).
+
 You can have up to 25 keys. You can make an API key only in **Settings**.
 
 ## Try the key
@@ -111,16 +114,125 @@ some storage, and send the step again.
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 
-## Add notes from a program
+## Add and change notes
 
-To add notes as plain Markdown, import a zip file. The commands below use the
-variables from the steps above.
+A program sends a note as plain Markdown. This Python program adds a note,
+changes it, makes a to-do, and moves the note to Trash. It needs no packages.
+Save it as `notes.py`, and run it with `python3 notes.py`:
 
-1. Make the zip file:
+```python
+import json
+import os
+import urllib.error
+import urllib.request
+import uuid
+
+API = "https://app.tidynotebook.com/api"
+KEY = os.environ["TIDY_NOTEBOOK_API_KEY"]
+
+
+class Refused(Exception):
+    def __init__(self, problem):
+        super().__init__(f"{problem['code']}: {problem.get('detail')}")
+        self.code = problem["code"]
+
+
+def call(method, path, body=None, version=None):
+    headers = {"Authorization": f"Bearer {KEY}", "User-Agent": "notes.py"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(body).encode()
+    if version is not None:
+        headers["If-Match"] = f'"{version}"'
+    request = urllib.request.Request(API + path, body, headers, method=method)
+    try:
+        with urllib.request.urlopen(request) as answer:
+            return json.load(answer)
+    except urllib.error.HTTPError as error:
+        raise Refused(json.load(error)) from None
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+def change():
+    return {"mutationId": new_id(), "revisionId": new_id(), "deviceId": "notes.py"}
+
+
+workspace_id = call("GET", "/workspaces")["workspaces"][0]["workspaceId"]
+workspace = f"/workspaces/{workspace_id}"
+
+# Add a note.
+file_id = new_id()
+note = f"{workspace}/files/{file_id}"
+call(
+    "POST",
+    f"{workspace}/files",
+    {**change(), "fileId": file_id, "path": "Ideas/My idea.md", "text": "# My idea\n"},
+)
+
+# Read the note, and add a line at the end. If somebody changed the note in
+# the meantime, read it again and repeat the change.
+while True:
+    file = call("GET", f"{note}?content=text")
+    text = file["head"]["text"] + "\nA new line.\n"
+    try:
+        call("PUT", note, {**change(), "text": text}, version=file["headRevisionId"])
+        break
+    except Refused as refused:
+        if refused.code != "stale_head":
+            raise
+
+# Make a to-do.
+call(
+    "POST",
+    f"{workspace}/tasks",
+    {
+        "mutationId": new_id(),
+        "deviceId": "notes.py",
+        "id": new_id(),
+        "occurrenceId": new_id(),
+        "position": "z",
+        "title": "Read my idea again",
+        "due": {"date": "2030-01-31"},
+    },
+)
+
+# Move the note to Trash.
+file = call("GET", f"{note}?content=text")
+call("DELETE", note, change(), version=file["headRevisionId"])
+```
+
+- **To change a note,** send its whole new text. The server compares it with the
+  version in `If-Match` and saves only the parts that differ. Thus, words that
+  another device wrote offline stay in the note.
+- **If somebody changed the note after you read it,** you get the error **412**
+  with the code `stale_head`, and nothing is saved. Read the note again and
+  repeat your change, as the program does.
+- **If you get no answer,** send exactly the same request again, with the same
+  `mutationId` and `If-Match`. The server saves the change only one time.
+- **To rename or move a note,** send `path` in place of `text`.
+- **Do not write a large note again and again.** A note keeps each change in its
+  history. For example, a table of 300 rows that changes completely adds about
+  19 KB each time. After about 430 such changes the note is full, and then
+  people cannot write in it. Make a new note for each day or each run.
+- **A note can have 1 MB of text.** This is 1,048,576 bytes, and a letter such as
+  `é` has 2 bytes. A complete request can also have 1,048,576 bytes, so the
+  largest text is a little smaller. The owner of a server can
+  [change the limit of a request](configuration.md#requests).
+- **If a folder is read-only for AI apps,** a program cannot change its notes. You
+  get the error **403** with the code `read_only_folder`.
+
+## Add many notes
+
+To add many notes at the same time, import a zip file. The commands below use
+the variables from [Try the key](#try-the-key).
+
+1. Make a zip file of a folder with notes:
 
    ```bash
-   echo "# My idea" > "My idea.md"
-   zip notes.zip "My idea.md"
+   zip -r notes.zip "My notes"
    ```
 
 2. Tell the server the size of the file:
@@ -147,18 +259,13 @@ variables from the steps above.
      -X POST "$IMPORT/complete"
    ```
 
-   The answer tells you how many notes came in. The note is now in the app.
+   The answer tells you how many notes came in. The notes are now in the app.
 
 The answer in step 2 also has `partBytes`. If your zip file is larger than that,
 cut it into parts of that size and send them as `parts/1`, `parts/2` and so on.
 
 An import only adds notes. If a note with the same name is already in that
 folder, the import stops.
-
-**To change a note that you have,** a program cannot send plain Markdown. The
-request `commitChangeset` needs an encoded update of the document, the same as
-the app sends. It is easier to [connect through MCP](mcp.md), where the tools
-`edit_note` and `append_to_note` take plain text.
 
 ## Stop a key
 

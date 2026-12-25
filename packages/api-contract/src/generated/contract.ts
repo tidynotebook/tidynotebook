@@ -1497,7 +1497,7 @@ export const sharedDefinitions: JsonSchema = {
     },
     "MarkdownText": {
       "type": "string",
-      "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.",
+      "description": "The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.",
       "maxLength": 1048576
     },
     "McpError": {
@@ -6399,6 +6399,12 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 1024,
             "description": "The path of the folder, without a slash at the start or the end. The folder can be empty."
+          },
+          "movedFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
           }
         }
       },
@@ -8103,15 +8109,14 @@ export const operations: readonly OperationEntry[] = [
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "description": "The identifiers, the path, and the first content of a new file.",
+        "description": "The identifiers, the path, and the first content of a new file. Give either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "fileId",
           "revisionId",
           "mutationId",
           "deviceId",
-          "path",
-          "document"
+          "path"
         ],
         "properties": {
           "fileId": {
@@ -8148,6 +8153,14 @@ export const operations: readonly OperationEntry[] = [
               }
             ],
             "description": "Path of the new note, which must end in .md."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
+              }
+            ],
+            "description": "The Markdown of the note, for a program that keeps no document of its own."
           },
           "document": {
             "allOf": [
@@ -9676,8 +9689,7 @@ export const operations: readonly OperationEntry[] = [
         "required": [
           "revisionId",
           "mutationId",
-          "deviceId",
-          "document"
+          "deviceId"
         ],
         "properties": {
           "revisionId": {
@@ -9713,7 +9725,7 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
-            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw."
+            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw. A program that keeps no document leaves it out, and the entity tag of the request states what it saw."
           }
         }
       },
@@ -32616,7 +32628,7 @@ export const operations: readonly OperationEntry[] = [
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "description": "The identifiers and the new content or path of a file.",
+        "description": "The identifiers and the new content or path of a file. New content is either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "revisionId",
@@ -32639,7 +32651,15 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
               }
             ],
-            "description": "New path of the file. The path of the expected head is kept when this member is absent."
+            "description": "New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
+              }
+            ],
+            "description": "The whole new Markdown of the note, for a program that keeps no document of its own. The server writes only the parts that differ from the expected head. The text of the head is kept when `text` and `document` are absent, which is how a plain rename is written."
           },
           "document": {
             "allOf": [
@@ -32647,7 +32667,7 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
-            "description": "The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written."
+            "description": "The document work of this save."
           },
           "message": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared35"

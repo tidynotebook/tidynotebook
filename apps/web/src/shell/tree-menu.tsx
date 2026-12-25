@@ -3,6 +3,7 @@ import { AnchoredMenu, type MenuItem } from '@tidynotebook/ui';
 import {
   MoveItemsDialog,
   NewFolderDialog,
+  ReadOnlyFolderDialog,
 } from '../features/folders/folders.tsx';
 import { PublishDialog } from '../features/publishing/publish-dialog-entry.tsx';
 import {
@@ -20,6 +21,7 @@ function preload(action: TreeAction): void {
   if (action === 'move') void MoveItemsDialog.preload();
   if (action === 'new-folder') void NewFolderDialog.preload();
   if (action === 'publish') void PublishDialog.preload();
+  if (action === 'app-access') void ReadOnlyFolderDialog.preload();
   if (action === 'history')
     void import('../features/history/history.tsx').catch(() => {});
 }

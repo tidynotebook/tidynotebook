@@ -55,18 +55,19 @@ import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
 import { taskTextFieldClassName } from './title-field-classes.ts';
 import { TaskTitleField } from './title-field.tsx';
-import { writableRepeat, type newTaskDestination } from './input.ts';
+import {
+  newTaskBody,
+  writableRepeat,
+  type newTaskDestination,
+} from './input.ts';
 import {
   editsChangedField,
   rollPastWeekday,
   taskEditFields,
   typedParts,
+  type EditFields,
 } from './inline-edit.ts';
-
-type EditFields = Extract<
-  UpdateTaskInput['command'],
-  { kind: 'edit' }
->['fields'];
+import { useKeptDraft } from './use-kept-draft.ts';
 
 /** The task that the editor changes in place of a new task. */
 type ExistingTask = {
@@ -74,6 +75,8 @@ type ExistingTask = {
   zone: string;
   /** Saves `fields` as a change of `seen`, the copy that the draft started from. */
   update: (seen: Task, fields: EditFields) => Promise<boolean>;
+  /** Writes `fields` as a change of `seen`, with no other effect. */
+  keep: (seen: Task, fields: EditFields) => Promise<boolean>;
   draft?: KeptRowDraft;
   /** Closes the editor and completes the task. */
   complete: () => void;
@@ -100,6 +103,7 @@ function TaskEditor({
   workspaces,
   created,
   save,
+  keep,
   close,
   existing,
 }: {
@@ -113,6 +117,7 @@ function TaskEditor({
   workspaces: readonly { id: string; name: string }[];
   created: () => void;
   save: (workspace: string, body: CreateTaskInput) => Promise<void>;
+  keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
   existing?: ExistingTask | undefined;
 }) {
@@ -323,6 +328,14 @@ function TaskEditor({
         setDate(null);
     }
   }
+  const facts = {
+    due,
+    priority: level,
+    assigneeId: person || null,
+    repeat: repeatRule,
+  };
+  const newTask = (words: { title: string; description: string }) =>
+    newTaskBody({ deviceId, occurrenceId, ...words, ...facts });
   async function add() {
     if (!parsed || !canAdd) return;
     setFailure('');
@@ -332,25 +345,11 @@ function TaskEditor({
     }
     setBusy(true);
     try {
-      const body: CreateTaskInput = {
-        id: generateUUID(),
-        deviceId,
-        mutationId: generateUUID(),
-        occurrenceId,
-        reminders: [],
-        position: generateUUID(),
-        title: parsed.title,
-        description,
-        priority: level,
-        assigneeId: person || null,
-        due,
-        repeat: repeatRule,
-      };
       if ((timed || repeatRule) && !day) {
         setFailure('Set a deadline date.');
         return;
       }
-      await save(workspace, body);
+      await save(workspace, newTask({ title: parsed.title, description }));
       created();
     } catch {
       setFailure('The task could not be saved on this device. Try again.');
@@ -369,10 +368,7 @@ function TaskEditor({
               ? original.title
               : parsed.title,
           description,
-          due,
-          priority: level,
-          assigneeId: person || null,
-          repeat: repeatRule,
+          ...facts,
         })
       : undefined;
   // The editor closes after a save, so it takes no more input during one.
@@ -381,16 +377,16 @@ function TaskEditor({
   useEffect(() => {
     if (!liveTask || !original || liveTask.revision <= original.revision)
       return;
-    const draftFields = {
-      ...edited,
-      ...(line === original.title ? {} : { title: line }),
-    };
+    const draftFields =
+      line === original.title ? { ...edited } : { ...edited, title: line };
     if (editsChangedField(draftFields, original, liveTask)) return;
     setOriginal(liveTask);
     if (line === original.title) setLine(liveTask.title);
     if (description === original.description)
       setDescription(liveTask.description);
   });
+  const draft = { existing, original, line, description, edited };
+  useKeptDraft(workspace, draft, (words) => keep(workspace, newTask(words)));
   /** Writes the draft to the store as one edit. False keeps the editor open. */
   async function saveEdit({ task, update }: ExistingTask) {
     if (busy || !parsed || ambiguous) return false;
@@ -785,6 +781,7 @@ export function TaskInlineEditor({
   | 'workspaces'
   | 'created'
   | 'save'
+  | 'keep'
   | 'existing'
   | 'close'
 > & {
@@ -853,6 +850,7 @@ export function TaskInlineEditor({
             if (!closed.current) drafts.current = { key, draft };
           },
         },
+        keep: (seen, fields) => write(seen, { kind: 'edit', fields }),
         update: async (seen, fields) => {
           const saved = await write(seen, {
             kind: 'edit',
@@ -883,6 +881,7 @@ export function TaskInlineEditor({
       workspaces={[]}
       created={() => undefined}
       save={async () => undefined}
+      keep={async () => undefined}
     />
   );
 }

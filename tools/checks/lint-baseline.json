@@ -203,7 +203,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/files.ts",
       "match": "function `createFileHandlers`",
-      "size": 373
+      "size": 343
     },
     {
       "rule": "complexity",
@@ -331,7 +331,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1319
+      "size": 1317
     },
     {
       "rule": "max-lines-per-function",
@@ -349,7 +349,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 752
+      "size": 751
     },
     {
       "rule": "complexity",
@@ -661,13 +661,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "File",
-      "size": 845
+      "size": 844
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 618
+      "size": 611
     },
     {
       "rule": "complexity",

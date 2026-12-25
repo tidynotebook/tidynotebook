@@ -12,10 +12,13 @@ import type { NoteScreenActions } from '../features/editor/note-actions-context.
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/account-routes.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
+import type { DailyNeighbours } from '../lib/daily-note.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';
 import {
   favouriteLabel,
+  nextDayLabel,
+  previousDayLabel,
   moveNoteToTrashPaletteLabel,
   noteTrashRow,
 } from '../lib/note-menu.ts';
@@ -70,6 +73,8 @@ export type PaletteFrame = {
   readonly note: NoteScreenActions | null;
   /** The open note is a favourite of the person. */
   readonly favourite: boolean;
+  /** The daily notes around the open one. */
+  readonly days: DailyNeighbours;
   readonly otherWorkspaces: readonly Workspace[];
   readonly templates: MemberSettingsState<TemplateSettings>;
   readonly notes: TemplateNoteList;
@@ -131,9 +136,25 @@ function offered(
 
 function noteActions(
   note: NoteScreenActions,
-  { workspaceId, favourite, templates, notes, commands }: PaletteFrame,
+  { workspaceId, favourite, days, templates, notes, commands }: PaletteFrame,
 ): readonly PaletteAction[] {
+  const openDay = (fileId: string | null) =>
+    fileId === null
+      ? null
+      : () => commands.current.go(`/w/${workspaceId}/notes/${fileId}`);
   return [
+    ...offered(openDay(days.previous), {
+      id: 'previous-day',
+      label: previousDayLabel,
+      keywords: 'journal day date before yesterday earlier back',
+      icon: 'previous-day',
+    }),
+    ...offered(openDay(days.next), {
+      id: 'next-day',
+      label: nextDayLabel,
+      keywords: 'journal day date after tomorrow later forward',
+      icon: 'next-day',
+    }),
     {
       id: 'history',
       label: 'Open the history of this note',
