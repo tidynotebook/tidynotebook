@@ -91,7 +91,7 @@ function fillWith(
 
 /** The store with a fill that a read waits for, also on a slow computer. */
 const patientStore = () => ({
-  transact: store.transact,
+  ...store,
   fillTags: fillWith({}).fillTags,
 });
 
