@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
-import { act, createElement, useRef, type ReactNode } from 'react';
+import {
+  act,
+  createElement,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react';
 import { useTreeFocus } from './use-tree-focus.ts';
 
 const page = new Window();
@@ -33,6 +40,7 @@ async function openTree(order: readonly string[]) {
       elements,
       reveal: (index) => revealed.push(index),
       focusKey: null,
+      openKey: null,
       place: () => {},
     });
     return shown.map((key) =>
@@ -73,4 +81,81 @@ await test('a new row that the tree did not know yet scrolls into view', async (
   await show(['a', 'b', 'new'], ['a', 'b', 'new']);
   assert.deepEqual(revealed, []);
   assert.deepEqual(focused, [['new', false]]);
+});
+
+/** A tree with one row for each note, whose open note the test changes. */
+async function openNotes(openKey: string | null) {
+  let order = ['a', 'b', 'c'];
+  const container = document.body.appendChild(document.createElement('div'));
+  function Tree({ open }: { readonly open: string | null }): ReactNode {
+    const elements = useRef(new Map<string, HTMLElement>());
+    const [focusKey, place] = useState<string | null>(null);
+    const tree = useTreeFocus({
+      order,
+      indexByKey: new Map(order.map((key, index) => [key, index])),
+      elements,
+      reveal: () => {},
+      focusKey,
+      openKey: open,
+      place,
+    });
+    return order.map((key) =>
+      createElement('button', {
+        key,
+        id: key,
+        ref: (element: HTMLButtonElement) => {
+          elements.current.set(key, element);
+          return () => elements.current.delete(key);
+        },
+        onFocus: (event: FocusEvent<HTMLElement>) => {
+          tree.entered(event.currentTarget);
+          place(key);
+        },
+        onBlur: (event: FocusEvent<HTMLElement>) =>
+          tree.left(event.currentTarget),
+      }),
+    );
+  }
+  const root = createRoot(container);
+  const open = (key: string | null) =>
+    act(async () => root.render(createElement(Tree, { open: key })));
+  await open(openKey);
+  return {
+    open,
+    remove: (key: string) => {
+      order = order.filter((row) => row !== key);
+      return open(null);
+    },
+    focus: (key: string) =>
+      act(async () => document.getElementById(key)?.focus()),
+    focused: () => document.activeElement?.id ?? '',
+    close: () => act(async () => root.unmount()),
+  };
+}
+
+await test('the focus goes to the row of a note that the search or Back opens', async () => {
+  const tree = await openNotes('a');
+  await tree.focus('a');
+  await tree.open('b');
+  assert.equal(tree.focused(), 'b');
+  await tree.focus('c');
+  await tree.open('a');
+  assert.equal(tree.focused(), 'c');
+  await tree.close();
+});
+
+await test('the focus ring stays when a row leaves the tree', async () => {
+  const { dataset } = document.documentElement;
+  const tree = await openNotes(null);
+  document.addEventListener('focusin', () => (dataset['focusRing'] = 'hidden'));
+  await tree.focus('a');
+  dataset['focusRing'] = 'visible';
+  await tree.remove('a');
+  assert.equal(tree.focused(), 'b');
+  assert.equal(dataset['focusRing'], 'visible');
+  dataset['focusRing'] = 'hidden';
+  await tree.remove('b');
+  assert.equal(tree.focused(), 'c');
+  assert.equal(dataset['focusRing'], 'hidden');
+  await tree.close();
 });
