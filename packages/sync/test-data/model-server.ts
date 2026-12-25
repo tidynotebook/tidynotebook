@@ -136,10 +136,13 @@ export class ModelServer {
         fileId,
         head: revision.id,
         path: revision.path,
-        // Text work brings a note back from Trash, and a duplicate does not.
+        // Text work brings a note back from Trash, and a duplicate does not. A
+        // restore does it while the deletion that it names is the head.
         deleted:
           revision.deleted ||
-          (before?.deleted === true && words.size === held.size),
+          (before?.deleted === true &&
+            words.size === held.size &&
+            revision.restoredFrom !== before.head),
         words,
       };
       working.set(fileId, next);

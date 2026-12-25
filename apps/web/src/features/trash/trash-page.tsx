@@ -21,8 +21,8 @@ import {
  *
  * Deleting a note writes a tombstone revision, so the note leaves the file
  * tree but keeps its identifier, its content and its history. This screen is
- * the way back. Restore writes one revision on top of that tombstone. Delete
- * Delete calls the purge operation for that one note, after which nothing can
+ * the way back. Restore writes one revision on top of that tombstone, on this
+ * device when it holds the text, so it needs no connection then. Delete calls the purge operation for that one note, after which nothing can
  * bring it back.
  *
  * A deletion that this device has not sent yet is listed as well. The local
@@ -262,9 +262,8 @@ function TrashList({
     setOutcome(null);
     void (async (): Promise<void> => {
       const done = await restoreNote(
-        workspaceId,
+        { store, accountId, workspaceId },
         item.fileId,
-        store?.deviceId ?? 'web-device',
       );
       setBusy(false);
       if (!done.ok) {

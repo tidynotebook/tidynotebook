@@ -30,6 +30,8 @@ export type LocalTrashFile = {
   readonly path: string;
   readonly deleted: boolean;
   readonly updatedAt: string;
+  readonly acceptedHeadRevisionId: string | null;
+  readonly localHeadRevisionId: string | null;
 };
 
 /**
@@ -82,7 +84,9 @@ export function mergeTrash(
       fileId: file.fileId,
       path: file.path,
       deletedAt: file.updatedAt,
-      pending: true,
+      pending:
+        file.acceptedHeadRevisionId === null ||
+        file.localHeadRevisionId !== file.acceptedHeadRevisionId,
     });
   }
   for (const file of remote)

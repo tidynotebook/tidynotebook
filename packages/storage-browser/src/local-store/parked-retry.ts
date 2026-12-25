@@ -98,12 +98,25 @@ export async function takeParked(
         if (entry?.state !== 'conflict')
           return { kind: row === null ? 'text' : 'gone' };
         const taken = workOf(entry, row, fileId);
-        if (taken.kind !== 'deletion' && (await isInTrash(ctx, note)))
+        const isRestore = entry.input.revisions.some(
+          (revision) =>
+            revision.fileId === fileId && revision.restoredFrom !== null,
+        );
+        if (
+          taken.kind !== 'deletion' &&
+          !isRestore &&
+          (await isInTrash(ctx, note))
+        )
           return { kind: 'trashed' };
         changes.push(...(await discardSave(ctx, entry, 'keep')), {
           ...note,
           kind: 'queue',
         });
+        // Without its restore the note is in Trash again.
+        if (taken.kind !== 'deletion' && (await isInTrash(ctx, note))) {
+          changes.push(...(await forgetKeptText(ctx, { ...note, recoveryId })));
+          return { kind: 'restore' };
+        }
         if (taken.kind === 'text') return taken;
         // The words of the save are now in no save. The mark lets the next
         // start send them when the Retry stops here.

@@ -1,0 +1,404 @@
+/** A note that comes back from Trash on a device with no connection. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
+import { contentDigest } from '@tidynotebook/core';
+import {
+  documentStateVector,
+  encodeDocumentDelta,
+  readDocumentText,
+  replaceDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';
+import {
+  isLocalStorageError,
+  type Draft,
+  type QueueEntry,
+} from '@tidynotebook/sync';
+import { openLocalStore } from './index.ts';
+
+const place = ['me', 'area'] as const;
+const note = [...place, 'note'] as const;
+
+/** The note `Plan.md` with the text `Text`, which the server holds. */
+async function heldNote(t: TestContext) {
+  const indexedDB = new IDBFactory();
+  const open = async () => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB,
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    return store;
+  };
+  const store = await open();
+  let mine = startDocument('Text');
+  let sequence = 0;
+  let cursor = 0;
+  await store.cacheServerNote(...place, {
+    fileId: 'note',
+    path: 'Plan.md',
+    kind: 'note',
+    revisionId: 'head',
+    digest: await contentDigest('Text'),
+    text: 'Text',
+    document: mine,
+    epoch: 1,
+  });
+  const draft = (text: string): Draft => ({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'copy',
+    fileId: 'note',
+    baseRevisionId: 'head',
+    text,
+    path: 'Plan.md',
+    deleted: false,
+    sequence: (sequence += 1),
+  });
+  const type = async (text: string): Promise<void> => {
+    const next = replaceDocumentText(mine, text);
+    assert.ok(next.ok);
+    const { document } = next.value;
+    const work = encodeDocumentDelta(document, documentStateVector(mine));
+    mine = document;
+    await store.appendNoteWork(...note, 1, work, 'copy');
+  };
+  const accept = async ({ input }: QueueEntry): Promise<void> => {
+    const revisions = await Promise.all(
+      input.revisions.map(async (revision) => ({
+        revisionId: revision.id,
+        fileId: revision.fileId,
+        parents: revision.parents,
+        path: revision.path,
+        deleted: revision.deleted,
+        digest: await contentDigest(
+          (await store.readRevisionText(...place, revision.id)) ?? '',
+        ),
+        size: 1,
+        actorAccountId: 'me',
+        serverTime: revision.clientTime,
+        message: revision.message,
+        epoch: 1,
+        acceptedState: null,
+        merged: false,
+      })),
+    );
+    await store.acknowledge('me', [
+      {
+        mutationId: input.mutationId,
+        revisionIds: revisions.map(({ revisionId }) => revisionId),
+        cursor: String((cursor += 1)),
+        superseded: [],
+        revisions,
+      },
+    ]);
+  };
+  const trash = async (): Promise<QueueEntry> => {
+    const [entry] = await store.trashFiles(...place, ['note']);
+    return entry ?? assert.fail('The note is not in Trash.');
+  };
+  const restore = async (): Promise<QueueEntry> =>
+    (await store.restoreFile(...note)) ?? assert.fail('Nothing came back.');
+  const shown = async (from = store) => {
+    const files = await from.listLocalFiles(...place);
+    const file = files.find(({ fileId }) => fileId === 'note');
+    const opened = await from.readCachedNote(...note);
+    return [file?.path, file?.deleted, opened?.text];
+  };
+  const waiting = async () =>
+    (await store.pending(...place)).flatMap(({ input }) =>
+      input.revisions.map(({ id, parents, path, deleted, restoredFrom }) => ({
+        id,
+        path,
+        deleted,
+        restoredFrom,
+        parents,
+        head: input.expectedHeads['note'],
+      })),
+    );
+  return {
+    store,
+    open,
+    draft,
+    type,
+    accept,
+    trash,
+    restore,
+    shown,
+    waiting,
+  };
+}
+
+const idOf = ({ input }: QueueEntry): string =>
+  input.revisions[0]?.id ?? assert.fail('The save has no version.');
+
+const isStale = (failure: unknown): boolean =>
+  isLocalStorageError(failure) && failure.kind === 'stale';
+
+await test('a deleted note comes back with its text and stays after a restart', async (t) => {
+  const { open, accept, trash, restore, shown, waiting } = await heldNote(t);
+  const deletion = await trash();
+  await accept(deletion);
+  const back = await restore();
+  assert.deepEqual(await waiting(), [
+    {
+      id: idOf(back),
+      path: 'Plan.md',
+      deleted: false,
+      restoredFrom: idOf(deletion),
+      parents: [idOf(deletion)],
+      head: idOf(deletion),
+    },
+  ]);
+  assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+  assert.deepEqual(await shown(await open()), ['Plan.md', false, 'Text']);
+});
+
+await test('a restore follows a deletion that still waits', async (t) => {
+  const { accept, trash, restore, waiting } = await heldNote(t);
+  const deletion = await trash();
+  const back = await restore();
+  assert.deepEqual(
+    (await waiting()).map(({ id, head, restoredFrom }) => [
+      id,
+      head,
+      restoredFrom,
+    ]),
+    [
+      [idOf(deletion), 'head', null],
+      [idOf(back), 'head', idOf(deletion)],
+    ],
+  );
+  await accept(deletion);
+  assert.deepEqual(
+    (await waiting()).map(({ id, head }) => [id, head]),
+    [[idOf(back), idOf(deletion)]],
+  );
+});
+
+await test('words of before the deletion and after the restore both go', async (t) => {
+  const { store, draft, type, accept, trash, restore, shown } =
+    await heldNote(t);
+  await type('Text before');
+  await store.saveDraft(draft('Text before'));
+  await trash();
+  const back = await restore();
+  assert.equal(
+    await store.readRevisionText(...place, idOf(back)),
+    'Text before',
+  );
+  await type('Text before and after');
+  const later = await store.checkpoint(
+    { ...draft('Text before and after'), baseRevisionId: idOf(back) },
+    null,
+    { kind: 'document', epoch: 1 },
+  );
+  assert.deepEqual(later?.input.revisions[0]?.parents, [idOf(back)]);
+  for (const entry of await store.pending(...place)) await accept(entry);
+  assert.deepEqual(await store.pending(...place), []);
+  assert.deepEqual(await shown(), ['Plan.md', false, 'Text before and after']);
+});
+
+for (const action of ['a restore', 'a move'] as const)
+  await test(`a page that only opens a note after ${action} writes no version`, async (t) => {
+    const { store, draft, type, trash, restore, waiting } = await heldNote(t);
+    let path = 'Plan.md';
+    if (action === 'a move') {
+      path = 'Moved.md';
+      await store.moveFiles(...place, [{ fileId: 'note', toPath: path }]);
+    } else {
+      await trash();
+      await restore();
+    }
+    const before = await waiting();
+    const baseRevisionId = before.at(-1)?.id ?? null;
+    const save = (text: string) =>
+      store.checkpoint({ ...draft(text), path, baseRevisionId }, null, {
+        kind: 'document',
+        epoch: 1,
+      });
+    assert.equal(await save('Text'), null);
+    assert.deepEqual(await waiting(), before);
+    await type('Text and words');
+    assert.notEqual(await save('Text and words'), null);
+  });
+
+await test('a restore that cannot write its save changes nothing', async (t) => {
+  const { store, accept, trash, shown, waiting } = await heldNote(t);
+  await accept(await trash());
+  const versions = await store.listCheckpoints(...note);
+  const add = t.mock.method(IDBObjectStore.prototype, 'add');
+  // The restore adds its version first and its queued save after it.
+  add.mock.mockImplementationOnce(() => {
+    throw new DOMException('No space is left.', 'QuotaExceededError');
+  }, 1);
+  await assert.rejects(store.restoreFile(...note));
+  assert.equal(add.mock.callCount(), 2);
+  t.mock.restoreAll();
+  assert.deepEqual((await shown()).slice(0, 2), ['Plan.md', true]);
+  assert.deepEqual(await waiting(), []);
+  assert.deepEqual(await store.listCheckpoints(...note), versions);
+});
+
+await test('a second restore writes nothing', async (t) => {
+  const { store, accept, trash, restore, waiting } = await heldNote(t);
+  await accept(await trash());
+  const back = await restore();
+  assert.equal(await store.restoreFile(...note), null);
+  await accept(back);
+  assert.equal(await store.restoreFile(...note), null);
+  assert.deepEqual(await waiting(), []);
+});
+
+await test('a restore takes a free name beside a note of this device', async (t) => {
+  const { store, draft, trash, restore, shown } = await heldNote(t);
+  await trash();
+  await store.checkpoint(
+    {
+      ...draft('Other'),
+      fileId: 'other',
+      workingCopyId: 'other',
+      baseRevisionId: null,
+      path: 'plan.md',
+    },
+    null,
+    'text',
+  );
+  await restore();
+  assert.deepEqual(await shown(), ['Plan (restored).md', false, 'Text']);
+});
+
+await test('only the server restores a note whose text is not on this device', async (t) => {
+  const { store } = await heldNote(t);
+  const file = {
+    fileId: 'elsewhere',
+    path: 'Elsewhere.md',
+    fileKind: 'note' as const,
+    deleted: true,
+    revisionId: 'deletion',
+    digest: await contentDigest(''),
+    text: '',
+    document: {
+      kind: 'update' as const,
+      bytes: encodeDocumentDelta(
+        startDocument(''),
+        documentStateVector(startDocument('')),
+      ),
+      epoch: 1,
+    },
+  };
+  const from = await store.readCursor(...place);
+  await store.applyRemoteChanges(
+    ...place,
+    [{ file, purgedFileId: null }],
+    '1',
+    from,
+  );
+  await assert.rejects(store.restoreFile(...place, 'elsewhere'), isStale);
+  await assert.rejects(store.restoreFile(...place, 'unknown'), isStale);
+});
+
+await test('another account and another workspace cannot restore the note', async (t) => {
+  const { store, accept, trash, shown } = await heldNote(t);
+  await accept(await trash());
+  await assert.rejects(store.restoreFile('other', 'area', 'note'), isStale);
+  await assert.rejects(store.restoreFile('me', 'other', 'note'), isStale);
+  assert.deepEqual((await shown()).slice(0, 2), ['Plan.md', true]);
+});
+
+for (const [name, refuse] of [
+  ['left the queue', (store, id) => store.discardQueueEntry('me', id)],
+  [
+    'is parked',
+    (store, id) => store.markConflict('me', id, { errorCode: 'unseen_work' }),
+  ],
+] satisfies readonly [
+  string,
+  (
+    store: Awaited<ReturnType<typeof heldNote>>['store'],
+    id: string,
+  ) => Promise<void>,
+][])
+  await test(`a restore is a usual save when its refused deletion ${name}`, async (t) => {
+    const { store, trash, restore, shown, waiting } = await heldNote(t);
+    const deletion = await trash();
+    const back = await restore();
+    await refuse(store, deletion.input.mutationId);
+    assert.deepEqual((await waiting()).at(-1), {
+      id: idOf(back),
+      path: 'Plan.md',
+      deleted: false,
+      restoredFrom: null,
+      parents: ['head'],
+      head: 'head',
+    });
+    assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+  });
+
+for (const action of ['Discard', 'Retry'] as const)
+  await test(`${action} of a refused restore puts the note back in Trash`, async (t) => {
+    const { store, accept, trash, restore, shown, waiting } = await heldNote(t);
+    const deletion = await trash();
+    await accept(deletion);
+    const { mutationId } = (await restore()).input;
+    await store.markConflict('me', mutationId, { errorCode: 'quota' });
+    if (action === 'Discard')
+      await store.discardQueueEntry('me', mutationId, 'drop');
+    else
+      assert.deepEqual(
+        await store.takeParked(...place, {
+          mutationId,
+          fileId: 'note',
+          recoveryId: 'none',
+        }),
+        { kind: 'restore' },
+      );
+    assert.deepEqual((await shown()).slice(0, 2), ['Plan.md', true]);
+    assert.deepEqual(await waiting(), []);
+    await restore();
+    assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+  });
+
+await test('a refused name of a restored note changes in place', async (t) => {
+  const { store, trash, restore, shown, waiting } = await heldNote(t);
+  await trash();
+  assert.equal(await store.renameUnsentNote(...note, 'Plan 2.md'), false);
+  await restore();
+  assert.equal(await store.renameUnsentNote(...note, 'Plan 2.md'), true);
+  assert.deepEqual(
+    (await waiting()).map(({ path }) => path),
+    ['Plan.md', 'Plan 2.md'],
+  );
+  assert.deepEqual(await shown(), ['Plan 2.md', false, 'Text']);
+});
+
+await test('a restored note that is deleted for good leaves this device', async (t) => {
+  const { store, accept, type, trash, restore, waiting } = await heldNote(t);
+  await accept(await trash());
+  // An earlier try to delete the note for good got no clear answer.
+  await store.setDeletedHere(...place, ['note'], true);
+  await restore();
+  await type('Text and later words');
+  await store.forgetPurgedFiles(...place, ['note']);
+  assert.deepEqual(await waiting(), []);
+  assert.deepEqual(await store.listLocalFiles(...place), []);
+  assert.deepEqual(
+    (await store.recover(...place)).map(({ text }) => text),
+    ['Text and later words'],
+  );
+});
+
+await test('the document keeps its identity', async (t) => {
+  const { store, accept, trash, restore } = await heldNote(t);
+  const before = await store.readNoteDocument(...note);
+  await accept(await trash());
+  await restore();
+  const after = await store.readNoteDocument(...note);
+  assert.ok(before && after);
+  assert.equal(readDocumentText(after.bytes), 'Text');
+  assert.deepEqual(
+    [after.epoch, documentStateVector(after.bytes)],
+    [before.epoch, documentStateVector(before.bytes)],
+  );
+});

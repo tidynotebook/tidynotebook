@@ -79,7 +79,12 @@ export async function moveChildrenOffParked(
       }
       const moved = await parentOfNextSave(ctx, accountId, workspaceId, parent);
       const parents = moved === null ? [] : [moved];
-      revisions.push({ ...revision, parents });
+      revisions.push({
+        ...revision,
+        parents,
+        restoredFrom:
+          revision.restoredFrom === parent ? null : revision.restoredFrom,
+      });
       expectedHeads[revision.fileId] =
         parked.input.expectedHeads[revision.fileId] ?? null;
       const stored: unknown = await tables.checkpoints.get([

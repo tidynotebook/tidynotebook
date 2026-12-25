@@ -58,6 +58,7 @@ await test('a retry that stops at its version keeps the text and writes no draft
       listHeldPaths: () => Promise.resolve([]),
       removeRecovery: done('remove kept text'),
       takeParked: () => Promise.resolve({ kind: 'text' }),
+      restoreFile: () => Promise.resolve(null),
       trashFiles: () => Promise.resolve([]),
     },
   };
@@ -86,6 +87,7 @@ await test('Discard and Save as new note give up the refused name of the note', 
       listHeldPaths: () => Promise.resolve([]),
       removeRecovery: nothing,
       takeParked: () => Promise.resolve({ kind: 'text' }),
+      restoreFile: () => Promise.resolve(null),
       trashFiles: () => Promise.resolve([]),
     },
   };
@@ -143,6 +145,7 @@ for (const [name, files, parked, words] of [
         listHeldPaths: () => Promise.resolve([]),
         removeRecovery: nothing,
         takeParked: () => Promise.resolve({ kind: 'text' }),
+        restoreFile: () => Promise.resolve(null),
         trashFiles: () => Promise.resolve([]),
       },
     };
@@ -294,6 +297,20 @@ await test('Retry of a refused move to Trash moves the note to Trash and keeps i
   assert.equal(await rows(), 0);
 });
 
+await test('Retry of a refused restore brings the note back with its text', async (t) => {
+  const { place, park, waiting, rows } = await heldNote(t);
+  const { store } = place;
+  await store.trashFiles('me', 'area', ['note']);
+  const back = await store.restoreFile('me', 'area', 'note');
+  const row = await park(back === null ? [] : [back]);
+  await retryParked(place, row);
+  assert.deepEqual(await waiting(), [
+    ['Plan.md', true, ''],
+    ['Plan.md', false, 'Text'],
+  ]);
+  assert.equal(await rows(), 0);
+});
+
 await test('Retry of a refused name keeps the words that came after it', async (t) => {
   const { place, park, type, waiting, rows } = await heldNote(t);
   const { store } = place;
@@ -339,6 +356,7 @@ function stopsAfter(store: LocalStore, writes: number): LocalStore {
       'discardQueueEntry',
       'dropDraft',
       'removeRecovery',
+      'restoreFile',
       'takeParked',
       'trashFiles',
     ].includes(String(key));

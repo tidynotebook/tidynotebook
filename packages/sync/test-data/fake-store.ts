@@ -258,6 +258,10 @@ export class FakeStore implements LocalStore {
     throw new Error('the engine must not trash a file');
   }
 
+  restoreFile(): Promise<QueueEntry | null> {
+    throw new Error('the engine must not restore a file');
+  }
+
   rebaseDraft(
     _account: string,
     _workspace: string,
