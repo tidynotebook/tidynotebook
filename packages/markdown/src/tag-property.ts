@@ -43,11 +43,41 @@ export function namesTagProperty(source: string): boolean {
   );
 }
 
+/** Where the lines of the properties of a note stand. */
+export type FrontMatterLines = {
+  /** The start of the first line `---`, after a byte order mark. */
+  readonly from: number;
+  /** The start of the line after it. */
+  readonly inside: number;
+  /** The start of the closing line `---`. */
+  readonly close: number;
+};
+
+const frontMatter =
+  /^(\uFEFF?)(---[ \t]*\r?\n)((?:[^\n]*\n)*?)---[ \t]*(?=\r?\n|$)/;
+
+/**
+ * The front matter of a note as the parser of this package accepts it, or
+ * `null`. It reads the text alone, so it also answers for a note with no tree.
+ */
+export function frontMatterLines(source: string): FrontMatterLines | null {
+  const [, mark = '', open = '', lines = ''] = frontMatter.exec(source) ?? [];
+  const inside = mark.length + open.length;
+  return open === ''
+    ? null
+    : { from: mark.length, inside, close: inside + lines.length };
+}
+
 type Token = SourceRange & { readonly kind: 'mark' | 'word' | 'quoted' };
 
 /** A word that gives a value another form than plain text. */
 const otherForm = /^[&*!|>%@`"'[\]{}]|^[-?:]$/;
 const nothing = /^(?:null|Null|NULL|~)$/;
+
+/** Whether a name with no quotes around it is a tag of the property. */
+export function isPlainTagValue(name: string): boolean {
+  return !otherForm.test(name) && !nothing.test(name);
+}
 
 const space = /(?:\s+|#[^\n]*)*/y;
 const listWord = /[^\s,[\]{}]+/y;

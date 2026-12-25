@@ -9,6 +9,7 @@
 import { startCompletion } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorState, TransactionSpec } from '@codemirror/state';
+import { frontMatterLines } from '@tidynotebook/markdown';
 import type { SyntaxNode } from '@lezer/common';
 import type { PreviewRange } from './live-preview/canvas.ts';
 import type { SlashCommand } from './slash-menu.ts';
@@ -30,15 +31,24 @@ export function frontMatterRange(state: EditorState): PreviewRange | null {
     : { from: fences.open.from, to: fences.close.from };
 }
 
-/** The change that makes the properties, or that only goes to their end. */
+/**
+ * The change that makes the properties, or that only goes to their end.
+ *
+ * The text and not the tree says whether they exist. The tree does not know
+ * each form that the lists of tags read, and a second block above the first
+ * takes the tags of the note away.
+ */
 export function propertiesSpec(state: EditorState): TransactionSpec {
-  const front = frontMatterRange(state);
-  if (front !== null)
-    return { selection: { anchor: Math.max(front.from, front.to - 1) } };
-  const lines = '---\ntags: ';
+  const text = state.doc.toString();
+  const front = frontMatterLines(text);
+  if (front !== null && front.close > front.inside)
+    return { selection: { anchor: front.close - 1 } };
+  const from = front?.inside ?? (text.startsWith('\uFEFF') ? 1 : 0);
+  const before = front === null ? '---\ntags: ' : 'tags: ';
+  const after = front === null ? '\n---\n\n' : '\n';
   return {
-    changes: { from: 0, insert: `${lines}\n---\n\n` },
-    selection: { anchor: lines.length },
+    changes: { from, insert: `${before}${after}` },
+    selection: { anchor: from + before.length },
   };
 }
 

@@ -299,6 +299,27 @@ await test('the property tags marks its tags and offers the others', async () =>
   assert.equal(await labels('---\ntags: hom‸\n'), null, 'no closing line');
 });
 
+await test('the list offers no name that the property reads as no value', async () => {
+  const note = (line: string) => `---\ntags: ${line}\n---\n`;
+  const tags = ['null', 'nullable'];
+  assert.deepEqual(await labels(note('nul‸'), false, tags), [
+    'nul',
+    'nullable',
+  ]);
+  assert.deepEqual(await labels(note('"nul‸"'), false, tags), [
+    'nul',
+    'null',
+    'nullable',
+  ]);
+  assert.deepEqual(await labels(note('null‸'), false, tags), ['nullable']);
+  assert.equal(standsForNoRow(caretState(note('null‸'))), true);
+  assert.deepEqual(await labels('A #nul‸', false, tags), [
+    '#nul',
+    '#null',
+    '#nullable',
+  ]);
+});
+
 await test('very long properties are read for no tag', () => {
   const long = `---\ntags: [prose]\ntext: ${'a'.repeat(20_000)}\n---\n#home\n`;
   assert.deepEqual(

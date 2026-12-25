@@ -7,6 +7,9 @@ export const frontMatterStyle = {
     backgroundColor: 'var(--notes-surface-hover)',
     paddingInline: 'calc(var(--spacing) * 3)',
   },
+  '.cm-np-front-matter.cm-np-code-fence': {
+    fontSize: 'var(--text-note-reference)',
+  },
   '.cm-np-front-matter-open': {
     borderStartStartRadius: 'var(--radius-lg)',
     borderStartEndRadius: 'var(--radius-lg)',

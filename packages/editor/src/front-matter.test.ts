@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState } from '@codemirror/state';
 import { extractTags } from '@tidynotebook/markdown';
-import { frontMatterRange, propertiesCommand } from './front-matter.ts';
+import {
+  frontMatterRange,
+  propertiesCommand,
+  propertiesSpec,
+} from './front-matter.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { slashChoiceSpec } from './slash-menu.ts';
 
@@ -42,7 +46,36 @@ await test('the command goes to the properties that are there', () => {
     chosen('---\ntitle: A\n---\n\nText ‸'),
     '---\ntitle: A‸\n---\n\nText ',
   );
-  assert.equal(chosen('---\n---\n‸'), '---‸\n---\n');
+  assert.equal(
+    chosen('---\n---\nBody‸'),
+    '---\ntags: ‸\n---\nBody',
+    'an empty block gets the property',
+  );
+});
+
+await test('the command makes no second block above one that the lists read', () => {
+  for (const [note, moved] of [
+    ['--- \ntags: a\n---\nText‸', '--- \ntags: a‸\n---\nText'],
+    ['---\ntags: a\n---\t\nText‸', '---\ntags: a‸\n---\t\nText'],
+    ['\uFEFF---\ntags: a\n---\nText‸', '\uFEFF---\ntags: a‸\n---\nText'],
+    ['---\ntags: a\n---‸', null],
+  ] as const) {
+    if (moved !== null) assert.equal(chosen(note), moved);
+    assert.deepEqual(
+      extractTags(note.replace('‸', '')).map(({ name }) => name),
+      ['a'],
+    );
+  }
+  assert.equal(chosen('\uFEFFText‸'), '\uFEFF---\ntags: ‸\n---\n\nText');
+  assert.equal(
+    chosen('----\na\n---\n‸'),
+    '---\ntags: ‸\n---\n\n----\na\n---\n',
+  );
+});
+
+await test('the command finds the properties of a note with no grammar', () => {
+  const state = EditorState.create({ doc: '---\ntags: a\n---\nText' });
+  assert.deepEqual(propertiesSpec(state), { selection: { anchor: 11 } });
 });
 
 await test('a tag typed in the new properties is a tag of the note', () => {

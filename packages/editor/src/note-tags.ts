@@ -38,6 +38,7 @@ import {
 import {
   frontMatterTagAt,
   frontMatterTags,
+  isPlainTagValue,
   readTag,
   restOfTag,
   scanTags,
@@ -184,6 +185,8 @@ const tagMarks = ViewPlugin.fromClass(
 
 const tagTheme = EditorView.baseTheme({
   '.cm-np-tag': { color: 'var(--notes-accent-text)' },
+  // The syntax colors of the properties stand inside the mark of the tag.
+  '.cm-np-tag *': { color: 'inherit' },
   '.cm-np-tag-opens': { cursor: 'pointer' },
 });
 
@@ -231,6 +234,8 @@ function noteCount(notes: number): string {
 type TagPlace = PreviewRange & {
   /** What stands before the name: `#` in the text, nothing in a property. */
   readonly mark: '#' | '';
+  /** Whether a name in this place is a tag. YAML reads `null` as no value. */
+  readonly accepts: (name: string) => boolean;
   /** The name up to the caret. */
   readonly typed: string;
   /** The full name that stands there. */
@@ -244,10 +249,12 @@ function tagPlace(state: EditorState, pos: number): TagPlace | null {
     if (word === null) return null;
     const from = front.from + word.from;
     const to = front.from + word.to;
+    const quoted = /["'#]/.test(state.sliceDoc(from - 1, from));
     return {
       from,
       to,
       mark: '',
+      accepts: (name) => quoted || isPlainTagValue(name),
       typed: state.sliceDoc(from, pos),
       name: state.sliceDoc(from, to),
     };
@@ -262,6 +269,7 @@ function tagPlace(state: EditorState, pos: number): TagPlace | null {
     from,
     to: pos + rest.length,
     mark: '#',
+    accepts: () => true,
     typed: typed.query,
     name: `${typed.query}${rest}`,
   };
@@ -284,7 +292,7 @@ export async function tagCompletion(
   const { choices } = state.facet(tagSource);
   const place = choices === undefined ? null : tagPlace(state, pos);
   if (choices === undefined || place === null) return null;
-  const { from, to, mark, typed, name } = place;
+  const { from, to, mark, accepts, typed, name } = place;
   const waits =
     typed === ''
       ? mark === '' || name !== '' || from === state.doc.lineAt(pos).from
@@ -294,14 +302,14 @@ export async function tagCompletion(
   if (context.aborted) return null;
   const key = tagKey(name);
   const others = matchingTags(known, typed).filter(
-    (choice) => tagKey(choice.name) !== key,
+    (choice) => tagKey(choice.name) !== key && accepts(choice.name),
   );
   if (others.length === 0) return null;
   const same = known.find((choice) => tagKey(choice.name) === key);
   const rows = others.map((choice) =>
     tagRow(`${mark}${choice.name}`, noteCount(choice.notes)),
   );
-  if (readTag(name) !== null)
+  if (readTag(name) !== null && accepts(name))
     rows.unshift(
       tagRow(
         `${mark}${name}`,
@@ -314,7 +322,10 @@ export async function tagCompletion(
 /** Whether the text at the caret is no tag, so no row of a list stands for it. */
 export function standsForNoRow(state: EditorState): boolean {
   const place = tagPlace(state, state.selection.main.head);
-  return place !== null && readTag(place.name) === null;
+  return (
+    place !== null &&
+    (readTag(place.name) === null || !place.accepts(place.name))
+  );
 }
 
 /**
