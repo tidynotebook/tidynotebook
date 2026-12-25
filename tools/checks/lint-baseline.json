@@ -715,7 +715,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 432
+      "size": 428
     },
     {
       "rule": "complexity",
@@ -793,12 +793,6 @@
       "rule": "complexity",
       "file": "packages/core/src/dates/format.ts",
       "match": "function `parseDate`",
-      "size": 27
-    },
-    {
-      "rule": "complexity",
-      "file": "packages/core/src/files/documents.ts",
-      "match": "async function `acceptDocumentWork`",
       "size": 27
     },
     {
@@ -889,19 +883,19 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function",
-      "size": 172
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/file-actions.ts",
-      "match": "function",
       "size": 163
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
+      "match": "function",
+      "size": 153
+    },
+    {
+      "rule": "max-lines-per-function",
+      "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function `createFileActionsSlice`",
-      "size": 364
+      "size": 357
     },
     {
       "rule": "max-lines-per-function",
@@ -913,7 +907,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 378
+      "size": 377
     },
     {
       "rule": "complexity",
@@ -967,31 +961,31 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 36
+      "size": 34
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 244
+      "size": 239
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "async function",
-      "size": 206
+      "size": 201
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function",
-      "size": 220
+      "size": 215
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/versions.ts",
       "match": "function `createVersionsSlice`",
-      "size": 424
+      "size": 419
     },
     {
       "rule": "max-lines-per-function",

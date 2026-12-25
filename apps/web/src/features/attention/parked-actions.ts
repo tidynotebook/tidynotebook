@@ -27,6 +27,7 @@ export type ParkedPlace = {
     | 'listHeldPaths'
     | 'removeRecovery'
     | 'takeParked'
+    | 'restoreFile'
     | 'trashFiles'
   >;
   readonly accountId: string;
@@ -118,6 +119,9 @@ export async function retryParked(
       return work.kind;
     case 'deletion':
       await store.trashFiles(accountId, workspaceId, [fileId]);
+      return 'queued';
+    case 'restore':
+      await store.restoreFile(accountId, workspaceId, fileId);
       return 'queued';
     case 'text':
       await queueVersion(place, fileId, path, text, 'text');

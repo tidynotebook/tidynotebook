@@ -39,7 +39,7 @@
  */
 import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
-import { acceptDocumentWork } from './documents.ts';
+import { acceptDocumentWork, separateTrashRestores } from './documents.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
@@ -510,9 +510,12 @@ export async function commitChangeset(
       if (held !== null && separated.value.input.revisions.length === 0)
         return ok(replayedOutcome(heldOutcome(input.mutationId, held)));
 
+      const { revisions, restores } = separateTrashRestores(
+        separated.value.input.revisions,
+      );
       const rebased = await rebaseHeads(
         tx,
-        separated.value.input,
+        { ...separated.value.input, revisions },
         heads,
         preconditionMode,
       );
@@ -537,6 +540,7 @@ export async function commitChangeset(
         // map.
         heads,
         accepted.revisions,
+        restores,
       );
       if (!documents.ok) return documents;
 
