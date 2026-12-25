@@ -38,7 +38,12 @@ export function FolderMarkMoves({
   readonly added: number;
 }): ReactNode {
   const { store } = useLocalStore();
-  const { notes } = useFiles();
+  const files = useFiles();
+  const { notes, complete } = files;
+  const listed = useRef(files);
+  useEffect(() => {
+    listed.current = files;
+  }, [files]);
   const [failed, setFailed] = useState<FolderMove | null>(null);
   const queue = useRef<FolderMarkQueue | null>(null);
 
@@ -61,13 +66,18 @@ export function FolderMarkMoves({
               folders.some((folder) => isInsideFolder(folderOf(path), folder)),
             ),
         ),
+      holds: (folder) =>
+        [
+          ...listed.current.paths.map(folderOf),
+          ...listed.current.emptyFolders,
+        ].some((held) => isInsideFolder(held, folder)),
       read: async () =>
         settingsAnswer(await listReadOnlyFolders(request()), foldersOf),
-      move: async ({ from, to }) =>
+      mark: async (path, movedFrom) =>
         settingsAnswer(
           await addReadOnlyFolder({
             ...request(),
-            body: { path: to, movedFrom: from },
+            body: { path, ...(movedFrom === null ? {} : { movedFrom }) },
           }),
           foldersOf,
         ),
@@ -78,23 +88,26 @@ export function FolderMarkMoves({
       showFailed: setFailed,
     });
     queue.current = opened;
-    const onStorage = (event: StorageEvent): void => {
-      if (event.key === key) opened.start();
+    const onOnline = (): void => {
+      if (listed.current.complete) opened.start();
     };
-    window.addEventListener('online', opened.start);
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key === key) onOnline();
+    };
+    window.addEventListener('online', onOnline);
     window.addEventListener('storage', onStorage);
     return () => {
       opened.close();
       setFailed(null);
-      window.removeEventListener('online', opened.start);
+      window.removeEventListener('online', onOnline);
       window.removeEventListener('storage', onStorage);
     };
   }, [store, accountId, workspaceId]);
 
-  useEffect(
-    () => queue.current?.start(),
-    [store, accountId, workspaceId, added],
-  );
+  // A folder can be missing from an incomplete list, and its mark would go.
+  useEffect(() => {
+    if (complete) queue.current?.start();
+  }, [store, accountId, workspaceId, added, complete]);
 
   useEffect(() => {
     const { moves } = loadFolderMoves(folderMovesKey(accountId, workspaceId));

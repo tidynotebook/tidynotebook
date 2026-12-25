@@ -31,6 +31,12 @@ export function folderAppAccess(
     : { kind: 'write' };
 }
 
+/** Whether apps can only read a folder, by its own mark or one above it. */
+export const isReadOnly = (
+  marks: readonly ReadOnlyFolder[],
+  folder: string,
+): boolean => folderAppAccess(marks, folder).kind !== 'write';
+
 /** The new path of one folder. */
 export type FolderMove = { readonly from: string; readonly to: string };
 
@@ -83,31 +89,41 @@ export function notesUploaded(
   );
 }
 
+/** The path of a folder after some moves, in their order. */
+const pathAfter = (moves: readonly FolderMove[], folder: string): string =>
+  moves.reduce(
+    (at, { from, to }) =>
+      isInsideFolder(at, from) ? to + at.slice(from.length) : at,
+    folder,
+  );
+
 /**
  * The marks that go to a new name after some moves of folders, in their order.
  *
  * A folder never moves to a name that this device knows. When the server has
  * notes of another device there, they become read-only too, which is the safe
  * side. A mark that the server copied for its notes already is at the new name.
+ *
+ * A move with `from` equal to `to` is a mark for one more folder, if there is
+ * one: after a marked folder left its name, another folder possibly had that
+ * name, showed the mark, and left too.
  */
 export function markMoves(
   marks: readonly ReadOnlyFolder[],
   moves: readonly FolderMove[],
 ): readonly FolderMove[] {
   const marked = new Set(marks.map(({ path }) => path));
-  let left = marks
-    .map(({ path, movedFrom }) => ({
-      from: path,
-      to: moves.reduce(
-        (at, { from, to }) =>
-          isInsideFolder(at, from) ? to + at.slice(from.length) : at,
-        path,
-      ),
-      copied: movedFrom !== null,
-    }))
-    .filter(
-      ({ from, to, copied }) => from !== to && !(copied && marked.has(to)),
+  const more = new Set<string>();
+  let left: readonly FolderMove[] = marks.flatMap(({ path, movedFrom }) => {
+    const [to = path, ...others] = moves.flatMap(({ from }, index) =>
+      isInsideFolder(path, from) ? [pathAfter(moves.slice(index), path)] : [],
     );
+    for (const other of others)
+      if (other !== to && other !== path) more.add(other);
+    return to === path || (movedFrom !== null && marked.has(to))
+      ? []
+      : [{ from: path, to }];
+  });
   const ordered: FolderMove[] = [];
   // A name must be free before another mark takes it. Folders that exchanged
   // their names leave no free name, and their marks are right as they are.
@@ -115,10 +131,27 @@ export function markMoves(
     const next = left.find(
       ({ to }) => !left.some((other) => other.from === to),
     );
-    if (next === undefined) return ordered;
-    ordered.push({ from: next.from, to: next.to });
+    if (next === undefined) break;
+    ordered.push(next);
     left = left.filter((move) => move !== next);
   }
+  return [...ordered, ...[...more].map((path) => ({ from: path, to: path }))];
+}
+
+/**
+ * The new names that need a mark before the server has the moved notes.
+ *
+ * A name that a folder must leave first gets none: the server still has the
+ * notes of that folder there, and the mark would then follow them.
+ */
+export function newNamesToMark(
+  marks: readonly ReadOnlyFolder[],
+  moves: readonly FolderMove[],
+): readonly string[] {
+  const names = new Set(markMoves(marks, moves).map(({ to }) => to));
+  return [...names].filter(
+    (name) => pathAfter(moves, name) === name && !isReadOnly(marks, name),
+  );
 }
 
 /**

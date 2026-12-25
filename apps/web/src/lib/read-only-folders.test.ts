@@ -5,6 +5,7 @@ import {
   folderWithCopiedMark,
   markMoves,
   movesAccepted,
+  newNamesToMark,
   newFoldersOf,
   notesUploaded,
 } from './read-only-folders.ts';
@@ -129,7 +130,24 @@ await test('a mark follows all the moves of its folder', () => {
   assert.deepEqual(moved([mark('A/e')], 'A > B', 'B > A', 'A > C'), [
     'A/e > C/e',
   ]);
-  assert.deepEqual(moved([mark('A/e')], 'A/e > A/f', 'A > B'), ['A/e > B/f']);
+  assert.deepEqual(moved([mark('A/e')], 'A/e > A/f', 'A > B'), [
+    'A/e > B/f',
+    'B/e > B/e',
+  ]);
+});
+
+await test('a second folder that had a marked name and left it gets a mark', () => {
+  assert.deepEqual(moved([mark('A')], 'A > B', 'A > C'), ['A > B', 'C > C']);
+  assert.deepEqual(moved([mark('A')], 'A > B', 'A > C', 'B > A'), ['C > C']);
+  assert.deepEqual(moved([mark('A')], 'A > B', 'B > A', 'A > C'), ['A > C']);
+});
+
+await test('a name with a folder that must leave first gets no early mark', () => {
+  const early = (marks: ReturnType<typeof mark>[], ...moves: string[]) =>
+    newNamesToMark(marks, movesOf(...moves));
+  assert.deepEqual(early([mark('A')], 'A > B'), ['B']);
+  assert.deepEqual(early([mark('A'), mark('B')], 'A > B', 'B > C'), ['C']);
+  assert.deepEqual(early([mark('A')], 'B > C', 'A > B'), []);
 });
 
 await test('a name is free before the next mark takes it', () => {

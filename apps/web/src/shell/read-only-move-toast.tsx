@@ -9,25 +9,25 @@ import { folderWithCopiedMark } from '../lib/read-only-folders.ts';
 
 const noticeMs = 8000;
 
-/**
- * Removes the mark that the server copied to a folder, and answers whether none
- * is left. A person can set the mark of this folder in the meantime, and that
- * mark stays.
- */
+/** `kept` for a mark that a person set in the meantime, which stays. */
+type Undone = 'removed' | 'kept' | 'failed';
+
+/** Removes the mark that the server copied to a folder. */
 async function removeCopiedMark(
   workspaceId: string,
   folder: string,
-): Promise<boolean> {
+): Promise<Undone> {
   const path = { workspaceId };
   const { data } = await listReadOnlyFolders({ path });
-  if (data === undefined) return false;
+  if (data === undefined) return 'failed';
   const mark = data.folders.find((one) => one.path === folder);
-  if (mark === undefined || mark.movedFrom === null) return true;
+  if (mark === undefined) return 'removed';
+  if (mark.movedFrom === null) return 'kept';
   const removed = await removeReadOnlyFolder({
     path,
     query: { path: folder },
   });
-  return removed.data !== undefined;
+  return removed.data === undefined ? 'failed' : 'removed';
 }
 
 /** Says that a new folder took the mark of a read-only folder. */
@@ -43,7 +43,7 @@ export function ReadOnlyMoveToast({
   readonly onDone: () => void;
 }): ReactNode {
   const [folder, setFolder] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [undone, setUndone] = useState<Undone | null>(null);
   const [busy, setBusy] = useState(false);
   const [held, setHeld] = useState(false);
   const done = useRef(onDone);
@@ -76,25 +76,27 @@ export function ReadOnlyMoveToast({
     if (folder === null || held || busy) return;
     const timer = window.setTimeout(() => done.current(), noticeMs);
     return () => window.clearTimeout(timer);
-  }, [folder, held, busy, failed]);
+  }, [folder, held, busy, undone]);
 
   if (folder === null) return null;
   const undo = async (): Promise<void> => {
     setBusy(true);
-    const removed = await removeCopiedMark(workspaceId, folder).catch(
-      () => false,
+    const answer = await removeCopiedMark(workspaceId, folder).catch(
+      (): Undone => 'failed',
     );
     setBusy(false);
-    if (removed) onDone();
-    else setFailed(true);
+    if (answer === 'removed') onDone();
+    else setUndone(answer);
   };
   const name = baseNameOf(folder);
   return (
     <Toast
       message={
-        failed
-          ? `The folder ${name} is still read-only for AI apps. Try again.`
-          : `The new folder ${name} is read-only for AI apps too.`
+        undone === null
+          ? `The new folder ${name} is read-only for AI apps too.`
+          : undone === 'kept'
+            ? `A person made the folder ${name} read-only for AI apps, so it stays read-only.`
+            : `The folder ${name} is still read-only for AI apps. Try again.`
       }
       onDismiss={onDone}
       onFocus={() => setHeld(true)}
@@ -106,9 +108,9 @@ export function ReadOnlyMoveToast({
         variant="secondary"
         size="compact"
         disabled={busy}
-        onClick={() => void undo()}
+        onClick={() => (undone === 'kept' ? onDone() : void undo())}
       >
-        Undo
+        {undone === 'kept' ? 'Done' : 'Undo'}
       </Button>
     </Toast>
   );

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { ReadOnlyFolder } from '@tidynotebook/api-client';
+import { isInsideFolder } from '../lib/folder-selection.ts';
 import type { FolderMove } from '../lib/read-only-folders.ts';
 import { createFolderMarkQueue } from './folder-mark-queue.ts';
 import { noFolderMoves, parseFolderMoves } from './folder-moves-kept.ts';
@@ -19,6 +20,12 @@ type World = {
   /** The server refuses to add a mark. */
   full: boolean;
   uploaded: boolean;
+  /** The folders that this device shows. */
+  folders: readonly string[];
+  /** The person signs out while the server answers. */
+  signsOut: boolean;
+  /** Each request that sets or moves a mark. */
+  sent: string[];
   stored: string | null;
   requests: number;
   failed: string | null;
@@ -32,6 +39,9 @@ function world(...marked: string[]) {
     loseAnswer: false,
     full: false,
     uploaded: true,
+    folders: marked,
+    signsOut: false,
+    sent: [],
     stored: null,
     requests: 0,
     failed: null,
@@ -56,18 +66,27 @@ function world(...marked: string[]) {
       },
       uploaded: () => Promise.resolve(state.uploaded),
       read: () => Promise.resolve(answer()),
-      move({ from, to }) {
+      holds: (folder) =>
+        state.folders.some((path) => isInsideFolder(path, folder)),
+      mark(path, movedFrom) {
+        state.sent.push(movedFrom === null ? path : `${movedFrom} > ${path}`);
         if (state.refusal !== null) return Promise.resolve(answer());
         if (state.full) {
           state.requests += 1;
           return Promise.resolve(refused(409));
         }
-        if (state.marks.some(({ path }) => path === from))
+        if (
+          movedFrom === null ||
+          state.marks.some((mark) => mark.path === movedFrom)
+        )
           state.marks = [
-            ...state.marks.filter(({ path }) => path !== from && path !== to),
-            { path: to, movedFrom: null },
+            ...state.marks.filter(
+              (mark) => mark.path !== movedFrom && mark.path !== path,
+            ),
+            { path, movedFrom: null },
           ];
         const taken = answer();
+        if (state.signsOut) state.stored = null;
         if (!state.loseAnswer) return Promise.resolve(taken);
         state.loseAnswer = false;
         return Promise.resolve(refused(0));
@@ -85,6 +104,12 @@ function world(...marked: string[]) {
     },
     async rename(from: string, to: string): Promise<void> {
       const kept = load();
+      state.folders = [
+        ...state.folders.map((path) =>
+          isInsideFolder(path, from) ? to + path.slice(from.length) : path,
+        ),
+        to,
+      ];
       state.stored = JSON.stringify({
         ...kept,
         moves: [...kept.moves, { from, to }],
@@ -162,7 +187,7 @@ await test('a rename back before the upload and a later one keep the mark below'
   w.state.uploaded = false;
   await w.rename('A', 'B');
   await w.rename('B', 'A');
-  assert.equal(w.state.requests, 0);
+  assert.deepEqual(w.marks(), ['A/e', 'B/e']);
   w.state.uploaded = true;
   w.queue.notesUploaded();
   await settle();
@@ -243,6 +268,121 @@ await test('a refused mark that is already at the new name needs no message', as
   await w.rename('A', 'B');
   assert.equal(w.state.failed, null);
   w.isDone();
+});
+
+await test('a new name has its mark before the upload ends', async (t) => {
+  clock(t);
+  const w = world('Empty', 'Large');
+  w.state.uploaded = false;
+  await w.rename('Large', 'Huge');
+  await w.rename('Empty', 'Later');
+  assert.deepEqual(w.marks(), ['Empty', 'Huge', 'Large', 'Later']);
+  assert.deepEqual(w.state.sent, ['Huge', 'Later']);
+  w.state.uploaded = true;
+  w.queue.notesUploaded();
+  await settle();
+  assert.deepEqual(w.marks(), ['Huge', 'Later']);
+  w.isDone();
+});
+
+await test('a refused early mark does not stop the move', async (t) => {
+  clock(t);
+  const w = world('A');
+  w.state.uploaded = false;
+  w.state.full = true;
+  await w.rename('A', 'B');
+  assert.equal(w.state.failed, null);
+  w.state.full = false;
+  w.state.uploaded = true;
+  w.queue.notesUploaded();
+  await settle();
+  assert.deepEqual(w.marks(), ['B']);
+  w.isDone();
+});
+
+await test('an upload that ends without the early marks starts the move', async (t) => {
+  clock(t);
+  const w = world('A');
+  w.state.uploaded = false;
+  w.state.refusal = 0;
+  await w.rename('A', 'B');
+  w.state.refusal = null;
+  w.state.uploaded = true;
+  w.queue.notesUploaded();
+  await settle();
+  assert.deepEqual(w.marks(), ['B']);
+  w.isDone();
+});
+
+await test('a new folder with the old name keeps the mark that it shows', async (t) => {
+  clock(t);
+  const w = world('A');
+  w.state.uploaded = false;
+  await w.rename('A', 'B');
+  w.state.folders = ['A', 'B'];
+  w.state.uploaded = true;
+  w.queue.notesUploaded();
+  await settle();
+  assert.deepEqual(w.marks(), ['A', 'B']);
+  w.isDone();
+});
+
+await test('a new folder that had the old name for some time gets a mark', async (t) => {
+  clock(t);
+  for (const refusal of [null, 503]) {
+    const w = world('A');
+    w.state.uploaded = refusal !== null;
+    w.state.refusal = refusal;
+    await w.rename('A', 'B');
+    if (refusal !== null)
+      w.state.stored = JSON.stringify({
+        moves: [],
+        marks: [{ from: 'A', to: 'B' }],
+      });
+    w.state.folders = ['A', 'B'];
+    await w.rename('A', 'C');
+    w.state.refusal = null;
+    w.state.uploaded = true;
+    await w.online();
+    assert.deepEqual(w.marks(), ['B', 'C']);
+    w.isDone();
+  }
+});
+
+await test('a mark that another device moved first gives a message', async (t) => {
+  clock(t);
+  const w = world('Empty');
+  w.state.refusal = 503;
+  await w.rename('Empty', 'C');
+  // This device has its plan, and the other one takes the mark to B.
+  w.state.stored = JSON.stringify({
+    moves: [],
+    marks: [{ from: 'Empty', to: 'C' }],
+  });
+  w.state.marks = [{ path: 'B', movedFrom: null }];
+  w.state.refusal = null;
+  await w.online();
+  assert.equal(w.state.failed, 'C');
+  w.queue.retry();
+  await settle();
+  assert.equal(w.state.failed, null);
+  assert.deepEqual(w.marks(), ['B', 'C']);
+  w.isDone();
+});
+
+await test('a sign-out during a request ends the queue', async (t) => {
+  const { after } = clock(t);
+  for (const uploaded of [true, false]) {
+    const w = world('A', 'D');
+    w.state.uploaded = uploaded;
+    w.state.signsOut = true;
+    await w.rename('A', 'B');
+    const { requests } = w.state;
+    await after(60 * 60_000);
+    assert.equal(w.state.failed, null);
+    assert.equal(w.state.requests, requests);
+    w.isDone();
+  }
 });
 
 await test('a kept copy of another shape holds no move', () => {
