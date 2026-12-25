@@ -10,6 +10,7 @@ import { SettingsDialog } from '../accounts/settings-dialog.tsx';
  * The start choice applies when the person selects it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 import {
   cleanFolderPath,
   dailyNoteLayoutProblem,
@@ -34,16 +35,22 @@ import {
   layoutProblemSentences,
   layoutToStore,
 } from '../../lib/daily-note-settings.ts';
-import { SettingChoiceRow } from '../accounts/settings-section.tsx';
+import {
+  SettingChoiceRow,
+  ViewerSettingsMessage,
+} from '../accounts/settings-section.tsx';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { today, useAccountZone } from './account-day.ts';
 import { useDailyNotes } from './daily-notes-context.ts';
 
 /** The folder and the name format, applied with Done. */
 function LayoutFields({
   settings,
+  readOnly,
   onSave,
 }: {
   readonly settings: DailyNoteSettings;
+  readonly readOnly: boolean;
   readonly onSave: (next: DailyNoteSettings) => void;
 }): ReactNode {
   const zone = useAccountZone();
@@ -84,9 +91,9 @@ function LayoutFields({
         help="New daily notes go here."
         value={settings.folder === '' ? 'All notes' : settings.folder}
         stackValueOnPhone
-        onClick={() => setEditing('folder')}
+        onClick={readOnly ? undefined : () => setEditing('folder')}
       />
-      {editing === 'format' ? (
+      {editing === 'format' && !readOnly ? (
         <SettingEditRow
           label="Edit name format"
           onCancel={close}
@@ -119,11 +126,11 @@ function LayoutFields({
           help={`Today's note: ${dailyNotePreview(today(zone), settings)}`}
           value={settings.format}
           stackValueOnPhone
-          onClick={() => setEditing('format')}
+          onClick={readOnly ? undefined : () => setEditing('format')}
         />
       )}
       <SettingsDialog
-        open={editing === 'folder'}
+        open={editing === 'folder' && !readOnly}
         onClose={close}
         title="Save in"
         description="Choose a folder for your daily notes."
@@ -160,6 +167,8 @@ function LayoutFields({
 
 /** The template field, the start choice, the folder and the name format. */
 export function DailyNoteSettingsFields(): ReactNode {
+  const { workspaceId = '' } = useParams();
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const daily = useDailyNotes();
   const state = daily.settings;
 
@@ -177,8 +186,17 @@ export function DailyNoteSettingsFields(): ReactNode {
   const settings = state.settings;
   return (
     <>
-      <LayoutFields settings={settings} onSave={daily.save} />
-      <DailyTemplatePicker settings={settings} onSave={daily.save} />
+      {readOnly ? <ViewerSettingsMessage /> : null}
+      <LayoutFields
+        settings={settings}
+        readOnly={readOnly}
+        onSave={daily.save}
+      />
+      <DailyTemplatePicker
+        settings={settings}
+        readOnly={readOnly}
+        onSave={daily.save}
+      />
       {daily.saveProblem === null ? null : (
         <Notice tone="problem" message={daily.saveProblem} />
       )}

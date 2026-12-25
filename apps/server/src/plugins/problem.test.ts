@@ -4,6 +4,7 @@ import test from 'node:test';
 import { OperationalError } from '@tidynotebook/core';
 import { MarkdownLimitError } from '@tidynotebook/markdown';
 import { DatabaseFailure } from '@tidynotebook/storage-server';
+import { contractStatus } from './problem-answer.ts';
 import {
   classifyError,
   createProblem,
@@ -355,4 +356,9 @@ await test('every problem type is the guide page of its code', () => {
     requestId: 'trace-1',
   });
   assert.equal(problem.type, `${problemTypeBase}not_found`);
+});
+
+await test('a permanent deletion can answer that the workspace is not there', () => {
+  for (const id of ['previewPurge', 'purgeFiles'] as const)
+    assert.equal(contractStatus(id, 404), 404, id);
 });
