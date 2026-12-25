@@ -18,6 +18,10 @@ type Answer = {
 const noConnection =
   'The server could not be reached. Nothing changed. Try again.';
 
+/** A server from before this setting answers 404, and so does each new try. */
+const serverTooOld =
+  'This server cannot make a folder read-only yet. It needs a newer version of Tidy Notebook.';
+
 async function ask(
   request: Promise<Answer>,
 ): Promise<readonly ReadOnlyFolder[] | string> {
@@ -26,6 +30,7 @@ async function ask(
   }));
   if (data !== undefined) return data.folders;
   const status = problemStatus(error);
+  if (status === 404) return serverTooOld;
   return status === null || status === 0 ? noConnection : problemMessage(error);
 }
 
@@ -69,6 +74,8 @@ export function useReadOnlyFolders(workspaceId: string) {
   return {
     folders,
     problem,
+    /** Whether a new try can load the folders. */
+    canReload: folders === null && problem !== '' && problem !== serverTooOld,
     busy,
     reload: () => setLoad((count) => count + 1),
     add: (path: string) =>

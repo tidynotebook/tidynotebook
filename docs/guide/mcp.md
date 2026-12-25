@@ -140,9 +140,11 @@ note there. You can change everything as before.
 - If you move one note from the folder into a new folder, the new folder is
   read-only too, and a message tells you. Select **Undo** if agents can change
   the new folder.
-- The app moves the setting when it has a connection. If you close the app
-  before that, the old name can stay in the list in **Settings**. Remove it there
-  when you do not need it.
+- The app moves the setting when it has a connection and your notes are
+  uploaded. If you close the app before that, it continues the next time that
+  you open the workspace on the same device. If you sign out before that, the old
+  name can stay in the list in **Settings**. Remove it there when you do not need
+  it.
 - A picture that a note shows from another folder is not protected.
 - If another note moves, the app still corrects the links in your read-only
   notes.

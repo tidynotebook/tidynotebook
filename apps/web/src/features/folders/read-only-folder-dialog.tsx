@@ -24,7 +24,7 @@ export function ReadOnlyFolderDialog({
   readonly workspaceId: string;
   readonly folder: string;
 }): ReactNode {
-  const { folders, problem, reload, add, remove } =
+  const { folders, problem, canReload, reload, add, remove } =
     useReadOnlyFolders(workspaceId);
   const access = folders === null ? null : folderAppAccess(folders, folder);
   return (
@@ -60,7 +60,7 @@ export function ReadOnlyFolderDialog({
         ) : null}
       </DialogBody>
       <DialogFooter>
-        {folders === null && problem !== '' ? (
+        {canReload ? (
           <Button variant="secondary" onClick={reload}>
             Try again
           </Button>

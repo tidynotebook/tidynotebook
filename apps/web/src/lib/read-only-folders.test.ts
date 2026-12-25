@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  folderAccepted,
   folderAppAccess,
   folderWithCopiedMark,
-  marksToMove,
-  movedEmptyFolders,
+  markMoves,
   movesAccepted,
   newFoldersOf,
+  notesUploaded,
 } from './read-only-folders.ts';
 
 const mark = (path: string, movedFrom: string | null = null) => ({
@@ -87,53 +86,55 @@ await test('only a copied mark of a folder that is still marked needs a message'
   );
 });
 
-await test('only a folder without a note needs its mark moved by the app', () => {
-  const moved = (emptyFolders: string[], paths: string[]) =>
-    movedEmptyFolders(emptyFolders, paths, { from: 'P', to: 'Q' }).map(
-      ({ from, to }) => `${from} > ${to}`,
-    );
-  assert.deepEqual(moved(['P'], []), ['P > Q']);
-  assert.deepEqual(moved(['P/a/b', 'Pa', 'Other'], []), [
-    'P > Q',
-    'P/a > Q/a',
-    'P/a/b > Q/a/b',
-  ]);
-  // The list can show the notes at the old or at the new place.
-  assert.deepEqual(moved(['P/a'], ['P/One.md']), ['P/a > Q/a']);
-  assert.deepEqual(moved(['P', 'P/a'], ['Q/One.md']), ['P/a > Q/a']);
-});
-
-await test('a moved folder is accepted when the server has all of its notes', () => {
-  const folder = { from: 'P', to: 'Q' };
+await test('the moves of folders wait for each note in their old and new names', () => {
+  const moves = [{ from: 'P', to: 'Q' }];
   const note = (path: string, unsent = false) => ({ path, unsent });
-  assert.equal(folderAccepted([], folder), true);
-  assert.equal(folderAccepted([note('Q/a.md'), note('b.md')], folder), true);
-  assert.equal(folderAccepted([note('b.md', true)], folder), true);
-  assert.equal(folderAccepted([note('Q/x/a.md', true)], folder), false);
-  assert.equal(folderAccepted([note('P/a.md')], folder), false);
-  // A folder can go into a folder of the same name.
+  assert.equal(notesUploaded([], moves), true);
   assert.equal(
-    folderAccepted([note('P/P/a.md')], { from: 'P', to: 'P/P' }),
+    notesUploaded([note('Q/a.md'), note('b.md', true)], moves),
     true,
   );
+  assert.equal(notesUploaded([note('Q/x/a.md', true)], moves), false);
+  assert.equal(notesUploaded([note('P/a.md', true)], moves), false);
 });
 
+/** Moves in the form `A > B`, one after the other. */
+const movesOf = (...moves: string[]) =>
+  moves.map((move) => {
+    const [from = '', to = ''] = move.split(' > ');
+    return { from, to };
+  });
+const moved = (marks: ReturnType<typeof mark>[], ...moves: string[]) =>
+  markMoves(marks, movesOf(...moves)).map(({ from, to }) => `${from} > ${to}`);
+
 await test('the marks of a moved folder go to its new name', () => {
-  const folder = { from: 'P', to: 'Q' };
-  const moved = (marks: ReturnType<typeof mark>[], empty: string[] = []) =>
-    marksToMove(
-      marks,
-      folder,
-      empty.map((path) => ({ from: `P${path}`, to: `Q${path}` })),
-    ).map(({ from, to }) => `${from} > ${to}`);
-  assert.deepEqual(moved([mark('P'), mark('Q', 'P'), mark('Pa')]), ['P > Q']);
-  assert.deepEqual(moved([mark('P/a'), mark('Q/a', 'P/a')]), ['P/a > Q/a']);
-  assert.deepEqual(moved([mark('P'), mark('P/a')], ['', '/a']), [
+  assert.deepEqual(moved([mark('P'), mark('P/a'), mark('Pa')], 'P > Q'), [
     'P > Q',
     'P/a > Q/a',
   ]);
-  // The new name already held other notes, so the server copied no mark.
-  assert.deepEqual(moved([mark('P')]), []);
-  // The two folders have a mark of a person.
-  assert.deepEqual(moved([mark('P'), mark('Q')]), []);
+  // The server copied the mark with a note, and the old mark goes too.
+  assert.deepEqual(moved([mark('P'), mark('Q', 'P')], 'P > Q'), ['P > Q']);
+  // The old name keeps a copied mark for a note in Trash.
+  assert.deepEqual(
+    moved([mark('A'), mark('P', 'A'), mark('Q', 'A')], 'P > Q'),
+    [],
+  );
+  // A folder can go into a folder of the same name.
+  assert.deepEqual(moved([mark('P/a')], 'P > P/P'), ['P/a > P/P/a']);
+});
+
+await test('a mark follows all the moves of its folder', () => {
+  assert.deepEqual(moved([mark('A')], 'A > B', 'B > C'), ['A > C']);
+  assert.deepEqual(moved([mark('A')], 'A > B', 'B > A'), []);
+  assert.deepEqual(moved([mark('A/e')], 'A > B', 'B > A', 'A > C'), [
+    'A/e > C/e',
+  ]);
+  assert.deepEqual(moved([mark('A/e')], 'A/e > A/f', 'A > B'), ['A/e > B/f']);
+});
+
+await test('a name is free before the next mark takes it', () => {
+  const marks = [mark('A'), mark('B')];
+  assert.deepEqual(moved(marks, 'B > C', 'A > B'), ['B > C', 'A > B']);
+  // Two read-only folders that exchange their names stay read-only.
+  assert.deepEqual(moved(marks, 'A > T', 'B > A', 'T > B'), []);
 });

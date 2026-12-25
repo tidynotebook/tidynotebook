@@ -9,6 +9,27 @@ import { folderWithCopiedMark } from '../lib/read-only-folders.ts';
 
 const noticeMs = 8000;
 
+/**
+ * Removes the mark that the server copied to a folder, and answers whether none
+ * is left. A person can set the mark of this folder in the meantime, and that
+ * mark stays.
+ */
+async function removeCopiedMark(
+  workspaceId: string,
+  folder: string,
+): Promise<boolean> {
+  const path = { workspaceId };
+  const { data } = await listReadOnlyFolders({ path });
+  if (data === undefined) return false;
+  const mark = data.folders.find((one) => one.path === folder);
+  if (mark === undefined || mark.movedFrom === null) return true;
+  const removed = await removeReadOnlyFolder({
+    path,
+    query: { path: folder },
+  });
+  return removed.data !== undefined;
+}
+
 /** Says that a new folder took the mark of a read-only folder. */
 export function ReadOnlyMoveToast({
   workspaceId,
@@ -60,11 +81,7 @@ export function ReadOnlyMoveToast({
   if (folder === null) return null;
   const undo = async (): Promise<void> => {
     setBusy(true);
-    const removed = await removeReadOnlyFolder({
-      path: { workspaceId },
-      query: { path: folder },
-    }).then(
-      ({ data }) => data !== undefined,
+    const removed = await removeCopiedMark(workspaceId, folder).catch(
       () => false,
     );
     setBusy(false);

@@ -1,25 +1,50 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useSession } from '../app/session.ts';
 import { onMove, type MoveSignal } from '../features/folders/move-signal.ts';
 import { isInsideFolder } from '../lib/folder-selection.ts';
-import {
-  folderAccepted,
-  movesAccepted,
-  newFoldersOf,
-} from '../lib/read-only-folders.ts';
+import { movesAccepted, newFoldersOf } from '../lib/read-only-folders.ts';
 import { useFiles } from './files-context.ts';
+import {
+  addFolderMove,
+  folderMovesKey,
+  loadFolderMoves,
+} from './folder-moves-kept.ts';
 
-const ReadOnlyMoveToast = lazy(async () => ({
-  default: (await import('./read-only-move-toast.tsx')).ReadOnlyMoveToast,
-}));
-const FolderMarkMove = lazy(async () => ({
-  default: (await import('./folder-mark-move.tsx')).FolderMarkMove,
-}));
+// A part that did not load must not close the screen. The moves of folders are
+// kept, so the next start of the app sends them.
+const nothing = () => ({ default: () => null });
+const ReadOnlyMoveToast = lazy(() =>
+  import('./read-only-move-toast.tsx').then(
+    (part) => ({ default: part.ReadOnlyMoveToast }),
+    nothing,
+  ),
+);
+const FolderMarkMoves = lazy(() =>
+  import('./folder-mark-move.tsx').then(
+    (part) => ({ default: part.FolderMarkMoves }),
+    nothing,
+  ),
+);
 
 type NoteMove = Extract<MoveSignal, { kind: 'notes-start' }> & {
   readonly newFolders: readonly string[];
 };
-type MovedFolder = Extract<MoveSignal, { kind: 'folder-moved' }>;
+
+/** A folder that moved as a whole keeps its mark without a question. */
+function withoutMovedFolder(move: NoteMove | null, to: string) {
+  const newFolders =
+    move?.newFolders.filter((path) => !isInsideFolder(path, to)) ?? [];
+  return move === null || newFolders.length === 0
+    ? null
+    : { ...move, newFolders };
+}
 
 /**
  * Keeps the read-only folders right after a move.
@@ -34,33 +59,37 @@ export function ReadOnlyMoves({
   readonly workspaceId: string;
 }): ReactNode {
   const { notes, paths } = useFiles();
+  const accountId = useSession().account?.accountId ?? null;
   const [moved, setMoved] = useState<NoteMove | null>(null);
-  const [folders, setFolders] = useState<readonly MovedFolder[]>([]);
+  /** How many times this page found or added a move of a folder. */
+  const [added, setAdded] = useState(0);
   const pathsBefore = useRef(paths);
   useEffect(() => {
     pathsBefore.current = paths;
   }, [paths]);
+  useEffect(() => {
+    if (accountId === null) return;
+    const kept = loadFolderMoves(folderMovesKey(accountId, workspaceId));
+    if (kept.moves.length + kept.marks.length > 0)
+      setAdded((count) => count + 1);
+  }, [accountId, workspaceId]);
   useEffect(
     () =>
       onMove((signal) => {
         if (signal.kind === 'folder-moved') {
-          setFolders((waiting) => [...waiting, signal]);
-          setMoved((current) =>
-            current === null
-              ? null
-              : {
-                  ...current,
-                  newFolders: current.newFolders.filter(
-                    (path) => !isInsideFolder(path, signal.folder.to),
-                  ),
-                },
+          if (accountId === null) return;
+          addFolderMove(
+            folderMovesKey(accountId, signal.workspaceId),
+            signal.folder,
           );
+          setAdded((count) => count + 1);
+          setMoved((current) => withoutMovedFolder(current, signal.folder.to));
           return;
         }
         const newFolders = newFoldersOf(pathsBefore.current, signal.moves);
         if (newFolders.length > 0) setMoved({ ...signal, newFolders });
       }),
-    [],
+    [accountId],
   );
   return (
     <Suspense>
@@ -73,21 +102,13 @@ export function ReadOnlyMoves({
           onDone={() => setMoved(null)}
         />
       ) : null}
-      {folders.map((signal) => (
-        <FolderMarkMove
-          key={`${signal.folder.from}\n${signal.folder.to}`}
-          workspaceId={signal.workspaceId}
-          folder={signal.folder}
-          empty={signal.empty}
-          accepted={
-            signal.workspaceId === workspaceId &&
-            folderAccepted(notes, signal.folder)
-          }
-          onDone={() =>
-            setFolders((waiting) => waiting.filter((one) => one !== signal))
-          }
+      {accountId !== null && added > 0 ? (
+        <FolderMarkMoves
+          accountId={accountId}
+          workspaceId={workspaceId}
+          added={added}
         />
-      ))}
+      ) : null}
     </Suspense>
   );
 }

@@ -54,28 +54,6 @@ export function newFoldersOf(
   return [...new Set(entered)].filter((folder) => !held.has(folder));
 }
 
-/**
- * The folders without a note that a rename took along. The server copies the
- * mark of every other folder with its notes.
- */
-export function movedEmptyFolders(
-  emptyFolders: readonly string[],
-  paths: readonly string[],
-  { from, to }: FolderMove,
-): readonly FolderMove[] {
-  const inside = new Set(
-    emptyFolders
-      .flatMap(withFoldersAbove)
-      .filter((folder) => isInsideFolder(folder, from)),
-  );
-  const held = new Set(
-    paths.flatMap((path) => withFoldersAbove(folderOf(path))),
-  );
-  return [...inside]
-    .map((folder) => ({ from: folder, to: to + folder.slice(from.length) }))
-    .filter((move) => !held.has(move.from) && !held.has(move.to));
-}
-
 /** Whether the server has each moved note at its new path. */
 export function movesAccepted(
   notes: readonly {
@@ -92,37 +70,55 @@ export function movesAccepted(
   });
 }
 
-/** Whether the server has each note of a moved folder at its new path. */
-export function folderAccepted(
+/** Whether the server has the notes of the moved folders, as the list shows. */
+export function notesUploaded(
   notes: readonly { readonly path: string; readonly unsent: boolean }[],
-  { from, to }: FolderMove,
+  moves: readonly FolderMove[],
 ): boolean {
-  return notes.every(({ path, unsent }) =>
-    isInsideFolder(folderOf(path), to)
-      ? !unsent
-      : !isInsideFolder(folderOf(path), from),
+  const folders = moves.flatMap(({ from, to }) => [from, to]);
+  return !notes.some(
+    ({ path, unsent }) =>
+      unsent &&
+      folders.some((folder) => isInsideFolder(folderOf(path), folder)),
   );
 }
 
 /**
- * The marks that go from the old to the new name of a moved folder.
+ * The marks that go to a new name after some moves of folders, in their order.
  *
- * A folder that already held other notes gets no mark, as when single notes
- * move to it.
+ * A folder never moves to a name that this device knows. When the server has
+ * notes of another device there, they become read-only too, which is the safe
+ * side. A mark that the server copied for its notes already is at the new name.
  */
-export function marksToMove(
+export function markMoves(
   marks: readonly ReadOnlyFolder[],
-  { from, to }: FolderMove,
-  empty: readonly FolderMove[],
+  moves: readonly FolderMove[],
 ): readonly FolderMove[] {
-  const copied = new Set(
-    marks.filter((mark) => mark.movedFrom !== null).map(({ path }) => path),
-  );
-  const free = new Set(empty.map((move) => move.to));
-  return marks
-    .filter(({ path }) => isInsideFolder(path, from))
-    .map(({ path }) => ({ from: path, to: to + path.slice(from.length) }))
-    .filter((move) => copied.has(move.to) || free.has(move.to));
+  const marked = new Set(marks.map(({ path }) => path));
+  let left = marks
+    .map(({ path, movedFrom }) => ({
+      from: path,
+      to: moves.reduce(
+        (at, { from, to }) =>
+          isInsideFolder(at, from) ? to + at.slice(from.length) : at,
+        path,
+      ),
+      copied: movedFrom !== null,
+    }))
+    .filter(
+      ({ from, to, copied }) => from !== to && !(copied && marked.has(to)),
+    );
+  const ordered: FolderMove[] = [];
+  // A name must be free before another mark takes it. Folders that exchanged
+  // their names leave no free name, and their marks are right as they are.
+  for (;;) {
+    const next = left.find(
+      ({ to }) => !left.some((other) => other.from === to),
+    );
+    if (next === undefined) return ordered;
+    ordered.push({ from: next.from, to: next.to });
+    left = left.filter((move) => move !== next);
+  }
 }
 
 /**
