@@ -157,7 +157,8 @@ class Origins {
   }
 }
 
-const isZip = (path: string) => path.toLowerCase().endsWith('.zip');
+/** A backup of Bear and a TextPack are ZIP files with another name. */
+const isZip = (path: string) => /\.(?:zip|bear2?bk|textpack)$/i.test(path);
 
 /**
  * Adds the files of an archive. Notion puts its export into ZIP files inside

@@ -386,8 +386,8 @@ function ChooseStep({
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
           Choose Markdown, text, Word, HTML and image files, or a ZIP file of
-          them. A folder of Obsidian and the exports of Notion, Evernote and
-          Google Keep work too.
+          them. A folder of Obsidian and the exports of Notion, Evernote, Bear
+          and Google Keep work too.
         </p>
         <p className="text-secondary text-muted">
           You see what comes in before anything changes.
