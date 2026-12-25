@@ -82,10 +82,12 @@ export function settingsList(): string {
  */
 export const mcpToolContents: Readonly<Record<string, string>> = {
   list_workspaces: 'list your workspaces.',
-  list_notes: 'list notes, templates, pictures, or what is in Trash.',
+  list_notes:
+    'list notes, the notes of one tag, templates, pictures, or what is in Trash.',
   read_note: 'read a note, one section of it, or an older version.',
   read_notes: 'read many notes or sections at one time, or only the headings.',
   search_notes: 'find notes by name or by text.',
+  list_tags: 'list the tags in your notes, with the number of notes of each.',
   list_backlinks: 'list the notes that link to a note.',
   list_note_history: 'list the older versions of a note.',
   create_note: 'make a note, a copy, a note from a template, or a daily note.',

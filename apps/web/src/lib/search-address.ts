@@ -1,8 +1,5 @@
 import type { NoteSort } from '@tidynotebook/sync';
 
-/** The name of the screen that lists every note of a search. */
-export const searchTitle = 'Search';
-
 const noteSorts: readonly NoteSort[] = ['match', 'changed', 'name'];
 
 export type PageSearch = { readonly query: string; readonly sort: NoteSort };

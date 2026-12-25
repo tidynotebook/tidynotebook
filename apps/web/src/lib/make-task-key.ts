@@ -1,4 +1,4 @@
-import type { ShortcutRow } from './tree-keys.ts';
+import type { ShortcutRow } from './tree-shortcuts.ts';
 
 /** The key that makes a task from a line, as the shortcut list shows it. */
 export const makeTaskShortcut: ShortcutRow = {

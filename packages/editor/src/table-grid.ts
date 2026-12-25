@@ -51,6 +51,7 @@ import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
+import { delimiterCell, lastDash } from './table-dashes.ts';
 import { parsePastEnd, tableTree } from './table-parse.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -457,14 +458,6 @@ export type WrittenTable = {
   readonly cell: (ref: CellRef) => Span;
 };
 
-/** The dashes of one delimiter cell, with the colons of its alignment. */
-function delimiterCell(align: ColumnAlign, width: number): string {
-  if (align === 'left') return `:${'-'.repeat(width - 1)}`;
-  if (align === 'right') return `${'-'.repeat(width - 1)}:`;
-  if (align === 'center') return `:${'-'.repeat(width - 2)}:`;
-  return '-'.repeat(width);
-}
-
 /**
  * Writes one table as aligned GFM.
  *
@@ -671,7 +664,11 @@ function tableChanges(
       newRow.cells,
     )) {
       gap(oldCellAt, oldCell.from, newCellAt, newCell.from);
-      gap(oldCell.from, oldCell.to, newCell.from, newCell.to);
+      const dashes = oldRow.key === 'delimiter';
+      const oldLast = dashes ? lastDash(before, oldCell) : oldCell.from,
+        newLast = dashes ? lastDash(after, newCell) : newCell.from;
+      gap(oldCell.from, oldLast, newCell.from, newLast);
+      gap(oldLast, oldCell.to, newLast, newCell.to);
       oldCellAt = oldCell.to;
       newCellAt = newCell.to;
     }

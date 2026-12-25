@@ -1054,9 +1054,13 @@ export const searchIndex = pgTable(
     // address.
     body: text('body').notNull(),
     // The version of the rule that made `body`. A row of an earlier rule is
-    // made again by `src/search-index-migration.ts`, so a change of the rule
+    // made again by `src/note-refresh.ts`, so a change of the rule
     // reaches every note and not only the notes that a person saves again.
     textRule: integer('text_rule').notNull().default(0),
+    // Whether the note can hold a link of version 0.1.0, which the next use by
+    // a person who can write changes. It is apart from the rule, because the
+    // words of the note are complete without this change.
+    oldLinks: boolean('old_links').notNull().default(false),
     // The weighted vector of the title and the body, stored when the row is
     // written. A search matches, ranks and tests the title on it, so no
     // query parses the text of every match again (issue 207). The one text

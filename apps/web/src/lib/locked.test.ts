@@ -4,11 +4,13 @@ import type { Account } from '@tidynotebook/api-client';
 import {
   accountReadOutcome,
   createAccountRecheck,
-  daysUntil,
   isLocked,
+} from './locked.ts';
+import {
+  daysUntil,
   lockedSentences,
   signedInSentence,
-} from './locked.ts';
+} from './locked-words.ts';
 
 const now = Date.parse('2026-10-04T12:00:00.000Z');
 

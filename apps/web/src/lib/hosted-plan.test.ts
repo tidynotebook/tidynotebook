@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { HostedPlanView } from '@tidynotebook/api-client';
-import { observeHostedPlan, priceUsd, storagePressure } from './hosted-plan.ts';
+import { storagePressure } from './hosted-plan.ts';
+import { observeHostedPlan, priceUsd } from './plan-billing.ts';
 
 const pending: HostedPlanView = {
   plan: null,

@@ -1,7 +1,5 @@
 import { productName } from '@tidynotebook/core';
-
-export const oauthConsentRoute = '/oauth/consent';
-export const oauthSignInRoute = '/oauth/sign-in';
+import { oauthSignInRoute } from './oauth-routes.ts';
 
 export const oauthInvalidMessage =
   'This access request cannot open. Go back to the client and connect again.';

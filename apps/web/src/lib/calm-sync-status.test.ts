@@ -4,13 +4,12 @@ import {
   calmSyncTracker,
   calmSyncView,
   offlineLine,
-  syncWaitCapMs,
-  syncWaitGraceMs,
   syncedLine,
   waitingLine,
   type CalmSyncFacts,
   type CalmSyncView,
 } from './calm-sync-status.ts';
+import { syncWaitCapMs, syncWaitGraceMs } from './sync-wait.ts';
 
 const synced: CalmSyncFacts = {
   state: { kind: 'in-step' },

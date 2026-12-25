@@ -20,7 +20,7 @@ import {
 import { getAccount } from '@tidynotebook/api-client';
 import { askEarly } from './lib/early-list.ts';
 import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
-import { waitsForConsent } from './lib/legal.ts';
+import { waitsForConsent } from './lib/legal-wait.ts';
 import { isLocked } from './lib/locked.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
 import { keptAccountId, rememberAccount } from './app/kept-account.ts';

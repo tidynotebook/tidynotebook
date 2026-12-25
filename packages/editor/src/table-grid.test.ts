@@ -606,6 +606,8 @@ await test('the format context states the row and the columns of the caret', () 
     align: null,
     itemUp: false,
     itemDown: false,
+    itemIn: false,
+    itemOut: false,
   });
   assert.deepEqual(formatContextOf(stateOf(aligned.replace('| 1', '| 1‸'))), {
     table: true,
@@ -617,6 +619,8 @@ await test('the format context states the row and the columns of the caret', () 
     align: null,
     itemUp: false,
     itemDown: false,
+    itemIn: false,
+    itemOut: false,
   });
 });
 

@@ -3,8 +3,8 @@
  * at its start.
  *
  * The properties stay text, so each other Markdown tool reads them. The
- * grammar of `./language.ts` says where they stand. Front matter with no
- * closing line has no properties yet, as on the published page.
+ * grammar of `./language.ts` says where they stand. A note with no closing line
+ * has no properties and is all Markdown, as on the published page.
  */
 import { startCompletion } from '@codemirror/autocomplete';
 import { syntaxTree } from '@codemirror/language';
@@ -34,9 +34,9 @@ export function frontMatterRange(state: EditorState): PreviewRange | null {
 /**
  * The change that makes the properties, or that only goes to their end.
  *
- * The text and not the tree says whether they exist. The tree does not know
- * each form that the lists of tags read, and a second block above the first
- * takes the tags of the note away.
+ * The text and not the tree says whether they exist, because the parse of the
+ * note can be unfinished. A second block above the first takes the tags of the
+ * note away.
  */
 export function propertiesSpec(state: EditorState): TransactionSpec {
   const text = state.doc.toString();
