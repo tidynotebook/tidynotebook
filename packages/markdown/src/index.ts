@@ -66,6 +66,7 @@ export { linkedTextParts } from './autolink-literals.ts';
 export type { MarkdownLimitReason, PartsMeasure } from './limits.ts';
 export {
   blankLine,
+  inlineMarks,
   markdownLimits,
   MarkdownLimitError,
   measureParts,

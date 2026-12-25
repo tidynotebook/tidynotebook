@@ -489,6 +489,104 @@ Not *Equation left out*
   assert.deepEqual(files[0]?.extras, ['some equations']);
 });
 
+const below = (words: string, index: string) =>
+  `<m:sSub><m:e>${letter(words)}</m:e><m:sub>${letter(index)}</m:sub></m:sSub>`;
+const matrix = math(
+  `<m:m>${`<m:mr>${`<m:e>${below('a', 'i')}</m:e>`.repeat(12)}</m:mr>`.repeat(12)}</m:m>`,
+);
+const count = (text: string | undefined, part: string) =>
+  (text ?? '').split(part).length - 1;
+
+await test('a paragraph with many equations or links comes in whole', async () => {
+  const many = (part: string, times: number) =>
+    `<w:p>${run('where ')}${part.repeat(times)}</w:p>`;
+  const equation = math(below('x', 'i')) + run(' and ');
+  const page = `<w:hyperlink r:id="rId7">${run('page')}</w:hyperlink>${run(', ')}`;
+  const { texts, files } = await imported(
+    await docx(many(equation, 200)),
+    await docx(
+      many(page, 200),
+      {
+        'word/_rels/document.xml.rels': links(
+          link('rId7', 'hyperlink', 'https://a.example/', true),
+        ),
+      },
+      'Links.docx',
+    ),
+    await docx(many(run('see [1] '), 200), {}, 'Signs.docx'),
+    await docx(paragraph('see [1] '.repeat(200)), {}, 'Text.docx'),
+  );
+  assert.equal(count(texts['Report.md'], '$x_i$ and'), 200);
+  assert.ok(texts['Report.md']?.startsWith('where $x_i$ and'));
+  assert.equal(count(texts['Links.md'], '[page](https://a.example/)'), 200);
+  assert.equal(count(texts['Signs.md'], 'see \\[1]'), 200);
+  assert.equal(count(texts['Text.md'], 'see \\[1]'), 200);
+  assert.deepEqual(
+    files.map(({ extras }) => extras ?? []),
+    [[], [], [], []],
+  );
+});
+
+await test('a large equation in a text has its own lines', async () => {
+  const bullets = {
+    'word/_rels/document.xml.rels': withStyles,
+    'word/numbering.xml': numbering(
+      form(1, level(0, 'bullet', '•')),
+      list(1, 1),
+    ),
+  };
+  const { texts, files } = await imported(
+    await docx(
+      `<w:p>${run('So ', '<w:b/>')}${matrix}${run(' holds')}</w:p>${item(run('A is ') + matrix, 1)}${item(matrix, 1)}`,
+      bullets,
+    ),
+    await docx(table(`<w:p>${run('A is ')}${matrix}</w:p>`), {}, 'Table.docx'),
+  );
+  const short = texts['Report.md']?.replace(/\\begin.*\\end\{matrix\}/g, 'A');
+  assert.equal(
+    short,
+    `**So**
+
+$$
+A
+$$
+
+holds
+
+- A is
+
+  $$
+  A
+  $$
+
+- $$
+  A
+  $$
+`,
+  );
+  assert.equal(texts['Table.md'], '| A is (Equation left out) |\n| - |\n');
+  assert.deepEqual(
+    files.map(({ extras }) => extras ?? []),
+    [[], ['some equations']],
+  );
+});
+
+await test('a cell with many styles and links comes in', async () => {
+  const words = `<w:p>${`${run('b', '<w:b/>')}${run(' ')}`.repeat(20)}</w:p>`;
+  const page = `<w:hyperlink r:id="rId7">${run('page')}</w:hyperlink>${run(' ')}`;
+  const { texts, files } = await imported(
+    await docx(table(words.repeat(3) + `<w:p>${page.repeat(70)}</w:p>`), {
+      'word/_rels/document.xml.rels': links(
+        link('rId7', 'hyperlink', 'https://a.example/', true),
+      ),
+    }),
+  );
+  assert.equal(count(texts['Report.md'], 'b '), 40);
+  assert.equal(count(texts['Report.md'], '**b**'), 20);
+  assert.equal(count(texts['Report.md'], 'page'), 70);
+  assert.deepEqual(files[0]?.extras, ['some links']);
+});
+
 await test('a symbol becomes a character, or the note says that it is out', async () => {
   const symbol = (font: string, code: string) =>
     `<w:r><w:sym w:font="${font}" w:char="${code}"/></w:r>`;

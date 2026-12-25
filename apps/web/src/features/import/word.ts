@@ -7,6 +7,7 @@
  */
 import { attachmentMediaTypeOf } from '@tidynotebook/core';
 import {
+  inlineMarks,
   MarkdownLimitError,
   markdownLimits,
   portableRelativePath,
@@ -16,7 +17,6 @@ import { decodeText } from '../../lib/decode-text.ts';
 import { markdownOfHtml } from './html.ts';
 import type { SourceFile } from './sources.ts';
 import {
-  escapedHtml,
   hasContent,
   isWebAddress,
   leftOut,
@@ -25,6 +25,7 @@ import {
   type WordExtra,
   type WordParts,
 } from './word-html.ts';
+import { escapedHtml, maxSigns } from './word-runs.ts';
 import {
   childOf,
   elementsIn,
@@ -265,12 +266,21 @@ const equationSign = /(?:\ue002|&#xE002;)(\d+)(?:\ue003|&#xE003;)/gi;
 function withEquations(markdown: string, equations: readonly string[]): string {
   if (equations.length === 0) return markdown;
   const lines = markdown.split('\n');
+  const isEmpty = (line = '') => /^[>\s]*$/.test(line);
+  const isMarker = (start: string) =>
+    /^[>\s]*(?:[-*+]|\d+[.)])\s+$/.test(start);
   const written = lines.map((line, index) => {
     const hasPrice = line.includes('$');
-    const isAlone = !lines[index - 1] && !lines[index + 1];
+    const isAlone = isEmpty(lines[index - 1]) && isEmpty(lines[index + 1]);
     return line.replace(equationSign, (sign, number: string, at: number) => {
       const latex = equations[Number(number) - 1] ?? '';
-      if (isAlone && sign === line) return `$$\n${latex}\n$$`;
+      const start = line.slice(0, at);
+      const isLong = inlineMarks(latex) > maxSigns;
+      const isBlock = isAlone && isEmpty(start);
+      if (start + sign === line && (isBlock || (isLong && isMarker(start)))) {
+        const indent = start.replace(/[^>]/g, ' ');
+        return `$$\n${indent}${latex}\n${indent}$$`;
+      }
       return hasPrice || /\d/.test(line.charAt(at + sign.length))
         ? `\\(${latex}\\)`
         : `$${latex}$`;

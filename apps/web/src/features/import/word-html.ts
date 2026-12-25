@@ -4,7 +4,6 @@
  * The HTML import then makes the Markdown, so one place decides how a list, a
  * table or marked words look in a note.
  */
-import { markdownLimits } from '@tidynotebook/markdown';
 import {
   boxOf,
   listsOf,
@@ -15,6 +14,15 @@ import {
   type WordList,
 } from './word-styles.ts';
 import { latexOf } from './word-math.ts';
+import {
+  blockOf,
+  escapedHtml,
+  markOrder,
+  maxSigns,
+  paragraphsOf,
+  signsIn,
+  type Run,
+} from './word-runs.ts';
 import { signOf, wordsInFont } from './word-symbols.ts';
 import {
   childOf,
@@ -23,7 +31,6 @@ import {
   partsIn,
   textOf,
   type XmlElement,
-  XmlSizeError,
 } from './xml.ts';
 
 /** What a file has that does not come into its note, in the order shown. */
@@ -36,6 +43,7 @@ export const wordExtras = [
   'parts from other files',
   'some equations',
   'some symbols',
+  'some links',
 ] as const;
 
 export type WordExtra = (typeof wordExtras)[number];
@@ -52,87 +60,6 @@ export type WordParts = {
   /** What the note does not have. All parts of a file add to it. */
   readonly extras: Set<WordExtra>;
 };
-
-export const escapedHtml = (text: string) =>
-  text
-    .replace(/[\ue000-\ue003]/g, '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('"', '&quot;');
-
-type Run = {
-  readonly html: string;
-  readonly marks: ReadonlySet<RunMark>;
-  readonly link: string | undefined;
-};
-
-const markOrder: readonly RunMark[] = ['strong', 'em', 'del', 'mark', 'code'];
-
-/** Runs that stand together and have one look become one element. */
-function grouped<T>(
-  runs: readonly Run[],
-  look: (run: Run) => T,
-  write: (runs: readonly Run[], look: T) => string,
-): string {
-  let html = '';
-  let from = 0;
-  for (let at = 1; at <= runs.length; at += 1) {
-    const [first, next] = [runs[from], runs[at]];
-    if (first === undefined) break;
-    if (next !== undefined && look(next) === look(first)) continue;
-    html += write(runs.slice(from, at), look(first));
-    from = at;
-  }
-  return html;
-}
-
-function markedHtml(
-  runs: readonly Run[],
-  [mark, ...rest]: readonly RunMark[],
-): string {
-  if (mark === undefined) return runs.map(({ html }) => html).join('');
-  return grouped(
-    runs,
-    (run) => run.marks.has(mark),
-    (part, on) =>
-      on
-        ? `<${mark}>${markedHtml(part, rest)}</${mark}>`
-        : markedHtml(part, rest),
-  );
-}
-
-const plainRunsHtml = (runs: readonly Run[], marks: readonly RunMark[]) =>
-  grouped(
-    runs,
-    (run) => run.link,
-    (part, link) =>
-      link === undefined
-        ? markedHtml(part, marks)
-        : `<a href="${escapedHtml(link)}">${markedHtml(part, marks)}</a>`,
-  );
-
-/** The signs that the Markdown of an element needs, or fewer. */
-function signsIn(html: string): number {
-  let signs = 0;
-  for (const [found] of html.matchAll(
-    /<(?:strong|em|del|mark|a|img)\b|[\ue000\ue002]/g,
-  ))
-    signs += found === '<strong' || found === '<del' ? 4 : 2;
-  return signs;
-}
-
-/** The time to write a paragraph grows with the square of these signs. */
-const maxEscapes = 20_000;
-
-/** A paragraph with more signs than a note can hold keeps only its words. */
-function runsHtml(runs: readonly Run[], marks = markOrder): string {
-  const html = plainRunsHtml(runs, marks);
-  if ((html.match(/[*_~[\]$`|\\=]/g)?.length ?? 0) > maxEscapes)
-    throw new XmlSizeError('A paragraph has too many signs.');
-  return signsIn(html) > markdownLimits.maxBlockMarks
-    ? plainRunsHtml(runs, ['code'])
-    : html;
-}
 
 /** Parts of a paragraph whose words do not come into a note. */
 const silent = new Set([
@@ -264,6 +191,8 @@ export class WordHtml {
   private inContents = false;
   /** The tables around the text that is read now. */
   private tables = 0;
+  /** The signs that the cell of the outer table still has room for. */
+  private room = maxSigns;
 
   constructor(parts: WordParts) {
     this.parts = parts;
@@ -388,19 +317,39 @@ export class WordHtml {
       this.closeGroups();
       const tag = `h${String(kind.heading)}`;
       const marks = markOrder.filter((mark) => mark !== 'strong');
-      this.write(`<${tag}>${runsHtml(runs, marks)}</${tag}>`);
-    } else if (words && !this.item(properties, runsHtml(runs))) {
+      this.write(`<${tag}>${this.oneBlock(runs, marks)}</${tag}>`);
+    } else if (words && !this.item(properties, runs)) {
       if (kind === 'quote') this.startGroup('quote');
       else this.closeGroups();
-      this.write(`<p>${runsHtml(runs)}</p>`);
+      for (const html of this.blocks(runs)) this.write(`<p>${html}</p>`);
     }
     if (!rule) return;
     this.closeGroups();
     this.write('<hr>');
   }
 
+  /** A cell of a table is one block, whatever stands in it. */
+  private blocks(runs: readonly Run[]): readonly string[] {
+    return this.tables > 0
+      ? [this.oneBlock(runs, markOrder)]
+      : paragraphsOf(runs, this.parts.equations);
+  }
+
+  private oneBlock(runs: readonly Run[], marks: readonly RunMark[]): string {
+    const { equations, extras } = this.parts;
+    const room = this.tables > 0 ? this.room : maxSigns;
+    const html = blockOf(runs, marks, room, equations, (lost) =>
+      extras.add(lost),
+    );
+    this.room -= signsIn(html, equations);
+    return html;
+  }
+
   /** Writes an item of a list. Answers whether the paragraph is one. */
-  private item(properties: XmlElement | undefined, html: string): boolean {
+  private item(
+    properties: XmlElement | undefined,
+    runs: readonly Run[],
+  ): boolean {
     const { list: id = '', level: own, style } = this.styles.listOf(properties);
     const list = this.lists.get(id);
     if (list === undefined) return false;
@@ -427,7 +376,9 @@ export class WordHtml {
       if (last?.level === at) this.closeLists(at - 1);
       this.startList({ kind: level.kind, level: at, next: number + 1 }, isNext);
     }
+    const [html = '', ...more] = this.blocks(runs);
     this.write(level.box === undefined ? '' : checkbox(level.box), html);
+    for (const rest of more) this.write(`<p>${rest}</p>`);
     return true;
   }
 
@@ -490,6 +441,7 @@ export class WordHtml {
         if (cell.name !== 'w:trPr') this.cells(cell);
         continue;
       }
+      if (this.tables === 1) this.room = maxSigns;
       const properties = childOf(cell, 'w:tcPr');
       const span = valueOf(properties, 'w:gridSpan') ?? '1';
       this.write(span === '1' ? '<td>' : `<td colspan="${escapedHtml(span)}">`);
