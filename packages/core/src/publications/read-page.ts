@@ -36,8 +36,9 @@ import type {
 import type { PublicationContext } from './ports.ts';
 import { readAccess, type ReaderCredentials } from './resolve-link.ts';
 import { isNoteInScope } from './scope.ts';
+import { byTreeOrder } from './tree-order.ts';
 
-/** Orders two stored paths by their code points, as the file tree does. */
+/** Orders two stored paths by their code points. */
 function byPath(left: string, right: string): number {
   if (left < right) return -1;
   return left > right ? 1 : 0;
@@ -87,7 +88,14 @@ export function readPublishedPage(
       .toSorted((left, right) => byPath(left.path, right.path));
     const wanted =
       fileId ?? (link.scope.kind === 'note' ? link.scope.fileId : null);
-    if (wanted === null) return { kind: 'list', link, notes };
+    if (wanted === null)
+      return {
+        kind: 'list',
+        link,
+        notes: notes.toSorted((left, right) =>
+          byTreeOrder(left.path, right.path),
+        ),
+      };
     const note = await reader.noteOfLink(link, wanted);
     if (note === null || !isNoteInScope(link.scope, note)) {
       context.refusals.record('out_of_scope');

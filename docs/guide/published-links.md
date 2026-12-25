@@ -75,8 +75,12 @@ and send the new link.
 - They do not get the data that a camera writes in a picture, such as the place
   and the date. The people in your workspace get the original picture with this
   data.
-- A link to a folder shows the names of all its notes and opens each one. Notes
-  that you add to the folder later also show.
+- A note that does not start with a heading shows its name at the top.
+- They do not see the properties at the start of a note, such as its tags or the
+  address of a web page that you saved.
+- A link to a folder shows the names of all its notes and opens each one. A note
+  in a subfolder has the name of the subfolder beside it. Notes that you add to
+  the folder later also show.
 - Other notes stay private. A link inside your note opens only if the other
   note is in the same published folder.
 - When you paste the link in a message, the preview shows "Tidy Notebook" and
