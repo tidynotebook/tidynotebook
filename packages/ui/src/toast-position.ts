@@ -22,6 +22,33 @@ export function toastEdge(
   );
 }
 
+const sheetGrip = '[data-sheet-drag]';
+const sheetFooter = '[data-phone-sheet-footer], [data-menu-sheet-actions]';
+
+/**
+ * Whether a sheet or a footer came or went. Only the changed nodes are
+ * searched, because a search of the page at each key press is slow in a long
+ * list.
+ */
+export function changesSheets(
+  records: readonly {
+    readonly type: string;
+    readonly addedNodes: Iterable<object>;
+    readonly removedNodes: Iterable<object>;
+  }[],
+): boolean {
+  const marks = `${sheetGrip}, ${sheetFooter}`;
+  return records.some(
+    ({ type, addedNodes, removedNodes }) =>
+      type === 'attributes' ||
+      [...addedNodes, ...removedNodes].some(
+        (node) =>
+          node instanceof Element &&
+          (node.matches(marks) || node.querySelector(marks) !== null),
+      ),
+  );
+}
+
 export function followToastPosition(layer: HTMLElement): () => void {
   let sheets: HTMLElement[] = [];
   let footers: HTMLElement[] = [];
@@ -47,7 +74,7 @@ export function followToastPosition(layer: HTMLElement): () => void {
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
   const sync = (): void => {
     const before = [...sheets, ...footers];
-    const grips = document.querySelectorAll('[data-sheet-drag]');
+    const grips = document.querySelectorAll(sheetGrip);
     sheets = [
       ...new Set(
         Array.from(
@@ -56,11 +83,7 @@ export function followToastPosition(layer: HTMLElement): () => void {
         ).flat(),
       ),
     ];
-    footers = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '[data-phone-sheet-footer], [data-menu-sheet-actions]',
-      ),
-    );
+    footers = Array.from(document.querySelectorAll<HTMLElement>(sheetFooter));
     const now = [...sheets, ...footers];
     for (const element of before)
       if (!now.includes(element)) resize?.unobserve(element);
@@ -68,7 +91,10 @@ export function followToastPosition(layer: HTMLElement): () => void {
       if (!before.includes(element)) resize?.observe(element);
     place();
   };
-  const mutation = new MutationObserver(sync);
+  const mutation = new MutationObserver((records) => {
+    if (changesSheets(records)) sync();
+    else if (sheets.length > 0 || footers.length > 0) place();
+  });
   mutation.observe(document.body, {
     subtree: true,
     childList: true,

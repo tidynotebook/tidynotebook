@@ -52,43 +52,52 @@ export function knownTaskRecords(
   return { tasks: knownTasks, completions: knownCompletions };
 }
 
-/**
- * The rows of the list. `groups` also holds each row that leaves or returns
- * with a completion. `openGroups` then holds only the rows that an action on a
- * whole group can change, and it is `null` while no completion runs.
- */
-export function taskListRows({
-  list,
-  known,
-  attempts,
-  account,
-  now,
-  zone,
-  zoneOf,
-  sort,
-}: {
+type ListOrder = {
   list: TaskListId;
   known: ReturnType<typeof knownTaskRecords>;
-  attempts: Attempts;
   account: string;
   now: number;
   zone: string;
   zoneOf: (task: Task) => string;
   sort: TaskListSort;
-}) {
+};
+
+function rowsAndGroups(
+  { list, known, account, now, zone, zoneOf, sort }: ListOrder,
+  tasks: readonly Task[],
+): { rows: readonly TaskRow[]; groups: TaskGroups } {
   const completions = [...known.completions.values()];
-  const rowsOf = (tasks: readonly Task[]) =>
-    rowsForList(list, tasks, completions, account, now, zoneOf, sort);
-  const groupsOf = (rows: readonly TaskRow[]): TaskGroups =>
-    groupTaskRows(list, rows, now, zone, zoneOf);
-  const openRows = rowsOf([...known.tasks.values()]);
-  if (list === 'completed' || !attempts.size)
-    return { rows: openRows, groups: groupsOf(openRows), openGroups: null };
-  const rows = rowsOf(tasksDuringCompletion(known.tasks, attempts));
+  const rows = rowsForList(
+    list,
+    tasks,
+    completions,
+    account,
+    now,
+    zoneOf,
+    sort,
+  );
+  return { rows, groups: groupTaskRows(list, rows, now, zone, zoneOf) };
+}
+
+/** The rows of the list with no completion that runs. */
+export const openTaskRows = (order: ListOrder) =>
+  rowsAndGroups(order, [...order.known.tasks.values()]);
+
+/**
+ * The rows of the list. `groups` also holds each row that leaves or returns
+ * with a completion. `openGroups` then holds only the rows that an action on a
+ * whole group can change, and it is `null` while no completion runs.
+ */
+export function taskListRows(
+  order: ListOrder,
+  open: ReturnType<typeof openTaskRows>,
+  attempts: Attempts,
+) {
+  if (order.list === 'completed' || !attempts.size)
+    return { ...open, openGroups: null };
   return {
-    rows,
-    groups: groupsOf(rows),
-    openGroups: new Map(groupsOf(openRows)),
+    ...rowsAndGroups(order, tasksDuringCompletion(order.known.tasks, attempts)),
+    openGroups: new Map(open.groups),
   };
 }
 

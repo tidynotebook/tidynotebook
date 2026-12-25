@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { toastEdge } from './toast-position.ts';
+import { changesSheets, toastEdge } from './toast-position.ts';
 
 const screen = { top: 0, bottom: 740 };
 
@@ -32,4 +32,63 @@ await test('a notice reads the area above the keyboard', () => {
   const sheet = [{ top: 220, height: 200 }];
   assert.equal(toastEdge(area, 94, sheet, []), 220);
   assert.equal(toastEdge(area, 181, sheet, []), 420);
+});
+
+/** An element that holds its own marks and the ones of its children. */
+class FakeElement {
+  readonly #own: readonly string[];
+  readonly #children: readonly FakeElement[];
+  constructor(
+    own: readonly string[] = [],
+    children: readonly FakeElement[] = [],
+  ) {
+    this.#own = own;
+    this.#children = children;
+  }
+  matches(selector: string): boolean {
+    return selector.split(', ').some((mark) => this.#own.includes(mark));
+  }
+  querySelector(selector: string): FakeElement | null {
+    for (const child of this.#children) {
+      if (child.matches(selector)) return child;
+      const found = child.querySelector(selector);
+      if (found !== null) return found;
+    }
+    return null;
+  }
+}
+
+await test('only a change with a sheet or a footer in it moves a notice', (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'Element');
+  Object.defineProperty(globalThis, 'Element', {
+    value: FakeElement,
+    configurable: true,
+  });
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'Element', before);
+    else Reflect.deleteProperty(globalThis, 'Element');
+  });
+  const change = (addedNodes: object[], removedNodes: object[] = []) => ({
+    type: 'childList',
+    addedNodes,
+    removedNodes,
+  });
+  const row = new FakeElement([], [new FakeElement()]);
+  const text = {};
+  assert.equal(changesSheets([]), false);
+  assert.equal(changesSheets([change([text, row], [row])]), false);
+  for (const mark of [
+    '[data-sheet-drag]',
+    '[data-phone-sheet-footer]',
+    '[data-menu-sheet-actions]',
+  ]) {
+    const marked = new FakeElement([mark]);
+    for (const node of [marked, new FakeElement([], [row, marked])]) {
+      assert.equal(changesSheets([change([node])]), true, mark);
+      assert.equal(changesSheets([change([], [node])]), true, mark);
+      assert.equal(changesSheets([change([row]), change([node])]), true, mark);
+    }
+  }
+  const inert = { type: 'attributes', addedNodes: [], removedNodes: [] };
+  assert.equal(changesSheets([inert]), true);
 });
