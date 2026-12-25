@@ -119,9 +119,7 @@ export function keepSecondDayNote(
 ): void {
   const date = dayOf(accountId, workspaceId, notice.path);
   if (date === null) return;
-  change(accountId, workspaceId, notice.fileId, [
-    formatCalendarDate(date),
-  ]);
+  change(accountId, workspaceId, notice.fileId, [formatCalendarDate(date)]);
 }
 
 export function forgetSecondDayNote(
