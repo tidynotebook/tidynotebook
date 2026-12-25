@@ -457,6 +457,105 @@ void test('text that was typed offline beside a tag stays beside it', async () =
   }
 });
 
+/** Numbers from 0 to 1 that are the same in each run of the test. */
+function numbersFrom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48271) % 2147483647;
+    return state / 2147483647;
+  };
+}
+
+type Word = { before: string; old: string; renamed: string; after: string };
+
+const textOf = (words: readonly Word[], name: 'old' | 'renamed') =>
+  words.map((word) => `${word.before}${word[name]}${word.after}`).join(' ');
+
+/** Adds words beside random words of a text, and gives the edits for it. */
+function addWords(
+  words: readonly Word[],
+  name: 'old' | 'renamed',
+  random: () => number,
+  added: string,
+): DocumentRangeEdit[] {
+  const edits: DocumentRangeEdit[] = [];
+  let offset = 0;
+  for (const [index, word] of words.entries()) {
+    const start = offset + word.before.length;
+    const end = start + word[name].length;
+    offset = end + word.after.length + 1;
+    if (word.before === '' && random() < 0.3) {
+      word.before = `${added}${String(index)} `;
+      edits.push({ offset: start, length: 0, text: word.before });
+    }
+    if (word.after === '' && random() < 0.3) {
+      word.after = ` ${added}${String(index)}`;
+      edits.push({ offset: end, length: 0, text: word.after });
+    }
+  }
+  return edits;
+}
+
+void test('random edits before and after a rename stay after its undo', async () => {
+  const random = numbersFrom(20261225);
+  const kinds = (from: string, to: string) => [
+    [`#${from}`, `#${to}`],
+    [`#${from.toUpperCase()}`, `#${to}`],
+    [`#${from}/part`, `#${to}/part`],
+    [`#${from}x`, `#${from}x`],
+    [`\`#${from}\``, `\`#${from}\``],
+    [from, from],
+    ['word', 'word'],
+  ];
+  for (const [from, to] of [
+    ['area', 'field'],
+    ['a', 'b'],
+  ] as const) {
+    const choices = kinds(from, to);
+    const notes = Array.from({ length: 20 }, () =>
+      Array.from(
+        { length: 2 + Math.floor(random() * 12) },
+        (_, index): Word => {
+          const [old = '', renamed = ''] =
+            choices[index === 0 ? 0 : Math.floor(random() * choices.length)] ??
+            [];
+          return { before: '', old, renamed, after: '' };
+        },
+      ),
+    );
+    const opened = await open(notes.map((words) => textOf(words, 'old')));
+    const { actor, workspaceId } = opened;
+    const seen = await Promise.all(
+      opened.notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
+    );
+    await opened.start(from, to);
+    assert.equal((await opened.run('rename')).renamed, 20);
+    assert.deepEqual(
+      await opened.texts(),
+      notes.map((words) => textOf(words, 'renamed')),
+    );
+    for (const [index, words] of notes.entries()) {
+      const note = opened.notes[index];
+      assert.ok(note);
+      const offline = addWords(words, 'old', random, 'off');
+      if (offline.length > 0)
+        await editNote(actor, workspaceId, note, offline, seen[index]);
+      const later = addWords(words, 'renamed', random, 'new');
+      if (later.length > 0)
+        await editNote(actor, workspaceId, await opened.head(note), later);
+    }
+    assert.deepEqual(
+      await opened.texts(),
+      notes.map((words) => textOf(words, 'renamed')),
+    );
+    assert.equal((await opened.run('undo')).undone, 20);
+    assert.deepEqual(
+      await opened.texts(),
+      notes.map((words) => textOf(words, 'old')),
+    );
+  }
+});
+
 void test('a note with more tags than the index holds, or many places, changes too', async () => {
   const many = Array.from({ length: 230 }, (_, at) => `#t${String(at)}`);
   const texts = [`${many.join(' ')} #area`, '#area '.repeat(350).trim()];
@@ -614,4 +713,35 @@ void test('the cleanup deletes a rename and its undo work after its time only', 
   assert.deepEqual(rows, [{ rename_id: recent.renameId }]);
   assert.equal((await recent.run('undo')).undone, 1);
   assert.deepEqual(await old.texts(), ['#field', '#field too']);
+});
+
+void test('the erase of a workspace deletes its renames and their undo work', async () => {
+  const { workspaceId, renameId, start, run } = await open(['#area', '#area']);
+  const other = await open(['#area']);
+  for (const rename of [{ start, run }, other]) {
+    await rename.start('area', 'field');
+    await rename.run('rename');
+  }
+  await database.admin.query(
+    'insert into workspace_erasures (workspace_id) values ($1)',
+    [workspaceId],
+  );
+  let erased = false;
+  for (let batch = 0; batch < 100 && !erased; batch += 1) {
+    const { rows } = await database.admin.query(
+      'select notesapp_erase_workspace_batch($1, 1000) as done',
+      [workspaceId],
+    );
+    erased = rows[0]?.done === true;
+  }
+  assert.ok(erased);
+  const { rows } = await database.admin.query(
+    `select rename_id from tag_rename_notes where rename_id = any($1)
+     union all select id from tag_renames where id = any($1)`,
+    [[renameId, other.renameId]],
+  );
+  assert.deepEqual(rows, [
+    { rename_id: other.renameId },
+    { rename_id: other.renameId },
+  ]);
 });
