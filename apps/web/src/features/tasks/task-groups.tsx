@@ -8,6 +8,7 @@ import {
   type rowMotion,
   type TaskGroups as Groups,
 } from './task-list-rows.ts';
+import { useDayDrop, type TaskDrag } from './use-task-drag.ts';
 
 type Motion = ReturnType<typeof rowMotion>;
 
@@ -31,9 +32,36 @@ function TaskRowMotion({
   );
 }
 
+/** The section of a day takes the tasks that a pointer drags to it. */
+function GroupSection({
+  group,
+  drag,
+  children,
+}: {
+  group: string;
+  drag: TaskDrag | null;
+  children: ReactNode;
+}) {
+  const { over, target } = useDayDrop(drag, group);
+  return (
+    <section
+      data-task-day={drag ? group : undefined}
+      className={
+        'flex flex-col' +
+        (drag ? ' scroll-mt-28 rounded-md' : '') +
+        (over ? ' outline-2 outline-offset-4 outline-focus' : '')
+      }
+      {...(drag && target)}
+    >
+      {children}
+    </section>
+  );
+}
+
 /** The rows of a list under their headings. An edited row has no motion. */
 export function TaskGroups({
   groups,
+  drag,
   openGroups,
   motionOf,
   moveToToday,
@@ -41,6 +69,8 @@ export function TaskGroups({
   children,
 }: {
   groups: Groups;
+  /** The tasks that a pointer drags to a day of the list, if it has days. */
+  drag: TaskDrag | null;
   openGroups: ReadonlyMap<string, readonly TaskRow[]> | null;
   motionOf: (row: TaskRow) => Motion;
   /** Moves the overdue tasks, or `undefined` for a reader. */
@@ -53,7 +83,7 @@ export function TaskGroups({
       {groups.map(([group, rows]) => {
         const inGroup = openGroups ? (openGroups.get(group) ?? []) : rows;
         return (
-          <Stack as="section" gap={0} key={group}>
+          <GroupSection key={group} group={group} drag={drag}>
             {group && (
               <TaskRowMotion heading phase={headingMotion(rows.map(motionOf))}>
                 <SectionHeading
@@ -96,7 +126,7 @@ export function TaskGroups({
                 );
               })}
             </div>
-          </Stack>
+          </GroupSection>
         );
       })}
     </Stack>

@@ -1,19 +1,19 @@
 import { lazy, Suspense, type ComponentType } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
-import { Button, PageHeader, PlusIcon } from '@tidynotebook/ui';
+import { Button, PageHeader, PlusIcon, Stack } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import { TaskSortMenu } from './sort-menu.tsx';
 import type { TaskListModel } from './use-task-list.ts';
 
-type PickActions = ComponentType<{ page: TaskListModel }>;
+type HeaderPart = ComponentType<{ page: TaskListModel }>;
 
 // The keys do the same, so the list works without the buttons.
 const TaskPickActions = lazy(() =>
   import('./task-pick-actions.tsx').then(
-    ({ TaskPickActions }): { default: PickActions } => ({
+    ({ TaskPickActions }): { default: HeaderPart } => ({
       default: TaskPickActions,
     }),
-    (): { default: PickActions } => ({ default: PickActionsMissing }),
+    (): { default: HeaderPart } => ({ default: PickActionsMissing }),
   ),
 );
 
@@ -24,6 +24,14 @@ function PickActionsMissing() {
     </p>
   );
 }
+
+// The list works without the week, so it only stays away when it cannot load.
+const WeekStrip = lazy(() =>
+  import('./week-strip.tsx').then(
+    ({ WeekStrip }): { default: HeaderPart } => ({ default: WeekStrip }),
+    (): { default: HeaderPart } => ({ default: () => null }),
+  ),
+);
 
 export function TaskListHeader({ page }: { page: TaskListModel }) {
   const { list, sort, view, add, picks } = page;
@@ -77,12 +85,25 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
   );
   // The header takes the place of the actions, so no row moves with the first
   // pick, and it stays in view while the person picks rows further down.
+  const week = list.id === 'upcoming';
   return (
-    <div className={picking ? 'sticky top-0 z-10 bg-page' : undefined}>
+    <Stack
+      gap={{ fine: 4, coarse: 3 }}
+      className={
+        picking ? 'sticky top-0 z-10 bg-page' : week ? 'contents!' : undefined
+      }
+    >
       {header}
       <span role="status" className="sr-only">
         {picking ? `${picks.count} selected` : ''}
       </span>
-    </div>
+      {week && (
+        <div className={picking ? undefined : 'sticky top-0 z-10'}>
+          <Suspense fallback={<div className="h-23" />}>
+            <WeekStrip page={page} />
+          </Suspense>
+        </div>
+      )}
+    </Stack>
   );
 }

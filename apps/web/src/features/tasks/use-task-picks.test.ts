@@ -113,3 +113,14 @@ await test('a dropped task leaves the selection and stays in the list', async (t
   await list.act(() => drop?.([b]));
   assert.deepEqual(list.ids(), ['a', 'c']);
 });
+
+await test('a change of many tasks leaves out a task that left the selection', async (t) => {
+  const list = await draw(t);
+  await list.show([a, b, c]);
+  await list.act((picks) => picks.all());
+  await list.show([a, c]);
+  await list.act((picks) => {
+    assert.deepEqual(picks.still([a, b, c]), [a, c]);
+    assert.deepEqual(picks.still([b]), [b]);
+  });
+});
