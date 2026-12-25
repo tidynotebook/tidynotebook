@@ -434,16 +434,12 @@ export function createSyncEngine(
    * membership. New legal documents can start to apply in the same moment. The
    * session is read again, so the person reads that cause at once and not
    * after the next pass.
-   *
-   * The queue reports the writes of the refused pass as wakes. They bring
-   * nothing new, and one of them would end the rest before it starts.
    */
   async function refusedRest(
     refusal: 'paused' | 'access-lost',
     noteSession: (state: SessionState) => void,
     signal: AbortSignal,
   ): Promise<boolean> {
-    wakeRequested = false;
     const check = refusal === 'paused' ? refusal : await verifyOnce(signal);
     const cause = isPausedSession(check) ? check : 'access-lost';
     noteSession(cause);

@@ -102,6 +102,7 @@ function openPage(t: TestContext, held?: object) {
     rechecks += 1;
   };
   let shown: readonly string[] | null = null;
+  let adopt: (workspace: Workspace) => void = () => {};
   function Page({
     accountId,
     confirmed,
@@ -109,7 +110,7 @@ function openPage(t: TestContext, held?: object) {
     readonly accountId: string;
     readonly confirmed: boolean;
   }): ReactNode {
-    const { state } = useWorkspaceLoader(
+    const loader = useWorkspaceLoader(
       {
         account: accountOf(accountId),
         confirmed,
@@ -120,6 +121,8 @@ function openPage(t: TestContext, held?: object) {
       localStore,
       earlyList,
     );
+    const { state } = loader;
+    adopt = loader.adopt;
     shown =
       state.status === 'ready'
         ? state.workspaces.map((entry) => entry.workspaceId)
@@ -132,6 +135,8 @@ function openPage(t: TestContext, held?: object) {
     calls,
     rechecks: () => rechecks,
     shown: () => shown,
+    adopt: (workspaceId: string) =>
+      act(async () => adopt(workspace(workspaceId))),
     show: async (
       accountId: string,
       confirmed: boolean,
@@ -269,3 +274,38 @@ for (const { work, saves, tasks, cleared } of [
     assert.deepEqual(tab.shown(), ['of-a', 'two']);
     assert.deepEqual(places, cleared);
   });
+
+await test('a workspace that the person makes while the store reads the waiting work stays', async (t) => {
+  let answer: (saves: readonly object[]) => void = () => {};
+  const saves = new Promise<readonly object[]>((resolve) => {
+    answer = resolve;
+  });
+  const tab = openPage(t, {
+    pending: () => saves,
+    tasks: { list: () => Promise.resolve([]) },
+  });
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new Error('No connection.')),
+  );
+  const reader: Workspace = { ...workspace('two'), role: 'viewer' };
+  const workspaces = [workspace('of-a'), reader];
+  page.localStorage.setItem(workspaceListKey('a'), JSON.stringify(workspaces));
+  const list = lateList('a', { status: 200, workspaceId: 'of-a' });
+  await tab.show('a', false, list);
+  await tab.show('a', true, {
+    ...list,
+    result: {
+      ...list.result,
+      result: Promise.resolve({
+        response: new Response(),
+        data: { workspaces, nextCursor: null },
+        error: undefined,
+      }),
+    },
+  });
+  await tab.adopt('new');
+  answer([]);
+  await tab.show('a', true);
+  assert.deepEqual(tab.shown(), ['of-a', 'two', 'new']);
+  assert.match(page.localStorage.getItem(workspaceListKey('a')) ?? '', /new/);
+});

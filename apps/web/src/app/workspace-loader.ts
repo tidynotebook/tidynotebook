@@ -304,19 +304,19 @@ export function useWorkspaceLoader(
       setSnapshot((current) => askedAgain(current, activeAccount));
     }
 
+    // An adopt or forget after the start of this read is newer than its list.
+    const isOld = (): boolean => {
+      if (cancelled || mutation.current === requestedMutation) return cancelled;
+      setRetryGeneration((current) => current + 1);
+      return true;
+    };
     // Opening the local store can enable recovery from this answer. Only a
     // fresh server request can settle a new list revision.
     async function load(
       request: NonNullable<typeof listRead.current>,
     ): Promise<void> {
       const result = await request.asked.result;
-      if (cancelled) return;
-      if (mutation.current !== requestedMutation) {
-        // An adopt or forget completed after this read started. Ask again
-        // instead of replacing that newer server fact with an older list.
-        setRetryGeneration((current) => current + 1);
-        return;
-      }
+      if (isOld()) return;
       request.isEarly = !confirmed;
       if (!confirmed && result.data !== undefined) {
         openKept(activeAccount, setSnapshot);
@@ -341,21 +341,20 @@ export function useWorkspaceLoader(
             ? recoveryBaseline.current.workspaces
             : keptWorkspaces(activeAccount);
         changes = await lostAccess(store, activeAccount, previous, workspaces);
+        if (isOld()) return;
         if (changes.length === 0) rememberAccess(workspaces);
       }
-      const needsRecovery =
-        changes.length > 0 && store !== null && workspaces !== null;
+      const needsRecovery = changes.length > 0 && store !== null;
       const recoveryModule = needsRecovery
         ? await import('../lib/workspace-recovery.ts').catch(() => null)
         : null;
-      if (cancelled) return;
-      const available = workspaces;
+      if (isOld()) return;
       const recovery = recoverAccess(
         recoveryModule,
         store,
         activeAccount,
         changes,
-        available,
+        workspaces,
       );
       // Keep completion numbers across loading, failures and repeated reads.
       if (!request.published) {
@@ -391,11 +390,11 @@ export function useWorkspaceLoader(
             setRecoveryNotice(result.value);
         if (
           !cancelled &&
-          available !== null &&
+          workspaces !== null &&
           recoveryModule !== null &&
           results.every((result) => result.status === 'fulfilled')
         )
-          rememberAccess(available);
+          rememberAccess(workspaces);
       }
     }
     openWhenLate(read.asked, activeAccount, setSnapshot);

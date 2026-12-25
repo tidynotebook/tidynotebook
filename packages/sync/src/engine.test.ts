@@ -4444,7 +4444,7 @@ for (const [status, code] of refusals)
         await new Promise((resolve) => setImmediate(resolve));
       },
     });
-    // The browser store reports each write of the queue, also the own ones.
+    // The browser store reports each write of the queue that is no send.
     const reported =
       <Args extends unknown[], Result>(
         write: (...args: Args) => Promise<Result>,
@@ -4454,7 +4454,6 @@ for (const [status, code] of refusals)
         engine.requestSync();
         return result;
       };
-    store.markSending = reported(store.markSending.bind(store));
     store.markConflict = reported(store.markConflict.bind(store));
     store.noteFailedTry = reported(store.noteFailedTry.bind(store));
     store.addRecovery = reported(store.addRecovery.bind(store));
@@ -4469,4 +4468,41 @@ for (const [status, code] of refusals)
       (await store.pending(accountId, workspaceId)).length +
       store.recovery.length;
     assert.ok(kept > 0, 'the words are gone');
+  });
+
+for (const status of [401, 403, 404])
+  await test(`a wake during a save that ends with ${String(status)} starts the next try at once`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '5');
+    store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+    const controller = new AbortController();
+    let clock = 0;
+    const triedAt: number[] = [];
+    const ops = stubOperations({
+      verifySession: () =>
+        Promise.resolve({ ok: true as const, value: { accountId } }),
+      commit: async () => {
+        triedAt.push(clock);
+        if (triedAt.length === 1) engine.requestSync();
+        else controller.abort();
+        await new Promise((resolve) => setImmediate(resolve));
+        return {
+          ok: false as const,
+          problem: { status, code: 'refused', fileIds: ['file-a'] },
+        };
+      },
+    });
+    const engine = createSyncEngine(store, accountId, workspaceId, {
+      ownerId: 'owner-late-refusal',
+      operations: ops,
+      clock: () => clock,
+      random: () => 0.5,
+      sleep: async (ms) => {
+        clock += ms;
+        if (clock > 3_600_000) controller.abort();
+        await new Promise((resolve) => setImmediate(resolve));
+      },
+    });
+    await engine.run(controller.signal);
+    assert.deepEqual(triedAt, [0, 0]);
   });
