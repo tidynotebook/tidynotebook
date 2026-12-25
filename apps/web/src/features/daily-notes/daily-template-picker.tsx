@@ -50,9 +50,11 @@ const previewWords = {
 
 export function DailyTemplatePicker({
   settings,
+  readOnly,
   onSave,
 }: {
   readonly settings: DailyNoteSettings;
+  readonly readOnly: boolean;
   readonly onSave: (settings: DailyNoteSettings) => void;
 }): ReactNode {
   const files = useFiles();
@@ -71,9 +73,9 @@ export function DailyTemplatePicker({
         }
         disabled={files.loading}
         stackValueOnPhone
-        onClick={() => setOpen(true)}
+        onClick={readOnly ? undefined : () => setOpen(true)}
       />
-      {open ? (
+      {open && !readOnly ? (
         <TemplateSelection
           settings={settings}
           selected={current}

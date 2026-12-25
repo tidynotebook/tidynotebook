@@ -362,58 +362,72 @@ export function noteSignals(
  *
  * An action shows the same glyph wherever it appears: in the sidebar, in a
  * menu and in the command palette. The name is the one fact that decides it, so
- * this list is the name of every action glyph of the application and
- * `shell/action-icons.tsx` draws each one. A name and not a component, because
- * this module is pure and holds no JSX.
+ * these lists name every action glyph of the application. A name and not a
+ * component, because this module is pure and holds no JSX.
+ *
+ * `shell/action-icons.tsx` draws the names of the frame, which are in the
+ * start, and `shell/every-action-icon.tsx` draws all of them.
  */
-export const actionIconNames = [
+export const frameIconNames = [
   'app-access',
-  'align-center',
-  'align-left',
-  'align-right',
-  'bold',
-  'bullet-list',
   'collapse-all',
   'copy-link',
-  'copy-markdown',
   'delete',
   'duplicate',
   'expand-all',
-  'filter',
   'export',
-  'print',
-  'heading-one',
-  'heading-three',
-  'heading-two',
-  'highlight',
   'history',
   'favourite',
-  'image',
-  'inline-code',
-  'insert-link',
-  'italic',
   'keyboard',
   'move',
   'move-down',
-  'move-left',
-  'move-right',
   'move-to-trash',
   'move-up',
   'new-folder',
   'new-note',
   'new-workspace',
   'open',
-  'ordered-list',
   'publish',
+  'rename',
+  'settings',
+  'sign-out',
+  'sort',
+  'theme-dark',
+  'theme-light',
+  'theme-system',
+  'trash',
+] as const;
+
+/** One glyph of {@link frameIconNames}. */
+export type FrameIconName = (typeof frameIconNames)[number];
+
+/** The glyphs of every action. */
+export const actionIconNames = [
+  ...frameIconNames,
+  'align-center',
+  'align-left',
+  'align-right',
+  'bold',
+  'bullet-list',
+  'copy-markdown',
+  'filter',
+  'print',
+  'heading-one',
+  'heading-three',
+  'heading-two',
+  'highlight',
+  'image',
+  'inline-code',
+  'insert-link',
+  'italic',
+  'move-left',
+  'move-right',
+  'ordered-list',
   'published-links',
   'share',
   'accounts',
   'quote',
-  'rename',
-  'settings',
   'sidebar',
-  'sign-out',
-  'sort',
   'strikethrough',
   'table',
   'table-add-column',
@@ -423,13 +437,9 @@ export const actionIconNames = [
   'table-remove',
   'task-list',
   'template',
-  'theme-dark',
-  'theme-light',
-  'theme-system',
   'today',
   'previous-day',
   'next-day',
-  'trash',
   'workspace',
 ] as const;
 
