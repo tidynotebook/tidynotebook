@@ -209,3 +209,18 @@ await test('a template is a note below the folder, also in a subfolder', () => {
   // The top of the workspace is no template folder.
   assert.equal(isTemplatePath('Groceries.md', ''), false);
 });
+
+await test('a viewer reads the settings and cannot change them', async () => {
+  const store = fakeStore();
+  store.roles.set(alice, 'viewer');
+  const actor = actorFor(alice, ['read', 'write']);
+  assert.equal(
+    (await readTemplateSettings(store, actor, workspaceId)).ok,
+    true,
+  );
+  const write = await updateTemplateSettings(store, actor, workspaceId, {
+    folder: 'Models',
+  });
+  assert.equal(write.ok ? null : write.error.code, 'forbidden');
+  assert.equal(store.stored.size, 0);
+});

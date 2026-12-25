@@ -8340,6 +8340,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -8395,6 +8398,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -26263,6 +26269,11 @@
             ],
             "readOnly": true,
             "description": "The account that owns the workspace. The list states it."
+          },
+          "ownerName": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns."
           },
           "icon": {
             "allOf": [

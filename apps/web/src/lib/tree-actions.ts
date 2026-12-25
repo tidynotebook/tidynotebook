@@ -19,10 +19,10 @@ import type { DragItem } from './folder-moves.ts';
 import { displayNoteName } from './note-name.ts';
 import {
   favouriteLabel,
+  type FrameMenuRow,
   noteMenuRows,
   noteTrashRow,
   type NoteMenuAction,
-  type NoteMenuRow,
 } from './note-menu.ts';
 import { noteCount } from './tags.ts';
 import type { ActionableRow } from './tree-rows.ts';
@@ -67,7 +67,7 @@ export type TreeAction =
   | 'move-to-trash';
 
 /** One row of a tree menu, before the screen gives it a glyph and a handler. */
-export type TreeActionRow = Omit<NoteMenuRow, 'id'> & {
+export type TreeActionRow = Omit<FrameMenuRow, 'id'> & {
   readonly id: TreeAction;
 };
 

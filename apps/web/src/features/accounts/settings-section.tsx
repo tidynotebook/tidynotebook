@@ -199,7 +199,15 @@ export function SettingRow({
   );
 }
 
-/** A whole Settings row opens one draft view. */
+/** Tells a viewer why the settings of new notes show values only. */
+export function ViewerSettingsMessage(): ReactNode {
+  return <SettingMessage>Viewers cannot change these settings.</SettingMessage>;
+}
+
+/**
+ * A whole Settings row opens one draft view. With no `onClick`, the row shows
+ * the value to a person who cannot change it.
+ */
 export function SettingChoiceRow({
   label,
   help,
@@ -214,25 +222,29 @@ export function SettingChoiceRow({
   readonly help: string;
   readonly value: string;
   readonly valueIcon?: ReactNode;
-  readonly onClick: () => void;
+  readonly onClick: (() => void) | undefined;
   readonly disabled?: boolean;
   readonly buttonRef?: Ref<HTMLButtonElement>;
   readonly stackValueOnPhone?: boolean;
 }): ReactNode {
   return (
     <ListRow
-      as="button"
       density="setting"
-      buttonRef={buttonRef}
       label={label}
       help={help.trim() ? <WrapText>{help}</WrapText> : undefined}
       value={value}
       valueIcon={valueIcon}
-      trailing={{ kind: 'chevron' }}
-      disabled={disabled}
-      onClick={onClick}
       stackControlOnPhone={stackValueOnPhone ?? false}
-      className="ui-settings-choice text-left"
+      {...(onClick === undefined
+        ? { as: 'div' }
+        : {
+            as: 'button',
+            buttonRef,
+            trailing: { kind: 'chevron' },
+            disabled,
+            onClick,
+            className: 'ui-settings-choice text-left',
+          })}
     />
   );
 }
