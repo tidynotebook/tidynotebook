@@ -37,6 +37,7 @@ import {
 import {
   canHoldUnversionedWork,
   coverageAfter,
+  isBeyondDocument,
   pendingDocumentUpdates,
   readDocumentRow,
   writeDocumentRow,
@@ -206,10 +207,15 @@ export async function draftWords(
 ): Promise<DraftWords> {
   const held = row === null ? null : documentStateVector(row.bytes);
   const accepted = row === null ? null : coverageAfter(row, []);
+  const text = row === null ? null : readDocumentText(row.bytes);
   const outside: string[] = [];
   let areInDocument = false;
   for (const draft of drafts) {
-    if (!(await draftHoldsWork(ctx, draft, file))) continue;
+    if (
+      !(await draftHoldsWork(ctx, draft, file)) &&
+      (text === null || !isBeyondDocument(draft, text))
+    )
+      continue;
     const vector = draft.documentVector ?? null;
     if (
       held === null ||
