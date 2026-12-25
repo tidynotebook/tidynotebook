@@ -478,11 +478,13 @@ type Typed = {
   readonly fields: Fields;
   /** The task before the change, for an undo. */
   readonly before: Task;
-  /** The last revision that this device had read. */
-  known: number;
+  /** The last revision that this device had read, for each edited field. */
+  readonly known: Partial<Record<keyof Fields, number>>;
   readonly follows?: string;
   /** Whether an editor that was open for some time wrote it. */
   readonly isOpen?: true;
+  /** Whether it is on top of a waiting change of such an editor. */
+  readonly isOnOpen?: boolean;
   /** Whether it is a part of one change of many tasks. */
   readonly isOfMany?: boolean;
 };
@@ -519,6 +521,29 @@ async function randomDay(t: TestContext, seed: number) {
     assert.ok(found);
     return found;
   };
+  /**
+   * The last revision that the person can know of each field. A waiting change
+   * hides the newer values of its fields.
+   */
+  const knownOf = ({ id, counted = [] }: ShownTask): Typed['known'] => {
+    const { known } = of(id);
+    const fields = { title: known, description: known, priority: known };
+    for (const change of counted)
+      Object.assign(fields, typed.get(change)?.known);
+    return fields;
+  };
+  const only = (known: Typed['known'], fields: Fields): Typed['known'] =>
+    Object.fromEntries(
+      Object.entries(known).filter(([field]) => field in fields),
+    );
+  const isOnOpen = ({ counted = [] }: ShownTask, fields: Fields) =>
+    counted.some((id) => {
+      const change = typed.get(id);
+      return (
+        !!(change?.isOpen || change?.isOnOpen) &&
+        Object.keys(fields).some((field) => field in change.fields)
+      );
+    });
   let count = 0;
   const word = () => `word ${String((count += 1))}`;
   const app = await setUp(t, (command, answer) => {
@@ -533,27 +558,33 @@ async function randomDay(t: TestContext, seed: number) {
     if (answer === null || !('kind' in answer)) return;
     assert.notDeepEqual(answer, { kind: 'refused', reason: 'invalid' });
     if (!('task' in answer)) return;
-    const seen =
+    const seen = (field: keyof Fields) =>
       own.follows === undefined
-        ? own.known
+        ? (own.known[field] ?? 0)
         : revisionOf(answers.get(own.follows));
-    const isUnseen = (revision?: number) =>
-      revision !== undefined && revision > seen;
+    const fields = (['title', 'description', 'priority'] as const).filter(
+      (field) => own.fields[field] !== undefined,
+    );
     const isConflict = 'conflicts' in answer && answer.conflicts.length > 0;
     if (isConflict)
       assert.ok(
         own.isOpen ||
-          [...foreign, ...partial].some(isUnseen) ||
+          own.isOnOpen ||
+          [...foreign, ...partial].some((revision) =>
+            fields.some((field) => revision > seen(field)),
+          ) ||
           [...gone].some((id) => answers.has(id)),
         'a conflict with no change of another device',
       );
     else if (answer.kind === 'applied' && writes !== before)
-      for (const field of ['title', 'description', 'priority'] as const)
-        if (own.fields[field] !== undefined && before[field] !== writes[field])
+      for (const field of fields) {
+        const last = before[field] ?? 0;
+        if (last !== writes[field])
           assert.ok(
-            !(foreign.has(before[field] ?? 0) && isUnseen(before[field])),
+            !(foreign.has(last) && last > seen(field)),
             'unseen words were replaced',
           );
+      }
     if (isConflict && answer.kind === 'applied')
       partial.add(answer.task.revision);
     // The screen does not take the task of a refused change.
@@ -573,18 +604,28 @@ async function randomDay(t: TestContext, seed: number) {
     ]);
     assert.ok(fields);
     const id = `edit-${String(count)}`;
-    typed.set(id, { taskId: 'task', fields, before, known: of('task').known });
+    typed.set(id, {
+      taskId: 'task',
+      fields,
+      before,
+      known: only(knownOf(before), fields),
+      isOnOpen: isOnOpen(before, fields),
+    });
     addFault(id);
     await app.edit(id, fields);
   };
-  let editor: { readonly task: ShownTask; readonly known: number } | null =
-    null;
+  let editor: {
+    readonly task: ShownTask;
+    readonly known: Typed['known'];
+  } | null = null;
   const openEditor = async () => {
-    editor ??= { task: await app.seen(), known: of('task').known };
+    if (editor !== null) return;
+    const task = await app.seen();
+    editor = { task, known: knownOf(task) };
   };
   const saveEditor = async () => {
     if (editor === null) return;
-    const { task, known: mirrored } = editor;
+    const { task, known } = editor;
     editor = null;
     const fields = random.chance(0.5)
       ? { title: word() }
@@ -594,7 +635,7 @@ async function randomDay(t: TestContext, seed: number) {
       taskId: 'task',
       fields,
       before: task,
-      known: mirrored,
+      known: only(known, fields),
       isOpen: true,
     });
     await app.edit(id, fields, undefined, task);
@@ -613,7 +654,8 @@ async function randomDay(t: TestContext, seed: number) {
       taskId: 'task',
       fields,
       before: now,
-      known: of('task').known,
+      known: only(knownOf(now), fields),
+      isOnOpen: isOnOpen(now, fields),
       follows: id,
     });
     await app.edit(`undo-${id}`, fields, id, last.before);
@@ -626,11 +668,14 @@ async function randomDay(t: TestContext, seed: number) {
       assert.ok(command.body.command.kind === 'edit');
       const { mutationId } = command.body;
       const { taskId } = command;
+      const { fields } = command.body.command;
+      const shown = await app.seen(taskId);
       typed.set(mutationId, {
         taskId,
-        fields: command.body.command.fields,
+        fields,
         before: first,
-        known: of(taskId).known,
+        known: only(knownOf(shown), fields),
+        isOnOpen: isOnOpen(shown, fields),
         ...(follows !== undefined && { follows }),
         isOfMany: true,
       });
@@ -667,12 +712,19 @@ async function randomDay(t: TestContext, seed: number) {
       await app.discard(row);
       return;
     }
-    const mirrored = of(old.taskId).known;
+    const shown = await app.seen(old.taskId);
     const id = await app.applyAgain(row);
     if (id === row) return;
     gone.add(row);
     const { taskId, fields, before, isOfMany = false } = old;
-    typed.set(id, { taskId, fields, before, known: mirrored, isOfMany });
+    typed.set(id, {
+      taskId,
+      fields,
+      before,
+      known: only(knownOf(shown), fields),
+      isOnOpen: isOnOpen(shown, fields),
+      isOfMany,
+    });
   };
   const read = async () => {
     await app.feed();

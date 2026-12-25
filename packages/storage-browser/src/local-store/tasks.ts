@@ -16,6 +16,7 @@ import {
   countSeen,
   dropUndo,
   followAnswer,
+  knownFields,
   moveUndo,
   pausedTo,
   pauseUndo,
@@ -249,6 +250,16 @@ async function storeAnswer(
       ? undefined
       : answer;
   const revision = appliedRevision(accepted);
+  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+  const result =
+    'task' in answer
+      ? {
+          revision: answer.task.revision,
+          isChanged,
+          conflicts: 'conflicts' in answer ? answer.conflicts : [],
+        }
+      : null;
+  const known = knownFields(row.command, result);
   await tables.taskReceipts.put({
     serverOrigin: row.serverOrigin,
     accountId: row.accountId,
@@ -257,6 +268,7 @@ async function storeAnswer(
     digest: row.digest,
     result: 'kind' in answer ? answer.kind : 'emptied',
     ...(revision !== undefined && { revision }),
+    known,
   });
   const { failed: _tries, ...answered } = row;
   if (refusal !== null) {
@@ -268,14 +280,8 @@ async function storeAnswer(
     });
     await pauseUndo(tables, row);
   } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
-  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
-  if (refusal !== null && !isChanged) await closeGap(tables, row);
-  else if ('task' in answer)
-    await followAnswer(tables, row, {
-      revision: answer.task.revision,
-      isChanged,
-      conflicts: 'conflicts' in answer ? answer.conflicts : [],
-    });
+  if (refusal !== null && !isChanged) await closeGap(tables, row, known);
+  else if (result) await followAnswer(tables, row, result);
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
