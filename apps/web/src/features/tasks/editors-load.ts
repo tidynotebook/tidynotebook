@@ -1,5 +1,4 @@
 import { createModuleLoad } from '../../lib/module-load.ts';
-import { prepareTaskParser } from './parser.ts';
 
 type Editors = typeof import('./task-list-editors.tsx');
 
@@ -15,7 +14,7 @@ export const loadedEditors = (): Editors | null => loaded;
 export const loadEditors = createModuleLoad(async () => {
   const [editors] = await Promise.all([
     import('./task-list-editors.tsx'),
-    prepareTaskParser(),
+    import('./parser.ts').then((parser) => parser.prepareTaskParser()),
   ]);
   loaded = editors;
   return editors;
