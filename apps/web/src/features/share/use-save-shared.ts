@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import type { LocalStore } from '@tidynotebook/sync';
 import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
@@ -20,6 +21,25 @@ import {
   withImages,
 } from './save-shared.ts';
 import type { SharedDraft } from './shared-draft.ts';
+
+/** Sends the images that `sent` lacks. Answers why one did not go, or `null`. */
+async function sendImages(
+  store: LocalStore,
+  place: { readonly accountId: string; readonly workspaceId: string },
+  images: readonly File[],
+  sent: Map<File, UploadedImage>,
+): Promise<string | null> {
+  for (const file of images) {
+    if (sent.has(file)) continue;
+    const answer = await uploadImage(store, place, file).catch(() => ({
+      problem:
+        'The images did not reach the server. Check the connection and try again.',
+    }));
+    if ('problem' in answer) return answer.problem;
+    sent.set(file, answer);
+  }
+  return null;
+}
 
 function taskWords(
   name: string,
@@ -66,26 +86,6 @@ export function useSaveShared(
   const noteName = storableName(name);
   const waitsForNetwork = images.length > 0 && !online;
 
-  /** The pictures in the workspace. A second try sends only what is missing. */
-  async function sendImages(
-    open: NonNullable<typeof store>,
-  ): Promise<readonly UploadedImage[] | null> {
-    for (const file of images) {
-      if (uploaded.current.has(file)) continue;
-      const answer = await uploadImage(open, workspaceId, file).catch(() => ({
-        problem:
-          'The images did not reach the server. Check the connection and try again.',
-      }));
-      if ('problem' in answer) {
-        setProblem(answer.problem);
-        return null;
-      }
-      uploaded.current.set(file, answer);
-    }
-    if (images.length > 0) requestSync();
-    return images.flatMap((file) => uploaded.current.get(file) ?? []);
-  }
-
   async function save(
     write: (
       open: NonNullable<typeof store>,
@@ -108,9 +108,17 @@ export function useSaveShared(
         window.caches,
         item.id,
         async () => {
-          const sent = await sendImages(store);
-          if (sent !== null && !discarded.current)
-            await write(store, accountId, sent);
+          const sent = uploaded.current;
+          const at = { accountId, workspaceId };
+          const refusal = await sendImages(store, at, images, sent);
+          if (images.length > 0) requestSync();
+          if (refusal !== null) setProblem(refusal);
+          else if (!discarded.current)
+            await write(
+              store,
+              accountId,
+              images.flatMap((file) => sent.get(file) ?? []),
+            );
         },
       );
       if (answer === 'busy')

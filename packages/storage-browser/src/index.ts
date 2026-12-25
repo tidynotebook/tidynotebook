@@ -58,7 +58,9 @@ export type { LocalStoreOptions } from './local-store/index.ts';
 export { openLocalStore } from './local-store/index.ts';
 export { canHoldNotes } from './kept-database.ts';
 
+export type { TextInsert } from '@tidynotebook/note-document';
 export {
+  insertAtPlace,
   observeDocument,
   readDocumentText,
   startDocument,
