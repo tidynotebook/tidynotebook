@@ -66,14 +66,16 @@ await test('the message counts the notes and the tasks', () => {
     'If the server refuses a note, its text is in Needs attention.';
   assert.deepEqual(
     [
-      { notes: 1, tasks: 0 },
-      { notes: 3, tasks: 2 },
-      { notes: 0, tasks: 1 },
+      { notes: 1, tasks: 0, kept: 0 },
+      { notes: 3, tasks: 2, kept: 0 },
+      { notes: 0, tasks: 1, kept: 1 },
+      { notes: 0, tasks: 0, kept: 3 },
     ].map(returnedWorkMessage),
     [
       `${start} 1 note. This device sends it again. ${refused}`,
       `${start} 3 notes and 2 tasks. This device sends them again. ${refused}`,
-      `${start} 1 task. This device sends it again.`,
+      `${start} 1 task. This device sends it again. 1 task is only on this device. It is in Needs attention.`,
+      '3 tasks are only on this device. They are in Needs attention.',
     ],
   );
 });

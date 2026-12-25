@@ -25,20 +25,15 @@ import {
 } from '../database.ts';
 import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { keepForPerson } from './refused-returns.ts';
 import { followReturn } from './task-gaps.ts';
-import type { LostTaskKeeper, TaskPartition } from './task-mirror.ts';
+import {
+  keyInPartition as keyOf,
+  type LostTaskKeeper,
+  type TaskPartition,
+} from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
-
-const keyOf = (
-  { serverOrigin, accountId, workspaceId }: TaskPartition,
-  id: string,
-): [string, string, string, string] => [
-  serverOrigin,
-  accountId,
-  workspaceId,
-  id,
-];
 
 const later = (a: string | null, b: string | null): string | null =>
   a === null || (b !== null && b > a) ? b : a;
@@ -153,7 +148,7 @@ async function keepLostTasks(
   const completionsOf = device.completionsOf();
   const rows: TaskRow[] = [];
   const kept: TaskCompletion[] = [];
-  for (const { waits, ...lost } of device.tasks.values()) {
+  for (const { waits, served: _older, ...lost } of device.tasks.values()) {
     const { task } = lost;
     // A to-do in Trash is not sent again.
     if ((answers === null && !waits) || task.trashedAt !== null) continue;
@@ -181,6 +176,7 @@ async function keepLostTasks(
         ...lost,
         completionIds: completions.map(({ id }) => id),
         ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
+        ...(now && { served: now }),
       },
     });
   }
@@ -207,6 +203,7 @@ export async function keepLostAnswers(
     if (!(await tables.taskQueue.get(keyOf(partition, mutationId)))) continue;
     const { task } = accepted;
     const row = await tables.tasks.get(keyOf(partition, task.id));
+    const served = row?.lost ? row.lost.served : row?.task;
     const known = row?.lost?.task ?? row?.task;
     if ((known?.revision ?? 0) >= task.revision) continue;
     const completionIds = new Set(row?.lost?.completionIds);
@@ -231,6 +228,7 @@ export async function keepLostAnswers(
         completionIds: [...completionIds],
         ...(reopenedIds.size > 0 && { reopenedIds: [...reopenedIds] }),
         knownAt: later(at, acceptedAt ?? null),
+        ...(served && { served }),
       },
     });
   }
@@ -251,7 +249,6 @@ export function readLostTasks(
         accountId,
         workspaceId,
       )) {
-        if (lost.isRefused) continue;
         const rows = await tables.completions.bulkGet(
           lost.completionIds.map((id) => keyOf(partition, id)),
         );
@@ -275,6 +272,7 @@ async function settleOne(
   partition: TaskPartition,
   sent: LostTask,
   { result, task, completionIds: taken = [] }: TaskReturnResult,
+  by: { readonly now: string; readonly deviceId: string },
 ): Promise<void> {
   const { id } = sent.task;
   const row = await tables.tasks.get(keyOf(partition, id));
@@ -289,9 +287,8 @@ async function settleOne(
       .delete();
     return;
   }
-  // Only this device has the words of a to-do that the server did not take.
   if (task === undefined) {
-    await tables.tasks.put({ ...rest, lost: { ...lost, isRefused: true } });
+    await keepForPerson(tables, partition, lost, by);
     return;
   }
   const answered = new Set(sent.completions.map((completion) => completion.id));
@@ -320,7 +317,7 @@ async function settleOne(
 }
 
 export async function settleLostTasks(
-  { serverOrigin, db, tables, publish }: LocalStoreContext,
+  { serverOrigin, deviceId, db, tables, publish, nowIso }: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   sent: readonly LostTask[],
@@ -330,12 +327,22 @@ export async function settleLostTasks(
   await guard('storing the tasks that the server took back', () =>
     db.transaction(
       'rw',
-      [tables.tasks, tables.completions, tables.taskQueue, tables.taskReceipts],
+      [
+        tables.tasks,
+        tables.completions,
+        tables.taskQueue,
+        tables.taskReceipts,
+        tables.taskMembers,
+      ],
       async () => {
         const partition = { serverOrigin, accountId, workspaceId };
         for (const each of sent) {
           const answer = answers.get(each.task.id);
-          if (answer) await settleOne(tables, partition, each, answer);
+          if (answer)
+            await settleOne(tables, partition, each, answer, {
+              now: nowIso(),
+              deviceId,
+            });
         }
       },
     ),

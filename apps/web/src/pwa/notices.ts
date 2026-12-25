@@ -222,8 +222,10 @@ const createTabEngine: typeof createSyncEngine = (
     announce: (notice) => {
       if (notice.kind === 'work-returns')
         noteReturn({ accountId, workspaceId }, notice.count);
-      if (notice.kind === 'tasks-returned')
+      if (notice.kind === 'tasks-returned') {
         noteReturn({ accountId, workspaceId }, notice.count, 'tasks');
+        noteReturn({ accountId, workspaceId }, notice.kept, 'kept');
+      }
       options?.announce?.(notice);
     },
     keepsName: (path) =>

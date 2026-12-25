@@ -1,5 +1,9 @@
 import type { TaskEditField } from '@tidynotebook/core';
-import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
+import {
+  lostTaskRefusal,
+  type QueuedTaskCommand,
+  type TaskQueueEntry,
+} from '@tidynotebook/sync';
 import { dayLabel } from '../tasks/date-labels.ts';
 import { repeatLabel } from '../tasks/repeat-label.ts';
 import { lineEdits } from './merge-lines.ts';
@@ -108,7 +112,8 @@ export function taskChangeWords(
     command,
     conflicts,
     failed,
-  }: Pick<TaskQueueEntry, 'command' | 'conflicts' | 'failed'>,
+    refusal,
+  }: Pick<TaskQueueEntry, 'command' | 'conflicts' | 'failed' | 'refusal'>,
   /** The name of the task on this device, when the device has the task. */
   name: string | undefined,
   /** The later changes of a task that the server does not have. */
@@ -127,7 +132,9 @@ export function taskChangeWords(
       ? `Changed on another device: ${conflicts.map(fieldName).join(', ')}.`
       : failed
         ? 'The server could not process this change after several tries.'
-        : 'The task could not accept this change.',
+        : refusal === lostTaskRefusal
+          ? 'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.'
+          : 'The task could not accept this change.',
   };
 }
 

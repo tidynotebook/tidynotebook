@@ -7,6 +7,16 @@ export type TaskPartition = {
   accountId: string;
   workspaceId: string;
 };
+export const keyInPartition = (
+  { serverOrigin, accountId, workspaceId }: TaskPartition,
+  id: string,
+): [string, string, string, string] => [
+  serverOrigin,
+  accountId,
+  workspaceId,
+  id,
+];
+
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
 
 /**
@@ -83,11 +93,16 @@ export async function applyTaskRecord(
         partition.workspaceId,
         record.task.id,
       ]);
-      if (!previous || record.task.revision >= previous.task.revision)
+      const isNewer =
+        !previous || record.task.revision >= previous.task.revision;
+      if (isNewer || previous.lost)
         await tables.tasks.put({
           ...previous,
           ...partition,
-          task: record.task,
+          task: isNewer ? record.task : previous.task,
+          ...(previous?.lost && {
+            lost: { ...previous.lost, served: record.task },
+          }),
         });
       break;
     }

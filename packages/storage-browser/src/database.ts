@@ -355,8 +355,8 @@ export type LostTaskState = {
   readonly stored?: Task;
   /** When this device last knew that the state was the newest one. */
   readonly knownAt: string | null;
-  /** The server cannot take the state, so only this device keeps it. */
-  readonly isRefused?: true;
+  /** The to-do as the server has it now. Absent when the server has none. */
+  readonly served?: Task;
 };
 export type CompletionRow = WorkspacePartition & {
   readonly completion: TaskCompletion;

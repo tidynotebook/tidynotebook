@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useWorkspace } from '../app/workspace.ts';
+import { hasReturnedWork } from '../lib/returned-notes.ts';
 import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
@@ -23,7 +24,7 @@ export function WorkspaceToasts({
     !joined &&
     !changed.visible &&
     recoveryNotice == null &&
-    returned.work.notes + returned.work.tasks === 0
+    !hasReturnedWork(returned.work)
   )
     return null;
   return (

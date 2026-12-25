@@ -13,9 +13,13 @@ const keyOf = (name: string, { accountId, workspaceId }: WordsPlace): string =>
   memberSettingsKey(name, accountId, workspaceId);
 const wordsKey = (place: WordsPlace) => keyOf('returned-words', place);
 
-const kinds = ['notes', 'tasks'] as const;
+/** `kept` counts the tasks that the server did not take. */
+const kinds = ['notes', 'tasks', 'kept'] as const;
 type Kind = (typeof kinds)[number];
 export type ReturnedWork = Readonly<Record<Kind, number>>;
+
+export const hasReturnedWork = (work: ReturnedWork): boolean =>
+  kinds.some((kind) => work[kind] > 0);
 
 const countKey = (place: WordsPlace, kind: Kind) =>
   keyOf(`returned-${kind}`, place);
@@ -41,6 +45,7 @@ export function noteReturn(
   count: number,
   kind: Kind = 'notes',
 ): void {
+  if (count === 0) return;
   change(() => {
     const key = countKey(place, kind);
     const total = countOf(readKeptSetting(key)) + count;
@@ -99,7 +104,16 @@ export function onReturnedNotes(listener: () => void): () => void {
 const counted = (count: number, name: string): string =>
   `${String(count)} ${name}${count === 1 ? '' : 's'}`;
 
-export function returnedWorkMessage({ notes, tasks }: ReturnedWork): string {
+const keptMessage = (kept: number): string =>
+  kept === 0
+    ? ''
+    : kept === 1
+      ? '1 task is only on this device. It is in Needs attention.'
+      : `${String(kept)} tasks are only on this device. They are in Needs attention.`;
+
+export function returnedWorkMessage(work: ReturnedWork): string {
+  const { notes, tasks, kept } = work;
+  if (notes + tasks === 0) return keptMessage(kept);
   const names = [
     ...(notes > 0 ? [counted(notes, 'note')] : []),
     ...(tasks > 0 ? [counted(tasks, 'task')] : []),
@@ -108,5 +122,5 @@ export function returnedWorkMessage({ notes, tasks }: ReturnedWork): string {
     notes > 0
       ? ' If the server refuses a note, its text is in Needs attention.'
       : '';
-  return `The server did not have the newest state of ${names}. This device sends ${notes + tasks === 1 ? 'it' : 'them'} again.${refused}`;
+  return `The server did not have the newest state of ${names}. This device sends ${notes + tasks === 1 ? 'it' : 'them'} again.${refused}${kept > 0 ? ' ' : ''}${keptMessage(kept)}`;
 }

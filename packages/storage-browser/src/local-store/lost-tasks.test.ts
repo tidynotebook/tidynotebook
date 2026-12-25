@@ -9,10 +9,11 @@ import type {
   TaskFeedRecord,
   TaskReturnResult,
 } from '@tidynotebook/core';
-import type {
-  LocalStore,
-  QueuedTaskCommand,
-  SnapshotFacts,
+import {
+  lostTaskRefusal,
+  type LocalStore,
+  type QueuedTaskCommand,
+  type SnapshotFacts,
 } from '@tidynotebook/sync';
 import { openLocalStore } from '../index.ts';
 
@@ -349,21 +350,78 @@ await test('with the option off, the snapshot replaces the to-dos', async (t) =>
   assert.deepEqual(await store.tasks.lost(...place), []);
 });
 
-await test('a to-do that the server cannot take stays on the device', async (t) => {
+await test('a to-do that the server cannot take goes to Needs attention', async (t) => {
   const { store } = await openDevice(t);
+  const odd = taskOf('odd', {
+    title: 'Mine',
+    description: 'typed words',
+    revision: 5,
+    due: { date: '2026-10-09', time: '09:00' },
+    reminders: [
+      { kind: 'automatic', id: 'auto' },
+      ...(['sent', 'next'] as const).map((id) => ({
+        kind: 'absolute' as const,
+        id,
+        date: '2026-10-08',
+        time: '08:00',
+        occurrenceId: 'odd-first',
+        spent: id === 'sent',
+      })),
+    ],
+  });
+  const old = taskOf('old', { revision: 4 });
   await takeSnapshot(store, '9', [
-    itemOf(taskOf('odd')),
-    itemOf(taskOf('old')),
+    itemOf(odd, completionOf('done', 'odd')),
+    itemOf(old, completionOf('gone', 'old')),
   ]);
-  await takeSnapshot(store, '3', [], { isRestored: true });
+  await store.tasks.enqueue(...place, edit('next', 'old', 4, { title: 'N' }));
+  const theirs = taskOf('odd', { title: 'Backup', revision: 1 });
+  await takeSnapshot(store, '3', [itemOf(theirs)], { isRestored: true });
+  const newer = { ...theirs, title: 'Theirs', revision: 2 };
+  await readPage(store, '4', [{ kind: 'task', task: newer }]);
+  assert.deepEqual((await shownOf(store)).titles, ['Mine', 'old']);
   await settle(
     store,
     { taskId: 'odd', result: 'refused' },
     { taskId: 'old', result: 'expired' },
   );
   assert.deepEqual(await store.tasks.lost(...place), []);
-  await takeSnapshot(store, '4', [], { isRestored: false });
-  assert.deepEqual((await shownOf(store)).titles, ['odd', 'old']);
+  // The list has what the server has, with the changes of other people.
+  assert.deepEqual(await shownOf(store), {
+    titles: ['Theirs'],
+    completions: [],
+  });
+  const queue = await store.tasks.list(...place);
+  assert.deepEqual(
+    queue.map(({ refusal, command }) => [refusal, command.operation]),
+    [
+      [lostTaskRefusal, 'createTask'],
+      [null, 'updateTask'],
+      [lostTaskRefusal, 'createTask'],
+    ],
+  );
+  const [again, waiting, mine] = queue.map(({ command }) => command);
+  // The waiting change of a to-do that the server does not have follows it.
+  assert.ok(again?.operation === 'createTask' && again.body.id === 'old');
+  assert.ok(waiting?.operation === 'updateTask');
+  assert.equal(waiting.body.seenRevision, 1);
+  assert.ok(mine?.operation === 'createTask');
+  assert.notEqual(mine.body.id, 'odd');
+  assert.equal(mine.body.title, 'Mine');
+  assert.equal(mine.body.description, 'typed words');
+  assert.deepEqual(
+    mine.body.reminders?.map((reminder) => [
+      reminder.id,
+      reminder.kind === 'absolute' &&
+        reminder.occurrenceId === mine.body.occurrenceId,
+    ]),
+    [
+      ['auto', false],
+      ['next', true],
+    ],
+  );
+  await takeSnapshot(store, '5', [itemOf(newer)], { isRestored: true });
+  assert.equal((await store.tasks.list(...place)).length, 3);
   assert.deepEqual(await store.tasks.lost(...place), []);
 });
 

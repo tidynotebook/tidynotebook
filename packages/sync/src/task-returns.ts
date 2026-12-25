@@ -45,6 +45,9 @@ export type TaskReturnSender = (
   signal: AbortSignal,
 ) => Promise<ServiceOutcome<readonly TaskReturnResult[]>>;
 
+/** The refusal of a creation that holds a to-do of only this device. */
+export const lostTaskRefusal = 'task_not_returned';
+
 /** The longest `knownFor` of the contract, in milliseconds. */
 const longestTime = 1_000_000_000_000;
 
@@ -118,7 +121,11 @@ function bodyOf(
 }
 
 type Sent =
-  | { readonly kind: 'settled'; readonly returned: number }
+  | {
+      readonly kind: 'settled';
+      readonly returned: number;
+      readonly kept: number;
+    }
   | { readonly kind: 'failed' | 'rejected' | 'stopped' }
   | { readonly kind: 'ended'; readonly outcome: PushOutcome };
 
@@ -169,6 +176,9 @@ export async function returnLostTasks(
       return {
         kind: 'settled',
         returned: results.filter(({ result }) => result === 'returned').length,
+        kept: results.filter(
+          ({ result }) => result === 'expired' || result === 'refused',
+        ).length,
       };
     }
     const { status, code } = sent.answer.problem;
@@ -194,13 +204,15 @@ export async function returnLostTasks(
       tasks.map(({ task }) => ({ taskId: task.id, result: 'refused' })),
     );
     for (const { task } of tasks) held.delete(task.id);
-    return { kind: 'settled', returned: 0 };
+    return { kind: 'settled', returned: 0, kept: 1 };
   };
 
   let returned = 0;
+  let kept = 0;
   let failures = 0;
   const finish = (outcome: PushOutcome): TaskReturnRun => {
-    if (returned > 0) ctx.announce({ kind: 'tasks-returned', count: returned });
+    if (returned + kept > 0)
+      ctx.announce({ kind: 'tasks-returned', count: returned, kept });
     if (held.size === 0) history.lostTasks = 'none';
     return { outcome, held };
   };
@@ -212,7 +224,10 @@ export async function returnLostTasks(
       const sent = await submit(group);
       if (sent.kind === 'ended') return finish(sent.outcome);
       if (sent.kind === 'stopped') return finish('done');
-      if (sent.kind === 'settled') returned += sent.returned;
+      if (sent.kind === 'settled') {
+        returned += sent.returned;
+        kept += sent.kept;
+      }
       // One bad to-do must not hold back the others of its group.
       else if (group.length > 1) groups.unshift(...group.map((one) => [one]));
       else if ((failures += 1) >= failureLimit) return finish('held');

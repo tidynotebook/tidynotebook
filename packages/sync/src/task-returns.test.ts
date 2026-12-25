@@ -187,7 +187,9 @@ await test('lost to-dos go before the waiting commands, and the notice counts th
   });
   assert.equal(run.outcome, 'done');
   assert.deepEqual(run.steps, ['return a same', 'edit-a']);
-  assert.deepEqual(run.notices, [{ kind: 'tasks-returned', count: 1 }]);
+  assert.deepEqual(run.notices, [
+    { kind: 'tasks-returned', count: 1, kept: 0 },
+  ]);
   assert.equal(run.history?.lostTasks, 'none');
   const [first] = run.bodies[0]?.tasks ?? [];
   assert.equal(run.bodies[0]?.deviceId, 'device-test');
@@ -210,6 +212,21 @@ await test('a false alarm gives no notice, and the engine does not look again', 
     history: { isUnchecked: false, lostTasks: 'none' },
   });
   assert.deepEqual(quiet.steps, []);
+});
+
+await test('the notice counts the to-dos that the server did not take', async () => {
+  const { notices, left } = await push({
+    lost: [lostOf('a'), lostOf('b'), lostOf('c')],
+    answer: ({ tasks }) => ({
+      ok: true,
+      value: tasks.map(({ id }) => ({
+        taskId: id,
+        result: id === 'a' ? 'expired' : id === 'b' ? 'refused' : 'purged',
+      })),
+    }),
+  });
+  assert.deepEqual(notices, [{ kind: 'tasks-returned', count: 0, kept: 2 }]);
+  assert.deepEqual(left, []);
 });
 
 await test('one request takes 20 to-dos and 100 completions of each', async () => {
@@ -241,7 +258,9 @@ await test('a bad to-do does not hold back the others of its group', async () =>
     // The command of a to-do that waits must not go before it.
     assert.equal(run.steps.includes('edit-bad'), left.length === 0);
     assert.equal(run.steps.includes('edit-b'), true);
-    assert.deepEqual(run.notices, [{ kind: 'tasks-returned', count: 2 }]);
+    assert.deepEqual(run.notices, [
+      { kind: 'tasks-returned', count: 2, kept: 1 - left.length },
+    ]);
   }
 });
 

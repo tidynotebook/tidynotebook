@@ -98,7 +98,7 @@ const lastKnown = (command: QueuedTaskCommand, known: KnownFields) =>
   Math.min(...comparedFields(command).map((field) => known[field] ?? Infinity));
 
 /** The commands of one task that have no answer, in order. */
-async function waitingOf(
+export async function waitingOf(
   tables: Tables,
   { serverOrigin, accountId, workspaceId }: TaskPartition,
   taskId: string,

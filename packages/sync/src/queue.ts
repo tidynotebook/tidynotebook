@@ -143,8 +143,15 @@ export type SyncNotice =
    * from a backup. This device holds that work and sends it again.
    */
   | { readonly kind: 'work-returns'; readonly count: number }
-  /** The server took back the newer state of `count` to-dos that it lost. */
-  | { readonly kind: 'tasks-returned'; readonly count: number }
+  /**
+   * The server took back the newer state of `count` to-dos that it lost. It did
+   * not take `kept` other ones, which are now in Needs attention.
+   */
+  | {
+      readonly kind: 'tasks-returned';
+      readonly count: number;
+      readonly kept: number;
+    }
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change

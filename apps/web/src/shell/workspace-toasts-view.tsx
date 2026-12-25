@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { Toast, ToastStack } from '@tidynotebook/ui';
+import { Link } from 'react-router';
+import { buttonClassName, Toast, ToastStack } from '@tidynotebook/ui';
 import {
+  hasReturnedWork,
   returnedWorkMessage,
   type ReturnedWork,
 } from '../lib/returned-notes.ts';
@@ -28,11 +30,20 @@ export function WorkspaceToastsView({
           onDismiss={dismissRoleChange}
         />
       ) : null}
-      {returned.work.notes + returned.work.tasks === 0 ? null : (
+      {!hasReturnedWork(returned.work) ? null : (
         <Toast
           message={returnedWorkMessage(returned.work)}
           onDismiss={returned.dismiss}
-        />
+        >
+          {returned.work.kept > 0 ? (
+            <Link
+              className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+              to={`/w/${workspaceId}/attention`}
+            >
+              Show
+            </Link>
+          ) : null}
+        </Toast>
       )}
       <WorkspaceRecoveryToast />
     </ToastStack>

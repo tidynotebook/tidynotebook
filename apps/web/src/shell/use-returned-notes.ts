@@ -34,8 +34,11 @@ export function useReturnedNotes(workspaceId: string): {
   const tasks = useSyncExternalStore(onReturnedNotes, () =>
     place === null ? 0 : returnedCount(place, 'tasks'),
   );
+  const kept = useSyncExternalStore(onReturnedNotes, () =>
+    place === null ? 0 : returnedCount(place, 'kept'),
+  );
   const dismiss = useCallback(() => {
     if (place !== null) forgetReturnedNotes(place);
   }, [place]);
-  return { work: { notes, tasks }, dismiss };
+  return { work: { notes, tasks, kept }, dismiss };
 }
