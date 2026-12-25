@@ -3,7 +3,13 @@ import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import type { TaskRow } from './lists.ts';
-import { dayOfList, editorBase, saveTask, type LivePage } from './new-tasks.ts';
+import {
+  dayOfList,
+  editorBase,
+  failedSaveKey,
+  saveTask,
+  type LivePage,
+} from './new-tasks.ts';
 import { mayTakeFocus } from './task-focus.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
@@ -19,11 +25,18 @@ export function TaskAddLine({
   const { add, scope, view } = page;
   const base = editorBase(page);
   if (!base) return null;
+  // The person saw the task that came back, and ends it now.
+  const settle = () => {
+    if (add.draft) page.settle(failedSaveKey);
+  };
   return (
     <TaskComposer
       editorKey={add.added}
       addedTo={add.addedTo}
-      initialWords={{ ...add.words, title: add.early?.text ?? '' }}
+      initialWords={{
+        title: add.early?.text ?? '',
+        description: add.early?.description ?? '',
+      }}
       caret={add.early ?? undefined}
       focus={mayTakeFocus()}
       start={add.draft ?? undefined}
@@ -40,8 +53,12 @@ export function TaskAddLine({
       }
       {...base}
       initialDate={dayOfList(page, page.now)}
-      close={add.close}
+      close={(restoreFocus) => {
+        settle();
+        add.close(restoreFocus);
+      }}
       save={(target, body, draft) => {
+        settle();
         saveTask(page, live, target, body, draft);
         add.send({ type: 'added' });
       }}

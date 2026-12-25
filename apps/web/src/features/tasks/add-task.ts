@@ -36,11 +36,19 @@ export const closedAddTask: AddTaskState = {
   returned: [],
 };
 
+const noEarlyText: EarlyText = {
+  text: '',
+  description: '',
+  inDescription: false,
+  from: 0,
+  to: 0,
+};
+
 /** The next editor, with nothing of the last one. */
 const next = (state: AddTaskState, draft: RowDraft | null): AddTaskState => ({
   ...state,
   added: state.added + 1,
-  early: state.early && { text: '', from: 0, to: 0 },
+  early: state.early && noEarlyText,
   draft,
 });
 

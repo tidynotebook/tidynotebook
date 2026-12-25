@@ -98,7 +98,7 @@ export function useTaskList(input: TaskListInput) {
       if (destination) change.show(`Reopened in ${destination.label}.`);
     },
   });
-  const code = useEditors(fail);
+  const code = useEditors(fail, settle);
   const editor = useRowEditor(groups, code);
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const newestTasks = useNewest(known.tasks);

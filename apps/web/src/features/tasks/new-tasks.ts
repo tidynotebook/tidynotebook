@@ -5,7 +5,7 @@
 import type { RefObject } from 'react';
 import { floatingTimeAt, type Role } from '@tidynotebook/core';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
-import { giveBackTask } from './coming-task.ts';
+import { giveBackTasks } from './coming-task.ts';
 import { newTaskDestination } from './input.ts';
 import { lineTask } from './line-task.ts';
 import { untouchedDraft, type RowDraft } from './row-draft.ts';
@@ -30,6 +30,9 @@ export function editorBase({ accountId, view }: TaskListModel) {
     }
   );
 }
+
+/** The key of the failure of a save, which the next try removes. */
+export const failedSaveKey = 'new-task';
 
 /** The day of a new task in this list, or nothing. */
 export const dayOfList = (
@@ -56,12 +59,13 @@ export function saveTask(
       role = await page.commands.create(target, body);
     } catch {
       if (!live.current) {
-        giveBackTask(draft.line);
+        giveBackTasks([draft]);
         return;
       }
       live.current.add.send({ type: 'returned', draft });
       live.current.fail(
         `"${body.title}" could not be saved on this device. The field shows it again when it is empty.`,
+        failedSaveKey,
       );
       return;
     }

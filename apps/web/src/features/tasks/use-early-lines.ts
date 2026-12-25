@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { giveBackTask } from './coming-task.ts';
+import { giveBackTasks } from './coming-task.ts';
+import { editorsKey } from './editors-load.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** A line that the person ended with Enter in the small editor. */
@@ -21,12 +22,16 @@ export function useEarlyLines(page: TaskListModel) {
     if (!waiting.current.length) return;
     const editors = canCreate ? await page.code.load() : null;
     if (editors) editors.saveLines(page, live, waiting.current.splice(0));
-    else if (!live.current)
-      giveBackTask(
-        waiting.current
-          .splice(0)
-          .map(({ line }) => line + '\n')
-          .join(''),
+    else if (
+      !live.current ||
+      page.view.role === 'viewer' ||
+      (canCreate && !live.current.add.open)
+    )
+      giveBackTasks(waiting.current.splice(0));
+    else if (canCreate && waiting.current.length)
+      page.fail(
+        `Not added yet: ${waiting.current.map(({ line }) => `"${line.trim()}"`).join(', ')}. The task editor could not load. Check the connection and press Enter to try again.`,
+        editorsKey,
       );
   }
   const newest = useRef(flush);
@@ -42,20 +47,23 @@ export function useEarlyLines(page: TaskListModel) {
     [],
   );
   useEffect(() => {
-    if (canCreate) void newest.current();
-  }, [canCreate]);
+    void newest.current();
+  }, [canCreate, page.add.open, page.view.role]);
 
   return {
     live,
-    add(lines: readonly string[]): void {
-      const { send, saved, words } = page.add;
+    /** Loads the editors, and saves the lines that wait for them. */
+    load(): void {
+      void (waiting.current.length ? flush() : page.code.load());
+    },
+    add(lines: readonly string[], description: string): void {
+      const { send, saved } = page.add;
       waiting.current.push(
         ...lines
           .filter((line) => line.trim())
           .map((line, index) => ({
             line,
-            // The first task has all the words of another page.
-            description: index ? '' : words.description,
+            description: index ? '' : description,
             instant: Date.now(),
             saved: index ? undefined : saved,
           })),

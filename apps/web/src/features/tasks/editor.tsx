@@ -32,7 +32,6 @@ import {
   WorkspaceIcon,
   Notice,
   Menu,
-  inlineTextAreaClassName,
   taskRowEditClassNames,
   LoadingState,
   controlStripClassName,
@@ -57,7 +56,7 @@ import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
 import { placeCaret, useReturnedDraft } from './use-returned-draft.ts';
 import { usePressOutside } from './use-press-outside.ts';
-import { taskTextFieldClassName } from './title-field-classes.ts';
+import { DescriptionField, editorCard } from './editor-parts.tsx';
 import { TaskTitleField } from './title-field.tsx';
 import {
   newTaskBody,
@@ -156,6 +155,7 @@ function TaskEditor({
   const [hideChoices, setHideChoices] = useState(false);
   const choiceList = useRef<HTMLDivElement>(null);
   const titleField = useRef<HTMLTextAreaElement>(null);
+  const details = useRef<HTMLTextAreaElement>(null);
   // The options keep the order of the facts in the row, which has no mark for
   // P4. The order stays the same until the editor closes.
   const [priorityFirst] = useState(
@@ -415,12 +415,12 @@ function TaskEditor({
     const field = titleField.current;
     if (placedCaret.current || !field) return;
     placedCaret.current = true;
-    placeCaret(field, caret);
     if (existing?.isDone) void add();
     // A touch opens the editor with no on-screen keyboard. A tap on a field
     // then puts the caret there.
     if (existing?.focusTitle === false)
       editor.current?.focus({ preventScroll: true });
+    placeCaret(field, details.current, caret);
   });
   useEffect(() => {
     const root = editor.current;
@@ -466,19 +466,7 @@ function TaskEditor({
       id={existing ? undefined : 'task-line'}
       aria-label={existing ? 'Edit task' : 'New task'}
       ref={editor}
-      className={`data-text-focus:outline-offset-0 data-text-focus:outline-edge-line md:flex-row md:flex-wrap${existing ? ' ' + taskRowEditClassNames.card : ''}`}
-      onFocus={(event) => {
-        const form = event.currentTarget;
-        if (
-          event.target instanceof HTMLTextAreaElement &&
-          form.contains(event.target)
-        )
-          form.setAttribute('data-text-focus', '');
-      }}
-      onBlur={(event) => {
-        if (event.target instanceof HTMLTextAreaElement)
-          event.currentTarget.removeAttribute('data-text-focus');
-      }}
+      {...editorCard(existing !== undefined)}
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
@@ -557,20 +545,12 @@ function TaskEditor({
             autoFocus={existing?.focusTitle ?? focus}
             readOnly={saving}
           />
-          <div
-            className={`${taskTextFieldClassName} ${taskRowEditClassNames.description}`}
-          >
-            <textarea
-              rows={1}
-              aria-label="Description"
-              placeholder="Description"
-              enterKeyHint="done"
-              value={description}
-              readOnly={saving}
-              className={inlineTextAreaClassName('description')}
-              onChange={(event) => setDescription(event.currentTarget.value)}
-            />
-          </div>
+          <DescriptionField
+            field={details}
+            value={description}
+            readOnly={saving}
+            change={setDescription}
+          />
           {ambiguous && !hideChoices && (
             <Stack gap={1}>
               <span role="status">Choose a member</span>

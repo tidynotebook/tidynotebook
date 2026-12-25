@@ -9,16 +9,16 @@ import type { TaskListModel } from './use-task-list.ts';
 /** The line that adds tasks. */
 export function AddLine({ page }: { page: TaskListModel }) {
   const { add, code, readOnly, view } = page;
-  const { live, add: addLines } = useEarlyLines(page);
+  const { live, load, add: addLines } = useEarlyLines(page);
   // The role and the store of the page can still load.
   if (!add.open || view.role === 'viewer' || view.failed) return null;
   return add.early && code.editors ? (
     <code.editors.TaskAddLine page={page} live={live} />
   ) : (
     <EarlyEditor
-      words={add.words.title}
+      words={add.words}
       focus
-      load={() => void code.load()}
+      load={load}
       isReady={code.editors !== null && !readOnly && !!view.store}
       ready={(early) => add.send({ type: 'ready', early })}
       enter={addLines}
@@ -35,7 +35,7 @@ export function EarlyRowEditor({ page }: { page: TaskListModel }) {
     <EarlyEditor
       key={taskKey(task)}
       task={task}
-      words={task.title}
+      words={task}
       focus={focusTitle}
       load={() => void code.load()}
       isReady={code.editors !== null}

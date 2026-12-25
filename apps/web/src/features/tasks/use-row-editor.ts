@@ -72,10 +72,11 @@ export function useRowEditor(
     ready: (early: EarlyText) => {
       if (!edit || !editors) return;
       const { key, task } = edit;
-      if (early.text !== task.title)
+      const { text: line, description } = early;
+      if (line !== task.title || description !== task.description)
         drafts.current = {
           key,
-          draft: { ...editors.untouchedDraft(task, task), line: early.text },
+          draft: { ...editors.untouchedDraft(task, task), line, description },
         };
       setEdit({
         ...edit,

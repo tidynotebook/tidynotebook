@@ -14,9 +14,15 @@ const addedTo: AddTaskState['addedTo'] = {
   deadline: '',
 };
 
-const early = { text: 'Buy', from: 1, to: 3 };
+const nothing = {
+  text: '',
+  description: '',
+  inDescription: false,
+  from: 0,
+  to: 0,
+};
+const early = { ...nothing, text: 'Buy', from: 1, to: 3 };
 const draft = untouchedDraft({ workspaceId: 'workspace', title: 'Failed' });
-const nothing = { text: '', from: 0, to: 0 };
 
 await test('the line stays open for the next task and closes with no notice', () => {
   let state: AddTaskState = addTaskReducer(closedAddTask, { type: 'open' });
