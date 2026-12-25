@@ -22,7 +22,6 @@ import { askEarly } from './lib/early-list.ts';
 import { startBrowserWorkspaceRefresh } from './lib/workspace-refresh.ts';
 import { waitsForConsent } from './lib/legal-wait.ts';
 import { isLocked } from './lib/locked.ts';
-import { keepNoteTypingOf } from './lib/note-typing.ts';
 import { createSyncSession } from './pwa/sync-session.ts';
 import { keptAccountId, rememberAccount } from './app/kept-account.ts';
 import { type SessionValue, SessionContext } from './app/session-context.ts';
@@ -182,22 +181,17 @@ export function AppProviders({
 
   const signedOutStore = storeValue.store;
   const { invalidate: invalidateSession, reportError } = session;
-  const doSignOut = useCallback(
-    (mayEnd?: () => Promise<boolean>) => {
-      async function end(): Promise<void> {
-        if (mayEnd !== undefined && !(await mayEnd())) return;
-        const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
-        await signOutKeepingWork(signedOutStore);
-        invalidateSession();
-        keepNoteTypingOf(null);
-        rememberAccount(null);
-        earlyList.current = null;
-        setGeneration((current) => current + 1);
-      }
-      return end().catch(() => reportError('Sign-out failed. Try again.'));
-    },
-    [signedOutStore, invalidateSession, reportError],
-  );
+  const doSignOut = useCallback(() => {
+    async function end(): Promise<void> {
+      const { signOutKeepingWork } = await import('./pwa/sign-out.ts');
+      await signOutKeepingWork(signedOutStore);
+      invalidateSession();
+      rememberAccount(null);
+      earlyList.current = null;
+      setGeneration((current) => current + 1);
+    }
+    return end().catch(() => reportError('Sign-out failed. Try again.'));
+  }, [signedOutStore, invalidateSession, reportError]);
 
   const sessionValue = useMemo<SessionValue>(
     () => ({

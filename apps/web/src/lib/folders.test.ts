@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { NameInUse, NoteSummary } from './note-list.ts';
-import { folderMoves, moveProblem, type MoveArea } from './folder-moves.ts';
-import { planDrop, planMove } from './plan-move.ts';
+import {
+  folderMoves,
+  moveProblem,
+  planDrop,
+  planMove,
+  type MoveArea,
+} from './folder-moves.ts';
 import {
   pruneEmptyFolders,
   rewriteEmptyFolders,

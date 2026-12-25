@@ -18,11 +18,8 @@ export type SessionValue = {
    * changes the screen in place, and a gone session goes to sign-in.
    */
   readonly recheck: () => void;
-  /**
-   * Settles when the session ended, or when the page states the failure. The
-   * session goes on when `mayEnd` says so.
-   */
-  readonly signOut: (mayEnd?: () => Promise<boolean>) => Promise<void>;
+  /** Settles when the session ended, or when the page states the failure. */
+  readonly signOut: () => Promise<void>;
   /**
    * Takes the settings that the account answered after a write, so every
    * screen reads them at once and the next start reads them offline.

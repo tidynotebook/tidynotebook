@@ -1,26 +1,23 @@
 import type { ReactNode } from 'react';
 import { Toast, ToastStack } from '@tidynotebook/ui';
-import type { StrandedWords } from '../lib/note-typing.ts';
-import { StrandedWordsToast } from './stranded-words-toast.tsx';
+import type { LostWords } from '../lib/note-typing.ts';
+import { LostWordsToast } from './lost-words-toast.tsx';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 
 export function WorkspaceToastsView({
   workspaceId,
-  stranded,
+  lost,
   dismissRoleChange,
 }: {
   readonly workspaceId: string;
-  readonly stranded: StrandedWords | null;
+  readonly lost: LostWords | null;
   readonly dismissRoleChange: (() => void) | undefined;
 }): ReactNode {
   return (
     <ToastStack>
-      {stranded === null ? null : (
-        <StrandedWordsToast
-          {...stranded}
-          isHere={stranded.workspaceId === workspaceId}
-        />
+      {lost === null ? null : (
+        <LostWordsToast lost={lost} isHere={lost.workspaceId === workspaceId} />
       )}
       <WorkspaceJoinedToast workspaceId={workspaceId} />
       {dismissRoleChange ? (

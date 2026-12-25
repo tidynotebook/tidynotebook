@@ -13,7 +13,6 @@ import {
 import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
-import { keepNoteTypingOf } from '../lib/note-typing.ts';
 import type { WaitingWork } from '../lib/waiting-words.ts';
 import {
   signOut as endSession,
@@ -84,7 +83,6 @@ export function SignOutDialog({
     )
       .then(() => {
         onClose();
-        keepNoteTypingOf(null);
         session.refresh();
       })
       .catch((failure: unknown) => {

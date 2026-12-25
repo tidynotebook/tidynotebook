@@ -15,7 +15,9 @@ import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
-import type { SignOutCheck } from './sign-out-check.ts';
+import { noteWordsWait } from '../lib/note-typing.ts';
+import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
+import { findWaitingWork, type WaitingWork } from '../lib/waiting-words.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
 /**
@@ -30,7 +32,8 @@ export function useSignOut(workspaceId: string): {
 } {
   const session = useSession();
   const store = useLocalStore();
-  const [check, setCheck] = useState<SignOutCheck | null>(null);
+  const [waiting, setWaiting] = useState<WaitingWork>('none');
+  const [sharedToo, setSharedToo] = useState(false);
   const checking = useRef(false);
   const [busy, setBusy] = useState(false);
   const mayWrite = useMayWrite(workspaceId);
@@ -45,31 +48,39 @@ export function useSignOut(workspaceId: string): {
     if (checking.current) return;
     checking.current = true;
     setBusy(true);
-    const mayEnd = async (): Promise<boolean> => {
-      const { checkSignOut } = await import('./sign-out-check.ts');
-      const found = await checkSignOut(
+    const signOut = async (): Promise<void> => {
+      const found = await findWaitingWork(
         activeStore,
         { accountId, workspaceId },
         mayWrite && navigator.onLine,
+        {
+          save: saveOpenNotes,
+          unwritten: () => hasUnwrittenWords() || noteWordsWait(),
+        },
       );
-      setCheck(found);
-      return found.waiting === 'none';
+      const shared = await import('../pwa/shared-items.ts')
+        .then((items) => items.sharedItemWaits(accountId))
+        .catch(() => false);
+      setSharedToo(shared);
+      if (found !== 'none') setWaiting(found);
+      else if (shared) setWaiting('shared');
+      else await session.signOut();
     };
-    void session.signOut(mayEnd).finally(() => {
+    void signOut().finally(() => {
       checking.current = false;
       setBusy(false);
     });
   }, [store.store, accountId, workspaceId, session, mayWrite]);
 
   const dialog =
-    check === null || check.waiting === 'none' ? null : (
+    waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
           workspaceId={workspaceId}
-          waiting={check.waiting}
-          sharedToo={check.sharedToo}
+          waiting={waiting}
+          sharedToo={sharedToo}
           onClose={() => {
-            setCheck(null);
+            setWaiting('none');
           }}
         />
       </Suspense>

@@ -3,14 +3,18 @@
  * moment when its editor takes input.
  *
  * The old note keeps the focus in that time, so without this the words change
- * it. A hidden field takes the keys from the press of the command. The editor
- * of the note then takes the words. When no note opens, a message shows them,
- * and the next New note in the same workspace gets them.
+ * it. One hidden field takes the keys from the press of the command, and the
+ * editor of the note then takes the words. The hold also ends when the person
+ * goes to another address, when the note cannot open, and after a time limit.
+ * A message then has the words as plain text, and the next New note in the same
+ * workspace starts with them.
  */
 import { holdTyping, type HeldTyping } from '@tidynotebook/ui';
 
-/** After this time a message shows, and the focus can go anywhere. */
 const openLimitMs = 10_000;
+
+/** After a failure, a pause of this length ends the hold. */
+const pauseMs = 700;
 
 /**
  * How long after the command a person can still start to type without a look at
@@ -30,35 +34,36 @@ type Place = {
 type Command = Place & {
   /** The same object for each press of one command. */
   readonly owner: object;
-  /** Whether the note is new, so it can get the words of a failed one. */
+  /** Whether the note is new, so it can start with the lost words. */
   readonly isNew: boolean;
 };
 
-/** The words of a note that did not open. */
-export type StrandedWords = {
-  readonly workspaceId: string;
+/** The words of a note that did not open. They can be empty. */
+export type LostWords = Place & {
   readonly problem: string;
   readonly words: string;
 };
 
-type Opening = Command & {
+type Hold = Command & {
   readonly typing: HeldTyping;
   readonly startedAt: number;
-  /** Words from an opening that failed before this one. */
-  before: string;
-  /** The note that gets the words, or none while it is not made yet. */
+  /** The address at the press of the command. */
+  readonly from: string;
+  /** Lost words that this note starts with. */
+  readonly before: string;
+  /** The note that gets the words, or null while it is not made yet. */
   fileId: string | null;
-  stranded: StrandedWords | null;
+  /** Why the note does not open. */
+  problem: string | null;
   /** The note is open, so the person can go anywhere in it. */
   isShown: boolean;
-  limit?: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
 };
 
-/** What a command does with its opening. */
+/** What a command does with its hold. */
 export type NoteTyping = {
-  /** Settles when no earlier note waits for its words. */
-  readonly ready: () => Promise<void>;
-  readonly opens: (fileId: string) => void;
+  /** Names the note. The answer is false when another command took over. */
+  readonly opens: (fileId: string) => boolean;
   readonly failed: (problem: string) => void;
 };
 
@@ -78,26 +83,25 @@ export type NoteWords = {
   readonly refuse: (problem: string) => void;
 };
 
-/** The openings that hold words. The last one takes the keys. */
-let openings: readonly Opening[] = [];
+let hold: Hold | null = null;
+let lost: readonly LostWords[] = [];
 const listeners = new Set<() => void>();
 
-const wordsOf = ({ before, typing }: Opening): string =>
+const wordsOf = ({ before, typing }: Hold): string =>
   `${before}${typing.field.value}`;
 
-const isBlank = (opening: Opening): boolean => wordsOf(opening).trim() === '';
+const isBlank = (words: string): boolean => words.trim() === '';
 
-const isIn = (opening: Opening, place: Place): boolean =>
-  opening.accountId === place.accountId &&
-  opening.workspaceId === place.workspaceId;
+const isIn = (place: Place, other: Place): boolean =>
+  place.accountId === other.accountId &&
+  place.workspaceId === other.workspaceId;
 
 function changed(): void {
   for (const listener of listeners) listener();
 }
 
 function keepFocus(): void {
-  const last = openings.at(-1);
-  if (last === undefined || last.stranded !== null || last.isShown) return;
+  if (hold === null || hold.isShown) return;
   const active = document.activeElement;
   if (
     active !== null &&
@@ -105,7 +109,7 @@ function keepFocus(): void {
     active.closest(ownKeysSelector) !== null
   )
     return;
-  last.typing.focus();
+  hold.typing.focus();
 }
 
 /** A click on plain text gives the focus to nothing, with no `focusin`. */
@@ -113,187 +117,155 @@ function keepFocusOnClick({ relatedTarget }: FocusEvent): void {
   if (relatedTarget === null) keepFocus();
 }
 
-/** Whether words wait that no note has. */
-export const noteWordsWait = (): boolean =>
-  openings.some((opening) => !isBlank(opening));
-
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
   if (noteWordsWait()) event.preventDefault();
 }
 
-/**
- * The person went to another page before the note opened. The note still gets
- * the words when it opens later. The address of the browser counts, because
- * the page of a slow note, or of the note before it, shows later.
- */
-export function leaveNoteTyping(): void {
-  const { pathname } = window.location;
-  for (const opening of openings) {
-    const { fileId, workspaceId } = opening;
-    if (fileId ? pathname.endsWith(fileId) : pathname.includes(workspaceId))
-      continue;
-    if (isBlank(opening)) end(opening);
-    else if (!opening.stranded) fail(opening, 'The note is not open.');
-    opening.typing.end();
-  }
+function endHold(): string {
+  if (hold === null) return '';
+  const ended = hold;
+  hold = null;
+  clearTimeout(ended.timer);
+  document.removeEventListener('focusin', keepFocus);
+  document.removeEventListener('focusout', keepFocusOnClick);
+  window.removeEventListener('popstate', leaveNoteTyping);
+  window.removeEventListener('beforeunload', warnBeforeLeaving);
+  // Without this, the end of the hold gives the focus to the old note.
+  ended.typing.field.blur();
+  ended.typing.end();
+  changed();
+  return wordsOf(ended);
 }
 
-function setOpenings(next: readonly Opening[]): void {
-  if (openings.length === 0) {
-    document.addEventListener('focusin', keepFocus);
-    document.addEventListener('focusout', keepFocusOnClick);
-    window.addEventListener('beforeunload', warnBeforeLeaving);
-    window.addEventListener('popstate', leaveNoteTyping);
-  }
-  if (next.length === 0) {
-    document.removeEventListener('focusin', keepFocus);
-    document.removeEventListener('focusout', keepFocusOnClick);
-    window.removeEventListener('beforeunload', warnBeforeLeaving);
-    window.removeEventListener('popstate', leaveNoteTyping);
-  }
-  openings = next;
+function lose(problem: string): void {
+  if (hold === null) return;
+  const { accountId, workspaceId } = hold;
+  const words = endHold();
+  lost = [...lost, { accountId, workspaceId, problem, words }];
   changed();
 }
 
-function end(opening: Opening): string {
-  clearTimeout(opening.limit);
-  // The field gives the focus back, and no opening must take it again then.
-  setOpenings(openings.filter((other) => other !== opening));
-  opening.typing.end();
-  return wordsOf(opening);
+/** A person who still types goes on until the first pause. */
+function fail(failed: Hold, problem: string): void {
+  failed.problem = problem;
+  clearTimeout(failed.timer);
+  failed.timer = setTimeout(() => lose(problem), pauseMs);
 }
 
-/** Keeps the words of a note that did not open. The field still has the keys. */
-function fail(opening: Opening, problem: string): void {
-  const at = openings.indexOf(opening);
-  if (at < 0) return;
-  const next = openings.find(
-    (other, index) =>
-      index > at && other.isNew && !other.stranded && isIn(other, opening),
-  );
-  if (next === undefined) {
-    const { workspaceId } = opening;
-    opening.stranded = { workspaceId, problem, words: wordsOf(opening) };
-    changed();
-  } else if (isBlank(opening)) end(opening);
-  else next.before = `${end(opening)}\n${next.before}`;
+/**
+ * Ends the hold when the person went to another address. The address of the
+ * browser counts, because the page of an address can show later.
+ */
+export function leaveNoteTyping(): void {
+  if (hold === null) return;
+  const { pathname } = window.location;
+  const { fileId, from } = hold;
+  if (fileId === null ? pathname !== from : !pathname.endsWith(fileId))
+    stopNoteTyping();
 }
 
-function startLimit(opening: Opening): void {
-  clearTimeout(opening.limit);
-  opening.limit = setTimeout(
-    () => fail(opening, 'The note did not open yet.'),
-    openLimitMs,
-  );
-}
-
-function start(command: Command): Opening | null {
-  const last = openings.at(-1);
-  if (
-    last?.owner === command.owner &&
-    isIn(last, command) &&
-    !last.fileId &&
-    !last.stranded
-  ) {
-    last.typing.focus();
-    return null;
-  }
-  let before = '';
-  for (const old of openings)
-    if (old.stranded && isIn(old, command))
-      if (isBlank(old)) end(old);
-      else if (command.isNew) before += `${end(old)}\n`;
-  const typing = holdTyping(
-    'Note text',
-    () => {
-      if (opening.stranded) typing.end();
-    },
-    document.body,
-    'textarea',
-  );
-  const field: HTMLElement = typing.field;
-  const opening: Opening = {
-    ...command,
-    typing,
-    startedAt: performance.now(),
-    before,
-    fileId: null,
-    stranded: null,
-    isShown: false,
-  };
-  startLimit(opening);
-  field.addEventListener('input', () => {
-    if (opening.stranded) fail(opening, opening.stranded.problem);
-    else changed();
-  });
-  // After a failure, Tab goes to the message and the page again.
-  field.addEventListener(
-    'keydown',
-    (event) => {
-      if (event.key === 'Tab' && opening.stranded)
-        event.stopImmediatePropagation();
-    },
-    { capture: true },
-  );
-  setOpenings([...openings, opening]);
-  return opening;
+/** Ends the hold. A message shows its words. */
+export function stopNoteTyping(): void {
+  if (hold === null) return;
+  if (isBlank(wordsOf(hold))) endHold();
+  else lose('The note is not open.');
 }
 
 /**
  * Takes the keys of the person for the note that a command opens. The answer is
- * null for a second press of a command whose note is not made yet.
+ * null while the same command already opens a note: the words go on there.
  */
 export function holdNoteTyping(command: Command): NoteTyping | null {
-  const opening = start(command);
-  if (opening === null) return null;
-  const isEarlier = (other: Opening, index: number): boolean =>
-    index < openings.indexOf(opening) && !other.stranded;
+  if (hold !== null) {
+    if (
+      hold.owner === command.owner &&
+      hold.problem === null &&
+      isIn(hold, command)
+    ) {
+      hold.typing.focus();
+      return null;
+    }
+    stopNoteTyping();
+  }
+  const mine = lost.filter(
+    (words) => isIn(words, command) && (command.isNew || isBlank(words.words)),
+  );
+  lost = lost.filter((words) => !mine.includes(words));
+  const next: Hold = {
+    ...command,
+    typing: holdTyping('Note text', () => {}, document.body, 'textarea'),
+    startedAt: performance.now(),
+    from: window.location.pathname,
+    before: mine
+      .filter(({ words }) => !isBlank(words))
+      .map(({ words }) => `${words}\n`)
+      .join(''),
+    fileId: null,
+    problem: null,
+    isShown: false,
+  };
+  const startLimit = (): void => {
+    clearTimeout(next.timer);
+    next.timer = setTimeout(
+      () => fail(next, 'The note did not open yet.'),
+      openLimitMs,
+    );
+  };
+  const field: HTMLElement = next.typing.field;
+  field.addEventListener('input', () => {
+    if (next.problem !== null) fail(next, next.problem);
+    changed();
+  });
+  hold = next;
+  startLimit();
+  document.addEventListener('focusin', keepFocus);
+  document.addEventListener('focusout', keepFocusOnClick);
+  window.addEventListener('popstate', leaveNoteTyping);
+  window.addEventListener('beforeunload', warnBeforeLeaving);
+  changed();
   return {
-    ready: () =>
-      new Promise((resolve) => {
-        const look = (): void => {
-          if (openings.some(isEarlier)) return;
-          listeners.delete(look);
-          resolve();
-        };
-        listeners.add(look);
-        look();
-      }),
     opens: (fileId) => {
-      opening.fileId = fileId;
-      opening.stranded = null;
-      if (openings.includes(opening)) startLimit(opening);
+      if (hold !== next) return hold === null;
+      next.fileId = fileId;
+      next.problem = null;
+      startLimit();
       changed();
+      return true;
     },
     failed: (problem) => {
-      if (opening.fileId === null) fail(opening, problem);
+      if (hold === next && next.fileId === null) fail(next, problem);
     },
   };
 }
 
 /** The words that wait for one note, or null. */
 export function noteWordsFor(fileId: string): NoteWords | null {
-  const opening = openings.find((waiting) => waiting.fileId === fileId);
-  if (opening === undefined) return null;
-  const { typing } = opening;
+  if (hold?.fileId !== fileId) return null;
+  const waiting = hold;
+  const { typing } = waiting;
   return {
     field: typing.field,
     settled: typing.settled,
     hasFocus: () => document.activeElement === typing.field,
     firstKeyMs: () => {
-      opening.isShown = true;
-      return wordsOf(opening) === ''
-        ? opening.startedAt + firstKeyMs - performance.now()
+      waiting.isShown = true;
+      return wordsOf(waiting) === ''
+        ? waiting.startedAt + firstKeyMs - performance.now()
         : 0;
     },
-    take: () => (openings.includes(opening) ? end(opening) : ''),
+    take: () => (hold === waiting ? endHold() : ''),
     refuse: (problem) => {
-      opening.fileId = null;
-      if (isBlank(opening)) end(opening);
-      else fail(opening, problem);
+      if (hold !== waiting) return;
+      if (isBlank(wordsOf(waiting))) endHold();
+      else fail(waiting, problem);
     },
   };
 }
+
+/** Whether words wait that no note has. */
+export const noteWordsWait = (): boolean =>
+  (hold !== null && !isBlank(wordsOf(hold))) ||
+  lost.some(({ words }) => !isBlank(words));
 
 /** Hears each change of the words that wait. */
 export function onNoteTyping(listener: () => void): () => void {
@@ -303,25 +275,20 @@ export function onNoteTyping(listener: () => void): () => void {
   };
 }
 
-/** The words of this workspace come first, then those of another one. */
-function strandedIn(place: Place): Opening | undefined {
-  const all = openings.filter(
-    ({ stranded, accountId }) => stranded && accountId === place.accountId,
-  );
-  return all.find((opening) => isIn(opening, place)) ?? all[0];
+/** The lost words of this workspace, and then those of another one. */
+export function lostWords(place: Place): LostWords | null {
+  const own = lost.filter(({ accountId }) => accountId === place.accountId);
+  return own.find((words) => isIn(words, place)) ?? own[0] ?? null;
 }
 
-export const strandedWords = (place: Place): StrandedWords | null =>
-  strandedIn(place)?.stranded ?? null;
-
-/** Drops the words that a message shows. */
-export function dropStrandedWords(place: Place): void {
-  const opening = strandedIn(place);
-  if (opening !== undefined) end(opening);
+export function dropLostWords(words: LostWords): void {
+  lost = lost.filter((other) => other !== words);
+  changed();
 }
 
 /** Drops the words of each other account of this tab. */
-export function keepNoteTypingOf(accountId: string | null): void {
-  for (const opening of openings)
-    if (opening.accountId !== accountId) end(opening);
+export function keepLostWordsOf(accountId: string | null): void {
+  if (hold !== null && hold.accountId !== accountId) endHold();
+  lost = lost.filter((words) => words.accountId === accountId);
+  changed();
 }

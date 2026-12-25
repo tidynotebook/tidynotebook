@@ -73,9 +73,8 @@ export function useCreateNote(
         return;
       }
       void (async (): Promise<void> => {
+        const madeAt = Date.now();
         try {
-          await typing.ready();
-          const madeAt = Date.now();
           const { createWorkspaceNote } =
             await import('./create-workspace-note.ts');
           const result = await createWorkspaceNote({
@@ -94,7 +93,7 @@ export function useCreateNote(
             typing.failed('The new note is not open.');
             return;
           }
-          typing.opens(result.fileId);
+          if (!typing.opens(result.fileId)) return;
           await navigate(
             `/w/${workspaceId}/notes/${result.fileId}`,
             result.created

@@ -19,9 +19,7 @@ export function useOpenToday(
       isNew: false,
     });
     if (typing === null) return;
-    void typing
-      .ready()
-      .then(() => open(today(zone), typing.opens))
+    void open(today(zone), typing.opens)
       .catch(() => false)
       .then((opened) => {
         if (!opened) typing.failed("Today's note did not open.");

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import {
-  dropStrandedWords,
+  dropLostWords,
   holdNoteTyping as startHold,
-  keepNoteTypingOf,
+  keepLostWordsOf,
   leaveNoteTyping,
+  lostWords,
   noteWordsFor,
   noteWordsWait,
-  strandedWords,
 } from './note-typing.ts';
 
 /** A page with one focus. `kind` is what the element is for the rules. */
@@ -31,6 +31,9 @@ class FakeElement extends EventTarget {
     const event = new Event('focusin');
     Object.defineProperty(event, 'target', { value: this });
     page.dispatchEvent(event);
+  }
+  blur(): void {
+    if (page.activeElement === this) page.activeElement = null;
   }
   remove(): void {
     this.isConnected = false;
@@ -72,7 +75,7 @@ beforeEach(() => {
     });
 });
 afterEach(() => {
-  for (const accountId of ['a', 'b']) keepNoteTypingOf(accountId);
+  for (const accountId of ['a', 'b']) keepLostWordsOf(accountId);
   for (const [index, name] of names.entries()) {
     const old = before[index];
     if (old === undefined) Reflect.deleteProperty(globalThis, name);
@@ -128,26 +131,22 @@ await test('a second press of one command goes on with the first', () => {
   page.activeElement = null;
   assert.equal(startHold(newNote), null);
   type('den');
-  first.failed('No.');
-  assert.equal(strandedWords(home)?.words, 'garden');
+  first.opens('note-1');
+  assert.equal(startHold(newNote), null);
+  type(' plan');
+  assert.equal(noteWordsFor('note-1')?.take(), 'garden plan');
 });
 
-await test('one command in two workspaces has the words of each', () => {
+await test('another command starts a hold of its own', () => {
   const first = holdNoteTyping(newNote);
-  type('garden');
-  address.pathname = '/w/shared/notes/old';
-  leaveNoteTyping();
-  const old = new FakeElement('old note');
-  old.focus();
-  assert.equal(page.activeElement, old);
-  const place = { ...home, workspaceId: 'shared' };
-  assert.equal(strandedWords(place)?.workspaceId, 'home');
-  const second = holdNoteTyping({ ...newNote, workspaceId: 'shared' });
-  type('plan');
-  first.failed('No.');
+  type('one');
+  const second = holdNoteTyping(daily);
+  assert.equal(lostWords(home)?.words, 'one');
+  assert.equal(first.opens('note-1'), false);
+  type('two');
   second.opens('note-2');
-  assert.equal(noteWordsFor('note-2')?.take(), 'plan');
-  assert.equal(strandedWords(home)?.words, 'garden');
+  assert.equal(noteWordsFor('note-1'), null);
+  assert.equal(noteWordsFor('note-2')?.take(), 'two');
 });
 
 await test('a click on plain text does not stop the words', () => {
@@ -161,114 +160,101 @@ await test('a click on plain text does not stop the words', () => {
   assert.equal(noteWordsFor('note-1')?.take(), 'garden');
 });
 
-await test('each of two commands waits for the note before it', async () => {
-  const first = holdNoteTyping(newNote);
-  type('one');
-  const second = holdNoteTyping(daily);
-  type('two');
-  let isReady = false;
-  const wait = second.ready().then(() => {
-    isReady = true;
-  });
-  first.opens('note-1');
-  await Promise.resolve();
-  assert.equal(isReady, false);
-  assert.equal(noteWordsFor('note-1')?.take(), 'one');
-  await wait;
-  second.opens('note-2');
-  assert.equal(noteWordsFor('note-2')?.take(), 'two');
-});
-
-await test('a note that does not open leaves its words for the next New note', () => {
+await test('a note that does not open leaves its words for the next New note', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
   const old = new FakeElement('old note');
   old.focus();
   holdNoteTyping(newNote).failed('No room.');
-  assert.deepEqual(strandedWords(home), {
-    workspaceId: 'home',
-    problem: 'No room.',
-    words: '',
-  });
-  assert.notEqual(page.activeElement, old);
-  type('garden');
-  assert.deepEqual(strandedWords(home), {
+  type('gar');
+  context.mock.timers.tick(500);
+  type('den');
+  context.mock.timers.tick(500);
+  assert.equal(lostWords(home), null);
+  context.mock.timers.tick(500);
+  assert.deepEqual(lostWords(home), {
+    accountId: 'a',
     workspaceId: 'home',
     problem: 'No room.',
     words: 'garden',
   });
+  assert.equal(page.activeElement, null);
   const today = holdNoteTyping(daily);
   today.opens('note-1');
   assert.equal(noteWordsFor('note-1')?.take(), '');
-  assert.equal(strandedWords(home)?.words, 'garden');
+  assert.equal(lostWords(home)?.words, 'garden');
   const next = holdNoteTyping(newNote);
-  assert.equal(strandedWords(home), null);
+  assert.equal(lostWords(home), null);
   type('plan');
   next.opens('note-2');
   assert.equal(noteWordsFor('note-2')?.take(), 'garden\nplan');
 });
 
 await test('words stay in their workspace and in their account', () => {
-  holdNoteTyping(newNote).failed('No.');
+  const first = holdNoteTyping(newNote);
   type('garden');
+  address.pathname = '/w/shared/notes/old';
+  leaveNoteTyping();
+  const old = new FakeElement('old note');
+  old.focus();
+  assert.equal(page.activeElement, old);
   const shared = { ...newNote, workspaceId: 'shared' };
-  assert.equal(strandedWords(shared)?.workspaceId, 'home');
-  holdNoteTyping(shared).opens('note-1');
-  assert.equal(noteWordsFor('note-1')?.take(), '');
-  assert.equal(strandedWords(home)?.words, 'garden');
-  assert.equal(strandedWords({ ...home, accountId: 'b' }), null);
+  assert.equal(lostWords(shared)?.workspaceId, 'home');
+  const second = holdNoteTyping(shared);
+  type('plan');
+  first.failed('No.');
+  second.opens('note-2');
+  assert.equal(noteWordsFor('note-2')?.take(), 'plan');
+  assert.equal(lostWords(home)?.words, 'garden');
+  assert.equal(lostWords({ ...home, accountId: 'b' }), null);
   assert.equal(noteWordsWait(), true);
-  keepNoteTypingOf('b');
+  keepLostWordsOf('b');
   assert.equal(noteWordsWait(), false);
 });
 
-await test('words show when the person leaves, and the note gets them later', () => {
+await test('the hold ends when the person leaves, and not at the note itself', () => {
   const typing = holdNoteTyping(newNote);
+  leaveNoteTyping();
+  type('garden');
   typing.opens('note-1');
-  type('garden');
   address.pathname = '/w/home/notes/note-1';
   leaveNoteTyping();
-  assert.equal(strandedWords(home), null);
-  address.pathname = '/w/home/notes/note-2';
+  assert.equal(lostWords(home), null);
+  address.pathname = '/w/home/notes/old';
   window.dispatchEvent(new Event('popstate'));
-  assert.equal(strandedWords(home)?.words, 'garden');
-  assert.equal(noteWordsFor('note-1')?.take(), 'garden');
-  assert.equal(strandedWords(home), null);
+  assert.equal(noteWordsFor('note-1'), null);
+  const lost = lostWords(home);
+  assert.equal(lost?.words, 'garden');
+  dropLostWords(lost);
+  assert.equal(lostWords(home), null);
 });
 
-await test('the late page of an earlier note does not end the next one', () => {
-  address.pathname = '/w/home/notes/note-1';
-  const next = holdNoteTyping(newNote);
-  next.opens('note-2');
-  address.pathname = '/w/home/notes/note-2';
-  leaveNoteTyping();
-  type('garden');
-  assert.equal(noteWordsFor('note-2')?.take(), 'garden');
-});
-
-await test('a note that a person can only read gives the words back', () => {
+await test('a note that a person can only read gives the words back', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
   holdNoteTyping(daily).opens('note-1');
   noteWordsFor('note-1')?.refuse('Only read.');
   assert.equal(noteWordsFor('note-1'), null);
-  assert.equal(strandedWords(home), null);
+  assert.equal(lostWords(home), null);
   holdNoteTyping(daily).opens('note-1');
   type('garden');
   noteWordsFor('note-1')?.refuse('Only read.');
-  assert.equal(strandedWords(home)?.words, 'garden');
-  dropStrandedWords(home);
-  assert.equal(strandedWords(home), null);
+  context.mock.timers.tick(1_000);
+  assert.equal(lostWords(home)?.words, 'garden');
 });
 
-await test('after ten seconds the person gets a message, and a late note its words', (context) => {
+await test('the hold ends after a time limit, also for a note that is made', (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const old = new FakeElement('old note');
   const typing = holdNoteTyping(newNote);
   type('garden');
-  context.mock.timers.tick(10_000);
-  assert.equal(strandedWords(home)?.words, 'garden');
+  context.mock.timers.tick(9_000);
+  assert.equal(typing.opens('note-1'), true);
+  context.mock.timers.tick(9_000);
+  assert.equal(lostWords(home), null);
+  context.mock.timers.tick(1_000);
+  context.mock.timers.tick(1_000);
+  assert.equal(lostWords(home)?.words, 'garden');
+  assert.equal(noteWordsFor('note-1'), null);
   old.focus();
   assert.equal(page.activeElement, old);
-  typing.opens('note-1');
-  assert.equal(strandedWords(home), null);
-  context.mock.timers.tick(10_000);
-  assert.equal(strandedWords(home)?.words, 'garden');
-  assert.equal(noteWordsFor('note-1')?.take(), 'garden');
+  assert.equal(typing.opens('note-1'), true);
 });

@@ -1,19 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Toast } from '@tidynotebook/ui';
-import { useSession } from '../app/session.ts';
-import { dropStrandedWords, type StrandedWords } from '../lib/note-typing.ts';
+import { dropLostWords, type LostWords } from '../lib/note-typing.ts';
 import { copyText } from '../platform.ts';
 
 const shownLength = 80;
 
 /** Shows the words that a person typed for a note that did not open. */
-export function StrandedWordsToast({
-  workspaceId,
-  problem,
-  words,
+export function LostWordsToast({
+  lost,
   isHere,
-}: StrandedWords & { readonly isHere: boolean }): ReactNode {
-  const accountId = useSession().account?.accountId ?? null;
+}: {
+  readonly lost: LostWords;
+  readonly isHere: boolean;
+}): ReactNode {
+  const { problem, words } = lost;
   const [copied, setCopied] = useState('');
   const shown = words.trim();
   const isLong = shown.length > shownLength;
@@ -25,7 +25,7 @@ export function StrandedWordsToast({
           ? problem
           : `${problem} Your next New note${isHere ? '' : ' in the other workspace'} gets these words: “${start}”.`
       }
-      onDismiss={() => dropStrandedWords({ accountId, workspaceId })}
+      onDismiss={() => dropLostWords(lost)}
     >
       {shown === '' ? null : (
         <Button
