@@ -93,6 +93,26 @@ number at the end of the text of the picture, for example
 `![Garden plan|300](plan.png)`. You can type a different number,
 up to 1600. A larger number, for example a year, stays a part of the text.
 
+## Add a video
+
+Write an exclamation mark, the title in square brackets, and the address of the
+video in round brackets:
+
+`![How to sharpen a rake](https://www.youtube.com/watch?v=VIDEO)`
+
+Put the address of your video in place of the example. The note shows a card
+with the title and a link that opens the video on its site. If the address has a
+start time, the video starts there. If you write no title, the card has the name
+of the site.
+
+This works for YouTube and Vimeo. The app loads nothing from the site, and the
+site knows nothing of you until you open the link.
+
+To change the card, select its title. With the keyboard, put the cursor at the
+end of the line above it and press <kbd>→</kbd>.
+
+An address without the exclamation mark stays a usual link.
+
 ## Add a table
 
 1. Put the cursor on an empty line and select **Table** above the note.

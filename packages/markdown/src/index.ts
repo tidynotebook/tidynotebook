@@ -161,6 +161,8 @@ export { taskMarkClass, taskMarkPoints } from './task-mark.ts';
 export type { NoteTarget, RenderMarkdownOptions } from './render.ts';
 export { renderMarkdown } from './render.ts';
 export { imageWidthEnd, sizedImageText } from './image-size.ts';
+export type { VideoCard } from './video-link.ts';
+export { videoCard } from './video-link.ts';
 export type { WikiConversion, WikiResolver } from './wiki-links.ts';
 export {
   convertWikiLinks,
