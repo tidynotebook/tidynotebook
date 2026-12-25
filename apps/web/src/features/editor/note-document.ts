@@ -98,12 +98,13 @@ async function removeLateDraft(
   }
 }
 
-/** Merges work into the stored document. `isOwn` as in `mergeNoteWork`. */
+/** Merges work into the stored document, as `mergeNoteWork` does. */
 async function mergeWork(
   { store, accountId, workspaceId, fileId }: NoteSource,
   epoch: number,
   bytes: Uint8Array,
   isOwn: boolean,
+  wasStored = false,
 ): Promise<void> {
   await store.mergeNoteWork(
     accountId,
@@ -112,6 +113,7 @@ async function mergeWork(
     epoch,
     bytes,
     isOwn,
+    wasStored,
   );
 }
 
@@ -192,7 +194,7 @@ export function createNoteDocument({
       );
     },
     stored: () => stored,
-    merge: (bytes) => mergeWork(source(), note.epoch, bytes, true),
+    merge: (bytes) => mergeWork(source(), note.epoch, bytes, true, stored),
     saveDraft: (draft) => source().store.saveDraft(draft),
     remove: (draft) => removeLateDraft(source().store, draft),
     checkpoint: (draft) =>

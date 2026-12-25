@@ -486,6 +486,20 @@ export function refuseOtherGeneration(
     );
 }
 
+/**
+ * Refuses work of an open editor whose document left this device, for example
+ * at a sign-out in another tab. A key must not bring the note back.
+ */
+export function refuseMissing(
+  row: DocumentRow | null,
+): asserts row is DocumentRow {
+  if (row === null)
+    throw new LocalStorageError(
+      'stale',
+      'this device does not hold the document of this note',
+    );
+}
+
 /** The document that a note holds now, or a started one for a new note. */
 function documentOrStart(
   row: DocumentRow | null,
