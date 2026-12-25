@@ -10806,6 +10806,14 @@ export const operations: readonly OperationEntry[] = [
         }
       },
       {
+        "status": 409,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
         "status": 423,
         "mediaType": "application/problem+json",
         "schema": {
