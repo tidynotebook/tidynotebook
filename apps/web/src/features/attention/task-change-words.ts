@@ -45,7 +45,7 @@ function fieldLines({
             ? `Deadline: ${[dayLabel(due.date), due.time].filter(Boolean).join(', ')}`
             : 'No deadline',
         ]),
-    ...(priority === undefined ? [] : [`Priority ${String(priority)}`]),
+    ...(priority === undefined ? [] : [`Priority: P${String(priority)}`]),
     ...(assigneeId === undefined
       ? []
       : [assigneeId ? 'New assignee' : 'No assignee']),
