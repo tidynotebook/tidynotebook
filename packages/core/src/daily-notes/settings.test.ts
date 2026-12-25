@@ -292,3 +292,19 @@ await test('a member stores a folder and a name format of their own', async () =
     { ok: true, value: settings },
   );
 });
+
+await test('a viewer reads the settings and cannot change them', async () => {
+  const store = fakeStore([]);
+  store.roles.set(alice, 'viewer');
+  const actor = actorFor(alice, ['read', 'write']);
+  assert.equal(
+    (await readDailyNoteSettings(store, actor, workspaceId)).ok,
+    true,
+  );
+  const write = await updateDailyNoteSettings(store, actor, workspaceId, {
+    ...defaultDailyNoteSettings,
+    format: 'YYYY-MM-DD',
+  });
+  assert.equal(write.ok ? null : write.error.code, 'forbidden');
+  assert.equal(store.stored.size, 0);
+});
