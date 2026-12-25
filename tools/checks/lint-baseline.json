@@ -626,13 +626,13 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 240
+      "size": 239
     },
     {
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 140
+      "size": 119
     },
     {
       "rule": "exhaustive-deps",
@@ -643,7 +643,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 556
+      "size": 553
     },
     {
       "rule": "complexity",

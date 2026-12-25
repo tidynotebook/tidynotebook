@@ -13,22 +13,16 @@ const addedTo: AddTaskState['addedTo'] = {
   deadline: '',
 };
 
-const nothing = {
-  text: '',
-  description: '',
-  inDescription: false,
-  from: 0,
-  to: 0,
-};
-const early = { ...nothing, text: 'Buy', from: 1, to: 3 };
+const firstPlace = { inDescription: false, from: undefined, to: undefined };
+const caret = { inDescription: false, from: 1, to: 3 };
 
 await test('the line stays open for the next task and closes with no notice', () => {
   let state: AddTaskState = addTaskReducer(closedAddTask, { type: 'open' });
-  state = addTaskReducer(state, { type: 'ready', early });
-  assert.equal(state.early, early);
+  state = addTaskReducer(state, { type: 'ready', caret });
+  assert.equal(state.caret, caret);
   state = addTaskReducer(state, { type: 'added' });
   state = addTaskReducer(state, { type: 'saved', addedTo });
-  const next = { ...closedAddTask, open: true, added: 1, early: nothing };
+  const next = { ...closedAddTask, open: true, added: 1, caret: firstPlace };
   assert.deepEqual(state, { ...next, addedTo });
   assert.equal(addTaskReducer(state, { type: 'open' }), state);
   assert.deepEqual(addTaskReducer(state, { type: 'noticeEnded' }), next);
@@ -40,7 +34,7 @@ await test('a task added in the small editor does not end it', () => {
     { ...closedAddTask, open: true },
     { type: 'added' },
   );
-  assert.equal(state.early, null);
+  assert.equal(state.caret, null);
 });
 
 await test('failed tasks stay beside the field until the next try', () => {
@@ -49,10 +43,10 @@ await test('failed tasks stay beside the field until the next try', () => {
   const first = { ...place, line: 'First', description: '', again };
   const second = { ...place, line: 'Second', description: 'Words', again };
   let state = addTaskReducer(closedAddTask, { type: 'open' });
-  state = addTaskReducer(state, { type: 'ready', early });
+  state = addTaskReducer(state, { type: 'ready', caret });
   state = addTaskReducer(state, { type: 'failed', task: first });
   state = addTaskReducer(state, { type: 'failed', task: second });
-  assert.equal(state.early, early);
+  assert.equal(state.caret, caret);
   assert.equal(state.added, 0);
   assert.deepEqual(state.failed, [first, second]);
   assert.deepEqual(addTaskReducer(state, { type: 'retry' }).failed, []);

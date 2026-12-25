@@ -19,6 +19,11 @@ from `p1`, the highest, to `p4`.
 is due today, unless you type another date. **Inbox** shows to-dos without a
 date, and **Upcoming** shows later dates.
 
+If you open another list or close the page before you press <kbd>Enter</kbd>, your
+words stay on this device. The next **Add task** in that workspace has them.
+**Cancel** or <kbd>Escape</kbd> removes them. The same is true for a to-do that you
+edit. When you sign out, the app removes these words from the device.
+
 ## Plan your week
 
 **Upcoming** shows a week above the to-dos, with the number of to-dos on each

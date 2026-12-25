@@ -60,7 +60,9 @@ than an hour. Your other changes continue to go to the server in that time.
      its text, and the app sends that text again when you next open the note.
 
 For a change to a task, the list shows the name of the task and what you changed.
-Select **Apply again** or **Discard**. **Apply again** puts only the lines that you
+Select **Apply again** or **Discard**. **Copy text** gives you a copy of the words
+that you typed. If the name or the description is too long, copy the text and
+add it again in a shorter form. **Apply again** puts only the lines that you
 changed in the newest description, so the words of the other person stay.
 
 If the note is too large, make it into two notes and save again.

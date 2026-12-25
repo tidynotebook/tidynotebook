@@ -94,6 +94,7 @@ await test('a task change names its task and every value that the person chose',
         'No repeat',
       ],
       cause: 'The server could not process this change after several tries.',
+      typed: 'Call the bank\n\nAsk for a card',
     },
   );
 });
@@ -216,7 +217,29 @@ await test('a conflict can come from another person only when there is one', () 
     lines: ['Assignee: Mia'],
     cause:
       'Changed by another person, in another tab or on another device: assignee.',
+    typed: '',
   });
+});
+
+await test('words that are too long say so, and the person can copy all of them', () => {
+  const name = 'a'.repeat(501);
+  const told = taskChangeWords(
+    row(edit({ title: name }), 1, 'invalid'),
+    'Call the bank',
+    [edit({ description: 'Later words' })],
+    [ana],
+  );
+  assert.match(told.cause, /^The name has more than 500 characters\./);
+  assert.equal(told.typed, `${name}\n\nLater words`);
+  assert.match(
+    taskChangeWords(
+      row(edit({ description: 'a'.repeat(10_001) }), 1, 'invalid_request'),
+      'Call the bank',
+      [],
+      [ana],
+    ).cause,
+    /^The description has more than 10,000 characters\./,
+  );
 });
 
 await test('the text of a change holds the complete description', () => {

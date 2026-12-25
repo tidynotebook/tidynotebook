@@ -13,6 +13,10 @@ import {
   forgetKeptNoteKeys,
 } from '../lib/kept-note-keys.ts';
 import {
+  forgetIdleTaskWords,
+  forgetTaskWords,
+} from '../lib/forget-task-words.ts';
+import {
   forgetIdleOpenedNotes,
   forgetOpenedNotes,
 } from '../lib/opened-notes.ts';
@@ -45,8 +49,9 @@ export function revokeSessionViaClient(): Promise<void> {
 
 /**
  * Removes the private data of an account, the shared items it can see, the
- * images that are not in its notes yet, its opened notes, its closed sections and last places, its folder lists and its
- * favourites, also with a change that waits.
+ * images that are not in its notes yet, its opened notes, its closed sections
+ * and last places, its folder lists, the words in its tasks that nobody saved
+ * and its favourites, also with a change that waits.
  */
 export async function clearAccount(
   store: LocalStore | null,
@@ -64,6 +69,7 @@ export async function clearAccount(
     forgetFavourites(accountId);
     forgetFolderLists(accountId);
     forgetKeptNoteKeys(accountId);
+    forgetTaskWords(accountId);
   } catch {
     // A page with no local storage holds none of them.
   }
@@ -151,6 +157,7 @@ export async function signOutKeepingWork(
     forgetIdleFavourites(null);
     forgetIdleFolderLists(null);
     forgetIdleKeptNoteKeys(null);
+    forgetIdleTaskWords(null);
     await store?.clearIdleAccounts(null);
   } catch {
     // Stated above.

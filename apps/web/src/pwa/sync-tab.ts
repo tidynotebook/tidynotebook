@@ -1,6 +1,7 @@
 import { generateUUID } from '@tidynotebook/core';
 
-const syncTabKey = 'notesapp.sync-worker';
+/** Where session storage holds the identity of this tab. */
+export const syncTabKey = 'notesapp.sync-worker';
 
 const lockName = (tabId: string): string => `notesapp-sync-tab:${tabId}`;
 

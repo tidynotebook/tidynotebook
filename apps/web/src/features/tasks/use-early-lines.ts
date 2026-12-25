@@ -80,6 +80,18 @@ export function useEarlyLines(page: TaskListModel) {
     if (!open) settleCode();
   }, [canCreate, open, page.view.role]);
 
+  const isRead = !!page.view.store && !page.view.loading;
+  const restore = useEffectEvent(async () => {
+    const drafts = await page.code.loadDrafts();
+    await drafts?.restoreLines(
+      { accountId, workspaceId },
+      (id) => live.current?.known.tasks.has(workspaceId + id) === true,
+    );
+  });
+  useEffect(() => {
+    if (isRead) void restore();
+  }, [workspaceId, isRead]);
+
   function waitFor(line: WaitingLine): void {
     holdTask(line);
     waiting.current.push(line);
@@ -92,9 +104,10 @@ export function useEarlyLines(page: TaskListModel) {
       void (waiting.current.length ? flush() : page.code.load());
     },
     /** Keeps the text of a person who can no longer write here. */
-    leave: (text: string, description: string): void => {
-      if (live.current?.view.role === 'viewer')
-        strandText({ accountId, workspaceId }, text, description);
+    leave: (text: string, description: string): boolean => {
+      if (live.current?.view.role !== 'viewer') return false;
+      strandText({ accountId, workspaceId }, text, description);
+      return true;
     },
     add: (lines: readonly string[], description: string): void => {
       const { send, saved } = page.add;

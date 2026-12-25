@@ -34,7 +34,7 @@ export function WorkspaceToastsView({
           onDismiss={dismissRoleChange}
         />
       ) : null}
-      <UnsavedTasksToast tasks={tasks} />
+      <UnsavedTasksToast workspaceId={workspaceId} tasks={tasks} />
       {dayNotes === '' ? null : (
         <SecondDayToast workspaceId={workspaceId} stored={dayNotes} />
       )}

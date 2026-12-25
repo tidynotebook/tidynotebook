@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { StepChange } from '../../lib/task-steps.ts';
-import { createStepList, type ChangeDescription } from './step-list.ts';
+import {
+  createStepList,
+  type ChangeDescription,
+  type TypedSteps,
+} from './step-list.ts';
 
 /** A panel with a list of steps, as `task-steps.tsx` keeps it. */
 function setUp(first: string) {
@@ -11,7 +15,10 @@ function setUp(first: string) {
   let turns = 1;
   let message: string | undefined;
   const failed: (string | undefined)[] = [];
-  const list = createStepList(first);
+  let kept: TypedSteps = { steps: [], added: [] };
+  const list = createStepList(first, (typed) => {
+    kept = typed;
+  });
   const save: ChangeDescription = async (edit, { words, told } = {}) => {
     for (let index = 0; index < turns; index += 1)
       await new Promise((resolve) => setImmediate(resolve));
@@ -56,6 +63,8 @@ function setUp(first: string) {
     /** The words on the screen, with the ones that are not saved. */
     shown: () => rows().map(({ typed, text }) => typed ?? text),
     message: () => message,
+    /** The words that this device holds for a page that starts later. */
+    kept: () => kept,
     read: () => description,
     render,
     set: (next: { full?: boolean; turns?: number }) => {
@@ -517,4 +526,64 @@ await test('open words that cannot be saved stay typed', async () => {
   page.set({ full: false });
   assert.equal(await page.list.keep(''), true);
   assert.equal(page.read(), '- [ ] One and more');
+});
+
+await test('the device holds typed words until their save ends', async () => {
+  const page = setUp('- [ ] One');
+  page.field.type('One and more');
+  page.list.typeNew('Two');
+  assert.deepEqual(page.kept(), {
+    steps: [{ text: 'One', words: 'One and more' }],
+    added: [{ text: 'Two', known: 0 }],
+  });
+  const leaves = page.field.leave();
+  const adds = page.list.add('Two');
+  assert.equal(page.kept().steps.length, 1);
+  assert.equal(page.kept().added.length, 1);
+  await Promise.all([leaves, adds]);
+  assert.deepEqual(page.kept(), { steps: [], added: [] });
+  assert.equal(page.read(), '- [ ] One and more\n- [ ] Two');
+});
+
+await test('Escape also forgets the words of this device', () => {
+  const page = setUp('- [ ] One');
+  page.field.type('One and more');
+  page.field.cancel();
+  assert.deepEqual(page.kept().steps, []);
+});
+
+await test('the next page saves the words that the last one could not', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  const failed = await page.list.restore({
+    steps: [
+      { text: 'Two', words: 'Two and more' },
+      { text: 'Gone', words: 'Gone and more' },
+    ],
+    added: [{ text: 'Three', known: 0 }],
+  });
+  assert.equal(failed, '');
+  assert.equal(
+    page.read(),
+    '- [ ] One\n- [ ] Two and more\n- [ ] Three\n- [ ] Gone and more',
+  );
+  assert.deepEqual(page.kept(), { steps: [], added: [] });
+});
+
+await test('a new step that was saved just before the page ended comes one time', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  await page.list.restore({ steps: [], added: [{ text: 'Two', known: 0 }] });
+  assert.equal(page.read(), '- [ ] One\n- [ ] Two');
+  await page.list.restore({ steps: [], added: [{ text: 'Two', known: 1 }] });
+  assert.equal(page.read(), '- [ ] One\n- [ ] Two\n- [ ] Two');
+});
+
+await test('words that fail again go to the field of a new step', async () => {
+  const page = setUp('- [ ] One');
+  page.set({ full: true });
+  const failed = await page.list.restore({
+    steps: [],
+    added: [{ text: 'Two', known: 0 }],
+  });
+  assert.equal(failed, 'Two');
+  assert.deepEqual(page.kept().added, [{ text: 'Two', known: 0 }]);
 });

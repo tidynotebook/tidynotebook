@@ -332,7 +332,7 @@ await test('quick changes of the steps each keep the one before', async () => {
     await device.changes.describe(described, () => ({
       description: 'a'.repeat(10_001),
     })),
-    'The description is too long. Remove some of its text.',
+    'The description can have 10,000 characters at most. Remove some of its text.',
   );
   assert.equal((await device.queue()).length, 2);
 });

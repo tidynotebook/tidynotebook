@@ -14,6 +14,7 @@ import {
 import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { noteAddress } from '../../lib/copy-link.ts';
+import { taskDescriptionLimit, taskNameLimit } from '../../lib/task-limits.ts';
 import { deadlineLabel } from './date-labels.ts';
 import { partFields } from './line-task.ts';
 import { sourceNote } from './note-source.ts';
@@ -48,8 +49,6 @@ export type MadeNoteTasks = {
   readonly undo: (() => Promise<void>) | null;
 };
 
-const titleLimit = 500;
-const descriptionLimit = 10_000;
 /** A message names this much of a task. */
 const namedLength = 80;
 
@@ -116,14 +115,14 @@ export function noteTaskFields(
   const named = parsed.title.trim() !== '';
   if (!named) read = partFields([], context, accountId);
   const title = named ? parsed.title.trim() : words;
-  const long = title.length > titleLimit;
+  const long = title.length > taskNameLimit;
   const { due, repeat, priority, assigneeId } = read;
   return {
-    title: long ? start(title, titleLimit - 1).trimEnd() + '…' : title,
+    title: long ? start(title, taskNameLimit - 1).trimEnd() + '…' : title,
     // The description keeps the words that the name lost.
     description:
       long || (named && wordsFollowPart(words, parsed.parts))
-        ? start(words, descriptionLimit)
+        ? start(words, taskDescriptionLimit)
         : '',
     due,
     repeat,

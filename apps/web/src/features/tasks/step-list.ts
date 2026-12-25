@@ -7,6 +7,7 @@
  * change goes to.
  */
 import {
+  countSteps,
   createStepIds,
   stepOf,
   type KnownDescription,
@@ -58,6 +59,18 @@ type Start = {
   /** How many saves of these drafts did not end. */
   saves: number;
 };
+/** Words for a new step, and how many steps had them already. */
+type NewStep = { readonly text: string; readonly known: number };
+
+/** The typed words that no save holds, for a page that goes away. */
+export type TypedSteps = {
+  readonly steps: readonly {
+    readonly text: string | null;
+    readonly words: string;
+  }[];
+  readonly added: readonly NewStep[];
+};
+
 /** What the person must know after a save, or null after a failure. */
 type Outcome = { readonly message?: string | undefined } | null;
 type Draft = {
@@ -170,12 +183,59 @@ function createBlocks() {
   };
 }
 
-export function createStepList(first: string) {
+/** The words in the field of a new step, and the ones on their way. */
+function createNewSteps(
+  countOf: (text: string) => number,
+  changed: () => void,
+) {
+  let field: NewStep | undefined;
+  const adding = new Set<NewStep>();
+  const newStep = (text: string): NewStep => ({
+    text,
+    known:
+      countOf(text) +
+      Array.from(adding).filter((step) => step.text === text).length,
+  });
+  return {
+    typed: () => [...adding, ...(field ? [field] : [])],
+    type: (text: string): void => {
+      if (text === (field?.text ?? '')) return;
+      field = text.trim() ? { ...(field ?? newStep(text)), text } : undefined;
+      changed();
+    },
+    /** Follows the save of a step. `kept` is one that an earlier page had. */
+    async follow(
+      text: string,
+      kept: NewStep | undefined,
+      save: () => Promise<boolean>,
+    ) {
+      const step = { ...(kept ?? field ?? newStep(text)), text };
+      adding.add(step);
+      if (!kept) field = undefined;
+      changed();
+      const isSaved = await save();
+      adding.delete(step);
+      // The words go back to the field.
+      if (!isSaved) field ??= step;
+      changed();
+      return isSaved;
+    },
+  };
+}
+
+const blocksOfSteps = (blocks: readonly StepListBlock[]) =>
+  blocks.flatMap((block) => (block.kind === 'steps' ? block.steps : []));
+
+/**
+ * The description on the screen, the ones that the saves made, and the steps
+ * that are saved and not shown yet.
+ */
+function createShown(
+  saveNow: () => ChangeDescription | undefined,
+  isBusy: () => boolean,
+  render: () => void,
+) {
   const ids = createStepIds();
-  const save = createSave();
-  const drafts = new Map<number, Draft>();
-  const starts = new Map<number, Start>();
-  const presses = createPresses();
   /** The steps that this person saved and the page does not show yet. */
   const saved = new Map<number, SeenStep>();
   let shown = ids.newest();
@@ -186,18 +246,6 @@ export function createStepList(first: string) {
   let next: string | undefined;
   /** The last message, until this person starts another action. */
   let told: string | undefined;
-  const blocksOf = createBlocks();
-  const { inTurn, isBusy } = createTurns();
-  const view = createView();
-
-  function render() {
-    const blocks = blocksOf(shown, (id, step) => ({
-      id,
-      ...(saved.get(id) ?? { text: step.text, done: step.done }),
-      typed: drafts.get(id)?.words,
-    }));
-    view.set(blocks);
-  }
 
   function show(description: string) {
     if (holds) {
@@ -214,40 +262,105 @@ export function createStepList(first: string) {
     render();
   }
 
-  const seenNow = (id: number): SeenStep | undefined =>
-    saved.get(id) ?? stepOf(shown, id);
+  return {
+    ids,
+    known: () => shown,
+    savedStep: (id: number) => saved.get(id),
+    show,
+    /** Shows the description that the page has now. */
+    update(description: string) {
+      if (description !== (next ?? shown.description)) show(description);
+    },
+    /** Another action of the person starts. */
+    start() {
+      told = undefined;
+    },
+    /** Keeps the rows in their places while a pointer is down. */
+    hold() {
+      holds += 1;
+      told = undefined;
+    },
+    release() {
+      holds -= 1;
+      if (holds) return;
+      const description = next;
+      next = undefined;
+      if (description !== undefined) show(description);
+    },
+    /**
+     * Runs one operation on the newest description. Answers null after a failure.
+     * The page can ask for the change of one description more than one time.
+     */
+    async run(
+      operation: Parameters<typeof ids.apply>[0],
+      words?: string,
+      id?: number,
+    ): Promise<Outcome> {
+      const results = new Map<string, StepChange>();
+      let arrived = arrivals;
+      const result = await saveNow()?.(
+        (description) => {
+          arrived = arrivals;
+          const change =
+            results.get(description) ?? ids.apply(operation, description);
+          results.set(description, change);
+          return change;
+        },
+        { words, told },
+      );
+      if (!result) return null;
+      told = result.message ?? told;
+      // A description that came during the save already has this change.
+      if (arrived !== arrivals) return result;
+      ids.take(result.description);
+      if (shown.description === result.description) saved.clear();
+      else if (id !== undefined)
+        saved.set(id, stepOf(ids.newest(), id) ?? { text: '', done: false });
+      return result;
+    },
+  };
+}
 
-  /**
-   * Runs one operation on the newest description. Answers null after a failure.
-   * The page can ask for the change of one description more than one time.
-   */
-  async function run(
-    operation: Parameters<typeof ids.apply>[0],
-    words?: string,
-    id?: number,
-  ): Promise<Outcome> {
-    const results = new Map<string, StepChange>();
-    let arrived = arrivals;
-    const result = await save.now()?.(
-      (description) => {
-        arrived = arrivals;
-        const change =
-          results.get(description) ?? ids.apply(operation, description);
-        results.set(description, change);
-        return change;
-      },
-      { words, told },
-    );
-    if (!result) return null;
-    told = result.message ?? told;
-    // A description that came during the save already has this change.
-    if (arrived !== arrivals) return result;
-    ids.take(result.description);
-    if (shown.description === result.description) saved.clear();
-    else if (id !== undefined)
-      saved.set(id, stepOf(ids.newest(), id) ?? { text: '', done: false });
-    return result;
+export function createStepList(
+  first: string,
+  /** Hears the typed words that are not saved, after each change of them. */
+  keepTyped: (typed: TypedSteps) => void = () => {},
+) {
+  const save = createSave();
+  const drafts = new Map<number, Draft>();
+  const starts = new Map<number, Start>();
+  const presses = createPresses();
+  const blocksOf = createBlocks();
+  const { inTurn, isBusy } = createTurns();
+  const view = createView();
+  const shown = createShown(save.now, isBusy, render);
+  const { ids } = shown;
+  const news = createNewSteps(
+    (text) => countSteps(shown.known().description, text),
+    tell,
+  );
+
+  function render() {
+    const blocks = blocksOf(shown.known(), (id, step) => ({
+      id,
+      ...(shown.savedStep(id) ?? { text: step.text, done: step.done }),
+      typed: drafts.get(id)?.words,
+    }));
+    view.set(blocks);
   }
+
+  function tell() {
+    keepTyped({
+      steps: Array.from(drafts.values(), ({ words, start }) => ({
+        text: start.text,
+        words,
+      })),
+      added: news.typed(),
+    });
+  }
+
+  const seenNow = (id: number): SeenStep | undefined =>
+    shown.savedStep(id) ?? stepOf(shown.known(), id);
 
   const forgetStart = (id: number) => {
     if (!drafts.has(id) && !starts.get(id)?.saves) starts.delete(id);
@@ -265,7 +378,7 @@ export function createStepList(first: string) {
       const result =
         text === start.text
           ? {}
-          : await run(ids.words(id, words, start), words, id);
+          : await shown.run(ids.words(id, words, start), words, id);
       start.saves -= 1;
       draft.saving = undefined;
       if (result) {
@@ -275,49 +388,54 @@ export function createStepList(first: string) {
       }
       forgetStart(id);
       render();
+      tell();
       return result;
     });
     return draft.saving;
   }
 
   /** Adds a step for each line. Answers false after a failure. */
-  const add = (text: string) =>
-    inTurn(async () => !text.trim() || !!(await run(ids.add(text), text)));
+  const add = async (text: string, kept?: NewStep) =>
+    !text.trim() ||
+    news.follow(
+      text,
+      kept,
+      async () =>
+        !!(await inTurn(() => shown.run(ids.add(text, kept?.known), text))),
+    );
 
-  show(first);
+  function type(id: number, words: string) {
+    const { text = null, done = false } = seenNow(id) ?? {};
+    const start = starts.get(id) ?? { text, done, saves: 0 };
+    starts.set(id, start);
+    drafts.set(id, { words, start });
+    shown.start();
+    render();
+    tell();
+  }
+
+  shown.show(first);
   return {
     view: view.read,
     subscribe: view.subscribe,
     /** The description and the save as the page has them now. */
     update(description: string, change: ChangeDescription | undefined) {
       save.set(change);
-      if (description !== (next ?? shown.description)) show(description);
+      shown.update(description);
     },
-    /** Keeps the rows in their places while a pointer is down. */
-    hold() {
-      holds += 1;
-      told = undefined;
-    },
-    release: () => {
-      holds -= 1;
-      if (holds) return;
-      const description = next;
-      next = undefined;
-      if (description !== undefined) show(description);
-    },
-    type(id: number, words: string) {
-      const { text = null, done = false } = seenNow(id) ?? {};
-      const start = starts.get(id) ?? { text, done, saves: 0 };
-      starts.set(id, start);
-      drafts.set(id, { words, start });
-      told = undefined;
-      render();
-    },
+    hold: () => shown.hold(),
+    release: () => shown.release(),
+    type,
+    /** The text in the field of a new step. */
+    typeNew: news.type,
     /** Takes back the typed words. Answers false when there are none. */
     cancel(id: number) {
       const isTyped = drafts.delete(id);
       forgetStart(id);
-      if (isTyped) render();
+      if (isTyped) {
+        render();
+        tell();
+      }
       return isTyped;
     },
     leave,
@@ -331,12 +449,38 @@ export function createStepList(first: string) {
       const words = leave(id);
       return inTurn(async () => {
         if ((await words) && !isRemoved)
-          await run(ids.done(id, { text, done }), undefined, id);
+          await shown.run(ids.done(id, { text, done }), undefined, id);
         presses.end(id);
         render();
       });
     },
-    add,
+    add: (text: string) => add(text),
+    /** Saves the changed words of each step, for a page that goes away. */
+    leaveAll: () => {
+      for (const id of drafts.keys()) void leave(id);
+    },
+    /**
+     * Saves the words that an earlier page did not save. Answers the ones of
+     * new steps that failed.
+     */
+    async restore({ steps, added }: TypedSteps): Promise<string> {
+      const rows = blocksOfSteps(view.read());
+      const lost = [...added];
+      for (const { text, words } of steps) {
+        const row = rows.find((step) => step.text === text);
+        if (row) {
+          type(row.id, words);
+          void leave(row.id);
+        } else if (stepWords(words)) lost.push({ text: words, known: 0 });
+      }
+      tell();
+      const saves = await Promise.all(
+        lost.map(async (step) =>
+          (await add(step.text, step)) ? [] : [step.text],
+        ),
+      );
+      return saves.flat().join('\n');
+    },
     /**
      * Saves all typed words, and `text` as new steps, before the page takes the
      * save away. Answers false after a failure. Then the list shows only the
@@ -345,7 +489,7 @@ export function createStepList(first: string) {
     keep: (text: string) =>
       save.last(
         () => [...Array.from(drafts.keys(), leave), add(text)],
-        () => show(shown.description),
+        () => shown.show(shown.known().description),
       ),
   };
 }

@@ -29,13 +29,7 @@ function list() {
     selection: { show: () => undefined },
     add: {
       open: true,
-      early: {
-        text: '',
-        description: '',
-        inDescription: false,
-        from: 0,
-        to: 0,
-      },
+      caret: { inDescription: false, from: 0, to: 0 },
       send: (event: AddTaskEvent) => events.push(event),
     },
     commands: {

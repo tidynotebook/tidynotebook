@@ -5,6 +5,7 @@ import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import { FailedTasks } from './failed-tasks.tsx';
 import type { TaskRow } from './lists.ts';
 import { editorBase, saveTask, type LivePage } from './new-tasks.ts';
+import type { KeptRowDraft } from './row-draft.ts';
 import { mayTakeFocus } from './task-focus.ts';
 import { dayOfList } from './use-early-lines.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
@@ -14,9 +15,13 @@ import type { TaskListModel } from './use-task-list.ts';
 export function TaskAddLine({
   page,
   live,
+  draft,
+  close,
 }: {
   page: TaskListModel;
   live: LivePage;
+  draft: KeptRowDraft;
+  close: (restoreFocus: boolean) => void;
 }) {
   const { add, scope } = page;
   const base = editorBase(page);
@@ -25,11 +30,8 @@ export function TaskAddLine({
     <TaskComposer
       editorKey={add.added}
       addedTo={add.addedTo}
-      initialWords={{
-        title: add.early?.text ?? '',
-        description: add.early?.description ?? '',
-      }}
-      caret={add.early ?? undefined}
+      draft={draft}
+      caret={add.caret ?? undefined}
       focus={mayTakeFocus()}
       failed={
         <FailedTasks
@@ -37,7 +39,6 @@ export function TaskAddLine({
           retry={() => add.send({ type: 'retry' })}
         />
       }
-      workspaceId={page.workspaceId}
       workspaces={
         scope.all
           ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
@@ -47,8 +48,9 @@ export function TaskAddLine({
       }
       {...base}
       initialDate={dayOfList(page, page.now)}
-      close={add.close}
+      close={close}
       save={(target, body, words) => {
+        const instant = Date.now();
         saveTask(
           page,
           live,
@@ -58,9 +60,11 @@ export function TaskAddLine({
             ...words,
             accountId: page.accountId,
             workspaceId: page.workspaceId,
+            ended: { instant, day: dayOfList(page, instant), saved: add.saved },
           },
           add.saved,
         );
+        draft.end();
         add.send({ type: 'added' });
       }}
       keep={page.commands.create}
@@ -80,11 +84,10 @@ export function TaskRowEditor({
   const { view, editor, actions, newestTasks } = page;
   const base = editorBase(page);
   const key = taskKey(task);
-  if (!base || !editor.edit) return null;
+  if (!base || !editor.edit?.draft) return null;
   return (
     <TaskInlineEditor
       {...base}
-      workspaceId={task.workspaceId}
       close={() => editor.close(key)}
       complete={(row) =>
         void actions.current.complete(
@@ -95,8 +98,7 @@ export function TaskRowEditor({
       }
       task={page.known.tasks.get(key) ?? task}
       taskZone={view.zoneOf(task)}
-      drafts={editor.drafts}
-      draftDescription={editor.description}
+      draft={editor.edit.draft}
       write={async (seen, command) => {
         if (!(await page.update(seen, command))) return false;
         // The row shows the edit when the editor closes.
@@ -109,9 +111,9 @@ export function TaskRowEditor({
         side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }
       moreDetails={!side.visible || side.overlay}
-      focus={!editor.edit.early || mayTakeFocus('[aria-label="Edit task"]')}
+      focus={!editor.edit.caret || mayTakeFocus('[aria-label="Edit task"]')}
       focusTitle={editor.edit.focusTitle}
-      caret={editor.edit.early}
+      caret={editor.edit.caret}
       isDone={!!editor.edit.done}
       selected={page.selected ? taskKey(page.selected) === key : false}
     />

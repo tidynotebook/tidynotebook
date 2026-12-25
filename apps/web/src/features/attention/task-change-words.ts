@@ -4,6 +4,7 @@ import type {
   TaskDirectoryMember,
   TaskQueueEntry,
 } from '@tidynotebook/sync';
+import { taskDescriptionLimit, taskNameLimit } from '../../lib/task-limits.ts';
 import { dayLabel } from '../tasks/date-labels.ts';
 import { repeatLabel } from '../tasks/repeat-label.ts';
 import { lineEdits } from './merge-lines.ts';
@@ -132,15 +133,23 @@ export function taskChangeText(
   return [`Task: ${name}`, ...whole].join('\n\n');
 }
 
+/** The fields that a change gives to its task. */
+const fieldsOf = (command: QueuedTaskCommand): Fields | null =>
+  command.operation === 'createTask'
+    ? command.body
+    : command.operation === 'updateTask' && command.body.command.kind === 'edit'
+      ? command.body.command.fields
+      : null;
+
+/** The name and the description that the person typed. */
+const typedWords = (command: QueuedTaskCommand): readonly string[] => {
+  const { title, description } = fieldsOf(command) ?? {};
+  return [title, description].flatMap((words) => words || []);
+};
+
 /** Whether a change gives the task to a person who is not a known member. */
 function assignsStranger(command: QueuedTaskCommand, members: Members) {
-  const fields =
-    command.operation === 'createTask'
-      ? command.body
-      : command.operation === 'updateTask' &&
-          command.body.command.kind === 'edit'
-        ? command.body.command.fields
-        : null;
+  const fields = fieldsOf(command);
   return (
     !!fields?.assigneeId &&
     members.length > 0 &&
@@ -148,11 +157,24 @@ function assignsStranger(command: QueuedTaskCommand, members: Members) {
   );
 }
 
+/** Names the words that are over a limit, or nothing. */
+function tooLongCause(command: QueuedTaskCommand): string | undefined {
+  const { title = '', description = '' } = fieldsOf(command) ?? {};
+  const [field, limit] =
+    title.length > taskNameLimit
+      ? (['name', taskNameLimit] as const)
+      : (['description', taskDescriptionLimit] as const);
+  return field === 'name' || description.length > limit
+    ? `The ${field} has more than ${limit.toLocaleString('en')} characters. Copy the text, and add it again with a shorter ${field}.`
+    : undefined;
+}
+
 /** Why the server did not take a change. */
 function refusalCause(
   { command, refusal }: Pick<TaskQueueEntry, 'command' | 'refusal'>,
   members: Members,
 ): string {
+  const tooLong = tooLongCause(command);
   switch (refusal) {
     case 'trashed':
       return 'The task is in Trash. Restore it before you apply this change again.';
@@ -163,10 +185,10 @@ function refusalCause(
     case 'later_completion':
       return 'The task was completed again after this.';
     case 'invalid':
-      if (assignsStranger(command, members))
+      if (!tooLong && assignsStranger(command, members))
         return 'The new assignee is not a member of this workspace.';
   }
-  return 'The task could not accept this change.';
+  return tooLong ?? 'The task could not accept this change.';
 }
 
 /** What Needs attention says about one task change, with its typed words. */
@@ -187,6 +209,8 @@ export function taskChangeWords(
   readonly title: string;
   readonly lines: readonly string[];
   readonly cause: string;
+  /** The words that the person typed, or nothing. */
+  readonly typed: string;
 } {
   return {
     title:
@@ -201,6 +225,7 @@ export function taskChangeWords(
       : failed
         ? 'The server could not process this change after several tries.'
         : refusalCause({ command, refusal }, members),
+    typed: [command, ...waiting].flatMap(typedWords).join('\n\n'),
   };
 }
 

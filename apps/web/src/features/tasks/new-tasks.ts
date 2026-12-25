@@ -25,7 +25,7 @@ export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
     'zone' | 'zoneOf' | 'lastRead' | 'role'
   >;
   readonly selection: Pick<TaskListModel['selection'], 'show'>;
-  readonly add: Pick<TaskListModel['add'], 'open' | 'early' | 'send'>;
+  readonly add: Pick<TaskListModel['add'], 'open' | 'caret' | 'send'>;
   readonly commands: Pick<TaskListModel['commands'], 'create'>;
 };
 
@@ -86,9 +86,11 @@ export function saveTask(
   live: LivePage,
   target: string,
   body: CreateTaskInput,
-  task: UnsavedTask,
+  words: UnsavedTask,
   saved: (() => void) | undefined,
 ): void {
+  const task = { ...words, id: body.id };
+  settleTask(words);
   holdTask(task);
   const turn: Promise<void> = last.then(async () => {
     let role: Role;
@@ -106,7 +108,7 @@ export function saveTask(
       holdTask(failed);
       // Only the full editor has the message beside the field.
       const { add, view } = live.current ?? {};
-      if (add?.open && add.early && view?.role !== 'viewer')
+      if (add?.open && add.caret && view?.role !== 'viewer')
         add.send({ type: 'failed', task: failed });
       else strandTask(failed);
       return;
