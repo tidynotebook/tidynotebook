@@ -77,6 +77,11 @@ await test('the account contract names every browser session operation', () => {
     'ingestClientBatch',
     'addReadOnlyFolder',
     'removeReadOnlyFolder',
+    'createApiKey',
+    'createInvitation',
+    'updateAccount',
+    'updateMailSettings',
+    'removeMailSettings',
   ]);
   const found = [];
   for (const operation of operations) {

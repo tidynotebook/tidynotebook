@@ -25,13 +25,15 @@ post:
   operationId: createInvitation
   summary: Invite one address to make an account.
   description: >-
-    Only an administrator invites. The link goes by mail when the
+    Only a signed-in administrator invites. The link goes by mail when the
     installation has a mail transport. Otherwise the answer holds the link
     once, for the administrator to copy. When the mail service does not take
     the message, no invitation stays, and the answer names the kind of the
     failure.
   tags:
     - administration
+  security:
+    - sessionCookie: []
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
   requestBody:

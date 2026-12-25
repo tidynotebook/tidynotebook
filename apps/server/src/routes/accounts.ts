@@ -202,7 +202,7 @@ export function createAccountHandlers(
       const token = newApiKeySecret();
       const days = readProperty(request.body, 'expiresInDays');
       const key = unwrapDomain(
-        await createApiKey(store, requireActor(request).actor, {
+        await createApiKey(store, requireSessionActor(request).actor, {
           keyId: randomUUID(),
           name: readString(request.body, 'name'),
           tokenDigest: secretDigest.digest(token),
