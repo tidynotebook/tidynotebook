@@ -149,6 +149,10 @@ If you know Markdown, you can type the table with its `|` marks. The marks stay
 on the screen while you write. When you leave the table, the app shows it as a
 table.
 
+If two people change the columns at the same time, the table can become plain
+text. Put the cursor in it, press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> +
+<kbd>P</kbd> and choose **Repair this table**.
+
 ## Add code
 
 Put three backticks and the name of the language on the line before the code.

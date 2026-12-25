@@ -14,6 +14,10 @@ in the folder **Daily notes**.
 To open another day, select the day in the calendar. If the day has no note,
 the app makes one. A dot marks each day that has a note.
 
+To read your daily notes one after the other, open the menu of the note and
+select **Previous daily note** or **Next daily note**. Days without a note are
+skipped. You can also select **Search** and type `previous` or `next`.
+
 To see today's note each time you open the app, open **Settings**, then
 **General**. Set **Open first** to **Today's daily note**.
 

@@ -1,5 +1,6 @@
 type: string
 description: >-
   The Markdown source of one revision. It is stored and returned exactly
-  as it was written, without normalization.
+  as it was written, without normalization. A note holds at most 1048576
+  bytes in UTF-8, so a text with other than ASCII characters is smaller.
 maxLength: 1048576

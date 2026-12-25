@@ -197,7 +197,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/files.ts",
       "match": "function `createFileHandlers`",
-      "size": 373
+      "size": 343
     },
     {
       "rule": "complexity",
