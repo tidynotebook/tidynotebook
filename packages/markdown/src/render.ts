@@ -82,6 +82,7 @@ import type { Highlight } from './highlight.ts';
 import { linearHandlers } from './linear-handlers.ts';
 import { createMarkdownProcessor, parseMarkdown } from './parse.ts';
 import { renderMath } from './math.ts';
+import { sizedImageText } from './image-size.ts';
 import { allowsExternalImage, classifyUrl, sanitizeSchema } from './policy.ts';
 import {
   taskMarkAttributes,
@@ -371,13 +372,18 @@ function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
       }
       if (node.tagName !== 'img') return;
       const source = stringProperty(node, 'src');
-      const alt = stringProperty(node, 'alt') ?? '';
+      const { alt, width } = sizedImageText(stringProperty(node, 'alt') ?? '');
+      const title = stringProperty(node, 'title');
+      const shown = {
+        alt,
+        ...(title === null ? {} : { title }),
+        ...(width === null ? {} : { width }),
+      };
       const target =
         source === null
           ? { kind: 'blocked' as const }
           : classifyUrl(source, options.sourcePath);
       if (target.kind === 'attachment' || target.kind === 'relative') {
-        const title = stringProperty(node, 'title');
         const key = target.kind === 'attachment' ? target.id : target.path;
         // A resolver that answers nothing states that this surface serves no
         // bytes for that reference, so the picture becomes its own text.
@@ -391,7 +397,7 @@ function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
           ]);
           return;
         }
-        node.properties = title === null ? { src, alt } : { src, alt, title };
+        node.properties = { src, ...shown };
         return;
       }
       // An external picture is content, so it renders as a picture. The
@@ -399,14 +405,12 @@ function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
       // and an image element runs no script, so the cost is the request that
       // the reader makes to the host of the picture.
       if (target.kind === 'external' && allowsExternalImage(target.href)) {
-        const title = stringProperty(node, 'title');
         // The referrer never leaves with the request, so the host of the
         // picture learns that somebody asked for it and never which note
         // holds it. The picture loads when the reader reaches it.
         node.properties = {
           src: target.href,
-          alt,
-          ...(title === null ? {} : { title }),
+          ...shown,
           loading: 'lazy',
           referrerPolicy: 'no-referrer',
         };
