@@ -1,4 +1,12 @@
-import { floatingTimeAt, isTaskDue, resolveTaskTime } from '@tidynotebook/core';
+import {
+  floatingTimeAt,
+  isTaskDue,
+  resolveTaskTime,
+  type AutomaticReminderMinutes,
+  type Task,
+  type TaskReminder,
+} from '@tidynotebook/core';
+import type { TaskParser } from './parser.ts';
 
 export function absoluteReminderTime(date: string, input: string) {
   const when = { date, time: input.trim() };
@@ -31,3 +39,88 @@ export function timeBeforeDeadline(
     .find((part) => part.type === 'timeZoneName')?.value;
   return offset ? { ...local, offset } : local;
 }
+
+/** A time of 24 hours, or the time words of the add line, such as "5pm". */
+export function clockTime(
+  input: string,
+  parser: TaskParser | null,
+): string | undefined {
+  const time = input.trim();
+  if (isTaskDue({ date: '2026-01-01', time })) return time;
+  const read = parser?.parseTaskInput(time, {
+    instant: 0,
+    timeZone: 'UTC',
+    dateOrder: 'dmy',
+    members: [],
+  });
+  const [part, ...others] = read?.parts ?? [];
+  return part?.kind === 'time' &&
+    !others.length &&
+    !read?.title &&
+    !read?.issues.length
+    ? part.value
+    : undefined;
+}
+
+type Reminded = Pick<Task, 'due' | 'reminders'>;
+
+/** When a reminder comes, also for a task that no person has. */
+function instantOf(
+  reminder: TaskReminder,
+  { due }: Pick<Task, 'due'>,
+  zone: string,
+  automaticMinutes: AutomaticReminderMinutes,
+): number | null {
+  if (reminder.kind === 'absolute')
+    return resolveTaskTime(reminder.date, reminder.time, zone);
+  const minutes =
+    reminder.kind === 'automatic' ? automaticMinutes : reminder.minutes;
+  if (minutes === null || !due?.time) return null;
+  const deadline = resolveTaskTime(due.date, due.time, zone);
+  return deadline === null ? null : deadline - minutes * 60_000;
+}
+
+const isSame = (one: TaskReminder, other: TaskReminder): boolean =>
+  one.kind === 'absolute'
+    ? other.kind === 'absolute' &&
+      !other.spent &&
+      one.date === other.date &&
+      one.time === other.time
+    : one.kind === 'relative' &&
+      other.kind === 'relative' &&
+      one.minutes === other.minutes;
+
+/** Why the task cannot take a new reminder, or nothing. */
+export function reminderProblem(
+  reminder: TaskReminder,
+  task: Reminded & Pick<Task, 'repeat'>,
+  zone: string,
+  now: number,
+): string | undefined {
+  if (task.reminders.some((other) => isSame(reminder, other)))
+    return 'The task has this reminder already.';
+  const at = instantOf(reminder, task, zone, null);
+  // The next dates of a task that repeats still get a time before the deadline.
+  const comesAgain = reminder.kind === 'relative' && task.repeat;
+  return at !== null && at <= now && !comesAgain
+    ? 'This time is over. Choose a later time.'
+    : undefined;
+}
+
+/** The first reminder is first. The ones with no time are last. */
+export const remindersByTime = (
+  task: Reminded,
+  zone: string,
+  automaticMinutes: AutomaticReminderMinutes,
+): readonly TaskReminder[] =>
+  task.reminders
+    .map((reminder) => ({
+      reminder,
+      at: instantOf(reminder, task, zone, automaticMinutes) ?? Infinity,
+    }))
+    .toSorted((one, two) =>
+      one.at === two.at
+        ? one.reminder.id.localeCompare(two.reminder.id)
+        : one.at - two.at,
+    )
+    .map(({ reminder }) => reminder);
