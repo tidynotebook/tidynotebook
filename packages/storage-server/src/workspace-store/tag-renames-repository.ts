@@ -16,6 +16,7 @@ import type {
 } from '@tidynotebook/core';
 import { tagRenameUndoDays } from '@tidynotebook/core';
 import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import type pg from 'pg';
 import { mostTagsPerNote } from '../note-tags.ts';
 import { files } from '../schema.ts';
 import { tagRenameNotes, tagRenames } from '../tag-renames-schema.ts';
@@ -23,6 +24,7 @@ import type { RepositoryContext } from './context.ts';
 
 const firstFile = '00000000-0000-0000-0000-000000000000';
 const mostRenames = 50;
+const cleanupBatch = 1000;
 
 const states: readonly TagRenameState[] = [
   'renaming',
@@ -38,18 +40,13 @@ function stateOf(value: string): TagRenameState {
   return state;
 }
 
-export function tagRenamesRepository({
-  client,
-  db,
-  workspaceId,
-}: RepositoryContext): TagRenameRepository {
-  const noteOf = (renameId: string, fileId: string) =>
-    and(
-      eq(tagRenameNotes.workspaceId, workspaceId),
-      eq(tagRenameNotes.renameId, renameId),
-      eq(tagRenameNotes.fileId, fileId),
-    );
+export function tagRenamesRepository(
+  context: RepositoryContext,
+): TagRenameRepository {
+  const { client, db, workspaceId } = context;
   return {
+    ...tagRenameChanges(context),
+
     async start(renameId, from, to): Promise<void> {
       await client.query(
         'select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7)',
@@ -159,7 +156,19 @@ export function tagRenamesRepository({
           : [],
       );
     },
+  };
+}
 
+/** The changes of the state of a rename and of its notes. */
+function tagRenameChanges({
+  client,
+  db,
+  workspaceId,
+}: RepositoryContext): Pick<
+  TagRenameRepository,
+  'setState' | 'claim' | 'setNote'
+> {
+  return {
     async setState(
       renameId: string,
       state: TagRenameState,
@@ -205,7 +214,31 @@ export function tagRenamesRepository({
       await db
         .update(tagRenameNotes)
         .set({ state, reason, undoWork, undoEpoch })
-        .where(noteOf(renameId, fileId));
+        .where(
+          and(
+            eq(tagRenameNotes.workspaceId, workspaceId),
+            eq(tagRenameNotes.renameId, renameId),
+            eq(tagRenameNotes.fileId, fileId),
+          ),
+        );
     },
   };
+}
+
+/** Deletes the renames with no undo any more, some rows in each statement. */
+export async function cleanupTagRenames(
+  withClient: <T>(run: (client: pg.PoolClient) => Promise<T>) => Promise<T>,
+): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const { rows } = await withClient((client) =>
+      client.query(
+        'select public.notesapp_cleanup_tag_renames($1) as removed /* not null: removed */',
+        [cleanupBatch],
+      ),
+    );
+    const count = rows[0]?.removed ?? 0;
+    if (count === 0) return total;
+    total += count;
+  }
 }

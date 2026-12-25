@@ -313,33 +313,11 @@ export {
   type NoticeSubscription,
   type SubscriptionRefusal,
 } from './files/notices.ts';
-export {
-  listTagRenameExceptions,
-  listTagRenames,
-  maxRenameExceptionPageSize,
-  previewTagRename,
-  startTagRename,
-  stepTagRename,
-  tagRenameUndoDays,
-  type RenamedNote,
-  type TagName,
-  type TagRename,
-  type TagRenameAction,
-  type TagRenameException,
-  type TagRenameNoteChange,
-  type TagRenameNoteState,
-  type TagRenamePreview,
-  type TagRenameReason,
-  type TagRenameRepository,
-  type TagRenameState,
-  type TagRenameStore,
-  type TagTextRenamer,
-} from './files/tag-rename.ts';
 export { acceptDocumentWork, acceptWithDocuments } from './files/documents.ts';
-export type { TextSlot } from './files/task-boxes.ts';
-export { doubledTaskBoxes } from './files/task-boxes.ts';
+export { doubledTaskBoxes, type TextSlot } from './files/task-boxes.ts';
 export * from './files/backlinks.ts';
 export * from './files/tags.ts';
+export * from './files/tag-rename.ts';
 export type {
   CreateFileInput,
   FolderMember,

@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1042
+      "size": 1039
     },
     {
       "rule": "max-lines-per-function",
@@ -1039,7 +1039,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 203
+      "size": 201
     },
     {
       "rule": "max-lines-per-function",

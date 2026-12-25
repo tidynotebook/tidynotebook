@@ -181,10 +181,12 @@ export type TagRenameStore = WorkspaceStore & Partial<TagFill> & TagTextRenamer;
 export const tagRenameUndoDays = 7;
 /** An undo that started has this time at least for its other steps. */
 const undoStepDays = 1;
-export const maxRenameNotesPerStep = 50;
+const maxRenameNotesPerStep = 50;
 export const maxRenameExceptionPageSize = 100;
 /** One request then answers long before a client stops waiting. */
 const stepMs = 2000;
+/** The first page of a preview is short, because a person waits for it. */
+const firstPageMs = 300;
 const attempts = 3;
 /** The largest edit of one document, and how many of them one note takes. */
 const editsAtOnce = 100;
@@ -762,7 +764,7 @@ export async function previewTagRename(
   let notes = 0;
   let places = 0;
   let read = 0;
-  const end = Date.now() + stepMs;
+  const end = Date.now() + (after === null ? firstPageMs : stepMs);
   while (read < fileIds.length && Date.now() < end) {
     const part = fileIds.slice(read, read + documentsAtOnce);
     const live = await readNotes(store, actor, workspaceId, part);
