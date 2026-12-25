@@ -20,12 +20,14 @@ await test('every other input keeps its type and the settings of the browser', (
 /** An input with the parts that the typed text uses. */
 class Input extends EventTarget {
   maxLength = -1;
-  constructor(
-    public value: string,
-    public selectionStart: number | null,
-    public selectionEnd: number | null,
-  ) {
+  value: string;
+  readonly selectionStart: number | null;
+  readonly selectionEnd: number | null;
+  constructor(value: string, start: number | null, end: number | null) {
     super();
+    this.value = value;
+    this.selectionStart = start;
+    this.selectionEnd = end;
   }
   setRangeText(text: string, start: number, end: number): void {
     this.value = this.value.slice(0, start) + text + this.value.slice(end);

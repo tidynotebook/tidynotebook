@@ -9,7 +9,9 @@ import { holdTyping, type HeldTyping } from './held-typing.ts';
  * `owner` changed or the frame left opens nothing.
  *
  * The text that the person types during the load goes to the field of the
- * dialog that has the focus at its first render.
+ * dialog that has the focus at its first render. After a load that failed,
+ * the text waits for the next try, until the person presses Escape or closes
+ * the message.
  */
 export function useOnDemandView<T>(
   load: () => Promise<ModuleLoad<T>>,
@@ -21,36 +23,48 @@ export function useOnDemandView<T>(
   const [loaded, setLoaded] = useState<{ readonly view: T } | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const held = useRef<HeldTyping | null>(null);
+  const held = useRef<{ readonly typing: HeldTyping; loading: boolean } | null>(
+    null,
+  );
   const release = (): string => {
-    const text = held.current?.end() ?? '';
+    const text = held.current?.typing.end() ?? '';
     held.current = null;
     return text;
   };
   useEffect(
     () => () => {
-      held.current?.end();
+      held.current?.typing.end();
       held.current = null;
     },
     [owner],
   );
-  const request = (): void => {
-    if (held.current !== null) return;
+  const cancel = (): void => {
+    held.current?.typing.focus();
+    release();
     setFailed(false);
+  };
+
+  const request = (): void => {
     if (loaded !== null) {
       setOpen(true);
       onOpen?.();
       return;
     }
-    const asked = holdTyping(label, () => void release());
-    held.current = asked;
-    void load().then((answer) => {
+    held.current ??= { typing: holdTyping(label, cancel), loading: false };
+    const asked = held.current;
+    asked.typing.focus();
+    if (asked.loading) return;
+    asked.loading = true;
+    setFailed(false);
+    void load().then(async (answer) => {
+      await asked.typing.settled();
+      asked.loading = false;
       if (held.current !== asked) return;
-      const text = release();
       if (!answer.ok) {
         setFailed(true);
         return;
       }
+      const text = release();
       // No key can come between the end of the hold and the focus of the
       // dialog, because all of this is one task.
       flushSync(() => {
@@ -67,6 +81,6 @@ export function useOnDemandView<T>(
     setOpen,
     request,
     failed,
-    dismissFailure: () => setFailed(false),
+    dismissFailure: cancel,
   };
 }

@@ -1,5 +1,5 @@
 import { type DialogWidth, Dialog, DialogBody } from './dialog.tsx';
-import { type ReactNode, type RefObject, useId, useLayoutEffect } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId } from 'react';
 import { isTouchInput, typeInFocusedField } from './input-focus.ts';
 import { LoadingState } from './loading.tsx';
 

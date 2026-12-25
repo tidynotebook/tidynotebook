@@ -7,6 +7,7 @@ class Element extends EventTarget {
   className = '';
   type = '';
   autocomplete = '';
+  isConnected = true;
   setAttribute(): void {}
   focus(): void {
     page.activeElement = this;
@@ -53,6 +54,9 @@ afterEach(() => {
   }
 });
 
+const send = (name: string): unknown =>
+  page.activeElement?.dispatchEvent(new Event(name));
+
 function press(key: string, isComposing = false): boolean {
   const event = new Event('keydown', { cancelable: true });
   page.activeElement?.dispatchEvent(Object.assign(event, { key, isComposing }));
@@ -90,4 +94,31 @@ await test('Escape stops the opening, but not while an input method is open', ()
   assert.equal(stopped, 0);
   press('Escape');
   assert.equal(stopped, 1);
+});
+
+await test('the focus comes back to the note after a second try', () => {
+  const note = new Element();
+  note.focus();
+  const held = holdTyping('Search', () => {});
+  const field = page.activeElement;
+  new Element().focus();
+  held.focus();
+  assert.equal(page.activeElement, field);
+  held.end();
+  assert.equal(page.activeElement, note);
+});
+
+await test('the text waits for the end of a word of an input method', async () => {
+  const held = holdTyping('Search', () => {});
+  await held.settled();
+  send('compositionstart');
+  let settled = false;
+  const wait = held.settled().then(() => {
+    settled = true;
+  });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  send('compositionend');
+  await wait;
+  assert.equal(settled, true);
 });

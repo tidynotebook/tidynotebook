@@ -1,3 +1,5 @@
+import { isComposingKey, isTouchInput } from '@tidynotebook/ui';
+
 /**
  * Keeps the keys of a person while the code of a view with a text field loads.
  *
@@ -7,21 +9,35 @@
  * work as in each other field.
  */
 export type HeldTyping = {
+  /** Takes the focus, also again after the person left the field. */
+  readonly focus: () => void;
+  /** Waits until no input method is in the middle of a word. */
+  readonly settled: () => Promise<void>;
   /** Gives the focus back to where it was, and answers the typed text. */
   readonly end: () => string;
 };
 
 /** `cancel` runs when the person presses Escape. */
 export function holdTyping(label: string, cancel: () => void): HeldTyping {
-  const before = document.activeElement;
+  let before = document.activeElement;
+  let composing = false;
   const field = document.createElement('input');
   field.type = 'text';
   field.autocomplete = 'off';
+  field.tabIndex = -1;
+  // The keyboard of a touch screen waits for the field of the view itself.
+  if (isTouchInput()) field.inputMode = 'none';
   field.setAttribute('aria-label', label);
   field.className = 'sr-only fixed left-0 top-0';
+  field.addEventListener('compositionstart', () => {
+    composing = true;
+  });
+  field.addEventListener('compositionend', () => {
+    composing = false;
+  });
   field.addEventListener('keydown', (event) => {
     if (event.key === 'Tab') event.preventDefault();
-    if (event.key !== 'Escape' || event.isComposing) return;
+    if (event.key !== 'Escape' || isComposingKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     cancel();
@@ -29,6 +45,23 @@ export function holdTyping(label: string, cancel: () => void): HeldTyping {
   document.body.append(field);
   field.focus({ preventScroll: true });
   return {
+    focus: () => {
+      const active = document.activeElement;
+      if (active === field) return;
+      if (before === null || !before.isConnected) before = active;
+      field.focus({ preventScroll: true });
+    },
+    settled: () =>
+      new Promise((resolve) => {
+        if (!composing) resolve();
+        // Safari changes the value after this event.
+        else
+          field.addEventListener(
+            'compositionend',
+            () => setTimeout(resolve, 0),
+            { once: true },
+          );
+      }),
     end: () => {
       if (document.activeElement === field && before instanceof HTMLElement)
         before.focus({ preventScroll: true });
