@@ -186,6 +186,31 @@ async function scopeRefusal(
   return refused.length > 0 ? fail('read_only_folder', refused) : null;
 }
 
+/** From when a new link opens its folder, and whether the folder is empty. */
+async function folderStart(
+  { db, workspaceId }: ReadOnlyFolderContext,
+  scope: PublicationScope,
+) {
+  if (scope.kind !== 'folder') return {};
+  const rows = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(
+        eq(files.workspaceId, workspaceId),
+        eq(files.kind, 'note'),
+        eq(files.deleted, false),
+        isNotNull(files.headRevisionId),
+        sql`starts_with(${files.path}, ${scope.path + '/'})`,
+      ),
+    )
+    .limit(1);
+  return {
+    folderSince: sql`clock_timestamp()`,
+    folderEmpty: rows.length === 0,
+  };
+}
+
 /** Builds the owner side of published links over one open transaction. */
 export function publicationsOwnerRepository(
   client: pg.PoolClient,
@@ -287,7 +312,7 @@ export function publicationsOwnerRepository(
           // The default is the start of the transaction, before it waited for
           // the lock. A note could leave the folder in that time.
           createdAt: sql`clock_timestamp()`,
-          folderSince: scope.kind === 'folder' ? sql`clock_timestamp()` : null,
+          ...(await folderStart(context, scope)),
         })
         .returning(linkColumns);
       const row = rows[0];

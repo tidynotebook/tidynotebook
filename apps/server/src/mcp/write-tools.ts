@@ -14,6 +14,7 @@ import {
   isTemplatePath,
   newNoteTemplateText,
   requestDigest,
+  type DomainErrorCode,
 } from '@tidynotebook/core';
 import {
   mapRelativeReferences,
@@ -24,6 +25,7 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
+import { NoteStateFailure } from './note-sections.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {
   fits,
@@ -137,7 +139,7 @@ export async function currentNote(
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');
   const bytes = Buffer.from(text(head, 'document'), 'base64');
-  const source = documents.readText(bytes);
+  const source = documentText(bytes);
   if (source !== text(head, 'text'))
     throw new Error('The document and text do not match.');
   return { params, file, head, epoch, bytes, source };
@@ -219,13 +221,24 @@ export function writeTool(
   };
 }
 
+/** The text of a stored document, or the refusal of one that needs too much. */
+export function documentText(bytes: Uint8Array): string {
+  const read = documents.readText(bytes);
+  if (read.ok) return read.value;
+  throw new NoteStateFailure(unsavedText(read.error.code));
+}
+
+/** What a tool says when the text of a note cannot be saved. */
+export function unsavedText(code: DomainErrorCode): string {
+  return code === 'document_too_complex'
+    ? 'The note has too many changes to join in one save. Keep the text as a new note.'
+    : 'The text cannot be saved. Use less text or check its characters and try again.';
+}
+
 export function newNoteDocument(sourceText: string) {
   const source = documents.start('');
   const written = documents.replaceText(source, sourceText);
-  if (!written.ok)
-    throw new ToolFailure(
-      'The text cannot be saved. Use less text or check its characters and try again.',
-    );
+  if (!written.ok) throw new ToolFailure(unsavedText(written.error.code));
   return {
     update: base64(
       documents.delta(written.value.bytes, documents.stateVector(source)),
@@ -511,10 +524,7 @@ const editNote = writeTool(
     if (next === head.source)
       return unchanged(head.params.workspaceId, head.file, head.head);
     const written = documents.replaceText(head.bytes, next);
-    if (!written.ok)
-      throw new ToolFailure(
-        'The text cannot be saved. Use less text or check its characters and try again.',
-      );
+    if (!written.ok) throw new ToolFailure(unsavedText(written.error.code));
     return accepted(
       head.params.workspaceId,
       await writeContract(call, 'updateFile', {

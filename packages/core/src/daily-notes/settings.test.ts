@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ok } from '../files/model.ts';
 import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import type {
   FileRecord,
@@ -65,10 +66,7 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     filesBelow: () => Promise.resolve(new Map()),
     folderLinks: () => ({
       list: () => Promise.resolve([]),
-      keepsNotes: () => Promise.resolve(false),
       follow: () => Promise.resolve(),
-      openAgain: () => Promise.resolve(),
-      checkFilled: () => Promise.resolve(),
     }),
     tasks: () => {
       throw new Error('Unexpected task access.');
@@ -138,13 +136,10 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
       replaceText: () => {
         throw new Error('unused');
       },
-      keepWrittenCharacter: () => {
-        throw new Error('unused');
-      },
       observe: () => new Uint8Array(),
       stateVector: () => new Uint8Array(),
       delta: () => new Uint8Array(),
-      readText: () => '',
+      readText: () => ok(''),
       covers: () => {
         throw new Error('unused');
       },

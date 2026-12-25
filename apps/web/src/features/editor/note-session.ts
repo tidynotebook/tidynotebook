@@ -14,6 +14,7 @@
 import type { NoteDocument, QueueEntry } from '@tidynotebook/sync';
 import { flushUnchangedDraft } from '../../lib/draft-flush.ts';
 import type { HeadingStepInput } from '../../lib/note-auto-name.ts';
+import { noteCloses } from './closing-notes.ts';
 import { createDocumentWorkQueue } from './document-work.ts';
 import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
@@ -116,6 +117,18 @@ async function keepDraftNow(
     );
 }
 
+/** Writes the last words and lets the next open of the note wait for them. */
+function handOverNow(
+  source: NoteSource,
+  work: NoteWork,
+  versions: NoteVersions,
+): void {
+  noteCloses(source.store, source, {
+    ended: versions.saveForAccess(),
+    giveUp: work.giveUp,
+  });
+}
+
 export function createNoteSession<Token>({
   latest,
   opened,
@@ -195,6 +208,7 @@ export function createNoteSession<Token>({
       latest().scanAttachments(readText());
     },
     reopen: () => latest().onReplaced(),
+    handOver: () => handOverNow(latest(), work, versions),
   });
 
   const trash = createNoteTrash({

@@ -18,12 +18,14 @@ import {
   type HeldSaves,
   type Result,
   type RevisionInput,
+  type RequestWork,
 } from './model.ts';
-import type {
-  DocumentService,
-  StoredDocument,
-  StoredSave,
-  WorkspaceTransaction,
+import {
+  type DocumentService,
+  type StoredDocument,
+  type StoredSave,
+  type WorkspaceTransaction,
+  type WorkTally,
 } from './ports.ts';
 
 /**
@@ -40,6 +42,7 @@ async function holdsContent(
   revision: RevisionInput,
   stored: StoredSave,
   document: StoredDocument | undefined,
+  tally: WorkTally,
 ): Promise<boolean> {
   const { content } = revision;
   if (content.kind === 'attachment')
@@ -54,7 +57,7 @@ async function holdsContent(
   if (work.kind === 'none') return true;
   if (work.kind === 'text')
     return stored.digest === (await contentDigest(work.text));
-  const applied = service.apply(document.bytes, work.update);
+  const applied = service.apply(document.bytes, work.update, tally);
   return (
     applied.ok &&
     sameBytes(applied.value.state, service.observe(document.bytes))
@@ -68,6 +71,7 @@ async function isHeld(
   revision: RevisionInput,
   stored: StoredSave,
   document: StoredDocument | undefined,
+  tally: WorkTally,
 ): Promise<boolean> {
   return (
     stored.actorAccountId === actor.accountId &&
@@ -75,7 +79,7 @@ async function isHeld(
     stored.path === revision.path &&
     stored.parents.length === revision.parents.length &&
     stored.parents.every((parent, at) => parent === revision.parents[at]) &&
-    (await holdsContent(service, revision, stored, document))
+    (await holdsContent(service, revision, stored, document, tally))
   );
 }
 
@@ -96,6 +100,7 @@ export async function separateHeldSaves(
   actor: Actor,
   input: ChangesetInput,
   storedIds: readonly string[],
+  work: RequestWork,
 ): Promise<
   Result<{ readonly input: ChangesetInput; readonly held: HeldSaves | null }>
 > {
@@ -110,6 +115,8 @@ export async function separateHeldSaves(
   let cursor = 0n;
   for (const revision of input.revisions) {
     const { fileId } = revision;
+    const open = await work.open(fileId);
+    if (!open.ok) return open;
     const before = lastHeld.get(fileId);
     if (before !== undefined && !filesWithNewWork.has(fileId))
       if (!revision.parents.includes(before))
@@ -119,7 +126,7 @@ export async function separateHeldSaves(
     if (
       stored === undefined ||
       filesWithNewWork.has(fileId) ||
-      !(await isHeld(service, actor, revision, stored, document))
+      !(await isHeld(service, actor, revision, stored, document, work))
     ) {
       filesWithNewWork.add(fileId);
       added.push(revision);

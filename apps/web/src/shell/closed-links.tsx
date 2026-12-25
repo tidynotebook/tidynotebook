@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useFiles } from './files-context.ts';
+import { filledFolders } from './filled-folders.ts';
 
 const ClosedLinksToast = lazy(() =>
   import('./closed-links-toast.tsx').then(
@@ -17,31 +18,32 @@ const ClosedLinksToast = lazy(() =>
 );
 
 /**
- * Tells a person who can publish that a folder link closed, because the notes
- * left the folder. It asks the server only after a folder left the tree.
+ * Tells a person who can publish that a folder link closed, because another
+ * note came in a folder that its notes left. It asks the server only after a
+ * change that can close a link.
  */
 export function ClosedLinks({
   workspaceId,
 }: {
   readonly workspaceId: string;
 }): ReactNode {
-  const { folders, shown } = useFiles();
-  const before = useRef<readonly string[]>([]);
-  const [gone, setGone] = useState<readonly string[]>([]);
+  const { notes, shown } = useFiles();
+  const before = useRef<ReadonlyMap<string, string> | null>(null);
+  const [filled, setFilled] = useState<readonly string[]>([]);
   useEffect(() => {
     if (!shown) return;
-    const held = new Set(folders);
-    const left = before.current.filter((folder) => !held.has(folder));
-    before.current = folders;
-    if (left.length > 0) setGone((now) => [...new Set([...now, ...left])]);
-  }, [folders, shown]);
+    const found =
+      before.current === null ? [] : filledFolders(before.current, notes);
+    before.current = new Map(notes.map(({ fileId, path }) => [fileId, path]));
+    if (found.length > 0) setFilled((now) => [...new Set([...now, ...found])]);
+  }, [notes, shown]);
 
-  return gone.length === 0 ? null : (
+  return filled.length === 0 ? null : (
     <Suspense>
       <ClosedLinksToast
         workspaceId={workspaceId}
-        folders={gone}
-        setFolders={setGone}
+        folders={filled}
+        setFolders={setFilled}
       />
     </Suspense>
   );

@@ -1,65 +1,8 @@
 ALTER TABLE "publications" ADD COLUMN "folder_left_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "publications" ADD COLUMN "folder_since" timestamp with time zone;
+ALTER TABLE "publications" ADD COLUMN "folder_since" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "publications" ADD COLUMN "folder_empty" boolean DEFAULT false NOT NULL;
 --> statement-breakpoint
 -- Written by `pnpm db:functions` from packages/storage-server/functions.
-CREATE OR REPLACE FUNCTION public.notesapp_check_filled_folder(p_workspace_id uuid, p_publication_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$
-DECLARE
-	v_folder text;
-	v_since timestamptz;
-	v_left timestamptz;
-	v_history_removed boolean;
-BEGIN
-	IF coalesce(public.notesapp_member_role(p_workspace_id), '') NOT IN ('owner', 'admin', 'editor') THEN
-		RAISE EXCEPTION 'notesapp: only a member who can change notes checks a folder link'
-			USING ERRCODE = '42501';
-	END IF;
-	SELECT p.scope_path, coalesce(p.folder_since, p.created_at),
-		p.folder_since IS NULL AND EXISTS (
-			SELECT 1 FROM public.purge_markers m
-			WHERE m.workspace_id = p_workspace_id AND m.purged_at > p.created_at
-		)
-	INTO v_folder, v_since, v_history_removed
-	FROM public.publications p
-	WHERE p.workspace_id = p_workspace_id AND p.id = p_publication_id
-		AND p.scope_kind = 'folder' AND p.revoked_at IS NULL
-		AND p.taken_down_at IS NULL AND p.folder_left_at IS NULL
-	FOR UPDATE;
-	SELECT max(p.left_at) INTO v_left
-	FROM (
-		SELECT DISTINCT r.file_id FROM public.revisions r
-		JOIN public.files f
-			ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
-		WHERE r.workspace_id = p_workspace_id AND NOT r.deleted
-			AND starts_with(r.path, v_folder || '/')
-	) seen
-	CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, seen.file_id, v_since) p
-	WHERE NOT p.deleted AND starts_with(p.path, v_folder || '/')
-		AND (p.next_deleted OR NOT starts_with(p.next_path, v_folder || '/'))
-		AND p.left_at > v_since;
-	IF v_left IS NULL AND NOT v_history_removed THEN
-		RETURN;
-	END IF;
-	IF v_left IS NOT NULL AND public.notesapp_notes_were_in_folder(
-		p_workspace_id, v_folder, v_folder,
-		greatest(v_since, v_left - interval '15 minutes'),
-		v_left, NULL, NULL
-	) THEN
-		RETURN;
-	END IF;
-	UPDATE public.publications SET folder_left_at = clock_timestamp()
-	WHERE workspace_id = p_workspace_id AND id = p_publication_id;
-END
-$function$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_check_filled_folder(uuid, uuid) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
---> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_check_filled_folder(uuid, uuid) TO notesapp_app;
---> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_cleanup_publications(p_cutoff timestamp with time zone)
  RETURNS TABLE(expired_links bigint, expired_tickets bigint)
  LANGUAGE plpgsql
@@ -97,16 +40,16 @@ REVOKE ALL ON FUNCTION public.notesapp_cleanup_publications(timestamp with time 
 GRANT EXECUTE ON FUNCTION public.notesapp_cleanup_publications(timestamp with time zone) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_folder_links(p_workspace_id uuid)
- RETURNS TABLE(publication_id uuid, scope_path text, closed boolean)
+ RETURNS TABLE(publication_id uuid, scope_path text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
-	SELECT p.id, p.scope_path, p.folder_left_at IS NOT NULL
+	SELECT p.id, p.scope_path
 	FROM public.publications p
 	WHERE p.workspace_id = p_workspace_id
 		AND public.notesapp_member_role(p_workspace_id) IN ('owner', 'admin', 'editor')
-		AND p.scope_kind = 'folder'
+		AND p.scope_kind = 'folder' AND p.folder_left_at IS NULL
 		AND p.revoked_at IS NULL AND p.taken_down_at IS NULL
 		AND (p.expires_at IS NULL OR p.expires_at > clock_timestamp())
 	ORDER BY p.created_at, p.id
@@ -116,7 +59,7 @@ REVOKE ALL ON FUNCTION public.notesapp_folder_links(uuid) FROM PUBLIC, notesapp_
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_folder_links(uuid) TO notesapp_app;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_follow_folder(p_workspace_id uuid, p_publication_id uuid, p_folder text, p_device_id text)
+CREATE OR REPLACE FUNCTION public.notesapp_follow_folder(p_workspace_id uuid, p_publication_id uuid, p_folder text, p_device_id text, p_arrived uuid[])
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -125,44 +68,101 @@ AS $function$
 DECLARE
 	v_former text;
 	v_since timestamptz;
-	v_now timestamptz := clock_timestamp();
+	v_empty boolean;
+	v_recent timestamptz;
+	v_first_left timestamptz;
+	v_left bigint;
+	v_here uuid[];
+	v_there uuid[];
 BEGIN
 	IF coalesce(public.notesapp_member_role(p_workspace_id), '') NOT IN ('owner', 'admin', 'editor') THEN
 		RAISE EXCEPTION 'notesapp: only a member who can change notes moves a folder link'
 			USING ERRCODE = '42501';
 	END IF;
-	SELECT p.scope_path, coalesce(p.folder_since, p.created_at) INTO v_former, v_since
+	SELECT p.scope_path, coalesce(p.folder_since, p.created_at), p.folder_empty
+	INTO v_former, v_since, v_empty
 	FROM public.publications p
 	WHERE p.workspace_id = p_workspace_id AND p.id = p_publication_id
 		AND p.scope_kind = 'folder' AND p.revoked_at IS NULL
 		AND p.taken_down_at IS NULL AND p.folder_left_at IS NULL
 	FOR UPDATE;
-	IF v_former IS NULL THEN
+	IF NOT FOUND THEN
 		RETURN;
 	END IF;
+
+	v_recent := greatest(v_since, clock_timestamp() - interval '15 minutes');
+	v_here := ARRAY(
+		SELECT f.id FROM public.files f
+		WHERE f.workspace_id = p_workspace_id AND f.kind = 'note'
+			AND NOT f.deleted AND f.head_revision_id IS NOT NULL
+			AND starts_with(f.path, v_former || '/')
+	);
 	IF p_folder <> '' AND NOT starts_with(v_former, p_folder || '/') AND NOT EXISTS (
 		SELECT 1 FROM public.files f
 		WHERE f.workspace_id = p_workspace_id AND f.kind = 'note' AND f.deleted
 			AND f.head_revision_id IS NOT NULL
 			AND starts_with(f.path, p_folder || '/')
-	) AND public.notesapp_notes_were_in_folder(
-		p_workspace_id, p_folder, v_former,
-		greatest(v_since, v_now - interval '15 minutes'), 'infinity',
-		public.notesapp_current_account(), p_device_id
+	) AND NOT EXISTS (
+		-- Such a note holds the link, and this answer needs no history.
+		SELECT 1 FROM public.files f
+		JOIN public.revisions r
+			ON r.workspace_id = f.workspace_id AND r.id = f.head_revision_id
+		WHERE f.workspace_id = p_workspace_id AND f.id = ANY(v_here)
+			AND r.server_time < v_recent
 	) THEN
-		UPDATE public.publications
-		SET scope_path = p_folder, folder_since = v_now
+		v_there := ARRAY(
+			SELECT f.id FROM public.files f
+			WHERE f.workspace_id = p_workspace_id AND f.kind = 'note'
+				AND NOT f.deleted AND f.head_revision_id IS NOT NULL
+				AND starts_with(f.path, p_folder || '/')
+		);
+		SELECT min(o.left_at), count(*) INTO v_first_left, v_left
+		FROM (
+			SELECT max(s.left_at) AS left_at
+			FROM public.notesapp_note_stays(p_workspace_id, v_there, v_former, v_recent) s
+			WHERE s.went_out AND s.left_at > v_recent
+				AND s.left_by = public.notesapp_current_account()
+				AND s.left_with = p_device_id
+			GROUP BY s.file_id
+		) o;
+		IF v_left > 0 AND v_left = cardinality(v_there) AND NOT EXISTS (
+			SELECT 1
+			FROM public.notesapp_note_stays(p_workspace_id, v_here, v_former, v_first_left) s
+			WHERE s.came_at < v_first_left
+				AND (s.left_at IS NULL OR s.left_at >= v_first_left)
+		) THEN
+			UPDATE public.publications
+			SET scope_path = p_folder, folder_since = clock_timestamp(), folder_empty = false
+			WHERE workspace_id = p_workspace_id AND id = p_publication_id;
+			RETURN;
+		END IF;
+	END IF;
+
+	IF cardinality(p_arrived) > 0 AND v_here <@ p_arrived AND cardinality(p_arrived) > (
+		SELECT count(DISTINCT s.file_id)
+		FROM public.notesapp_note_stays(p_workspace_id, p_arrived, v_former, v_since) s
+		WHERE s.left_at > v_since
+	) AND (NOT v_empty OR EXISTS (
+		-- A server without this rule does not clear `folder_empty`.
+		SELECT 1 FROM public.revisions r
+		JOIN public.files f
+			ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
+		WHERE r.workspace_id = p_workspace_id AND r.server_time > v_since
+			AND NOT r.deleted AND starts_with(r.path, v_former || '/')
+			AND r.file_id <> ALL(p_arrived)
+	)) THEN
+		UPDATE public.publications SET folder_left_at = clock_timestamp()
 		WHERE workspace_id = p_workspace_id AND id = p_publication_id;
-	ELSE
-		UPDATE public.publications SET folder_left_at = v_now
+	ELSIF v_empty THEN
+		UPDATE public.publications SET folder_empty = false
 		WHERE workspace_id = p_workspace_id AND id = p_publication_id;
 	END IF;
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_follow_folder(uuid, uuid, text, text) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_follow_folder(uuid, uuid, text, text, uuid[]) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_follow_folder(uuid, uuid, text, text) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_follow_folder(uuid, uuid, text, text, uuid[]) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_list_reports()
  RETURNS TABLE(report_id uuid, publication_id uuid, reason text, note text, sealed_address text, link_state text, created_at timestamp with time zone)
@@ -196,92 +196,47 @@ REVOKE ALL ON FUNCTION public.notesapp_list_reports() FROM PUBLIC, notesapp_app,
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_list_reports() TO notesapp_app;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_note_places(p_workspace_id uuid, p_file_id uuid, p_after timestamp with time zone)
- RETURNS TABLE(path text, deleted boolean, came_at timestamp with time zone, next_path text, next_deleted boolean, left_at timestamp with time zone, left_by uuid, left_with text)
+CREATE OR REPLACE FUNCTION public.notesapp_note_stays(p_workspace_id uuid, p_file_ids uuid[], p_folder text, p_after timestamp with time zone)
+ RETURNS TABLE(file_id uuid, came_at timestamp with time zone, left_at timestamp with time zone, left_by uuid, left_with text, went_out boolean)
  LANGUAGE sql
  STABLE
  SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
-	SELECT r.path, r.deleted, c.server_time,
-		lead(r.path) OVER later, lead(r.deleted) OVER later,
-		lead(c.server_time) OVER later,
-		lead(c.actor_account_id) OVER later, lead(c.device_id) OVER later
-	FROM public.revisions r
-	JOIN public.changesets c
-		ON c.workspace_id = r.workspace_id AND c.id = r.changeset_id
-	WHERE r.workspace_id = p_workspace_id AND r.file_id = p_file_id
-		AND r.server_time >= coalesce((
-			SELECT max(b.server_time) FROM public.revisions b
-			WHERE b.workspace_id = p_workspace_id AND b.file_id = p_file_id
-				AND b.server_time <= p_after
-		), '-infinity')
-		AND NOT EXISTS (
+	SELECT s.file_id, s.came_at, s.left_at, s.left_by, s.left_with, NOT s.next_inside
+	FROM (
+		SELECT r.file_id, c.server_time AS came_at, i.inside,
+			lead(c.server_time) OVER later AS left_at,
+			lead(c.actor_account_id) OVER later AS left_by,
+			lead(c.device_id) OVER later AS left_with,
+			lead(i.inside) OVER later AS next_inside
+		FROM unnest(p_file_ids) n(file_id)
+		CROSS JOIN LATERAL (
+			SELECT coalesce(max(b.server_time), '-infinity') AS at
+			FROM public.revisions b
+			WHERE b.workspace_id = p_workspace_id AND b.file_id = n.file_id
+				AND b.server_time < p_after
+		) start
+		JOIN public.revisions r
+			ON r.workspace_id = p_workspace_id AND r.file_id = n.file_id
+			AND r.server_time >= start.at
+		JOIN public.changesets c
+			ON c.workspace_id = r.workspace_id AND c.id = r.changeset_id
+		CROSS JOIN LATERAL (
+			SELECT NOT r.deleted AND starts_with(r.path, p_folder || '/') AS inside
+		) i
+		WHERE NOT EXISTS (
 			SELECT 1 FROM public.revision_parents e
 			JOIN public.revisions n
 				ON n.workspace_id = e.workspace_id AND n.id = e.child_id
 			WHERE e.workspace_id = r.workspace_id AND e.parent_id = r.id
 				AND n.changeset_id = r.changeset_id
 		)
-	WINDOW later AS (ORDER BY c.cursor)
+		WINDOW later AS (PARTITION BY r.file_id ORDER BY c.cursor)
+	) s
+	WHERE s.inside
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_note_places(uuid, uuid, timestamp with time zone) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_notes_were_in_folder(p_workspace_id uuid, p_folder text, p_former text, p_after timestamp with time zone, p_before timestamp with time zone, p_account_id uuid, p_device_id text)
- RETURNS boolean
- LANGUAGE sql
- STABLE
- SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$
-	SELECT coalesce(bool_and(EXISTS (
-		SELECT 1 FROM public.notesapp_note_places(p_workspace_id, f.id, p_after) p
-		WHERE NOT p.deleted AND starts_with(p.path, p_former || '/')
-			AND (p.next_deleted OR NOT starts_with(p.next_path, p_former || '/'))
-			AND p.came_at < p_before AND p.left_at > p_after
-			AND (p_device_id IS NULL
-				OR (p.left_by = p_account_id AND p.left_with = p_device_id))
-	)), false)
-	FROM public.files f
-	WHERE f.workspace_id = p_workspace_id AND f.kind = 'note'
-		AND NOT f.deleted AND f.head_revision_id IS NOT NULL
-		AND starts_with(f.path, p_folder || '/')
-$function$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_notes_were_in_folder(uuid, text, text, timestamp with time zone, timestamp with time zone, uuid, text) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_open_folder_again(p_workspace_id uuid, p_publication_id uuid, p_limit integer)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$
-BEGIN
-	IF coalesce(public.notesapp_member_role(p_workspace_id), '') NOT IN ('owner', 'admin', 'editor') THEN
-		RAISE EXCEPTION 'notesapp: only a member who can change notes opens a folder link again'
-			USING ERRCODE = '42501';
-	END IF;
-	UPDATE public.publications p
-	SET folder_left_at = NULL, folder_since = clock_timestamp()
-	WHERE p.workspace_id = p_workspace_id AND p.id = p_publication_id
-		AND p.scope_kind = 'folder' AND p.revoked_at IS NULL
-		AND p.taken_down_at IS NULL AND p.folder_left_at IS NOT NULL
-		AND (p.expires_at IS NULL OR p.expires_at > clock_timestamp())
-		AND (
-			SELECT count(*) FROM public.publications o
-			WHERE o.workspace_id = p_workspace_id
-				AND o.revoked_at IS NULL AND o.folder_left_at IS NULL
-		) < p_limit
-		AND public.notesapp_notes_were_in_folder(
-			p_workspace_id, p.scope_path, p.scope_path,
-			greatest(coalesce(p.folder_since, p.created_at),
-				p.folder_left_at - interval '15 minutes'),
-			p.folder_left_at, NULL, NULL);
-END
-$function$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_open_folder_again(uuid, uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
---> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_open_folder_again(uuid, uuid, integer) TO notesapp_app;
+REVOKE ALL ON FUNCTION public.notesapp_note_stays(uuid, uuid[], text, timestamp with time zone) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_publication_by_token(p_token_digest text)
  RETURNS TABLE(publication_id uuid, workspace_id uuid, owner_account_id uuid, scope_kind text, scope_file_id uuid, scope_path text, password_protected boolean, created_at timestamp with time zone, expires_at timestamp with time zone, revoked_at timestamp with time zone)
@@ -354,51 +309,3 @@ AS $function$ SELECT 105; $function$;
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notesapp_schema_version() TO notesapp_app;
---> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_folder_keeps_notes(p_workspace_id uuid, p_publication_id uuid, p_except uuid[])
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$
-	WITH link AS (
-		SELECT p.scope_path || '/' AS prefix,
-			greatest(coalesce(p.folder_since, p.created_at),
-				clock_timestamp() - interval '15 minutes') AS since
-		FROM public.publications p
-		WHERE p.workspace_id = p_workspace_id AND p.id = p_publication_id
-			AND public.notesapp_member_role(p_workspace_id) IN ('owner', 'admin', 'editor')
-	), first_left AS (
-		SELECT min(s.left_at) AS at
-		FROM link l
-		JOIN LATERAL (
-			SELECT DISTINCT r.file_id FROM public.changesets c
-			JOIN public.revisions r
-				ON r.workspace_id = c.workspace_id AND r.changeset_id = c.id
-			JOIN public.files f
-				ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
-			WHERE c.workspace_id = p_workspace_id AND c.server_time > l.since
-				AND (r.deleted OR NOT starts_with(r.path, l.prefix))
-		) recent ON true
-		CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, recent.file_id, l.since) s
-		WHERE NOT s.deleted AND starts_with(s.path, l.prefix)
-			AND (s.next_deleted OR NOT starts_with(s.next_path, l.prefix))
-			AND s.left_at > l.since
-	)
-	SELECT EXISTS (
-		SELECT 1 FROM link l
-		CROSS JOIN first_left o
-		JOIN public.files f ON f.workspace_id = p_workspace_id
-			AND f.kind = 'note' AND NOT f.deleted AND f.head_revision_id IS NOT NULL
-			AND starts_with(f.path, l.prefix) AND f.id <> ALL(p_except)
-		WHERE o.at IS NULL OR EXISTS (
-			SELECT 1 FROM public.notesapp_note_places(p_workspace_id, f.id, o.at) s
-			WHERE NOT s.deleted AND starts_with(s.path, l.prefix)
-				AND s.came_at < o.at AND (s.left_at IS NULL OR s.left_at >= o.at)
-		)
-	)
-$function$;
---> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_folder_keeps_notes(uuid, uuid, uuid[]) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
---> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_folder_keeps_notes(uuid, uuid, uuid[]) TO notesapp_app;

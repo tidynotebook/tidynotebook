@@ -27,8 +27,8 @@ function keyOf({ accountId, workspaceId, fileId }: NoteLoadIdentity): string {
   return JSON.stringify([accountId, workspaceId, fileId]);
 }
 
-/** Adds an editor that closed. The answer removes it. */
-function noteCloses(
+/** Adds an editor that closes. The answer removes it. */
+export function noteCloses(
   store: object,
   identity: NoteLoadIdentity,
   note: ClosingNote,

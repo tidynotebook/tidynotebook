@@ -45,6 +45,7 @@ import { followFolderLinks } from '../publications/follow-folder.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
+import { startWork } from './request-work.ts';
 import {
   fail,
   ok,
@@ -494,6 +495,7 @@ export async function commitChangeset(
       if (!checked.ok) return checked;
       const { input: submitted, heads, known } = checked.value;
       const storedIds = storedRevisions(checked.value);
+      const work = startWork(store.documents);
       const separated =
         storedIds.length === 0 || preconditionMode === 'strict'
           ? ok({ input: submitted, held: null })
@@ -503,6 +505,7 @@ export async function commitChangeset(
               actor,
               submitted,
               storedIds,
+              work,
             );
       if (!separated.ok) return separated;
       const { held } = separated.value;
@@ -551,6 +554,7 @@ export async function commitChangeset(
         heads,
         accepted.revisions,
         restores,
+        work,
       );
       if (!documents.ok) return documents;
 
@@ -567,6 +571,7 @@ export async function commitChangeset(
         },
         digest,
         rebased.value.superseded,
+        work,
       );
       if (!outcome.ok) return outcome;
       await folders.value.follow();

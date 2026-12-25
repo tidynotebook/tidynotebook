@@ -5,52 +5,47 @@
  * the folder arrives as new paths of its notes, in one or more changesets. This
  * rule runs in the transaction of each changeset, after the write.
  *
- * A link can never open more than it did before. It goes to a new folder only
+ * A folder with no notes left can get other notes under the same name, and they
+ * are not for the readers of the link. So the link goes to a new folder only
  * when each note there was on the link a short time ago, which the history of
- * the notes tells. In each other case the link closes when the last note leaves
- * its folder, so a later folder with the old name is not on it.
+ * the notes tells. In each other case it stays, and shows nothing while the
+ * folder has no notes. The first other note that comes then closes it for good.
  */
 import { isBelowFolder } from '../files/path.ts';
 import type { HeadState } from '../files/ports.ts';
 
-/** One folder link that opens its folder, or that closed when the notes left. */
+/** One open folder link. */
 export type FolderLink = {
   readonly publicationId: string;
   readonly path: string;
-  /** Whether the link closed because its last note left the folder. */
-  readonly closed: boolean;
+};
+
+/** What one change did with the notes in the folder of a link. */
+export type FolderChange = {
+  /** The one folder that all the notes that left went to, or `null`. */
+  readonly to: string | null;
+  /** The notes that came into the folder. */
+  readonly arrived: readonly string[];
+  readonly deviceId: string;
 };
 
 /** The reads and writes of the folder links in a workspace transaction. */
 export type FolderLinkRepository = {
-  /** Each folder link that is not revoked, taken down or past its end. */
+  /** Each folder link that is open. */
   list(): Promise<readonly FolderLink[]>;
   /**
-   * Whether the folder of the link still has a note, apart from these files.
-   * After the first part of a rename, a note that comes to the old name is not
-   * a note of the renamed folder.
-   */
-  keepsNotes(link: FolderLink, except: readonly string[]): Promise<boolean>;
-  /**
-   * Takes an open link to the folder `to`, or closes it.
+   * Moves the link to the folder `to`, closes it, or leaves it as it is.
    *
    * The link moves only when each live note in `to` was on it, and left its
    * folder in the last 15 minutes with a change of this account and device. The
-   * clock of the server decides. The link closes when `to` has a note in Trash,
-   * or when it is above the old folder.
+   * clock of the server decides. It does not move while its folder has a note
+   * that was there before them, when `to` has a note in Trash, or when `to` is
+   * above the old folder.
+   *
+   * The link closes when notes come into its empty folder and one of them was
+   * never on it. The first notes of a folder that had none yet do not close it.
    */
-  follow(link: FolderLink, to: string | null, deviceId: string): Promise<void>;
-  /**
-   * Opens a closed link again, when each live note in its folder was on it in
-   * the 15 minutes before it closed, and the workspace is below its limit of
-   * links.
-   */
-  openAgain(link: FolderLink): Promise<void>;
-  /**
-   * Closes an open link when the first notes come into its empty folder, but
-   * notes left the folder before, on a server that did not have this rule.
-   */
-  checkFilled(link: FolderLink): Promise<void>;
+  follow(link: FolderLink, change: FolderChange): Promise<void>;
 };
 
 /** The new state of one file, as far as the links need it. */
@@ -86,7 +81,7 @@ function newFolder(
 }
 
 /**
- * Moves, closes and opens the folder links after a change.
+ * Moves or closes the folder links after a change.
  *
  * `heads` holds the state of the files before the change. A save that only
  * changes the text of a note reads nothing.
@@ -113,28 +108,15 @@ export async function followFolderLinks(
   const links = tx.folderLinks();
   for (const link of await links.list()) {
     const { path: folder } = link;
-    const arrived = tips.filter(
-      ({ tip, old }) => isIn(folder, tip) && !isIn(folder, old),
+    const arrived = tips.flatMap(({ tip, old }) =>
+      isIn(folder, tip) && !isIn(folder, old) ? [tip.fileId] : [],
     );
-    if (link.closed) {
-      if (arrived.some(({ old }) => old !== undefined))
-        await links.openAgain(link);
-      continue;
-    }
     const left = tips.flatMap(({ tip, old }) =>
       old !== undefined && isIn(folder, old) && !isIn(folder, tip)
         ? [{ tip, old }]
         : [],
     );
     if (left.length + arrived.length === 0) continue;
-    // Notes that come in with this change take the place of the ones that
-    // leave, as in a swap of two names. They do not keep the link here.
-    const newHere = arrived.map(({ tip }) => tip.fileId);
-    if (await links.keepsNotes(link, newHere)) continue;
-    if (left.length === 0) {
-      await links.checkFilled(link);
-      continue;
-    }
     const moves = left.flatMap(({ tip, old }) => {
       if (tip.deleted) return [];
       // A device without a connection can give a note a new name, and then the
@@ -144,6 +126,10 @@ export async function followFolderLinks(
       );
       return [{ tip, last: last?.path ?? old.path }];
     });
-    await links.follow(link, newFolder(folder, moves), deviceId);
+    await links.follow(link, {
+      to: newFolder(folder, moves),
+      arrived,
+      deviceId,
+    });
   }
 }

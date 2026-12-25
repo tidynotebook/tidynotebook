@@ -49,7 +49,6 @@ const documents: DocumentService = {
   delta: (bytes) => bytes,
   apply: unused,
   editRanges: unused,
-  keepWrittenCharacter: unused,
   readText: unused,
   covers: unused,
 };
@@ -68,10 +67,7 @@ function fakeStore(code: DomainErrorCode | null, state: Partial<State> = {}) {
     filesBelow: () => Promise.resolve(new Map()),
     folderLinks: () => ({
       list: () => Promise.resolve([]),
-      keepsNotes: () => Promise.resolve(false),
       follow: () => Promise.resolve(),
-      openAgain: () => Promise.resolve(),
-      checkFilled: () => Promise.resolve(),
     }),
     tasks: () => {
       throw new Error('Unexpected task access.');

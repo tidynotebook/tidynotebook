@@ -1,6 +1,10 @@
 import { useContext } from 'react';
 import type { Workspace } from '@tidynotebook/api-client';
-import { type WorkspaceValue, WorkspaceContext } from './workspace-context.ts';
+import {
+  type WorkspaceState,
+  type WorkspaceValue,
+  WorkspaceContext,
+} from './workspace-context.ts';
 
 /**
  * Reads the workspaces of the signed-in account.
@@ -15,7 +19,13 @@ export function useWorkspace(): WorkspaceValue {
 export function useWorkspaceRole(
   workspaceId: string,
 ): Workspace['role'] | undefined {
-  const { state } = useWorkspace();
+  return roleIn(useWorkspace().state, workspaceId);
+}
+
+function roleIn(
+  state: WorkspaceState,
+  workspaceId: string,
+): Workspace['role'] | undefined {
   return state.status === 'ready'
     ? state.workspaces.find(
         (workspace) => workspace.workspaceId === workspaceId,
@@ -30,4 +40,13 @@ export function useWorkspaceRole(
 export function useMayPublish(workspaceId: string): boolean {
   const role = useWorkspaceRole(workspaceId);
   return role !== 'editor' && role !== 'viewer';
+}
+
+/** Whether the person can write in the workspace, as far as this tab knows. */
+export function mayWriteIn(
+  state: WorkspaceState,
+  workspaceId: string | null,
+): boolean {
+  const role = roleIn(state, workspaceId ?? '');
+  return role !== undefined && role !== 'viewer';
 }
