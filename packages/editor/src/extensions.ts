@@ -57,6 +57,8 @@ import { choicesAsOwnSteps } from './completion-step.ts';
 import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
+import { foldControl } from './fold-control.ts';
+import { foldedSections } from './heading-fold.ts';
 import { tableLineKeys } from './table-line-keys.ts';
 
 /** Opens the find panel with its replace field. */
@@ -137,6 +139,9 @@ export function editorCommands(): Extension {
     tableControls(),
     // A list item carries a grip that drags it to a new place.
     listControls(),
+    // A person folds the text below a heading on this device.
+    foldedSections(),
+    foldControl(),
     // A code block carries its language and a copy action.
     codeControls(),
     // `markdown()` registers its own `Enter` handler with high precedence.

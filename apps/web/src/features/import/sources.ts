@@ -1,6 +1,7 @@
 /** The files of an import, from chosen files, a folder, a drop or an archive. */
 import { maxArchiveEntries } from '@tidynotebook/core';
 import { toolEntry } from '@tidynotebook/markdown';
+import { withExportedTasks, type ExportedTasks } from './exported-tasks.ts';
 import { fromOtherApps } from './other-apps.ts';
 import {
   readZip,
@@ -29,7 +30,24 @@ export type SourceFile = {
    */
   readonly origin: number;
   /** Why the file stays out, when that is known before the plan. */
-  readonly refused?: 'zip' | 'trash' | 'damaged' | 'size';
+  readonly refused?:
+    | 'zip'
+    | 'trash'
+    | 'damaged'
+    | 'size'
+    | 'limits'
+    | 'word'
+    | 'password'
+    | 'large'
+    | 'no-text'
+    | 'tasks';
+  /** The parts of the file that do not come into its note. */
+  readonly extras?: readonly string[];
+  /**
+   * Where a long note has parts that stand alone, so that the page can answer
+   * between two of them.
+   */
+  readonly breaks?: readonly number[];
   readonly read: () => Promise<Uint8Array<ArrayBuffer>>;
   /** The file of the disk, which can go on without a copy in memory. */
   readonly file?: Blob;
@@ -41,6 +59,8 @@ export type ImportSource = {
   /** The name of what was chosen, for the name of a new folder. */
   readonly name: string;
   readonly files: readonly SourceFile[];
+  /** The to-dos of an export of this app. */
+  readonly tasks?: ExportedTasks | undefined;
 };
 
 function ofFile(file: File, path: string): SourceFile {
@@ -137,7 +157,8 @@ class Origins {
   }
 }
 
-const isZip = (path: string) => path.toLowerCase().endsWith('.zip');
+/** A backup of Bear and a TextPack are ZIP files with another name. */
+const isZip = (path: string) => /\.(?:zip|bear2?bk|textpack)$/i.test(path);
 
 /**
  * Adds the files of an archive. Notion puts its export into ZIP files inside
@@ -201,6 +222,7 @@ export async function readSource(
       list.add([{ ...ofFile(file, file.name), refused: 'zip' }]);
     }
   }
+  const { files, tasks } = await withExportedTasks(list.files);
   const first =
     input.folders?.[0]?.name ??
     input.files[0]?.webkitRelativePath.split('/')[0] ??
@@ -211,6 +233,7 @@ export async function readSource(
       (input.files.length === 1
         ? (input.files[0]?.name.replace(/\.[^.]+$/, '') ?? '')
         : ''),
-    files: await fromOtherApps(list.files, signal),
+    files: await fromOtherApps(files, signal),
+    tasks,
   };
 }

@@ -6655,7 +6655,7 @@ export const operations: readonly OperationEntry[] = [
                       "type": "null"
                     }
                   ],
-                  "description": "The historic revision that this one restores, or null."
+                  "description": "The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note."
                 }
               }
             }
@@ -7470,9 +7470,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -7865,9 +7862,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -25094,9 +25088,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -30488,9 +30479,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -31391,9 +31379,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [

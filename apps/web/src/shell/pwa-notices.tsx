@@ -46,7 +46,8 @@ function useWaitingUpdate(): boolean {
     let stopUpdateCheck = (): void => {};
     const check = (): void => {
       if (cancelled) return;
-      setWaiting(registration?.waiting != null);
+      // The first worker of a device waits for a moment too. It is no update.
+      setWaiting(registration?.waiting != null && registration.active !== null);
     };
     const watchInstalling = (): void => {
       removeInstalling();

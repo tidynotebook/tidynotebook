@@ -112,7 +112,10 @@ the right shows the to-dos of the note. See
 - **Delete:** open the menu of the note and select **Move to Trash**. If you do
   this with a folder, all its notes go to Trash.
 - **Get it back:** open **Trash** at the bottom left and select **Restore**. The
-  note goes back to its folder.
+  note goes back to its folder. This also works without a connection, if
+  this device holds the text of the note. If
+  another device deletes the same note while your restore waits, the note stays,
+  and you can delete it again.
 - **Delete it permanently:** in **Trash**, open the menu of the note and select
   **Delete for good**. This also deletes the older versions, and you cannot
   undo it. If another device has text of this note that it did not send, that

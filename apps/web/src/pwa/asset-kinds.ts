@@ -7,7 +7,13 @@
  * the first once, so both rules ask this module and cannot disagree.
  */
 
-/** The file kinds that the worker stores and serves. */
+/**
+ * The file kinds that the worker stores and serves.
+ *
+ * `ttf` and `woff` are not here. A style sheet names them after the `.woff2`
+ * file of the same typeface, and each browser that runs this application reads
+ * that one. The build fails when a style sheet does not.
+ */
 export const assetKinds: ReadonlySet<string> = new Set([
   'css',
   'html',
@@ -16,9 +22,7 @@ export const assetKinds: ReadonlySet<string> = new Set([
   'otf',
   'png',
   'svg',
-  'ttf',
   'webmanifest',
-  'woff',
   'woff2',
 ]);
 
