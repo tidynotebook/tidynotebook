@@ -15,27 +15,32 @@ export const openAccountKey = 'notesapp.open-account';
 const endingAccount = 'ends';
 const noAccount = 'none';
 
-/** The same fact for this page alone, when a full storage refused it. */
-let endsHere = false;
+/**
+ * The key when a full storage refused that value. Only this page then knows the
+ * fact, until another tab changes the key.
+ */
+let refused: { readonly key: string | null } | null = null;
 
 /**
  * Whether the person signed out and the server did not end the session yet.
  * The cookie then still names the account that left.
  */
 export function endsAccount(): boolean {
-  return endsHere || readStored(openAccountKey) === endingAccount;
+  const key = readStored(openAccountKey);
+  return key === endingAccount || (refused !== null && refused.key === key);
 }
 
 /** Tells every tab that the person ended the account on this device. */
 export function leaveAccount(): void {
   rememberAccount(null);
   writeStored(openAccountKey, endingAccount);
-  endsHere = readStored(openAccountKey) !== endingAccount;
+  const key = readStored(openAccountKey);
+  refused = key === endingAccount ? null : { key };
 }
 
 /** Tells every tab that the server ended the session of the last account. */
 export function sessionEnded(): void {
-  endsHere = false;
+  refused = null;
   writeStored(openAccountKey, noAccount);
 }
 
