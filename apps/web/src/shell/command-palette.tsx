@@ -59,7 +59,11 @@ import { useNavigate, useParams } from 'react-router';
 import { countBucket } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 
-import { paletteActions, type PaletteFrame } from './palette-actions.ts';
+import {
+  addTask,
+  paletteActions,
+  type PaletteFrame,
+} from './palette-actions.ts';
 import {
   ListMessage,
   PaletteField,
@@ -305,13 +309,8 @@ function PaletteDialog({
       action.run();
       inputRef.current?.focus();
     } else if (action.id === 'add-task' && taskTitle) {
-      const title = encodeURIComponent(taskTitle);
-      closeThen(
-        () =>
-          void navigate(
-            `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${title}`,
-          ),
-      );
+      const path = `/w/${workspaceId}/tasks/${taskList ?? 'inbox'}?add=1&title=${encodeURIComponent(taskTitle)}`;
+      closeThen(() => addTask(frame, path));
     } else closeThen(action.run);
   };
   const more = (row: Row | undefined): boolean => {
