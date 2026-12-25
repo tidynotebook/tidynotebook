@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moveToTrashLabel } from './note-menu.ts';
-import { actionIconNames } from './palette-items.ts';
+import { frameIconNames } from './palette-items.ts';
 import {
   selectionLabel,
   treeActionAllowed,
@@ -97,7 +97,7 @@ await test('every row names a glyph and one term in sentence case', () => {
     treeMenu([noteTarget, folderTarget], false),
   ])
     for (const row of [...menu.rows, ...menu.pinned]) {
-      assert.ok(actionIconNames.includes(row.icon), row.id);
+      assert.ok(frameIconNames.includes(row.icon), row.id);
       assert.match(row.label, /^[A-Z][a-z]/u);
       assert.ok(!row.label.startsWith('Delete'), row.label);
     }
