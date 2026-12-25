@@ -15,7 +15,7 @@ import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { LocalStore } from '@tidynotebook/sync';
 import { noteAddress } from '../../lib/copy-link.ts';
 import { deadlineLabel } from './date-labels.ts';
-import { writableRepeat } from './input.ts';
+import { partFields } from './line-task.ts';
 import { sourceNote } from './note-source.ts';
 import { currentTasks } from './current-tasks.ts';
 import { localDateOrder } from './parser.ts';
@@ -76,52 +76,6 @@ type LineFields = Pick<
   | 'assigneeId'
   | 'occurrenceId'
 >;
-
-/** What the parts of a line say about its task. */
-function partFields(
-  parts: readonly TaskPart[],
-  context: TaskParseContext,
-  accountId: string,
-) {
-  let date: string | undefined;
-  let time: string | undefined;
-  let repeat: LineFields['repeat'] = null;
-  let priority: LineFields['priority'] = 4;
-  let assigneeId = accountId;
-  for (const part of parts)
-    switch (part.kind) {
-      case 'date':
-        date = part.value;
-        break;
-      case 'time':
-        time = part.value;
-        break;
-      case 'relativeTime':
-        ({ date, time } = part.value);
-        break;
-      case 'repeat':
-        repeat = writableRepeat(part.value);
-        break;
-      case 'priority':
-        priority = part.value;
-        break;
-      case 'assignee':
-        assigneeId = part.value;
-    }
-  const zone =
-    context.members.find((member) => member.accountId === assigneeId)
-      ?.timeZone ?? context.timeZone;
-  date ??=
-    repeat?.anchor ??
-    (time === undefined
-      ? undefined
-      : floatingTimeAt(context.instant, zone).date);
-  const due: TaskDue | null =
-    date === undefined
-      ? null
-      : { date, ...(time === undefined ? {} : { time }) };
-  return { due, repeat, priority, assigneeId, zone };
-}
 
 function isPast(due: TaskDue | null, instant: number, zone: string): boolean {
   if (!due) return false;

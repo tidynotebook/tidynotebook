@@ -27,7 +27,7 @@ const questions: Record<Waiting, string> = {
   unkept:
     'An image is not in its note yet. A sign-out removes it from this device.',
   unwritten:
-    'This device did not store the last words of the open note yet. A sign-out can remove them. Copy them to a safe place first.',
+    'This device did not store your last words yet. A sign-out can remove them. Copy them to a safe place first.',
   unknown:
     'This device cannot say what is still waiting to reach the server. Sign out keeps your work on this device.',
 };
