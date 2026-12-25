@@ -290,6 +290,9 @@ await test('the commands of a to-do wait until its last completions are back', a
   ]);
   assert.deepEqual(run.left, ['long']);
   assert.equal(run.history?.lostTasks, 'waits');
+  assert.deepEqual(run.notices, [
+    { kind: 'tasks-returned', count: 1, kept: 0 },
+  ]);
 });
 
 await test('a bad to-do does not hold back the others of its group', async () => {

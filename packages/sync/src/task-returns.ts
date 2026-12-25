@@ -149,8 +149,7 @@ const afterBusy = (
 type Sent =
   | {
       readonly kind: 'settled';
-      /** The to-dos that the server took. One can go in more requests. */
-      readonly returned: readonly string[];
+      readonly returned: number;
       readonly kept: number;
     }
   | { readonly kind: 'failed' | 'rejected' | 'stopped' }
@@ -240,9 +239,10 @@ export async function returnLostTasks(
         else held.delete(taskId);
       return {
         kind: 'settled',
-        returned: results.flatMap(({ taskId, result }) =>
-          result === 'returned' ? [taskId] : [],
-        ),
+        // A to-do that goes in more requests counts with its last one.
+        returned: results.filter(
+          ({ taskId, result }) => result === 'returned' && !rest.has(taskId),
+        ).length,
         kept: results.filter(
           ({ result }) => result === 'expired' || result === 'refused',
         ).length,
@@ -271,15 +271,15 @@ export async function returnLostTasks(
       tasks.map(({ task }) => ({ taskId: task.id, result: 'refused' })),
     );
     for (const { task } of tasks) held.delete(task.id);
-    return { kind: 'settled', returned: [], kept: 1 };
+    return { kind: 'settled', returned: 0, kept: 1 };
   };
 
-  const returned = new Set<string>();
+  let returned = 0;
   let kept = 0;
   let failures = 0;
   const finish = (outcome: PushOutcome): TaskReturnRun => {
-    if (returned.size + kept > 0)
-      ctx.announce({ kind: 'tasks-returned', count: returned.size, kept });
+    if (returned + kept > 0)
+      ctx.announce({ kind: 'tasks-returned', count: returned, kept });
     if (held.size === 0) history.lostTasks = 'none';
     return { outcome, held };
   };
@@ -292,7 +292,7 @@ export async function returnLostTasks(
       if (sent.kind === 'ended') return finish(sent.outcome);
       if (sent.kind === 'stopped') return finish('done');
       if (sent.kind === 'settled') {
-        for (const taskId of sent.returned) returned.add(taskId);
+        returned += sent.returned;
         kept += sent.kept;
       }
       // One bad to-do must not hold back the others of its group.
