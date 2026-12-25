@@ -8,8 +8,11 @@ import { ParkedSaveRow } from './attention.tsx';
 
 const now = new Date('2026-09-10T12:00:00.000Z');
 
-/** The buttons of the row of one kept text, by their names. */
-function buttonsOf(reason: RecoveryRecord['reason']): string[] {
+/** The row of one kept text. */
+function rowOf(
+  reason: RecoveryRecord['reason'],
+  problem: string | null = null,
+): string {
   const [save] = parkedSaves([
     {
       recoveryId: 'kept',
@@ -27,10 +30,11 @@ function buttonsOf(reason: RecoveryRecord['reason']): string[] {
     },
   ]);
   assert.ok(save);
-  const row = renderToStaticMarkup(
+  return renderToStaticMarkup(
     createElement(ParkedSaveRow, {
       save,
       now,
+      problem,
       onRetry: () => Promise.resolve(),
       onSaveAsNew: () => {},
       onDiscard: () => {},
@@ -39,10 +43,19 @@ function buttonsOf(reason: RecoveryRecord['reason']): string[] {
       upgrade: false,
     }),
   );
-  return [...row.matchAll(/aria-label="([^"]*)"/g)].map(
+}
+
+/** The buttons of the row of one kept text, by their names. */
+const buttonsOf = (reason: RecoveryRecord['reason']): string[] =>
+  [...rowOf(reason).matchAll(/aria-label="([^"]*)"/g)].map(
     ([, name]) => name ?? '',
   );
-}
+
+await test('a row states why its last action did not work', () => {
+  const problem = 'The note is in Trash.';
+  assert.ok(rowOf('save_refused', problem).includes(problem));
+  assert.ok(!rowOf('save_refused').includes('role="alert"'));
+});
 
 await test('only a note that still exists can take its kept text again', () => {
   const retry = 'Retry the save of Plan';
