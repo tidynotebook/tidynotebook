@@ -14,40 +14,38 @@
 export type CoalescedRead = {
   /** Asks for a read: now, or after the read that runs. */
   readonly ask: () => void;
+  /** Settles after a read that saw each change before the last ask. */
+  readonly seen: () => Promise<void>;
   /** Stops the reads: a running read ends, and no later one starts. */
   readonly stop: () => void;
 };
 
 /** Builds the read around `run`, which must settle. */
 export function createCoalescedRead(run: () => Promise<void>): CoalescedRead {
-  let running = false;
-  let again = false;
+  let running: Promise<void> | undefined;
+  let next: Promise<void> | undefined;
   let stopped = false;
-  const start = (): void => {
-    running = true;
-    again = false;
-    void run()
+  const start = (): Promise<void> => {
+    next = undefined;
+    running = run()
       .catch(() => {
         // The read reports its own failure. A failed read still lets the
         // next ask run.
       })
       .finally(() => {
-        running = false;
-        if (again && !stopped) start();
+        running = undefined;
       });
+    return running;
   };
   return {
     ask: () => {
-      if (stopped) return;
-      if (running) {
-        again = true;
-        return;
-      }
-      start();
+      if (stopped || next) return;
+      if (running) next = running.then(() => (stopped ? undefined : start()));
+      else void start();
     },
+    seen: () => next ?? running ?? Promise.resolve(),
     stop: () => {
       stopped = true;
-      again = false;
     },
   };
 }
