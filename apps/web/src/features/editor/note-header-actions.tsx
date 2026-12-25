@@ -14,7 +14,7 @@ import { MoveItemsDialog } from '../folders/folders.tsx';
  * file turns one row into its handler and its glyph.
  *
  * Actions shared with the command palette run the same functions. Each row
- * draws the one glyph of its action from `shell/action-icons.tsx`, so the
+ * draws the one glyph of its action from `shell/every-action-icon.tsx`, so the
  * menu, the palette and the sidebar cannot show three marks for one thing.
  */
 import type { ReactNode } from 'react';
@@ -29,7 +29,7 @@ import {
 import { SaveProblemControl } from './save-problem.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
 import { useDailyNeighbours } from '../daily-notes/use-daily-neighbours.ts';
-import { actionIcon } from '../../shell/action-icons.tsx';
+import { everyActionIcon } from '../../shell/every-action-icon.tsx';
 import { useFavourites } from '../../shell/favourites-context.ts';
 import { HeaderActions } from '../../shell/header-slot.tsx';
 import {
@@ -157,7 +157,7 @@ export function NoteHeaderActions({
       : [
           {
             ...row,
-            icon: actionIcon(row.icon),
+            icon: everyActionIcon(row.icon),
             onIntent: () => {
               if (row.id === 'publish') void PublishDialog.preload();
               if (row.id === 'share') void ShareNoteDialog.preload();
@@ -194,7 +194,7 @@ export function NoteHeaderActions({
                 {
                   id: noteTrashRow.id,
                   label: noteTrashRow.label,
-                  icon: actionIcon(noteTrashRow.icon),
+                  icon: everyActionIcon(noteTrashRow.icon),
                   danger: true,
                   onSelect: onDelete,
                 },

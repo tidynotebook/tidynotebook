@@ -630,6 +630,12 @@ export default defineConfig(({ command }) => ({
               test: /\/packages\/ui\/dist\/(?:choice-controls|fields|field-classes|note-classes|page-icons|strip-classes)\.js$/,
               includeDependenciesRecursively: false,
             },
+            // An open note and the palette draw the glyphs that no start needs.
+            {
+              name: 'later-icons',
+              test: /\/(?:packages\/ui\/dist\/(?:text-icons|table-icons)\.js|src\/shell\/every-action-icon\.tsx)$/,
+              includeDependenciesRecursively: false,
+            },
             // Every start loads the static imports of the entry, so one file
             // for the libraries and one for the application code cost no
             // route more bytes. Each file is compressed alone, and the many
