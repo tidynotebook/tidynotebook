@@ -33,6 +33,7 @@ async function renameFolder() {
   let end: (problem: string | null) => void = () => {};
   let rename: ReturnType<typeof useTreeRename> | null = null;
   let shownName = '';
+  let message: string | null = null;
   function Tree({ notes }: { readonly notes: FilesValue['notes'] }): ReactNode {
     const files = { ...useFiles(), notes, namesInUse: notes };
     const names = useNameWrites(notes, []);
@@ -47,6 +48,7 @@ async function renameFolder() {
       },
       folderMoved: (from, to) => events.push(`moved ${from} ${to}`),
       say: (problem) => {
+        message = problem;
         if (problem !== null) events.push(`say ${problem}`);
       },
       focusRow: (key) => events.push(`focus ${key}`),
@@ -73,14 +75,18 @@ async function renameFolder() {
     show,
     end: (problem: string | null) => act(async () => end(problem)),
     state: () => ({ field: tree().field, name: shownName }),
+    say: (text: string) => (message = text),
+    message: () => message,
   };
 }
 
 await test('a folder shows its new name while the write runs', async () => {
-  const { events, state, end, show } = await renameFolder();
+  const { events, state, end, show, say, message } = await renameFolder();
   assert.deepEqual(state(), { field: null, name: 'Huge' });
   assert.deepEqual(events, ['focus folder:Large', 'write 2']);
+  say('The new name is not saved yet.');
   await end(null);
+  assert.equal(message(), null);
   assert.deepEqual(events.slice(2), ['moved Large Huge']);
   assert.equal(state().name, 'Huge');
   await show('Huge');

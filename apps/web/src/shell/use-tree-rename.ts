@@ -111,6 +111,7 @@ export function useTreeRename({
       }
     }
     if (plan.folder) folderMoved(plan.folder.from, plan.folder.to);
+    say(null);
     kept(plan.folder ? folderRowKey(plan.folder.to) : field.key);
   }
 
