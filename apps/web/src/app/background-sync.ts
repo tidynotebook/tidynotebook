@@ -173,6 +173,7 @@ export function useBackgroundSync(
     // Another tab can add the save, and the rest of an engine can last minutes.
     const unsubscribe = store.subscribe((change) => {
       if (change.accountId !== accountId || change.kind !== 'queue') return;
+      if (change.sending === true) return;
       for (const run of runs)
         if (run.workspaceId === change.workspaceId) run.engine.requestSync();
     });
