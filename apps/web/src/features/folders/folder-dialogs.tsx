@@ -39,7 +39,8 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { FolderField, FolderTreePicker } from './folder-tree-picker.tsx';
 import { applyMoves } from './apply-moves.ts';
-import { RecentTargets, useRecentTargets } from './recent-targets.tsx';
+import { RecentTargets } from './recent-targets.tsx';
+import { useRecentTargets } from './use-recent-targets.ts';
 import {
   createFolderReveal,
   type CreateFolderReveal,
