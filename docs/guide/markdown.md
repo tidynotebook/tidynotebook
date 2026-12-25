@@ -60,6 +60,25 @@ and the line that you write stays in the middle of the screen.
 To leave focus mode, choose **Turn off focus mode**. In a wide window, you can
 also show the sidebar. Focus mode ends when you load the page again.
 
+## Fold a section
+
+Point to a heading and select the arrow at its left. The text below the heading
+hides, up to the next heading of the same level. Select **…** after the heading to
+show the text again.
+
+You can also press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>P</kbd> and choose
+**Fold this section**, **Fold all sections** or **Open all sections**. On a phone,
+use these actions in the search.
+
+A fold changes only what you see on this device. The text of the note stays the
+same, and a print, a copy and a published page have all of it. A section opens by
+itself when a search result, your cursor or your own change goes into it. When
+another person or an app changes the hidden text, the section stays closed.
+
+When you delete a selection that has a closed section in it, the section only
+opens. Delete again to remove it. If you select the whole note, one time is
+sufficient. All sections are open again when you open the note the next time.
+
 ## Add a picture
 
 Paste the picture, or drag it onto the note. You can also select **Attach an
@@ -106,6 +125,12 @@ const answer = 42;
 The app shows colours for JavaScript, TypeScript, JSON, CSS, HTML, XML, Python,
 shell, SQL, Go, Rust, YAML, TOML, Java, Kotlin, Swift, Ruby, PHP, C, C++, C#,
 Dockerfile and Diff.
+
+To change the language, put the cursor in the code and select the name of the
+language at the top right. Choose **Plain text** for code with no language.
+
+In a note, long lines of code wrap. On a published page, a reader can move the
+code to the side or select **Wrap**.
 
 ## Add a diagram, a formula or a note box
 

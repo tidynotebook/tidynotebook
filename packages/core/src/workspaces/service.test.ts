@@ -502,6 +502,22 @@ await test('a lost workspace is made once and records one membership', async () 
   assert.equal(store.spaces.has(space), false);
 });
 
+await test('a workspace that another device deletes meanwhile is told as deleted', async () => {
+  const store = createFakeStore();
+  const deletes: WorkspaceAdminStore = {
+    ...store,
+    workspace: (actor, workspaceId, run) =>
+      store.workspace(actor, workspaceId, (tx) =>
+        run({ ...tx, role: () => Promise.resolve(null) }),
+      ),
+  };
+  const answer = await remakeWorkspace(deletes, actorFor(alice, other), {
+    workspaceId: space,
+    name: 'notes',
+  });
+  assert.equal(answer.ok ? '' : answer.error.code, 'workspace_deleted');
+});
+
 await test('an appearance outside the union is rejected', async () => {
   const store = createFakeStore();
   const bad = await updatePreferences(store, actorFor(alice), {

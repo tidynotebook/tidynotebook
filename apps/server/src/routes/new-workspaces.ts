@@ -2,11 +2,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   createWorkspace,
+  fail,
   readWorkspaceAccess,
   remakeWorkspace,
+  type Result,
   type WorkspaceAdminStore,
   type WorkspaceSummary,
 } from '@tidynotebook/core';
+import { WorkspaceUnavailableError } from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { ForbiddenError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
@@ -33,6 +36,13 @@ export function workspaceBody(
   };
 }
 
+/** The answer when a deletion ends before the new workspace is read. */
+function deletedMeanwhile(error: unknown): Result<never> {
+  if (error instanceof WorkspaceUnavailableError)
+    return fail('workspace_deleted');
+  throw error;
+}
+
 /** Builds the handlers of new and lost workspaces. */
 export function createNewWorkspaceHandlers(
   store: WorkspaceAdminStore,
@@ -48,7 +58,10 @@ export function createNewWorkspaceHandlers(
             'Only the app can make a workspace again. Leave out workspaceId.',
           );
         const { made, workspace } = unwrapDomain(
-          await remakeWorkspace(store, resolved.actor, { workspaceId, name }),
+          await remakeWorkspace(store, resolved.actor, {
+            workspaceId,
+            name,
+          }).catch(deletedMeanwhile),
         );
         return {
           status: made ? 201 : 200,

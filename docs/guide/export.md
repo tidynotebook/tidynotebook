@@ -6,9 +6,10 @@ Your notes are plain Markdown files (`.md`), so many other apps can open them.
 
 ## Bring in your notes
 
-You can import Markdown files (`.md`), text files (`.txt`), pictures, a folder
-of them, or a zip file. If your notes are in another Markdown app, use the
-folder where that app keeps them, or its Markdown export.
+You can import Markdown files (`.md`), text files (`.txt`), Word documents
+(`.docx`), pictures, a folder of them, or a zip file. If your notes are in
+another Markdown app, use the folder where that app keeps them, or its Markdown
+export.
 
 1. **Open the import**
 
@@ -90,6 +91,51 @@ These parts of a note do not come in: PDF files and other files that are not
 pictures, encrypted text, fonts, the colors of text and highlights, and the
 reminders and due dates of tasks. A note keeps the names of the files. Encrypted
 text stays in Evernote.
+
+### Documents from Word
+
+Choose the `.docx` files. Google Docs, LibreOffice and Pages can save a document
+as `.docx` too. Each document becomes one note. The app also does this:
+
+- It keeps the headings, text styles, highlights, links, lists, tables, blocks
+  of code, footnotes and pictures.
+- It changes checkboxes to to-dos, equations to formulas, and the signs of the
+  fonts Symbol and Wingdings to characters.
+- It gives a list with letters or Roman numbers the numbers 1, 2 and 3.
+- It uses the text as it is after the tracked changes.
+- It does not load a picture from the web. The note has a link to it.
+
+These parts of a document do not come in: comments, headers and footers, text
+boxes, hidden text, parts that Word keeps in another file, charts, drawings, the
+table of contents, the numbers of headings, fonts and colors. The preview tells
+you when a document has comments, headers, footers, text boxes, hidden text or
+parts in another file.
+
+If a chart, a drawing, an equation or a symbol cannot come in, the note says so
+at that place, for example _Equation left out_. The note has the name of a
+picture in a format that a browser does not show, such as EMF, WMF or TIFF.
+
+A file with a password and a file in the old `.doc` format do not open. Remove
+the password, or save the file as `.docx`. A note can have 1 MB of text, so a
+longer document stays out. Divide it first.
+
+### Notes from Bear
+
+In Bear, make a backup of your notes. Then choose the `.bear2bk` file. The app
+also does this:
+
+- It puts the notes in the folder `Bear`, and the archived notes in the folder
+  `Archive` below it.
+- It keeps the text, the tags, the pictures and the links between notes.
+- It writes a tag with spaces, such as `#my big plan#`, with hyphens:
+  `#my-big-plan`.
+- It writes in the properties of the note the days when you made and changed it,
+  and if it was pinned.
+- It leaves out the notes in the trash and the notes with a password. Remove the
+  password in Bear first to import such a note.
+
+PDF files and other files that are not pictures stay out, and the report names
+them. TextBundle and TextPack files of other apps, such as Ulysses, work too.
 
 ### Notes from Google Keep
 

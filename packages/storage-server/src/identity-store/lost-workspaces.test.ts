@@ -191,3 +191,20 @@ void test('the limits of a new workspace apply', async () => {
   ]);
   assert.equal(valueOf(await remake(owner, workspaceId)).made, true);
 });
+
+void test('an identifier that the server reserves is refused', async () => {
+  const owner = await signUp(database, 'kim');
+  const reserved = '5e1f7c3a-91d2-4b6e-8a47-00011d1de417';
+  assert.equal(refusalOf(await remake(owner, reserved)), 'workspace_id_taken');
+  assert.equal(await accessOf(owner, reserved), 'unknown');
+});
+
+void test('an account that was removed gets no workspace', async () => {
+  const owner = await signUp(database, 'lea');
+  await database.admin.query(
+    'update accounts set removed_at = now() where id = $1',
+    [owner.accountId],
+  );
+  await assert.rejects(workspaceOf(owner));
+  await assert.rejects(remake(owner, randomUUID()));
+});

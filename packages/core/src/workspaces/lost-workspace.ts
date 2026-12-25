@@ -53,8 +53,10 @@ export async function remakeWorkspace(
   if (outcome === 'taken') return fail('workspace_id_taken');
   return store.workspace(actor, input.workspaceId, async (tx) => {
     const described = await tx.describe();
-    if ((await tx.role()) !== 'owner' || described === null)
-      return fail('forbidden');
+    const role = await tx.role();
+    // Another device of the owner can delete it between the two transactions.
+    if (role === null || described === null) return fail('workspace_deleted');
+    if (role !== 'owner') return fail('forbidden');
     return ok({
       made: outcome === 'made',
       workspace: {

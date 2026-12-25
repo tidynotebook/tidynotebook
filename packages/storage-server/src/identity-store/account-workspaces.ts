@@ -89,6 +89,11 @@ export function accountWorkspaces(
 
     async remakeWorkspace(input) {
       assertUuid(input.workspaceId, 'the workspace');
+      const reserved = await client.query(
+        'select notesapp_reserved_workspace_id($1) as reserved',
+        [input.workspaceId],
+      );
+      if (reserved.rows[0]?.reserved !== false) return 'taken';
       await lockWorkspace(client, input.workspaceId);
       const { rows } = await client.query(
         'select notesapp_remake_workspace($1, $2) as outcome',

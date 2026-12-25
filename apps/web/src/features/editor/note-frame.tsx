@@ -7,6 +7,7 @@ import { ImageViewer } from './image-viewer.tsx';
 import { UpdatingNotice, ViewerNotice } from './live-note.tsx';
 import { NoteNotices } from './note-notices.tsx';
 import { NoteScrollEdges } from './note-scroll-edges.tsx';
+import { CodeLanguageMenu } from './code-language-menu.tsx';
 import { TableMenu } from './table-menu.tsx';
 import type { NoteEditorModel } from './use-note-editor.ts';
 
@@ -19,7 +20,7 @@ export function NoteFrame({
   readonly linkNotice: ReactNode;
 }): ReactNode {
   const { surface, history, upload, image } = note;
-  const { linkPreview, tableMenu } = surface;
+  const { codeLanguage, linkPreview, tableMenu } = surface;
 
   function takeImages(
     event: ClipboardEvent | DragEvent,
@@ -61,6 +62,13 @@ export function NoteFrame({
           request={tableMenu}
           view={note.view}
           onClose={surface.closeTableMenu}
+        />
+      )}
+      {codeLanguage === null ? null : (
+        <CodeLanguageMenu
+          request={codeLanguage}
+          view={note.view}
+          onClose={surface.closeCodeLanguage}
         />
       )}
       {linkPreview === null ? null : (

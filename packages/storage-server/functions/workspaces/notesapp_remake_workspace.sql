@@ -4,7 +4,8 @@
 -- The answer is `made`, `yours` when the caller already owns the workspace,
 -- `deleted` when the caller deleted it, or `taken`. An identifier with any
 -- trace of another workspace is taken: a removal that still runs, or stored
--- objects that wait for one, would remove the content of the new workspace.
+-- objects that wait for one, would remove the content of the new workspace. An
+-- identifier that the server reserves is taken too.
 -- The limits of a new workspace apply.
 CREATE OR REPLACE FUNCTION public.notesapp_remake_workspace(p_workspace_id uuid, p_name text)
  RETURNS text
@@ -19,6 +20,7 @@ BEGIN
     RAISE EXCEPTION 'notesapp: the transaction has no account identity'
       USING ERRCODE = '42501';
   END IF;
+  IF public.notesapp_reserved_workspace_id(p_workspace_id) THEN RETURN 'taken'; END IF;
   PERFORM pg_advisory_xact_lock(hashtext(p_workspace_id::text)::bigint);
   IF public.notesapp_member_role(p_workspace_id) = 'owner' THEN
     RETURN 'yours';

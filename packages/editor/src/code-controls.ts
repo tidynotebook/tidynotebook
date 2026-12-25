@@ -1,5 +1,5 @@
 /**
- * The bar of a code block: its language and a copy action.
+ * The bar of a code block: its language, a menu to change it and a copy action.
  *
  * A bar stands at the top of the card of each code block on the screen, with
  * a copy control at the end. The opening fence line of a fenced block stays
@@ -21,6 +21,10 @@
  * code of the block as the renderer reads it, says Copied for a moment, and
  * tells a screen reader that the code is on the clipboard.
  *
+ * The bar of a fence that the person can change also has the language control
+ * (`code-language.ts`). It shows while the selection is in the block, and with
+ * the pointer or the focus on the bar, so a note at rest looks as its text.
+ *
  * A copy fails one way. When the browser refuses the clipboard, or the parse
  * refuses the note, the control selects the code in the text and says so,
  * and the person copies it with the keyboard. A note that the parse refuses
@@ -40,6 +44,7 @@ import {
 import {
   buttonClassName,
   checkParts,
+  chevronDownParts,
   compactButtonVisualClassName,
   copiedForMs,
   copyControlWords,
@@ -47,8 +52,19 @@ import {
   glyph,
   type CopyState,
 } from '@tidynotebook/ui';
-import { codeBlockDrawn, lineSelected } from './code-block-shape.ts';
+import {
+  codeBlockDrawn,
+  codeSelected,
+  lineSelected,
+} from './code-block-shape.ts';
+import {
+  blockAfter,
+  codeLanguageChoice,
+  codeLanguageLabel,
+  codeLanguageOpener,
+} from './code-language.ts';
 import { markdownGrammarOn } from './grammar-gate.ts';
+import { isHidden } from './heading-fold.ts';
 
 /** One code block that carries a bar. */
 export type CodeBlockBar = {
@@ -208,10 +224,34 @@ export function barsOnScreen(
 /** The class of the glyph inside a control: the 16 px of a control. */
 const glyphClass = 'size-4 shrink-0';
 
+/** The control that opens the languages, and the word on it. */
+function languageControl(): readonly [HTMLButtonElement, HTMLElement] {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `cm-np-code-language ${buttonClassName({
+    variant: 'ghost',
+    size: 'compact',
+    compact: true,
+  })}`;
+  button.setAttribute('aria-haspopup', 'menu');
+  const surface = document.createElement('span');
+  surface.className = compactButtonVisualClassName({
+    variant: 'ghost',
+    size: 'compact',
+    iconOnly: false,
+  });
+  const word = document.createElement('span');
+  surface.append(word, glyph(glyphClass, chevronDownParts));
+  button.append(surface);
+  return [button, word];
+}
+
 /** One bar on the screen, and the block it belongs to. */
 type Bar = {
   readonly element: HTMLElement;
   readonly label: HTMLElement;
+  readonly language: HTMLButtonElement;
+  readonly languageWord: HTMLElement;
   readonly control: HTMLButtonElement;
   readonly surface: HTMLElement;
   readonly word: HTMLElement;
@@ -234,6 +274,8 @@ class CodeControls {
   private readonly view: EditorView;
   private readonly layer: HTMLElement;
   private readonly bars: Bar[] = [];
+  /** The block whose language menu is open, or null. */
+  private menu: { pos: number | null } | null = null;
 
   constructor(view: EditorView) {
     this.view = view;
@@ -244,6 +286,8 @@ class CodeControls {
   }
 
   update(update: ViewUpdate): void {
+    if (this.menu !== null)
+      this.menu.pos = blockAfter(this.menu.pos, update.changes);
     // The bar steps aside while the selection is on the opening fence line.
     if (
       update.docChanged ||
@@ -267,6 +311,9 @@ class CodeControls {
     element.className = 'cm-np-code-bar';
     const label = document.createElement('span');
     label.className = 'cm-np-code-label';
+    const [language, languageWord] = languageControl();
+    const actions = document.createElement('span');
+    actions.className = 'cm-np-code-actions';
     const control = document.createElement('button');
     control.type = 'button';
     control.className = buttonClassName({
@@ -282,11 +329,14 @@ class CodeControls {
     });
     const word = document.createElement('span');
     control.append(surface);
-    element.append(label, control);
+    actions.append(language, control);
+    element.append(label, actions);
     this.layer.append(element);
     const made: Bar = {
       element,
       label,
+      language,
+      languageWord,
       control,
       surface,
       word,
@@ -296,14 +346,41 @@ class CodeControls {
     };
     this.show(made, 'ready');
     // A press keeps the caret and the selection in the text.
-    control.addEventListener('mousedown', (event) => {
+    actions.addEventListener('mousedown', (event) => {
       event.preventDefault();
+    });
+    language.addEventListener('click', () => {
+      this.openLanguages(made);
     });
     control.addEventListener('click', () => {
       this.copy(made);
     });
     this.bars.push(made);
     return made;
+  }
+
+  /** Asks the application for the languages of the block of one bar. */
+  private openLanguages(bar: Bar): void {
+    const { state } = this.view;
+    const open = state.facet(codeLanguageOpener);
+    const at = bar.block?.from;
+    if (open === null || at === undefined || state.readOnly) return;
+    const choice = codeLanguageChoice(state, at);
+    if (choice === null) return;
+    const { top, left, width, height } = bar.language.getBoundingClientRect();
+    const menu = { pos: at };
+    this.menu = menu;
+    open({
+      ...choice,
+      pos: () => menu.pos,
+      anchor: { top, left, width, height },
+      onClose: () => {
+        if (this.menu !== menu) return;
+        this.menu = null;
+        this.schedule();
+      },
+    });
+    this.schedule();
   }
 
   /** Shows one state of the control of a bar: its glyph, word and name. */
@@ -385,6 +462,7 @@ class CodeControls {
         const scroller = view.scrollDOM.getBoundingClientRect();
         const placed: { block: CodeBlockBar; place: Place }[] = [];
         for (const block of blocks) {
+          if (isHidden(view.state, block.from)) continue;
           const { node } = view.domAtPos(block.from);
           const element = node instanceof Element ? node : node.parentElement;
           const line = element?.closest('.cm-line')?.getBoundingClientRect();
@@ -420,6 +498,23 @@ class CodeControls {
             window.clearTimeout(bar.timer);
             this.show(bar, 'ready');
           }
+          const { state } = this.view;
+          bar.language.hidden =
+            !block.fenced ||
+            state.readOnly ||
+            state.facet(codeLanguageOpener) === null;
+          bar.languageWord.textContent = block.label ?? 'Language';
+          bar.language.setAttribute(
+            'aria-label',
+            block.label === null
+              ? codeLanguageLabel
+              : `${block.label}, ${codeLanguageLabel}`,
+          );
+          bar.element.classList.toggle(
+            'cm-np-code-bar-active',
+            this.menu?.pos === block.from ||
+              codeSelected(block, state.selection.main),
+          );
           bar.element.hidden = false;
           // A place on the screen is a measured number, which no class can
           // state, so the layer writes it, as a tooltip of CodeMirror does.
@@ -438,7 +533,18 @@ class CodeControls {
   }
 }
 
+const languageTheme = EditorView.baseTheme({
+  '.cm-np-code-actions': { display: 'flex', marginInlineStart: 'auto' },
+  // On a narrow screen the name can lie over the end of a long fence line.
+  '.cm-np-code-language:not(:hover) > span': {
+    backgroundColor: 'var(--notes-surface)',
+  },
+  '.cm-np-code-language[hidden]': { display: 'none' },
+  '.cm-np-code-bar:not(.cm-np-code-bar-active):not(:hover):not(:focus-within) .cm-np-code-language':
+    { opacity: '0', pointerEvents: 'none' },
+});
+
 /** The bar of every code block on the screen. */
 export function codeControls(): Extension {
-  return ViewPlugin.fromClass(CodeControls);
+  return [ViewPlugin.fromClass(CodeControls), languageTheme];
 }
