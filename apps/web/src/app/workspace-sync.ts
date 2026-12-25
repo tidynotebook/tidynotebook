@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
-import { addAppAccess } from '../lib/app-access-kept.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
@@ -129,8 +128,6 @@ export function useWorkspaceSync(
     let queue: SyncQueue | null = null;
     let connectedBefore = false;
     const onNotice = (notice: SyncNotice): void => {
-      if (notice.kind === 'app-access')
-        addAppAccess(activeAccount, activeWorkspace, notice.news);
       // A paused session cannot send for this account. The lease goes to a
       // tab that can, so a tab of another account is not kept waiting. Consent
       // belongs to the account, so no other tab can send either.

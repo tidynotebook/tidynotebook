@@ -18,7 +18,6 @@ import {
   ok,
   snapshotTtlMs,
   type AcceptedChangeset,
-  type AppAccessChange,
   type AcceptedRevision,
   type Actor,
   type MutationReceipt,
@@ -151,10 +150,10 @@ function readString(
 const isTextList = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 
-/** What a stored outcome says about the connected apps, if it says something. */
-export function appAccessOf(outcome: unknown): {
-  readonly appAccess?: AppAccessChange;
-} {
+/** What an outcome says about the connected apps, if it says something. */
+export function appAccessOf(
+  outcome: unknown,
+): Pick<AcceptedChangeset, 'appAccess'> {
   if (typeof outcome !== 'object' || outcome === null) return {};
   if (!('appAccess' in outcome)) return {};
   const change = outcome.appAccess;
@@ -211,6 +210,20 @@ function parseOutcome(value: unknown): AcceptedChangeset {
     'unexpected',
     'Tidy Notebook: a stored mutation outcome has an unknown shape.',
   );
+}
+
+/** The form of an outcome that a receipt keeps, without bytes. */
+function storedOutcome(outcome: AcceptedChangeset) {
+  return {
+    ...outcome,
+    revisions: outcome.revisions.map((revision) => ({
+      ...revision,
+      acceptedState:
+        revision.acceptedState === null
+          ? null
+          : Buffer.from(revision.acceptedState).toString('base64'),
+    })),
+  };
 }
 
 /** The last submitted revision of each file, which becomes its new head. */
@@ -838,7 +851,7 @@ async function writeChangeset(
     // The receipt stores the moved heads with the outcome, so a retry after a
     // lost answer reports the same superseded heads instead of none.
     superseded: superseded.map((entry) => ({ ...entry })),
-    ...(input.appAccess === undefined ? {} : { appAccess: input.appAccess }),
+    ...appAccessOf(input),
   };
   await db.insert(mutationReceipts).values({
     workspaceId,
@@ -847,16 +860,7 @@ async function writeChangeset(
     requestDigest: digest,
     // A replay answers exactly what the first attempt answered, so the stored
     // outcome keeps the complete accepted state as text.
-    outcome: {
-      ...outcome,
-      revisions: outcome.revisions.map((revision) => ({
-        ...revision,
-        acceptedState:
-          revision.acceptedState === null
-            ? null
-            : Buffer.from(revision.acceptedState).toString('base64'),
-      })),
-    },
+    outcome: storedOutcome(outcome),
   });
 
   // Force the deferred checks now, so a path conflict is an expected outcome

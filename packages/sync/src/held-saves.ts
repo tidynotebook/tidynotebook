@@ -5,11 +5,7 @@
  * and after a restart. A save with the identity of that request, or with a
  * revision of it, is then refused, and nothing in it is wrong.
  */
-import type {
-  AcceptedChangeset,
-  AppAccessChange,
-  ChangesetInput,
-} from '@tidynotebook/core';
+import type { AcceptedChangeset, ChangesetInput } from '@tidynotebook/core';
 import { isServerFailure, type PassFailures } from './failed-tries.ts';
 import type { LocalStore, QueueEntry } from './local-port.ts';
 import type { Problem, QueueNetwork, SyncContext } from './queue.ts';
@@ -56,9 +52,8 @@ export type AppAccessNews = {
 export function appAccessNews({
   revisions,
   appAccess,
-}: {
+}: Pick<AcceptedChangeset, 'appAccess'> & {
   readonly revisions: readonly OpenedFile[];
-  readonly appAccess?: AppAccessChange;
 }): AppAccessNews | null {
   if (appAccess === undefined) return null;
   const paths = new Map(revisions.map(({ fileId, path }) => [fileId, path]));

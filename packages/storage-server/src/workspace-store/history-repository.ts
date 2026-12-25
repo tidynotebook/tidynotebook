@@ -81,6 +81,58 @@ async function revisionApps(
   );
 }
 
+/** The stored saves with these identifiers, each with its changeset. */
+function savedRows(
+  db: RepositoryContext['db'],
+  workspaceId: string,
+  ids: readonly string[],
+) {
+  return db
+    .select({
+      id: revisions.id,
+      fileId: revisions.fileId,
+      path: revisions.path,
+      deleted: revisions.deleted,
+      digest: revisions.contentDigest,
+      size: contents.size,
+      actorAccountId: revisions.actorAccountId,
+      serverTime: revisions.serverTime,
+      message: revisions.message,
+      epoch: revisions.documentEpoch,
+      cursor: changesets.cursor,
+      appAccess: sql<unknown>`${mutationReceipts.outcome}->'appAccess'`,
+    })
+    .from(revisions)
+    .innerJoin(
+      contents,
+      and(
+        eq(contents.workspaceId, revisions.workspaceId),
+        eq(contents.digest, revisions.contentDigest),
+      ),
+    )
+    .innerJoin(
+      changesets,
+      and(
+        eq(changesets.workspaceId, revisions.workspaceId),
+        eq(changesets.id, revisions.changesetId),
+      ),
+    )
+    .leftJoin(
+      mutationReceipts,
+      and(
+        eq(mutationReceipts.workspaceId, changesets.workspaceId),
+        eq(mutationReceipts.actorAccountId, changesets.actorAccountId),
+        eq(mutationReceipts.mutationId, changesets.mutationId),
+      ),
+    )
+    .where(
+      and(
+        eq(revisions.workspaceId, workspaceId),
+        inArray(revisions.id, [...ids]),
+      ),
+    );
+}
+
 /** Builds the history slice of the port over one open transaction. */
 export function historyRepository(
   context: RepositoryContext,
@@ -140,50 +192,7 @@ export function historyRepository(
       const result = new Map<string, StoredSave>();
       if (ids.length === 0) return result;
       for (const id of ids) assertUuid(id, 'a revision');
-      const rows = await db
-        .select({
-          id: revisions.id,
-          fileId: revisions.fileId,
-          path: revisions.path,
-          deleted: revisions.deleted,
-          digest: revisions.contentDigest,
-          size: contents.size,
-          actorAccountId: revisions.actorAccountId,
-          serverTime: revisions.serverTime,
-          message: revisions.message,
-          epoch: revisions.documentEpoch,
-          cursor: changesets.cursor,
-          appAccess: sql<unknown>`${mutationReceipts.outcome}->'appAccess'`,
-        })
-        .from(revisions)
-        .innerJoin(
-          contents,
-          and(
-            eq(contents.workspaceId, revisions.workspaceId),
-            eq(contents.digest, revisions.contentDigest),
-          ),
-        )
-        .innerJoin(
-          changesets,
-          and(
-            eq(changesets.workspaceId, revisions.workspaceId),
-            eq(changesets.id, revisions.changesetId),
-          ),
-        )
-        .leftJoin(
-          mutationReceipts,
-          and(
-            eq(mutationReceipts.workspaceId, changesets.workspaceId),
-            eq(mutationReceipts.actorAccountId, changesets.actorAccountId),
-            eq(mutationReceipts.mutationId, changesets.mutationId),
-          ),
-        )
-        .where(
-          and(
-            eq(revisions.workspaceId, workspaceId),
-            inArray(revisions.id, [...ids]),
-          ),
-        );
+      const rows = await savedRows(db, workspaceId, ids);
       const edges = await db
         .select({
           childId: revisionParents.childId,

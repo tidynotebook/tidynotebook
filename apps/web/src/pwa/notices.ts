@@ -33,6 +33,7 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
+import { addAppAccess } from '../lib/app-access-kept.ts';
 import { isDailyNotePath } from '../lib/daily-note-settings.ts';
 import { readKeptSetting } from '../lib/member-settings.ts';
 import { noteReturn } from '../lib/returned-notes.ts';
@@ -221,6 +222,8 @@ const createTabEngine: typeof createSyncEngine = (
     announce: (notice) => {
       if (notice.kind === 'work-returns')
         noteReturn({ accountId, workspaceId }, notice.count);
+      else if (notice.kind === 'app-access')
+        addAppAccess(accountId, workspaceId, notice.news);
       options?.announce?.(notice);
     },
     keepsName: (path) =>
