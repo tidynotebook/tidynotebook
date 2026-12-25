@@ -429,3 +429,23 @@ await test('a note that becomes too much work stops each of its pages', async ()
   assert.equal(reader.sent.at(-1), 'noteStopped collaboration_off');
   assert.equal(documentReads(), reads);
 });
+
+await test('another request runs between two updates of a room', async () => {
+  const { connect, saved } = openRooms();
+  const { light, second } = writersAtOnePlace();
+  saved.bytes = light;
+  const [clientId] = updateActors(second).clientIds;
+  assert.ok(clientId !== undefined);
+  const writer = connect('writer');
+  await writer.join(clientId);
+  await turn();
+  const order: string[] = [];
+  setImmediate(() => order.push('other request'));
+  await Promise.all(
+    ['update 1', 'update 2'].map(async (name) => {
+      await writer.write(second);
+      order.push(name);
+    }),
+  );
+  assert.deepEqual(order, ['update 1', 'other request', 'update 2']);
+});

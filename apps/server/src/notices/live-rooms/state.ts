@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import type { AwarenessEntry } from '@tidynotebook/storage-server';
 import type { CollaborationStore, Role } from '@tidynotebook/core';
 
@@ -132,9 +133,12 @@ export function stop(
   connection.emit({ kind: 'noteStopped', roomId, reason });
 }
 
-/** Runs one step after the earlier steps of the room. */
+/**
+ * Runs one step after the earlier steps of the room. Other requests run between
+ * two steps.
+ */
 export function serial(room: Room, run: () => Promise<void>): Promise<void> {
   const next = room.work.then(run);
-  room.work = next.catch(() => {});
+  room.work = next.catch(() => {}).then(() => nextTurn());
   return next;
 }

@@ -11,8 +11,8 @@ export const liveBounds = {
   work: {
     total: 8_000_000,
     update: 1_000_000,
-    large: 2_000_000,
-    stored: 4_000_000,
+    large: 500_000,
+    stored: 500_000,
   },
   pendingPerConnection: 40,
   messagesPerSecond: 20,
