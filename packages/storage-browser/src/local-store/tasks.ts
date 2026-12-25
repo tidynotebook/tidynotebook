@@ -17,11 +17,13 @@ import {
   countSeen,
   dropUndo,
   followAnswer,
+  knownFields,
   moveUndo,
   pausedTo,
   pauseUndo,
   resumeUndo,
   taskWithChange,
+  unseenBy,
   type TaskKey,
 } from './task-gaps.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -118,7 +120,7 @@ async function insertCommand(
   {
     place,
     follows,
-    counted = [],
+    counted,
   }: {
     place?: number;
     follows?: string | undefined;
@@ -175,8 +177,10 @@ async function insertCommand(
     ...(follows !== undefined && { follows }),
     ...(taken?.refusal && { uncountedTo: pausedTo }),
   };
-  await tables.taskQueue.add(row);
-  if (follows === undefined) await countSeen(tables, row, counted);
+  const unseen = counted ? await unseenBy(tables, row, counted) : [];
+  const added = { ...row, ...(unseen.length > 0 && { unseen }) };
+  await tables.taskQueue.add(added);
+  if (follows === undefined) await countSeen(tables, added, counted ?? []);
 }
 
 /** Repeats a refused command, replaces it, or drops it. */
@@ -270,6 +274,16 @@ async function storeAnswer(
       ? undefined
       : answer;
   const revision = appliedRevision(accepted);
+  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+  const result =
+    'task' in answer
+      ? {
+          revision: answer.task.revision,
+          isChanged,
+          conflicts: 'conflicts' in answer ? answer.conflicts : [],
+        }
+      : null;
+  const known = knownFields(row, result);
   await tables.taskReceipts.put({
     serverOrigin: row.serverOrigin,
     accountId: row.accountId,
@@ -278,6 +292,7 @@ async function storeAnswer(
     digest: row.digest,
     result: 'kind' in answer ? answer.kind : 'emptied',
     ...(revision !== undefined && { revision }),
+    known,
   });
   const { failed: _tries, ...answered } = row;
   if (refusal !== null) {
@@ -290,14 +305,8 @@ async function storeAnswer(
     await pauseUndo(tables, row);
   } else if (accepted)
     await tables.taskQueue.put({ ...answered, accepted, acceptedAt: nowIso() });
-  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
-  if (refusal !== null && !isChanged) await closeGap(tables, row);
-  else if ('task' in answer)
-    await followAnswer(tables, row, {
-      revision: answer.task.revision,
-      isChanged,
-      conflicts: 'conflicts' in answer ? answer.conflicts : [],
-    });
+  if (refusal !== null && !isChanged) await closeGap(tables, row, known);
+  else if (result) await followAnswer(tables, row, result);
 }
 
 function lostTasksOnDemand(

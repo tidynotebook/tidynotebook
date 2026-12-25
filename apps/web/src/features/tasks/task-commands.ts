@@ -91,7 +91,7 @@ export function createTaskCommands({
         body: { ...ids(mutationId), seenRevision: task.revision, command },
       },
       follows,
-      task.counted,
+      task.counted ?? [],
     );
     rememberRename(task, command);
     return role;

@@ -34,6 +34,8 @@ import {
   databaseAnswer,
   planAnswer,
 } from './database-refusal.ts';
+import { importNoteRefusals } from './import-note-refusals.ts';
+import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
 import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
 export { problemTitles, workspaceInvitationsOffTitle, type ProblemCode };
@@ -291,27 +293,6 @@ export class ImportStateError extends Error {
 }
 
 /**
- * What a person reads when the grammar refuses one note of an import.
- *
- * The import checks every note before its first commit, so no file has an
- * identifier yet. The sentence names the note by its place in the zip file,
- * without the `.md` suffix, so the person can find it, and states what to
- * change in it.
- */
-const importNoteRefusals: Readonly<
-  Record<NoteRefusal, (name: string) => string>
-> = {
-  note_too_large: (name) =>
-    `The note "${name}" in the zip file is too large. Move some of its text to another note, then import again.`,
-  note_too_deep: (name) =>
-    `The note "${name}" in the zip file has too many levels of lists, quotes or HTML. Remove some levels, then import again.`,
-  note_too_many_marks: (name) =>
-    `A paragraph of the note "${name}" in the zip file has too many formatting marks. Divide the paragraph, then import again.`,
-  note_too_many_cells: (name) =>
-    `The tables of the note "${name}" in the zip file have too many cells. Move some rows to another note, then import again.`,
-};
-
-/**
  * A note of an import that the Markdown package refuses.
  *
  * It answers with the problem code of every refused note, and its detail
@@ -390,6 +371,7 @@ const domainStatus: Readonly<
   Record<DomainErrorCode, { status: number; code: ProblemCode }>
 > = {
   ...workspaceStatus,
+  ...tagRenameStatus,
   forbidden: { status: 403, code: 'forbidden' },
   not_found: { status: 404, code: 'not_found' },
   stale_head: { status: 412, code: 'stale_head' },
@@ -484,6 +466,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   api_key_limit:
     'The account keeps 25 API keys. Revoke one before you create another.',
   ...workspaceTitles,
+  ...tagRenameTitles,
   forbidden: 'The actor may not perform this operation.',
   not_found: 'The requested resource does not exist.',
   stale_head:

@@ -272,6 +272,10 @@ await test('only accepted changes go back, and the waiting ones follow the new r
     task: { ...accepted, revision: 7 },
   });
   assert.deepEqual(await seenOf(store), [7, 8]);
+  assert.deepEqual(
+    (await store.tasks.list(...place)).map(({ confirmed }) => confirmed),
+    [{ title: 7 }, { title: 7 }],
+  );
 });
 
 await test('an edit of a part that another person changed since then gives a conflict', async (t) => {

@@ -37,25 +37,96 @@ function taskOf(command: QueuedTaskCommand): string | null {
 const seenOf = ({ body }: QueuedTaskCommand): number | undefined =>
   'seenRevision' in body ? body.seenRevision : undefined;
 
-/** The commands of the same task that wait behind one, in order. */
-async function waitingBehind(
+/** The fields of an edit, which the server compares with the named revision. */
+function comparedFields({
+  operation,
+  body,
+}: QueuedTaskCommand): readonly string[] {
+  if (operation !== 'updateTask') return [];
+  const { command } = body;
+  return command.kind === 'edit' ? Object.keys(command.fields) : ['reminders'];
+}
+
+/** What the server did with one command of a task. */
+export type TaskResult = {
+  readonly revision: number;
+  /** Whether the command raised the revision. */
+  readonly isChanged: boolean;
+  /** The fields that keep the change of another device. */
+  readonly conflicts?: readonly string[];
+};
+
+/**
+ * The last revision whose value of a field the person can know, for each field
+ * of an answered edit.
+ */
+export type KnownFields = Readonly<Partial<Record<string, number>>>;
+
+/**
+ * What the person can know of the fields of an answered edit.
+ *
+ * While an edit waits, the screen shows its value and hides a newer one of
+ * another device. The feed can bring that newer value at any time, and the
+ * revision of the task then includes it. So a later edit of the same field can
+ * state at most the revision that the answered one gave the field. When the
+ * server did not take it, the limit is the revision that the answered one named,
+ * or the one that an earlier change of the same screen gave the field.
+ *
+ * A waiting reminder hides no other one, so it sets no limit.
+ */
+export function knownFields(
+  { command, confirmed = {} }: Pick<TaskQueueRow, 'command' | 'confirmed'>,
+  result: TaskResult | null,
+): KnownFields {
+  const seen = seenOf(command);
+  return Object.fromEntries(
+    comparedFields(command).flatMap((field) => {
+      if (field === 'reminders') return [];
+      if (result && !result.conflicts?.includes(field))
+        return [[field, result.revision]];
+      if (seen === undefined) return [];
+      const known = Math.max(seen, confirmed[field] ?? 0);
+      // The answered edit itself made the next revision with its other fields.
+      const isNext = result?.isChanged && result.revision === known + 1;
+      return [[field, isNext ? result.revision : known]];
+    }),
+  );
+}
+
+/** The last revision that a later edit of the known fields can name. */
+const lastKnown = (command: QueuedTaskCommand, known: KnownFields) =>
+  Math.min(...comparedFields(command).map((field) => known[field] ?? Infinity));
+
+/** The commands of one task that have no answer, in order. */
+async function waitingOf(
+  tables: Tables,
+  { serverOrigin, accountId, workspaceId }: TaskPartition,
+  taskId: string,
+): Promise<readonly TaskQueueRow[]> {
+  return tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId]')
+    .equals([serverOrigin, accountId, workspaceId])
+    .filter(
+      ({ refusal, accepted, command }) =>
+        refusal === null && !accepted && taskOf(command) === taskId,
+    )
+    .sortBy('sequence');
+}
+
+/** The commands of the same task as this one that have no answer. */
+async function waitingOn(
   tables: Tables,
   row: TaskQueueRow,
 ): Promise<readonly TaskQueueRow[]> {
   const task = taskOf(row.command);
-  if (task === null) return [];
-  return tables.taskQueue
-    .where('[serverOrigin+accountId+workspaceId]')
-    .equals([row.serverOrigin, row.accountId, row.workspaceId])
-    .filter(
-      (later) =>
-        later.sequence > row.sequence &&
-        later.refusal === null &&
-        !later.accepted &&
-        taskOf(later.command) === task,
-    )
-    .sortBy('sequence');
+  return task === null ? [] : waitingOf(tables, row, task);
 }
+
+/** The commands of the same task that wait behind one, in order. */
+const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
+  (await waitingOn(tables, row)).filter(
+    ({ sequence }) => sequence > row.sequence,
+  );
 
 async function nameRevision(
   tables: Tables,
@@ -71,6 +142,15 @@ async function nameRevision(
   await tables.taskQueue.put({ ...row, command, digest });
 }
 
+/** Whether the revision that a later command names includes this one. */
+const isCountedBy = (
+  { sequence, mutationId, uncountedTo = 0 }: TaskQueueRow,
+  later: TaskQueueRow,
+) =>
+  sequence < later.sequence &&
+  uncountedTo < later.sequence &&
+  !later.unseen?.includes(mutationId);
+
 /**
  * Takes one command out of the count of the later ones, because the server
  * did not apply it. The undo of the command never counted it.
@@ -78,17 +158,22 @@ async function nameRevision(
 export async function closeGap(
   tables: Tables,
   row: TaskQueueRow,
+  known: KnownFields = {},
 ): Promise<void> {
   if (seenOf(row.command) === undefined) return;
-  for (const later of await waitingBehind(tables, row)) {
+  const waiting = await waitingBehind(tables, row);
+  for (const later of waiting) {
     const seen = seenOf(later.command);
     if (
-      seen !== undefined &&
-      seen > 1 &&
-      later.follows !== row.mutationId &&
-      later.sequence > (row.uncountedTo ?? 0)
+      seen === undefined ||
+      later.follows === row.mutationId ||
+      !isCountedBy(row, later)
     )
-      await nameRevision(tables, later, seen - 1);
+      continue;
+    const between = waiting.filter((one) => isCountedBy(one, later)).length;
+    const read = Math.min(seen - between - 1, lastKnown(later.command, known));
+    const next = Math.max(read, 1) + between;
+    if (next !== seen) await nameRevision(tables, later, next);
   }
 }
 
@@ -106,6 +191,7 @@ export async function countSeen(
   if (seen === undefined) return;
   let read = seen - counted.length;
   let waiting = 0;
+  const limits = new Map<string, number>();
   for (const mutationId of counted) {
     const key = keyOf({ ...row, mutationId });
     const change = await tables.taskQueue.get(key);
@@ -113,14 +199,39 @@ export async function countSeen(
       if ((change.uncountedTo ?? 0) < row.sequence) waiting += 1;
       continue;
     }
-    const { revision, isAssumed } = (await tables.taskReceipts.get(key)) ?? {};
+    const {
+      revision,
+      isAssumed,
+      known = {},
+    } = (await tables.taskReceipts.get(key)) ?? {};
     // Without these limits, the command would state that the person saw a
     // change of another device that came before the counted one, or in its place.
-    if (revision !== undefined && !isAssumed && revision <= read + 1)
-      read = Math.max(read, revision);
+    if (revision !== undefined && !isAssumed) {
+      if (revision <= read + 1) read = Math.max(read, revision);
+      for (const [field, limit] of limits)
+        if (revision === limit + 1) limits.set(field, revision);
+    }
+    for (const field of comparedFields(row.command)) {
+      const limit = known[field];
+      if (limit !== undefined) limits.set(field, limit);
+    }
   }
-  const next = Math.max(read + waiting, 1);
+  const next = Math.max(Math.min(read, ...limits.values()) + waiting, 1);
   if (next !== seen) await nameRevision(tables, row, next);
+}
+
+/** The waiting changes of the same task that a new command does not count. */
+export async function unseenBy(
+  tables: Tables,
+  row: TaskQueueRow,
+  counted: readonly string[],
+): Promise<readonly string[]> {
+  return (await waitingOn(tables, row))
+    .filter(
+      ({ mutationId, uncountedTo }) =>
+        uncountedTo !== pausedTo && !counted.includes(mutationId),
+    )
+    .map(({ mutationId }) => mutationId);
 }
 
 const undosOf = async (tables: Tables, row: TaskQueueRow) =>
@@ -191,21 +302,22 @@ export async function dropUndo(
     }
 }
 
-/** What an edit states about a task, by the fields that the server compares. */
-function editedFields(command: QueuedTaskCommand): readonly string[] | null {
-  if (command.operation !== 'updateTask') return null;
-  const change = command.body.command;
-  return change.kind === 'edit' ? Object.keys(change.fields) : ['reminders'];
+/**
+ * Keeps in a waiting command which revision an answer gave to its fields. The
+ * fields of the answers directly before it have that revision too, because no
+ * other device made a revision between them.
+ */
+function withConfirmed(
+  later: TaskQueueRow,
+  fields: readonly string[],
+  { revision, isChanged }: TaskResult,
+): TaskQueueRow {
+  const confirmed: Record<string, number> = {};
+  for (const [field, known = 0] of Object.entries(later.confirmed ?? {}))
+    confirmed[field] = isChanged && known === revision - 1 ? revision : known;
+  for (const field of fields) confirmed[field] = revision;
+  return Object.keys(confirmed).length > 0 ? { ...later, confirmed } : later;
 }
-
-/** What the server did with one command of a task. */
-export type TaskResult = {
-  readonly revision: number;
-  /** Whether the command raised the revision. */
-  readonly isChanged: boolean;
-  /** The fields that keep the change of another device. */
-  readonly conflicts?: readonly string[];
-};
 
 /**
  * Gives the later commands of a task the revisions that follow the answer to
@@ -216,50 +328,52 @@ export type TaskResult = {
  * device had read then. When the server had a newer change before the answered
  * command, the person did not see that change. The later command then names the
  * new revision only for fields that the answered command edited too, because
- * the server compared these. Any other command names what the person saw, so
- * the server reports a conflict and does not replace unseen words.
+ * the server compared these, or that the answers directly before it edited. Any
+ * other command names what the person saw, so the server reports a conflict and
+ * does not replace unseen words. That is also so for a change from a screen that
+ * is older than what the answered command read.
  */
 export async function followAnswer(
   tables: Tables,
   row: TaskQueueRow,
-  { revision, isChanged, conflicts = [] }: TaskResult,
+  result: TaskResult,
 ): Promise<void> {
+  const { revision, isChanged, conflicts = [] } = result;
   // Every later command names a revision that includes the creation.
   if (row.command.operation === 'createTask') return;
-  const edited = editedFields(row.command)?.filter(
+  const edited = comparedFields(row.command).filter(
     (field) => !conflicts.includes(field),
   );
+  const known = knownFields(row, result);
   const waiting = await waitingBehind(tables, row);
   for (const later of waiting) {
     const laterSeen = seenOf(later.command);
     if (laterSeen === undefined || later.follows === row.mutationId) continue;
-    const counts = ({ sequence, uncountedTo = 0 }: TaskQueueRow) =>
-      sequence < later.sequence && uncountedTo < later.sequence;
-    const between = waiting.filter(counts).length;
-    const read = laterSeen - between - (counts(row) ? 1 : 0);
+    const between = waiting.filter((one) => isCountedBy(one, later)).length;
+    const isCounted = isCountedBy(row, later);
+    const read = laterSeen - between - (isCounted ? 1 : 0);
+    const told = isCounted ? withConfirmed(later, edited, result) : later;
+    const fields = comparedFields(later.command);
+    const isOlder =
+      !!later.unseen?.includes(row.mutationId) &&
+      read < (seenOf(row.command) ?? 0);
     const isSeen =
       read >= revision - (isChanged ? 1 : 0) ||
-      editedFields(later.command)?.every((field) => edited?.includes(field));
-    const next = Math.max(isSeen ? Math.max(read, revision) : read, 1);
-    if (next + between !== laterSeen)
-      await nameRevision(tables, later, next + between);
+      (!isOlder &&
+        fields.length > 0 &&
+        fields.every(
+          (field) =>
+            edited.includes(field) || told.confirmed?.[field] === revision,
+        ));
+    const next = Math.min(
+      isSeen ? Math.max(read, revision) : read,
+      isCounted ? lastKnown(later.command, known) : Infinity,
+    );
+    const seen = Math.max(next, 1) + between;
+    if (seen !== laterSeen) await nameRevision(tables, told, seen);
+    else if (told !== later) await tables.taskQueue.put(told);
   }
 }
-
-/** The later requests of one to-do, in order. */
-const waitingOf = (tables: Tables, partition: TaskPartition, taskId: string) =>
-  tables.taskQueue
-    .where('[serverOrigin+accountId+workspaceId]')
-    .equals([
-      partition.serverOrigin,
-      partition.accountId,
-      partition.workspaceId,
-    ])
-    .filter(
-      (row) =>
-        row.refusal === null && !row.accepted && taskOf(row.command) === taskId,
-    )
-    .sortBy('sequence');
 
 /**
  * Moves the revisions that the waiting commands of a to-do name, after the
@@ -282,16 +396,23 @@ export async function followReturn(
   const isUnseen = (field: string): boolean =>
     JSON.stringify(before?.get(field)) !== JSON.stringify(after?.get(field));
   const undone = new Set<string>();
-  for (const [index, row] of (
-    await waitingOf(tables, partition, device.id)
-  ).entries()) {
+  const waiting = await waitingOf(tables, partition, device.id);
+  for (const row of waiting) {
     if (row.follows !== undefined) undone.add(row.follows);
     const seen = seenOf(row.command);
     if (seen === undefined) continue;
-    const next = editedFields(row.command)?.some(isUnseen)
-      ? 1 + index
+    const confirmed = Object.fromEntries(
+      Object.entries(row.confirmed ?? {}).flatMap(([field, known = 0]) =>
+        isUnseen(field) ? [] : [[field, Math.max(known + moved, 1)]],
+      ),
+    );
+    const told = row.confirmed === undefined ? row : { ...row, confirmed };
+    const between = waiting.filter((one) => isCountedBy(one, row)).length;
+    const next = comparedFields(row.command).some(isUnseen)
+      ? 1 + between
       : Math.max(seen + moved, 1);
-    if (next !== seen) await nameRevision(tables, row, next);
+    if (next !== seen) await nameRevision(tables, told, next);
+    else if (told !== row) await tables.taskQueue.put(told);
   }
   for (const mutationId of undone) {
     const receipt = await tables.taskReceipts.get([
