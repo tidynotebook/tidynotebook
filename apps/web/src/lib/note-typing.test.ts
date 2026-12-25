@@ -149,6 +149,21 @@ await test('another command starts a hold of its own', () => {
   assert.equal(noteWordsFor('note-2')?.take(), 'two');
 });
 
+await test('a slow note does not open after a later command', () => {
+  const slow = holdNoteTyping(newNote);
+  const second = holdNoteTyping(daily);
+  assert.equal(second.opens('note-2'), true);
+  assert.equal(noteWordsFor('note-2')?.take(), '');
+  assert.equal(slow.opens('note-1'), false);
+  const third = holdNoteTyping(newNote);
+  type('gar');
+  assert.equal(second.opens('note-2'), false);
+  second.failed('No.');
+  type('den');
+  assert.equal(third.opens('note-3'), true);
+  assert.equal(noteWordsFor('note-3')?.take(), 'garden');
+});
+
 await test('a click on plain text does not stop the words', () => {
   holdNoteTyping(newNote).opens('note-1');
   type('gar');

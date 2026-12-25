@@ -53,6 +53,7 @@ import {
   parseCachedSettings,
   settingsProblem,
 } from '../../lib/daily-note.ts';
+import { opensNote } from '../../lib/note-typing.ts';
 import { openedDaily, track } from '../../lib/product-analytics.ts';
 import {
   settingsAnswer,
@@ -200,10 +201,10 @@ export function DailyNotesProvider({
           return false;
         }
         const { fileId, made } = note;
+        if (heard?.(fileId, path) === false) return false;
         if (made && templateId !== null && !replace)
           track('template.applied', {});
         openedDaily(fileId, replace);
-        heard?.(fileId, path);
         await navigate(
           `/w/${workspaceId}/notes/${fileId}`,
           made ? { replace, state } : { replace },
@@ -267,7 +268,7 @@ export function DailyNotesProvider({
         stillOnStart,
       })
     )
-      void openDate(today(zone), true);
+      void openDate(today(zone), true, () => !opensNote());
   }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(

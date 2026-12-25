@@ -84,6 +84,8 @@ export type NoteWords = {
 };
 
 let hold: Hold | null = null;
+/** The last hold that started. It can have ended. */
+let latest: Hold | null = null;
 let lost: readonly LostWords[] = [];
 const listeners = new Set<() => void>();
 
@@ -154,6 +156,7 @@ function lose(problem: string): void {
 
 /** A person who still types goes on until the first pause. */
 function fail(failed: Hold, problem: string): void {
+  if (hold !== failed) return;
   failed.problem = problem;
   clearTimeout(failed.timer);
   failed.timer = setTimeout(() => lose(problem), pauseMs);
@@ -224,6 +227,7 @@ export function holdNoteTyping(command: Command): NoteTyping | null {
     changed();
   });
   hold = next;
+  latest = next;
   startLimit();
   document.addEventListener('focusin', keepFocus);
   document.addEventListener('focusout', keepFocusOnClick);
@@ -232,7 +236,8 @@ export function holdNoteTyping(command: Command): NoteTyping | null {
   changed();
   return {
     opens: (fileId) => {
-      if (hold !== next) return hold === null;
+      if (latest !== next) return false;
+      if (hold !== next) return true;
       next.fileId = fileId;
       next.problem = null;
       startLimit();
@@ -240,7 +245,7 @@ export function holdNoteTyping(command: Command): NoteTyping | null {
       return true;
     },
     failed: (problem) => {
-      if (hold === next && next.fileId === null) fail(next, problem);
+      if (next.fileId === null) fail(next, problem);
     },
   };
 }
@@ -262,12 +267,14 @@ export function noteWordsFor(fileId: string): NoteWords | null {
     },
     take: () => (hold === waiting ? endHold() : ''),
     refuse: (problem) => {
-      if (hold !== waiting) return;
-      if (isBlank(wordsOf(waiting))) endHold();
+      if (hold === waiting && isBlank(wordsOf(waiting))) endHold();
       else fail(waiting, problem);
     },
   };
 }
+
+/** Whether a command opens a note now. */
+export const opensNote = (): boolean => hold !== null;
 
 /** Whether words wait that no note has. */
 export const noteWordsWait = (): boolean =>
