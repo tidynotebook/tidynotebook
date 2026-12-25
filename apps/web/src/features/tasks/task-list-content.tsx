@@ -148,7 +148,7 @@ export function TaskListContent({
             editor.edit?.key === taskKey(row.task) &&
             view.store &&
             !commands.readOnly(row.task) ? (
-              <editor.edit.Editor page={page} row={row} />
+              <editor.edit.editors.TaskRowEditor page={page} row={row} />
             ) : null
           }
         >

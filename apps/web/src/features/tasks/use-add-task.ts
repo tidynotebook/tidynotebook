@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { createSearchParams, useLocation, useSearchParams } from 'react-router';
 import { addTaskReducer, closedAddTask } from './add-task.ts';
-import { firstTyped } from './typed-ahead.ts';
 import { changeNoticeMs } from './use-change-notice.ts';
 
 /** The words of a new task that another page hands to the add line. */
@@ -59,7 +58,6 @@ export function useAddTask(
     open: offered && query.has('add'),
   });
   const { open, added, addedTo } = state;
-  const typed = firstTyped(state.typed);
   const offeredWords =
     added === 0
       ? { ...words, title: query.get('title') ?? words.title }
@@ -85,11 +83,7 @@ export function useAddTask(
   }, [offered, query, navigation]);
   return {
     ...state,
-    words: {
-      ...offeredWords,
-      title: offeredWords.title + typed.line,
-      rest: typed.rest,
-    },
+    words: offeredWords,
     send,
     created: (typedNext: string) => {
       const { sharedItem } = words;

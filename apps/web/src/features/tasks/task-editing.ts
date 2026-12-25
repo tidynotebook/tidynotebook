@@ -1,0 +1,3 @@
+/** What the list needs only for a new task or an edit, in one file to load. */
+export { editAnchor, keepEditedRow } from './edit-anchor.ts';
+export { TaskAddLine, TaskRowEditor } from './task-list-editors.tsx';

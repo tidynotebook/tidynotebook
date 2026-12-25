@@ -3,18 +3,17 @@ import { flushSync } from 'react-dom';
 import type { Task } from '@tidynotebook/core';
 import { typeInFocusedField } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
-import { loadEditors, loadedEditors } from './editors-load.ts';
+import { loadEditors, loadedEditors, type Editors } from './editors-load.ts';
 import { holdTaskName, type HeldTaskName } from './held-task-name.ts';
-import { editAnchor, keepEditedRow, type EditAnchor } from './edit-anchor.ts';
+import type { EditAnchor } from './edit-anchor.ts';
 import type { DraftDescription, RowDraft } from './row-draft.ts';
-import type { TaskRowEditor } from './task-list-editors.tsx';
 import type { TaskRow } from './lists.ts';
 import type { TaskGroups } from './task-list-rows.ts';
 
 type RowEdit = {
   readonly key: string;
   readonly anchor: EditAnchor<TaskRow> | null;
-  readonly Editor: typeof TaskRowEditor;
+  readonly editors: Editors;
   readonly focusTitle: boolean;
 };
 
@@ -37,7 +36,9 @@ export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
     /** The description in the open editor. */
     description,
     /** The groups with the edited row in the place where its edit started. */
-    groups: edit ? keepEditedRow(groups, edit.anchor, editRowKey) : groups,
+    groups: edit
+      ? edit.editors.keepEditedRow(groups, edit.anchor, editRowKey)
+      : groups,
     start: (task: Task, focusTitle = true) => {
       const key = taskKey(task);
       // An editor with unsaved changes stays open until the person saves or
@@ -51,18 +52,18 @@ export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
         open.focus();
         return;
       }
-      const show = (Editor: RowEdit['Editor']) =>
+      const show = (editors: Editors) =>
         setEdit({
           key,
-          anchor: editAnchor(groups, key, editRowKey),
-          Editor,
+          anchor: editors.editAnchor(groups, key, editRowKey),
+          editors,
           focusTitle,
         });
       held.current?.end();
       held.current = null;
       const editors = loadedEditors();
       if (editors) {
-        show(editors.TaskRowEditor);
+        show(editors);
         return;
       }
       // The editor code loads when an edit starts, so the list screen stays
@@ -83,7 +84,7 @@ export function useRowEditor(groups: TaskGroups, onLoadFailure: () => void) {
           onLoadFailure();
           return;
         }
-        flushSync(() => show(answer.value.TaskRowEditor));
+        flushSync(() => show(answer.value));
         typeInFocusedField(text);
       });
     },

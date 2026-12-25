@@ -5,6 +5,7 @@ import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import type { TaskRow } from './lists.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
+import { firstTyped } from './typed-ahead.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** What each task editor of the list needs, or `null` while no store is open. */
@@ -31,11 +32,16 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
   useEffect(() => send({ type: 'placed' }), [added, send]);
   const base = editorBase(page);
   if (!base) return null;
+  const typed = firstTyped(add.typed);
   return (
     <TaskComposer
       editorKey={add.added}
       addedTo={add.addedTo}
-      initialWords={add.words}
+      initialWords={{
+        ...add.words,
+        title: add.words.title + typed.line,
+        rest: typed.rest,
+      }}
       workspaceId={page.workspaceId}
       workspaces={
         scope.all
