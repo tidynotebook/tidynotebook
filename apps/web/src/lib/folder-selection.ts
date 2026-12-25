@@ -28,6 +28,10 @@ export function selectedFolderOrRoot(
   return selected === '' || folders.includes(selected) ? selected : '';
 }
 
+/** Whether an address shows All notes, which is outside every folder. */
+export const isAllNotes = (pathname: string): boolean =>
+  /^\/w\/[^/]+\/?$/.test(pathname);
+
 /** Joins one direct child name to its selected parent. */
 export function childFolderPath(parent: string, child: string): string {
   return joinNotePath(parent, child);

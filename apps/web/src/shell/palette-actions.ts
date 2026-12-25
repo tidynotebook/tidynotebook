@@ -35,11 +35,15 @@ import {
 import { focusMode } from '../lib/view-switch.ts';
 import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
-import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
+import {
+  newNoteKeys,
+  settingsKeys,
+  shortcutsKeys,
+  sidePanelKeys,
+} from './frame-keys.ts';
 
 /** The key line that shows or hides the sidebar, as the table writes it. */
 const sidebarKeys = 'Cmd or Ctrl + \\';
-const sidePanelKeys = 'Cmd or Ctrl + Shift + \\';
 
 /** What an action of the palette runs in the frame. */
 export type PaletteCommands = {

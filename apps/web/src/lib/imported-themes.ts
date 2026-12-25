@@ -15,6 +15,7 @@ import {
   importedThemeFamily,
   readThemeFile,
   themeFamilies,
+  themeNameMaximumLength,
   themeOfFamily,
   type Appearance,
   type Theme,
@@ -104,6 +105,25 @@ export function themeAmong(
   appearance: Appearance,
 ): Theme {
   return themeOfFamily(familyAmong(families, familyId), appearance);
+}
+
+/** The name for a new theme: a number follows a name that a theme has. */
+export function freeThemeName(
+  name: string,
+  families: readonly ThemeFamily[],
+): string {
+  const taken = new Set(families.map((family) => family.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  const start = name.replace(/ \d+$/, '');
+  const base = taken.has(start.toLowerCase()) ? start : name;
+  for (let number = 2; ; number += 1) {
+    const end = ` ${number}`;
+    const free = `${Array.from(base)
+      .slice(0, themeNameMaximumLength - end.length)
+      .join('')
+      .trimEnd()}${end}`;
+    if (!taken.has(free.toLowerCase())) return free;
+  }
 }
 
 /** The body of the import of one checked theme file. */

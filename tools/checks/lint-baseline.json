@@ -325,7 +325,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1307
+      "size": 1287
     },
     {
       "rule": "max-lines-per-function",
@@ -337,7 +337,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SessionsSettings`",
-      "size": 171
+      "size": 155
     },
     {
       "rule": "max-lines-per-function",
@@ -429,12 +429,6 @@
       "size": 341
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/accounts/password-reset.tsx",
-      "match": "function `ResetPasswordPage`",
-      "size": 162
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/service-channel-settings.tsx",
       "match": "async function `submit`",
@@ -455,7 +449,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/theme-settings.tsx",
       "match": "function `ThemeSettings`",
-      "size": 299
+      "size": 288
     },
     {
       "rule": "complexity",
@@ -467,13 +461,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 47
+      "size": 44
     },
     {
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 944
+      "size": 934
     },
     {
       "rule": "max-lines-per-function",
@@ -485,7 +479,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 476
+      "size": 345
     },
     {
       "rule": "max-lines-per-function",
@@ -805,7 +799,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 534
+      "size": 530
     },
     {
       "rule": "max-lines-per-function",
