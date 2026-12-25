@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   actionsForRole,
+  addReadOnlyFolder,
   listHistory,
   verifyActor,
   type Actor,
@@ -187,6 +188,19 @@ void test('a finished read is not done again', async () => {
   assert.deepEqual([first.writes(), next.writes()], [1, 0]);
 });
 
+void test('a stale note that a search found is read soon', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One']);
+  const server = openServer({ againMs: 60_000, retryMs: 0 });
+  await server.refreshNotes(actor, workspaceId);
+  await setRule(workspaceId, 4);
+  assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  await server.refreshNotes(actor, workspaceId, true);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  const next = openServer({ againMs: 60_000, retryMs: 60_000 });
+  await next.refreshNotes(actor, workspaceId);
+  assert.equal(next.refreshNotes(actor, workspaceId, true), undefined);
+});
+
 void test('a new rule makes each body again', async () => {
   const { workspaceId, actor } = await openWorkspace(['A ==marked== word']);
   await setRule(workspaceId, 3, 'old');
@@ -227,6 +241,29 @@ void test('two servers read a note one time and change its links one time', asyn
     openServer().refreshNotes(actor, workspaceId),
     openServer().refreshNotes(actor, workspaceId),
   ]);
+  assert.deepEqual(
+    (await versionsOf(workspaceId, source)).map(({ markdown }) => markdown),
+    [`[target](/notes/${target.fileId})`, '[target](../0.md)'],
+  );
+});
+
+void test('the server changes the old links in a folder that apps can only read', async () => {
+  const { account, workspaceId, actor, notes } = await openWorkspace([
+    'Target',
+  ]);
+  const target = notes[0];
+  assert.ok(target);
+  const source = await writeNote(
+    store,
+    actor,
+    workspaceId,
+    'folder/source.md',
+    `[target](/notes/${target.fileId})`,
+  );
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'folder'));
+  const appGrantId = await connectApp(database, account, 'Assistant');
+  const app: Actor = { ...actor, appGrantId };
+  await openServer().refreshNotes(app, workspaceId);
   assert.deepEqual(
     (await versionsOf(workspaceId, source)).map(({ markdown }) => markdown),
     [`[target](/notes/${target.fileId})`, '[target](../0.md)'],
@@ -275,6 +312,7 @@ void test('a short error of the database is reported, and the read goes on soon'
   await server.refreshNotes(actor, workspaceId);
   assert.equal(server.faults(), 1);
   assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  assert.equal(server.refreshNotes(actor, workspaceId, true), undefined);
   lost = false;
   await pause(60);
   await server.refreshNotes(actor, workspaceId);
@@ -350,7 +388,7 @@ void test('a restored old backup gets its rows and its links', async () => {
     verifyActor(
       actor.accountId,
       [{ workspaceId, actions: ['read', 'write'] }],
-      grantId,
+      { appGrantId: grantId },
     ),
   );
   await openServer().refreshNotes(app, workspaceId);

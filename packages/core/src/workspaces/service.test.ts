@@ -297,6 +297,7 @@ function createFakeStore(): FakeStore {
   ): Promise<T> => {
     const value = space(workspaceId);
     const tx: WorkspaceAdminTransaction = {
+      hasReadOnlyFolder: () => Promise.resolve(false),
       describe: () =>
         Promise.resolve({
           name: value.name,

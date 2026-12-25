@@ -194,6 +194,9 @@ function forward(record: LogRecord): void {
         });
       break;
     }
+    case 'search.stopped':
+      Sentry.metrics.count('search.stopped', 1);
+      break;
     case 'maintenance.failed':
       Sentry.metrics.count('job.failure', 1, {
         attributes: { job: String(record['job']) },

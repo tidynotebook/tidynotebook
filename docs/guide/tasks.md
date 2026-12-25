@@ -132,6 +132,12 @@ To get a reminder earlier, select the to-do. In its details, select **Add
 reminder** and choose, for example, **1 hour before**. You can also choose a
 date and a time.
 
+To get a reminder again after it came, select the to-do. In its details, under
+**Remind again**, select **In 1 hour**, **This evening** or **Tomorrow morning**.
+The evening is 18:00 and the morning is 09:00 in your time zone. The choices stay
+for one day after the reminder. They are not there while a different reminder is
+still to come.
+
 To change when all reminders arrive, open **Settings**, then **Tasks**, and
 select **Automatic reminder**. You can also turn them off there.
 

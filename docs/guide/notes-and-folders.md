@@ -35,7 +35,9 @@ instead.
 3. Drag your notes onto the folder.
 
 You can also use the menu of the note. Point at the note in the sidebar, select
-the button with three dots, and then select **Move to folder**.
+the button with three dots, and then select **Move to folder**. When you have
+more than eight folders, the last three folders that you moved something to show
+at the top, under **Recent**.
 
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
@@ -44,13 +46,15 @@ note in it, it shows on all your devices.
 
 Put the notes and folders that you use most at the top of the sidebar. Open the
 menu of a note or a folder and select **Add to favourites**. You can also drag
-it onto **Favourites** when that section has something in it.
+it onto **Favourites** when that section has something in it. To put a search
+there, see [See all the results](search.md#see-all-the-results).
 
 - **Change the order:** drag a favourite up or down. You can also use **Move
   up** and **Move down** in its menu. With the keyboard, go to a favourite and
   press <kbd>Alt</kbd> and an arrow key.
 - **Remove a favourite:** open its menu and select **Remove from favourites**.
   The note or the folder stays where it is.
+- **Rename a saved search:** open its menu and select **Rename**.
 
 Your favourites are the same on all your devices, and you can change them
 without a connection. Other members of the workspace do not see them. Each
@@ -76,11 +80,43 @@ the notes.
 - **Keep tags out of the text:** type `/` and choose **Properties**. This makes
   a small block at the start of the note, between two lines of `---`. Write the
   tags there, for example `tags: [recipe, family]`.
+- **Rename a tag:** see the next section.
 - **Remove a tag:** delete it from the notes. A tag with no notes goes away.
 
 Capital letters do not make a different tag. A number such as `#12`, a colour
 such as `#ff8800`, and text in code are not tags. The list of tags also works
 offline, with the notes that are on your device.
+
+### Rename a tag in all notes
+
+1. Select **Tags**, then select the tag.
+2. Select **Rename tag** and write the new name. You see how many notes will
+   change, some examples, and the notes that cannot change with the reason.
+3. Select **Rename**. Keep the app open until the rename is complete. You can use
+   other pages in this time.
+
+The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
+When the new tag exists already, the two tags become one. You need a connection,
+and a role that can change notes. Notes in Trash do not change.
+
+A note that has the tag in its properties stays as it is when the old or the new
+name has only one character, for example `#a` or `#本`. The preview and the page
+**Tags** show these notes. Open such a note and change the tag there.
+
+The workspace needs storage for one new version of each note. An undo works also
+when the storage is full. Only when the notes became much larger after the rename,
+the owner of the workspace must first delete items from Trash permanently or get
+more storage. Then select **Continue**.
+
+**To undo a rename,** select **Tags** and then **Undo** below **Renamed tags**. The
+page shows until when this is possible, which is 7 days. Your later changes to the
+notes stay. When a note changed after the rename so that the old tag does not fit,
+the note keeps its tag. It shows below **Not changed back**, with a link to its
+version history. When a newer rename changed the same tag again, undo the newer
+one first.
+
+When you close the app before a rename is complete, the rename stops. Open **Tags**
+and select **Continue** or **Undo**.
 
 ## Link to another note
 

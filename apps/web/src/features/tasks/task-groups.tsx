@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, SectionHeading, Stack } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
 import type { TaskRow } from './lists.ts';
 import {
   headingMotion,
+  isLongList,
   taskRowKey,
   type rowMotion,
   type TaskGroups as Groups,
@@ -11,6 +12,49 @@ import {
 import { useDayDrop, type TaskDrag } from './use-task-drag.ts';
 
 type Motion = ReturnType<typeof rowMotion>;
+
+/**
+ * Lets the browser skip the rows out of view, after it drew each row one time.
+ * It then keeps the real height of each row. With an estimate, a jump to a day
+ * or to a task stops at the wrong place, and a scroll jumps in a browser that
+ * does not hold the rows in view. A new width, text size or list spacing
+ * makes the kept heights wrong, so each row is drawn again.
+ */
+function useSkippedRows(isLong: boolean) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = list.current;
+    if (!isLong || element === null) return;
+    let frame = 0;
+    let drawnFor = '';
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(element);
+      const size = [
+        element.clientWidth,
+        style.fontSize,
+        style.getPropertyValue('--spacing-list-row'),
+      ].join(' ');
+      if (size === drawnFor) return;
+      drawnFor = size;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        delete element.dataset.taskRowsDrawn;
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            element.dataset.taskRowsDrawn = '';
+          });
+        });
+      });
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      delete element.dataset.taskRowsDrawn;
+    };
+  }, [isLong]);
+  return list;
+}
 
 function TaskRowMotion({
   phase,
@@ -78,8 +122,15 @@ export function TaskGroups({
   editorOf: (row: TaskRow) => ReactNode;
   children: (row: TaskRow, group: string, phase: Motion) => ReactNode;
 }) {
+  const isLong = isLongList(groups);
+  const list = useSkippedRows(isLong);
   return (
-    <Stack gap={0} data-task-groups={groups[0]?.[0] ? 'sections' : 'rows'}>
+    <Stack
+      gap={0}
+      ref={list}
+      data-task-groups={groups[0]?.[0] ? 'sections' : 'rows'}
+      data-task-long-list={isLong ? '' : undefined}
+    >
       {groups.map(([group, rows]) => {
         const inGroup = openGroups ? (openGroups.get(group) ?? []) : rows;
         return (

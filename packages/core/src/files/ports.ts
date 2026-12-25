@@ -36,6 +36,8 @@ import type {
   TaggedNoteBoundary,
   UnreadNote,
 } from './tags.ts';
+import type { TagRenameRepository } from './tag-rename.ts';
+import type { ReadOnlyFolderRepository } from './read-only.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -298,7 +300,7 @@ export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
 };
 
 /** Reads and the one write of an open workspace transaction. */
-export type WorkspaceTransaction = {
+export type WorkspaceTransaction = ReadOnlyFolderRepository & {
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
   /** The actor's current role in this workspace, or `null` for a stranger. */
@@ -440,6 +442,8 @@ export type WorkspaceTransaction = {
     limit: number,
     after?: TaggedNoteBoundary,
   ): Promise<readonly TaggedNote[]>;
+  /** The renames of a tag in all notes. */
+  tagRenames(): TagRenameRepository;
   /** True when the revision is in the current accepted history of the file. */
   isAcceptedRevision(fileId: string, revisionId: string): Promise<boolean>;
   /**
@@ -860,6 +864,13 @@ export type TransactOptions = {
   readonly isolation?: 'repeatable-read';
   /** A changeset updates many rows. A bulk read can return several documents. */
   readonly workload?: 'changeset' | 'bulkRead';
+  /**
+   * When the other devices of the workspace hear of the changes. A use case
+   * with many commits holds the hints of them with `held`, and its last
+   * transaction sends one hint for all of them with `sent`. A hint that never
+   * goes costs time and no data. With no value, each change sends its hint.
+   */
+  readonly hint?: 'held' | 'sent';
 } &
   /**
    * True when the callback cannot change workspace state.

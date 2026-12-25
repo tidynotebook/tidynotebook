@@ -1,5 +1,5 @@
 {
-  "id": "1ef8e069-858b-42ea-b490-0930480fe20b",
+  "id": "54275421-0d57-4a62-bcce-b4cfd3c538b4",
   "prevId": "43a69267-d079-4e28-bdd6-4644f3eed103",
   "version": "7",
   "dialect": "postgresql",
@@ -6320,6 +6320,125 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.task_completions": {
+      "name": "task_completions",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_id": {
+          "name": "task_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurrence_id": {
+          "name": "occurrence_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_time": {
+          "name": "due_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_by": {
+          "name": "completed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "task_completions_time_idx": {
+          "name": "task_completions_time_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "task_completions_completed_by_accounts_id_fk": {
+          "name": "task_completions_completed_by_accounts_id_fk",
+          "tableFrom": "task_completions",
+          "tableTo": "accounts",
+          "columnsFrom": ["completed_by"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_completions_workspace_id_task_id_tasks_workspace_id_id_fk": {
+          "name": "task_completions_workspace_id_task_id_tasks_workspace_id_id_fk",
+          "tableFrom": "task_completions",
+          "tableTo": "tasks",
+          "columnsFrom": ["workspace_id", "task_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "task_completions_workspace_id_id_pk": {
+          "name": "task_completions_workspace_id_id_pk",
+          "columns": ["workspace_id", "id"]
+        }
+      },
+      "uniqueConstraints": {
+        "task_completions_occurrence_key": {
+          "name": "task_completions_occurrence_key",
+          "nullsNotDistinct": false,
+          "columns": ["workspace_id", "task_id", "occurrence_id"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.task_events": {
       "name": "task_events",
       "schema": "",
@@ -7461,6 +7580,64 @@
       },
       "isRLSEnabled": false
     },
+    "public.read_only_folders": {
+      "name": "read_only_folders",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moved_from": {
+          "name": "moved_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "read_only_folders_workspace_fk": {
+          "name": "read_only_folders_workspace_fk",
+          "tableFrom": "read_only_folders",
+          "tableTo": "workspaces",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "read_only_folders_workspace_id_path_pk": {
+          "name": "read_only_folders_workspace_id_path_pk",
+          "columns": ["workspace_id", "path"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "read_only_folders_path_check": {
+          "name": "read_only_folders_path_check",
+          "value": "\"read_only_folders\".\"path\" <> '' and octet_length(\"read_only_folders\".\"path\") <= 1024"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.account_audit_events": {
       "name": "account_audit_events",
       "schema": "",
@@ -7622,131 +7799,6 @@
         }
       },
       "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.task_completions": {
-      "name": "task_completions",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "task_id": {
-          "name": "task_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurrence_id": {
-          "name": "occurrence_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "due_date": {
-          "name": "due_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "due_time": {
-          "name": "due_time",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "completed_by": {
-          "name": "completed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_steps": {
-          "name": "checked_steps",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "task_completions_time_idx": {
-          "name": "task_completions_time_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "completed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "task_completions_completed_by_accounts_id_fk": {
-          "name": "task_completions_completed_by_accounts_id_fk",
-          "tableFrom": "task_completions",
-          "tableTo": "accounts",
-          "columnsFrom": ["completed_by"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "task_completions_workspace_id_task_id_tasks_workspace_id_id_fk": {
-          "name": "task_completions_workspace_id_task_id_tasks_workspace_id_id_fk",
-          "tableFrom": "task_completions",
-          "tableTo": "tasks",
-          "columnsFrom": ["workspace_id", "task_id"],
-          "columnsTo": ["workspace_id", "id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "task_completions_workspace_id_id_pk": {
-          "name": "task_completions_workspace_id_id_pk",
-          "columns": ["workspace_id", "id"]
-        }
-      },
-      "uniqueConstraints": {
-        "task_completions_occurrence_key": {
-          "name": "task_completions_occurrence_key",
-          "nullsNotDistinct": false,
-          "columns": ["workspace_id", "task_id", "occurrence_id"]
-        }
-      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

@@ -28,9 +28,10 @@ function stepChanges(page: TaskListModel, task: Task): ChangeDescription {
     const { current } = page.editor.description;
     return current?.key === key ? current : null;
   };
-  return async (change, { words, told } = {}) => {
+  return async (change, { words, told, isLast } = {}) => {
+    const open = isLast ? null : draft();
     const saved =
-      draft()?.takes(change) === false
+      open?.takes(change) === false
         ? 'Save or cancel the open editor of this to-do first. Its steps are not the same.'
         : await page.changes.describe(task, change);
     if (typeof saved === 'string') {
@@ -41,7 +42,7 @@ function stepChanges(page: TaskListModel, task: Task): ChangeDescription {
       );
       return null;
     }
-    const inDraft = draft()?.apply(change);
+    const inDraft = (isLast ? null : draft())?.apply(change);
     const message = saved.message ?? inDraft ?? told;
     if (message) tell(message);
     else page.settle(key);

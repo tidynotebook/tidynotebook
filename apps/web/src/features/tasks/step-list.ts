@@ -29,6 +29,8 @@ export type ChangeDescription = (
   options?: {
     readonly words?: string | undefined;
     readonly told?: string | undefined;
+    /** The page closes, so no open editor of the task takes the change. */
+    readonly isLast?: boolean;
   },
 ) => Promise<StepChange | null>;
 
@@ -83,6 +85,45 @@ function createTurns() {
   };
 }
 
+/** The blocks that the page shows. */
+function createView() {
+  let blocks: readonly StepListBlock[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    read: () => blocks,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    set(next: readonly StepListBlock[]) {
+      blocks = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+/** The save of the page. It stays for the last changes when the page ends it. */
+function createSave() {
+  let save: ChangeDescription | undefined;
+  let last: ChangeDescription | undefined;
+  return {
+    set(change: ChangeDescription | undefined) {
+      save = change;
+    },
+    now: () => last ?? save,
+    /** Answers whether each of the last changes is saved. */
+    async last(changes: () => readonly Promise<unknown>[], end: () => void) {
+      const current = save;
+      if (!current) return true;
+      last = (change, options) => current(change, { ...options, isLast: true });
+      const results = await Promise.all(changes());
+      last = undefined;
+      end();
+      return results.every(Boolean);
+    },
+  };
+}
+
 /** Quick presses of one box: each one turns the result of the press before it. */
 function createPresses() {
   const presses = new Map<number, { done: boolean; count: number }>();
@@ -131,7 +172,7 @@ function createBlocks() {
 
 export function createStepList(first: string) {
   const ids = createStepIds();
-  let save: ChangeDescription | undefined;
+  const save = createSave();
   const drafts = new Map<number, Draft>();
   const starts = new Map<number, Start>();
   const presses = createPresses();
@@ -147,16 +188,15 @@ export function createStepList(first: string) {
   let told: string | undefined;
   const blocksOf = createBlocks();
   const { inTurn, isBusy } = createTurns();
-  let view: readonly StepListBlock[] = [];
-  const listeners = new Set<() => void>();
+  const view = createView();
 
   function render() {
-    view = blocksOf(shown, (id, step) => ({
+    const blocks = blocksOf(shown, (id, step) => ({
       id,
       ...(saved.get(id) ?? { text: step.text, done: step.done }),
       typed: drafts.get(id)?.words,
     }));
-    for (const listener of listeners) listener();
+    view.set(blocks);
   }
 
   function show(description: string) {
@@ -188,7 +228,7 @@ export function createStepList(first: string) {
   ): Promise<Outcome> {
     const results = new Map<string, StepChange>();
     let arrived = arrivals;
-    const result = await save?.(
+    const result = await save.now()?.(
       (description) => {
         arrived = arrivals;
         const change =
@@ -240,16 +280,17 @@ export function createStepList(first: string) {
     return draft.saving;
   }
 
+  /** Adds a step for each line. Answers false after a failure. */
+  const add = (text: string) =>
+    inTurn(async () => !text.trim() || !!(await run(ids.add(text), text)));
+
   show(first);
   return {
-    view: () => view,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
+    view: view.read,
+    subscribe: view.subscribe,
     /** The description and the save as the page has them now. */
     update(description: string, change: ChangeDescription | undefined) {
-      save = change;
+      save.set(change);
       if (description !== (next ?? shown.description)) show(description);
     },
     /** Keeps the rows in their places while a pointer is down. */
@@ -289,15 +330,22 @@ export function createStepList(first: string) {
       const isRemoved = draft && !text && draft.start.text !== '';
       const words = leave(id);
       return inTurn(async () => {
-        const saved = await words;
-        if (saved && !isRemoved)
+        if ((await words) && !isRemoved)
           await run(ids.done(id, { text, done }), undefined, id);
         presses.end(id);
         render();
       });
     },
-    /** Adds a step for each line. Answers false after a failure. */
-    add: (text: string) =>
-      inTurn(async () => !!(await run(ids.add(text), text))),
+    add,
+    /**
+     * Saves all typed words, and `text` as new steps, before the page takes the
+     * save away. Answers false after a failure. Then the list shows only the
+     * description of the page, because these changes do not stay in it.
+     */
+    keep: (text: string) =>
+      save.last(
+        () => [...Array.from(drafts.keys(), leave), add(text)],
+        () => show(shown.description),
+      ),
   };
 }

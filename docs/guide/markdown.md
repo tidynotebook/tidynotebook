@@ -9,9 +9,9 @@ You do not need to know Markdown. Select some text, and then select a button
 above the note, such as **Bold** or **Bullet list**.
 
 You can also type `/` at the start of a line or after a space. A menu opens with
-all that you can insert: headings, lists, a table, an image, code, a note box, a
-formula, a diagram, a divider, a footnote, a link to a note, the properties, and the
-date. Your last choices stand at the top.
+all that you can insert: headings, lists, a table, an image, a video, code, a note
+box, a formula, a diagram, a divider, a footnote, a link to a note, the properties,
+and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
 for Python code, and `/template` shows your templates.
@@ -38,6 +38,18 @@ To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
   places with the section beside it.
 - In a paragraph or in code, the line moves.
 - A quote, a picture or a selection of more blocks moves as one piece.
+
+To copy, duplicate or delete a block, put the cursor in it and press
+<kbd>Ctrl + P</kbd>, or <kbd>Cmd + P</kbd> on a Mac. On a phone, select
+**Search**. Then type `block`, `item` or `section`:
+
+- On a heading, you get the full section. In a list, you get the item with all that
+  is under it. In a text, you get the full paragraph.
+- If you select more blocks first, you get all of them.
+- After you delete, select **Undo** in the message to get the text back.
+- If a section is closed, **Delete section** only opens it. Delete again to remove
+  it.
+- A table has its own menu for its rows and columns.
 
 ## Work with lists
 
@@ -77,7 +89,12 @@ another person or an app changes the hidden text, the section stays closed.
 
 When you delete a selection that has a closed section in it, the section only
 opens. Delete again to remove it. If you select the whole note, one time is
-sufficient. All sections are open again when you open the note the next time.
+sufficient.
+
+Your closed sections are closed again when you open the note the next time. The
+app keeps this only on this device, for the last 100 notes with a closed section,
+and forgets it when you sign out. If a heading changes on another device, its
+section is open.
 
 ## Add a picture
 
@@ -95,15 +112,16 @@ up to 1600. A larger number, for example a year, stays a part of the text.
 
 ## Add a video
 
-Write an exclamation mark, the title in square brackets, and the address of the
-video in round brackets:
+1. Copy the address of the video.
+2. Type `/video` in the note and press <kbd>Enter</kbd>.
+3. Paste the address between the round brackets.
+4. If you want a title, type it between the square brackets:
 
 `![How to sharpen a rake](https://www.youtube.com/watch?v=VIDEO)`
 
-Put the address of your video in place of the example. The note shows a card
-with the title and a link that opens the video on its site. If the address has a
-start time, the video starts there. If you write no title, the card has the name
-of the site.
+When you move to another line, the note shows a card with the title and a link
+that opens the video on its site. If the address has a start time, the video
+starts there. If you write no title, the card has the name of the site.
 
 This works for YouTube and Vimeo. The app loads nothing from the site, and the
 site knows nothing of you until you open the link.
@@ -130,6 +148,10 @@ You can also copy cells from a spreadsheet and paste them into a table.
 If you know Markdown, you can type the table with its `|` marks. The marks stay
 on the screen while you write. When you leave the table, the app shows it as a
 table.
+
+If two people change the columns at the same time, the table can become plain
+text. Put the cursor in it, press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> +
+<kbd>P</kbd> and choose **Repair this table**.
 
 ## Add code
 

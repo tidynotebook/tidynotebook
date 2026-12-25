@@ -488,3 +488,33 @@ await test('a list of steps keeps its key while it has one of its steps', () => 
     'steps 1',
   ]);
 });
+
+await test('open words are saved when the page takes the save away', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  page.set({ turns: 3 });
+  page.fieldAt(0).field.type('One and more');
+  page.fieldAt(1).field.type('Two and more');
+  const kept = page.list.keep('Three\nFour');
+  page.list.update('- [ ] One\n- [ ] Two', undefined);
+  void page.fieldAt(0).field.leave();
+  assert.equal(await kept, true);
+  assert.deepEqual(page.shown(), ['One', 'Two']);
+  assert.equal(
+    page.read(),
+    '- [ ] One and more\n- [ ] Two and more\n- [ ] Three\n- [ ] Four',
+  );
+  assert.equal(await page.list.keep('Five'), true);
+  assert.equal(page.read().includes('Five'), false);
+});
+
+await test('open words that cannot be saved stay typed', async () => {
+  const page = setUp('- [ ] One');
+  page.set({ full: true });
+  page.field.type('One and more');
+  assert.equal(await page.list.keep('Two'), false);
+  assert.equal(page.typed(), 'One and more');
+  assert.deepEqual(page.failed, ['One and more', 'Two']);
+  page.set({ full: false });
+  assert.equal(await page.list.keep(''), true);
+  assert.equal(page.read(), '- [ ] One and more');
+});

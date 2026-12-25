@@ -1,5 +1,7 @@
 type: object
-description: The identifiers and the new content or path of a file.
+description: >-
+  The identifiers and the new content or path of a file. New content is
+  either `text` or `document`.
 additionalProperties: false
 required:
   - revisionId
@@ -23,14 +25,20 @@ properties:
       - $ref: './FilePath.yaml'
     description: >-
       New path of the file. The path of the expected head is kept when
-      this member is absent.
+      this member is absent. When the note moves to another folder, the
+      server corrects its relative links, also those in `text`.
+  text:
+    allOf:
+      - $ref: './MarkdownText.yaml'
+    description: >-
+      The whole new Markdown of the note, for a program that keeps no
+      document of its own. The server writes only the parts that differ
+      from the expected head. The text of the head is kept when `text` and
+      `document` are absent, which is how a plain rename is written.
   document:
     allOf:
       - $ref: './DocumentSave.yaml'
-    description: >-
-      The document work of this save. The text of the expected head is
-      kept when this member is absent, which is how a plain rename is
-      written.
+    description: The document work of this save.
   message:
     allOf:
       - $ref: './CheckpointMessage.yaml'

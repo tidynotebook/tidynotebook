@@ -101,6 +101,10 @@ class FakeWorkspace {
 
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const tx = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -129,6 +133,9 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
       ),
     role: () => Promise.resolve(state.roles.get(actor.accountId) ?? null),
     archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
+    tagRenames: () => {
       throw new Error('No archive import is expected.');
     },
     receipt: (mutationId: string, id: string) =>

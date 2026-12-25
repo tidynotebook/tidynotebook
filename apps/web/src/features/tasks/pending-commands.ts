@@ -7,7 +7,7 @@ import {
   reopenTask,
 } from '@tidynotebook/core';
 import { type Role, type Task, type TaskCompletion } from '@tidynotebook/core';
-import type { TaskQueueEntry } from '@tidynotebook/sync';
+import type { QueuedTaskCommand, TaskQueueEntry } from '@tidynotebook/sync';
 import type { ShownTask } from './pending.ts';
 
 /**
@@ -77,6 +77,16 @@ function createHistory(done: ReadonlyMap<string, TaskCompletion>) {
       };
     },
   };
+}
+
+/** The description before the first waiting change of it. */
+function startOf({ startDescription }: ShownTask, command: QueuedTaskCommand) {
+  const start =
+    startDescription ??
+    (command.operation === 'updateTask'
+      ? (command.start ?? command.before)
+      : undefined);
+  return start === undefined ? {} : { startDescription: start };
 }
 
 export function applyPendingTasks(
@@ -205,6 +215,7 @@ export function applyPendingTasks(
     byId.set(task.id, {
       ...('task' in result ? result.task : task),
       ...countOf(task, mutationId),
+      ...startOf(task, command),
     });
     if (result.kind === 'applied') history.edit(task, result.task, sequence);
     if (result.kind === 'completed') {
