@@ -53,7 +53,7 @@ import {
   discardParked,
   keepParkedAsNote,
   noteStays,
-  retryParked,
+  retryWords,
   type ParkedPlace,
 } from './parked-actions.ts';
 import { applyTaskAgain } from './apply-task-again.ts';
@@ -138,12 +138,13 @@ export function ParkedSaveRow({
   upgrade,
 }: {
   readonly now: Date;
-  readonly onRetry: (save: ParkedSave) => void;
+  readonly onRetry: (save: ParkedSave) => Promise<void>;
   readonly onSaveAsNew: (save: ParkedSave) => void;
   readonly localDownload: boolean;
   readonly upgrade: boolean;
 } & DiscardProps): ReactNode {
   const [copied, setCopied] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const lines = parkedSaveLines(save, now);
 
   return (
@@ -177,8 +178,12 @@ export function ParkedSaveRow({
             variant="primary"
             size="compact"
             label={`Retry the save of ${save.name}`}
+            disabled={isRetrying}
             onClick={() => {
-              onRetry(save);
+              setIsRetrying(true);
+              void onRetry(save).finally(() => {
+                setIsRetrying(false);
+              });
             }}
           >
             Retry
@@ -288,11 +293,11 @@ export function AttentionRoute(): ReactNode {
     })();
   };
 
-  const onRetry = (save: ParkedSave): void => {
-    act(async () => {
-      await retryParked(place, save);
-      return `The save of ${save.name} is queued again.`;
-    }, 'The retry');
+  const onRetry = async (save: ParkedSave): Promise<void> => {
+    const { problem, done } = await retryWords(place, save);
+    setFailure(problem);
+    setNotice(done);
+    reload();
   };
 
   const onSaveAsNew = (save: ParkedSave): void => {

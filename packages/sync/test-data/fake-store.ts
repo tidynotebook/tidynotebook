@@ -345,7 +345,7 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  parkedWork(): Promise<ParkedWork> {
+  takeParked(): Promise<ParkedWork> {
     return Promise.resolve({ kind: 'text' });
   }
 

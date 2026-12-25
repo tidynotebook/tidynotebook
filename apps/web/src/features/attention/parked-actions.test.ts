@@ -54,8 +54,8 @@ await test('a retry that stops at its version keeps the text and writes no draft
       dropDraft: done('drop draft'),
       listAcceptedFiles: () => Promise.resolve([]),
       listHeldPaths: () => Promise.resolve([]),
-      parkedWork: () => Promise.resolve({ kind: 'text' }),
       removeRecovery: done('remove kept text'),
+      takeParked: () => Promise.resolve({ kind: 'text' }),
       trashFiles: () => Promise.resolve([]),
     },
   };
@@ -67,7 +67,7 @@ await test('a retry that stops at its version keeps the text and writes no draft
   assert.deepEqual(calls, ['checkpoint']);
 });
 
-await test('only a retry keeps the refused name of the note', async () => {
+await test('Discard and Save as new note give up the refused name of the note', async () => {
   const names: unknown[] = [];
   const nothing = () => Promise.resolve();
   const place: ParkedPlace = {
@@ -82,16 +82,15 @@ await test('only a retry keeps the refused name of the note', async () => {
       dropDraft: nothing,
       listAcceptedFiles: () => Promise.resolve([]),
       listHeldPaths: () => Promise.resolve([]),
-      parkedWork: () => Promise.resolve({ kind: 'text' }),
       removeRecovery: nothing,
+      takeParked: () => Promise.resolve({ kind: 'text' }),
       trashFiles: () => Promise.resolve([]),
     },
   };
   const parked = { ...save, mutationId: 'mutation-one' };
-  await retryParked(place, parked);
   await discardParked(place, parked);
   await keepParkedAsNote(place, parked);
-  assert.deepEqual(names, ['keep', 'drop', 'drop']);
+  assert.deepEqual(names, ['drop', 'drop']);
 });
 
 const live: LocalAcceptedFile = {
@@ -140,8 +139,8 @@ for (const [name, files, parked, words] of [
         dropDraft: nothing,
         listAcceptedFiles: () => Promise.resolve(files),
         listHeldPaths: () => Promise.resolve([]),
-        parkedWork: () => Promise.resolve({ kind: 'text' }),
         removeRecovery: nothing,
+        takeParked: () => Promise.resolve({ kind: 'text' }),
         trashFiles: () => Promise.resolve([]),
       },
     };
@@ -202,6 +201,14 @@ async function heldNote(t: TestContext) {
     document: served,
     epoch: 1,
   });
+  /** Types `text` after the last words and keeps it in no version. */
+  const type = async (text: string) => {
+    const held = await store.readNoteDocument(...area, 'note');
+    const editor = openBoundNote(held?.bytes ?? served, text);
+    editor.release();
+    assert.ok(editor.startWork);
+    await store.appendNoteWork(...area, 'note', 1, editor.startWork, 'copy');
+  };
   return {
     place: { store, accountId: 'me', workspaceId: 'area' },
     /** The row of a save that the server refused. */
@@ -228,12 +235,33 @@ async function heldNote(t: TestContext) {
       assert.ok(row);
       return row;
     },
-    /** Types `text` after the last words and keeps it in no version. */
-    type: async (text: string) => {
-      const editor = openBoundNote(served, text);
-      editor.release();
-      assert.ok(editor.startWork);
-      await store.appendNoteWork(...area, 'note', 1, editor.startWork, 'copy');
+    type,
+    /** The version that the open editor writes of `text`. */
+    save: async (text: string) => {
+      await type(text);
+      const entry = await store.checkpoint(
+        {
+          accountId: 'me',
+          workspaceId: 'area',
+          workingCopyId: 'copy',
+          fileId: 'note',
+          baseRevisionId: 'head',
+          text,
+          path: 'Plan.md',
+          deleted: false,
+          sequence: 1,
+        },
+        null,
+        { kind: 'document', epoch: 1 },
+      );
+      assert.ok(entry);
+      return [entry];
+    },
+    /** The words of the document of the note. */
+    words: async () => {
+      const document = await store.readNoteDocument(...area, 'note');
+      assert.ok(document);
+      return readDocumentText(document.bytes);
     },
     /** Each save that waits, with its text. */
     waiting: async () => {
@@ -279,29 +307,137 @@ await test('Retry of a refused name keeps the words that came after it', async (
   assert.equal(await rows(), 0);
 });
 
-for (const [name, change] of [
+type HeldNote = Awaited<ReturnType<typeof heldNote>>;
+
+/** Each kind of parked save whose work the note holds. */
+const parkedKinds: readonly [
+  string,
+  (note: HeldNote) => Promise<readonly QueueEntry[]>,
+][] = [
   [
     'move to Trash',
-    ({ store }: { store: LocalStore }) =>
-      store.trashFiles('me', 'area', ['note']),
+    ({ place }) => place.store.trashFiles('me', 'area', ['note']),
   ],
   [
     'name',
-    ({ store }: { store: LocalStore }) =>
-      store.moveFiles('me', 'area', [{ fileId: 'note', toPath: 'New.md' }]),
+    ({ place }) =>
+      place.store.moveFiles('me', 'area', [
+        { fileId: 'note', toPath: 'New.md' },
+      ]),
   ],
-] as const)
-  await test(`a Retry of a refused ${name} that fails leaves no old text to write`, async (t) => {
-    const { place, park, waiting, rows } = await heldNote(t);
-    const row = await park(await change(place));
-    const full = () => Promise.reject(new LocalStorageError('quota', 'full'));
-    const failing = new Proxy(place.store, {
-      get: (store, key) => {
-        if (key === 'checkpoint' || key === 'trashFiles') return full;
-        const value: unknown = Reflect.get(store, key);
-        return typeof value === 'function' ? value.bind(store) : value;
-      },
-    });
-    await assert.rejects(retryParked({ ...place, store: failing }, row));
-    assert.deepEqual([await waiting(), await rows()], [[], 0]);
+  ['save of words', ({ save }) => save('Text one')],
+];
+
+/** A store of an app that stops after its first `writes` writes. */
+function stopsAfter(store: LocalStore, writes: number): LocalStore {
+  let left = writes;
+  const isWrite = (key: string | symbol): boolean =>
+    [
+      'checkpoint',
+      'discardQueueEntry',
+      'dropDraft',
+      'removeRecovery',
+      'takeParked',
+      'trashFiles',
+    ].includes(String(key));
+  return new Proxy(store, {
+    get: (target, key) => {
+      const value: unknown = Reflect.get(target, key);
+      if (typeof value !== 'function') return value;
+      if (!isWrite(key)) return value.bind(target);
+      return (...args: unknown[]): unknown => {
+        left -= 1;
+        return left < 0
+          ? Promise.reject(new LocalStorageError('quota', 'full'))
+          : value.apply(target, args);
+      };
+    },
   });
+}
+
+for (const [name, change] of parkedKinds)
+  for (const writes of [0, 1, 2])
+    await test(`a Retry of a refused ${name} that stops after ${writes} writes loses no later words`, async (t) => {
+      const note = await heldNote(t);
+      const { place, park, type, waiting, words } = note;
+      const { store } = place;
+      const row = await park(await change(note));
+      const later = `${row.text === 'Text one' ? 'Text one' : 'Text'} and later words`;
+      await type(later);
+      const stopping = { ...place, store: stopsAfter(store, writes) };
+      await retryParked(stopping, row).catch(() => null);
+      assert.equal(await words(), later);
+
+      // The person presses Retry again while the row is on the screen.
+      await retryParked(place, row);
+      assert.equal(await words(), later);
+      for (const [, deleted, text] of await waiting())
+        assert.equal(text, deleted ? '' : later);
+      const isSent = (await waiting()).length > 0;
+      const marked = await store.waitingWords('me', 'area');
+      assert.ok(isSent || marked.some(({ sendsAtStart }) => sendsAtStart));
+    });
+
+for (const [name, change] of parkedKinds)
+  await test(`a second press of Retry of a refused ${name} writes nothing`, async (t) => {
+    const note = await heldNote(t);
+    const { place, park, type, waiting, words, rows } = note;
+    const row = await park(await change(note));
+    const later = `${row.text === 'Text one' ? 'Text one' : 'Text'} and later words`;
+    await type(later);
+    const answers = await Promise.all([
+      retryParked(place, row),
+      retryParked(place, row),
+    ]);
+    assert.deepEqual(answers.toSorted(), ['gone', 'queued']);
+    assert.equal(await retryParked(place, row), 'gone');
+    assert.equal(await words(), later);
+    assert.equal((await waiting()).length, 1);
+    assert.equal(await rows(), 0);
+  });
+
+await test('a Retry of words that the note lacks keeps them until they are saved', async (t) => {
+  const note = await heldNote(t);
+  const { place, park, waiting, words, rows } = note;
+  const { store } = place;
+  const row = await park(await note.save('Text one'));
+  // The server gives the note a new generation without the refused words.
+  await store.applyRemoteChanges(
+    'me',
+    'area',
+    [
+      {
+        file: {
+          fileId: 'note',
+          path: 'Plan.md',
+          fileKind: 'note',
+          deleted: false,
+          revisionId: 'restored',
+          digest: await contentDigest('Restored'),
+          text: 'Restored',
+          document: {
+            kind: 'document',
+            bytes: startDocument('Restored'),
+            epoch: 2,
+          },
+        },
+        purgedFileId: null,
+      },
+    ],
+    '1',
+    null,
+  );
+  assert.equal(await words(), 'Restored');
+  const stopping = { ...place, store: stopsAfter(store, 1) };
+  await assert.rejects(retryParked(stopping, row));
+  assert.equal(await rows(), 1);
+
+  assert.equal(await retryParked(place, row), 'gone');
+  assert.deepEqual([await words(), await rows()], ['Restored', 1]);
+  assert.equal(await keepParkedAsNote(place, row), 'Plan (recovered)');
+  assert.deepEqual(
+    (await waiting()).map(([, , text]) => text),
+    ['Text one'],
+  );
+  assert.equal(await rows(), 0);
+});

@@ -590,6 +590,13 @@ export type NoteDocument = {
 export type CheckpointSource =
   { readonly kind: 'document'; readonly epoch: number } | 'text';
 
+/** One parked save of one note, with the kept text that shows it. */
+export type ParkedSaveKey = {
+  readonly mutationId: string;
+  readonly fileId: string;
+  readonly recoveryId: string;
+};
+
 /**
  * The work of one parked save, as a Retry sends it again.
  *
@@ -597,12 +604,14 @@ export type CheckpointSource =
  * text work. `document` is text work that the document of the note holds. A
  * Retry of these two saves the document as it stands, with every later word,
  * and `epoch` is its generation. `text` is work that the document lacks, so
- * only the kept text has it.
+ * only the kept text has it. `gone` means that the queue does not hold the
+ * save any more, but this device has the note, which can have later words. A
+ * Retry then writes nothing.
  */
 export type ParkedWork =
   | { readonly kind: 'deletion' }
   | { readonly kind: 'name' | 'document'; readonly epoch: number }
-  | { readonly kind: 'text' };
+  | { readonly kind: 'text' | 'gone' };
 
 /**
  * One note that a screen read from the server, ready to cache.
@@ -1088,17 +1097,21 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
-   * What a Retry of one parked save of one note sends again.
+   * Takes one parked save out of the queue for a Retry, and answers its work.
    *
    * The document holds the work of the save when it observed every insertion
    * and deletion of each revision of the save for the note. A document of
-   * another generation, or a save that is not parked, answers `text`.
+   * another generation answers `text`.
+   *
+   * The kept text leaves in the same transaction, because the note holds the
+   * work. The document of a `document` save gets the mark of words that no
+   * version holds. For `text`, the kept text is the only copy, so it stays
+   * until the caller has written it.
    */
-  parkedWork(
+  takeParked(
     accountId: string,
     workspaceId: string,
-    mutationId: string,
-    fileId: string,
+    save: ParkedSaveKey,
   ): Promise<ParkedWork>;
 
   /**
