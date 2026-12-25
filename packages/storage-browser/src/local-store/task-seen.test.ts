@@ -209,6 +209,7 @@ await test('the undo of an earlier version saw what its change saw', async (t) =
   await old('undo', 5, { title: 'Title' }, { follows: 'one', unseen: ['one'] });
   await old('two', 7, { title: 'two' });
   await answer(6);
+  assert.deepEqual((await named()).at(-1), ['two', 6]);
   await answer(7);
   assert.deepEqual(await named(), [['two', 7]]);
 });
