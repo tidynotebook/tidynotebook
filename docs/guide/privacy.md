@@ -37,7 +37,7 @@ get to the data on it.
   website, that website can see your network address. Upload the picture to your
   note to prevent this.
 - **Reminders:** if you use another service for reminders, that service gets the
-  name of the to-do. See [To-dos and reminders](tasks.md).
+  name of the task. See [Tasks and reminders](tasks.md).
 
 ## Keep your account safe
 

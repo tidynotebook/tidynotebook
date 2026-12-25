@@ -29,7 +29,7 @@ browser.
 
 ## Plans
 
-Tidy Notebook cloud has three plans. Notes, to-dos, sync, history, export, API
+Tidy Notebook cloud has three plans. Notes, tasks, sync, history, export, API
 keys and AI agents are in all of them.
 
 - **Free:** one person and one workspace. Reminders arrive in the browser.
