@@ -107,7 +107,10 @@ export type NoteFile = {
   readonly body: (dataOf: (key: string) => string | undefined) => string;
 };
 
-/** The classes of an element, by its tag, its classes and its parent. */
+/**
+ * The classes of an element, by its tag, its names and its parent. The names
+ * are its classes, and `align-right` for a cell that is on the right.
+ */
 export type ElementLook = (
   tag: string,
   names: readonly string[],
@@ -128,9 +131,10 @@ export async function noteFile(
   const links = new Set<unknown>();
   visit(page, 'element', (node, index, parent) => {
     const names = classesOf(node);
+    const { align } = node.properties;
     const added = look(
       node.tagName,
-      names,
+      typeof align === 'string' ? [...names, `align-${align}`] : names,
       parent?.type === 'element' ? parent.tagName : '',
     );
     if (added !== '')

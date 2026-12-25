@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { noteFile, noteMessage } from './note-file.ts';
+import { noteFile, noteMessage, type ElementLook } from './note-file.ts';
 import { wikiLinkResolver } from './wiki-links.ts';
 
 const options = {
@@ -69,16 +69,22 @@ await test('a formula needs no style, and its letters keep their look', async ()
 });
 
 await test('each element gets the look for its place', async () => {
-  const { body } = await noteFile(
-    '- a\n  - `b`\n',
-    options,
-    (tag, names, parent) => (tag === 'ul' ? `in-${parent}` : names.join(' ')),
+  const classes = async (source: string, look: ElementLook) =>
+    (await noteFile(source, options, look))
+      .body(() => undefined)
+      .match(/class="is-[^"]*"/g)
+      ?.join(' ');
+  assert.equal(
+    await classes('- a\n  - b\n', (tag, _, parent) =>
+      tag === 'ul' ? `is-in-${parent}` : '',
+    ),
+    'class="is-in-" class="is-in-li"',
   );
   assert.equal(
-    body(() => undefined)
-      .match(/class="in-(?:li)?"/g)
-      ?.join(),
-    'class="in-",class="in-li"',
+    await classes('| a | b |\n|-|-:|\n| 1 | 2 |\n', (tag, names) =>
+      tag === 'th' ? `is-${names.join('-')}` : '',
+    ),
+    'class="is-" class="is-align-right"',
   );
 });
 

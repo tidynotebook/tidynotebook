@@ -39,7 +39,7 @@ const tags: Readonly<Record<string, string>> = {
   summary: 'cursor-pointer',
   img: 'h-auto max-w-full rounded-lg',
   hr: 'border-0 border-t border-edge-line',
-  table: 'border-collapse text-start text-note-mono',
+  table: 'border-collapse text-note-mono',
   th: `${cell} bg-surface`,
   td: cell,
   input:
@@ -76,6 +76,8 @@ export function noteElementLook(
   );
   if (named.length > 0) return named.join(' ');
   if (tag === 'code' && parent === 'pre') return 'font-mono';
+  if (tag === 'th' && !names.some((name) => name.startsWith('align-')))
+    return `${cell} bg-surface text-start`;
   if (tag === 'pre')
     return `${block} ${parent === 'figure' ? 'pt-12 pb-3' : 'py-3'}`;
   return Object.hasOwn(tags, tag) ? (tags[tag] ?? '') : '';
