@@ -10,20 +10,31 @@ const settle = async (): Promise<void> => {
     await new Promise((resolve) => setImmediate(resolve));
 };
 
+type World = {
+  marks: readonly ReadOnlyFolder[];
+  /** The status of each refusal, `0` for no answer, or `null` for none. */
+  refusal: number | null;
+  /** The server takes the next move, and its answer does not arrive. */
+  loseAnswer: boolean;
+  /** The server refuses to add a mark. */
+  full: boolean;
+  uploaded: boolean;
+  stored: string | null;
+  requests: number;
+  failed: string | null;
+};
+
 /** A server with marks and the storage of one browser. */
 function world(...marked: string[]) {
-  const state = {
-    marks: marked.map((path): ReadOnlyFolder => ({ path, movedFrom: null })),
-    /** The status of each refusal, `0` for no answer, or `null` for none. */
-    refusal: null as number | null,
-    /** The server takes the next move, and its answer does not arrive. */
+  const state: World = {
+    marks: marked.map((path) => ({ path, movedFrom: null })),
+    refusal: null,
     loseAnswer: false,
-    /** The server refuses to add a mark. */
     full: false,
     uploaded: true,
-    stored: null as string | null,
+    stored: null,
     requests: 0,
-    failed: null as string | null,
+    failed: null,
   };
   const refused = (status: number) => ({
     kind: 'refused' as const,
