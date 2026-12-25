@@ -1,0 +1,31 @@
+type: object
+description: One note that is not changed in all its places.
+additionalProperties: false
+required:
+  - fileId
+  - path
+  - state
+  - reason
+properties:
+  fileId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    readOnly: true
+  path:
+    allOf:
+      - $ref: './FilePath.yaml'
+    readOnly: true
+  state:
+    type: string
+    readOnly: true
+    enum:
+      - renamed
+      - kept
+      - left
+    description: >-
+      renamed: the note changed in a part of its places. kept: the rename did not
+      change the note. left: the undo did not change the note back.
+  reason:
+    allOf:
+      - $ref: './TagRenameReason.yaml'
+    readOnly: true

@@ -1,11 +1,13 @@
 /** The stable codes of the problems of this server, and their titles. */
 import { accountPlanMessages } from '@tidynotebook/core';
+import { tagRenameTitles } from './tag-rename-problems.ts';
 import { workspaceTitles } from './workspace-refusal.ts';
 
 /** Stable application error codes. Add a code, never reuse one. */
 export type ProblemCode =
   | keyof typeof accountPlanMessages
   | keyof typeof workspaceTitles
+  | keyof typeof tagRenameTitles
   | 'api_key_limit'
   | 'invalid_request'
   | 'oauth_request_invalid'
@@ -99,6 +101,7 @@ export const workspaceInvitationsOffTitle =
 /** Every problem code, each with the title that the guide page repeats. */
 export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   ...accountPlanMessages,
+  ...tagRenameTitles,
   api_key_limit: 'The account keeps as many API keys as it may.',
   invalid_request: 'The request did not match the contract.',
   oauth_request_invalid:
