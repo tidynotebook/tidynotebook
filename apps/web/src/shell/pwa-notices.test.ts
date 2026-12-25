@@ -6,13 +6,20 @@ import { UpdateNotice } from './pwa-notices.tsx';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 
-/** The registration of this browser. A test sets the worker that waits. */
-const waiting: { worker: object | null } = { worker: null };
+/** The registration of this browser. The test moves its workers. */
+const workers: { active: object | null; waiting: object | null } = {
+  active: null,
+  waiting: null,
+};
+const installing = new EventTarget();
 const registration = Object.assign(new EventTarget(), {
-  installing: null,
+  installing,
   update: async () => undefined,
 });
-Object.defineProperty(registration, 'waiting', { get: () => waiting.worker });
+Object.defineProperties(registration, {
+  active: { get: () => workers.active },
+  waiting: { get: () => workers.waiting },
+});
 const container = Object.assign(new EventTarget(), {
   getRegistration: async () => registration,
 });
@@ -47,14 +54,17 @@ await test('the first worker that takes the page shows nothing and reloads nothi
       }),
     ),
   );
-  const change = () => container.dispatchEvent(new Event('controllerchange'));
-
-  await settle(change);
+  // The browser reports the first worker as waiting before it starts it.
+  workers.waiting = {};
+  await settle(() => installing.dispatchEvent(new Event('statechange')));
+  assert.equal(host.textContent, '');
+  Object.assign(workers, { active: {}, waiting: null });
+  await settle(() => container.dispatchEvent(new Event('controllerchange')));
   assert.equal(host.textContent, '');
   assert.equal(reload.mock.callCount(), 0);
 
-  waiting.worker = {};
-  await settle(change);
+  workers.waiting = {};
+  await settle(() => installing.dispatchEvent(new Event('statechange')));
   assert.notEqual(host.textContent, '');
   assert.equal(reload.mock.callCount(), 0);
 });
