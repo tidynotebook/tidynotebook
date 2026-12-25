@@ -276,6 +276,12 @@ export function noteWordsFor(fileId: string): NoteWords | null {
 /** Whether a command opens a note now. */
 export const opensNote = (): boolean => hold !== null;
 
+/** The answer says whether no other command that opens a note came after this. */
+export function noLaterNoteCommand(): () => boolean {
+  const last = latest;
+  return () => latest === last;
+}
+
 /** Whether words wait that no note has. */
 export const noteWordsWait = (): boolean =>
   (hold !== null && !isBlank(wordsOf(hold))) ||

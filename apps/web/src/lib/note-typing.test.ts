@@ -6,6 +6,7 @@ import {
   keepLostWordsOf,
   leaveNoteTyping,
   lostWords,
+  noLaterNoteCommand,
   noteWordsFor,
   noteWordsWait,
 } from './note-typing.ts';
@@ -162,6 +163,15 @@ await test('a slow note does not open after a later command', () => {
   type('den');
   assert.equal(third.opens('note-3'), true);
   assert.equal(noteWordsFor('note-3')?.take(), 'garden');
+});
+
+await test('an open without a hold hears of a later command, also of one that ended', () => {
+  const isLast = noLaterNoteCommand();
+  assert.equal(isLast(), true);
+  holdNoteTyping(newNote).opens('note-1');
+  noteWordsFor('note-1')?.take();
+  assert.equal(isLast(), false);
+  assert.equal(noLaterNoteCommand()(), true);
 });
 
 await test('a click on plain text does not stop the words', () => {
