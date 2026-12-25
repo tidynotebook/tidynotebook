@@ -21,6 +21,9 @@ The panel on the right shows the to-dos that are due on the day of the note. In
 the note of today, it also shows the to-dos that are late. See
 [Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
 
+To add a line to today's note from a script or a phone shortcut, see
+[Add a line to a note](api.md#add-a-line-to-a-note).
+
 ## Reuse text with a template
 
 A template is a normal note in the folder **Templates**.
