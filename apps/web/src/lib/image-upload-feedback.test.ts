@@ -108,7 +108,7 @@ await test('only an answer that stays the same ends the tries', () => {
   assert.equal(refuses('invalid_content'), true);
   assert.equal(refuses('unsupported_media_type'), true);
   assert.equal(refuses('payload_too_large'), true);
-  assert.equal(refuses('forbidden'), true);
+  assert.equal(refuses('forbidden'), false);
   assert.equal(refuses('storage_unavailable'), false);
   assert.equal(refuses('rate_limited'), false);
 });

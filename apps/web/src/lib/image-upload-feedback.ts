@@ -44,7 +44,6 @@ const finalCodes: ReadonlySet<string> = new Set([
   'unsupported_media_type',
   'invalid_content',
   'payload_too_large',
-  'forbidden',
 ]);
 
 /** Whether a second try of the same file gives the same answer. */

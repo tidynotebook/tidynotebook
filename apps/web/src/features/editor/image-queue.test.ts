@@ -193,6 +193,30 @@ await test('a failed image stays with its message, and the next one goes in', as
   assert.deepEqual(names(), []);
 });
 
+await test('an image that failed goes in before a later one of the same place', async () => {
+  let refuses = true;
+  const { queue, source, log, release, open, ids } = page(
+    {},
+    {
+      upload: (_note, { name }) =>
+        Promise.resolve(
+          name === 'a.png' && refuses
+            ? { problem: 'Busy.', canRetry: true }
+            : { name, path: name, revisionId: name },
+        ),
+    },
+  );
+  open('one');
+  release('a.png');
+  const place = { ...at(7), replaces: 3 };
+  queue.add(source, note('one'), [file('a.png'), file('b.png')], place);
+  await queue.settled();
+  refuses = false;
+  queue.retry(ids());
+  await queue.settled();
+  assert.deepEqual(log, ['edit b.png in one at 7', 'edit a.png in one at 7']);
+});
+
 await test('a note that refuses the image gets it later with no second upload', async () => {
   let trash = true;
   const { queue, source, log, release, names, ids } = page(
@@ -263,6 +287,32 @@ await test('the next start shows an image that the page left, one time', async (
   const last = page({ ...storage, locks: () => noLock });
   await last.queue.findLeft(last.source, 'me');
   assert.deepEqual(last.names(), []);
+  first.release('a.png');
+  await first.queue.settled();
+});
+
+await test('a sign-out during the read of the storage takes no image', async () => {
+  const stored = memoryCaches();
+  const first = page({ caches: () => stored });
+  first.queue.add(first.source, note('one'), [file('a.png')], at(7));
+  await first.queue.keeps('me');
+  const { promise: reads, resolve: read } = Promise.withResolvers<void>();
+  const { promise: reached, resolve: reach } = Promise.withResolvers<void>();
+  const slow: ImageCaches = {
+    ...stored,
+    open: async (name) => {
+      reach();
+      await reads;
+      return stored.open(name);
+    },
+  };
+  const next = page({ caches: () => slow, locks: () => noLock });
+  const found = next.queue.findLeft(next.source, 'me');
+  await reached;
+  await next.queue.removeAccount('me');
+  read();
+  await Promise.race([found, new Promise((done) => setTimeout(done, 50))]);
+  assert.deepEqual(next.names(), []);
   first.release('a.png');
   await first.queue.settled();
 });

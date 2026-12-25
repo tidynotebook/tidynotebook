@@ -43,8 +43,7 @@ async function absence({
   const code = problemCode(error);
   if (response?.status === 410 && code === 'purged')
     return { problem: 'The note was deleted permanently.', canRetry: false };
-  if (code === 'forbidden')
-    return { problem: 'You cannot open this note now.', canRetry: false };
+  if (code === 'forbidden') return refusal('You cannot open this note now.');
   return refusal(needsOpen);
 }
 
@@ -85,39 +84,40 @@ export async function writeStoredImage(
     generateUUID(),
   );
 
-  // Another device can have moved the note to Trash while a save waited here. A
-  // version would bring it back for everyone, so the image waits for a Restore.
-  const [work] = await store.waitingWords(accountId, workspaceId, fileId);
-  if (work?.sendsAtStart === false) return { place: written.value.place };
-
   const save = async (workingCopyId: string): Promise<void> => {
-    try {
-      await store.checkpoint(
-        {
-          accountId,
-          workspaceId,
-          workingCopyId,
-          fileId,
-          baseRevisionId: stored.baseRevisionId,
-          text: stored.text,
-          path: stored.path,
-          knownPath: stored.path,
-          deleted: false,
-          sequence: stored.sequence,
-        },
-        saveCheckpointMessage,
-        { kind: 'document', epoch },
-      );
-    } catch {
-      // The document holds the image, so a second try would add it again. Its
-      // version follows with the next save of the note, or at the next start.
-    }
+    await store.checkpoint(
+      {
+        accountId,
+        workspaceId,
+        workingCopyId,
+        fileId,
+        baseRevisionId: stored.baseRevisionId,
+        text: stored.text,
+        path: stored.path,
+        knownPath: stored.path,
+        deleted: false,
+        sequence: stored.sequence,
+      },
+      saveCheckpointMessage,
+      { kind: 'document', epoch },
+    );
   };
-  let saved = false;
-  await whileNoteIsClosed(fileId, async () => {
-    saved = true;
-    await save(stored.workingCopyId ?? generateUUID());
-  });
-  if (!saved) await save(generateUUID());
+  try {
+    // Another device can have moved the note to Trash while a save waited here.
+    // A version would bring it back for everyone, so the image waits for a
+    // Restore.
+    const [work] = await store.waitingWords(accountId, workspaceId, fileId);
+    if (work?.sendsAtStart !== false) {
+      let isClosed = false;
+      await whileNoteIsClosed(fileId, async () => {
+        isClosed = true;
+        await save(stored.workingCopyId ?? generateUUID());
+      });
+      if (!isClosed) await save(generateUUID());
+    }
+  } catch {
+    // The document holds the image, so a second try would add it again. Its
+    // version follows with the next save of the note, or at the next start.
+  }
   return { place: written.value.place };
 }

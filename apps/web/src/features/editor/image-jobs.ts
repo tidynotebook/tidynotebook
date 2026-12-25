@@ -63,6 +63,8 @@ export type Job = {
   waiting: WaitingImage;
   readonly source: ImageSource;
   readonly file: File;
+  /** Images with one place go in from the lowest to the highest. */
+  readonly order: number;
   at: ImagePlace;
   uploaded: UploadedImage | null;
   readonly held: HeldImage;
@@ -79,13 +81,12 @@ const isSame = (one: Uint8Array | null, other: Uint8Array | null): boolean =>
     one.length === other?.length &&
     one.every((byte, index) => byte === other[index]));
 
-/** What the message says for an image that an earlier page left. */
-const pageEnded = 'The app closed before the upload ended.';
-const signedOut = 'You signed out before the upload ended.';
+/** The page closed, or the person signed out, during the upload. */
+const uploadStopped = 'The upload stopped before it was complete.';
 
 /** A job for an image, new or as an earlier page left it. */
 export function jobOf({
-  kept: { id, noteName, fileName, place, order: _order, ...where },
+  kept: { id, noteName, fileName, place, order, ...where },
   source,
   file,
   held,
@@ -100,13 +101,14 @@ export function jobOf({
       note: { ...where, name: noteName },
       fileName,
       state,
-      problem: state === 'failed' ? pageEnded : '',
+      problem: state === 'failed' ? uploadStopped : '',
       canRetry: state === 'failed',
       isKept: state === 'failed',
     },
     source,
     file,
     held,
+    order,
     at: { place: place === null ? null : Uint8Array.from(place), replaces: 0 },
     uploaded: null,
     work: new AbortController(),
@@ -130,18 +132,24 @@ export function newJob(
   return job;
 }
 
-/** Images that wait at the place of `job` go in after it, in their order. */
+/**
+ * Later images that wait at the place of `job` go in after it. An earlier one
+ * that failed keeps the place, which is before the image of `job`.
+ */
 export async function follow(
   jobs: Iterable<Job>,
   job: Job,
   place: Uint8Array | null,
 ): Promise<void> {
-  const followers = [...jobs].filter(
+  const samePlace = [...jobs].filter(
     (other) =>
       other !== job &&
       keyOf(other.waiting.note) === keyOf(job.waiting.note) &&
       isSame(other.at.place, job.at.place),
   );
+  const followers = samePlace.filter((other) => other.order > job.order);
+  // The image of `job` replaced the selected text, so no other one does.
+  for (const other of samePlace) other.at = { ...other.at, replaces: 0 };
   for (const other of followers) other.at = { place, replaces: 0 };
   await Promise.all(followers.map(({ held }) => held.move(place)));
 }
@@ -222,7 +230,7 @@ export function createImageBoard(guard: ReloadGuard) {
           job.waiting = {
             ...job.waiting,
             state: 'failed',
-            problem: signedOut,
+            problem: uploadStopped,
             canRetry: true,
           };
       }

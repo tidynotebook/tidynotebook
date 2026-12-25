@@ -48,13 +48,19 @@ export function ImageNotice({
       .map(({ workspaceId }) => workspaceId);
     imageQueue.setOnlyReads(new Set(onlyReads));
   }, [workspaces]);
+  const leftWorkspace = (id: string): boolean =>
+    workspaces.status === 'ready' &&
+    workspaces.workspaces.every(({ workspaceId }) => workspaceId !== id);
   const elsewhere = images.flatMap((image) => {
     const { note } = image;
     if (note.accountId !== accountId || shown.has(note.fileId)) return [];
+    // Without the workspace, a second try gives the same answer. The file stays
+    // on the device, because the access can come back.
+    const canRetry = image.canRetry && !leftWorkspace(note.workspaceId);
     const path = notes.find(({ fileId }) => fileId === note.fileId)?.path;
-    if (path === undefined) return image;
+    if (path === undefined) return { ...image, canRetry };
     const name = displayNoteName(baseNameOf(path));
-    return { ...image, note: { ...note, name } };
+    return { ...image, canRetry, note: { ...note, name } };
   });
   return <ImageNotices images={elsewhere} inNote={false} />;
 }

@@ -61,7 +61,7 @@ async function allSent(
 }
 
 /** Settles with the answer of `work`, or with `late` after `limitMs`. */
-async function within<T>(
+export async function within<T>(
   limitMs: number,
   work: Promise<T>,
   late: T,
@@ -80,6 +80,11 @@ export type OpenNotes = {
   readonly save: () => Promise<void>;
   /** Whether a note shows words that this device does not hold. */
   readonly unwritten: () => boolean;
+  /** The images on their way, whose words follow their upload. */
+  readonly images?: {
+    readonly running: () => boolean;
+    readonly settled: () => Promise<void>;
+  };
 };
 
 /**
@@ -121,6 +126,11 @@ export async function findWaitingWork(
     if (!maySend) return;
     const mayWrite = () => Promise.resolve(!signal.aborted);
     await saveWaitingWords(store, place, mayWrite);
+    if (openNotes.images?.running() === true) {
+      await openNotes.images.settled();
+      await openNotes.save();
+      await saveWaitingWords(store, place, mayWrite);
+    }
     await allSent(store, place, signal);
   };
   // Work that did not go out stays, and the reads below find it.

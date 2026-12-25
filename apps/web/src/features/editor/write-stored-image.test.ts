@@ -83,6 +83,32 @@ await test('two images at one place read in their order', async (t) => {
   assert.equal(await text(), `one${markdown}\n${markdown}\n`);
 });
 
+await test('an image at an earlier place goes before the one that is there', async (t) => {
+  const { placeAt, write, text } = await deviceWith(t, 'one');
+  const place = placeAt(3);
+  await write(place);
+  await write(place);
+  assert.equal(await text(), `one${markdown}\n${markdown}\n`);
+});
+
+await test('an image that is in the note is done when a later read fails', async (t) => {
+  const { store, fileId, placeAt, text } = await deviceWith(t, 'one');
+  let reads = 0;
+  const failing: typeof store = {
+    ...store,
+    waitingWords: (...input) => {
+      reads += 1;
+      return reads === 1
+        ? store.waitingWords(...input)
+        : Promise.reject(new Error('The store is closed.'));
+    },
+  };
+  const note = { accountId: 'me', workspaceId: 'area', fileId, name: 'Plan' };
+  const written = await writeStoredImage(failing, note, image, placeAt(3));
+  assert.ok('place' in written);
+  assert.equal(await text(), `one${markdown}\n`);
+});
+
 await test('a place that is gone puts the image at the end', async (t) => {
   const { write, text } = await deviceWith(t, 'one');
   const other = openBoundNote(startDocument('other'), 'other');
@@ -144,7 +170,7 @@ await test('a note that is not here says what the person can do', async (t) => {
   for (const [accountId, status, code, problem, canRetry] of [
     ['me', 404, 'not_found', 'Open the note, then try again.', true],
     ['me', 410, 'purged', 'The note was deleted permanently.', false],
-    ['me', 403, 'forbidden', 'You cannot open this note now.', false],
+    ['me', 403, 'forbidden', 'You cannot open this note now.', true],
     [
       'other',
       403,

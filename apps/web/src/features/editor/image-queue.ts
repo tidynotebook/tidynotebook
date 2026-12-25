@@ -54,6 +54,8 @@ export function createImageQueue(ports: ImageQueuePorts) {
   const lines = new Map<string, Promise<void>>();
   let onlyReads: ReadonlySet<string> = new Set();
   let lastOrder = 0;
+  // A sign-out can come while the storage is read for the images of an account.
+  let signOuts = 0;
 
   const put = async (job: Job, image: UploadedImage): Promise<Inserted> => {
     const { note } = job.waiting;
@@ -123,11 +125,17 @@ export function createImageQueue(ports: ImageQueuePorts) {
     subscribe: board.subscribe,
     state: board.state,
     running: board.running,
-    stop: board.stop,
+    stop: (): Promise<void> => {
+      signOuts += 1;
+      return board.stop();
+    },
     clear: board.clear,
     waitsFor: board.waitsFor,
     keeps: board.keeps,
-    removeAccount: board.removeAccount,
+    removeAccount: (accountId: string): Promise<void> => {
+      signOuts += 1;
+      return board.removeAccount(accountId);
+    },
     add: (
       source: ImageSource,
       note: ImageNote,
@@ -181,12 +189,18 @@ export function createImageQueue(ports: ImageQueuePorts) {
       while (lines.size > 0) await Promise.all(lines.values());
     },
     /** Shows the images that an earlier page of this account left. */
-    findLeft: (source: ImageSource, accountId: string): Promise<void> =>
-      keeper.takeLeft(accountId, ({ image: kept, file }, held) => {
+    findLeft: (source: ImageSource, accountId: string): Promise<void> => {
+      const before = signOuts;
+      return keeper.takeLeft(accountId, ({ image: kept, file }, held) => {
+        if (signOuts !== before) {
+          void held.leave();
+          return;
+        }
         const job = jobOf({ kept, source, file, held, state: 'failed' });
         jobs.set(kept.id, job);
         publish();
-      }),
+      });
+    },
   };
 }
 
