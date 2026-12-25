@@ -5,14 +5,17 @@ import { act, createElement, type ReactNode } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
+import { noteReturn, returnedWordsWait } from '../lib/returned-notes.ts';
+import { savesWaitingWords } from './saves-waiting-words.ts';
 import { useWaitingWords } from './waiting-words.ts';
 import { WorkspaceContext, type WorkspaceState } from './workspace-context.ts';
 
-const page = new Window();
+const page = new Window({ url: 'https://notes.example.test' });
 for (const [name, value] of Object.entries({
   window: page,
   document: page.document,
   navigator: page.navigator,
+  Event: page.Event,
   IS_REACT_ACT_ENVIRONMENT: true,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -37,17 +40,25 @@ async function openTab(
   let asked = 0;
   let announced = 0;
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
-  // The lock of an open note is not free, so the job stops at each note.
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  let editor: PromiseWithResolvers<void> | null = null;
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
     value: {
-      request: async () => {
-        asked += 1;
+      request: async (
+        _name: string,
+        { ifAvailable }: LockOptions,
+        run: (lock: object | null) => unknown,
+      ) => {
+        if (!ifAvailable) await editor?.promise;
+        else asked += 1;
+        await run(ifAvailable && editor ? null : {});
       },
     },
   });
   const fake: unknown = {
     waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
+    readCachedNote: async () => null,
     // The last step of the job.
     unlistedNotes: async () => {
       endJob();
@@ -71,6 +82,16 @@ async function openTab(
     }, engine.signal);
     return null;
   }
+  const background = savesWaitingWords(
+    store,
+    { accountId: 'me', workspaceId: 'area' },
+    {
+      gate: notices.gate,
+      mayWrite: () => true,
+      signal: engine.signal,
+      isOpen: false,
+    },
+  );
   const root = createRoot(document.createElement('div'));
   t.after(() => act(async () => root.unmount()));
   const none = (): void => {};
@@ -117,6 +138,31 @@ async function openTab(
     current: async () => {
       announce({ kind: 'current' });
       await jobEnded;
+      await settled();
+    },
+    returns: () => {
+      noteReturn({ accountId: 'me', workspaceId: 'area' }, 1);
+      announce({ kind: 'work-returns', count: 1 });
+    },
+    /** One round of the engine of a workspace that is not open. */
+    inBackground: async (...kinds: ('returns' | 'current')[]) => {
+      for (const kind of kinds)
+        if (kind === 'current') background({ kind });
+        else {
+          noteReturn({ accountId: 'me', workspaceId: 'area' }, 1);
+          background({ kind: 'work-returns', count: 1 });
+        }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return asked;
+    },
+    /** Opens the note in an editor. The answer closes it. */
+    edit: () => {
+      const open = (editor = Promise.withResolvers<void>());
+      return async (): Promise<void> => {
+        editor = null;
+        open.resolve();
+        await settled();
+      };
     },
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
@@ -132,6 +178,52 @@ await test('the first current notice of an engine starts one job', async (t) => 
   assert.deepEqual(tab.counts(), [1, 1]);
   await tab.current();
   assert.deepEqual(tab.counts(), [2, 1]);
+});
+
+await test('work that the server lost starts one more job', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.returns();
+  assert.deepEqual(tab.counts(), [2, 1]);
+  await tab.current();
+  assert.deepEqual(tab.counts(), [3, 2]);
+  await tab.current();
+  assert.deepEqual(tab.counts(), [4, 2]);
+  assert.equal(
+    returnedWordsWait({ accountId: 'me', workspaceId: 'area' }),
+    false,
+  );
+});
+
+await test('a workspace that is not open sends only the words that a server lost', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: true });
+  assert.equal(await tab.inBackground('current', 'current'), 0);
+  assert.equal(await tab.inBackground('returns', 'current'), 1);
+  assert.equal(await tab.inBackground('current'), 1);
+});
+
+await test('returned words of an open note go when it closes', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: true });
+  const place = { accountId: 'me', workspaceId: 'area' };
+  const close = tab.edit();
+  assert.equal(await tab.inBackground('returns', 'current'), 1);
+  assert.equal(await tab.inBackground('current'), 1);
+  assert.equal(returnedWordsWait(place), true);
+  await close();
+  assert.equal(await tab.inBackground('current'), 2);
+  assert.equal(returnedWordsWait(place), false);
+});
+
+await test('returned words wait for a tab that has the right to send', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: false });
+  assert.equal(await tab.inBackground('returns', 'current'), 0);
+  assert.equal(
+    returnedWordsWait({ accountId: 'me', workspaceId: 'area' }),
+    true,
+  );
+  // The next engine finds them, also when nothing tells of a loss again.
+  const next = await openTab(t, { role: 'owner', holds: true });
+  assert.equal(await next.inBackground('current'), 1);
 });
 
 for (const role of ['viewer', null] as const)

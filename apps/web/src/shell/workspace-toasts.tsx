@@ -12,6 +12,7 @@ import {
   onStrandedTask,
   strandedTask,
 } from '../features/tasks/coming-task.ts';
+import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 const Toasts = lazy(async () => ({
@@ -32,7 +33,14 @@ export function WorkspaceToasts({
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
-  if (!joined && !changed.visible && !task && recoveryNotice == null)
+  const returned = useReturnedNotes(workspaceId);
+  if (
+    !joined &&
+    !changed.visible &&
+    !task &&
+    recoveryNotice == null &&
+    returned.count === 0
+  )
     return null;
   return (
     <Suspense>
@@ -40,6 +48,7 @@ export function WorkspaceToasts({
         workspaceId={workspaceId}
         task={task}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
+        returned={returned}
       />
     </Suspense>
   );

@@ -387,6 +387,25 @@ for (const isRead of [true, false])
     );
   });
 
+await test('an open editor replaces a change that was applied again under the words that it shows', async (t) => {
+  const app = await setUp(t);
+  await app.edit('one', { title: 'one' });
+  await app.park('one');
+  await app.edit('two', { title: 'two', description: 'two' });
+  const editor = await app.seen();
+  await app.applyAgain('one');
+  // The words that were typed over the failed change stay on the screen.
+  assert.equal((await app.seen()).title, 'two');
+  app.server.write({ description: 'other device' });
+  await app.push();
+  assert.equal(app.server.task.title, 'one');
+  await app.edit('three', { title: 'three' }, undefined, editor);
+  await app.push();
+  assert.equal(app.server.task.title, 'three');
+  assert.equal(app.server.task.description, 'other device');
+  assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
+});
+
 await test('words that wait behind a parked change stay on the screen', async (t) => {
   const { edit, park, seen, server, discard, push, refusals } = await setUp(t);
   await edit('one', { title: 'one' });
@@ -653,6 +672,10 @@ type Typed = {
   readonly isOpen?: true;
   /** The changes of this device that an open editor did not show. */
   readonly unseen?: ReadonlySet<string>;
+  /** The waiting changes that an open editor showed. */
+  readonly shown?: readonly string[];
+  /** The changes on the screen or in Needs attention when it was typed. */
+  readonly over?: ReadonlySet<string>;
   /** Whether it is on top of a waiting change of such an editor. */
   readonly isOnOpen?: boolean;
   /** Whether it is a part of one change of many tasks. */
@@ -853,10 +876,22 @@ async function randomDay(
           const isValueShown: boolean =
             JSON.stringify(own.before[field]) ===
             JSON.stringify(hidden?.fields[field]);
+          // The person knew the hidden words, and typed over them the words that
+          // the editor showed. "Apply again" keeps the older words behind those,
+          // and the screen continues to show the later ones.
+          const isTypedOver: boolean | undefined = own.shown?.some((id) => {
+            const later = typed.get(id);
+            return (
+              hidden !== undefined &&
+              later?.fields[field] !== undefined &&
+              later.over?.has(hidden.id) === true
+            );
+          });
           assert.ok(
             before[field] === writes[field] ||
               !hidden ||
               !own.unseen?.has(hidden.id) ||
+              isTypedOver ||
               isValueShown,
             'an older screen replaced own words that it did not show',
           );
@@ -894,6 +929,12 @@ async function randomDay(
       before,
       known: only(knownOf(before), fields),
       isOnOpen: isOnOpen(before, fields),
+      over: new Set([
+        ...(before.counted ?? []),
+        ...(await app.list()).flatMap(({ mutationId, refusal }) =>
+          refusal === null ? [] : [mutationId],
+        ),
+      ]),
     });
     addFault(id);
     await app.edit(id, fields);
@@ -934,6 +975,7 @@ async function randomDay(
       known: only(known, fields),
       isOpen: true,
       unseen,
+      shown: task.counted ?? [],
     });
     await app.edit(id, fields, undefined, task);
   };
@@ -1171,7 +1213,7 @@ await test('random work with failures loses and replaces no words', async (t) =>
     await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
   for (const seed of [
     ...Array.from({ length: seeds }, (_, day) => day + 1),
-    202978,
+    ...[202978, 216414],
   ])
     await t.test(`seed ${String(seed)} with all fields`, (day) =>
       randomDay(day, seed, true),

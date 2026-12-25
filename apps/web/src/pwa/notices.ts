@@ -35,6 +35,7 @@ import {
 } from '@tidynotebook/sync';
 import { isDailyNotePath } from '../lib/daily-note-settings.ts';
 import { readKeptSetting } from '../lib/member-settings.ts';
+import { noteReturn } from '../lib/returned-notes.ts';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;
@@ -205,7 +206,10 @@ function tableChanged(
     : table.note(message, now);
 }
 
-/** Creates an engine that knows the daily notes of the member. */
+/**
+ * Creates an engine that knows the daily notes of the member, and that keeps
+ * the number of notes that go to the server again for the message of the shell.
+ */
 const createTabEngine: typeof createSyncEngine = (
   store,
   accountId,
@@ -214,6 +218,11 @@ const createTabEngine: typeof createSyncEngine = (
 ) =>
   createSyncEngine(store, accountId, workspaceId, {
     ...options,
+    announce: (notice) => {
+      if (notice.kind === 'work-returns')
+        noteReturn({ accountId, workspaceId }, notice.count);
+      options?.announce?.(notice);
+    },
     keepsName: (path) =>
       isDailyNotePath(path, accountId, workspaceId, readKeptSetting),
   });
