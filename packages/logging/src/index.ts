@@ -46,26 +46,28 @@ export {
   type SinkOf,
 } from './define.ts';
 
-/** The name of one maintenance job. It is a metric label, so the set is closed. */
-export type MaintenanceJob =
-  | 'sync'
-  | 'attachments'
-  | 'objects'
-  | 'publications'
-  | 'tag-renames'
-  | 'attempts'
-  | 'pending'
-  | 'streams'
-  | 'trials'
-  | 'schedules'
-  | 'planner'
-  | 'sender'
-  | 'removals'
-  | 'oauth-clients'
-  | 'oauth-repeats'
-  | 'usage'
-  | 'notes'
-  | 'workspace-erasure';
+/** The names of the maintenance jobs. A name is a metric label, so the set is closed. */
+export const maintenanceJobs = [
+  'sync',
+  'attachments',
+  'objects',
+  'publications',
+  'tag-renames',
+  'attempts',
+  'pending',
+  'streams',
+  'trials',
+  'schedules',
+  'planner',
+  'sender',
+  'removals',
+  'oauth-clients',
+  'oauth-repeats',
+  'usage',
+  'notes',
+  'workspace-erasure',
+] as const;
+export type MaintenanceJob = (typeof maintenanceJobs)[number];
 
 /** A cleanup step of an import that can fail after the import answered. */
 export type ImportCleanupStep =

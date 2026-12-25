@@ -35,7 +35,8 @@ post:
     tag_rename_open while another one is not complete, tags_unread while the
     server did not read the tags of each note yet, and tag_rename_limit while
     the workspace has 10 renames that can be undone. The start needs room for
-    the bytes that the preview gives.
+    the bytes that the preview gives. An app gets the code read_only_folder,
+    and no note changes, when it can only read one of the notes.
   tags:
     - files
   parameters:

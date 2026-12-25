@@ -70,6 +70,9 @@ const sentences: Readonly<Record<string, string>> = {
     'The mail server did not take the message. Check the settings and try again.',
   last_administrator:
     'The installation needs an administrator. Make another account an administrator first.',
+  read_only_folder: 'Apps can only read this folder. Nothing changed.',
+  read_only_folder_limit:
+    'This workspace has 100 or more folders that AI apps can only read. Remove some of them, until fewer than 100 are left. Then try again.',
   mutation_reused: 'That save was already sent. Nothing changed.',
   not_found: 'The server could not find this.',
   not_ready: 'The server is still starting. Try again in a moment.',

@@ -698,8 +698,22 @@
     {
       "idx": 99,
       "version": "7",
-      "when": 1798185011623,
-      "tag": "0099_tag_renames",
+      "when": 1798185691717,
+      "tag": "0099_workspace_made_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798187071315,
+      "tag": "0100_read_only_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798189287102,
+      "tag": "0101_tag_renames",
       "breakpoints": true
     }
   ]

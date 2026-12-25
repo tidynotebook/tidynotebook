@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test, type TestContext } from 'node:test';
 import pg from 'pg';
 import {
+  addReadOnlyFolder,
   commitChangeset,
   createWorkspace,
   deleteWorkspace,
@@ -187,6 +188,7 @@ void test('a deleted workspace is closed at once and then loses each row', async
   await store.settleSearchWords();
   await writeNote(store, actor, workspaceId, 'c.md', 'These words wait');
   valueOf(await startSnapshot(store, actor, workspaceId, { syncVersion: 2 }));
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'Work'));
   const taskId = randomUUID();
   valueOf(
     await writeTask(store, actor, workspaceId, taskId, {

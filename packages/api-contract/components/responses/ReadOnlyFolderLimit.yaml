@@ -1,0 +1,7 @@
+description: >-
+  People marked 100 or more folders in the workspace. The code is
+  read_only_folder_limit.
+content:
+  application/problem+json:
+    schema:
+      $ref: '../schemas/ProblemDetails.yaml'

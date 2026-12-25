@@ -14,6 +14,7 @@ function run(
   names: readonly (readonly string[])[],
   complete: () => Response,
   sender?: TaskSender,
+  signal = new AbortController().signal,
 ) {
   configureClient('https://notes.invalid', undefined);
   const requests: string[] = [];
@@ -51,7 +52,7 @@ function run(
     choices: { folder: '', newFolder: false, sameName: 'keep-both' },
     sender,
     workspaceId,
-    signal: new AbortController().signal,
+    signal,
     readNames: () =>
       Promise.resolve(names[Math.min(reads++, names.length - 1)] ?? []),
     isOpen: () => true,
@@ -97,30 +98,52 @@ await test('a cancel after a lost answer shows the names of the workspace now', 
   assert.equal(requests.at(-1), `DELETE ${importId}`);
 });
 
+const oneNote = () =>
+  Response.json({
+    notes: 1,
+    attachments: 0,
+    skipped: { files: 0, kinds: [] },
+  });
+
+await test('a stop of the to-dos keeps the notes and tells the rest', async (t) => {
+  const stopper = new AbortController();
+  const { states, finished } = run(
+    t,
+    [[]],
+    oneNote,
+    {
+      total: 3,
+      report: () => ({ added: 1, existing: 0, refused: 0, unassigned: 0 }),
+      send: () => {
+        stopper.abort();
+        return Promise.reject(new Error('offline'));
+      },
+    },
+    stopper.signal,
+  );
+  await finished;
+  const last = states.at(-1);
+  assert.ok(last?.step === 'done');
+  assert.equal(
+    last.sentence,
+    'Imported 1 note. Added 1 to-do. 2 to-dos did not come in.',
+  );
+});
+
 await test('the to-dos come after the notes, and go on after an error', async (t) => {
   let sends = 0;
   const added = { added: 0, existing: 0, refused: 0, unassigned: 0 };
-  const { requests, states, finished } = run(
-    t,
-    [[]],
-    () =>
-      Response.json({
-        notes: 1,
-        attachments: 0,
-        skipped: { files: 0, kinds: [] },
-      }),
-    {
-      total: 2,
-      report: () => added,
-      send: () => {
-        sends += 1;
-        assert.equal(requests.at(-1), 'POST complete');
-        if (sends === 1) return Promise.reject(new Error('offline'));
-        added.added = 2;
-        return Promise.resolve();
-      },
+  const { requests, states, finished } = run(t, [[]], oneNote, {
+    total: 2,
+    report: () => added,
+    send: () => {
+      sends += 1;
+      assert.equal(requests.at(-1), 'POST complete');
+      if (sends === 1) return Promise.reject(new Error('offline'));
+      added.added = 2;
+      return Promise.resolve();
     },
-  );
+  });
   await finished;
   const failed = states.at(-1);
   assert.ok(failed?.step === 'failed' && failed.retry === 'tasks');

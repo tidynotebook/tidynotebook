@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
+  addReadOnlyFolder,
   commitChangeset,
   listTagRenameExceptions,
   listTagRenames,
@@ -10,6 +11,7 @@ import {
   startTagRename,
   stepTagRename,
   updateFileChangeset,
+  verifyActor,
   type Actor,
   type DocumentRangeEdit,
   type StoredDocument,
@@ -22,6 +24,7 @@ import { actorOf, addMember, signUp } from '../testing/accounts.ts';
 import {
   changeNote,
   refusalOf,
+  rowsOf,
   valueOf,
   writeNote,
   type Note,
@@ -754,8 +757,11 @@ void test('the erase of a workspace empties the tables of its renames and its wo
     await run('rename');
   }
   await store.settleSearchWords();
-  for (const { actor, workspaceId } of both)
+  for (const { actor, workspaceId } of both) {
     await writeNote(store, actor, workspaceId, 'late.md', 'Late words');
+    for (const path of ['Home', 'Work', 'Work/deep'])
+      valueOf(await addReadOnlyFolder(store, actor, workspaceId, path));
+  }
   const holders = async (table: string) => {
     const { rows } = await database.admin.query<{ workspace_id: string }>(
       `select distinct workspace_id from ${table} where workspace_id = any($1)`,
@@ -769,6 +775,7 @@ void test('the erase of a workspace empties the tables of its renames and its wo
     'note_terms',
     'search_word_changes',
     'search_words',
+    'read_only_folders',
   ];
   for (const table of tables)
     assert.equal((await holders(table)).length, 2, table);
@@ -777,16 +784,24 @@ void test('the erase of a workspace empties the tables of its renames and its wo
     [one.workspaceId],
   );
   let erased = false;
-  for (let batch = 0; batch < 100 && !erased; batch += 1) {
+  let batches = 0;
+  for (; batches < 1000 && !erased; batches += 1) {
     const { rows } = await database.admin.query(
-      'select notesapp_erase_workspace_batch($1, 1000) as done',
+      'select notesapp_erase_workspace_batch($1, 1) as done',
       [one.workspaceId],
     );
     erased = rows[0]?.done === true;
   }
   assert.ok(erased);
+  assert.ok(batches > tables.length);
   for (const table of tables)
     assert.deepEqual(await holders(table), [other.workspaceId], table);
+  const left = Object.entries(await rowsOf(database, one.workspaceId));
+  assert.deepEqual(
+    left.filter(([, count]) => count !== 0),
+    // The record that the workspace was erased.
+    [['workspace_erasures', 1]],
+  );
 });
 
 const matter = (tags: string) => `---\ntags: ${tags}\n---\n\nText\n`;
@@ -871,7 +886,7 @@ void test('a longer tag in the properties stays beside text that was typed offli
   }
 });
 
-const rowsOf = async (renameId: string) =>
+const statesOf = async (renameId: string) =>
   (
     await database.admin.query(
       'select state from tag_rename_notes where rename_id = $1',
@@ -887,8 +902,8 @@ void test('an ended undo keeps no row of a note that it did not change', async (
   const { waiting, renamed } = valueOf(await step('rename'));
   assert.ok(waiting > 0 && renamed > 0);
   await run('undo');
-  assert.deepEqual(new Set(await rowsOf(renameId)), new Set(['undone']));
-  assert.equal((await rowsOf(renameId)).length, renamed);
+  assert.deepEqual(new Set(await statesOf(renameId)), new Set(['undone']));
+  assert.equal((await statesOf(renameId)).length, renamed);
 });
 
 void test('a workspace stores a limited number of renames', async () => {
@@ -1170,4 +1185,65 @@ void test('the identifier of an expired rename starts no other one', async () =>
     [renameId],
   );
   assert.equal(refusalOf(await start('field', 'area')), 'mutation_reused');
+});
+
+/** The same account as an app that it connected. */
+const asApp = (actor: Actor): Actor =>
+  valueOf(verifyActor(actor.accountId, actor.grants));
+
+void test('an app starts no rename when it can only read one of the notes', async () => {
+  const { actor, workspaceId, start, run, texts } = await open(['#area']);
+  await writeNote(store, actor, workspaceId, 'Work/a.md', '#area');
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'Work'));
+  const app = asApp(actor);
+  const attempt = (from: string) =>
+    startTagRename(
+      store,
+      app,
+      workspaceId,
+      randomUUID(),
+      tag(from),
+      tag('field'),
+    );
+  const refused = await attempt('area');
+  assert.ok(!refused.ok);
+  assert.equal(refused.error.code, 'read_only_folder');
+  assert.equal(refused.error.fileIds.length, 1);
+  assert.deepEqual(valueOf(await listTagRenames(store, app, workspaceId)), []);
+  valueOf(await start('area', 'field'));
+  assert.equal((await run('rename')).renamed, 2);
+  assert.deepEqual(await texts(), ['#field']);
+});
+
+void test('a folder that a person marks during the rename of an app stays as it is', async () => {
+  const { actor, workspaceId, renameId, run } = await open([]);
+  await writeNote(store, actor, workspaceId, 'Work/a.md', '#area');
+  await writeNote(store, actor, workspaceId, 'b.md', '#area');
+  const app = asApp(actor);
+  valueOf(
+    await startTagRename(
+      store,
+      app,
+      workspaceId,
+      renameId,
+      tag('area'),
+      tag('field'),
+    ),
+  );
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'Work'));
+  const step = (action: TagRenameAction) =>
+    stepTagRename(store, app, workspaceId, renameId, action);
+  let rename = valueOf(await step('rename'));
+  while (rename.state === 'renaming') rename = valueOf(await step('rename'));
+  assert.deepEqual([rename.renamed, rename.kept], [1, 1]);
+  const { notes } = valueOf(
+    await listTagRenameExceptions(store, app, workspaceId, renameId, null),
+  );
+  assert.deepEqual(
+    notes.map(({ path, reason }) => [path, reason]),
+    [['Work/a.md', 'read-only']],
+  );
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'Home'));
+  assert.equal(valueOf(await step('undo')).undone, 1);
+  assert.equal((await run('undo')).undone, 1);
 });

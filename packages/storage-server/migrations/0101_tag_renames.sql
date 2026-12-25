@@ -119,7 +119,7 @@ BEGIN
     'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
-    'workspace_welcome_notes', 'workspace_invitations',
+    'workspace_welcome_notes', 'workspace_invitations', 'read_only_folders',
     'portable_markdown_migration_report', 'archive_import_results', 'archive_import_uploads'
   ] LOOP
     EXECUTE format(
@@ -178,6 +178,44 @@ BEGIN
 END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_reserved_workspace_id(p_workspace_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+  SELECT hashtext(p_workspace_id::text) IN (
+    hashtext('notesapp:installation'),
+    hashtext('notesapp:account-events'),
+    hashtext('notesapp:archive-jobs'),
+    hashtext('notesapp:oauth-client-bound'),
+    hashtext('notesapp:oauth-client-expiry'),
+    hashtext('notesapp:serial:oauth-resource-seed'),
+    hashtext('notesapp:job:sync'),
+    hashtext('notesapp:job:attachments'),
+    hashtext('notesapp:job:objects'),
+    hashtext('notesapp:job:publications'),
+    hashtext('notesapp:job:tag-renames'),
+    hashtext('notesapp:job:attempts'),
+    hashtext('notesapp:job:pending'),
+    hashtext('notesapp:job:streams'),
+    hashtext('notesapp:job:trials'),
+    hashtext('notesapp:job:schedules'),
+    hashtext('notesapp:job:planner'),
+    hashtext('notesapp:job:sender'),
+    hashtext('notesapp:job:removals'),
+    hashtext('notesapp:job:oauth-clients'),
+    hashtext('notesapp:job:oauth-repeats'),
+    hashtext('notesapp:job:usage'),
+    hashtext('notesapp:job:notes'),
+    hashtext('notesapp:job:workspace-erasure')
+  );
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_reserved_workspace_id(uuid) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_reserved_workspace_id(uuid) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_add_undo_room(p_workspace_id uuid, p_rename_id uuid, p_text_delta bigint)
  RETURNS void
@@ -523,7 +561,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 100; $function$;
+AS $function$ SELECT 102; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

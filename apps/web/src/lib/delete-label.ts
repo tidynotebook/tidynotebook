@@ -9,6 +9,7 @@
  * `trash-label` rule of `tools/checks/check-design-rules.mjs` refuses a Delete word
  * and the glyph anywhere else.
  */
+import type { BlockNoun } from '@tidynotebook/editor';
 import type { ActionIconName } from './palette-items.ts';
 
 /** The word of an action that removes something for good. */
@@ -22,6 +23,9 @@ export const trashPageGlyph: ActionIconName = 'trash';
 
 /** A folder is removed while its notes go to Trash. */
 export const deleteFolderLabel = 'Delete folder';
+
+/** A block leaves the text of an open note, and one undo brings it back. */
+export const deleteBlockLabel = (noun: BlockNoun): string => `Delete ${noun}`;
 
 /** The permanent Trash action. */
 export const deleteTrashLabel = 'Delete for good';

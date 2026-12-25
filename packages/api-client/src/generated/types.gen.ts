@@ -1466,7 +1466,7 @@ export type ExpectedHeads = {
 };
 
 /**
- * One note or one folder that a member keeps as a favorite.
+ * One note, one folder or one search that a member keeps as a favorite.
  */
 export type Favorite = {
     kind: 'note';
@@ -1477,6 +1477,16 @@ export type Favorite = {
      * The path of the folder, for example Work/Plans.
      */
     path: string;
+} | {
+    kind: 'search';
+    /**
+     * The search as the member typed it, with no space around it.
+     */
+    query: string;
+    /**
+     * The name that the member gave to the search.
+     */
+    name: string;
 };
 
 /**
@@ -2400,6 +2410,20 @@ export type MutationReceipt = {
     readonly accepted: AcceptedChangeset | null;
 };
 
+/**
+ * The name of a new workspace, and the identifier of a lost one.
+ */
+export type NewWorkspaceInput = {
+    /**
+     * Name of the workspace.
+     */
+    name: string;
+    /**
+     * The identifier of a workspace of this account that the server lost. The server makes the workspace again with it. Leave it out for a new workspace.
+     */
+    workspaceId?: string;
+};
+
 export type NotificationChannel = {
     id: Uuid;
     kind: string;
@@ -3208,6 +3232,37 @@ export type PushKey = {
 };
 
 /**
+ * One folder that apps can only read.
+ */
+export type ReadOnlyFolder = {
+    /**
+     * The stored path of the folder.
+     */
+    path: string;
+    /**
+     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed.
+     */
+    movedFrom: string | null;
+};
+
+/**
+ * One folder that apps can only read.
+ */
+export type ReadOnlyFolderInput = {
+    /**
+     * The path of the folder, without a slash at the start or the end. The folder can be empty.
+     */
+    path: string;
+};
+
+/**
+ * The folders of one workspace that apps can only read.
+ */
+export type ReadOnlyFolders = {
+    folders: Array<ReadOnlyFolder>;
+};
+
+/**
  * State of one startup requirement.
  */
 export type ReadinessCheck = {
@@ -3956,6 +4011,10 @@ export type SyncProtocolReport = {
      */
     readonly cursorMarks?: boolean;
     /**
+     * Whether this server can make a lost workspace again and states how an access to a workspace ended.
+     */
+    readonly workspaceRecovery?: boolean;
+    /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
     readonly liveNotificationProtocol?: LiveSyncNoticeProtocol;
@@ -4242,9 +4301,9 @@ export type TagRenamePreview = {
 };
 
 /**
- * Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.
+ * Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. read-only: an app sent the step, and apps can only read the folder of the note. refused: the workspace does not accept the new text.
  */
-export type TagRenameReason = 'too-long' | 'unclear' | 'front-matter' | 'too-many' | 'in-trash' | 'changed' | 'busy' | 'refused';
+export type TagRenameReason = 'too-long' | 'unclear' | 'front-matter' | 'too-many' | 'in-trash' | 'changed' | 'busy' | 'read-only' | 'refused';
 
 /**
  * The rename to start.
@@ -4806,9 +4865,27 @@ export type Workspace = {
      */
     readonly memberCount?: number;
     /**
+     * The account that owns the workspace. The list states it.
+     */
+    readonly ownerAccountId?: Uuid;
+    /**
      * The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default.
      */
     readonly icon?: WorkspaceIcon;
+};
+
+/**
+ * How the signed in account stands to one workspace.
+ */
+export type WorkspaceAccess = {
+    /**
+     * Identifier of the workspace.
+     */
+    readonly workspaceId: Uuid;
+    /**
+     * member when the account can open the workspace. deleted when the workspace was deleted. removed when the account left it or was removed. unknown when the server has no record of an access of this account, for example because it was restored from a backup.
+     */
+    readonly access: 'member' | 'deleted' | 'removed' | 'unknown';
 };
 
 /**
@@ -6202,6 +6279,11 @@ export type RenameId = Uuid;
 export type FavoritesAccount = Uuid;
 
 /**
+ * The stored path of the marked folder.
+ */
+export type ReadOnlyFolderPath = string;
+
+/**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
  */
 export type PublishedNote = PublishedNoteReference;
@@ -6272,9 +6354,19 @@ export type TemplateSettingsUpdate = TemplateSettingsInput;
 export type FavoriteChanges2 = FavoriteChanges;
 
 /**
+ * The folder to mark.
+ */
+export type ReadOnlyFolderInput2 = ReadOnlyFolderInput;
+
+/**
  * The name to give the workspace.
  */
 export type WorkspaceName = WorkspaceNameInput;
+
+/**
+ * The new workspace.
+ */
+export type NewWorkspace = NewWorkspaceInput;
 
 /**
  * The custom mark to give the workspace.
@@ -6540,7 +6632,7 @@ export type GetRootMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6597,7 +6689,7 @@ export type GetMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6660,7 +6752,7 @@ export type GetAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6707,7 +6799,7 @@ export type ListConnectedAppsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6763,7 +6855,7 @@ export type RevokeConnectedAppErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6828,7 +6920,7 @@ export type ListConnectedAppChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6886,7 +6978,7 @@ export type AcceptLegalDocumentsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6945,7 +7037,7 @@ export type ListApiKeysErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6995,7 +7087,7 @@ export type CreateApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7063,7 +7155,7 @@ export type RevokeApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7118,7 +7210,7 @@ export type ListNotificationChannelsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7172,7 +7264,7 @@ export type CreateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7234,7 +7326,7 @@ export type RegisterPushChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7297,7 +7389,7 @@ export type GetPushKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7351,7 +7443,7 @@ export type TestNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7419,7 +7511,7 @@ export type DeleteNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7482,7 +7574,7 @@ export type UpdateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7545,7 +7637,7 @@ export type GetHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7603,7 +7695,7 @@ export type OpenAccountPortalErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7670,7 +7762,7 @@ export type UpdatePreferencesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7732,7 +7824,7 @@ export type RemoveOwnAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7795,7 +7887,7 @@ export type ListSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7842,7 +7934,7 @@ export type RevokeOtherSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7894,7 +7986,7 @@ export type RevokeSessionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7948,7 +8040,7 @@ export type ImportThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8016,7 +8108,7 @@ export type DeleteThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8076,7 +8168,7 @@ export type ListMyWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8192,7 +8284,7 @@ export type DeclineWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8247,7 +8339,7 @@ export type ListAccountsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8303,7 +8395,7 @@ export type RemoveAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8370,7 +8462,7 @@ export type UpdateAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9149,7 +9241,7 @@ export type UpdateProfileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9250,7 +9342,7 @@ export type IngestClientBatchErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9315,7 +9407,7 @@ export type GetInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9369,7 +9461,7 @@ export type UpdateInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9441,7 +9533,7 @@ export type RemoveLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9501,7 +9593,7 @@ export type GetLegalDocumentSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9560,7 +9652,7 @@ export type UpdateLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9627,7 +9719,7 @@ export type RemoveMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9685,7 +9777,7 @@ export type UpdateMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9748,7 +9840,7 @@ export type SendTestMessageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9803,7 +9895,7 @@ export type ListInvitationsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9857,7 +9949,7 @@ export type CreateInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9929,7 +10021,7 @@ export type RevokeInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10297,7 +10389,7 @@ export type SetOperatorAccountControlsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10372,7 +10464,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10954,7 +11046,7 @@ export type GetSignUpChallengeErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11050,7 +11142,7 @@ export type SignUpAccountErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11279,7 +11371,7 @@ export type ListReportsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11335,7 +11427,7 @@ export type DismissReportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11395,7 +11487,7 @@ export type TakeDownReportedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11529,7 +11621,7 @@ export type CreateOwnerErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11599,7 +11691,7 @@ export type OpenSyncNoticesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11685,7 +11777,7 @@ export type ListWorkspacesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11711,9 +11803,9 @@ export type ListWorkspacesResponse = ListWorkspacesResponses[keyof ListWorkspace
 
 export type CreateWorkspaceData = {
     /**
-     * The name to give the workspace.
+     * The new workspace.
      */
-    body: WorkspaceName;
+    body: NewWorkspace;
     headers?: {
         /**
          * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
@@ -11735,9 +11827,13 @@ export type CreateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
+    /**
+     * The account deleted the workspace with this identifier (workspace_deleted), or the identifier cannot be used (workspace_id_taken).
+     */
+    409: ProblemDetails;
     /**
      * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
      */
@@ -11763,6 +11859,10 @@ export type CreateWorkspaceErrors = {
 export type CreateWorkspaceError = CreateWorkspaceErrors[keyof CreateWorkspaceErrors];
 
 export type CreateWorkspaceResponses = {
+    /**
+     * The account already owns the workspace with this identifier.
+     */
+    200: Workspace;
     /**
      * One workspace of the signed in account.
      */
@@ -11799,7 +11899,7 @@ export type DeleteWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11862,7 +11962,7 @@ export type UpdateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11902,6 +12002,62 @@ export type UpdateWorkspaceResponses = {
 
 export type UpdateWorkspaceResponse = UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses];
 
+export type ReadWorkspaceAccessData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/access';
+};
+
+export type ReadWorkspaceAccessErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ReadWorkspaceAccessError = ReadWorkspaceAccessErrors[keyof ReadWorkspaceAccessErrors];
+
+export type ReadWorkspaceAccessResponses = {
+    /**
+     * The access of the signed in account to one workspace.
+     */
+    200: WorkspaceAccess;
+};
+
+export type ReadWorkspaceAccessResponse = ReadWorkspaceAccessResponses[keyof ReadWorkspaceAccessResponses];
+
 export type UploadAttachmentData = {
     /**
      * Multipart form upload that contains the binary attachment file.
@@ -11933,7 +12089,7 @@ export type UploadAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12024,7 +12180,7 @@ export type FinalizeAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12116,7 +12272,7 @@ export type GetAttachmentRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12197,7 +12353,7 @@ export type ListWorkspaceChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12287,7 +12443,7 @@ export type CommitChangesetErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12371,7 +12527,7 @@ export type GetDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12434,7 +12590,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12511,7 +12667,7 @@ export type ExportWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12584,7 +12740,7 @@ export type InspectWorkspaceExportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12655,7 +12811,7 @@ export type ListFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12723,7 +12879,7 @@ export type ChangeFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12820,7 +12976,7 @@ export type ListFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12883,7 +13039,7 @@ export type CreateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12978,7 +13134,7 @@ export type DeleteFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13079,7 +13235,7 @@ export type GetFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13154,7 +13310,7 @@ export type UpdateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13255,7 +13411,7 @@ export type ListBacklinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13319,7 +13475,7 @@ export type ExportNoteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13400,7 +13556,7 @@ export type ListHistoryErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13471,7 +13627,7 @@ export type RestoreRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13558,7 +13714,7 @@ export type UpdateWorkspaceIconErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13629,7 +13785,7 @@ export type StartWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13709,7 +13865,7 @@ export type AbortWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13773,7 +13929,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13864,7 +14020,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13940,7 +14096,7 @@ export type ListWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14149,7 +14305,7 @@ export type RevokeWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14213,7 +14369,7 @@ export type ReadWorkspaceInviteLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14278,7 +14434,7 @@ export type ListWorkspaceMembersErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14342,7 +14498,7 @@ export type RemoveWorkspaceMemberErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14409,7 +14565,7 @@ export type UpdateWorkspaceMemberRoleErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14477,7 +14633,7 @@ export type LeaveWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14550,7 +14706,7 @@ export type GetMutationReceiptErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14614,7 +14770,7 @@ export type ListPublishedLinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14677,7 +14833,7 @@ export type CreatePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14753,7 +14909,7 @@ export type RevokePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14816,7 +14972,7 @@ export type PurgeFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14891,7 +15047,7 @@ export type PreviewPurgeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14931,6 +15087,210 @@ export type PreviewPurgeResponses = {
 
 export type PreviewPurgeResponse = PreviewPurgeResponses[keyof PreviewPurgeResponses];
 
+export type RemoveReadOnlyFolderData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query: {
+        /**
+         * The stored path of the marked folder.
+         */
+        path: string;
+    };
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type RemoveReadOnlyFolderErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type RemoveReadOnlyFolderError = RemoveReadOnlyFolderErrors[keyof RemoveReadOnlyFolderErrors];
+
+export type RemoveReadOnlyFolderResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type RemoveReadOnlyFolderResponse = RemoveReadOnlyFolderResponses[keyof RemoveReadOnlyFolderResponses];
+
+export type ListReadOnlyFoldersData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type ListReadOnlyFoldersErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListReadOnlyFoldersError = ListReadOnlyFoldersErrors[keyof ListReadOnlyFoldersErrors];
+
+export type ListReadOnlyFoldersResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type ListReadOnlyFoldersResponse = ListReadOnlyFoldersResponses[keyof ListReadOnlyFoldersResponses];
+
+export type AddReadOnlyFolderData = {
+    /**
+     * The folder to mark.
+     */
+    body: ReadOnlyFolderInput2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type AddReadOnlyFolderErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * People marked 100 or more folders in the workspace. The code is read_only_folder_limit.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type AddReadOnlyFolderError = AddReadOnlyFolderErrors[keyof AddReadOnlyFolderErrors];
+
+export type AddReadOnlyFolderResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type AddReadOnlyFolderResponse = AddReadOnlyFolderResponses[keyof AddReadOnlyFolderResponses];
+
 export type GetRevisionData = {
     body?: never;
     headers?: {
@@ -14968,7 +15328,7 @@ export type GetRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15037,7 +15397,7 @@ export type SearchFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15114,7 +15474,7 @@ export type GetChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15187,7 +15547,7 @@ export type GetSnapshotRevisionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15254,7 +15614,7 @@ export type StartSnapshotErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15343,7 +15703,7 @@ export type GetSnapshotPageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15411,7 +15771,7 @@ export type ListTagRenamesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15474,7 +15834,7 @@ export type StartTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15559,7 +15919,7 @@ export type ListTagRenameNotesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15626,7 +15986,7 @@ export type StepTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15711,7 +16071,7 @@ export type ListTagsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15784,7 +16144,7 @@ export type ListTaggedNotesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15857,7 +16217,7 @@ export type PreviewTagRenameErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15966,7 +16326,7 @@ export type ListTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16037,7 +16397,7 @@ export type CreateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16122,7 +16482,7 @@ export type ListTaskAssigneesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16201,7 +16561,7 @@ export type MutateTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16284,7 +16644,7 @@ export type ListCompletionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16357,7 +16717,7 @@ export type CountTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16428,7 +16788,7 @@ export type EmptyTaskTrashErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16508,7 +16868,7 @@ export type GetTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16583,7 +16943,7 @@ export type UpdateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16666,7 +17026,7 @@ export type CompleteTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16749,7 +17109,7 @@ export type PurgeTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16832,7 +17192,7 @@ export type ReopenTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16915,7 +17275,7 @@ export type RestoreTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16998,7 +17358,7 @@ export type TrashTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -17074,7 +17434,7 @@ export type GetTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -17137,7 +17497,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -17230,7 +17590,7 @@ export type ListDeletedFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -17297,7 +17657,7 @@ export type RestoreFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**

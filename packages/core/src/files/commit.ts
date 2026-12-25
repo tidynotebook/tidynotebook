@@ -40,6 +40,7 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { acceptDocumentWork, separateTrashRestores } from './documents.ts';
+import { guardReadOnlyFolders } from './read-only.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
@@ -522,6 +523,14 @@ export async function commitChangeset(
       if (!rebased.ok) return rebased;
       const accepted = rebased.value.input;
 
+      const folders = await guardReadOnlyFolders(
+        tx,
+        actor,
+        heads,
+        accepted.revisions,
+      );
+      if (!folders.ok) return folders;
+
       const graph = validateGraph(accepted.revisions, known);
       if (!graph.ok) return graph;
 
@@ -559,6 +568,7 @@ export async function commitChangeset(
         rebased.value.superseded,
       );
       if (!outcome.ok) return outcome;
+      await folders.value.follow();
 
       // The last revision of a file in the submission is its new head, so a file
       // is deleted when that revision is a tombstone.

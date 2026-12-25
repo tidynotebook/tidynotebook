@@ -7,7 +7,8 @@ description: >-
   too-many: the note has more than 1000 places. in-trash:
   the note is in Trash. changed: the note changed after the rename, by a
   person or by another rename, so that the saved undo does not fit it any more.
-  busy: other saves of the note came first each time. refused: the workspace does not
+  busy: other saves of the note came first each time. read-only: an app sent the step, and
+  apps can only read the folder of the note. refused: the workspace does not
   accept the new text.
 enum:
   - too-long
@@ -17,4 +18,5 @@ enum:
   - in-trash
   - changed
   - busy
+  - read-only
   - refused

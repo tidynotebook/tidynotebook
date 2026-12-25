@@ -116,6 +116,15 @@ function activeGrantId(delegation?: ToolDelegation): string | undefined {
   return delegation.grant.grantId;
 }
 
+/** Only a session of the application acts as the person. */
+export function writerOf(
+  sessionId: string | null,
+  appGrantId?: string,
+): Pick<Actor, 'appGrantId' | 'actsAs'> {
+  if (appGrantId !== undefined) return { appGrantId };
+  return sessionId === null ? {} : { actsAs: 'person' };
+}
+
 function allowsDelegatedOperation(
   operation: OperationEntry,
   scopes: readonly string[],
@@ -467,9 +476,9 @@ export function createIdentityAdapter(
     const { memberships, consent } = await dependencies.identity.accountAccess(
       input.accountId,
     );
-    const appGrantId = activeGrantId(delegation);
+    const writer = writerOf(input.sessionId, activeGrantId(delegation));
     const grants = sessionGrants(memberships, input.standing);
-    const verified = verifyActor(input.accountId, grants, appGrantId);
+    const verified = verifyActor(input.accountId, grants, writer);
     if (!verified.ok) return null;
     const personal = memberships.find(waitsForWelcomeNote);
     return {

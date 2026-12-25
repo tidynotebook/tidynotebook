@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accountForSession, bearerToken, sameSecret } from './actor.ts';
+import {
+  accountForSession,
+  bearerToken,
+  sameSecret,
+  writerOf,
+} from './actor.ts';
 
 await test('a session resolves to the account that the store serves', async () => {
   const asked: string[] = [];
@@ -44,4 +49,11 @@ await test('the operator token compares whole and refuses a prefix', () => {
   assert.equal(sameSecret(secret.slice(0, -1), secret), false);
   assert.equal(sameSecret(`${secret}x`, secret), false);
   assert.equal(sameSecret('', secret), false);
+});
+
+await test('only a session acts as a person, and a grant never does', () => {
+  assert.deepEqual(writerOf('session'), { actsAs: 'person' });
+  assert.deepEqual(writerOf(null), {});
+  assert.deepEqual(writerOf(null, 'grant'), { appGrantId: 'grant' });
+  assert.deepEqual(writerOf('session', 'grant'), { appGrantId: 'grant' });
 });

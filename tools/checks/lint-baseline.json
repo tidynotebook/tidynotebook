@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1036
+      "size": 847
     },
     {
       "rule": "max-lines-per-function",
@@ -209,13 +209,13 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 38
+      "size": 32
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 173
+      "size": 172
     },
     {
       "rule": "max-lines-per-function",
@@ -644,7 +644,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 250
+      "size": 249
     },
     {
       "rule": "complexity",
@@ -817,7 +817,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 855
+      "size": 852
     },
     {
       "rule": "complexity",
@@ -829,7 +829,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 549
+      "size": 534
     },
     {
       "rule": "max-lines-per-function",
@@ -877,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/widgets.ts",
       "match": "File",
-      "size": 878
+      "size": 876
     },
     {
       "rule": "max-lines-per-function",
@@ -997,7 +997,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1940
+      "size": 1924
     },
     {
       "rule": "max-lines-per-function",
@@ -1028,12 +1028,6 @@
       "file": "packages/storage-server/src/workspace-store/notes-repository.ts",
       "match": "function `notesRepository`",
       "size": 183
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-server/src/workspace-store/publications-owner.ts",
-      "match": "function `publicationsOwnerRepository`",
-      "size": 161
     },
     {
       "rule": "complexity",
