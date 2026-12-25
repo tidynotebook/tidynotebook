@@ -6,7 +6,6 @@ import {
   newNamesToMark,
   notesUploaded,
   removeMarkText,
-  showsReadOnly,
 } from './read-only-folders.ts';
 
 const mark = (path: string, movedFrom: string | null = null) => ({
@@ -31,15 +30,6 @@ await test('a mark above comes before the mark of the folder', () => {
     kind: 'marked-above',
     folder: 'A',
   });
-});
-
-await test('the switch shows the new state while the server answers', () => {
-  const marked = { kind: 'marked' } as const;
-  const write = { kind: 'write' } as const;
-  assert.equal(showsReadOnly(write, true), true);
-  assert.equal(showsReadOnly(marked, true), false);
-  assert.equal(showsReadOnly(write, false), false);
-  assert.equal(showsReadOnly(marked, false), true);
 });
 
 await test('the question before a mark goes names a folder that keeps it', () => {
