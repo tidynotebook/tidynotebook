@@ -114,11 +114,13 @@ function openNote({
   bound: boundChange = {},
   input = {},
   snapshot = saved,
+  text = 'Text',
 }: {
   readonly store?: Partial<EditorStore>;
   readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
+  readonly text?: string;
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
@@ -242,7 +244,7 @@ function openNote({
   const session = createNoteSession({
     latest: () => latest,
     opened: {
-      text: 'Text',
+      text,
       path: 'Work/Plan.md',
       document: null,
       baseRevisionId: 'opened',
@@ -1277,6 +1279,25 @@ await test('work that no version holds gets a version with no new key', async ()
   await settle();
   assert.equal(versions.length, 1);
 });
+
+for (const [unversioned, name, expected] of [
+  [true, 'New note 2', ['Work/Milk.md']],
+  [true, 'My list', ['Work/My list.md']],
+  [false, 'New note 2', ['Work/New note 2.md']],
+] as const)
+  await test(`the open of ${name} takes its heading only with words of no version: ${unversioned}`, async () => {
+    const { session, versions } = openNote({
+      input: { openedUnversioned: unversioned, notesInUse: () => [] },
+      text: '# Milk',
+    });
+    session.name.adopt(`Work/${name}.md`);
+    await session.versions.checkpoint();
+    await session.versions.checkpoint();
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      expected,
+    );
+  });
 
 await test('work that another editor put in a version gets no second one', async () => {
   const { session, versions, held, page } = openNote({

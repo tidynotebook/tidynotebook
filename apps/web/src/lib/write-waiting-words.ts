@@ -12,6 +12,7 @@ import {
   type LocalStore,
 } from '@tidynotebook/sync';
 import { readDocumentText } from '@tidynotebook/storage-browser';
+import { automaticPath, headingNameOf } from './note-auto-name.ts';
 import { duplicateNameProblem } from './note-name.ts';
 import { whileNoteIsClosed } from './open-note-lock.ts';
 
@@ -59,7 +60,16 @@ async function writeVersion(
   const [words] = await store.waitingWords(accountId, workspaceId, fileId);
   if (words?.sendsAtStart !== true) return false;
   const names = await store.listHeldPaths(accountId, workspaceId);
-  if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+  // Without an earlier heading, only the placeholder of a new note changes.
+  const path =
+    automaticPath({
+      currentPath: note.path,
+      lastHeading: null,
+      heading: headingNameOf(note.text),
+      notes: names,
+      fileId,
+    }) ?? note.path;
+  if (duplicateNameProblem(path, names, fileId) !== null) return false;
   const entry = await store.checkpoint(
     {
       accountId,
@@ -68,7 +78,7 @@ async function writeVersion(
       fileId,
       baseRevisionId: note.baseRevisionId,
       text: note.text,
-      path: note.path,
+      path,
       knownPath: note.path,
       deleted: false,
       sequence: note.sequence,
