@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 858
+      "size": 856
     },
     {
       "rule": "max-lines-per-function",
