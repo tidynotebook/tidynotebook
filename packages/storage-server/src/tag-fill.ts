@@ -7,15 +7,14 @@
  * this fill. It works with the rights of the person who asked, so no part of
  * the server reads the notes of every account.
  *
- * One process works on one batch at a time, and the workspaces that wait take
- * turns. Each batch reads some notes, parses them with no transaction open, and
- * writes their tags in one short statement. A stop loses one batch at most, and
- * the next read goes on.
+ * The fill takes turns with the other work of `workspace-turns.ts`. Each batch
+ * reads some notes, parses them with no transaction open, and writes their tags
+ * in one short statement. A stop loses one batch at most, and the next read
+ * goes on.
  */
 import { setTimeout as pause } from 'node:timers/promises';
 import type pg from 'pg';
 import {
-  isOperationalError,
   permitRead,
   type Actor,
   type TagFill,
@@ -24,7 +23,7 @@ import {
 import { MarkdownLimitError, type Tag } from '@tidynotebook/markdown';
 import { readNoteTags } from './note-parser.ts';
 import { tagRow, type TagRow } from './note-tags.ts';
-import { WorkspaceUnavailableError } from './workspace-store/errors.ts';
+import { createWorkspaceTurns } from './workspace-turns.ts';
 
 export type TagFillLimits = {
   /** The most notes, and the most text, that one batch holds in memory. */
@@ -46,13 +45,6 @@ const defaultLimits: TagFillLimits = {
   answerMs: 1000,
 };
 
-/** The fill of one workspace, and the last note that it read. */
-type Fill = {
-  readonly actor: Actor;
-  readonly after: string;
-  readonly ended: PromiseWithResolvers<void>;
-};
-
 const firstFile = '00000000-0000-0000-0000-000000000000';
 
 /** The tags of a note. A note that the grammar refuses has none. */
@@ -65,22 +57,13 @@ async function tagsOf(markdown: string): Promise<readonly Tag[]> {
   }
 }
 
-/** A failure after which the notes wait for the next read of the tags. */
-function endsFill(error: unknown): boolean {
-  return (
-    isOperationalError(error) || error instanceof WorkspaceUnavailableError
-  );
-}
-
 export function createTagFill(
   store: Pick<WorkspaceStore, 'transact'>,
   write: <T>(run: (client: pg.PoolClient) => Promise<T>) => Promise<T>,
   given: Partial<TagFillLimits> = {},
+  turns = createWorkspaceTurns(given.restMs ?? defaultLimits.restMs),
 ): TagFill & { readonly stop: () => Promise<void> } {
   const limits = { ...defaultLimits, ...given };
-  const fills = new Map<string, Fill>();
-  let working = Promise.resolve();
-  let stopped = false;
 
   /** Fills one batch, and gives its last note or `null` at the end. */
   const fillBatch = async (
@@ -117,54 +100,27 @@ export function createTagFill(
     return end.fileId;
   };
 
-  /** Gives each workspace one batch in turn, so a large one holds up no other. */
-  const work = async (): Promise<void> => {
-    for (;;) {
-      const next = fills.entries().next();
-      if (next.done === true) return;
-      const [workspaceId, fill] = next.value;
-      let after: string | null = null;
-      try {
-        if (!stopped)
-          after = await fillBatch(fill.actor, workspaceId, fill.after);
-      } catch (error) {
-        if (!endsFill(error)) fill.ended.reject(error);
-      }
-      fills.delete(workspaceId);
-      if (after === null) {
-        fill.ended.resolve();
-        continue;
-      }
-      fills.set(workspaceId, { ...fill, after });
-      await pause(limits.restMs);
-    }
-  };
-
   return {
     async fillTags(actor, workspaceId) {
-      let fill = fills.get(workspaceId);
-      if (fill === undefined) {
-        if (stopped || fills.size >= limits.waiting) return;
-        fill = { actor, after: firstFile, ended: Promise.withResolvers() };
-        // A failure after the answer has no reader.
-        fill.ended.promise.catch(() => undefined);
-        const idle = fills.size === 0;
-        fills.set(workspaceId, fill);
-        if (idle) working = work();
-      }
+      const ended = turns.join('tags', workspaceId, limits.waiting, () => {
+        let after = firstFile;
+        return async () => {
+          const last = await fillBatch(actor, workspaceId, after);
+          after = last ?? after;
+          return last !== null;
+        };
+      });
+      if (ended === undefined) return;
       const answer = new AbortController();
       try {
         await Promise.race([
-          fill.ended.promise,
+          ended,
           pause(limits.answerMs, undefined, { signal: answer.signal }),
         ]);
       } finally {
         answer.abort();
       }
     },
-    async stop() {
-      stopped = true;
-      await working;
-    },
+    stop: turns.stop,
   };
 }
