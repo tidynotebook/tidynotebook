@@ -1,3 +1,4 @@
+import { focusOutline } from '@tidynotebook/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { displayNoteName } from '../../lib/note-name.ts';
@@ -31,7 +32,12 @@ export function TrashRowText({
     <div className="min-w-0 flex-1">
       <p className="m-0 line-clamp-2 break-words text-body text-strong lg:line-clamp-1">
         {hasUnsentText ? (
-          <Link to={`/w/${workspaceId}/notes/${item.fileId}`}>{title}</Link>
+          <Link
+            className={`rounded-sm text-accent underline ${focusOutline}`}
+            to={`/w/${workspaceId}/notes/${item.fileId}`}
+          >
+            {title}
+          </Link>
         ) : (
           title
         )}
