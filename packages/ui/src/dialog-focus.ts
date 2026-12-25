@@ -28,9 +28,7 @@ export function firstDialogFocus<
 >(targets: readonly Target[], touch: boolean): Target | undefined {
   if (touch)
     return targets.find((target) => !target.matches(listSearchSelector));
-  return (
-    targets.find((target) => target.matches(fieldSelector)) ?? targets[0]
-  );
+  return targets.find((target) => target.matches(fieldSelector)) ?? targets[0];
 }
 
 /** Gives the focus back after a dialog closes. */
