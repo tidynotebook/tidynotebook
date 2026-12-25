@@ -393,6 +393,7 @@ const domainStatus: Readonly<
   // it was, so the device keeps its work and acts on the answer.
   epoch_mismatch: { status: 409, code: 'epoch_mismatch' },
   unseen_work: { status: 409, code: 'unseen_work' },
+  in_trash: { status: 409, code: 'in_trash' },
   document_malformed: { status: 422, code: 'document_malformed' },
   document_dependency_missing: {
     status: 422,
@@ -486,6 +487,8 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'The note holds another generation of its document. Read the current document, then save again.',
   unseen_work:
     'The deletion would hide text that this device has not seen. Read the text first.',
+  in_trash:
+    'The note is in Trash, so it takes no new text. Restore the note, then save again.',
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names an insertion or a deletion that the document does not hold.',
