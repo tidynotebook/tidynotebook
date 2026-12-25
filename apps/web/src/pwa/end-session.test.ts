@@ -87,8 +87,23 @@ await test('a late answer does not keep the account that left', (t) => {
 
 await test('a full storage does not keep the session of a sign-out alive', async (t) => {
   const server = serve(t);
-  const full = t.mock.method(page.Storage.prototype, 'setItem', () => {
-    throw new Error('quota');
+  const storage = page.localStorage;
+  t.after(() =>
+    Object.defineProperty(page, 'localStorage', {
+      value: storage,
+      configurable: true,
+    }),
+  );
+  const full = {
+    getItem: () => null,
+    removeItem: () => undefined,
+    setItem: () => {
+      throw new Error('quota');
+    },
+  };
+  Object.defineProperty(page, 'localStorage', {
+    value: full,
+    configurable: true,
   });
   server.online = false;
   closeAccount();
@@ -97,5 +112,4 @@ await test('a full storage does not keep the session of a sign-out alive', async
   server.online = true;
   await getAccount();
   assert.deepEqual(server.asked, ['/api/auth/sign-out', '/api/account']);
-  full.mock.restore();
 });

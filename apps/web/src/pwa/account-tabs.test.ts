@@ -54,6 +54,23 @@ function openTab(t: TestContext, accountId: string) {
   return tab;
 }
 
+/** A storage that takes no new value. */
+function fillStorage(t: TestContext) {
+  const storage = page.localStorage;
+  const full = {
+    getItem: (key: string) => storage.getItem(key),
+    removeItem: (key: string) => storage.removeItem(key),
+    setItem: () => {
+      throw new Error('quota');
+    },
+  };
+  const swap = (value: unknown) =>
+    Object.defineProperty(page, 'localStorage', { value, configurable: true });
+  t.after(() => swap(storage));
+  swap(full);
+  return () => swap(storage);
+}
+
 for (const event of ['storage', 'focus', 'pageshow'] as const)
   await test(`a sign-out in another tab closes this one on ${event}`, (t) => {
     page.localStorage.clear();
@@ -138,16 +155,15 @@ await test('a tab forgets the last pages of the account that left', (t) => {
 await test('a sign-in that a full storage refused stays open until a sign-out', (t) => {
   page.localStorage.clear();
   sessionEnded();
-  const full = t.mock.method(page.Storage.prototype, 'setItem', () => {
-    throw new Error('quota');
-  });
+  const makeSpace = fillStorage(t);
   signIn('a');
+  assert.equal(page.localStorage.getItem('notesapp.open-account'), 'none');
   assert.equal(isAccountLeft('a'), false);
   const tab = openTab(t, 'a');
   hear('storage');
   hear('focus');
   assert.equal(tab.left, 0);
-  full.mock.restore();
+  makeSpace();
   closeAccount();
   hear('storage');
   assert.equal(tab.left, 1);
