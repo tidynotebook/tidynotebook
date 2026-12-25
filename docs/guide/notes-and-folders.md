@@ -104,6 +104,10 @@ The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
 When the new tag exists already, the two tags become one. You need a connection,
 and a role that can change notes. Notes in Trash do not change.
 
+Your saved searches do not change alone. When one of them looks for the old tag,
+the page says so below the rename. Select **Change it** or **Change them** to put
+the new name into your saved searches. The searches of other people stay.
+
 A note that has the tag in its properties stays as it is when the old or the new
 name has only one character, for example `#a` or `#本`. The preview and the page
 **Tags** show these notes. Open such a note and change the tag there.
