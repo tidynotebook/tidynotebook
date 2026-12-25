@@ -172,6 +172,11 @@ export type LocalChange = {
    */
   readonly writer?: string | undefined;
   readonly accessReset?: 'viewer' | 'removed';
+  /**
+   * Present on the `reset` of a server that went back to an earlier state. The
+   * notes stay on this device, and an open editor opens its note again.
+   */
+  readonly isRestored?: true;
 };
 
 /** The stored sync worker lease. */
@@ -1759,6 +1764,17 @@ export type LocalStore = {
     accountId: string,
     workspaceId: string,
   ): Promise<readonly FileVersion[]>;
+
+  /**
+   * Puts a save that the server refused, and each other save of its notes, on
+   * the versions that the server has now. The answer is `false` when the save
+   * names no version that the server can lack.
+   */
+  followServedHead(
+    accountId: string,
+    workspaceId: string,
+    mutationId: string,
+  ): Promise<boolean>;
 
   /** The mark of the stored cursor, or `null`. */
   readCursorMark(

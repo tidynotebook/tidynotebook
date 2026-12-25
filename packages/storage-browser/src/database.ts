@@ -780,8 +780,12 @@ export function accountRange(
   };
 }
 
-/** The name of a thrown value, for failure classification. */
+/**
+ * The name of a thrown value, for failure classification. A write of many rows
+ * throws an error of its own, and its first failure states the cause.
+ */
 function errorName(value: unknown): string {
+  if (value instanceof Dexie.BulkError) return errorName(value.failures[0]);
   if (value instanceof Error) return value.name;
   if (typeof value === 'object' && value !== null && 'name' in value) {
     const name: unknown = value.name;

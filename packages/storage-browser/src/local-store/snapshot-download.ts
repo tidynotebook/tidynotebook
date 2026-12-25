@@ -4,7 +4,7 @@
  * Nothing of a download is accepted state before the activation, which is one
  * transaction over the whole workspace.
  */
-import type { LocalStore } from '@tidynotebook/sync';
+import type { LocalChange, LocalStore } from '@tidynotebook/sync';
 import { LocalStorageError } from '@tidynotebook/sync';
 import {
   guard,
@@ -26,10 +26,10 @@ import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   dropLostReceipts,
-  savesToCheck,
+  restoredServerChecks,
   keepLostWork,
   lostFilesOf,
-  versionsToCheck,
+  type RestoredServerChecks,
 } from './restored-server.ts';
 import {
   bodyOfDigest,
@@ -98,6 +98,20 @@ async function queuedFilesOf(
   return queuedFiles;
 }
 
+/** The change that opens the notes again, because the server went back. */
+function restoredChange({
+  accountId,
+  workspaceId,
+}: Pick<LocalChange, 'accountId' | 'workspaceId'>): LocalChange {
+  return {
+    accountId,
+    workspaceId,
+    fileId: null,
+    kind: 'reset',
+    isRestored: true,
+  };
+}
+
 export function createSnapshotDownload(
   ctx: LocalStoreContext,
 ): Pick<
@@ -106,9 +120,8 @@ export function createSnapshotDownload(
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
-  | 'savesToCheck'
-  | 'versionsToCheck'
-> {
+> &
+  RestoredServerChecks {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
   const {
     acceptedHeadState,
@@ -124,8 +137,7 @@ export function createSnapshotDownload(
     storeSnapshotRevisions: (accountId, workspaceId, revisions) =>
       storeSnapshotRevisions(ctx, accountId, workspaceId, revisions),
 
-    savesToCheck: (...args) => savesToCheck(ctx, ...args),
-    versionsToCheck: (...args) => versionsToCheck(ctx, ...args),
+    ...restoredServerChecks(ctx),
 
     async activateSnapshot(token, taskAnswers = [], facts = {}) {
       const activated = await guard('activating a snapshot', () =>
@@ -462,13 +474,7 @@ export function createSnapshotDownload(
         fileId: null,
         kind: 'cursor',
       });
-      if (facts.isRestored)
-        publish({
-          accountId: activated.accountId,
-          workspaceId: activated.workspaceId,
-          fileId: null,
-          kind: 'reset',
-        });
+      if (facts.isRestored) publish(restoredChange(activated));
       return activated.sentBack;
     },
   };

@@ -1,11 +1,23 @@
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react';
-import type { MenuAnchor } from '@tidynotebook/ui';
+import {
+  hasVisibleFocus,
+  showFocusRing,
+  type MenuAnchor,
+} from '@tidynotebook/ui';
 import type { TreeAction } from '../lib/tree-actions.ts';
-import { treeKeyIntent } from '../lib/tree-keys.ts';
+import { treeKeyIntent, type TreeKey } from '../lib/tree-keys.ts';
 import { isFieldKey, rowKeyOf, treeKeyAction } from '../lib/tree-navigation.ts';
-import type { ActionableRow, TreeRowEntry } from '../lib/tree-rows.ts';
+import {
+  folderRowKey,
+  type ActionableRow,
+  type TreeRowEntry,
+} from '../lib/tree-rows.ts';
+import { isRowSelected } from '../lib/tree-selection.ts';
 import type { TreeEvent, TreeState } from '../lib/tree-state.ts';
 import { anchorOf } from './tree-anchor.ts';
+
+type TreeKeyPress = TreeKey &
+  Pick<KeyboardEvent, 'target' | 'preventDefault' | 'stopPropagation'>;
 
 /** Turns the clicks and the keys on the rows into the acts of the tree. */
 export function treeGestures({
@@ -14,6 +26,7 @@ export function treeGestures({
   state: { selection, focusKey },
   send,
   openKey,
+  selectedFolder,
   elements,
   focusRow,
   openNote,
@@ -29,6 +42,7 @@ export function treeGestures({
   readonly send: (event: TreeEvent) => void;
   /** The row of the open note, or `null` while the tree does not show it. */
   readonly openKey: string | null;
+  readonly selectedFolder: string;
   readonly elements: RefObject<Map<string, HTMLElement>>;
   readonly focusRow: (key: string) => void;
   readonly openNote: (fileId: string) => void;
@@ -58,8 +72,28 @@ export function treeGestures({
     }
   }
 
+  /**
+   * Runs an action of a key on a row that a person sees marked: open, selected
+   * or with the focus ring. The focus can stay on a row with no mark, for
+   * example after its menu closed. The first press then only shows the ring.
+   */
+  function runOnMarked(
+    action: TreeAction,
+    key: string,
+    keys: readonly string[],
+  ): void {
+    const element = elements.current.get(key);
+    const marked =
+      key === openKey ||
+      key === folderRowKey(selectedFolder) ||
+      isRowSelected(selection, key) ||
+      (element !== undefined && hasVisibleFocus(element));
+    if (marked) run(action, keys);
+    else showFocusRing();
+  }
+
   /** The keys of the tree, from the row of the element that has the focus. */
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
+  function onKeyDown(event: TreeKeyPress): void {
     const target = event.target instanceof Element ? event.target : null;
     // The name field of a rename takes its own keys, and every other row
     // still takes the keys of the tree.
@@ -101,7 +135,7 @@ export function treeGestures({
         send({ kind: 'clear' });
         return;
       case 'rename':
-        run('rename', [action.key]);
+        runOnMarked('rename', action.key, [action.key]);
         return;
       case 'menu': {
         const element = elements.current.get(action.key);
@@ -110,7 +144,7 @@ export function treeGestures({
         return;
       }
       case 'trash':
-        run('move-to-trash', keysFor(action.key));
+        runOnMarked('move-to-trash', action.key, keysFor(action.key));
         return;
     }
   }

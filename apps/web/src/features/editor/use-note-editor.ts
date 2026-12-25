@@ -18,7 +18,6 @@ import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
-import { useHeldText } from './held-text.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -27,7 +26,8 @@ import { useReportLiveConnection } from './note-save-hooks.ts';
 import { useNoteMemory } from './note-memory.ts';
 import { blocksInput } from './open-note.ts';
 import { useNoteTags } from './use-note-tags.ts';
-import { useEditorView, useFocusNewNote } from './use-editor-view.ts';
+import { useEditorView } from './use-editor-view.ts';
+import { useFocusOnOpen } from './focus-on-open.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
 import { useNoteSaving, useNoteSession } from './use-note-session.ts';
@@ -63,7 +63,7 @@ export type NoteEditorProps = {
   readonly initialSequence?: number | undefined;
   /** When this device made the note, for a note that it just made. */
   readonly madeAt?: number | null | undefined;
-  /** A new note: the caret goes into its text. */
+  /** A new note or a note from the search: the caret goes into its text. */
   readonly focusText?: boolean | undefined;
   /** Selects a new name on first focus; by default it follows focusText. */
   readonly selectNameOnFirstFocus?: boolean | undefined;
@@ -171,6 +171,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     viewRef,
     session,
     screen,
+    fileId,
     workingCopyId,
     inputBlocked,
     rich: useRichResolvers({
@@ -185,8 +186,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     changed: removalUndo.clear,
     watchHistory: history.watch,
   });
-  useFocusNewNote(viewRef, focusText);
-  useHeldText(viewRef, fileId, inputBlocked);
+  useFocusOnOpen(viewRef, focusText, inputBlocked);
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 

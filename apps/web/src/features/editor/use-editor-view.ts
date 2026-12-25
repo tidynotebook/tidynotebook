@@ -11,12 +11,10 @@ import {
   createEditor,
   plainTextContext,
   setEditorFocusMode,
-  setEditorReadOnly,
   setEditorRich,
   setEditorSpellCheck,
   setEditorTheme,
   takeMarginTaps,
-  taskBoxClassName,
   type EditorView,
   type FormatContext,
   type LinkPreviewRequest,
@@ -32,18 +30,19 @@ import { useSpellCheck } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import { useViewSwitch } from '../../app/use-view-switch.ts';
 import { namesNote } from '../../lib/note-link.ts';
-import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
 import { focusMode } from '../../lib/view-switch.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
+import { useHeldText } from './held-text.ts';
 import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
 import { recordTiming } from './timing.ts';
-import { textHasFocus, waitForInput } from './waiting-caret.ts';
+import { useNoteInput } from './use-note-input.ts';
 
 export type EditorViewInput = {
   readonly viewRef: RefObject<EditorView | null>;
   readonly session: NoteSession;
   readonly screen: ScreenNote;
+  readonly fileId: string;
   readonly workingCopyId: string;
   readonly inputBlocked: boolean;
   readonly rich: RichWidgetResolvers;
@@ -69,6 +68,7 @@ export function useEditorView({
   viewRef,
   session,
   screen,
+  fileId,
   workingCopyId,
   inputBlocked,
   rich,
@@ -101,13 +101,7 @@ export function useEditorView({
   // it was made with again.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
 
-  // A view that stops its input loses the focus, so this reads it first.
-  const hadFocusRef = useRef(false);
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    hadFocusRef.current = view !== null && textHasFocus(view);
-    if (view !== null) setEditorReadOnly(view, inputBlocked);
-  }, [viewRef, inputBlocked]);
+  useNoteInput({ viewRef, fileId, workingCopyId, inputBlocked });
 
   const openView = useEffectEvent((container: HTMLElement): (() => void) => {
     const { note, release } = screen.holdNote();
@@ -174,22 +168,6 @@ export function useEditorView({
     return container === null ? undefined : openView(container);
   }, [workingCopyId]);
 
-  // The view opens its input in a layout effect, so it takes the focus here.
-  useEffect(() => {
-    const view = viewRef.current;
-    if (view === null || !inputBlocked) return undefined;
-    // A touch gives the focus to a part of the page that holds the text.
-    const end = waitForInput(
-      view,
-      () => document.activeElement?.contains(view.contentDOM) ?? true,
-      (pressed) =>
-        pressed instanceof Element &&
-        pressed.closest(`.${taskBoxClassName}`) !== null,
-      hadFocusRef.current,
-    );
-    return () => end(viewRef.current === view);
-  }, [viewRef, workingCopyId, inputBlocked]);
-
   useEffect(() => {
     const view = viewRef.current;
     if (view === null || viewRichRef.current === rich) return;
@@ -206,6 +184,7 @@ export function useEditorView({
   useEffect(() => {
     if (viewRef.current !== null) setEditorFocusMode(viewRef.current, quiet);
   }, [viewRef, quiet]);
+  useHeldText(viewRef, fileId, inputBlocked);
 
   return {
     containerRef,
@@ -218,20 +197,4 @@ export function useEditorView({
     codeLanguage,
     closeCodeLanguage: useCallback(() => setCodeLanguage(null), []),
   };
-}
-
-/** Moves the caret into the text of a new note, on a device with a keyboard. */
-export function useFocusNewNote(
-  viewRef: RefObject<EditorView | null>,
-  focusText: boolean,
-): void {
-  useEffect(() => {
-    if (
-      focusText &&
-      shouldFocusNewNoteOnOpen(
-        window.matchMedia('(hover: none) and (pointer: coarse)').matches,
-      )
-    )
-      viewRef.current?.focus();
-  }, [viewRef, focusText]);
 }

@@ -14,7 +14,11 @@ import {
   startDocument,
 } from '@tidynotebook/note-document';
 import type { FileVersion, RevisionInput } from '@tidynotebook/core';
-import type { SnapshotFacts, SnapshotFile } from '@tidynotebook/sync';
+import type {
+  LocalStore,
+  SnapshotFacts,
+  SnapshotFile,
+} from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,
@@ -50,35 +54,30 @@ const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 const isLostNote = (file: FileRow): boolean =>
   file.acceptedHeadRevisionId === null && file.localHeadRevisionId === null;
 
-export function versionsToCheck(
+function versionsToCheck(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   served: readonly SnapshotFile[],
 ): Promise<readonly FileVersion[]> {
   const { serverOrigin, db, tables } = ctx;
-  const servedIds = new Set(served.map(({ fileId }) => fileId));
   const heads = new Set(served.map(({ revisionId }) => revisionId));
   return guard('finding the work that the server can lack', () =>
-    db.transaction('r', [tables.acceptedFiles, tables.queue], async () => {
-      const waiting = new Set(
-        (await queueRowsOf(ctx, accountId, workspaceId)).flatMap(({ input }) =>
-          input.revisions.map(({ fileId }) => fileId),
-        ),
-      );
+    db.transaction('r', tables.acceptedFiles, async () => {
       const range = partitionRange(serverOrigin, accountId, workspaceId);
       const files: unknown[] = await tables.acceptedFiles
         .where(inNote)
         .between(range.lower, range.upper, true, true)
         .toArray();
       return files.flatMap((stored) => {
-        const file = validateAcceptedFile(stored);
-        const { fileId, acceptedHeadRevisionId: revisionId } = file;
-        if (revisionId === null || heads.has(revisionId)) return [];
-        // A note in Trash on both sides has nothing to send.
-        const isLive =
-          !file.deleted || servedIds.has(fileId) || waiting.has(fileId);
-        return file.kind === 'note' && isLive ? [{ fileId, revisionId }] : [];
+        const {
+          fileId,
+          kind,
+          acceptedHeadRevisionId: revisionId,
+        } = validateAcceptedFile(stored);
+        return kind !== 'note' || revisionId === null || heads.has(revisionId)
+          ? []
+          : [{ fileId, revisionId }];
       });
     }),
   );
@@ -98,7 +97,7 @@ async function receiptsOf(
   return stored.map((row) => validateReceipt(row));
 }
 
-export function savesToCheck(
+function savesToCheck(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
@@ -251,6 +250,58 @@ async function rebaseNote(
   return unsent;
 }
 
+/**
+ * Puts a refused save on the version that the server has now, when it names
+ * another one that does not wait here. An editor that was open during the read
+ * of a restored server can still save on a version that the server lost. The
+ * answer is `false` when the save names no such version.
+ */
+function followServedHead(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  mutationId: string,
+): Promise<boolean> {
+  const { serverOrigin, db, tables } = ctx;
+  return guard('moving a save to the version of the server', () =>
+    db.transaction(
+      'rw',
+      [
+        tables.queue,
+        tables.checkpoints,
+        tables.acceptedFiles,
+        tables.drafts,
+        tables.documents,
+        tables.documentUpdates,
+      ],
+      async () => {
+        const saves = await queueRowsOf(ctx, accountId, workspaceId);
+        const waiting = new Set(
+          saves.flatMap(({ input }) => input.revisions.map(({ id }) => id)),
+        );
+        const save = saves.find((row) => row.mutationId === mutationId);
+        let isMoved = false;
+        for (const { fileId, parents } of save?.input.revisions ?? []) {
+          const key = { serverOrigin, accountId, workspaceId, fileId };
+          const stored: unknown = await tables.acceptedFiles.get([
+            serverOrigin,
+            accountId,
+            workspaceId,
+            fileId,
+          ]);
+          if (stored === undefined) continue;
+          const file = validateAcceptedFile(stored);
+          const head = file.acceptedHeadRevisionId;
+          if (parents.every((id) => id === head || waiting.has(id))) continue;
+          await rebaseNote(ctx, file, await readDocumentRow(tables, key), head);
+          isMoved = true;
+        }
+        return isMoved;
+      },
+    ),
+  );
+}
+
 /** Keeps the name and the text of a note that no version of it holds. */
 async function writeDraft(
   ctx: LocalStoreContext,
@@ -288,13 +339,6 @@ async function keepLostNote(
   const key: DocumentKey = { serverOrigin, accountId, workspaceId, fileId };
   const stored = await readDocumentRow(tables, key);
   if (stored === null) return false;
-  if (file.deleted) {
-    // The note is in Trash here, so its deletion has nothing left to delete.
-    for (const save of await queueRowsOf(ctx, accountId, workspaceId))
-      if (save.input.revisions.every((entry) => entry.fileId === fileId))
-        await discardSave(ctx, save, 'keep');
-    return false;
-  }
   const row = await writeDocumentRow(tables, {
     ...stored,
     appliedVector: documentStateVector(startDocument('')),
@@ -302,6 +346,16 @@ async function keepLostNote(
     unversioned: true,
     discarded: false,
   });
+  if (file.deleted) {
+    // The note is in Trash here, so its deletion has nothing left to delete.
+    for (const save of await queueRowsOf(ctx, accountId, workspaceId))
+      if (save.input.revisions.every((entry) => entry.fileId === fileId))
+        await discardSave(ctx, save, 'keep');
+    // Another device can bring the note back with fewer words. The document
+    // keeps its words for that, and no accepted text says that they are saved.
+    await tables.acceptedFiles.put({ ...file, acceptedHeadDigest: null });
+    return false;
+  }
   const unsent = await rebaseNote(ctx, file, row, null);
   const head = file.localHeadRevisionId;
   const waits = head !== null && unsent.has(head);
@@ -435,4 +489,20 @@ export async function dropLostReceipts(
         workspaceId,
         receipt.mutationId,
       ]);
+}
+
+/** What a pass asks of this device after a restore of the server. */
+export type RestoredServerChecks = Pick<
+  LocalStore,
+  'savesToCheck' | 'versionsToCheck' | 'followServedHead'
+>;
+
+export function restoredServerChecks(
+  ctx: LocalStoreContext,
+): RestoredServerChecks {
+  return {
+    savesToCheck: (...args) => savesToCheck(ctx, ...args),
+    versionsToCheck: (...args) => versionsToCheck(ctx, ...args),
+    followServedHead: (...args) => followServedHead(ctx, ...args),
+  };
 }

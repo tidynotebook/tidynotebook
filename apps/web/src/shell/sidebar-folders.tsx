@@ -212,6 +212,9 @@ export function SidebarFolders({
                   onAppAccess={(folder) =>
                     frame.openDialog({ kind: 'app-access', folder })
                   }
+                  onExportFolder={(folder) =>
+                    frame.openDialog({ kind: 'export-folder', folder })
+                  }
                   onMove={(items, returnFocus) =>
                     frame.openDialog({ kind: 'move', items, returnFocus })
                   }

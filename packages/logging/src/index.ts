@@ -245,6 +245,13 @@ export type LogEventFields = {
   readonly 'published.refused': {
     readonly cause: string;
   };
+  /**
+   * A published picture that the cleaner of its private data did not read to
+   * its end. The reader got zeros from there on. The record names no picture.
+   */
+  readonly 'published.picture_fault': {
+    readonly fault: 'unknown' | 'broken';
+  };
   readonly 'auth.debug': { readonly source: 'better-auth' };
   readonly 'auth.info': { readonly source: 'better-auth' };
   readonly 'auth.warning': { readonly source: 'better-auth' };
@@ -434,6 +441,7 @@ export const logEventCatalog = {
   'notices.listener_lost': { level: 'warn', fields: [] },
   'notices.listener_restored': { level: 'info', fields: [] },
   'published.refused': { level: 'info', fields: ['cause'] },
+  'published.picture_fault': { level: 'warn', fields: ['fault'] },
   'auth.debug': { level: 'debug', fields: ['source'] },
   'auth.info': { level: 'info', fields: ['source'] },
   'auth.warning': { level: 'warn', fields: ['source'] },

@@ -384,6 +384,58 @@ for (const [status, code] of [
     );
   });
 
+for (const [followsHead, ends] of [
+  [true, 'pushed'],
+  [false, 'preserved'],
+] as const)
+  await test(`a save on a version that only an open editor knew is ${ends}`, async () => {
+    const store = storeAt('5');
+    store.enqueue({
+      accountId: place[0],
+      input: waitingSave(),
+      state: 'pending',
+      digest: null,
+      errorCode: null,
+    });
+    store.followsHead = async (mutationId) => {
+      if (followsHead)
+        await store.reparentQueueEntry(place[0], mutationId, {
+          note: 'served',
+        });
+      return followsHead;
+    };
+    const { ctx, notices } = contextOf({ history: { isUnchecked: false } });
+    await pushQueue(
+      store,
+      ...place,
+      {
+        prepareCommit: () => Promise.resolve('digest'),
+        commit: ({ expectedHeads }) =>
+          Promise.resolve(
+            expectedHeads['note'] === 'lost'
+              ? refused(422, 'invalid_graph')
+              : {
+                  ok: true,
+                  value: {
+                    mutationId: 'save',
+                    revisionIds: ['mine'],
+                    revisions: [],
+                    cursor: '6',
+                    superseded: [],
+                  },
+                },
+          ),
+        mutationReceipt: () => Promise.reject(new Error('unexpected receipt')),
+      },
+      ctx,
+      () => Promise.resolve('done'),
+    );
+    assert.deepEqual(
+      notices.map(({ kind }) => kind),
+      [ends],
+    );
+  });
+
 await test('the engine asks nothing until both sides follow the history', async () => {
   for (const [
     followsHistory,

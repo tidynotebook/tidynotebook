@@ -9,6 +9,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- Divide a to-do into steps. Add them in the details of the to-do, check them off, and see in the list how many are done. A repeating to-do starts each new date with open steps. See [Divide a to-do into steps](docs/guide/tasks.md#divide-a-to-do-into-steps). ([PR 1306](https://github.com/tidynotebook/tidynotebook/pull/1306), [PR 1349](https://github.com/tidynotebook/tidynotebook/pull/1349))
+- Save a search that you use often. Select **Save this search** on the search page, and open it again from **Favourites** in the sidebar. After you rename a tag, one press puts the new name into your saved searches. ([PR 1354](https://github.com/tidynotebook/tidynotebook/pull/1354), [PR 1377](https://github.com/tidynotebook/tidynotebook/pull/1377))
+- Move a section, a list item or a block to a new note from the command palette. A link to the new note stays in its place. It also works without a connection. ([PR 1383](https://github.com/tidynotebook/tidynotebook/pull/1383))
+- Export one folder as a ZIP file with its notes and pictures: open the menu of the folder and select **Export as ZIP**. ([PR 1386](https://github.com/tidynotebook/tidynotebook/pull/1386))
+- Share a note with another app of your phone, as text or as a file, and export a note as one HTML file with its pictures. ([PR 1371](https://github.com/tidynotebook/tidynotebook/pull/1371))
+- A note opens at the place where you stopped on this device. ([PR 1379](https://github.com/tidynotebook/tidynotebook/pull/1379))
+- Go to the previous or the next daily note from the menu of the note or from the search. ([PR 1368](https://github.com/tidynotebook/tidynotebook/pull/1368))
+- When two people change the columns of a table at the same time and it becomes plain text, **Repair this table** in the command palette makes it a table again. ([PR 1369](https://github.com/tidynotebook/tidynotebook/pull/1369))
+- **Settings**, **Appearance and editor** has a switch that shows the number of notes in each folder of the sidebar. ([PR 1382](https://github.com/tidynotebook/tidynotebook/pull/1382))
+- API: a program can add and change a note with plain Markdown, and move a note to Trash without its document. The guide has a complete example. ([PR 1364](https://github.com/tidynotebook/tidynotebook/pull/1364))
+- API: one request adds a line to a note, to one section of it, or to the daily note of today. The guide has the commands. ([PR 1374](https://github.com/tidynotebook/tidynotebook/pull/1374))
 - Rename a tag in all notes from the page **Tags**. You see first what will change, and you can undo it for 7 days. A program that uses the API can do the same. ([PR 1325](https://github.com/tidynotebook/tidynotebook/pull/1325), [PR 1338](https://github.com/tidynotebook/tidynotebook/pull/1338))
 - Keep a folder read-only for AI apps. Open the menu of a folder and select **Access for AI apps**. Connected apps and API keys can still read its notes, but cannot change, move or delete them. The setting stays with the folder when you rename or move it in the app. The API has the list of these folders at `/api/workspaces/{workspaceId}/read-only-folders`, and a refused change gets the code `read_only_folder`. ([PR 1329](https://github.com/tidynotebook/tidynotebook/pull/1329), [PR 1342](https://github.com/tidynotebook/tidynotebook/pull/1342))
 - Import Word documents: choose the `.docx` files. Headings, text styles, lists, tables, equations, images and footnotes come with the notes. See [Bring in your notes](docs/guide/export.md#bring-in-your-notes). ([PR 1326](https://github.com/tidynotebook/tidynotebook/pull/1326))
@@ -54,6 +65,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
+- The search on the server gives almost the same notes in almost the same order as the search on your device. It now finds a word with a small typing error, a phrase in quotes and a symbol such as `c++`, and it reads filters such as `in:Work` or `is:todo`. You see this on a new device that does not have all your notes yet, and in connected apps that use `search_notes`. ([PR 1334](https://github.com/tidynotebook/tidynotebook/pull/1334))
+- **Move to folder** shows the last folders that you moved something to, so you can choose one of them again fast. ([PR 1373](https://github.com/tidynotebook/tidynotebook/pull/1373))
+- A printed note has bold headings, bars at quotations, colors in code and clear check marks. ([PR 1386](https://github.com/tidynotebook/tidynotebook/pull/1386))
+- An empty note says how to add a block with `/` and how to link a note with `[[`, and `/template` helps you to make your first template. ([PR 1387](https://github.com/tidynotebook/tidynotebook/pull/1387))
+- **Needs attention** says why the server refused a change of a to-do, for example because the to-do is in Trash or the new assignee left the workspace. ([PR 1385](https://github.com/tidynotebook/tidynotebook/pull/1385))
 - API: only a signed-in person can make an API key, change an account, invite an account or change the mail settings. A script that made its own new API key must use a key from **Settings**. ([PR 1335](https://github.com/tidynotebook/tidynotebook/pull/1335))
 - Long lists of to-dos answer faster to the keyboard and to clicks, and checking and selecting to-dos needs less work. ([PR 1348](https://github.com/tidynotebook/tidynotebook/pull/1348), [PR 1355](https://github.com/tidynotebook/tidynotebook/pull/1355))
 - When you come back to the window, the app loads only what changed, and not the full note list again. ([PR 1324](https://github.com/tidynotebook/tidynotebook/pull/1324))
@@ -81,6 +97,12 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **Apply again** for a to-do change keeps the words of other people when an older open editor was saved in the meantime. The text of that editor goes to **Needs attention**. ([PR 1384](https://github.com/tidynotebook/tidynotebook/pull/1384))
+- Words in the open editor of a to-do no longer go away when your role changes to Viewer or you lose access to the workspace. They go to a note in your own workspace. ([PR 1372](https://github.com/tidynotebook/tidynotebook/pull/1372))
+- When you open search or the list of shortcuts and type at once, the first letters now go to the search and not into your note. ([PR 1380](https://github.com/tidynotebook/tidynotebook/pull/1380))
+- Renaming, moving or deleting a folder with many notes is about 5 times faster, no longer blocks the app and no longer uses gigabytes of memory. ([PR 1370](https://github.com/tidynotebook/tidynotebook/pull/1370), [PR 1375](https://github.com/tidynotebook/tidynotebook/pull/1375))
+- A closed section no longer opens by itself on a slow device when another person writes in it. ([PR 1367](https://github.com/tidynotebook/tidynotebook/pull/1367))
+- A press on the reminders, the repeat or the source in a to-do of the list moves the focus to the field of that to-do, also when the details showed another one. ([PR 1306](https://github.com/tidynotebook/tidynotebook/pull/1306))
 - Keep the change of another person when you change the same field of a to-do two times in a short time. Your changes go to **Needs attention**. ([PR 1343](https://github.com/tidynotebook/tidynotebook/pull/1343))
 - **Apply again** in **Needs attention** keeps the words that another person wrote in the description of a to-do. ([PR 1352](https://github.com/tidynotebook/tidynotebook/pull/1352))
 - Text that you type over more than one selected table cell no longer damages the table, also with an input method, for example for Japanese or Chinese. ([PR 1362](https://github.com/tidynotebook/tidynotebook/pull/1362), [PR 1365](https://github.com/tidynotebook/tidynotebook/pull/1365))

@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyTaskCommand, type TaskCommand } from './commands.ts';
 import { completeTask } from './complete.ts';
-import { reopenTask } from './lifecycle.ts';
+import {
+  editedAfterCompletion,
+  type CompletionEvent,
+} from './completion-events.ts';
+import { completionFields, reopenTask } from './lifecycle.ts';
 import type { Task, TaskCompletion } from './model.ts';
 import {
   mergeReturnedTask,
@@ -29,6 +33,7 @@ const orders = [
   [2, 0, 1],
   [2, 1, 0],
 ];
+const schedule = ['state', 'occurrenceId', 'due', 'repeat'];
 /** The fields that change together. */
 const groups = [
   ['title'],
@@ -36,15 +41,14 @@ const groups = [
   ['priority'],
   ['assigneeId'],
   ['reminders'],
-  ['state', 'occurrenceId', 'due', 'repeat'],
+  schedule,
 ];
 
-type Event = {
+type Event = Omit<CompletionEvent, 'kept'> & {
   readonly revision: number;
   readonly at: number;
   readonly changed: readonly string[];
   readonly knownRevision: number | null;
-  readonly returned: readonly string[];
 };
 
 type Server = {
@@ -77,6 +81,27 @@ type Random = ReturnType<typeof randomOf>;
 const dayOf = (days: number) =>
   new Date(start + days * 24 * hour).toISOString().slice(0, 10);
 
+const steps = ['- [x] a\n- [ ] b', '- [ ] a\n- [x] b', '- [ ] b\n- [ ] a'];
+
+const latestOf = (rows: readonly TaskCompletion[]) =>
+  rows.toSorted((a, b) => (a.completedAt < b.completedAt ? 1 : -1))[0];
+
+/** What an Undo of the latest completion makes of the to-do. */
+function undone({ task, completions, events }: Server, latest: TaskCompletion) {
+  const ids = new Set(completions.map(({ id }) => id));
+  const history = events.toReversed().map((event) => ({
+    ...event,
+    kept: event.added.filter((id) => ids.has(id)),
+  }));
+  return reopenTask(
+    task,
+    latest,
+    latest.id,
+    'owner',
+    editedAfterCompletion(history, latest.id),
+  );
+}
+
 /** The change that a person makes at one time. */
 function changed(
   { task, completions, events }: Server,
@@ -87,6 +112,7 @@ function changed(
   const time = new Date(at).toISOString();
   const store = (
     next: Task,
+    command: 'complete' | 'reopen' | 'edit',
     fields: readonly string[],
     rows = completions,
   ): Server => ({
@@ -97,16 +123,17 @@ function changed(
       {
         revision: next.revision,
         at,
+        command,
         changed: fields,
+        edited: command === 'edit' ? fields : [],
         knownRevision: null,
-        returned: [],
+        added: [],
+        removed: [],
       },
     ],
   });
   const role = 'owner' as const;
-  const latest = completions.toSorted((a, b) =>
-    a.completedAt < b.completedAt ? 1 : -1,
-  )[0];
+  const latest = latestOf(completions);
   if (kind === 'complete') {
     const done = completeTask(task, {
       occurrenceId: task.occurrenceId,
@@ -120,19 +147,19 @@ function changed(
       completions.every(
         ({ occurrenceId }) => occurrenceId !== task.occurrenceId,
       )
-      ? store(
-          done.task,
-          ['state', 'occurrenceId', 'due'],
-          [...completions, done.completion],
-        )
+      ? store(done.task, 'complete', completionFields(task, done.task), [
+          ...completions,
+          done.completion,
+        ])
       : { task, completions, events };
   }
   if (kind === 'reopen' && latest) {
-    const open = reopenTask(task, latest, latest.id, role);
+    const open = undone({ task, completions, events }, latest);
     return open.kind === 'reopened'
       ? store(
           open.task,
-          ['state', 'occurrenceId', 'due'],
+          'reopen',
+          completionFields(task, open.task),
           completions.filter((row) => row !== latest),
         )
       : { task, completions, events };
@@ -142,7 +169,7 @@ function changed(
   const reminder = task.reminders[0];
   const commands: [TaskCommand, ...TaskCommand[]] = [
     { kind: 'edit', fields: { title: pick(['One', 'Two', 'Three']) } },
-    { kind: 'edit', fields: { description: pick(['', 'a', 'b']) } },
+    { kind: 'edit', fields: { description: pick(['', 'a', ...steps]) } },
     { kind: 'edit', fields: { priority: pick([1, 4]) } },
     { kind: 'edit', fields: { assigneeId: pick([me, mia, null]) } },
     {
@@ -163,7 +190,7 @@ function changed(
     },
   );
   return outcome.kind === 'applied'
-    ? store(outcome.task, outcome.changed)
+    ? store(outcome.task, 'edit', outcome.changed)
     : { task, completions, events };
 }
 
@@ -192,7 +219,7 @@ function heldBy(
       0,
       ...events.map(({ knownRevision }) => knownRevision ?? 0),
     ),
-    returnedCompletions: new Set(events.flatMap((event) => event.returned)),
+    returnedCompletions: new Set(events.flatMap(({ added }) => added)),
   };
 }
 
@@ -215,19 +242,22 @@ function givenBack(
     },
   );
   assert.ok(merge.kind === 'merged');
-  const { task, added, removed, isRecorded } = merge;
+  const { task, added, removed, filled, edited, isRecorded } = merge;
   const completions = [
     ...(server?.completions.filter((row) => !removed.includes(row)) ?? []),
     ...added,
-  ];
+  ].map((row) => filled.find(({ id }) => id === row.id) ?? row);
   const occurrences = new Set(completions.map((row) => row.occurrenceId));
   assert.equal(occurrences.size, completions.length);
   const event: Event = {
     revision: task.revision,
     at: now,
     changed: merge.changed,
+    command: 'return',
+    edited,
     knownRevision: returned.revision,
-    returned: added.map(({ id }) => id),
+    added: added.map(({ id }) => id),
+    removed: removed.map(({ id }) => id),
   };
   return {
     server: {
@@ -273,6 +303,30 @@ const valuesOf = (task: Task, fields: readonly string[]) => {
   return Object.fromEntries(fields.map((field) => [field, values.get(field)]));
 };
 
+/** The state of a device whose app keeps no checks, or only some of them. */
+const withoutChecks = (
+  state: Server,
+  keeps: (id: string) => boolean = () => false,
+): Server => ({
+  ...state,
+  completions: state.completions.map((row) => {
+    const { checkedSteps: _checks, ...bare } = row;
+    return keeps(row.id) ? row : bare;
+  }),
+});
+
+/** The completions without their account, which a return cannot know. */
+const rowsOf = ({ completions }: Server) =>
+  completions
+    .map(({ id, completedAt, occurrenceId, due, checkedSteps = [] }) => ({
+      id,
+      completedAt,
+      occurrenceId,
+      due,
+      checkedSteps,
+    }))
+    .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+
 const datesOf = ({ completions }: Server) =>
   completions.flatMap(({ due }) => (due ? [due.date] : [])).toSorted();
 
@@ -293,6 +347,7 @@ function newestOf(
 
 await test('three devices give one result in each order', () => {
   let passed = 0;
+  let undos = 0;
   for (let seed = 1; seed <= rounds; seed += 1) {
     const random = randomOf(seed);
     const { below, pick, id } = random;
@@ -333,9 +388,12 @@ await test('three devices give one result in each order', () => {
         {
           revision: 1,
           at: start,
+          command: 'edit',
           changed: fields,
+          edited: fields,
           knownRevision: null,
-          returned: [],
+          added: [],
+          removed: [],
         },
       ],
     };
@@ -357,17 +415,25 @@ await test('three devices give one result in each order', () => {
     }
     if (served && served.task.revision > state.task.revision) passed += 1;
     const known = [0, 1, 2].map(() => below(states.length));
-    const devices = known.map((step) => {
-      const read = states[step];
-      assert.ok(read);
+    // An older app sends a completion without the checks of its steps.
+    const isOldApp = known.map(() => below(5) === 0);
+    const devices = known.map((step, index) => {
+      const state = states[step];
+      assert.ok(state);
+      const read = isOldApp[index] ? withoutChecks(state) : state;
       return (time: number, server: Server | null) =>
         sentBy(read, server, time - (start + (step + 0.5) * hour));
     });
     // The other person can have left since, also with the restore.
     const isMember = served?.task.assigneeId === mia || below(2) === 0;
     const member = (account: string) => account === me || isMember;
-    const newest = states[Math.max(...known)];
-    assert.ok(newest);
+    const lossless = states[Math.max(...known)];
+    assert.ok(lossless);
+    const knowsChecks = (id: string) =>
+      [served, ...known.map((step, i) => (isOldApp[i] ? null : states[step]))]
+        .flatMap((state) => state?.completions ?? [])
+        .some((row) => row.id === id);
+    const newest = withoutChecks(lossless, knowsChecks);
     const results = orders.map((order) => {
       const name = `seed ${seed}, known ${known.join(' ')}, order ${order.join(' ')}`;
       let server = served;
@@ -427,14 +493,37 @@ await test('three devices give one result in each order', () => {
       assert.deepEqual(valuesOf(task, groups.flat()), expected, name);
       const dates = datesOf(server);
       const { due, state: progress } = task;
-      if (newestOf(['due'], newest, served, backup) === newest)
-        assert.deepEqual(dates, datesOf(newest), name);
+      const hasNewestDate =
+        newestOf(schedule, newest, served, backup) === newest;
+      if (hasNewestDate) assert.deepEqual(rowsOf(server), rowsOf(newest), name);
       else if (progress === 'open' && due && served)
         assert.deepEqual(
           dates.filter((day) => day >= due.date),
           datesOf(served).filter((day) => day >= due.date),
           name,
         );
+      const latest = latestOf(newest.completions);
+      const isUnedited =
+        !served || served.task.revision === backup.task.revision;
+      if (latest && hasNewestDate && isUnedited) {
+        const undo = undone(newest, latest);
+        const open = undone(server, latest);
+        assert.ok(undo.kind === 'reopened' && open.kind === 'reopened');
+        // The server cannot see an edit that came after a lost completion.
+        const isEdited = newest.events.some(
+          ({ at, edited }) =>
+            at > Date.parse(latest.completedAt) &&
+            (edited.includes('due') || edited.includes('description')),
+        );
+        if (!isEdited) {
+          undos += 1;
+          assert.deepEqual(
+            valuesOf(open.task, ['due', 'description', 'occurrenceId']),
+            valuesOf(undo.task, ['due', 'description', 'occurrenceId']),
+            `${name}: undo`,
+          );
+        }
+      }
       return { name, dates };
     });
     for (const { name, dates } of results)
@@ -442,4 +531,5 @@ await test('three devices give one result in each order', () => {
   }
   // In many rounds the server passed the revision of each device.
   assert.ok(passed > rounds / 20, String(passed));
+  assert.ok(undos > rounds / 2, String(undos));
 });
