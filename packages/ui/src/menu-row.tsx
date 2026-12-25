@@ -9,6 +9,8 @@ export type MenuItem = {
   readonly id: string;
   readonly label: string;
   readonly detail?: string | undefined;
+  /** Other names that the search field of the menu finds. */
+  readonly keywords?: readonly string[] | undefined;
   /** A short value shown on the right, such as the current theme. */
   readonly hint?: ReactNode | undefined;
   readonly icon?: ReactNode | undefined;

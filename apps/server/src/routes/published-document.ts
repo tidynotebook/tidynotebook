@@ -336,6 +336,7 @@ export const noteBodyClasses = [
   '[&_details]:my-4 [&_summary]:cursor-pointer [&_summary]:rounded-sm content-summary:focus-visible:focus-outline',
   // A diagram that the script of the page draws stands where its source stood.
   '[&_.notes-diagram]:my-4',
+  '[&_.notes-video-title]:font-note-heading',
   '[&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-lg',
   '[&_hr]:my-8 [&_hr]:border-edge-line',
   // A table is a grid that sizes to its text and scrolls on its own when it

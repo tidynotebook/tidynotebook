@@ -19,3 +19,22 @@ await test('the menu has plain text and each language once, by name', () => {
     true,
   );
 });
+
+await test('a row has each short name that a fence can have', () => {
+  const rows = codeLanguageRows({ current: null, plain: false });
+  for (const [short, name] of [
+    ['js', 'javascript'],
+    ['ts', 'typescript'],
+    ['py', 'python'],
+    ['sh', 'shell'],
+    ['yml', 'yaml'],
+    ['c++', 'cpp'],
+    ['rs', 'rust'],
+  ] as const)
+    assert.deepEqual(
+      rows
+        .filter(({ keywords }) => keywords.includes(short))
+        .map((row) => row.name),
+      [name],
+    );
+});

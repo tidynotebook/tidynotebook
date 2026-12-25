@@ -1,0 +1,21 @@
+type: object
+description: The name of a new workspace, and the identifier of a lost one.
+additionalProperties: false
+required:
+  - name
+properties:
+  name:
+    type: string
+    description: Name of the workspace.
+    minLength: 1
+    maxLength: 200
+  workspaceId:
+    type: string
+    description: >-
+      The identifier of a workspace of this account that the server lost. The
+      server makes the workspace again with it. Leave it out for a new
+      workspace.
+    format: uuid
+    minLength: 36
+    maxLength: 36
+    pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$

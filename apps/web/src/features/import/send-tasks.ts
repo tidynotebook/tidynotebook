@@ -1,5 +1,6 @@
 /** Adds the to-dos of an export to a workspace, after its notes. */
 import {
+  getTask,
   listWorkspaceMembers,
   mutateTasks,
   type CreateTaskInput,
@@ -22,8 +23,14 @@ type Report = {
 
 export type TaskSender = {
   readonly total: number;
-  /** Sends what is not there yet. A second call goes on after an error. */
-  readonly send: (onProgress: (done: number) => void) => Promise<void>;
+  /**
+   * Sends what is not there yet. A second call goes on after an error. A stop
+   * lets the request that runs now end, because its to-dos can be there.
+   */
+  readonly send: (
+    onProgress: (done: number) => void,
+    signal: AbortSignal,
+  ) => Promise<void>;
   readonly report: () => Report;
 };
 
@@ -43,14 +50,25 @@ async function membersOf(workspaceId: string): Promise<ReadonlySet<string>> {
   return members;
 }
 
+/** The server gives one reason for a to-do that exists and for a wrong one. */
+async function isThere(workspaceId: string, taskId: string): Promise<boolean> {
+  const { data, response } = await getTask({ path: { workspaceId, taskId } });
+  if (data === undefined && response?.status !== 404)
+    throw new Error('The to-do did not load.');
+  return data !== undefined;
+}
+
 export function taskSender({
   tasks,
+  held,
   workspaceId,
   accountId,
   deviceId,
   pause = (time) => new Promise((resolve) => setTimeout(resolve, time)),
 }: {
   readonly tasks: ExportedTasks['open'];
+  /** The to-dos of the workspace that this device knows. */
+  readonly held: ReadonlySet<string>;
   readonly workspaceId: string;
   readonly accountId: string | null;
   readonly deviceId: string;
@@ -84,7 +102,10 @@ export function taskSender({
     return inputs;
   }
 
-  async function sendBatch(batch: readonly CreateTaskInput[]) {
+  async function sendBatch(
+    batch: readonly CreateTaskInput[],
+    signal: AbortSignal,
+  ) {
     const items = batch.map((body) => ({
       operation: 'createTask' as const,
       body,
@@ -97,7 +118,8 @@ export function taskSender({
       if (data !== undefined && data.results.length === batch.length)
         return data.results;
       const wait = waits[attempt];
-      if (wait === undefined) throw new Error('The to-dos did not arrive.');
+      if (wait === undefined || signal.aborted)
+        throw new Error('The to-dos did not arrive.');
       await pause(wait);
     }
   }
@@ -105,18 +127,27 @@ export function taskSender({
   return {
     total: tasks.length,
     report: () => report,
-    async send(onProgress) {
+    async send(onProgress, signal) {
       const all = await prepared();
-      while (done < all.length) {
+      while (done < all.length && !signal.aborted) {
         onProgress(done);
         const batch = all.slice(done, done + batchSize);
-        for (const [index, answer] of (await sendBatch(batch)).entries()) {
-          if (!('result' in answer)) report.refused += 1;
-          else if (answer.result.kind !== 'refused') {
-            report.added += 1;
-            if (unassigned.has(batch[index]?.id ?? '')) report.unassigned += 1;
-          } else if (answer.result.reason === 'invalid') report.existing += 1;
-          else report.refused += 1;
+        const results = await sendBatch(batch, signal);
+        const outcomes = await Promise.all(
+          batch.map(async ({ id }, index) => {
+            const answer = results[index];
+            if (answer === undefined || !('result' in answer)) return 'refused';
+            if (answer.result.kind !== 'refused') return 'added';
+            return answer.result.reason === 'invalid' &&
+              (held.has(id) || (await isThere(workspaceId, id)))
+              ? 'existing'
+              : 'refused';
+          }),
+        );
+        for (const [index, outcome] of outcomes.entries()) {
+          report[outcome] += 1;
+          if (outcome === 'added' && unassigned.has(batch[index]?.id ?? ''))
+            report.unassigned += 1;
         }
         done += batch.length;
       }

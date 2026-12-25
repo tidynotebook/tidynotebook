@@ -246,6 +246,8 @@ paths:
     $ref: './paths/api_workspaces.yaml'
   /api/workspaces/{workspaceId}:
     $ref: './paths/api_workspaces_workspaceId.yaml'
+  /api/workspaces/{workspaceId}/access:
+    $ref: './paths/api_workspaces_workspaceId_access.yaml'
   /api/workspaces/{workspaceId}/icon:
     $ref: './paths/api_workspaces_workspaceId_icon.yaml'
   /api/workspaces/{workspaceId}/files:
@@ -486,6 +488,8 @@ components:
       $ref: './components/requestBodies/FavoriteChanges.yaml'
     WorkspaceName:
       $ref: './components/requestBodies/WorkspaceName.yaml'
+    NewWorkspace:
+      $ref: './components/requestBodies/NewWorkspace.yaml'
     WorkspaceIcon:
       $ref: './components/requestBodies/WorkspaceIcon.yaml'
     CreateFile:
@@ -765,6 +769,10 @@ components:
       $ref: './components/responses/HandoffAccount.yaml'
     PortalAddress:
       $ref: './components/responses/PortalAddress.yaml'
+    WorkspaceIdConflict:
+      $ref: './components/responses/WorkspaceIdConflict.yaml'
+    WorkspaceAccess:
+      $ref: './components/responses/WorkspaceAccess.yaml'
     WorkspaceMembershipConflict:
       $ref: './components/responses/WorkspaceMembershipConflict.yaml'
     WorkspaceInviteDetails:
@@ -968,6 +976,10 @@ components:
       $ref: './components/schemas/Workspace.yaml'
     WorkspaceList:
       $ref: './components/schemas/WorkspaceList.yaml'
+    NewWorkspaceInput:
+      $ref: './components/schemas/NewWorkspaceInput.yaml'
+    WorkspaceAccess:
+      $ref: './components/schemas/WorkspaceAccess.yaml'
     WorkspaceNameInput:
       $ref: './components/schemas/WorkspaceNameInput.yaml'
     WorkspaceIcon:

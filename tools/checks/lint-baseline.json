@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 1042
+      "size": 1039
     },
     {
       "rule": "max-lines-per-function",
@@ -811,7 +811,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 855
+      "size": 854
     },
     {
       "rule": "complexity",
@@ -823,7 +823,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 549
+      "size": 534
     },
     {
       "rule": "max-lines-per-function",
@@ -871,7 +871,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/widgets.ts",
       "match": "File",
-      "size": 878
+      "size": 876
     },
     {
       "rule": "max-lines-per-function",
@@ -991,7 +991,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1912
+      "size": 1896
     },
     {
       "rule": "max-lines-per-function",
