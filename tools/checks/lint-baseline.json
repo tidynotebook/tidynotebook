@@ -414,7 +414,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 248
+      "size": 205
     },
     {
       "rule": "complexity",
@@ -527,13 +527,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "async function `load`",
-      "size": 52
+      "size": 51
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/note-loader.tsx",
       "match": "function `NoteEditorLoader`",
-      "size": 483
+      "size": 478
     },
     {
       "rule": "exhaustive-deps",
@@ -769,7 +769,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspaces.tsx",
       "match": "function `WorkspaceSwitcher`",
-      "size": 194
+      "size": 185
     },
     {
       "rule": "max-lines-per-function",
