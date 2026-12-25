@@ -31,6 +31,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { tsvector } from './column-types.ts';
 
 export {
   installationSettings,
@@ -51,16 +52,6 @@ const bytes = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
   toDriver: (value: Uint8Array) => Buffer.from(value),
   fromDriver: (value: Buffer) => new Uint8Array(value),
-});
-
-/**
- * A PostgreSQL text search vector.
- *
- * The database writes it from other columns, so the application never reads
- * or writes it and the type carries no conversion.
- */
-const tsvector = customType<{ data: string }>({
-  dataType: () => 'tsvector',
 });
 
 const instant = <T extends string>(name: T) =>
@@ -272,7 +263,12 @@ export const accountEvents = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [check('account_events_cursor_check', sql`${table.cursor} > 0`)],
+  (table) => [
+    check('account_events_cursor_check', sql`${table.cursor} > 0`),
+    index('account_events_workspace_idx')
+      .on(table.workspaceId, table.memberAccountId, table.cursor)
+      .where(sql`${table.workspaceId} is not null`),
+  ],
 );
 
 /**
@@ -1054,9 +1050,12 @@ export const searchIndex = pgTable(
     // address.
     body: text('body').notNull(),
     // The version of the rule that made `body`. A row of an earlier rule is
-    // made again by `src/search-index-migration.ts`, so a change of the rule
+    // made again by `src/note-refresh.ts`, so a change of the rule
     // reaches every note and not only the notes that a person saves again.
     textRule: integer('text_rule').notNull().default(0),
+    // Whether a person who can write must still change a link of version 0.1.0.
+    // It is apart from the rule: the words of the note are already complete.
+    oldLinks: boolean('old_links').notNull().default(false),
     // The weighted vector of the title and the body, stored when the row is
     // written. A search matches, ranks and tests the title on it, so no
     // query parses the text of every match again (issue 207). The one text
@@ -1537,36 +1536,6 @@ export const accountIdentities = pgTable('account_identities', {
     .notNull()
     .defaultNow(),
 });
-
-/**
- * A content free record of a protected action of one account.
- *
- * The trail belongs to an account and not to a workspace, so it can hold the
- * record of a workspace deletion and of a password recovery. The first removes
- * every row of the workspace it describes, and the second belongs to no
- * workspace at all.
- */
-export const accountAuditEvents = pgTable(
-  'account_audit_events',
-  {
-    id: uuid('id').primaryKey(),
-    accountId: uuid('account_id')
-      .notNull()
-      .references(() => accounts.id),
-    action: text('action').notNull(),
-    targetKind: text('target_kind').notNull(),
-    targetId: uuid('target_id'),
-    createdAt: timestamp('created_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [
-    index('account_audit_events_account_idx').on(
-      table.accountId,
-      table.createdAt,
-    ),
-  ],
-);
 
 /**
  * Settings that follow one account to every device.

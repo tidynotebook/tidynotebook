@@ -31,6 +31,7 @@ import type {
   WelcomeNoteStore,
   WelcomeNoteTransaction,
 } from '@tidynotebook/core';
+import { settleSearchWords } from '../search-words.ts';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
   isDatabaseUnavailable,
@@ -244,6 +245,8 @@ export type WorkspaceStoreHandle = WorkspaceStore &
       expiredSnapshots: number;
       oldChanges: number;
     }>;
+    /** Brings the words of each workspace up to its notes. */
+    settleSearchWords(): Promise<void>;
     /**
      * The identity setting of one pooled connection outside a transaction.
      *
@@ -627,11 +630,8 @@ export function openWorkspaceStore(
       });
     },
 
-    async cleanupSync(
-      now: Date,
-    ): Promise<{ expiredSnapshots: number; oldChanges: number }> {
-      return withClient((client) => runSyncCleanup(client, now));
-    },
+    cleanupSync: (now) => withClient((client) => runSyncCleanup(client, now)),
+    settleSearchWords: () => settleSearchWords(withClient),
 
     async readPooledIdentity(): Promise<string | null> {
       const client = await pool.connect();

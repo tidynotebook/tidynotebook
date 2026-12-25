@@ -85,6 +85,8 @@ function storeWith(sessions: SessionRecord[]): WorkspaceAdminStore & {
         installationSettings: fail,
         replaceConsent: fail,
         createWorkspace: fail,
+        remakeWorkspace: fail,
+        workspaceAccess: fail,
         lockWorkspace: fail,
         recordMembershipChange: fail,
       }),

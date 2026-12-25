@@ -389,3 +389,35 @@ void test('an app cannot delete a workspace with a mark, and its deletion by a p
   ]);
   assert.equal((await rowsOf(database, workspaceId))['read_only_folders'], 0);
 });
+
+void test('the steps of an erase leave no row of the workspace, only the record of the erase', async () => {
+  const { actor: home, ...account } = await owner();
+  const workspaceId = randomUUID();
+  const actor = actorOf(account, workspaceId, 'owner');
+  valueOf(
+    await createWorkspace(identities, home, { workspaceId, name: 'Old' }),
+  );
+  await mark(actor, workspaceId, 'Work');
+  await writeNote(store, actor, workspaceId, 'Work/a.md', 'First words');
+  await database.admin.query('select notesapp_settle_search_words(1000)');
+  await writeNote(store, actor, workspaceId, 'Work/b.md', 'Later words');
+  const before = await rowsOf(database, workspaceId);
+  for (const table of [
+    'read_only_folders',
+    'note_terms',
+    'search_words',
+    'search_word_changes',
+  ])
+    assert.notEqual(before[table], 0, table);
+  valueOf(await deleteWorkspace(identities, actor, workspaceId));
+  let done = false;
+  for (let batch = 0; !done && batch < 200; batch += 1)
+    done = await identities.eraseWorkspaceBatch(workspaceId, 1);
+  assert.ok(done);
+  const left = Object.entries(await rowsOf(database, workspaceId));
+  assert.deepEqual(
+    left.filter(([, count]) => count !== 0),
+    // The record that the workspace was erased.
+    [['workspace_erasures', 1]],
+  );
+});

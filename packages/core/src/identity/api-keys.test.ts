@@ -86,6 +86,8 @@ function fixture(full = false): {
         installationSettings: fail,
         replaceConsent: fail,
         createWorkspace: fail,
+        remakeWorkspace: fail,
+        workspaceAccess: fail,
         lockWorkspace: fail,
         recordMembershipChange: fail,
       });

@@ -1,11 +1,13 @@
 import {
   customIconPart,
+  remadeWorkspaces,
+  workspaceAccesses,
   type AccountTransaction,
   type WorkspaceSummary,
 } from '@tidynotebook/core';
 import type pg from 'pg';
 import { lockWorkspace, writeMembershipChange } from './membership-changes.ts';
-import { asRole, assertUuid, storedIcon } from './stored-values.ts';
+import { asRole, assertUuid, oneOf, storedIcon } from './stored-values.ts';
 
 /** The workspaces of the account and its memberships. */
 export function accountWorkspaces(
@@ -16,6 +18,8 @@ export function accountWorkspaces(
   | 'workspaces'
   | 'memberships'
   | 'createWorkspace'
+  | 'remakeWorkspace'
+  | 'workspaceAccess'
   | 'lockWorkspace'
   | 'recordMembershipChange'
 > {
@@ -23,7 +27,9 @@ export function accountWorkspaces(
     async workspaces(after, limit): Promise<readonly WorkspaceSummary[]> {
       const rows = await client.query(
         `select page.*,
-            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count
+            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count,
+            (select owner.account_id from memberships owner
+              where owner.workspace_id = page.id and owner.role = 'owner' limit 1) as owner_account_id
            from (
              select w.id, w.name, w.personal, w.icon_text, w.icon_color,
                     notesapp_member_role(w.id) as role
@@ -49,6 +55,9 @@ export function accountWorkspaces(
         name: row.name,
         personal: row.personal,
         role: asRole(row.role),
+        ...(row.owner_account_id === null
+          ? {}
+          : { ownerAccountId: row.owner_account_id }),
         ...(row.member_count > 1 ? { memberCount: row.member_count } : {}),
         ...customIconPart(storedIcon(row)),
       }));
@@ -76,6 +85,30 @@ export function accountWorkspaces(
         input.workspaceId,
         input.name,
       ]);
+    },
+
+    async remakeWorkspace(input) {
+      assertUuid(input.workspaceId, 'the workspace');
+      const reserved = await client.query(
+        'select notesapp_reserved_workspace_id($1) as reserved',
+        [input.workspaceId],
+      );
+      if (reserved.rows[0]?.reserved !== false) return 'taken';
+      await lockWorkspace(client, input.workspaceId);
+      const { rows } = await client.query(
+        'select notesapp_remake_workspace($1, $2) as outcome',
+        [input.workspaceId, input.name],
+      );
+      return oneOf(remadeWorkspaces, rows[0]?.outcome);
+    },
+
+    async workspaceAccess(workspaceId) {
+      assertUuid(workspaceId, 'the workspace');
+      const { rows } = await client.query(
+        'select notesapp_workspace_access($1) as access',
+        [workspaceId],
+      );
+      return oneOf(workspaceAccesses, rows[0]?.access);
     },
 
     async lockWorkspace(workspaceId: string): Promise<void> {

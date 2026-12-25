@@ -1,10 +1,11 @@
 /** The stable codes of the problems of this server, and their titles. */
 import { accountPlanMessages } from '@tidynotebook/core';
+import { workspaceTitles } from './workspace-refusal.ts';
 
 /** Stable application error codes. Add a code, never reuse one. */
 export type ProblemCode =
   | keyof typeof accountPlanMessages
-  | 'last_workspace'
+  | keyof typeof workspaceTitles
   | 'api_key_limit'
   | 'invalid_request'
   | 'oauth_request_invalid'
@@ -59,7 +60,6 @@ export type ProblemCode =
   | 'invalid_response'
   | 'internal_error'
   | 'last_administrator'
-  | 'member_limit'
   | 'collaboration_off'
   | 'invitation_invalid'
   | 'account_exists'
@@ -121,7 +121,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   notices_unavailable: 'This deployment does not open the notice stream now.',
   request_timeout: 'The request body stopped before it was complete.',
   unauthenticated: 'The request carries no usable session or token.',
-  last_workspace: 'Keep at least one workspace.',
+  ...workspaceTitles,
   forbidden: 'The actor may not perform this operation.',
   origin_required:
     'A cookie authenticated write must name the configured origin.',
@@ -161,7 +161,6 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
     'The workspace is out of storage. Ask the owner to free space or change plans, then retry.',
   last_administrator:
     'The installation keeps at least one enabled administrator.',
-  member_limit: 'The workspace member limit would be exceeded.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid.',
   account_exists: 'An account already signs in with this address.',

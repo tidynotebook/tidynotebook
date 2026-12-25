@@ -10,14 +10,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState, RangeSet, type RangeValue } from '@codemirror/state';
 import { EditorView, type DecorationSet } from '@codemirror/view';
+import { failedImageView, imageOpenLabel } from './image-view.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { buildPreview, livePreview } from './live-preview.ts';
 import {
   attachmentIdOf,
   buildRichWidgets,
-  failedImageView,
   findRichRegions,
-  imageOpenLabel,
   richLimits,
   richWidgets,
   shouldPreserveAsSource,

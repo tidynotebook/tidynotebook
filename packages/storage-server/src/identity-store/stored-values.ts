@@ -44,6 +44,20 @@ export function asRole(value: string): Role {
   return value;
 }
 
+/** Narrows the answer of a database function to one of its known values. */
+export function oneOf<T extends string>(
+  known: readonly T[],
+  value: string | null | undefined,
+): T {
+  const found = known.find((candidate) => candidate === value);
+  if (found === undefined)
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: a database function gave an unknown answer.',
+    );
+  return found;
+}
+
 /** Narrows a stored installation role. An unexpected value is a defect. */
 export function asInstallationRole(value: string): InstallationRole {
   const known = installationRoles.find((role) => role === value);

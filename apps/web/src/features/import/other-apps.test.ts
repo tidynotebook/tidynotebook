@@ -99,6 +99,82 @@ await test('an export of Notion loses the codes and keeps its links', async () =
   });
 });
 
+await test('a backup of Bear keeps its links, tags and images', async () => {
+  const info = (more: object) =>
+    JSON.stringify({
+      version: 2,
+      'net.shinyfrog.bear': {
+        creationDate: '2024-05-06T12:00:00Z',
+        modificationDate: '2024-05-07T12:00:00Z',
+        ...more,
+      },
+    });
+  const top = 'Bear Notes 2024-05-08 at 10.12.bear2bk';
+  const { texts, left } = await imported(
+    await zipOf(
+      {
+        [`${top}/tags.json`]: '{}',
+        [`${top}/Plan.textbundle/info.json`]: info({ pinned: 1 }),
+        [`${top}/Plan.textbundle/text.md`]: [
+          '# Plan',
+          '#my big plan# and #home/garden# but not C# or #',
+          '~under~ ~~gone~~ `~code~` [a](bear.app)',
+          '![](assets/a%20b.png)<!-- {"width":388} -->',
+          '[[Old/The end|end]] [[Old]] [[Nothing/here]]',
+          '```',
+          '~x~ #a b#',
+          '```',
+        ].join('\n'),
+        [`${top}/Plan.textbundle/assets/a b.png`]: png,
+        [`${top}/Old.textbundle/info.json`]: info({ archived: 1 }),
+        [`${top}/Old.textbundle/text.md`]: '---\na: 1\n---\n## The end',
+        [`${top}/Gone.textbundle/info.json`]: info({ trashed: 1 }),
+        [`${top}/Gone.textbundle/text.md`]: 'x',
+        [`${top}/Safe.textbundle/info.json`]: info({ encrypted: 1 }),
+        [`${top}/Safe.textbundle/text.md`]: '',
+      },
+      'Notes.bear2bk',
+    ),
+  );
+  assert.deepEqual(left, [
+    { path: `${top}/Gone.md`, reason: 'trash' },
+    { path: `${top}/Safe.md`, reason: 'password' },
+  ]);
+  assert.deepEqual(texts, {
+    'attachments/Bear/Plan/a b.png': '',
+    'Bear/Plan.md': [
+      '---\ncreated: 2024-05-06\nedited: 2024-05-07\npinned: true\n---\n',
+      '# Plan',
+      '#my-big-plan and #home/garden but not C# or #',
+      '<u>under</u> ~~gone~~ `~code~` [a](bear.app)',
+      '![](../attachments/Bear/Plan/a%20b.png)',
+      '[end](Archive/Old.md#the-end) [Old](Archive/Old.md) [[Nothing/here]]',
+      '```',
+      '~x~ #a b#',
+      '```',
+    ].join('\n'),
+    'Bear/Archive/Old.md': '---\na: 1\n---\n## The end',
+  });
+});
+
+await test('a TextPack of another app gives its note', async () => {
+  const { texts, left } = await imported(
+    await zipOf(
+      {
+        'Trip.textbundle/info.json': '{"version":2}',
+        'Trip.textbundle/text.markdown': '![](assets/a.png) ~x~',
+        'Trip.textbundle/assets/a.png': png,
+      },
+      'Trip.textpack',
+    ),
+  );
+  assert.deepEqual(left, []);
+  assert.deepEqual(texts, {
+    'attachments/Trip/a.png': '',
+    'Trip.md': '![](attachments/Trip/a.png) ~x~',
+  });
+});
+
 await test('a CSV file gives its rows', () => {
   assert.deepEqual(csvRows('a,"b ""c""\r\nd"\r\n,\r\nlast'), [
     ['a', 'b "c"\r\nd'],
