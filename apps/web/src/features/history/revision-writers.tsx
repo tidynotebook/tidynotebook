@@ -29,7 +29,7 @@ export function RevisionWriters({
       ) : revision.contributors === undefined ? null : (
         <>
           <span aria-hidden="true">·</span>
-          <span className="truncate">Links updated</span>
+          <span className="shrink-0">Links updated</span>
         </>
       )}
       {revision.app === undefined ? null : (
