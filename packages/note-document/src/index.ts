@@ -62,6 +62,7 @@ export {
 } from './live.ts';
 
 export {
+  loadsWithin,
   saveUpdateWithin,
   writeWithin,
   type WorkLimits,

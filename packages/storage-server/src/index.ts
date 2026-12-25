@@ -228,6 +228,7 @@ export {
 } from './oauth-store.ts';
 
 export {
+  loadsWithin,
   saveUpdateWithin,
   decodeNoteAwareness,
   decodeNoteSync,

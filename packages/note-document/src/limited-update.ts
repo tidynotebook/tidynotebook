@@ -71,6 +71,13 @@ export function writeWithin(
   return loads(inOppositeOrder(document)) ? written.value : refused;
 }
 
+/** Whether one load of a stored document stays within a limit of work. */
+export function loadsWithin(document: Uint8Array, load: number): boolean {
+  return countWork({ own: 0, load }, () => {
+    loadDocument(document).destroy();
+  }).done;
+}
+
 /** Applies one foreign update to a stored document, or refuses it. */
 export function saveUpdateWithin(
   document: Uint8Array,

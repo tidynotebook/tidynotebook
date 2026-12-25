@@ -4,6 +4,7 @@ export const liveBounds = {
   roomsPerConnection: 16,
   connectionsPerRoom: 32,
   roomsPerProcess: 512,
+  heavyNotes: 4096,
   syncBytes: 64 * 1024,
   awarenessBytes: 4 * 1024,
   frameBytes: 128 * 1024,

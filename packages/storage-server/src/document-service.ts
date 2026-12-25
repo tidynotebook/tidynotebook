@@ -53,7 +53,7 @@ function domainCode(refusal: DocumentRefusal): DomainErrorCode {
 /** The limits of work, in the unit of `countWork`. */
 export const documentWorkLimits: WorkLimits = {
   total: 28_500_000,
-  update: 12_000_000,
+  update: 9_000_000,
   large: 8_000_000,
   stored: 14_000_000,
   small: 250_000,
