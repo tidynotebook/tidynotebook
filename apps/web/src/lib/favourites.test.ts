@@ -80,16 +80,17 @@ const rows = favouriteRows(
   ['Work'],
 );
 
-await test('a favourite that is not in the workspace now has no row', () => {
+await test('a favourite that is not in the workspace now has no row, and a search has one', () => {
   assert.deepEqual(rows, [
     { item: note('a'), name: 'Ideas', path: 'Ideas' },
     { item: folder('Work'), name: 'Work', path: 'Work' },
+    { item: search, name: 'Ideas', path: 'tag:idea' },
     { item: note('b'), name: 'Plan', path: 'Work/Plan' },
   ]);
 });
 
 await test('a move names the row that follows the new place', () => {
-  assert.deepEqual(moveToPlace(rows, 2, 0), {
+  assert.deepEqual(moveToPlace(rows, 3, 0), {
     type: 'move',
     item: note('b'),
     before: note('a'),
@@ -97,14 +98,14 @@ await test('a move names the row that follows the new place', () => {
   assert.deepEqual(moveToPlace(rows, 0, 1), {
     type: 'move',
     item: note('a'),
-    before: note('b'),
+    before: search,
   });
-  assert.deepEqual(moveToPlace(rows, 0, 2), {
+  assert.deepEqual(moveToPlace(rows, 0, 3), {
     type: 'move',
     item: note('a'),
     before: null,
   });
   assert.equal(moveToPlace(rows, 0, 0), null);
   assert.equal(moveToPlace(rows, 0, -1), null);
-  assert.equal(moveToPlace(rows, 2, 3), null);
+  assert.equal(moveToPlace(rows, 3, 4), null);
 });

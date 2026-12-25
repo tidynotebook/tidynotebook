@@ -14,16 +14,26 @@ type OpenDraft = {
 };
 
 /**
- * Keeps the words of an open task editor when the person can no longer write
- * in the workspace. The page then removes the editor, so its words go to the
- * queue first, and the recovery copies the queue to a note of the person.
+ * Keeps open words when the person can no longer write in the workspace. The
+ * page then removes their field, so `keep` puts them in the queue first, and
+ * the recovery copies the queue to a note of the person.
  */
+export function useKeptWords(workspaceId: string, keep: () => Promise<void>) {
+  const latest = useRef(keep);
+  latest.current = keep;
+  useEffect(
+    () => registerAccessFlush(workspaceId, () => latest.current()),
+    [workspaceId],
+  );
+}
+
+/** Keeps the words of an open task editor. */
 export function useKeptDraft(
   workspaceId: string,
   draft: OpenDraft,
   keepNew: (words: { title: string; description: string }) => Promise<unknown>,
 ) {
-  const keep = async () => {
+  useKeptWords(workspaceId, async () => {
     const { existing, original, line, description, edited } = draft;
     if (existing && original) {
       const fields = keptFields(original, line, edited);
@@ -33,11 +43,5 @@ export function useKeptDraft(
       const words = keptWords(line, description);
       if (words) await keepNew(words);
     }
-  };
-  const latest = useRef(keep);
-  latest.current = keep;
-  useEffect(
-    () => registerAccessFlush(workspaceId, () => latest.current()),
-    [workspaceId],
-  );
+  });
 }

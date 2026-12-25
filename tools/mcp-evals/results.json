@@ -20,7 +20,7 @@
     "list_tasks": "e62183c5ef74be2e",
     "create_task": "047fc84410cbea9b",
     "update_task": "ca8eb742a59f4b62",
-    "complete_task": "54bb4c921a7d4fdc",
+    "complete_task": "2361b3968fd9bea3",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
     "list_published_links": "37d42a3b587e917e",
@@ -188,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "a3a168849e6ddaf1"
+  "seal": "d2819643e211cf2b"
 }

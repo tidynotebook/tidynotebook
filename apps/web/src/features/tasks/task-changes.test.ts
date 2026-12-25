@@ -4,6 +4,7 @@ import type { Task } from '@tidynotebook/core';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { Window } from 'happy-dom';
+import { checkStep, taskSteps } from '../../lib/task-steps.ts';
 import { createTaskChanges } from './task-changes.ts';
 import { createTaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
@@ -305,4 +306,33 @@ await test('a second try of an undo sends only the changes that are left', async
     );
     assert.equal(device.shown.length, 1);
   }
+});
+
+await test('quick changes of the steps each keep the one before', async () => {
+  const described = { ...task, description: '- [ ] One\n- [ ] Two' };
+  const device = await setUp([described]);
+  const tick = (at: number) =>
+    device.changes.describe(described, (description) => {
+      const step = taskSteps(described.description)[at];
+      assert.ok(step);
+      return { description: checkStep(description, step, true) };
+    });
+  await tick(0);
+  await tick(1);
+  assert.deepEqual(
+    (await device.queue()).map(
+      ({ command }) =>
+        command.operation === 'updateTask' &&
+        command.body.command.kind === 'edit' &&
+        command.body.command.fields.description,
+    ),
+    ['- [x] One\n- [ ] Two', '- [x] One\n- [x] Two'],
+  );
+  assert.equal(
+    await device.changes.describe(described, () => ({
+      description: 'a'.repeat(10_001),
+    })),
+    'The description is too long. Remove some of its text.',
+  );
+  assert.equal((await device.queue()).length, 2);
 });

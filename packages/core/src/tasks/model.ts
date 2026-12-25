@@ -52,6 +52,8 @@ export interface TaskCompletion {
   readonly due: TaskDue | null;
   readonly completedAt: string;
   readonly completedBy: string;
+  /** The numbers of the checked steps that the next occurrence starts without. */
+  readonly checkedSteps?: readonly number[];
 }
 
 export function taskDueState(
