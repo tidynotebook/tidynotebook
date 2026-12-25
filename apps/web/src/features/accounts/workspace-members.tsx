@@ -58,6 +58,7 @@ import { initialOf } from '../../lib/initial.ts';
 import { portalRoute } from '../../lib/portal-route.ts';
 import {
   invitations,
+  inviteTitle,
   retainInviteSeatQuote,
   splitInviteAddresses,
   type InviteSeatQuote,
@@ -804,8 +805,6 @@ function InvitePeople({
       ? seatShortage(currentQuote.free, currentQuote.needed)
       : '';
   const checking = memberLimit !== null && key !== '' && currentQuote === null;
-  const created =
-    results?.filter((result) => result.outcome === 'created').length ?? 0;
   const focusInvalid = useValidationFocus();
   async function submit(form: HTMLFormElement) {
     setChecked(true);
@@ -851,11 +850,7 @@ function InvitePeople({
     <SettingsDialog
       open
       titleId="invite-workspace-people-title"
-      title={
-        results === null
-          ? `Invite people to ${workspaceName}`
-          : `${invitations(created)} created`
-      }
+      title={inviteTitle(workspaceName, results)}
       onClose={close}
       titleDivider={false}
     >
