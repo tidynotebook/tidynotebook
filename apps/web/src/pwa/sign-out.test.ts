@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
+import { writeRecord } from '../app/kept-account.ts';
+import { writeFolderList } from '../lib/folder-lists.ts';
 import {
   keepImage,
   keptImagesOf,
   type ImageCaches,
 } from '../lib/kept-images.ts';
+import { recordOpenedNote } from '../lib/opened-notes.ts';
+import { tellHasTags } from '../shell/tag-knowledge.ts';
 import { signOutKeepingWork, signOutRemovingWork } from './sign-out.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -40,6 +44,20 @@ for (const [name, signOut, left] of [
     assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
     assert.equal(page.localStorage.getItem('notesapp.open-account'), 'ends');
   });
+
+await test('late work of a page brings no record back and still changes the ones that stayed', async (t) => {
+  t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
+  page.localStorage.clear();
+  page.localStorage.setItem('notesapp.workspace:a', 'one');
+  page.localStorage.setItem('notesapp.empty-folders:a:one', '["Secret"]');
+  await signOutKeepingWork(null);
+  writeFolderList('empty-folders', 'a', 'one', ['Secret']);
+  recordOpenedNote('a', 'one', 'note');
+  tellHasTags('a', 'one', true);
+  writeRecord('a', 'notesapp.workspace:a', 'two');
+  assert.deepEqual(keys(), ['notesapp.workspace:a']);
+  assert.equal(page.localStorage.getItem('notesapp.workspace:a'), 'two');
+});
 
 /** A cache storage with one cache. */
 function memoryCaches(): ImageCaches {

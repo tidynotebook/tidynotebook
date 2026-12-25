@@ -5,7 +5,8 @@
  * Each record stays in the browser: no server reads it, and it holds keys and
  * no words of a note (`fold-memory.ts` and `place-memory.ts` of the editor).
  */
-import { readStored, writeStored } from '../app/stored-value.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
 /** The keys by file, the last changed note first. */
@@ -71,7 +72,8 @@ export function writeKeptNoteKeys(
   workspaceId: string,
   kept: KeptNoteKeys,
 ): void {
-  writeStored(
+  writeRecord(
+    accountId,
     memberSettingsKey(name, accountId, workspaceId),
     JSON.stringify([...kept].map(([fileId, keys]) => [fileId, ...keys])),
   );

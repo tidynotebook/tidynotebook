@@ -30,6 +30,7 @@ const notStored = [
   'notesapp-sync-interest:',
   'notesapp-sync-tab:',
   'notesapp:workspace-access:',
+  'notesapp:left-work:',
   // Marks of the performance timeline.
   'notesapp.cached-note-open',
   'notesapp.local-draft-save',
@@ -88,7 +89,11 @@ await test('a sign-out knows each name that the app stores', async () => {
 await test('only the known files write in a store of the browser', async () => {
   const writers = [];
   for (const [path, text] of await sources())
-    if (/\.setItem\(|\bindexedDB\s*\.open\(|\bcaches\s*\.open\(/.test(text))
+    if (
+      /\.setItem\(|\b(?:writeStored|writeRecord)\(|\bindexedDB\s*\.open\(|\bcaches\s*\.open\(/.test(
+        text,
+      )
+    )
       writers.push(path);
   assert.deepEqual(
     writers.sort(),
@@ -98,7 +103,9 @@ await test('only the known files write in a store of the browser', async () => {
       'src/app/stored-value.ts',
       'src/app/theme-loader.ts',
       'src/app/theme-painter.ts',
+      'src/app/workspace-loader.ts',
       'src/features/accounts/use-workspace-invite.ts',
+      'src/features/editor/use-slash-menu.ts',
       'src/features/notes/first-note-invitation.tsx',
       'src/features/notes/plan-storage-notice.tsx',
       'src/features/setup-hints/setup-hint.tsx',
@@ -107,6 +114,8 @@ await test('only the known files write in a store of the browser', async () => {
       'src/lib/folder-lists.ts',
       'src/lib/kept-images.ts',
       'src/lib/kept-moves.ts',
+      'src/lib/kept-note-keys.ts',
+      'src/lib/opened-notes.ts',
       'src/lib/returned-notes.ts',
       'src/lib/view-switch.ts',
       'src/pwa/page-store.ts',
@@ -119,6 +128,7 @@ await test('only the known files write in a store of the browser', async () => {
       'src/shell/member-settings.ts',
       'src/shell/open-address.ts',
       'src/shell/settings-modal.tsx',
+      'src/shell/tag-knowledge.ts',
       'src/shell/use-frame-size.ts',
       'src/shell/use-note-order.ts',
       'src/shell/use-persistent-storage.ts',

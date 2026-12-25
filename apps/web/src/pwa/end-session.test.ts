@@ -16,15 +16,27 @@ for (const [name, value] of Object.entries({
   Object.defineProperty(globalThis, name, { value, configurable: true });
 
 const openKey = 'notesapp.open-account';
+const channelKey = 'tidy-notebook.push-channel';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 /** A server that this browser reaches while `online` is true. */
 function serve(t: TestContext) {
-  const server = { online: true, asked: new Array<string>() };
+  const server = {
+    online: true,
+    asked: new Array<string>(),
+    /** The status of an answer, for a path that does not work. */
+    fails: new Map<string, number>(),
+  };
   t.mock.method(globalThis, 'fetch', (request: Request) => {
     if (!server.online) return Promise.reject(new TypeError('offline'));
-    server.asked.push(request.url.replace('https://notes.example.test', ''));
-    return Promise.resolve(Response.json({ success: true }));
+    const path = request.url.replace(page.location.origin, '');
+    server.asked.push(path);
+    const status = server.fails.get(path);
+    return Promise.resolve(
+      status === undefined
+        ? Response.json({ success: true })
+        : Response.json({ status }, { status }),
+    );
   });
   page.localStorage.clear();
   startClient('https://notes.example.test');
@@ -112,4 +124,36 @@ await test('a full storage does not keep the session of a sign-out alive', async
   server.online = true;
   await getAccount();
   assert.deepEqual(server.asked, ['/api/auth/sign-out', '/api/account']);
+});
+
+await test('a refusal on the way to the server does not count as the end of the session', async (t) => {
+  const server = serve(t);
+  server.fails.set('/api/auth/sign-out', 401);
+  closeAccount();
+  await settle();
+  assert.equal(page.localStorage.getItem(openKey), 'ends');
+  assert.equal((await getAccount()).response, undefined);
+  server.fails.clear();
+  await getAccount();
+  assert.equal(page.localStorage.getItem(openKey), 'none');
+});
+
+await test('only the session of the account removes its notification channel', async (t) => {
+  const server = serve(t);
+  const channel = '/api/account/notification-channels/phone';
+  page.localStorage.setItem(channelKey, 'a/phone');
+  server.fails.set(channel, 503).set('/api/auth/sign-out', 503);
+  closeAccount();
+  await settle();
+  assert.equal(page.localStorage.getItem(channelKey), 'a/phone/remove');
+  server.fails.delete('/api/auth/sign-out');
+  await getAccount();
+  assert.equal(page.localStorage.getItem(channelKey), null);
+  assert.deepEqual(server.asked, [
+    channel,
+    '/api/auth/sign-out',
+    channel,
+    '/api/auth/sign-out',
+    '/api/account',
+  ]);
 });

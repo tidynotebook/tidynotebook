@@ -1589,7 +1589,7 @@ export type LocalStore = {
    * stays, out of view, until its own account signs in or signs out. Every
    * other partition of another account goes, as `clearPrivateData` removes
    * one, and so do the account-wide settings of an account that keeps no
-   * partition. The sign-out marker and the device identity survive.
+   * partition. The device identity survives.
    *
    * The check and the deletion are one transaction, so no write of another
    * tab lands between them. Answers the accounts that keep a partition.

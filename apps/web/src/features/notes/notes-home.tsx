@@ -143,6 +143,7 @@ export function NotesHomeView(): ReactNode {
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader
           title="All notes"
+          actionLayout="inline"
           actions={
             unavailable || showNewNoteInHeader(!files.shown, total)
               ? actions

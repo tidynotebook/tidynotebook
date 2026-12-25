@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type {
-  CreateTaskInput,
-  UpdateTaskInput,
-} from '@tidynotebook/api-client';
+import type { UpdateTaskInput } from '@tidynotebook/api-client';
 import type { Task } from '@tidynotebook/core';
 import { taskKey } from './completion-feedback.ts';
+import { editorsKey, useEditors } from './editors-load.ts';
 import { taskDestination } from './lists.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { latestCompletions, tabStopRow } from './task-list-rows.ts';
@@ -34,20 +32,43 @@ function useNewest(tasks: ReadonlyMap<string, Task>) {
 
 /** Why the list or a change of it failed, as the page states it. */
 function useFailure(unread: boolean) {
-  const [{ message, key }, setFailure] = useState({ message: '', key: '' });
+  const [{ message, key, code }, setFailure] = useState({
+    message: '',
+    key: '',
+    /** Why the editors did not load. Another failure does not hide it. */
+    code: '',
+  });
   return {
-    failure:
+    failure: [
+      code,
       message ||
-      (unread ? 'The tasks could not be read from this device.' : ''),
-    /** The failure of one task, by its key. */
-    failureOf: (task: string) => (task === key ? message : ''),
+        (unread ? 'The tasks could not be read from this device.' : ''),
+    ]
+      .filter(Boolean)
+      .join(' '),
+    /** The failure of one task, or of the editors, by its key. */
+    failureOf: (task: string) =>
+      task === editorsKey ? code : task === key ? message : '',
     fail: (
       text = 'The task change could not be saved on this device.',
       task = '',
-    ) => setFailure({ message: text, key: task }),
+    ) =>
+      setFailure((now) =>
+        task === editorsKey
+          ? { ...now, code: text }
+          : { ...now, message: text, key: task },
+      ),
     /** Removes the failure of a task after its next change. */
     settle: (task: string) =>
-      setFailure((now) => (now.key === task ? { message: '', key: '' } : now)),
+      setFailure((now) =>
+        task === editorsKey
+          ? now.code
+            ? { ...now, code: '' }
+            : now
+          : now.key === task
+            ? { ...now, message: '', key: '' }
+            : now,
+      ),
   };
 }
 
@@ -100,9 +121,8 @@ export function useTaskList(input: TaskListInput) {
       if (destination) change.show(`Reopened in ${destination.label}.`);
     },
   });
-  const editor = useRowEditor(groups, () =>
-    fail('The task editor could not load. Check the connection and try again.'),
-  );
+  const code = useEditors(fail, settle);
+  const editor = useRowEditor(groups, code, { accountId, workspaceId });
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const newestTasks = useNewest(known.tasks);
   const changes = useTaskChanges({
@@ -173,25 +193,7 @@ export function useTaskList(input: TaskListInput) {
     editor,
     actions,
     destinationOf,
-    create: async (target: string, body: CreateTaskInput) => {
-      const { newTaskDestination } = await import('./input.ts');
-      const role = await commands.create(target, body);
-      // The new task is selected, so a docked panel shows it at once.
-      await selection.showCreated(target, body.id);
-      add.send({
-        type: 'saved',
-        addedTo: newTaskDestination(
-          body,
-          accountId,
-          target,
-          role,
-          list.id,
-          viewedWorkspace,
-          view.zone,
-          view.zoneOf,
-        ),
-      });
-    },
+    code,
     /** Edits a task. Answers false after a failure, which the page states. */
     async update(task: Task, command: UpdateTaskInput['command']) {
       try {

@@ -109,6 +109,13 @@ const pagesWithoutShell = [
   'src/shell/not-found.tsx',
 ];
 
+/**
+ * Matches the package modules that each workspace page loads with the frame,
+ * and that no page without the shell loads.
+ */
+const framePart =
+  /\/packages\/(?:core\/dist\/(?:daily-notes\/path|dates\/(?:calendar|clock|format)|files\/read|tasks\/time|templates\/model|workspaces\/collaboration)|ui\/dist\/(?:deferred-dialog|dialog-loading|held-typing))\.js$/;
+
 /** The module graph that a chunk group reads. */
 type ModuleGraph = {
   getModuleInfo: (
@@ -146,6 +153,7 @@ function frameChunk(
       frame = reached([shellModule], graph);
       shared = reached(pagesWithoutShell, graph);
     }
+    if (framePart.test(id)) return 'frame';
     if (!frame.has(id) || id === resolve(directory, shellModule)) return null;
     return shared.has(id) ? 'frame-shared' : 'frame';
   };
@@ -607,11 +615,6 @@ export default defineConfig(({ command }) => ({
               includeDependenciesRecursively: false,
             },
             {
-              name: 'date-math',
-              test: /\/packages\/core\/dist\/dates\/calendar\.js$/,
-              includeDependenciesRecursively: false,
-            },
-            {
               name: 'notice-coordinator',
               test: /\/packages\/sync\/dist\/notice-coordinator\.js$/,
               includeDependenciesRecursively: false,
@@ -621,13 +624,13 @@ export default defineConfig(({ command }) => ({
             // browser download and decompress their shared code once.
             {
               name: 'ui-frame',
-              test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
+              test: /\/packages\/ui\/dist\/(?:controls|control-classes|layout|layout-classes|primitives|field-classes|frame-classes|frame-side|icons|motion|loading|notice|menu|dialog|application-content|typography|overlay-position)\.js$/,
             },
             // The start needs none of these parts, and a note needs most of
             // them. One file saves a note six small requests.
             {
               name: 'ui-page',
-              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|field-classes|note-classes|page-icons|strip-classes)\.js$/,
+              test: /\/packages\/ui\/dist\/(?:choice-controls|fields|note-classes|page-icons|strip-classes)\.js$/,
               includeDependenciesRecursively: false,
             },
             // An open note and the palette draw the glyphs that no start needs.

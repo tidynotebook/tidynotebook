@@ -6,15 +6,17 @@ import {
   readyWorker,
   runUpdate,
   startTimeoutMs,
-  storeTimeoutMs,
-  UpdateFailedError,
-  updateFailureMessage,
   type FollowerPorts,
   type LeaderPorts,
-  type UpdateFailure,
   type UpdateRegistration,
   type UpdateWorker,
 } from './update.ts';
+import {
+  storeTimeoutMs,
+  UpdateFailedError,
+  updateFailureMessage,
+  type UpdateFailure,
+} from './store-text.ts';
 
 /** A worker whose state the test moves, with its posted messages. */
 function fakeWorker(

@@ -61,7 +61,7 @@ export const deviceRecords = [
   'notesapp.theme',
   // An imported theme goes, see `forgetSignedIn`.
   'notesapp.theme-family',
-  // `endLeftSession` removes the channel with the session.
+  // Names an account and its channel. `endLeftSession` removes it.
   'tidy-notebook.push-channel',
 ] as const;
 

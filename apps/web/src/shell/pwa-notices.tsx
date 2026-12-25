@@ -13,29 +13,27 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { LocalStore } from '@tidynotebook/sync';
 import { Button, Notice, Toast } from '@tidynotebook/ui';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import {
   pageInput,
   usableDuringUpdate,
-  watchTypedFields,
   type PageInput,
 } from '../pwa/input-hold.ts';
+import type { OpenTab } from '../pwa/open-tab.ts';
+import { UpdateFailedError, updateFailureMessage } from '../pwa/store-text.ts';
 import {
+  claimTabs,
   closedTimeoutMs,
   closeForUpdate,
   currentUpdateRegistration,
-  holdTabLock,
   listenForUpdates,
   postUpdateMessage,
   runUpdate,
-  UpdateFailedError,
-  updateFailureMessage,
-  type TabLock,
 } from '../pwa/update.ts';
 import { startBrowserUpdateCheck } from '../pwa/update-check.ts';
 import { productNameUnbroken } from '@tidynotebook/core';
+import type { UpdateNoticeProps } from './update-notice.tsx';
 
 /**
  * Watches the worker registration for a version that waits to activate, and
@@ -141,20 +139,14 @@ const reloadButton = (
  * A page that takes no input for an update says so in a toast, because the
  * notice stands in the page that is held.
  */
-export function UpdateNotice({
+export function UpdateNoticeView({
+  tab,
   store,
   ownerId,
   required,
   onFlushDrafts,
   onStopQueue,
-}: {
-  readonly store: LocalStore | null;
-  readonly ownerId: string;
-  /** The server needs a newer application before this tab syncs again. */
-  readonly required: boolean;
-  readonly onFlushDrafts: () => Promise<void>;
-  readonly onStopQueue: () => Promise<void>;
-}): ReactNode {
+}: UpdateNoticeProps & { readonly tab: OpenTab }): ReactNode {
   const waiting = useWaitingUpdate();
   const [problem, setProblem] = useState<string | null>(null);
   const [mustReload, setMustReload] = useState(false);
@@ -162,7 +154,6 @@ export function UpdateNotice({
   const [held, setHeld] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
-  const tabLock = useRef<TabLock | null>(null);
   const closedRef = useRef(false);
   const settledRef = useRef(false);
   // The listener below lives as long as the tab, so it reads the current
@@ -170,20 +161,9 @@ export function UpdateNotice({
   const effects = useRef({ store, onFlushDrafts, onStopQueue });
   effects.current = { store, onFlushDrafts, onStopQueue };
 
-  useEffect(() => {
-    const lock = holdTabLock(store, ownerId);
-    tabLock.current = lock;
-    return () => {
-      lock.leave();
-      tabLock.current = null;
-    };
-  }, [store, ownerId]);
-
-  useEffect(watchTypedFields, []);
-
   useEffect(
     () =>
-      listenForUpdates(ownerId, (message) => {
+      listenForUpdates(tab, ownerId, (message) => {
         if (message.type === 'NOTESAPP_UPDATE_SETTLED') {
           settledRef.current = true;
           if (closedRef.current) reload();
@@ -197,7 +177,7 @@ export function UpdateNotice({
           flushDrafts: current.onFlushDrafts,
           stopQueue: current.onStopQueue,
           closeStore: () => current.store?.close() ?? Promise.resolve(),
-          leave: () => tabLock.current?.leave(),
+          leave: tab.leave,
         }).then((outcome) => {
           if (outcome !== 'closed') {
             setProblem(
@@ -213,7 +193,7 @@ export function UpdateNotice({
           else setTimeout(reload, closedTimeoutMs);
         });
       }),
-    [ownerId],
+    [tab, ownerId],
   );
 
   const install = useCallback((): void => {
@@ -227,7 +207,7 @@ export function UpdateNotice({
           flushDrafts: onFlushDrafts,
           stopQueue: onStopQueue,
           closeStore: () => store?.close() ?? Promise.resolve(),
-          tabs: tabLock.current ?? holdTabLock(store, ownerId),
+          tabs: claimTabs(tab, store, ownerId),
           post: (message) => {
             postUpdateMessage(ownerId, message);
           },
@@ -245,7 +225,7 @@ export function UpdateNotice({
         setProblem(describeStorageFailure(failure));
       }
     })();
-  }, [store, ownerId, onFlushDrafts, onStopQueue]);
+  }, [tab, store, ownerId, onFlushDrafts, onStopQueue]);
 
   const toast = closing ? (
     <Toast
