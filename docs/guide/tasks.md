@@ -27,7 +27,8 @@ edit. When you sign out, the app asks if you want to keep these words on the
 device for your next sign-in, or to remove them.
 
 If the task was deleted before you saved your change, or you lost the access to its
-workspace, the app puts your words in a note of your personal workspace. A message shows the folder and opens the note.
+workspace, the app puts your words in a note of your personal workspace. A message
+shows the folder and opens the note.
 
 ## Plan your week
 
