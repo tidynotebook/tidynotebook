@@ -3,7 +3,7 @@ import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { SettingActionRow, SettingsSection } from './settings-section.tsx';
 
 const help =
-  'Markdown, text, Word, HTML and image files, and exports of Notion, Evernote and Google Keep. You see what comes in before anything changes.';
+  'Markdown, text, Word, HTML and image files, and exports of Notion, Evernote, Bear and Google Keep. You see what comes in before anything changes.';
 
 export function ImportSettings({
   onImport,

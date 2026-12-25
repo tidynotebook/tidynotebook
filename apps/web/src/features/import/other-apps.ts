@@ -1,5 +1,6 @@
 /** Markdown notes from the files of the apps that the import knows. */
 import { maxArchiveEntries } from '@tidynotebook/core';
+import { fromBear } from './bear.ts';
 import { fromEvernote } from './evernote.ts';
 import { fromHtml } from './html.ts';
 import { fromKeep } from './keep.ts';
@@ -48,7 +49,7 @@ export async function fromOtherApps(
       : await fromWord(
           fromNotion(
             await fromHtml(
-              await fromEvernote(await fromKeep(group), signal),
+              await fromEvernote(await fromKeep(await fromBear(group)), signal),
               signal,
             ),
           ),
