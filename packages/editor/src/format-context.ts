@@ -18,14 +18,20 @@ import {
   outsideListItem,
   type ListMoveContext,
 } from './list-move.ts';
+import {
+  listDepthContextOf,
+  outsideListDepth,
+  type ListDepthContext,
+} from './list-depth.ts';
 
 /** Where the caret stands: its table, and where its item or block can go. */
-export type FormatContext = TableContext & ListMoveContext;
+export type FormatContext = TableContext & ListMoveContext & ListDepthContext;
 
 /** The format context of a caret in plain text. */
 export const plainTextContext: FormatContext = {
   ...outsideTable,
   ...outsideListItem,
+  ...outsideListDepth,
 };
 
 /**
@@ -36,16 +42,22 @@ export function cellFormatContext(
   state: EditorState,
   pos: number,
 ): FormatContext {
-  return { ...tableContextAt(state, pos), ...outsideListItem };
+  return {
+    ...tableContextAt(state, pos),
+    ...outsideListItem,
+    ...outsideListDepth,
+  };
 }
 
 /** The format context of the caret of one state. */
 export function formatContextOf(state: EditorState): FormatContext {
   const table = tableContextAt(state, state.selection.main.head);
   // A row of a table has its own two tools, and its header is the whole table.
-  if (table.bodyRow) return { ...table, ...outsideListItem };
+  if (table.bodyRow)
+    return { ...table, ...outsideListItem, ...outsideListDepth };
   return {
     ...table,
+    ...listDepthContextOf(state),
     ...(inMovableListItem(state)
       ? listMoveContextOf(state)
       : {
@@ -69,6 +81,8 @@ export function sameFormatContext(
     left.columns === right.columns &&
     left.align === right.align &&
     left.itemUp === right.itemUp &&
-    left.itemDown === right.itemDown
+    left.itemDown === right.itemDown &&
+    left.itemIn === right.itemIn &&
+    left.itemOut === right.itemOut
   );
 }
