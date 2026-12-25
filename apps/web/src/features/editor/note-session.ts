@@ -19,6 +19,7 @@ import { createDocumentWorkQueue } from './document-work.ts';
 import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
 import { createHeadingName } from './heading-name.ts';
+import { createLeftWork } from './left-work.ts';
 import { createNoteNameState, type NamedNote } from './note-name-state.ts';
 import {
   createNoteSaveFacts,
@@ -127,6 +128,15 @@ function handOverNow(
     ended: versions.saveForAccess(),
     giveUp: work.giveUp,
   });
+}
+
+/** Drops the work that waits for a quiet time. */
+function stopWaitingWork(
+  documentWork: { readonly cancel: () => void },
+  left: { readonly stop: () => void },
+): void {
+  documentWork.cancel();
+  left.stop();
 }
 
 export function createNoteSession<Token>({
@@ -239,6 +249,8 @@ export function createNoteSession<Token>({
     versions.touch();
   };
 
+  const left = createLeftWork({ note, source: latest, work, timers, changed });
+
   /** Writes everything that waits, for a screen that can stop at any time. */
   const flush = (): void => {
     void work.flush();
@@ -270,6 +282,7 @@ export function createNoteSession<Token>({
     received: (read: () => string): void => {
       readText = read;
       documentWork.schedule(read);
+      left.heard();
       if (remoteChangeWritesDraft(note.sequence.current))
         versions.saveReceived();
     },
@@ -290,7 +303,7 @@ export function createNoteSession<Token>({
       work.leavePage(ends);
       flush();
     },
-    stopPanels: documentWork.cancel,
+    stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
      * work, the draft and a version while the document is still open, because
