@@ -95,8 +95,9 @@ async function openTab(
   notices.open(opened);
   const session = createSyncSession('tab-a');
   const recheck = (): void => {};
+  const mayWrite = (): boolean => true;
   function Tab(): ReactNode {
-    useBackgroundSync(store, account, session, notices, recheck);
+    useBackgroundSync(store, account, session, notices, recheck, mayWrite);
     return null;
   }
   const root = createRoot(document.createElement('div'));

@@ -320,13 +320,13 @@ export type WorkspaceAdminTransaction = {
   /** The actor's current role, or `null` for a stranger. */
   role(): Promise<Role | null>;
   /**
-   * How many workspaces the account of this transaction belongs to.
+   * In how many workspaces the account of this transaction can write.
    *
    * The count is read inside the transaction that deletes a workspace, under
    * the lock that transaction already holds, so two tabs that each delete one
    * of the last two workspaces cannot both pass the check.
    */
-  accountWorkspaceCount(): Promise<number>;
+  writableWorkspaceCount(): Promise<number>;
   /** Renames the workspace. */
   rename(name: string): Promise<void>;
   /** Stores the custom mark of the workspace. */

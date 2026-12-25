@@ -53,6 +53,7 @@ import { withAcceptSavepoint } from './transaction.ts';
 import type { RepositoryContext } from './context.ts';
 import {
   expandMovedReferences,
+  type LinkWork,
   updateAcceptedIndexes,
 } from './portable-links.ts';
 
@@ -267,6 +268,7 @@ export function syncRepository(
       input: AcceptedInput,
       digest: string,
       superseded: readonly SupersededHead[] = [],
+      work?: LinkWork,
     ): Promise<Result<AcceptedChangeset>> {
       if (input.workspaceId !== workspaceId) {
         throw new OperationalError(
@@ -286,14 +288,7 @@ export function syncRepository(
           'Tidy Notebook: a changeset must carry at least one revision.',
         );
       }
-      const expanded = await expandMovedReferences(
-        db,
-        client,
-        workspaceId,
-        input,
-        context.documents,
-        context.prepared,
-      );
+      const expanded = await expandMovedReferences(context, input, work);
       if (!expanded.ok) return expanded;
       const acceptedInput = expanded.value;
       const fileIds = fileIdsOf(acceptedInput);

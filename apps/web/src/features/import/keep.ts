@@ -79,10 +79,12 @@ function markdownOf(
   fileAt: (name: string) => string | undefined,
 ): string {
   const text = textOf(note, 'textContent').replace(/\r\n?/g, '\n').trim();
-  const items = listOf(note, 'listContent').map(
-    (item) =>
-      `- [${item['isChecked'] === true ? 'x' : ' '}] ${plain(textOf(item, 'text').replace(/\s+/g, ' ').trim())}`,
-  );
+  const items = listOf(note, 'listContent').flatMap((item) => {
+    const words = textOf(item, 'text').replace(/\s+/g, ' ').trim();
+    return words === ''
+      ? []
+      : [`- [${item['isChecked'] === true ? 'x' : ' '}] ${plain(words)}`];
+  });
   const attachments = attachmentsOf(note).map((name) => {
     const target = fileAt(name);
     return target === undefined || attachmentMediaTypeOf(target) === null

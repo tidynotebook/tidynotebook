@@ -50,6 +50,25 @@ export type PlannedFile = {
   readonly to: string;
 };
 
+/** The files, with the reason of each one that could not come in. */
+export function withReasons(
+  files: readonly SourceFile[],
+  left: readonly LeftFile[],
+): readonly SourceFile[] {
+  const reasons = new Map(left.map(({ path, reason }) => [path, reason]));
+  return files.map((file) => {
+    const reason = reasons.get(file.path.normalize('NFC'));
+    return file.refused !== undefined ||
+      reason === undefined ||
+      reason === 'settings' ||
+      reason === 'kind' ||
+      reason === 'name' ||
+      reason === 'exists'
+      ? file
+      : { ...file, refused: reason };
+  });
+}
+
 export type ImportChoices = {
   /** The folder that receives everything, or an empty text for none. */
   readonly folder: string;
@@ -271,7 +290,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
     'files with a password. Remove the password in the other app, then import again',
   large: 'Word files that are too large to open',
   'no-text':
-    'Word files with no text for a note, only parts such as text boxes or comments',
+    'files with no text, or with text only in parts such as the text boxes or comments of Word',
 };
 
 /** What stays out of the notes that come in, or an empty text. */

@@ -48,6 +48,24 @@ export async function whileNotesAreClosed(
   await next(0);
 }
 
+/**
+ * Waits until no editor has the note open. The answer is `false` when `signal`
+ * aborts first, and in a browser with no locks.
+ */
+export async function untilNoteCloses(
+  fileId: string,
+  signal: AbortSignal,
+  locks: LockManager | null = browserLocks(),
+): Promise<boolean> {
+  let isClosed = false;
+  await locks
+    ?.request(lockOf(fileId), { signal }, () => {
+      isClosed = true;
+    })
+    .catch(() => {});
+  return isClosed;
+}
+
 /** Runs `run` while no editor has the note open, as `whileNotesAreClosed`. */
 export const whileNoteIsClosed = (
   fileId: string,

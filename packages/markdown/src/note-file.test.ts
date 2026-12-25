@@ -125,6 +125,12 @@ await test('each element gets the look for its place', async () => {
     ),
     'class="is-" class="is-align-right"',
   );
+  assert.equal(
+    await classes('```js\n1\n```\n\n```\n2\n```\n', (tag, names) =>
+      tag === 'pre' ? `is-${names.join('-')}` : '',
+    ),
+    'class="is-with-label" class="is-"',
+  );
 });
 
 await test('a message has the words of a note with the signs that a person types', async () => {
