@@ -8,11 +8,7 @@ import {
   sessionEnded,
 } from '../app/kept-account.ts';
 import { readCachedAccount } from '../lib/cached-account.ts';
-import {
-  closeAccount,
-  onAccountClosed,
-  watchOpenAccount,
-} from './account-tabs.ts';
+import { closeAccount, watchOpenAccount } from './account-tabs.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 for (const [name, value] of Object.entries({
@@ -21,6 +17,8 @@ for (const [name, value] of Object.entries({
   Event: page.Event,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
+
+const { imageQueue } = await import('../features/editor/image-queue.ts');
 
 const keptKey = 'notesapp.cached-account';
 
@@ -52,6 +50,28 @@ function openTab(t: TestContext, accountId: string) {
     closed.signal,
   );
   return tab;
+}
+
+/** An image whose upload ends only when the queue stops it. */
+function startImage(accountId: string) {
+  const { promise: stopped, resolve } = Promise.withResolvers<void>();
+  const note = { accountId, workspaceId: 'one', fileId: 'note', name: 'Plan' };
+  imageQueue.add(
+    {
+      upload: (_note, _file, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => {
+            resolve();
+            reject(signal.reason);
+          });
+        }),
+      write: () => Promise.reject(new Error('Nothing went up.')),
+    },
+    note,
+    [new File(['image'], 'photo.png')],
+    { place: null, replaces: 0 },
+  );
+  return { stopped };
 }
 
 /** A storage that takes no new value. */
@@ -126,17 +146,16 @@ await test('an account that the server did not name yet does not count as open',
   assert.equal(other.left, 0);
 });
 
-await test('the work of the account stops in the tab that signs out, before its data goes', (t) => {
+await test('the images of a tab stop when its account closes in another tab', async (t) => {
   page.localStorage.clear();
   signIn('a');
-  const app = openTab(t, 'a');
-  let stopped = 0;
-  const closed = new AbortController();
-  t.after(() => closed.abort());
-  onAccountClosed('a', () => (stopped += 1), closed.signal);
-  closeAccount();
-  assert.equal(stopped, 1);
-  assert.equal(app.left, 0);
+  openTab(t, 'a');
+  const upload = startImage('a');
+  page.localStorage.removeItem(keptKey);
+  page.localStorage.setItem('notesapp.open-account', 'none');
+  hear('storage');
+  await upload.stopped;
+  assert.equal(imageQueue.running(), false);
 });
 
 await test('a tab forgets the last pages of the account that left', (t) => {

@@ -83,6 +83,7 @@ export const cacheNames = {
   'notesapp-account-v1': 'rememberAccount',
   'notesapp-app-': 'holds the files of the app',
   'notesapp-failed-updates': 'holds the names of builds',
+  'notesapp-images-v1': 'clearAccount',
   'notesapp-pinned-v1': 'clearDevice',
   'notesapp-shared-v1': 'clearAccount',
 } as const;

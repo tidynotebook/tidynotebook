@@ -7,10 +7,9 @@
  * because a tab that sleeps hears no event and looks when it wakes.
  */
 import { isAccountLeft, leaveAccount } from '../app/kept-account.ts';
+import type { ImageQueue } from '../features/editor/image-queue.ts';
 import { forgetTabRecords } from '../lib/account-records.ts';
 import { endLeftSession } from './end-session.ts';
-
-const accountClosed = 'notesapp:account-closed';
 
 /**
  * Closes the account in every tab and ends its session. Without a connection
@@ -18,7 +17,6 @@ const accountClosed = 'notesapp:account-closed';
  */
 export function closeAccount(): void {
   leaveAccount();
-  window.dispatchEvent(new Event(accountClosed));
   forgetTab();
   endLeftSession().catch(() => {});
 }
@@ -31,12 +29,26 @@ function forgetTab(): void {
   }
 }
 
-/** Calls `leave` one time, when the tabs went on without the account. */
-function watch(
+/** Runs `work` on the images of this page that are not in a note yet. */
+export async function withPageImages(
+  work: (images: ImageQueue) => Promise<void>,
+): Promise<void> {
+  try {
+    const { imageQueue } = await import('../features/editor/image-queue.ts');
+    await work(imageQueue);
+  } catch {
+    // A page that cannot load the queue has no image in it.
+  }
+}
+
+/**
+ * Calls `leave` one time when the tabs went on without the account of this one.
+ * The images on their way stop first.
+ */
+export function watchOpenAccount(
   accountId: string,
   leave: () => void,
   signal: AbortSignal,
-  ownTab: boolean,
 ): void {
   if (signal.aborted) return;
   const stop = new AbortController();
@@ -44,43 +56,13 @@ function watch(
   const look = (): void => {
     if (!isAccountLeft(accountId)) return;
     stop.abort();
+    forgetTab();
+    void withPageImages((images) => images.stop());
     leave();
   };
-  if (ownTab) window.addEventListener(accountClosed, look, listening);
   window.addEventListener('storage', look, listening);
   window.addEventListener('pageshow', look, listening);
   window.addEventListener('focus', look, listening);
   document.addEventListener('visibilitychange', look, listening);
   look();
-}
-
-/**
- * Calls `leave` one time when the tabs went on without the account of this one.
- */
-export function watchOpenAccount(
-  accountId: string,
-  leave: () => void,
-  signal: AbortSignal,
-): void {
-  watch(
-    accountId,
-    () => {
-      forgetTab();
-      leave();
-    },
-    signal,
-    false,
-  );
-}
-
-/**
- * Calls `stop` one time when the account closes in any tab, also in this one,
- * where the sign-out removes the data of the account after the call.
- */
-export function onAccountClosed(
-  accountId: string,
-  stop: () => void,
-  signal: AbortSignal,
-): void {
-  watch(accountId, stop, signal, true);
 }
