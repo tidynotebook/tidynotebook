@@ -152,6 +152,8 @@ export type WorkspaceSummary = {
   readonly memberCount?: number;
   /** The account that owns the workspace, when the reader asked for the list. */
   readonly ownerAccountId?: string;
+  /** The name of the owner, or the address, in a list for another member. */
+  readonly ownerName?: string;
   /** The custom mark, absent for the default. A reader then draws the default. */
   readonly icon?: WorkspaceIcon;
 };

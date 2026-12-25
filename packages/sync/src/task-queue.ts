@@ -37,6 +37,7 @@ import {
   type SyncContext,
 } from './queue.ts';
 import { sendUntilAnswer } from './send.ts';
+import { lowestSeen } from './task-digest.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -79,22 +80,25 @@ export type TaskQueueEntry = {
    */
   readonly follows?: string;
   /**
-   * The sequence of the last command that does not count this one in the
-   * revision that it names. Only a command that waited in Needs attention and
-   * goes again has it.
+   * The last revision whose value the person saw, for each field that the
+   * command edits. Absent in a command of an earlier version of the app.
    */
-  readonly uncountedTo?: number;
-  /**
-   * The mutation IDs of the changes of the task that the screen did not show at
-   * this change: it was older than they are, or they were in Needs attention.
-   */
+  readonly seen?: Readonly<Partial<Record<string, number>>>;
+  /** The earlier changes of the task that the screen of this one did not show. */
   readonly unseen?: readonly string[];
-  /**
-   * The revision that the server gave to each field in an earlier change that
-   * this one counts. So the person saw the field at that revision.
-   */
-  readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
+
+/** Whether an earlier version of the app raised the revision of a command. */
+function isRaised(entry: TaskQueueEntry): boolean {
+  const { body } = entry.command;
+  const lowest = lowestSeen(entry);
+  return (
+    !entry.failed &&
+    lowest !== undefined &&
+    'seenRevision' in body &&
+    body.seenRevision !== lowest
+  );
+}
 
 export type TaskDirectoryMember = TaskMember & {
   readonly owner: boolean;
@@ -176,7 +180,8 @@ export type TaskQueueStore = {
   ): Promise<void>;
   /**
    * Gives a command that follows another one the revision of the answer to
-   * that one. Answers `null` when the command must not be sent now.
+   * that one, and any other one the revision that the person saw. Answers
+   * `null` when the command must not be sent now.
    */
   release(
     accountId: string,
@@ -208,6 +213,8 @@ export type TaskQueueStore = {
     workspaceId: string,
     mutationId: string,
     replacement: QueuedTaskCommand | null,
+    /** The waiting changes that the revision of the replacement includes. */
+    counted?: readonly string[],
   ): Promise<void>;
 };
 
@@ -324,7 +331,7 @@ export async function pushTaskQueue(
     listed: TaskQueueEntry,
   ): Promise<PushOutcome | 'stop'> => {
     const entry =
-      listed.follows === undefined
+      listed.follows === undefined && !isRaised(listed)
         ? listed
         : await store.release(accountId, workspaceId, listed);
     if (entry === null) return 'done';
