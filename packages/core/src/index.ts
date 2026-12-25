@@ -388,6 +388,7 @@ export type {
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
 export { startViews } from './workspaces/ports.ts';
+export * from './workspaces/lost-workspace.ts';
 export * from './workspaces/display-preferences.ts';
 export {
   readAccountOverview,
@@ -581,16 +582,14 @@ export {
 export * from './templates/settings.ts';
 export * from './favorites/model.ts';
 export * from './favorites/service.ts';
-export type {
-  DailyNoteLayout,
-  DailyNoteLayoutProblem,
-} from './daily-notes/path.ts';
+export * from './read-only-folders/service.ts';
 export {
-  dailyNoteDate,
-  dailyNoteLayoutProblem,
-  dailyNotePath,
-  defaultDailyNoteLayout,
-} from './daily-notes/path.ts';
+  readOnlyFolderIn,
+  readOnlyFor,
+  type ReadOnlyFolder,
+  type ReadOnlyFolderRepository,
+} from './files/read-only.ts';
+export * from './daily-notes/path.ts';
 export {
   isTemplateNote,
   readDailyNoteSettings,
@@ -735,11 +734,9 @@ export {
   completeWelcomeNote,
   welcomeNotePath,
   legacyWelcomeNotePath,
-} from './workspaces/welcome-note.ts';
-export type {
-  WelcomeNoteStore,
-  WelcomeNoteTransaction,
-  WelcomeNoteOutcome,
+  type WelcomeNoteStore,
+  type WelcomeNoteTransaction,
+  type WelcomeNoteOutcome,
 } from './workspaces/welcome-note.ts';
 
 export {

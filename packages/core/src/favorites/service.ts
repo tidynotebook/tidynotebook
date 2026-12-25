@@ -118,6 +118,23 @@ export function readFavorites(
   );
 }
 
+/** Whether the database can keep the text, and a person can see all of it. */
+function isPlainLine(text: string): boolean {
+  return (
+    text !== '' &&
+    text === text.trim() &&
+    text.isWellFormed() &&
+    !/\p{Cc}/u.test(text)
+  );
+}
+
+function namesSearch(item: Favorite): boolean {
+  return (
+    item.kind !== 'search' ||
+    (isPlainLine(item.query) && isPlainLine(item.name))
+  );
+}
+
 function namesFolder(item: Favorite): boolean {
   return (
     item.kind !== 'folder' ||
@@ -129,8 +146,9 @@ function namesFolder(item: Favorite): boolean {
  * Applies one batch of changes of a device and gives the list after them. A
  * batch that the server already applied changes nothing.
  *
- * A folder that is not in its stored spelling is `invalid_path`, and then no
- * change of the request applies.
+ * A folder that is not in its stored spelling is `invalid_path`, and a search
+ * that is no plain line of text is `invalid_content`. Then no change of the
+ * request applies.
  */
 export function changeFavorites(
   store: WorkspaceStore,
@@ -156,6 +174,7 @@ export function changeFavorites(
             : [],
       );
       if (!added.every(namesFolder)) return fail('invalid_path');
+      if (!added.every(namesSearch)) return fail('invalid_content');
       const held = await tx.favorites();
       const kept = await withoutPurged(tx, held.items);
       const items = await withRoom(

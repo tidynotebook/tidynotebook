@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTaskDue, resolveTaskTime } from './time.ts';
+import { floatingTimeAt, isTaskDue, resolveTaskTime } from './time.ts';
 await test('a clock gap resolves to the first valid minute', () => {
   assert.equal(
     resolveTaskTime('2026-03-08', '02:45', 'America/New_York'),
@@ -27,4 +27,19 @@ await test('more zones than the cache holds keep their own clocks', () => {
     resolveTaskTime('2026-01-15', '12:00', 'Asia/Tokyo'),
     Date.parse('2026-01-15T03:00Z'),
   );
+});
+await test('the time of a zone follows the instant and never another zone', () => {
+  const evening = Date.parse('2026-12-03T23:59:00Z');
+  const utc = { date: '2026-12-03', time: '23:59' };
+  const tokyo = { date: '2026-12-04', time: '08:59' };
+  assert.deepEqual(floatingTimeAt(evening, 'UTC'), utc);
+  assert.deepEqual(floatingTimeAt(evening, 'Asia/Tokyo'), tokyo);
+  assert.deepEqual(floatingTimeAt(evening, 'UTC'), utc);
+  assert.deepEqual(floatingTimeAt(evening + 60_000, 'UTC'), {
+    date: '2026-12-04',
+    time: '00:00',
+  });
+  resolveTaskTime('2026-01-15', '12:00', 'UTC');
+  assert.deepEqual(floatingTimeAt(evening, 'UTC'), utc);
+  assert.deepEqual(floatingTimeAt(evening, 'Asia/Tokyo'), tokyo);
 });

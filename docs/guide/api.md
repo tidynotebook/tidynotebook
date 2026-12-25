@@ -157,6 +157,8 @@ call("DELETE", note, change(), version=file["headRevisionId"])
   with the code `stale_head`, and nothing is saved. Read the note again and
   repeat your change.
 - **To rename or move a note,** send `path` in place of `text`.
+- **If a folder is read-only for AI apps,** a program cannot change its notes. You
+  get the error **403** with the code `read_only_folder`.
 
 ## Add many notes
 

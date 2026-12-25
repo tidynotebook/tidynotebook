@@ -132,6 +132,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
+  "delete from read_only_folders\n         where workspace_id = $1 and path = any($2::text[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "delete from snapshots where token_hash = any($1)": {
     values: readonly [readonly (string | null)[] | null];
     row: {  };
@@ -214,6 +218,10 @@ export type Queries = {
   };
   "insert into public.reading_tickets\n        (ticket_digest, workspace_id, publication_id, issued_at, expires_at)\n      values ($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null];
+    row: {  };
+  };
+  "insert into read_only_folders (workspace_id, path, moved_from)\n         select $1, folder.path, folder.moved_from\n         from unnest($2::text[], $3::text[]) as folder(path, moved_from)\n         on conflict do nothing": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
   "insert into revision_contributors (workspace_id, revision_id, account_id)\n      select $1, added.revision_id, added.account_id\n        from unnest($2::uuid[], $3::uuid[]) as added(revision_id, account_id)": {
@@ -343,6 +351,10 @@ export type Queries = {
   "select 1": {
     values: readonly [];
     row: { "?column?": number | null; };
+  };
+  "select 1 as one from read_only_folders where workspace_id = $1 limit 1": {
+    values: readonly [string | null];
+    row: { one: number | null; };
   };
   "select 1 from public.archive_import_uploads\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and not closed and committed_files = $4 and archive_digest = $5": {
     values: readonly [string | null, string | null, string | null, number | null, string | null];
@@ -523,6 +535,10 @@ export type Queries = {
   "select file_id, revision_id, path, row_rule, markdown\n         from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n         /* not null: file_id, revision_id, path, markdown */": {
     values: readonly [string | null, string | null, number | null, number | null, number | null];
     row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
+  };
+  "select folder.path,\n                count(f.id) filter (where not f.deleted) as live,\n                count(f.id) as all\n         from unnest($2::text[]) as folder(path)\n         left join files f on f.workspace_id = $1\n           and f.head_revision_id is not null\n           and starts_with(f.path, folder.path || '/')\n         group by folder.path /* not null: path, live, all */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { path: string; live: string; all: string; };
   };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];
@@ -780,6 +796,10 @@ export type Queries = {
     values: readonly [string | null];
     row: { notesapp_release_stream: string | null; };
   };
+  "select notesapp_remake_workspace($1, $2) as outcome": {
+    values: readonly [string | null, string | null];
+    row: { outcome: string | null; };
+  };
   "select notesapp_remove_account($1)": {
     values: readonly [string | null];
     row: { notesapp_remove_account: string | null; };
@@ -802,6 +822,10 @@ export type Queries = {
   };
   "select notesapp_reserve_stream($1, $2, $3, $4, $5) as reserved": {
     values: readonly [string | null, string | null, string | null, number | null, number | null];
+    row: { reserved: boolean | null; };
+  };
+  "select notesapp_reserved_workspace_id($1) as reserved": {
+    values: readonly [string | null];
     row: { reserved: boolean | null; };
   };
   "select notesapp_retry_archive_import_delete($1, $2, $3)": {
@@ -888,6 +912,10 @@ export type Queries = {
     values: readonly [string | null, Date | string | null];
     row: { first: boolean | null; };
   };
+  "select notesapp_workspace_access($1) as access": {
+    values: readonly [string | null];
+    row: { access: string | null; };
+  };
   "select notesapp_workspace_invitation_enabled($1) as enabled": {
     values: readonly [string | null];
     row: { enabled: boolean | null; };
@@ -916,9 +944,9 @@ export type Queries = {
     values: readonly [string | null];
     row: { key: string; sessionId: string; ready: boolean; };
   };
-  "select page.*,\n            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count\n           from (\n             select w.id, w.name, w.personal, w.icon_text, w.icon_color,\n                    notesapp_member_role(w.id) as role\n               from memberships m\n               join workspaces w on w.id = m.workspace_id\n              where m.account_id = $1\n                and ($2::boolean is null or w.personal < $2\n                  or (w.personal = $2 and (w.name, w.id) > ($3::text, $4::uuid)))\n              order by w.personal desc, w.name asc, w.id asc\n              limit $5\n           ) page\n           order by page.personal desc, page.name asc, page.id asc /* not null: role, member_count */": {
+  "select page.*,\n            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count,\n            (select owner.account_id from memberships owner\n              where owner.workspace_id = page.id and owner.role = 'owner' limit 1) as owner_account_id\n           from (\n             select w.id, w.name, w.personal, w.icon_text, w.icon_color,\n                    notesapp_member_role(w.id) as role\n               from memberships m\n               join workspaces w on w.id = m.workspace_id\n              where m.account_id = $1\n                and ($2::boolean is null or w.personal < $2\n                  or (w.personal = $2 and (w.name, w.id) > ($3::text, $4::uuid)))\n              order by w.personal desc, w.name asc, w.id asc\n              limit $5\n           ) page\n           order by page.personal desc, page.name asc, page.id asc /* not null: role, member_count */": {
     values: readonly [string | null, boolean | null, string | null, string | null, string | number | bigint | null];
-    row: { id: string; name: string; personal: boolean; icon_text: string | null; icon_color: string | null; role: string; member_count: number; };
+    row: { id: string; name: string; personal: boolean; icon_text: string | null; icon_color: string | null; role: string; member_count: number; owner_account_id: string | null; };
   };
   "select password_digest from public.publications where workspace_id = $1 and id = $2": {
     values: readonly [string | null, string | null];

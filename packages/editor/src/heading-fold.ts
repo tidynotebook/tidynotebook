@@ -320,7 +320,7 @@ function sectionBelow(
 }
 
 /** The sections of a note, each with its heading. */
-function sections(
+export function sections(
   state: EditorState,
 ): readonly (FoldedSection & { readonly heading: number })[] {
   const tree =
@@ -358,7 +358,7 @@ export function sectionOnLine(
 }
 
 /** Folds sections, and moves a caret out of the text that they hide. */
-function foldSpec(
+export function foldSpec(
   state: EditorState,
   ranges: readonly FoldedSection[],
 ): TransactionSpec | null {

@@ -18,6 +18,7 @@ import type {
   Actor,
   DocumentService,
   Result,
+  ReadOnlyFolder,
   Role,
   TransactOptions,
   WorkspaceStore,
@@ -36,7 +37,7 @@ import {
   untilNextStatement,
   type OpeningPart,
 } from '../pool.ts';
-import type { OpeningRole } from './context.ts';
+import type { OpeningReads } from './context.ts';
 import {
   assertUuid,
   isDatabaseUnavailable,
@@ -58,8 +59,14 @@ export type TransactionBuilder<Built> = (
   db: NodePgDatabase,
   actor: Actor,
   workspaceId: string,
-  openingRole: OpeningRole,
+  opening: OpeningReads,
 ) => Built;
+
+/** The folders that apps can only read, for the check of a save. */
+const foldersColumn = `,
+  (select coalesce(json_agg(json_build_object(
+            'path', r.path, 'movedFrom', r.moved_from) order by r.path), '[]')
+     from read_only_folders r where r.workspace_id = w.id) as folders`;
 
 export function workspaceStoreInTransaction(
   documents: DocumentService,
@@ -154,7 +161,9 @@ export async function runTransaction<Built, T>(
         `select w.id, (select notesapp_member_role(m.workspace_id)
                          from memberships m
                         where m.workspace_id = w.id
-                          and m.account_id = ${account}) as role
+                          and m.account_id = ${account}) as role${
+                            options.readOnly === true ? '' : foldersColumn
+                          }
            from workspaces w where w.id = ${scope}`,
       );
       let opened: readonly pg.QueryResult[];
@@ -169,15 +178,20 @@ export async function runTransaction<Built, T>(
       } else {
         opened = await openTransaction(client, begin, parts);
       }
-      const rows: readonly { readonly role: Role | null }[] =
-        opened.at(-1)?.rows ?? [];
+      const rows: readonly {
+        readonly role: Role | null;
+        readonly folders?: readonly ReadOnlyFolder[];
+      }[] = opened.at(-1)?.rows ?? [];
       const seen = rows[0];
       if (seen === undefined) {
         throw new WorkspaceUnavailableError(workspaceId);
       }
       const openingRole = untilNextStatement(client, seen.role);
       const value = await run(
-        build(client, db, actor, workspaceId, openingRole),
+        build(client, db, actor, workspaceId, {
+          openingRole,
+          openingFolders: seen.folders,
+        }),
       );
       try {
         await commitWithHints(client);

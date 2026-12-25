@@ -694,6 +694,20 @@
       "when": 1798182072901,
       "tag": "0098_note_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798185691717,
+      "tag": "0099_workspace_made_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798187071315,
+      "tag": "0100_read_only_folders",
+      "breakpoints": true
     }
   ]
 }

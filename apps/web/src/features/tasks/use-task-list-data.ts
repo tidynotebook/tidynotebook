@@ -6,11 +6,11 @@ import type { CompletionFeedback } from './completion-feedback.ts';
 import type { ChangeNotices } from './use-change-notice.ts';
 import type { taskLists } from './lists.ts';
 import { useTaskScope } from './scope.ts';
-import { knownTaskRecords, taskListRows } from './task-list-rows.ts';
 import { useTaskDirectory } from './task-directory.ts';
 import { taskOfAddress } from './task-path.ts';
 import { useTaskListSort } from './use-list-sort.ts';
 import { useOpenTask } from './use-open-task.ts';
+import { useTaskRows } from './use-task-rows.ts';
 import type { useTasks } from './use-tasks.ts';
 
 export type TaskListInput = {
@@ -39,11 +39,18 @@ export function useTaskListData({
   const accountId = view.account?.accountId ?? '';
   const sort = useTaskListSort(list.id);
   const scope = useTaskScope(workspaceId, list.id, view);
-  const known = knownTaskRecords(
-    scope.tasks,
-    view.completions,
-    history?.items ?? [],
-  );
+  const { known, ...shown } = useTaskRows({
+    list: list.id,
+    tasks: scope.tasks,
+    completions: view.completions,
+    older: history?.items,
+    attempts: feedback.attempts,
+    account: accountId,
+    now,
+    zone: view.zone,
+    zoneOf: view.zoneOf,
+    sort: sort.sort,
+  });
   useLayoutEffect(() => {
     feedback.observe(known.tasks, scope.unapplied);
   });
@@ -57,16 +64,6 @@ export function useTaskListData({
     attempts: feedback.attempts,
     member: !!view.role,
     reading: view.reading,
-  });
-  const shown = taskListRows({
-    list: list.id,
-    known,
-    attempts: feedback.attempts,
-    account: accountId,
-    now,
-    zone: view.zone,
-    zoneOf: view.zoneOf,
-    sort: sort.sort,
   });
 
   return {
