@@ -191,7 +191,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/export.ts",
       "match": "function `createExportHandlers`",
-      "size": 395
+      "size": 391
     },
     {
       "rule": "max-lines-per-function",
