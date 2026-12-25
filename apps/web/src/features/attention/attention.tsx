@@ -56,8 +56,7 @@ import {
   retryWords,
   type ParkedPlace,
 } from './parked-actions.ts';
-import { applyTaskAgain } from './apply-task-again.ts';
-import { taskChangeWords } from './task-change-words.ts';
+import { ParkedTaskChanges } from './parked-task-changes.tsx';
 import { useNow } from '../../shell/now.ts';
 
 type DiscardProps = {
@@ -375,61 +374,14 @@ export function AttentionRoute(): ReactNode {
           </section>
         )}
         {tasks.length > 0 && (
-          <section aria-label="Task changes">
-            <h2 className={pageGroupLabelClassName()}>Task changes</h2>
-            <ul className={pageListClassName()}>
-              {tasks.map((entry) => {
-                const words = taskChangeWords(entry);
-                const applyAgain = async () => {
-                  await applyTaskAgain(
-                    store,
-                    accountId,
-                    workspaceId,
-                    role,
-                    entry,
-                  );
-                  return 'The task change is ready to send.';
-                };
-                return (
-                  <li key={entry.mutationId}>
-                    <Stack gap={2}>
-                      <strong>{words.title}</strong>
-                      {words.description && (
-                        <p className="whitespace-pre-wrap">
-                          {words.description}
-                        </p>
-                      )}
-                      <p>{words.cause}</p>
-                      <Inline gap={2}>
-                        <Button
-                          variant="secondary"
-                          onClick={() => act(applyAgain, 'Apply again')}
-                        >
-                          Apply again
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
-                            act(async () => {
-                              await store.tasks.resolve(
-                                accountId,
-                                workspaceId,
-                                entry.mutationId,
-                                null,
-                              );
-                              return 'The task change was discarded.';
-                            }, 'Discard')
-                          }
-                        >
-                          Discard
-                        </Button>
-                      </Inline>
-                    </Stack>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <ParkedTaskChanges
+            store={store}
+            accountId={accountId}
+            workspaceId={workspaceId}
+            role={role}
+            tasks={tasks}
+            act={act}
+          />
         )}
       </Stack>
     </Page>
