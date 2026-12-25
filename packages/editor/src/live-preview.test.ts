@@ -232,10 +232,17 @@ await test('emphasis hides both delimiters and reveals both together', () => {
   assert.equal(visibleText(doc, { from: 6, to: 6 }), 'a **bold** b\n');
 });
 
-await test('an escaped star is never emphasis and never disappears', () => {
+await test('an escaped star is never emphasis and shows without its backslash', () => {
   const doc = 'plain \\*star\\* text\n';
-  assert.equal(visibleText(doc), doc);
+  assert.equal(visibleText(doc), 'plain *star* text\n');
   assert.ok(!has(describe(doc), 'mark', 'cm-np-italic'));
+  // Only the escape that the cursor touches shows its source.
+  assert.equal(visibleText(doc, { from: 8, to: 8 }), 'plain \\*star* text\n');
+});
+
+await test('a backslash that escapes nothing stays', () => {
+  for (const doc of ['C:\\notes and \\d\n', '`a \\* b`\n', '```\n\\*\n```\n'])
+    assert.ok(visibleText(doc).includes('\\'), doc);
 });
 
 await test('an intraword underscore is not emphasis', () => {
@@ -1032,7 +1039,7 @@ await test('an escaped pipe in a cell shows as a pipe', () => {
   const doc = '| a \\| b | c |\n| --- | --- |\n| 1 | 2 |\n';
   assert.equal(visibleText(doc).split('\n')[0], 'a | bc');
   // The backslash comes back under the selection, so the source stays
-  // editable, and an escape outside a table keeps it at every moment.
+  // editable.
   const onEscape = doc.indexOf('\\') + 1;
   assert.equal(
     visibleText(doc, { from: onEscape, to: onEscape }).split('\n')[0],

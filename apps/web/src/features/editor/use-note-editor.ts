@@ -147,16 +147,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     session.facts.storageError.subscribe,
     session.facts.storageError.get,
   );
-  // The one problem line of the editor: an attachment, a paste, or an action
-  // that the store refused. It states one cause at a time.
+  // A paste or an action that the store refused, one cause at a time.
   const [notice, setNotice] = useState('');
   const pathRef = session.name.path;
 
-  const upload = useImageUpload({ store, workspaceId, viewRef, pathRef });
+  const editing = { source, viewRef, pathRef, screen, readOnly, inputBlocked };
+  const upload = useImageUpload(editing);
   const attachments = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    source,
     pathRef,
     initialText,
     upload.recentAttachments,
