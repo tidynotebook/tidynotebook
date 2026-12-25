@@ -178,9 +178,9 @@ await test('each of many notes is found one time', async (t) => {
 await test('one start saves 20 notes at most', async (t) => {
   const names = Array.from({ length: 21 }, (_, at) => `Note ${String(at)}`);
   const { run, saves } = await afterCrash(t, names);
-  await run();
+  assert.equal(await run(), true);
   assert.equal((await saves()).length, 20);
-  await run();
+  assert.equal(await run(), false);
   assert.equal((await saves()).length, 21);
 });
 
@@ -628,7 +628,7 @@ await test('the right to send that moves during a job leaves one save for each n
   const { store, saves } = await afterCrash(t, ['One', 'Two', 'Three']);
   let owner = 'first';
   const holds = (tab: string) => async () => owner === tab;
-  const second = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<boolean>();
   const losing: WordsStore = {
     ...store,
     checkpoint: async (...args) => {

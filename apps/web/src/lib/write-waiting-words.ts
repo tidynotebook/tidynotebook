@@ -31,7 +31,7 @@ export type WordsPlace = {
   readonly workspaceId: string;
 };
 
-/** The most versions of one run, so a start never sends a flood of saves. */
+/** The most versions of one run, so a device never sends a flood of saves. */
 const versionLimit = 20;
 
 /**
@@ -58,8 +58,12 @@ async function writeVersion(
   // that arrives after this read is undone, as by each save on its way.
   const [words] = await store.waitingWords(accountId, workspaceId, fileId);
   if (words?.sendsAtStart !== true) return false;
-  const names = await store.listHeldPaths(accountId, workspaceId);
-  if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+  // The server lost a note with no base. Another device can have sent it with
+  // this name, and the send then gives it a free one.
+  if (note.baseRevisionId !== null) {
+    const names = await store.listHeldPaths(accountId, workspaceId);
+    if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+  }
   const entry = await store.checkpoint(
     {
       accountId,
@@ -81,18 +85,20 @@ async function writeVersion(
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note.
+ * other. `mayWrite` is asked before each note. Answers whether the limit of one
+ * run left notes for the next one.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
-): Promise<void> {
+): Promise<boolean> {
   const notes = await store.waitingWords(place.accountId, place.workspaceId);
   let versions = 0;
   for (const { fileId, sendsAtStart } of notes) {
     if (!sendsAtStart) continue;
-    if (versions >= versionLimit || !(await mayWrite())) return;
+    if (versions >= versionLimit) return true;
+    if (!(await mayWrite())) return false;
     await whileNoteIsClosed(fileId, async () => {
       try {
         if (await writeVersion(store, place, fileId)) versions += 1;
@@ -103,4 +109,5 @@ export async function writeWaitingWords(
       }
     });
   }
+  return false;
 }

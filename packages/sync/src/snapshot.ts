@@ -33,6 +33,7 @@ import {
   type LocalStore,
   type RemoteChange,
   type SnapshotFile,
+  type SnapshotRevision,
 } from './local-port.ts';
 import { downloadLimitCode } from './failure-codes.ts';
 import {
@@ -226,7 +227,13 @@ export async function pullPages(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
   const feed: FeedReads = { limit: syncDefaultLimit };
-  const hasLostSave = await receiptCheck(local, accountId, workspaceId, ctx);
+  const hasLostSave = await receiptCheck(
+    local,
+    accountId,
+    workspaceId,
+    net,
+    ctx,
+  );
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -260,9 +267,11 @@ async function receiptCheck(
   local: LocalStore,
   accountId: string,
   workspaceId: string,
+  net: SnapshotNetwork,
   ctx: SyncContext,
 ): Promise<() => Promise<boolean>> {
-  if (ctx.checksReceipts !== true) return () => Promise.resolve(false);
+  if (!ctx.checksReceipts || !net.comparesMarks)
+    return () => Promise.resolve(false);
   const startedAt = new Date((ctx.clock ?? Date.now)()).toISOString();
   const since = await local.readCursor(accountId, workspaceId);
   return () =>
@@ -569,22 +578,7 @@ async function fullSnapshot(
         await local.storeSnapshotRevisions(
           accountId,
           workspaceId,
-          fetched.value.map((revision) => ({
-            token,
-            revisionId: revision.revisionId,
-            fileId: revision.fileId,
-            path: revision.path,
-            kind: revision.fileKind,
-            deleted: revision.deleted,
-            digest: revision.digest,
-            text: revision.text,
-            document:
-              revision.document === null
-                ? null
-                : bytesOfBase64(revision.document),
-            epoch: revision.epoch,
-            serverTime: revision.serverTime,
-          })),
+          fetched.value.map((revision) => stagedRevision(token, revision)),
         );
         remaining = remaining.slice(fetched.value.length);
       } catch (error: unknown) {
@@ -601,9 +595,57 @@ async function fullSnapshot(
   );
   if (failure !== null) throw failure;
   if (stop !== null) return stop;
+  return activate(local, accountId, workspaceId, net, ctx, {
+    started: started.value,
+    files,
+    taskAnswers,
+    baseCursor,
+    isReplaced,
+  });
+}
+
+function stagedRevision(
+  token: string,
+  { fileKind, document, ...revision }: RevisionData,
+): SnapshotRevision {
+  return {
+    token,
+    revisionId: revision.revisionId,
+    fileId: revision.fileId,
+    path: revision.path,
+    kind: fileKind,
+    deleted: revision.deleted,
+    digest: revision.digest,
+    text: revision.text,
+    document: document === null ? null : bytesOfBase64(document),
+    epoch: revision.epoch,
+    serverTime: revision.serverTime,
+  };
+}
+
+/** Activates a complete snapshot, and keeps the words that the server lost. */
+async function activate(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+  snapshot: {
+    readonly started: {
+      readonly token: string;
+      readonly cursor: string;
+      readonly mark?: string | undefined;
+    };
+    readonly files: readonly SnapshotFile[];
+    readonly taskAnswers: readonly TaskQueueEntry[];
+    readonly baseCursor: string | null;
+    readonly isReplaced: boolean;
+  },
+): Promise<FreshSnapshot> {
+  const { started, files, taskAnswers, baseCursor, isReplaced } = snapshot;
   const isRestored =
     isReplaced ||
-    (baseCursor !== null && BigInt(baseCursor) > BigInt(started.value.cursor));
+    (baseCursor !== null && BigInt(baseCursor) > BigInt(started.cursor));
   const lostRevisions =
     baseCursor === null
       ? new Set<string>()
@@ -614,15 +656,15 @@ async function fullSnapshot(
         );
   if (typeof lostRevisions === 'string') return { status: lostRevisions };
   const sentBack = await orRestart(
-    local.activateSnapshot(token, taskAnswers, {
-      mark: started.value.mark,
+    local.activateSnapshot(started.token, taskAnswers, {
+      mark: started.mark,
       isRestored,
       lostRevisions,
     }),
   );
   ctx.announce({ kind: 'snapshot-activated', count: files.length });
   if (sentBack > 0) ctx.announce({ kind: 'work-returns', count: sentBack });
-  return { status: 'ready', cursor: started.value.cursor };
+  return { status: 'ready', cursor: started.cursor };
 }
 
 /** Asks the server for each revision, and answers those that it does not know. */
@@ -707,6 +749,29 @@ export function applyBatches(
   return parts;
 }
 
+/** Reads one page of the feed, with the mark when the server compares it. */
+async function readFeed(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+  cursor: string,
+  feed: FeedReads,
+) {
+  const read = (mark?: string) =>
+    readWithRetry(ctx, (signal) =>
+      net.changes(cursor, signal, feed.limit, mark),
+    );
+  if (net.comparesMarks !== true || feed.refusesMarks === true) return read();
+  const mark = await local.readCursorMark(accountId, workspaceId);
+  const fed = await read(mark ?? 'none');
+  // A request can reach an older replica during a rolling update.
+  if (fed?.ok !== false || fed.problem.status !== 400) return fed;
+  feed.refusesMarks = true;
+  return read();
+}
+
 /**
  * Pulls one page of ordered changes and applies it.
  *
@@ -727,20 +792,15 @@ async function fetchAndApply(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const readStartedAt = new Date().toISOString();
   const askedAt = performance.now();
-  const mark =
-    net.comparesMarks === true && feed.refusesMarks !== true
-      ? ((await local.readCursorMark(accountId, workspaceId)) ?? 'none')
-      : undefined;
-  const readFeed = (sent?: string) =>
-    readWithRetry(ctx, (signal) =>
-      net.changes(cursor, signal, feed.limit, sent),
-    );
-  let fed = await readFeed(mark);
-  // A request can reach an older replica during a rolling update.
-  if (mark !== undefined && fed?.ok === false && fed.problem.status === 400) {
-    feed.refusesMarks = true;
-    fed = await readFeed();
-  }
+  const fed = await readFeed(
+    local,
+    accountId,
+    workspaceId,
+    net,
+    ctx,
+    cursor,
+    feed,
+  );
   if (fed === null) return { outcome: 'deferred', more: false };
   if (!fed.ok) {
     if (fed.problem.status === 401) return { outcome: 'paused', more: false };

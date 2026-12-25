@@ -448,3 +448,82 @@ await test('a device finds an accepted save that the server lost before it was r
   assert.equal(await takeSnapshot(store, server, true), 1);
   assert.equal(await holds(later), false);
 });
+
+await test('a false alarm keeps every note as it is', async (t) => {
+  const { server, store } = await synced(t);
+  await type(store, 'note', 'Old\nNew\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  const versions = server.state.cursor;
+  assert.equal(await takeSnapshot(store, server, true), 0);
+  assert.equal(await sendWords(store, server), 0);
+  assert.equal(server.state.cursor, versions);
+  assert.equal(await textHere(store, 'note'), 'Old\nNew\n');
+});
+
+await test('words go back when the app stops before it sends them', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'note', 'Old\nNew\n');
+  await type(store, 'fresh', 'A new note\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+
+  server.state = backup;
+  assert.equal(await takeSnapshot(store, server), 2);
+  // The next start reads the server first, and it can read a snapshot again.
+  assert.equal(await takeSnapshot(store, server), 0);
+  assert.equal(await sendWords(store, server), 2);
+  assert.equal(server.text('note'), 'Old\nNew\n');
+  assert.equal(server.text('fresh'), 'A new note\n');
+});
+
+await test('two devices with their own lost words keep both', async (t) => {
+  const { server, store, backup } = await synced(t);
+  const other = await openDevice(t);
+  await takeSnapshot(other, server);
+  await type(store, 'note', 'Old\nFirst\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  await takeSnapshot(other, server);
+  await type(other, 'note', 'Old\nFirst\nSecond\n');
+  await push(other, server);
+  await takeSnapshot(other, server);
+
+  // The first device never read the words of the second one.
+  server.state = backup;
+  assert.equal(await takeSnapshot(store, server), 1);
+  await sendWords(store, server);
+  assert.equal(server.text('note'), 'Old\nFirst\n');
+  assert.equal(await takeSnapshot(other, server), 1);
+  await sendWords(other, server);
+  assert.equal(server.text('note'), 'Old\nFirst\nSecond\n');
+});
+
+await test('a deletion that waits goes out on the state that the server went back to', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'note', 'Old\nNew\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+  await store.trashFiles(...place, ['note']);
+
+  server.state = backup;
+  await takeSnapshot(store, server);
+  await push(store, server);
+  assert.equal(server.state.notes.get('note')?.deleted, true);
+  assert.equal(await sendWords(store, server), 0);
+});
+
+await test('a server that went on after the restore gets the lost words', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'note', 'Old\nNew\n');
+  await push(store, server);
+  await takeSnapshot(store, server);
+
+  server.state = backup;
+  for (const text of ['One\n', 'Two\n', 'Three\n']) server.write('other', text);
+  // The cursor passed the device, so only the lost version shows the loss.
+  assert.equal(await takeSnapshot(store, server), 1);
+  await sendWords(store, server);
+  assert.equal(server.text('note'), 'Old\nNew\n');
+  assert.equal(await textHere(store, 'other'), 'Three\n');
+});

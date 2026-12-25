@@ -832,6 +832,36 @@ async function submitBatch(
 }
 
 /**
+ * Recovers one save that the server refused for the versions or the words that
+ * it names. `refused` means that the refusal stands.
+ */
+async function recoverGraph(
+  queue: Parameters<typeof settleSentBatches>[0],
+  pull: PullChanges,
+  entry: QueueEntry,
+  code: string,
+): Promise<Submitted | 'refused'> {
+  const { local, accountId, workspaceId, ctx, failures } = queue;
+  // The work builds on words that the server does not have. After a restore of
+  // the server, the read below puts the save on the words that it has.
+  const lacksWords = code === 'document_dependency_missing';
+  // The server refuses a revision that it holds already. A batch that it stored
+  // late can hold this one, and so can a request whose answer is lost.
+  if (code !== 'invalid_graph' && !lacksWords) return 'refused';
+  const after = lacksWords ? 'waits' : await settleSentBatches(queue, entry);
+  if (after === 'gone') return 'done';
+  const pulled = await pull();
+  if (pulled !== 'done') return pulled;
+  const read = await savedAfterPull(local, accountId, workspaceId, entry);
+  if (read !== 'same') return read;
+  if (lacksWords) return 'refused';
+  if (await settleByFeed(queue, entry)) return 'done';
+  return after === 'waits'
+    ? 'refused'
+    : keepFailed(local, accountId, ctx, entry, failures, after);
+}
+
+/**
  * Submits one entry under its own identity and acknowledges it exactly.
  *
  * An entry that already froze its digest is retried with the same body, so a
@@ -895,27 +925,8 @@ async function submitSingle(
     if (settled !== 'absent')
       return keepFailed(local, accountId, ctx, entry, failures, settled);
   }
-  // The server refuses a revision that it holds already. A batch that it stored
-  // late can hold this one, and so can a request whose answer is lost.
-  if (outcome.problem.code === 'invalid_graph') {
-    const after = await settleSentBatches(queue, entry);
-    if (after === 'gone') return 'done';
-    const pulled = await pull();
-    if (pulled !== 'done') return pulled;
-    const read = await savedAfterPull(local, accountId, workspaceId, entry);
-    if (read !== 'same') return read;
-    if (await settleByFeed(queue, entry)) return 'done';
-    if (after !== 'waits')
-      return keepFailed(local, accountId, ctx, entry, failures, after);
-  }
-  // The work builds on words that the server does not have. After a restore of
-  // the server, the read below puts the save on the words that it has.
-  if (outcome.problem.code === 'document_dependency_missing') {
-    const pulled = await pull();
-    if (pulled !== 'done') return pulled;
-    const read = await savedAfterPull(local, accountId, workspaceId, entry);
-    if (read !== 'same') return read;
-  }
+  const reread = await recoverGraph(queue, pull, entry, outcome.problem.code);
+  if (reread !== 'refused') return reread;
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only
   // this device holds as one kept text, unless the person deleted the file here.

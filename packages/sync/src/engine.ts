@@ -309,7 +309,6 @@ export function createSyncEngine(
     if (notice.kind === 'retry') connectionPending = true;
     announce(notice);
   };
-  const followsHistory = options.followsHistory === true;
   const environment: Omit<SyncContext, 'signal'> = {
     sleep,
     random,
@@ -342,40 +341,8 @@ export function createSyncEngine(
     }
   }
 
-  /**
-   * Reads how this client stands against the server, or `null` when the read
-   * failed in transport and a later cycle asks again.
-   *
-   * A failure that names no legacy server is not a protocol answer, so it
-   * stops the cycle as an unexpected answer and sends nothing.
-   */
-  async function readProtocolFit(ctx: SyncContext): Promise<{
-    fit: ProtocolFit;
-    snapshotRevisionBatches: boolean;
-    cursorMarks: boolean;
-  } | null> {
-    const outcome = await readWithRetry(ctx, (signal) =>
-      operations.syncProtocol(signal),
-    );
-    if (outcome === null) return null;
-    if (outcome.ok)
-      return {
-        fit: protocolFit(syncProtocolVersion, {
-          kind: 'served',
-          versions: outcome.value.versions,
-        }),
-        snapshotRevisionBatches: outcome.value.snapshotRevisionBatches === true,
-        cursorMarks: outcome.value.cursorMarks === true,
-      };
-    const served = servedProtocolOfProblem(outcome.problem);
-    if (served === null)
-      throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
-    return {
-      fit: protocolFit(syncProtocolVersion, served),
-      snapshotRevisionBatches: false,
-      cursorMarks: false,
-    };
-  }
+  const readProtocol = (ctx: SyncContext): Promise<ServedProtocol | null> =>
+    readServedProtocol(operations, ctx, options.followsHistory === true);
 
   /** Waits out a delay; returns `false` when the run stopped meanwhile. */
   async function rest(ms: number, signal: AbortSignal): Promise<boolean> {
@@ -513,13 +480,13 @@ export function createSyncEngine(
             owner: ownerId,
             ...environment,
             signal: pass.signal,
-            checksReceipts: followsHistory && connectionPending,
+            checksReceipts: connectionPending,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readProtocolFit(ctx).then(
+          const protocolRead = readProtocol(ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -543,12 +510,12 @@ export function createSyncEngine(
           noteSession('ok');
           const protocol = await protocolRead;
           if (!protocol.read) throw protocol.error;
-          const readProtocol = protocol.fit;
-          if (readProtocol === null) {
+          const served = protocol.fit;
+          if (served === null) {
             if (!(await retryRest(signal))) return;
             continue;
           }
-          const { fit, snapshotRevisionBatches, cursorMarks } = readProtocol;
+          const { fit, reads } = served;
           noteFit(fit);
           if (fit !== 'compatible') {
             if (!(await rest(interval(), signal))) return;
@@ -562,10 +529,7 @@ export function createSyncEngine(
               wakesAtRead = wakes;
               return operations.changes(cursor, attempt, limit, mark);
             },
-            comparesMarks: followsHistory && cursorMarks,
-            revisionBatch: snapshotRevisionBatches
-              ? operations.revisionBatch
-              : undefined,
+            ...reads,
           };
           const pull = (): Promise<PushOutcome> =>
             pullAll(local, accountId, workspaceId, network, ctx);
@@ -685,6 +649,50 @@ export function createSyncEngine(
       wake = null;
       resume?.();
     },
+  };
+}
+
+/** How this client stands against the server, and what a pass uses of it. */
+type ServedProtocol = {
+  readonly fit: ProtocolFit;
+  readonly reads: Pick<SnapshotNetwork, 'comparesMarks' | 'revisionBatch'>;
+};
+
+/**
+ * Reads the protocol of the server, or `null` when the read failed in transport
+ * and a later cycle asks again.
+ *
+ * A failure that names no legacy server is not a protocol answer, so it
+ * stops the cycle as an unexpected answer and sends nothing.
+ */
+async function readServedProtocol(
+  operations: EngineOperations,
+  ctx: SyncContext,
+  followsHistory: boolean,
+): Promise<ServedProtocol | null> {
+  const outcome = await readWithRetry(ctx, (signal) =>
+    operations.syncProtocol(signal),
+  );
+  if (outcome === null) return null;
+  if (outcome.ok) {
+    const { versions, snapshotRevisionBatches, cursorMarks } = outcome.value;
+    return {
+      fit: protocolFit(syncProtocolVersion, { kind: 'served', versions }),
+      reads: {
+        comparesMarks: followsHistory && cursorMarks === true,
+        revisionBatch:
+          snapshotRevisionBatches === true
+            ? operations.revisionBatch
+            : undefined,
+      },
+    };
+  }
+  const served = servedProtocolOfProblem(outcome.problem);
+  if (served === null)
+    throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
+  return {
+    fit: protocolFit(syncProtocolVersion, served),
+    reads: { revisionBatch: undefined },
   };
 }
 
@@ -846,16 +854,7 @@ function createOperations(
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
-        // Earlier version 1 servers accept only the cursor parameter.
-        query:
-          syncProtocolVersion >= 2
-            ? {
-                cursor,
-                version: syncProtocolVersion,
-                limit,
-                ...(mark !== undefined && { cursorMark: mark }),
-              }
-            : { cursor },
+        query: feedQuery(cursor, limit, mark),
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
@@ -933,6 +932,17 @@ function createOperations(
     },
   };
 }
+
+/** Earlier version 1 servers accept only the cursor parameter. */
+const feedQuery = (cursor: string, limit: number, mark: string | undefined) =>
+  syncProtocolVersion >= 2
+    ? {
+        cursor,
+        version: syncProtocolVersion,
+        limit,
+        ...(mark !== undefined && { cursorMark: mark }),
+      }
+    : { cursor };
 
 /** The domain shape of one accepted changeset that the server answered. */
 function toAccepted(data: GeneratedAccepted): AcceptedChangeset {

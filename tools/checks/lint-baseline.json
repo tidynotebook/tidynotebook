@@ -913,43 +913,43 @@
       "rule": "complexity",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 56
+      "size": 52
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function",
-      "size": 284
+      "size": 259
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "async function `activateSnapshot`",
-      "size": 339
+      "size": 322
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function",
-      "size": 309
+      "size": 284
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot-download.ts",
       "match": "function `createSnapshotDownload`",
-      "size": 363
+      "size": 350
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "async function `applyRemoteChanges`",
-      "size": 183
+      "size": 167
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 335
+      "size": 326
     },
     {
       "rule": "max-lines-per-function",
@@ -1075,13 +1075,13 @@
       "rule": "complexity",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 51
+      "size": 50
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 172
+      "size": 171
     },
     {
       "rule": "max-lines-per-function",
@@ -1093,7 +1093,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 325
+      "size": 303
     },
     {
       "rule": "max-lines-per-function",
@@ -1105,7 +1105,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/snapshot.ts",
       "match": "async function `fullSnapshot`",
-      "size": 162
+      "size": 152
     },
     {
       "rule": "complexity",

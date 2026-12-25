@@ -11,6 +11,7 @@ import {
   partitionRange,
   type FileRow,
   type SnapshotItemRow,
+  type SnapshotRow,
 } from '../database.ts';
 import { validateLegacySave } from '../legacy-records.ts';
 import {
@@ -44,6 +45,57 @@ import { confirmTaskAnswers } from './tasks.ts';
 
 /** Content bodies to check in one read during activation. */
 const snapshotContentCheckBatchSize = 32;
+
+/** Refuses an activation while the device lacks one of the bodies. */
+async function requireBodies(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId }: SnapshotRow,
+  digests: readonly string[],
+): Promise<void> {
+  for (
+    let offset = 0;
+    offset < digests.length;
+    offset += snapshotContentCheckBatchSize
+  ) {
+    const batch = digests.slice(offset, offset + snapshotContentCheckBatchSize);
+    const bodies = await tables.contents.bulkGet(
+      batch.map((digest) => [serverOrigin, accountId, workspaceId, digest]),
+    );
+    if (
+      bodies.some(
+        (body) => body === undefined || validateContent(body).text === null,
+      )
+    )
+      throw new LocalStorageError(
+        'aborted',
+        'the staged snapshot is incomplete',
+      );
+  }
+}
+
+/** The files with a save that waits for the server. */
+async function queuedFilesOf(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId }: SnapshotRow,
+): Promise<ReadonlySet<string>> {
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const queuedFiles = new Set<string>();
+  for (const row of await tables.queue
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between(range.lower, range.upper, true, true)
+    .toArray())
+    for (const revision of validateQueueRow(row).input.revisions)
+      queuedFiles.add(revision.fileId);
+  // A moved save of release 0.4 is queued work too. Placement
+  // decides its fate once this snapshot has run.
+  for (const row of await tables.legacySaves
+    .where('[serverOrigin+accountId+workspaceId+sequence]')
+    .between(range.lower, range.upper, true, true)
+    .toArray())
+    for (const revision of validateLegacySave(row).revisions)
+      queuedFiles.add(revision.fileId);
+  return queuedFiles;
+}
 
 export function createSnapshotDownload(
   ctx: LocalStoreContext,
@@ -160,35 +212,7 @@ export function createSnapshotDownload(
               if (!item.deleted && item.kind === 'note')
                 requiredDigests.add(item.digest);
             }
-            const digests = [...requiredDigests];
-            for (
-              let offset = 0;
-              offset < digests.length;
-              offset += snapshotContentCheckBatchSize
-            ) {
-              const batch = digests.slice(
-                offset,
-                offset + snapshotContentCheckBatchSize,
-              );
-              const bodies = await tables.contents.bulkGet(
-                batch.map((digest) => [
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  digest,
-                ]),
-              );
-              if (
-                bodies.some(
-                  (body) =>
-                    body === undefined || validateContent(body).text === null,
-                )
-              )
-                throw new LocalStorageError(
-                  'aborted',
-                  'the staged snapshot is incomplete',
-                );
-            }
+            await requireBodies(ctx, plan, [...requiredDigests]);
             const byFile = new Map<string, SnapshotItemRow>();
             for (const item of byRevision.values())
               byFile.set(item.fileId, item);
@@ -331,21 +355,7 @@ export function createSnapshotDownload(
             // removed on the server, so it is forgotten. A file with queued
             // local work is kept: it is either an unsent new note that the
             // server has not seen yet, or a change on its way up.
-            const queuedFiles = new Set<string>();
-            for (const row of await tables.queue
-              .where('[serverOrigin+accountId+workspaceId+sequence]')
-              .between(range.lower, range.upper, true, true)
-              .toArray())
-              for (const revision of validateQueueRow(row).input.revisions)
-                queuedFiles.add(revision.fileId);
-            // A moved save of release 0.4 is queued work too. Placement
-            // decides its fate once this snapshot has run.
-            for (const row of await tables.legacySaves
-              .where('[serverOrigin+accountId+workspaceId+sequence]')
-              .between(range.lower, range.upper, true, true)
-              .toArray())
-              for (const revision of validateLegacySave(row).revisions)
-                queuedFiles.add(revision.fileId);
+            const queuedFiles = await queuedFilesOf(ctx, plan);
             const keptFiles = new Set([...heldFiles.values(), ...back.kept]);
             const forgotten: string[] = [];
             const previousCursor = await tables.cursors.get([

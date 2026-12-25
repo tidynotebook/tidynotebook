@@ -37,6 +37,7 @@ async function openTab(
   let asked = 0;
   let announced = 0;
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
   // The lock of an open note is not free, so the job stops at each note.
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
@@ -117,7 +118,9 @@ async function openTab(
     current: async () => {
       announce({ kind: 'current' });
       await jobEnded;
+      await settled();
     },
+    returns: () => announce({ kind: 'work-returns', count: 1 }),
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
       whileHeld = event;
@@ -132,6 +135,17 @@ await test('the first current notice of an engine starts one job', async (t) => 
   assert.deepEqual(tab.counts(), [1, 1]);
   await tab.current();
   assert.deepEqual(tab.counts(), [2, 1]);
+});
+
+await test('work that the server lost starts one more job', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.returns();
+  assert.deepEqual(tab.counts(), [2, 1]);
+  await tab.current();
+  assert.deepEqual(tab.counts(), [3, 2]);
+  await tab.current();
+  assert.deepEqual(tab.counts(), [4, 2]);
 });
 
 for (const role of ['viewer', null] as const)
