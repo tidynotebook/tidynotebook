@@ -414,7 +414,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 205
+      "size": 198
     },
     {
       "rule": "complexity",

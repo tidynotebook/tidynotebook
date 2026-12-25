@@ -30,6 +30,22 @@ import {
   useWorkspaceInvite,
 } from './use-workspace-invite.ts';
 
+function RefusedInvitation({
+  signedIn,
+}: {
+  readonly signedIn: boolean;
+}): ReactNode {
+  const { message, action } = refusedInvitation(signedIn);
+  return (
+    <AuthFrame title="This invitation no longer works">
+      <Notice message={message} />
+      <Link className={buttonClassName({ variant: 'primary' })} to="/">
+        {action}
+      </Link>
+    </AuthFrame>
+  );
+}
+
 export function JoinWorkspacePage(): ReactNode {
   useDocumentTitle('Workspace invitation');
   const session = useSession();
@@ -128,17 +144,8 @@ export function JoinWorkspacePage(): ReactNode {
         </Stack>
       </AuthFrame>
     );
-  if (state.kind !== 'ready' || token === null) {
-    const refused = refusedInvitation(session.account !== null);
-    return (
-      <AuthFrame title="This invitation no longer works">
-        <Notice message={refused.message} />
-        <Link className={buttonClassName({ variant: 'primary' })} to="/">
-          {refused.action}
-        </Link>
-      </AuthFrame>
-    );
-  }
+  if (state.kind !== 'ready' || token === null)
+    return <RefusedInvitation signedIn={session.account !== null} />;
 
   const { invite } = state;
   const role =
