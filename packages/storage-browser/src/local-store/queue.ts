@@ -288,22 +288,15 @@ const settleDrafts = async (
     await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
   if (isRead && before?.localHeadRevisionId === revisionId) {
     await dropSavedDrafts(ctx, checkpoint);
-    // A draft that only carried the older name takes the one of the server.
-    if (before.path !== after.path)
-      for (const draft of await draftsOfFile(
-        ctx,
-        accountId,
-        workspaceId,
-        fileId,
-      ))
-        if (draft.path === before.path)
-          await ctx.tables.drafts.put({ ...draft, path: after.path });
+    // A draft that only carried the name of the save takes the one of the server.
+    for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+      if (draft.path === checkpoint.path && draft.path !== after.path)
+        await ctx.tables.drafts.put({ ...draft, path: after.path });
   }
 };
 
 /** Notes that the answer to a save brought a note back, or put it in Trash. */
 function noteMove(
-  checkpoint: CheckpointRow,
   before: FileRow | null,
   after: FileRow,
   changes: LocalChange[],
@@ -319,7 +312,8 @@ function noteMove(
       kind: 'file',
       restored: true,
     });
-  if (before?.deleted === false && after.deleted && !checkpoint.deleted)
+  // The server has the note in Trash, and this device showed it live.
+  if (before?.deleted === false && after.acceptedPath === null)
     trashed.push({ serverOrigin, accountId, workspaceId, fileId });
 }
 
@@ -477,7 +471,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       const file = stored === undefined ? null : validateAcceptedFile(stored);
       const next = fileAfterAnswer(ctx, file, checkpoint, result, isRead);
       await tables.acceptedFiles.put(next);
-      noteMove(checkpoint, file, next, changes, trashed);
+      noteMove(file, next, changes, trashed);
       await settleDrafts(ctx, checkpoint, file, next, isRead);
 
       for (const row of advanceFollowers(

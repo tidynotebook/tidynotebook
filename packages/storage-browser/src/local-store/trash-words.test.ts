@@ -610,6 +610,40 @@ await test('a late answer that puts the note in Trash keeps the words that did n
   assert.equal(await d.store.readDraft(...place, 'copy'), null);
 });
 
+await test('words that did not reach the document take the name that the server gave their note', async (t) => {
+  const d = await device(t);
+  const { input } = await d.save('Text mine');
+  await d.store.saveDraft(d.draft('Text mine and more'));
+  await d.store.markSending('me', input.mutationId, 'digest');
+  await d.feed('trash', true, 'Other.md');
+  await d.feed('restored', false, 'Other.md');
+  await d.feed(input.revisions[0]?.id ?? '', false, 'Other.md');
+  const [entry] = await d.store.pending(...place);
+  assert.ok(entry);
+  await d.store.acknowledge('me', [answer(entry, '1', false, 'Other.md')]);
+  const cached = await d.store.readCachedNote(...note);
+  assert.equal(cached?.text, 'Text mine and more');
+  assert.equal(cached.path, 'Other.md');
+});
+
+await test('a late answer to a deletion does not hold the note on the list after a later deletion elsewhere', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  const id = deletion?.input.revisions[0]?.id;
+  assert.ok(deletion && id);
+  await d.store.markSending('me', deletion.input.mutationId, 'digest');
+  await d.feed(id, true);
+  await d.feed('restored', false);
+  await d.type('Text mine');
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.feed('trash-again', true);
+  await d.store.acknowledge('me', [answer(deletion, '1', true)]);
+  const [file] = await d.store.listAcceptedFiles(...place);
+  assert.equal(file?.deleted, true);
+  await d.assertWaits('Text mine');
+});
+
 await test('a new name keeps the words that did not reach the document after a change elsewhere', async (t) => {
   const d = await device(t);
   await d.store.saveDraft(d.draft('Text mine'));
