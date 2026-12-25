@@ -120,6 +120,10 @@ await test('a touch screen reader reaches the menu and the chevron of a row', ()
     treeRowControls({ kind: 'folder', name: 'Work' }).toggle,
     'Expand folder Work',
   );
+  assert.equal(
+    treeRowControls({ kind: 'folder', name: 'Work', notes: 12 }).label,
+    'Work, 12 notes',
+  );
   const note = treeRowControls({ kind: 'note', name: 'Plan', local: true });
   assert.equal(note.toggle, null);
   assert.equal(

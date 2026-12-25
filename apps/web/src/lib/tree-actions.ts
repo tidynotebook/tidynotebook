@@ -24,6 +24,7 @@ import {
   type NoteMenuAction,
   type NoteMenuRow,
 } from './note-menu.ts';
+import { noteCount } from './tags.ts';
 import type { ActionableRow } from './tree-rows.ts';
 
 /** One row of the tree that an action can start from. */
@@ -213,9 +214,15 @@ export function treeRowControls(row: {
   readonly expanded?: boolean | undefined;
   /** The note is on this device only. */
   readonly local?: boolean | undefined;
+  /** How many notes a folder shows that it holds. */
+  readonly notes?: number | null | undefined;
 }): TreeRowControls {
   const label =
-    row.local === true ? `${row.name}, on this device only` : row.name;
+    row.local === true
+      ? `${row.name}, on this device only`
+      : typeof row.notes === 'number'
+        ? `${row.name}, ${noteCount(row.notes)}`
+        : row.name;
   if (row.kind === 'note')
     return { label, toggle: null, actions: `Actions for the note ${row.name}` };
   return {
