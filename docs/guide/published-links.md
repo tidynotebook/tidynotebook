@@ -37,6 +37,22 @@ can read the note.
 The link stops immediately, and you cannot start it again. To share the note
 later, publish it again.
 
+## When you rename or move a folder
+
+A link to a folder follows the folder to its new name or its new place. The
+link closes when it cannot follow:
+
+- the notes go to different folders, or out of all folders
+- the new folder has other notes
+- the notes move in parts, more than 15 minutes apart
+- all the notes go to Trash
+
+A new folder with the old name is never on the link. If you bring the same notes
+back to the folder, the link opens again.
+
+In **Published links**, a closed link shows **Closed: the notes left this
+folder** for 30 days. To share the notes, publish the folder where they are now.
+
 ## Links without a password
 
 A link without a password is closed, also a link that you made earlier. A person

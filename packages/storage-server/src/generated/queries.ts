@@ -500,6 +500,10 @@ export type Queries = {
     values: readonly [];
     row: { time_zone: string; };
   };
+  "select exists (\n           select 1 from files f\n           where f.workspace_id = $1 and f.kind = 'note' and not f.deleted\n             and f.head_revision_id is not null\n             and starts_with(f.path, $2::text || '/')\n             and f.id <> all($3::uuid[])\n         ) as held /* not null: held */": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
+    row: { held: boolean; };
+  };
   "select exists (\n       select 1 from workspace_welcome_notes n\n       join workspaces w on w.id = n.workspace_id and w.personal\n       join memberships m on m.workspace_id = w.id and m.role = 'owner'\n       where n.workspace_id = $1 and n.completed_at is null\n         and m.account_id = $2\n         and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')\n     ) as pending /* not null: pending */": {
     values: readonly [string | null, string | null];
     row: { pending: boolean; };
@@ -688,6 +692,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, boolean | null];
     row: { outcome: string; };
   };
+  "select notesapp_check_filled_folder($1, $2)": {
+    values: readonly [string | null, string | null];
+    row: { notesapp_check_filled_folder: string | null; };
+  };
   "select notesapp_claim_daily_run($1, $2::date) as claimed": {
     values: readonly [string | null, Date | string | null];
     row: { claimed: boolean | null; };
@@ -727,6 +735,10 @@ export type Queries = {
   "select notesapp_finish_archive_import_delete($1, $2)": {
     values: readonly [string | null, string | null];
     row: { notesapp_finish_archive_import_delete: string | null; };
+  };
+  "select notesapp_follow_folder($1, $2, $3, $4)": {
+    values: readonly [string | null, string | null, string | null, string | null];
+    row: { notesapp_follow_folder: string | null; };
   };
   "select notesapp_give_back_attempt($1)": {
     values: readonly [string | null];
@@ -787,6 +799,10 @@ export type Queries = {
   "select notesapp_oauth_lock_pair($1,$2)": {
     values: readonly [string | null, string | null];
     row: { notesapp_oauth_lock_pair: boolean | null; };
+  };
+  "select notesapp_open_folder_again($1, $2)": {
+    values: readonly [string | null, string | null];
+    row: { notesapp_open_folder_again: string | null; };
   };
   "select notesapp_open_handoff($1)": {
     values: readonly [string | null];
@@ -1199,6 +1215,10 @@ export type Queries = {
   "select public.start_receipt_resend($1) as started": {
     values: readonly [string | null];
     row: { started: boolean | null; };
+  };
+  "select publication_id as \"publicationId\", scope_path as path, closed\n         from notesapp_folder_links($1)\n         /* not null: publicationId, path, closed */": {
+    values: readonly [string | null];
+    row: { publicationId: string; path: string; closed: boolean; };
   };
   "select published_transfer_bytes::text as published_transfer_bytes,\n                  download_bytes::text as download_bytes,\n                  object_writes::text as object_writes,\n                  object_reads::text as object_reads\n             from notesapp_operator_totals($1::date)": {
     values: readonly [Date | string | null];

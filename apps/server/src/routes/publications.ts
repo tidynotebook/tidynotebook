@@ -74,6 +74,7 @@ function answerLink(link: OwnedPublishedLink): Record<string, unknown> {
     expiresAt: link.expiresAt,
     passwordProtected: link.passwordProtected,
     takenDown: link.takenDown,
+    folderLeft: link.folderLeft,
   };
 }
 

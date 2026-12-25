@@ -58,6 +58,7 @@ import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
+  folderLeftHint,
   linkFacts,
   linkTitle,
   noPasswordHint,
@@ -96,19 +97,21 @@ export function PublishedLinksView(): ReactNode {
   return <PublishedLinksList workspaceId={workspaceId} />;
 }
 
-/** The title, and what to do about links with no password, if there are any. */
+/** The title, and what to do about the links that closed, if there are any. */
 function LinksHeader({
   links,
 }: {
   readonly links: readonly PublishedLink[];
 }): ReactNode {
-  const closed = links.some(
-    (link) => !link.takenDown && !link.passwordProtected,
-  );
+  const open = links.filter((link) => !link.takenDown);
+  const hints = [
+    open.some((link) => link.folderLeft) ? folderLeftHint : '',
+    open.some((link) => !link.passwordProtected) ? noPasswordHint : '',
+  ].filter((hint) => hint !== '');
   return (
     <PageHeader
       title={publishedLinksTitle}
-      description={closed ? noPasswordHint : undefined}
+      description={hints.length > 0 ? hints.join(' ') : undefined}
     />
   );
 }

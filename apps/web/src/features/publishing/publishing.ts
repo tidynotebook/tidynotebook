@@ -155,6 +155,8 @@ export type OwnedLink = {
   readonly passwordProtected: boolean;
   /** Whether an administrator took the link down after a report. */
   readonly takenDown: boolean;
+  /** Whether the link closed because the notes left its folder. */
+  readonly folderLeft: boolean;
 };
 
 /**
@@ -183,6 +185,7 @@ export function openableLinkScope(
 ): PublicationScope | null {
   if (
     link.takenDown ||
+    link.folderLeft ||
     (link.expiresAt !== null && Date.parse(link.expiresAt) <= now)
   )
     return null;
@@ -212,7 +215,8 @@ export function openableLinkScope(
  *
  * A link that an administrator took down says so first, because it opens
  * nothing now and its owner cannot make it live again. A link with no password
- * is closed too, and says so in the same place.
+ * is closed too, and says so in the same place. So is a link whose notes left
+ * the folder: a count of notes there says nothing about it.
  */
 export function linkFacts(
   link: OwnedLink,
@@ -221,12 +225,14 @@ export function linkFacts(
 ): readonly string[] {
   const parts: string[] = [];
   if (link.takenDown) parts.push(takenDownFact);
+  else if (link.folderLeft) parts.push(folderLeftFact);
   else if (!link.passwordProtected) parts.push(noPasswordFact);
-  parts.push(
-    link.scope.kind === 'folder'
-      ? `Folder with ${noteCountPhrase(noteCount)}`
-      : 'One note',
-  );
+  if (!link.folderLeft)
+    parts.push(
+      link.scope.kind === 'folder'
+        ? `Folder with ${noteCountPhrase(noteCount)}`
+        : 'One note',
+    );
   if (link.passwordProtected) parts.push('Password');
   parts.push(expiryPhrase(link.expiresAt, now));
   const made = relativeTime(link.createdAt, now);
@@ -239,6 +245,29 @@ export const takenDownFact = 'Taken down by an administrator';
 
 /** The fact of a link that is closed because it has no password. */
 export const noPasswordFact = 'Closed: no password';
+
+/** The fact of a folder link that closed because the notes left the folder. */
+export const folderLeftFact = 'Closed: the notes left this folder';
+
+/** What an owner does about a folder link that closed. */
+export const folderLeftHint =
+  'A folder link closes when the notes leave the folder and the app cannot tell where the folder went. To share the notes again, publish the folder where they are now.';
+
+/** The message about a link that closed when one of these folders left. */
+export function closedFolderMessage(
+  links: readonly OwnedLink[],
+  folders: readonly string[],
+): string | null {
+  const closed = links.filter(
+    ({ scope, folderLeft }) =>
+      folderLeft && scope.kind === 'folder' && folders.includes(scope.path),
+  );
+  const [first] = closed;
+  if (first?.scope.kind !== 'folder') return null;
+  return closed.length === 1
+    ? `The published link to ${first.scope.path} closed, because the notes left this folder.`
+    : `${String(closed.length)} published links closed, because the notes left their folders.`;
+}
 
 /** What an owner does about the links that have no password. */
 export const noPasswordHint =
@@ -267,6 +296,7 @@ export function closedLinkSentence(
     (link) =>
       sameScope(link.scope, scope) &&
       !link.takenDown &&
+      !link.folderLeft &&
       (link.expiresAt === null || Date.parse(link.expiresAt) > now),
   );
   if (live.length === 0 || live.some((link) => link.passwordProtected))

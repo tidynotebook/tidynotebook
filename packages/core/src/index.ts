@@ -501,8 +501,11 @@ export {
   readingTicketExpiry,
   readingTicketLifetimeMs,
 } from './publications/ticket.ts';
-export type { NewPublishedLink } from './publications/create-link.ts';
-export { planPublishedLink } from './publications/create-link.ts';
+export type { FolderLinkRepository } from './publications/follow-folder.ts';
+export {
+  planPublishedLink,
+  type NewPublishedLink,
+} from './publications/create-link.ts';
 export type { ReaderCredentials } from './publications/resolve-link.ts';
 export {
   linkRefusalCause,

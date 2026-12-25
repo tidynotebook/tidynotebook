@@ -279,6 +279,7 @@ await test('the token of a link appears in one answer only', () => {
     expiresAt: null,
     passwordProtected: true,
     takenDown: false,
+    folderLeft: false,
   };
   assert.equal(created({ link, token: 'aaaaaaaaaaaaaaaaaaaaaa' }), true);
   // The answer states the token once, so a second copy is refused.
