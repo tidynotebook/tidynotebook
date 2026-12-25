@@ -24,17 +24,16 @@ import { followReturn, waitingOf } from './follow-return.ts';
 import { keyInPartition, type TaskPartition } from './task-mirror.ts';
 
 /** The command that makes the to-do again. A sent reminder does not go again. */
-function creationOf(
+export function creationOf(
   task: Task,
   deviceId: string,
   isMember: (accountId: string) => boolean,
-  ids: { readonly id: string; readonly occurrenceId: string },
+  ids: Readonly<Record<'mutationId' | 'id' | 'occurrenceId', string>>,
 ): QueuedTaskCommand {
   const url = task.source?.url;
   return {
     operation: 'createTask',
     body: {
-      mutationId: generateUUID(),
       deviceId,
       ...ids,
       position: task.position,
@@ -147,9 +146,12 @@ export async function keepForPerson(
     task,
     deviceId,
     (id) => members?.some(({ accountId }) => accountId === id) ?? true,
-    served
-      ? { id: generateUUID(), occurrenceId: generateUUID() }
-      : { id: task.id, occurrenceId: task.occurrenceId },
+    {
+      mutationId: generateUUID(),
+      ...(served
+        ? { id: generateUUID(), occurrenceId: generateUUID() }
+        : { id: task.id, occurrenceId: task.occurrenceId }),
+    },
   );
   const [behind] = served ? [] : await waitingOf(tables, partition, task.id);
   await addRefused(

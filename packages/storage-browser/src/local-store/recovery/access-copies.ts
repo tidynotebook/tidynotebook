@@ -12,6 +12,7 @@ import {
 } from '../../migrations.ts';
 import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
 import { lostTaskRows } from '../lost-task-rows.ts';
+import { creationOf } from '../refused-returns.ts';
 import {
   draftHoldsWork,
   matchesPartition,
@@ -181,9 +182,11 @@ async function addTaskChanges(
       .equals(partition)
       .toArray();
   const queue = await rowsOf(tables.taskQueue);
-  if (queue.length === 0) return;
   const titles = new Map(
-    (await rowsOf(tables.tasks)).map(({ task }) => [task.id, task.title]),
+    (queue.length === 0 ? [] : await rowsOf(tables.tasks)).map(({ task }) => [
+      task.id,
+      task.title,
+    ]),
   );
   for (const { command } of queue)
     if (command.operation === 'createTask')
@@ -208,12 +211,20 @@ async function addTaskChanges(
     serverOrigin,
     accountId,
     workspaceId,
-  ))
+  )) {
+    const { id, occurrenceId, title } = lost.task;
     add({
-      identity: lost.task.id,
-      path: lost.task.title,
+      identity: id,
+      path: title,
       text: JSON.stringify(lost.task, null, 2),
+      // Two reads of the same work must give the same copy.
+      task: creationOf(lost.task, '', () => true, {
+        mutationId: id,
+        id,
+        occurrenceId,
+      }),
     });
+  }
 }
 
 /**

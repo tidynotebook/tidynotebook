@@ -722,9 +722,10 @@ await test('a sign-out keeps the to-dos that only this device has', async (t) =>
   assert.deepEqual(await store.clearIdleAccounts('someone else'), ['me']);
   const copies = await store.workspaceAccessCopies(...place);
   assert.deepEqual(
-    copies.map(({ path }) => path),
-    ['only here'],
+    copies.map(({ path, task }) => [path, task?.operation]),
+    [['only here', 'createTask']],
   );
+  assert.deepEqual(await store.workspaceAccessCopies(...place), copies);
 });
 
 await test('the device names the completions that were taken back before the loss', async (t) => {
