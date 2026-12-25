@@ -35,7 +35,6 @@ import {
   documentText,
   exactMatch,
   maxWriteTextUnits,
-  noteProblem,
   unsavedText,
   writeContract,
   writeTool,
@@ -113,8 +112,10 @@ async function readHead(input: Record<string, unknown>, call: ContractCall) {
       'The note is not available. Read the note list and choose a note.',
     );
   const head = record(file.head);
-  const problem = noteProblem(file, head);
-  if (problem !== null) throw new NoteStateFailure(problem);
+  if (file.kind !== 'note' || head.kind !== 'note' || head.deleted !== false)
+    throw new NoteStateFailure(
+      'This file is not a live note. Read the note list and choose a note.',
+    );
   const epoch = head.epoch;
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');

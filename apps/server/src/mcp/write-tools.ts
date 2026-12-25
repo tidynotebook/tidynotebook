@@ -66,14 +66,15 @@ const writeOutput = objectSchema(
 const readAgain =
   'The note changed. Read the note again and try the change again.';
 
-const inTrash =
-  'This note is in Trash, so nothing was changed. If the person wants it back, restore it with delete_note and action restore before you write to it.';
 const conflicts = new Map<unknown, string>([
   [
     'path_conflict',
     'A note already uses this path. Choose another path, or read that note and edit it.',
   ],
-  ['in_trash', inTrash],
+  [
+    'in_trash',
+    'This note is in Trash, so nothing was changed. If the person wants it back, restore it with delete_note and action restore before you write to it.',
+  ],
 ]);
 
 /** Map only safe status words. Never pass a contract or engine error to a client. */
@@ -94,7 +95,7 @@ export async function writeContract(
             : answer.status === 401 || answer.status === 403
               ? 'This account cannot change these notes. Check access in the application.'
               : answer.status === 404 || answer.status === 410
-                ? 'The note or workspace is not available. Read the list and try again.'
+                ? 'The note or workspace is not available. Read the list and try again. If the note is in Trash, list_notes with trash set to true shows it.'
                 : answer.status === 409
                   ? (conflicts.get(record(answer.body).code) ??
                     'The change conflicts with a note. Read the note list and choose another path or read the note again.')
@@ -130,17 +131,6 @@ export function accepted(workspaceId: string, answer: Record<string, unknown>) {
     changed: true,
   };
 }
-/** Why this file takes no change of a note, or null for a live note. */
-export function noteProblem(
-  file: Record<string, unknown>,
-  head: Record<string, unknown>,
-): string | null {
-  const isNote = file.kind === 'note' && head.kind === 'note';
-  if (isNote && head.deleted === false) return null;
-  return isNote && head.deleted === true
-    ? inTrash
-    : 'This file is not a live note. Read the note list and choose a note.';
-}
 export async function currentNote(
   input: Record<string, unknown>,
   call: ContractCall,
@@ -149,10 +139,12 @@ export async function currentNote(
   const params = { workspaceId, fileId: text(input, 'fileId') };
   const file = await writeContract(call, 'getFile', { params });
   const head = record(file.head);
-  const problem = noteProblem(file, head);
-  if (problem !== null) throw new ToolFailure(problem);
   if (text(head, 'revisionId') !== text(input, 'version'))
     throw new ToolFailure(readAgain);
+  if (file.kind !== 'note' || head.kind !== 'note' || head.deleted !== false)
+    throw new ToolFailure(
+      'This file is not a live note. Read the note list and choose a note.',
+    );
   const epoch = head.epoch;
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');
