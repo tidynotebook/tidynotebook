@@ -15,7 +15,7 @@ import {
   type LocalStore,
   type QueueEntry,
 } from '@tidynotebook/sync';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { createDatabase, defaultDatabaseName } from '../database.ts';
 import { openLocalStore } from './index.ts';
 
@@ -795,4 +795,23 @@ await test('a save in Needs attention does not hold a note of Trash in the list'
   );
   await d.feed('restored', false);
   assert.equal((await d.store.readCachedNote(...note))?.text, 'Text a b');
+});
+
+await test('a read of the feed does not fail when the look for notes of Trash fails', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.feed('trash', true);
+  await d.asEarlier({ deleted: false });
+  const updated = await d.open();
+  const cursor = await updated.readCursor(...place);
+  assert.ok(cursor !== null);
+  const failing = t.mock.method(IDBObjectStore.prototype, 'openCursor', () => {
+    throw new Error('No read.');
+  });
+  assert.ok(await updated.applyRemoteChanges(...place, [], cursor, cursor));
+  assert.equal((await updated.readCachedNote(...note))?.deleted, false);
+  assert.ok(failing.mock.callCount() > 0);
+  failing.mock.restore();
+  assert.ok(await updated.applyRemoteChanges(...place, [], cursor, cursor));
+  await d.assertWaits('Text mine', updated);
 });

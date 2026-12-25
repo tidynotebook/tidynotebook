@@ -1,4 +1,4 @@
-import type { RemoteChange } from '@tidynotebook/sync';
+import { isLocalStorageError, type RemoteChange } from '@tidynotebook/sync';
 import {
   guard,
   partitionRange,
@@ -117,7 +117,14 @@ export async function createTrashFeed(
           restored: true,
         });
       // A page with changes can have a later one, which brings a note back.
-      if (changes.length === 0) await leaveListed(ctx, accountId, workspaceId);
+      if (changes.length > 0) return;
+      try {
+        await leaveListed(ctx, accountId, workspaceId);
+      } catch (failure: unknown) {
+        // The page is stored, so its read does not fail. The next read of the
+        // feed with no change tries again.
+        if (!isLocalStorageError(failure)) throw failure;
+      }
     },
   };
 }
