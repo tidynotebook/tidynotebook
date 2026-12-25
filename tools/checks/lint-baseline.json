@@ -521,13 +521,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/editor/image-viewer.tsx",
       "match": "function `ImageViewerBody`",
-      "size": 37
+      "size": 31
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/editor/image-viewer.tsx",
       "match": "function `ImageViewerBody`",
-      "size": 512
+      "size": 457
     },
     {
       "rule": "complexity",
@@ -877,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/widgets.ts",
       "match": "File",
-      "size": 888
+      "size": 878
     },
     {
       "rule": "max-lines-per-function",
