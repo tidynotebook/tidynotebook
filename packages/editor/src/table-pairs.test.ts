@@ -81,7 +81,7 @@ const pairs: readonly (readonly [string, TableEdit, TableEdit])[] = [
 
 for (const [name, first, second] of pairs)
   for (const padded of [true, false])
-    test(`${name} of two people keep a table ${padded ? 'with' : 'without'} padding`, () => {
+    void test(`${name} of two people keep a table ${padded ? 'with' : 'without'} padding`, () => {
       const random = seededRandom(5);
       for (let round = 0; round < 60; round++) {
         const source = `T\n\n${randomTable(random, padded)}\n\nEnd`;
