@@ -11,7 +11,7 @@ import {
   rowAfterRows,
   rowFocusTarget,
 } from './row-focus.ts';
-import type { TaskCommands } from './task-commands.ts';
+import { occurrenceOf, type TaskCommands } from './task-commands.ts';
 import type { ChangeUndo } from './use-change-notice.ts';
 
 export type TaskChangePorts = {
@@ -69,7 +69,7 @@ export async function openTasksNow(
   });
 }
 
-const occurrenceKey = (task: Task) => `${taskKey(task)} ${task.occurrenceId}`;
+const occurrenceKey = (task: Task) => `${taskKey(task)} ${occurrenceOf(task)}`;
 
 /**
  * The open tasks of these that are still on the same occurrence. A task that
