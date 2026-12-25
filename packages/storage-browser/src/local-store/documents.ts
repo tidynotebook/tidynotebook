@@ -28,6 +28,7 @@ import {
   mergeDocumentUpdates,
   mergeStateVectors,
   observeDocument,
+  observedCovers,
   readDocumentText,
   replaceDocumentText,
   startDocument,
@@ -348,11 +349,49 @@ export function snapshotDocumentVector(document: Uint8Array): Uint8Array {
   return documentStateVector(document);
 }
 
+/**
+ * Joins the document that the server gave with all that this device holds of a
+ * note whose accepted work the server lost. The part that the server lacks is
+ * then work with no version, and it goes to the server again.
+ */
+function joinLostWork(
+  served: DocumentRow,
+  held: DocumentRow,
+): { readonly row: DocumentRow; readonly isLost: boolean } {
+  const joined = applyDocumentUpdate(served.bytes, held.bytes);
+  if (!joined.ok)
+    throw new LocalStorageError(
+      'stale',
+      `the snapshot cannot join lost work: ${joined.refusal}`,
+    );
+  const bytes = joined.value.document;
+  const state = (document: Uint8Array) => ({
+    epoch: served.epoch,
+    state: observeDocument(document),
+  });
+  const isLost = !observedCovers(state(served.bytes), state(bytes));
+  return {
+    isLost,
+    row: {
+      ...served,
+      bytes,
+      unversioned: isLost ? true : held.unversioned,
+      discarded: !isLost && held.discarded === true,
+    },
+  };
+}
+
+/**
+ * Writes the documents of a snapshot, and answers the notes with accepted work
+ * that the server lost. `lostFiles` names the notes whose accepted head the
+ * server does not know.
+ */
 export async function writeSnapshotDocuments(
   tables: Tables,
   partition: Omit<DocumentKey, 'fileId'>,
   items: Iterable<SnapshotItemRow>,
-): Promise<void> {
+  lostFiles: ReadonlySet<string> = new Set(),
+): Promise<ReadonlySet<string>> {
   const { serverOrigin, accountId, workspaceId } = partition;
   const incoming: DocumentRow[] = [];
   for (const { fileId, document, epoch, documentVector } of items) {
@@ -366,7 +405,8 @@ export async function writeSnapshotDocuments(
       unversioned: false,
     });
   }
-  if (incoming.length === 0) return;
+  const lost = new Set<string>();
+  if (incoming.length === 0) return lost;
 
   const range = partitionRange(serverOrigin, accountId, workspaceId);
   const fileIds = new Set(incoming.map((row) => row.fileId));
@@ -394,7 +434,13 @@ export async function writeSnapshotDocuments(
       const current = stored === undefined ? null : validateDocument(stored);
       const sameGeneration = current?.epoch === row.epoch ? current : null;
       let bytes = row.bytes;
-      if (
+      let rejoined: DocumentRow | null = null;
+      if (sameGeneration !== null && lostFiles.has(row.fileId)) {
+        const { row: joined, isLost } = joinLostWork(row, sameGeneration);
+        if (isLost) lost.add(row.fileId);
+        rejoined = joined;
+        bytes = rejoined.bytes;
+      } else if (
         sameGeneration !== null &&
         !bytesEqual(bytes, sameGeneration.bytes) &&
         stateVectorCovers(row.appliedVector, sameGeneration.appliedVector)
@@ -426,16 +472,22 @@ export async function writeSnapshotDocuments(
         {
           ...row,
           bytes: foldUpdates(bytes, joining),
-          unversioned: markAfter(sameGeneration, joining.length > 0),
-          discarded: joining.length === 0 && sameGeneration?.discarded === true,
+          unversioned: markAfter(
+            rejoined ?? sameGeneration,
+            joining.length > 0,
+          ),
+          discarded:
+            joining.length === 0 &&
+            (rejoined ?? sameGeneration)?.discarded === true,
         },
-        sameGeneration?.acknowledgedVector,
+        rejoined === null ? sameGeneration?.acknowledgedVector : null,
       );
     });
     await tables.documents.bulkPut(written);
   }
   if (keysToDelete.length > 0)
     await tables.documentUpdates.bulkDelete(keysToDelete);
+  return lost;
 }
 
 function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {

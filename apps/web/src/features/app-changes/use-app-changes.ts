@@ -10,6 +10,7 @@ import {
   type AppChangeList,
   type AppRun,
 } from '../../lib/app-changes.ts';
+import { connectedAppName } from '../../lib/connected-apps.ts';
 import { problemStatus } from '../../lib/problem-text.ts';
 import { readPages } from './read-pages.ts';
 import { undoRun } from './undo-run.ts';
@@ -77,7 +78,7 @@ export function useAppChanges(grantId: string) {
               else setFailure((text) => joinText(text, problemMessage(error)));
               return null;
             }
-            setName(data.clientName?.trim() || 'Unnamed app');
+            setName(connectedAppName(data));
             return data;
           },
           setList,

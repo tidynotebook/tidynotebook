@@ -53,6 +53,7 @@ import {
 import { useAccountNotices } from './app/account-notices.ts';
 import { useTabNotices } from './app/tab-notices.ts';
 import { useBackgroundSync } from './app/background-sync.ts';
+import { mayWriteIn } from './app/workspace.ts';
 
 const TaskNotifications = lazy(() =>
   import('./pwa/task-notifications.tsx').catch(() => ({ default: () => null })),
@@ -161,14 +162,14 @@ export function AppProviders({
     if (syncAccountId === null) return;
     return startBrowserWorkspaceRefresh(reloadWorkspaces);
   }, [syncAccountId, reloadWorkspaces]);
-  const recheckAccount = session.recheck;
-  useAccountNotices(notices, consentWaits, recheckAccount, reloadWorkspaces);
+  useAccountNotices(notices, consentWaits, session.recheck, reloadWorkspaces);
   useBackgroundSync(
     storeValue.store,
     syncAccountId,
     syncSession,
     notices,
-    recheckAccount,
+    session.recheck,
+    (workspaceId) => mayWriteIn(workspaceState, workspaceId),
   );
   useIdleAccountReset(storeValue.store, session);
 

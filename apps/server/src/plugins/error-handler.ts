@@ -6,6 +6,7 @@ import { requestLogContext } from '../log-context.ts';
 import { errorName } from '../logging.ts';
 import { routeTemplate } from '../request-log.ts';
 import { telemetry } from '../telemetry.ts';
+import { ImageCheckBusyError, TaskReturnsBusyError } from './busy.ts';
 import { contractStatus, sendProblem } from './problem-answer.ts';
 import { classifyError, storageRetryAfterSeconds } from './problem.ts';
 import { answerProtocolError } from './register.ts';
@@ -40,7 +41,13 @@ export function answerFailures(app: FastifyInstance, logger: Logger): void {
     // `setErrorHandler` replaces Fastify's own error logging, so a fault that
     // the client never sees in detail would otherwise leave no trace at all.
     // Record server faults and storage outages under the caller's request id.
-    if (code === 'internal_error' || code === 'storage_unavailable') {
+    const isReturn = error instanceof TaskReturnsBusyError;
+    // Too much work is no fault that an operator can repair.
+    const isBusy = isReturn || error instanceof ImageCheckBusyError;
+    if (
+      !isBusy &&
+      (code === 'internal_error' || code === 'storage_unavailable')
+    ) {
       telemetry().reportFault(error, requestLogContext(request), {
         method: request.method,
         route: routeTemplate(request),
@@ -50,7 +57,12 @@ export function answerFailures(app: FastifyInstance, logger: Logger): void {
       });
     }
     if (code === 'storage_unavailable')
-      reply.header('retry-after', storageRetryAfterSeconds);
+      reply.header(
+        'retry-after',
+        isReturn
+          ? TaskReturnsBusyError.retryAfterSeconds
+          : storageRetryAfterSeconds,
+      );
     if (await answerProtocolError(request, reply, status)) return;
     await sendProblem(
       request,

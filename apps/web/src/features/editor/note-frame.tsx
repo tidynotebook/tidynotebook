@@ -25,12 +25,13 @@ export function NoteFrame({
   function takeImages(
     event: ClipboardEvent | DragEvent,
     transfer: DataTransfer | null,
+    point?: { readonly x: number; readonly y: number },
   ): void {
     if (note.inputBlocked) return;
     const files = Array.from(transfer?.files ?? []);
     if (!files.some((file) => file.type.startsWith('image/'))) return;
     event.preventDefault();
-    upload.upload(files);
+    upload.upload(files, point);
   }
 
   return (
@@ -41,8 +42,7 @@ export function NoteFrame({
         pathError={note.name.problem}
         writeFailure={note.writeFailure}
         editorNotice={note.notice}
-        attachState={upload.attachState}
-        retryUpload={upload.retry}
+        images={upload.waiting}
       />
       {/* The tools use the one editor and its local history. */}
       {note.readOnly ? (
@@ -88,7 +88,12 @@ export function NoteFrame({
         as="div"
         className={noteEditorHostClassName()}
         onPaste={(event) => takeImages(event, event.clipboardData)}
-        onDrop={(event) => takeImages(event, event.dataTransfer)}
+        onDrop={(event) =>
+          takeImages(event, event.dataTransfer, {
+            x: event.clientX,
+            y: event.clientY,
+          })
+        }
       />
       <NoteScrollEdges />
       <ImageViewer

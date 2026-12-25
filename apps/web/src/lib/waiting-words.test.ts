@@ -5,7 +5,11 @@ import { openBoundNote } from '@tidynotebook/editor';
 import { openLocalStore, startDocument } from '@tidynotebook/storage-browser';
 import { LocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { holdOpenNote, whileNoteIsClosed } from './open-note-lock.ts';
+import {
+  holdOpenNote,
+  untilNoteCloses,
+  whileNoteIsClosed,
+} from './open-note-lock.ts';
 import {
   findWaitingWork,
   saveWaitingWords,
@@ -178,10 +182,53 @@ await test('each of many notes is found one time', async (t) => {
 await test('one start saves 20 notes at most', async (t) => {
   const names = Array.from({ length: 21 }, (_, at) => `Note ${String(at)}`);
   const { run, saves } = await afterCrash(t, names);
-  await run();
+  const { end, left } = await run();
+  assert.deepEqual([end, left.length], ['more', 1]);
   assert.equal((await saves()).length, 20);
-  await run();
+  assert.equal((await run()).end, 'done');
   assert.equal((await saves()).length, 21);
+});
+
+await test('words that a server lost go out also under the name of another note', async (t) => {
+  const { store, id, run, saves } = await afterCrash(t, ['Plan', 'Other']);
+  // The rename of the other note waits, or the server refused it.
+  await store.moveFiles(...area, [{ fileId: id('Other'), toPath: 'Plan.md' }]);
+  const before = (await saves()).length;
+  await run();
+  assert.equal((await saves()).length, before);
+  await saveWaitingWords(store, place, always, { fileIds: [id('Plan')] });
+  assert.deepEqual((await saves()).slice(before), [['Plan.md', 'Text words']]);
+});
+
+await test('a run of returned words names the open notes, and reads only the notes that are left', async (t) => {
+  const names = Array.from({ length: 22 }, (_, at) => `Note ${String(at)}`);
+  const { store, id, saves } = await afterCrash(t, names);
+  const close = holdOpenNote(id('Note 0'));
+  let reads = 0;
+  const counted: WordsStore = {
+    ...store,
+    waitingWords: (accountId, workspaceId, fileId) => {
+      if (fileId === undefined) reads += 1;
+      return store.waitingWords(accountId, workspaceId, fileId);
+    },
+    listHeldPaths: () => assert.fail('A return needs no names.'),
+  };
+  const first = await saveWaitingWords(counted, place, always, {});
+  assert.deepEqual(
+    [first.end, first.left.length, first.open],
+    ['more', 1, [id('Note 0')]],
+  );
+  const fileIds = [...first.left, ...first.open];
+  const second = await saveWaitingWords(counted, place, always, { fileIds });
+  assert.deepEqual([second.end, second.open], ['done', [id('Note 0')]]);
+  assert.equal((await saves()).length, 21);
+  const { signal } = new AbortController();
+  const closes = untilNoteCloses(id('Note 0'), signal);
+  close();
+  assert.equal(await closes, true);
+  await saveWaitingWords(counted, place, always, { fileIds: second.open });
+  assert.equal((await saves()).length, 22);
+  assert.equal(reads, 1);
 });
 
 await test('a save after a rename on another device has the new name', async (t) => {
@@ -328,6 +375,42 @@ await test('a sign-out sends the words first and then asks nothing', async (t) =
   assert.ok(performance.now() - startedAt < 2500);
   await run();
   assert.deepEqual(await store.pending(...area), []);
+});
+
+await test('a slow image does not stop the words of a closed note at a sign-out', async (t) => {
+  const { store, saves } = await afterCrash(t, ['Plan']);
+  const { promise: reached, resolve } = Promise.withResolvers<void>();
+  const images = {
+    running: () => true,
+    settled: () => {
+      resolve();
+      return new Promise<void>(() => {});
+    },
+  };
+  const open = { ...noOpenNote, images };
+  await foundAtLimit(t, reached, store, place, true, open);
+  assert.deepEqual(await saves(), [['Plan.md', 'Text words']]);
+});
+
+await test('a sign-out sends the words of an image that went up in time', async (t) => {
+  const { store } = await afterCrash(t, []);
+  let isUp = false;
+  const saved: boolean[] = [];
+  const open: OpenNotes = {
+    ...savedBy(() => {
+      saved.push(isUp);
+      return Promise.resolve();
+    }),
+    images: {
+      running: () => !isUp,
+      settled: () => {
+        isUp = true;
+        return Promise.resolve();
+      },
+    },
+  };
+  assert.equal(await findWaitingWork(store, place, true, open), 'none');
+  assert.deepEqual(saved, [false, true]);
 });
 
 await test('a sign-out waits for the last version of an open note', async (t) => {
@@ -628,7 +711,7 @@ await test('the right to send that moves during a job leaves one save for each n
   const { store, saves } = await afterCrash(t, ['One', 'Two', 'Three']);
   let owner = 'first';
   const holds = (tab: string) => async () => owner === tab;
-  const second = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<unknown>();
   const losing: WordsStore = {
     ...store,
     checkpoint: async (...args) => {

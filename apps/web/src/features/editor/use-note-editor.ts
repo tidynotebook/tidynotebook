@@ -18,7 +18,6 @@ import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
-import { useHeldText } from './held-text.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -148,16 +147,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     session.facts.storageError.subscribe,
     session.facts.storageError.get,
   );
-  // The one problem line of the editor: an attachment, a paste, or an action
-  // that the store refused. It states one cause at a time.
+  // A paste or an action that the store refused, one cause at a time.
   const [notice, setNotice] = useState('');
   const pathRef = session.name.path;
 
-  const upload = useImageUpload({ store, workspaceId, viewRef, pathRef });
+  const editing = { source, viewRef, pathRef, screen, readOnly, inputBlocked };
+  const upload = useImageUpload(editing);
   const attachments = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    source,
     pathRef,
     initialText,
     upload.recentAttachments,
@@ -172,6 +169,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     viewRef,
     session,
     screen,
+    fileId,
     workingCopyId,
     inputBlocked,
     rich: useRichResolvers({
@@ -187,7 +185,6 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     watchHistory: history.watch,
   });
   useFocusOnOpen(viewRef, focusText, inputBlocked);
-  useHeldText(viewRef, fileId, inputBlocked);
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 

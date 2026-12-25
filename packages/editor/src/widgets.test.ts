@@ -10,7 +10,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorState, RangeSet, type RangeValue } from '@codemirror/state';
 import { EditorView, type DecorationSet } from '@codemirror/view';
-import { failedImageView, imageOpenLabel } from './image-view.ts';
+import {
+  failedImageView,
+  imageOpenLabel,
+  missingImageText,
+} from './image-view.ts';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { buildPreview, livePreview } from './live-preview.ts';
 import {
@@ -512,4 +516,14 @@ await test('a fence is a diagram by the first word of its info string', () => {
       ['diagram'],
       info,
     );
+});
+
+await test('a missing picture says whether it needs a connection', (t) => {
+  assert.equal(missingImageText(), 'The attachment is not ready yet.');
+  Object.defineProperty(globalThis.navigator, 'onLine', {
+    configurable: true,
+    value: false,
+  });
+  t.after(() => Reflect.deleteProperty(globalThis.navigator, 'onLine'));
+  assert.equal(missingImageText(), 'This picture needs a connection.');
 });
