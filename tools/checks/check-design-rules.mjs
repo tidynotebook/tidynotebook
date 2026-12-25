@@ -433,7 +433,7 @@ const deleteLabel =
 
 /** A bin glyph name, as a screen names it, or the bin of the icon set. */
 const binGlyph =
-  /(?:actionIcon|emptyStateIcon)\(\s*'([a-z-]+)'|icon:\s*'([a-z-]+)'|ActionIconName\s*=\s*'([a-z-]+)'|\bTrashIcon\b/gu;
+  /(?:actionIcon|everyActionIcon)\(\s*'([a-z-]+)'|icon:\s*'([a-z-]+)'|(?:Action|Frame)IconName\s*=\s*'([a-z-]+)'|\bTrashIcon\b/gu;
 
 /**
  * The rules that read one whole source file.

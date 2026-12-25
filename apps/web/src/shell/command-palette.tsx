@@ -34,9 +34,9 @@ import {
  *
  * Every row reads `rowClassName`, the one recipe of a row, with a steady
  * weight, so the mark that follows the pointer never moves the rows. Every
- * action
- * carries the glyph it carries in the sidebar and in the menus, from
- * `./action-icons.tsx`. The folder path distinguishes notes with the same name.
+ * action carries the glyph it carries in the sidebar and in the menus, from
+ * `./every-action-icon.tsx`. The folder path distinguishes notes with the
+ * same name.
  *
  * An action with a second step, such as Insert from template, does not
  * close the palette: the one list turns into the choices of that action,
