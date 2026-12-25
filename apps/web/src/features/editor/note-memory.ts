@@ -10,12 +10,16 @@ import {
 import { today, useAccountZone } from '../daily-notes/account-day.ts';
 import { useDailyNotes } from '../daily-notes/daily-notes-context.ts';
 
+type OpenNote = {
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly fileId: string;
+};
+
 /** One record of one note, as this device keeps it. */
-export function noteMemory(
+function noteMemory(
   name: KeptNoteRecord,
-  accountId: string,
-  workspaceId: string,
-  fileId: string,
+  { accountId, workspaceId, fileId }: OpenNote,
 ): NoteMemory {
   return {
     read: () =>
@@ -35,27 +39,21 @@ export function noteMemory(
 }
 
 /**
- * The last place of a note. The daily note of today opens at its start, and its
- * place counts from the next day.
+ * The closed sections and the last place of a note. The daily note of today
+ * opens at its start, and its place counts from the next day.
  */
-export function useNotePlace(
-  {
-    accountId,
-    workspaceId,
-    fileId,
-  }: {
-    readonly accountId: string;
-    readonly workspaceId: string;
-    readonly fileId: string;
-  },
+export function useNoteMemory(
+  note: OpenNote,
   path: string,
-): NoteMemory {
+): { readonly folds: NoteMemory; readonly place: NoteMemory } {
   const { settings } = useDailyNotes();
   const zone = useAccountZone();
-  const memory = noteMemory('note-places', accountId, workspaceId, fileId);
   const layout =
     settings.status === 'ready' ? settings.settings : defaultDailyNoteSettings;
-  return dailyNotePath(today(zone), layout) === path
-    ? { ...memory, read: () => [] }
-    : memory;
+  const isToday = dailyNotePath(today(zone), layout) === path;
+  const place = noteMemory('note-places', note);
+  return {
+    folds: noteMemory('closed-sections', note),
+    place: isToday ? { ...place, read: () => [] } : place,
+  };
 }
