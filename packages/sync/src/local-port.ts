@@ -605,13 +605,14 @@ export type ParkedSaveKey = {
  * Retry of these two saves the document as it stands, with every later word,
  * and `epoch` is its generation. `text` is work that the document lacks, so
  * only the kept text has it. `gone` means that the queue does not hold the
- * save any more, but this device has the note, which can have later words. A
- * Retry then writes nothing.
+ * save any more, but this device has the note, which can have later words.
+ * `trashed` means that the note is in Trash and takes no new version. A Retry
+ * then writes nothing.
  */
 export type ParkedWork =
   | { readonly kind: 'deletion' }
   | { readonly kind: 'name' | 'document'; readonly epoch: number }
-  | { readonly kind: 'text' | 'gone' };
+  | { readonly kind: 'text' | 'gone' | 'trashed' };
 
 /**
  * One note that a screen read from the server, ready to cache.
@@ -1106,7 +1107,7 @@ export type LocalStore = {
    * The kept text leaves in the same transaction, because the note holds the
    * work. The document of a `document` save gets the mark of words that no
    * version holds. For `text`, the kept text is the only copy, so it stays
-   * until the caller has written it.
+   * until the caller has written it. For `gone` and `trashed`, nothing changes.
    */
   takeParked(
     accountId: string,

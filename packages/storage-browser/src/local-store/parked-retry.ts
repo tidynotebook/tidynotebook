@@ -8,11 +8,13 @@ import type {
 import { observedOf } from '@tidynotebook/sync';
 import { observeDocument, observedCovers } from '@tidynotebook/note-document';
 import { guard, type DocumentRow, type QueueRow } from '../database.ts';
-import { validateQueueRow } from '../migrations.ts';
+import { validateAcceptedFile, validateQueueRow } from '../migrations.ts';
 import { discardSave } from './discarded-work.ts';
 import { readDocumentRow, writeDocumentRow } from './documents.ts';
 import { forgetKeptText } from './reviews.ts';
 import type { LocalStoreContext } from './shared.ts';
+
+type NoteKey = Pick<DocumentRow, 'accountId' | 'workspaceId' | 'fileId'>;
 
 function workOf(
   entry: QueueRow,
@@ -36,6 +38,25 @@ function workOf(
     return saved !== null && observedCovers(held, saved);
   });
   return isHeld ? { kind: 'document', epoch } : { kind: 'text' };
+}
+
+/** Whether this device or another one moved the note to Trash. */
+async function isInTrash(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId, fileId }: NoteKey,
+): Promise<boolean> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  if (stored === undefined) return false;
+  const file = validateAcceptedFile(stored);
+  return (
+    file.deleted ||
+    (file.acceptedHeadRevisionId !== null && file.acceptedPath === null)
+  );
 }
 
 /**
@@ -77,6 +98,8 @@ export async function takeParked(
         if (entry?.state !== 'conflict')
           return { kind: row === null ? 'text' : 'gone' };
         const taken = workOf(entry, row, fileId);
+        if (taken.kind !== 'deletion' && (await isInTrash(ctx, note)))
+          return { kind: 'trashed' };
         changes.push(...(await discardSave(ctx, entry, 'keep')), {
           ...note,
           kind: 'queue',

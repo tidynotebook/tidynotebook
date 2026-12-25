@@ -94,13 +94,14 @@ async function removeKept(place: ParkedPlace, save: ParkedSave): Promise<void> {
  * generation, takes the kept text.
  *
  * The answer is `gone` when the queue does not hold the save any more, for
- * example after a Retry that stopped. The note can have later words, so the
- * kept text stays in the list and nothing is written.
+ * example after a Retry that stopped. The note can have later words. It is
+ * `trashed` when the note is in Trash, which takes no new version. In both
+ * cases the kept text stays in the list and nothing is written.
  */
 export async function retryParked(
   place: ParkedPlace,
   save: ParkedSave,
-): Promise<'queued' | 'gone'> {
+): Promise<'queued' | 'gone' | 'trashed'> {
   const { store, accountId, workspaceId } = place;
   const { mutationId, fileId, recoveryId, path, text } = save;
   const work =
@@ -113,7 +114,8 @@ export async function retryParked(
         });
   switch (work.kind) {
     case 'gone':
-      return 'gone';
+    case 'trashed':
+      return work.kind;
     case 'deletion':
       await store.trashFiles(accountId, workspaceId, [fileId]);
       return 'queued';
@@ -137,15 +139,24 @@ export async function retryWords(
   save: ParkedSave,
 ): Promise<{ readonly problem: string | null; readonly done: string }> {
   try {
-    if ((await retryParked(place, save)) === 'queued')
-      return {
-        problem: null,
-        done: `The save of ${save.name} is queued again.`,
-      };
-    return {
-      problem: `The save of ${save.name} is not in the queue now. To keep this text, select Save as new note.`,
-      done: '',
-    };
+    switch (await retryParked(place, save)) {
+      case 'queued':
+        return {
+          problem: null,
+          done: `The save of ${save.name} is queued again.`,
+        };
+      case 'gone':
+        return {
+          problem: `The save of ${save.name} is not in the queue now. To keep this text, select Save as new note.`,
+          done: '',
+        };
+      case 'trashed':
+        return {
+          problem:
+            'The note is in Trash. Restore it, or select Save as new note.',
+          done: '',
+        };
+    }
   } catch {
     return {
       problem: `The retry of ${save.name} did not work. Your words stay on this device.`,

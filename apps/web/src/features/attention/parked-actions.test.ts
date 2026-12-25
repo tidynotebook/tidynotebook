@@ -15,11 +15,13 @@ import {
 } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { parkedSaves, type ParkedSave } from '../../lib/parked-saves.ts';
+import { findWaitingWork } from '../../lib/waiting-words.ts';
 import {
   discardParked,
   keepParkedAsNote,
   noteStays,
   retryParked,
+  retryWords,
   type ParkedPlace,
 } from './parked-actions.ts';
 
@@ -441,3 +443,88 @@ await test('a Retry of words that the note lacks keeps them until they are saved
   );
   assert.equal(await rows(), 0);
 });
+
+const trashFromFeed = async (store: LocalStore): Promise<void> => {
+  const file = {
+    fileId: 'note',
+    path: 'Plan.md',
+    fileKind: 'note' as const,
+    deleted: true,
+    revisionId: 'trash',
+    digest: await contentDigest(''),
+    text: '',
+    document: null,
+  };
+  const changes = [{ file, purgedFileId: null }];
+  assert.ok(await store.applyRemoteChanges('me', 'area', changes, '9', null));
+};
+
+for (const [name, trash] of [
+  [
+    'the move to Trash waits in the queue',
+    async (store: LocalStore) => {
+      await store.trashFiles('me', 'area', ['note']);
+    },
+  ],
+  [
+    'the server has the move to Trash',
+    async (store: LocalStore) => {
+      const [entry] = await store.trashFiles('me', 'area', ['note']);
+      assert.ok(entry);
+      const { mutationId, revisions } = entry.input;
+      await store.acknowledge('me', [
+        {
+          mutationId,
+          revisionIds: revisions.map(({ id }) => id),
+          cursor: '1',
+          superseded: [],
+          revisions: revisions.map((revision) => ({
+            revisionId: revision.id,
+            fileId: revision.fileId,
+            parents: revision.parents,
+            path: revision.path,
+            deleted: true,
+            digest: '',
+            size: 0,
+            actorAccountId: 'me',
+            serverTime: revision.clientTime,
+            message: null,
+            epoch: 1,
+            acceptedState: null,
+            merged: false,
+          })),
+        },
+      ]);
+    },
+  ],
+  ['another device moved the note to Trash', trashFromFeed],
+] as const)
+  await test(`Retry of refused words changes nothing while the note is in Trash: ${name}`, async (t) => {
+    const { place, park, save, rows } = await heldNote(t);
+    const { store } = place;
+    const row = await park(await save('Text one'));
+    await trash(store);
+    const before = await store.pending('me', 'area');
+
+    assert.deepEqual(await retryWords(place, row), {
+      problem: 'The note is in Trash. Restore it, or select Save as new note.',
+      done: '',
+    });
+    assert.deepEqual(await store.pending('me', 'area'), before);
+    assert.equal(await rows(), 1);
+    const noOpenNote = { save: async () => {}, unwritten: () => false };
+    assert.equal(
+      await findWaitingWork(store, place, false, noOpenNote),
+      'unsent',
+    );
+
+    assert.equal(await keepParkedAsNote(place, row), 'Plan (recovered)');
+    const last = (await store.pending('me', 'area')).at(-1)?.input.revisions[0];
+    assert.ok(last);
+    assert.notEqual(last.fileId, 'note');
+    assert.equal(
+      await store.readRevisionText('me', 'area', last.id),
+      'Text one',
+    );
+    assert.equal(await rows(), 0);
+  });
