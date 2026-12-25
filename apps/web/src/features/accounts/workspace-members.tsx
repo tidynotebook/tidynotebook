@@ -59,6 +59,7 @@ import { useNow } from '../../shell/now.ts';
 import { initialOf } from '../../lib/initial.ts';
 import { portalRoute } from '../../lib/portal-route.ts';
 import {
+  invitations,
   retainInviteSeatQuote,
   splitInviteAddresses,
   type InviteSeatQuote,
@@ -652,8 +653,7 @@ function WorkspaceSeatStatus({
             {text}
           </span>
           <span className="text-secondary text-muted whitespace-nowrap">
-            {seats.pendingInvites} open{' '}
-            {seats.pendingInvites === 1 ? 'invitation' : 'invitations'}
+            {invitations(seats.pendingInvites, 'open')}
           </span>
         </Inline>
         {portal}
@@ -864,7 +864,7 @@ function InvitePeople({
       title={
         results === null
           ? `Invite people to ${workspaceName}`
-          : `${created} ${created === 1 ? 'invitation' : 'invitations'} created`
+          : `${invitations(created)} created`
       }
       onClose={close}
       titleDivider={false}
@@ -951,9 +951,7 @@ function InvitePeople({
                 emails.length > 20
               }
             >
-              {validCount <= 1
-                ? 'Send invitation'
-                : `Send ${validCount} invitations`}
+              Send {validCount <= 1 ? 'invitation' : invitations(validCount)}
             </Button>
           ) : (
             <Button variant="primary" onClick={close}>
