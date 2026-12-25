@@ -15,8 +15,6 @@ import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
-import { taskWordsWait } from '../features/tasks/coming-task.ts';
-import { noteWordsWait } from '../lib/note-typing.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
 import {
   findWaitingWork,
@@ -26,6 +24,7 @@ import {
 } from '../lib/waiting-words.ts';
 import type { Besides } from './sign-out-question.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
+import { wordsOnScreenWait } from './words-on-screen.ts';
 
 /**
  * Sign out of the account menu: `start` checks the waiting saves and signs
@@ -64,8 +63,7 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         {
           save: saveOpenNotes,
-          unwritten: () =>
-            hasUnwrittenWords() || taskWordsWait() || noteWordsWait(),
+          unwritten: () => hasUnwrittenWords() || wordsOnScreenWait(),
           images: imageQueue,
         },
       );
