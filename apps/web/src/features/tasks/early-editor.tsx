@@ -17,7 +17,8 @@ import {
   taskTitleMatchClasses,
 } from '@tidynotebook/ui';
 import type { Task } from '@tidynotebook/core';
-import { takeComingTask, taskWordsWait } from './coming-task.ts';
+import { isTaskComing, strandText, takeComingTask } from './coming-task.ts';
+import type { TaskPlace } from './unsaved-tasks.ts';
 import { TaskCheck } from './task-facts.tsx';
 import { mayTakeFocus } from './task-focus.ts';
 import { DescriptionField } from './description-field.tsx';
@@ -119,22 +120,52 @@ function EarlyName({
   );
 }
 
+function EarlyButtons({
+  task,
+  canSave,
+  cancel,
+}: {
+  task: Task | undefined;
+  canSave: boolean;
+  cancel: () => void;
+}) {
+  return (
+    <>
+      {/* The options of the full editor have their own line on a phone. */}
+      <Inline padY={task ? { fine: 1, coarse: 0 } : 1} className="md:hidden">
+        <div className="h-7 coarse:h-touch-target" />
+      </Inline>
+      <Inline gap={2} pad={2} justify="end" className="md:grow">
+        <Button variant="ghost" onClick={cancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={!canSave}>
+          {task ? 'Save' : 'Add task'}
+        </Button>
+      </Inline>
+    </>
+  );
+}
+
 /**
  * The name field of a task while the code of the full editor loads. It is
  * there at once, so the keys of a person have a place, and Enter adds a task.
  */
 export function EarlyEditor({
   task,
+  place,
   words,
   focus,
   load,
   isReady,
   ready,
   enter,
+  leave,
   close,
 }: {
   /** The task of the row, or nothing for a new task. */
   task?: Task;
+  place: TaskPlace;
   /** The first words of the field. */
   words: Words;
   /** Whether the field takes the focus, so a touch opens no keyboard. */
@@ -145,13 +176,15 @@ export function EarlyEditor({
   ready: (typed: EarlyText) => void;
   /** Enter ends each of the lines. The description is of the first one. */
   enter: (lines: readonly string[], description: string) => void;
+  /** The field goes away with these words. */
+  leave?: (text: string, description: string) => void;
   close: (restoreFocus: boolean) => void;
 }) {
   const { field, details, text, description, setText, setDescription, typed } =
     useTypedText(words);
   const [isComposing, setComposing] = useState(false);
   // The words of a command in the search come first.
-  const [waits, setWaits] = useState(() => !task && taskWordsWait());
+  const [waits, setWaits] = useState(() => !task && isTaskComing(place));
 
   function add() {
     if (!text.trim()) {
@@ -167,8 +200,11 @@ export function EarlyEditor({
   }
   const take = useEffectEvent(async (isOpen: () => boolean) => {
     if (!waits) return;
-    const held = await takeComingTask(!words.title);
-    if (!isOpen()) return;
+    const held = await takeComingTask(place, !words.title);
+    if (!isOpen()) {
+      strandText(place, held.text);
+      return;
+    }
     const lines = (words.title + held.text).split('\n');
     const last = lines.pop() ?? '';
     if (lines.length) enter(lines, description);
@@ -184,14 +220,14 @@ export function EarlyEditor({
     });
     if (held.hadFocus) field.current?.focus();
   });
-  const place = useEffectEvent(() => {
+  const putCaret = useEffectEvent(() => {
     if (focus && mayTakeFocus()) field.current?.focus();
     const { length } = words.title;
     field.current?.setSelectionRange(length, length);
   });
   useLayoutEffect(() => {
     let open = true;
-    place();
+    putCaret();
     void take(() => open);
     return () => {
       open = false;
@@ -203,7 +239,11 @@ export function EarlyEditor({
     if (canReplace) replace();
   }, [canReplace]);
   const start = useEffectEvent(load);
-  useEffect(() => start(), []);
+  const end = useEffectEvent(() => leave?.(text, description));
+  useEffect(() => {
+    start();
+    return () => end();
+  }, []);
   useDoublePress(field);
 
   return (
@@ -264,18 +304,11 @@ export function EarlyEditor({
           />
         </Stack>
       </Inline>
-      {/* The options of the full editor have their own line on a phone. */}
-      <Inline padY={task ? { fine: 1, coarse: 0 } : 1} className="md:hidden">
-        <div className="h-7 coarse:h-touch-target" />
-      </Inline>
-      <Inline gap={2} pad={2} justify="end" className="md:grow">
-        <Button variant="ghost" onClick={() => close(true)}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!text.trim()}>
-          {task ? 'Save' : 'Add task'}
-        </Button>
-      </Inline>
+      <EarlyButtons
+        task={task}
+        canSave={!!text.trim()}
+        cancel={() => close(true)}
+      />
     </Card>
   );
 }

@@ -1,8 +1,15 @@
 /**
- * The words of new tasks that have no field yet: the ones after "Add task" in
- * the search, until the page of tasks is there, and the stranded ones, which a
- * message shows and the next add line gets.
+ * The words after "Add task" in the search, until the page of tasks is there.
+ * The next add line gets the ones that no page took.
  */
+import {
+  dropStrandedTasks,
+  isTaskPlace,
+  strandTask,
+  strandedTasks,
+  unsavedTasksWait,
+  type TaskPlace,
+} from './unsaved-tasks.ts';
 
 export type ComingTask = {
   readonly text: string;
@@ -12,7 +19,8 @@ export type ComingTask = {
 };
 
 /** The hidden field of a command, as `hold-coming-task.ts` makes it. */
-export type Coming = {
+export type Coming = TaskPlace & {
+  readonly text: () => string;
   readonly path: string;
   /** Waits until no input method is in the middle of a word. */
   readonly settled: () => Promise<void>;
@@ -20,38 +28,6 @@ export type Coming = {
 };
 
 let coming: Coming | null = null;
-let stranded = '';
-const listeners = new Set<() => void>();
-
-export const strandedTask = (): string => stranded;
-
-export function onStrandedTask(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-
-export function strandTask(words: string): void {
-  stranded = words;
-  for (const listener of listeners) listener();
-}
-
-/** Keeps the words of tasks that the page could not add. */
-export function giveBackTask(words: string): void {
-  if (words.trim()) strandTask(stranded + (stranded && '\n') + words);
-}
-
-export type TaskWords = {
-  readonly line: string;
-  readonly description: string;
-};
-
-/** All words of a task, in one line. */
-export const wordsOfTask = ({ line, description }: TaskWords): string =>
-  `${line} ${description}`.replace(/\s+/g, ' ').trim();
-
-/** Keeps tasks that ended with Enter. The next add line saves them. */
-export const giveBackTasks = (tasks: readonly TaskWords[]): void =>
-  giveBackTask(tasks.map(wordsOfTask).join('\n') + '\n');
 
 function end(): ComingTask | undefined {
   const last = coming;
@@ -59,9 +35,18 @@ function end(): ComingTask | undefined {
   return last?.end();
 }
 
+/** Keeps words for the next add line of the workspace. */
+export const strandText = (
+  { accountId, workspaceId }: TaskPlace,
+  line: string,
+  description = '',
+): void => strandTask({ accountId, workspaceId, line, description });
+
 /** Ends the command, unless `pathname` is its own page. */
 export function leaveComingTask(pathname?: string): void {
-  if (coming?.path !== pathname) giveBackTask(end()?.text ?? '');
+  if (!coming || coming.path === pathname) return;
+  const place = coming;
+  strandText(place, end()?.text ?? '');
 }
 
 /** Only one command waits at a time. */
@@ -70,15 +55,41 @@ export function setComingTask(next: Coming): void {
   coming = next;
 }
 
+/** The words with no Enter that wait for the next add line. */
+const strandedText = (place: TaskPlace) =>
+  strandedTasks().filter(
+    (task) =>
+      isTaskPlace(task, place) && !task.isEdit && !task.ended && !task.again,
+  );
+
+const comesTo = (place: TaskPlace): boolean =>
+  coming !== null && isTaskPlace(coming, place);
+
 /** Whether a field has words to take before it can take keys of its own. */
-export const taskWordsWait = (): boolean => coming !== null || stranded !== '';
+export const isTaskComing = (place: TaskPlace): boolean =>
+  comesTo(place) || strandedText(place).length > 0;
+
+/** Whether words of tasks wait that no store holds. */
+export const taskWordsWait = (): boolean =>
+  unsavedTasksWait() || !!coming?.text().trim();
 
 /** Takes the words. A field with words of its own takes no stranded ones. */
-export async function takeComingTask(isBlank: boolean): Promise<ComingTask> {
-  await coming?.settled();
-  const taken = end();
+export async function takeComingTask(
+  place: TaskPlace,
+  isBlank: boolean,
+): Promise<ComingTask> {
+  if (comesTo(place)) await coming?.settled();
+  const taken = comesTo(place) ? end() : undefined;
   if (taken) return taken;
-  const text = isBlank ? stranded : '';
-  if (text) strandTask('');
-  return { text, isLeft: false, hadFocus: false };
+  const tasks = isBlank ? strandedText(place) : [];
+  dropStrandedTasks(tasks);
+  return {
+    text: tasks
+      .map(({ line, description }) =>
+        `${line} ${description.replace(/\s+/g, ' ')}`.trimEnd(),
+      )
+      .join('\n'),
+    isLeft: false,
+    hadFocus: false,
+  };
 }

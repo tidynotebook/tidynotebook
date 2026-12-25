@@ -7,11 +7,11 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 import { useWorkspace } from '../app/workspace.ts';
+import { leaveComingTask } from '../features/tasks/coming-task.ts';
 import {
-  leaveComingTask,
-  onStrandedTask,
-  strandedTask,
-} from '../features/tasks/coming-task.ts';
+  onStrandedTasks,
+  strandedTasks,
+} from '../features/tasks/unsaved-tasks.ts';
 import { useSession } from '../app/session.ts';
 import {
   onSecondDayNotes,
@@ -34,19 +34,22 @@ export function WorkspaceToasts({
   const { pathname } = location;
   const state: unknown = location.state;
   useEffect(() => leaveComingTask(pathname), [pathname]);
-  const task = useSyncExternalStore(onStrandedTask, strandedTask);
+  const unsaved = useSyncExternalStore(onStrandedTasks, strandedTasks);
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
   const returned = useReturnedNotes(workspaceId);
   const accountId = useSession().account?.accountId ?? '';
+  const tasks = unsaved.filter(
+    (task) => task.accountId === accountId && task.workspaceId === workspaceId,
+  );
   const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
     storedSecondDayNotes(accountId, workspaceId),
   );
   if (
     !joined &&
     !changed.visible &&
-    !task &&
+    tasks.length === 0 &&
     recoveryNotice == null &&
     returned.count === 0 &&
     dayNotes === ''
@@ -56,7 +59,7 @@ export function WorkspaceToasts({
     <Suspense>
       <Toasts
         workspaceId={workspaceId}
-        task={task}
+        tasks={tasks}
         dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
         returned={returned}

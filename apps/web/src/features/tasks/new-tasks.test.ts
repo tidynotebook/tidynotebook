@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
 import type { AddTaskEvent } from './add-task.ts';
-import { strandTask, strandedTask } from './coming-task.ts';
 import { newTaskBody } from './input.ts';
 import { saveTask, type LivePage, type SavingPage } from './new-tasks.ts';
+import {
+  dropStrandedTasks,
+  keepTasksOf,
+  strandedTasks,
+  unsavedTasksWait,
+  wordsOfTasks,
+} from './unsaved-tasks.ts';
+
+Object.defineProperty(globalThis, 'window', { value: new EventTarget() });
 
 /** A list whose saves end when the test says so. */
 function list() {
@@ -17,9 +25,19 @@ function list() {
     workspaceId: 'workspace',
     list: { id: 'inbox' },
     scope: { all: false },
-    view: { zone: 'UTC', zoneOf: () => 'UTC', lastRead },
+    view: { zone: 'UTC', zoneOf: () => 'UTC', lastRead, role: 'owner' },
     selection: { show: () => undefined },
-    add: { open: true, send: (event: AddTaskEvent) => events.push(event) },
+    add: {
+      open: true,
+      early: {
+        text: '',
+        description: '',
+        inDescription: false,
+        from: 0,
+        to: 0,
+      },
+      send: (event: AddTaskEvent) => events.push(event),
+    },
     commands: {
       create: (_: string, body: CreateTaskInput) => {
         tries.push(body);
@@ -50,7 +68,14 @@ function list() {
         priority: 4,
         assigneeId: 'me',
       });
-      saveTask(page, live, 'workspace', body, { line, description: '' }, saved);
+      saveTask(
+        page,
+        live,
+        'workspace',
+        body,
+        { accountId: 'me', workspaceId: 'workspace', line, description: '' },
+        saved,
+      );
     },
     end: async (failure?: Error) => {
       await settled();
@@ -65,7 +90,12 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 const names = (tries: readonly CreateTaskInput[]) =>
   tries.map(({ title }) => title);
 
-beforeEach(() => strandTask(''));
+const waiting = () => wordsOfTasks(strandedTasks());
+
+beforeEach(() => {
+  keepTasksOf('me');
+  dropStrandedTasks(strandedTasks());
+});
 
 await test('tasks save one after the other', async () => {
   const { add, end, tries, events } = list();
@@ -102,15 +132,23 @@ await test('a failed task stays beside the field and saves again as the same tas
   await end();
   assert.equal(tries[2], tries[0]);
   assert.equal(saves, 1);
-  assert.equal(strandedTask(), '');
+  assert.equal(waiting(), '');
 });
 
 await test('a task that fails after the person left waits for the next line', async () => {
-  const { add, end, live } = list();
+  const { add, end, live, tries } = list();
   add('Alpha');
   live.current = null;
+  assert.equal(unsavedTasksWait(), true);
   await end(new Error('Full'));
-  assert.equal(strandedTask(), 'Alpha\n');
+  assert.equal(waiting(), '"Alpha"');
+  const [task] = strandedTasks();
+  assert.ok(task?.again);
+  dropStrandedTasks([task]);
+  task.again();
+  await end();
+  assert.equal(tries[1], tries[0]);
+  assert.equal(unsavedTasksWait(), false);
 });
 
 await test('a slow read of the list does not hold the next save', async () => {
@@ -122,4 +160,14 @@ await test('a slow read of the list does not hold the next save', async () => {
   await settled();
   assert.deepEqual(names(tries), ['Alpha', 'Bravo']);
   await end();
+});
+
+await test('a task that fails after a sign-out goes away', async () => {
+  const { add, end, live } = list();
+  add('Alpha');
+  live.current = null;
+  keepTasksOf('mia');
+  await end(new Error('Closed'));
+  assert.equal(waiting(), '');
+  assert.equal(unsavedTasksWait(), false);
 });

@@ -3,11 +3,16 @@
  * types the next task, closes the line or opens another list.
  */
 import type { RefObject } from 'react';
-import { floatingTimeAt, type Role } from '@tidynotebook/core';
+import type { Role } from '@tidynotebook/core';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
-import { giveBackTasks, type TaskWords } from './coming-task.ts';
 import { newTaskDestination } from './input.ts';
 import { lineTask } from './line-task.ts';
+import {
+  holdTask,
+  settleTask,
+  strandTask,
+  type UnsavedTask,
+} from './unsaved-tasks.ts';
 import type { WaitingLine } from './use-early-lines.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -15,9 +20,12 @@ import type { TaskListModel } from './use-task-list.ts';
 export type SavingPage = Pick<TaskListModel, 'accountId' | 'workspaceId'> & {
   readonly list: Pick<TaskListModel['list'], 'id'>;
   readonly scope: Pick<TaskListModel['scope'], 'all'>;
-  readonly view: Pick<TaskListModel['view'], 'zone' | 'zoneOf' | 'lastRead'>;
+  readonly view: Pick<
+    TaskListModel['view'],
+    'zone' | 'zoneOf' | 'lastRead' | 'role'
+  >;
   readonly selection: Pick<TaskListModel['selection'], 'show'>;
-  readonly add: Pick<TaskListModel['add'], 'open' | 'send'>;
+  readonly add: Pick<TaskListModel['add'], 'open' | 'early' | 'send'>;
   readonly commands: Pick<TaskListModel['commands'], 'create'>;
 };
 
@@ -39,14 +47,6 @@ export function editorBase({ accountId, view }: TaskListModel) {
     }
   );
 }
-
-/** The day of a new task in this list, or nothing. */
-export const dayOfList = (
-  { add, list, view }: TaskListModel,
-  instant: number,
-): string =>
-  add.date ||
-  (list.id === 'today' ? floatingTimeAt(instant, view.zone).date : '');
 
 let last: Promise<void> = Promise.resolve();
 
@@ -80,31 +80,38 @@ async function showTask(
   });
 }
 
-/** Saves a task. The add line shows its `words` after a failure. */
+/** Saves a task. The add line shows its words after a failure. */
 export function saveTask(
   page: Pick<SavingPage, 'commands'>,
   live: LivePage,
   target: string,
   body: CreateTaskInput,
-  words: TaskWords,
+  task: UnsavedTask,
   saved: (() => void) | undefined,
 ): void {
+  holdTask(task);
   const turn: Promise<void> = last.then(async () => {
     let role: Role;
     try {
       role = await page.commands.create(target, body);
     } catch {
-      if (live.current?.add.open)
-        live.current.add.send({
-          type: 'failed',
-          task: {
-            ...words,
-            again: () => saveTask(page, live, target, body, words, saved),
-          },
-        });
-      else giveBackTasks([words]);
+      const failed = {
+        ...task,
+        again: () => {
+          settleTask(failed);
+          saveTask(page, live, target, body, task, saved);
+        },
+      };
+      settleTask(task);
+      holdTask(failed);
+      // Only the full editor has the message beside the field.
+      const { add, view } = live.current ?? {};
+      if (add?.open && add.early && view?.role !== 'viewer')
+        add.send({ type: 'failed', task: failed });
+      else strandTask(failed);
       return;
     }
+    settleTask(task);
     saved?.();
     // The next save does not wait for the list.
     if (last === turn) void showTask(live, target, body, role);
@@ -122,13 +129,14 @@ export function saveLines(
   const base = editorBase(page);
   if (!base) return;
   const people = directory.get(workspaceId);
-  for (const { line, description, instant, saved } of lines)
+  for (const task of lines) {
+    const { line, description, ended } = task;
     saveTask(
       page,
       live,
       workspaceId,
       lineTask(
-        { line, description, instant, day: dayOfList(page, instant) },
+        { line, description, instant: ended.instant, day: ended.day },
         {
           accountId: base.accountId,
           deviceId: base.deviceId,
@@ -136,7 +144,8 @@ export function saveLines(
           members: people?.length ? people : [base.self],
         },
       ),
-      { line, description },
-      saved,
+      task,
+      ended.saved,
     );
+  }
 }

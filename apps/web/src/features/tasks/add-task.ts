@@ -1,10 +1,10 @@
 /** The line that adds tasks to a list. */
 import type { EarlyText } from './early-editor.tsx';
 import type { newTaskDestination } from './input.ts';
-import type { TaskWords } from './coming-task.ts';
+import type { UnsavedTask } from './unsaved-tasks.ts';
 
 /** A task that the device could not save. */
-export type FailedTask = TaskWords & { readonly again: () => void };
+export type FailedTask = UnsavedTask & { readonly again: () => void };
 
 export type AddTaskState = {
   readonly open: boolean;

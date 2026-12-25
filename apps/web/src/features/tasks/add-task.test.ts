@@ -45,8 +45,9 @@ await test('a task added in the small editor does not end it', () => {
 
 await test('failed tasks stay beside the field until the next try', () => {
   const again = () => undefined;
-  const first = { line: 'First', description: '', again };
-  const second = { line: 'Second', description: 'Words', again };
+  const place = { accountId: 'me', workspaceId: 'workspace' };
+  const first = { ...place, line: 'First', description: '', again };
+  const second = { ...place, line: 'Second', description: 'Words', again };
   let state = addTaskReducer(closedAddTask, { type: 'open' });
   state = addTaskReducer(state, { type: 'ready', early });
   state = addTaskReducer(state, { type: 'failed', task: first });

@@ -36,6 +36,8 @@ import {
 } from './app/workspace-list.ts';
 import { useWorkspaceLoader } from './app/workspace-loader.ts';
 import { StoreContext } from './app/store-context.ts';
+import { leaveComingTask } from './features/tasks/coming-task.ts';
+import { keepTasksOf } from './features/tasks/unsaved-tasks.ts';
 import { useStoreLoader, useIdleAccountReset } from './app/store-loader.ts';
 import { ThemeContext } from './app/theme-context.ts';
 import { useThemeLoader } from './app/theme-loader.ts';
@@ -287,5 +289,9 @@ function SessionScope({
   readonly accountKey: string;
   readonly children: ReactNode;
 }): ReactNode {
+  useEffect(() => {
+    leaveComingTask();
+    keepTasksOf(accountKey);
+  }, [accountKey]);
   return <Fragment key={accountKey}>{children}</Fragment>;
 }

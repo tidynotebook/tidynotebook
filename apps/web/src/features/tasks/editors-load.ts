@@ -10,6 +10,8 @@ const loadEditors = createModuleLoad(async () => {
   const [editors] = await Promise.all([
     import('./task-editing.ts'),
     import('./parser.ts').then((parser) => parser.prepareTaskParser()),
+    // The list needs it after the first save, also with no connection then.
+    import('./pending-commands.ts').catch(() => null),
   ]);
   loaded = editors;
   return editors;

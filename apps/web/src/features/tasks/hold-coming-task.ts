@@ -1,5 +1,6 @@
 import { holdTyping } from '@tidynotebook/ui';
 import { leaveComingTask, setComingTask } from './coming-task.ts';
+import { taskOwner } from './unsaved-tasks.ts';
 
 /** After this time the person gets the focus back, and a message. */
 const waitLimitMs = 10_000;
@@ -33,6 +34,9 @@ export function holdComingTask(address: string, open: () => void): void {
   const limit = setTimeout(leaveComingTask, waitLimitMs);
   setComingTask({
     path,
+    accountId: taskOwner(),
+    workspaceId: /^\/w\/([^/]+)/.exec(path)?.[1] ?? '',
+    text: () => left ?? typing.field.value,
     settled: typing.settled,
     end() {
       clearTimeout(limit);

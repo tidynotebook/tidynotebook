@@ -1,16 +1,28 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { giveBackTasks } from './coming-task.ts';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { floatingTimeAt } from '@tidynotebook/core';
+import { strandText } from './coming-task.ts';
 import { editorsKey } from './editors-load.ts';
+import {
+  dropStrandedTasks,
+  holdTask,
+  isTaskPlace,
+  strandTask,
+  strandedTasks,
+  wordsOfTasks,
+  type UnsavedTask,
+} from './unsaved-tasks.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** A line that the person ended with Enter in the small editor. */
-export type WaitingLine = {
-  readonly line: string;
-  readonly description: string;
-  readonly instant: number;
-  /** Runs after its save. */
-  readonly saved: (() => void) | undefined;
-};
+export type WaitingLine = UnsavedTask & Required<Pick<UnsavedTask, 'ended'>>;
+
+/** The day of a new task in this list, or nothing. */
+export const dayOfList = (
+  { add, list, view }: TaskListModel,
+  instant: number,
+): string =>
+  add.date ||
+  (list.id === 'today' ? floatingTimeAt(instant, view.zone).date : '');
 
 /** The lines that wait for the store or for the code that saves them. */
 export function useEarlyLines(page: TaskListModel) {
@@ -26,11 +38,12 @@ export function useEarlyLines(page: TaskListModel) {
       !live.current ||
       page.view.role === 'viewer' ||
       (canCreate && !live.current.add.open)
-    )
-      giveBackTasks(waiting.current.splice(0));
-    else if (canCreate && waiting.current.length)
+    ) {
+      waiting.current.splice(0).forEach(strandTask);
+      live.current?.settle(editorsKey);
+    } else if (canCreate && waiting.current.length)
       page.fail(
-        `Not added yet: ${waiting.current.map(({ line }) => `"${line.trim()}"`).join(', ')}. The task editor could not load. Check the connection and press Enter to try again.`,
+        `Not added yet: ${wordsOfTasks(waiting.current)}. The task editor could not load. Check the connection and press Enter to try again.`,
         editorsKey,
       );
   }
@@ -46,9 +59,31 @@ export function useEarlyLines(page: TaskListModel) {
     },
     [],
   );
+  const { accountId, workspaceId, settle } = page;
+  const { open } = page.add;
+  /** The lines of an earlier add line, which ended with Enter. */
+  const takeEnded = useEffectEvent(() => {
+    const found = strandedTasks().filter(
+      (task) =>
+        isTaskPlace(task, { accountId, workspaceId }) &&
+        (task.ended ?? task.again),
+    );
+    dropStrandedTasks(found);
+    for (const { ended, again, ...task } of found)
+      if (again) again();
+      else if (ended) waitFor({ ...task, ended });
+  });
+  const settleCode = useEffectEvent(() => settle(editorsKey));
   useEffect(() => {
+    if (open && canCreate) takeEnded();
     void newest.current();
-  }, [canCreate, page.add.open, page.view.role]);
+    if (!open) settleCode();
+  }, [canCreate, open, page.view.role]);
+
+  function waitFor(line: WaitingLine): void {
+    holdTask(line);
+    waiting.current.push(line);
+  }
 
   return {
     live,
@@ -56,18 +91,29 @@ export function useEarlyLines(page: TaskListModel) {
     load: (): void => {
       void (waiting.current.length ? flush() : page.code.load());
     },
+    /** Keeps the text of a person who can no longer write here. */
+    leave: (text: string, description: string): void => {
+      if (live.current?.view.role === 'viewer')
+        strandText({ accountId, workspaceId }, text, description);
+    },
     add: (lines: readonly string[], description: string): void => {
       const { send, saved } = page.add;
-      waiting.current.push(
-        ...lines
-          .filter((line) => line.trim())
-          .map((line, index) => ({
+      const instant = Date.now();
+      lines
+        .filter((line) => line.trim())
+        .forEach((line, index) =>
+          waitFor({
+            accountId,
+            workspaceId,
             line,
             description: index ? '' : description,
-            instant: Date.now(),
-            saved: index ? undefined : saved,
-          })),
-      );
+            ended: {
+              instant,
+              day: dayOfList(page, instant),
+              saved: index ? undefined : saved,
+            },
+          }),
+        );
       send({ type: 'added' });
       void flush();
     },

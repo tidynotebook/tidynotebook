@@ -4,8 +4,9 @@ import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
 import { FailedTasks } from './failed-tasks.tsx';
 import type { TaskRow } from './lists.ts';
-import { dayOfList, editorBase, saveTask, type LivePage } from './new-tasks.ts';
+import { editorBase, saveTask, type LivePage } from './new-tasks.ts';
 import { mayTakeFocus } from './task-focus.ts';
+import { dayOfList } from './use-early-lines.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -48,7 +49,18 @@ export function TaskAddLine({
       initialDate={dayOfList(page, page.now)}
       close={add.close}
       save={(target, body, words) => {
-        saveTask(page, live, target, body, words, add.saved);
+        saveTask(
+          page,
+          live,
+          target,
+          body,
+          {
+            ...words,
+            accountId: page.accountId,
+            workspaceId: page.workspaceId,
+          },
+          add.saved,
+        );
         add.send({ type: 'added' });
       }}
       keep={page.commands.create}
@@ -97,9 +109,10 @@ export function TaskRowEditor({
         side.open?.(opener, field ? taskPanelFieldId(field, task) : undefined)
       }
       moreDetails={!side.visible || side.overlay}
+      focus={!editor.edit.early || mayTakeFocus('[aria-label="Edit task"]')}
       focusTitle={editor.edit.focusTitle}
       caret={editor.edit.early}
-      isDone={editor.edit.isDone}
+      isDone={!!editor.edit.done}
       selected={page.selected ? taskKey(page.selected) === key : false}
     />
   );

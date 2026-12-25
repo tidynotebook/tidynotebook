@@ -56,7 +56,7 @@ import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
 import { placeCaret } from './place-caret.ts';
-import type { TaskWords } from './coming-task.ts';
+import type { TaskWords } from './unsaved-tasks.ts';
 import { usePressOutside } from './use-press-outside.ts';
 import { DescriptionField } from './description-field.tsx';
 import { editorCard } from './editor-card.ts';
@@ -414,7 +414,7 @@ function TaskEditor({
     if (existing?.isDone) void add();
     // A touch opens the editor with no on-screen keyboard. A tap on a field
     // then puts the caret there.
-    if (existing?.focusTitle === false)
+    if (focus && existing?.focusTitle === false)
       editor.current?.focus({ preventScroll: true });
     placeCaret(field, details.current, caret);
   });
@@ -538,7 +538,7 @@ function TaskEditor({
             change={changeTitle}
             keepAsText={keepAsText}
             memberName={name}
-            autoFocus={existing?.focusTitle ?? focus}
+            autoFocus={focus && existing?.focusTitle !== false}
             readOnly={saving}
           />
           <DescriptionField
