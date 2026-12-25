@@ -1016,7 +1016,6 @@ async function randomDay(
         assert.ok(
           own.isOpen ||
             own.isOnOpen ||
-            typed.get(own.follows ?? '')?.isBehind ||
             [...foreign.keys(), ...partial].some((revision) =>
               fields.some((field) => revision > seen(field)),
             ) ||
@@ -1190,7 +1189,7 @@ async function randomDay(
       fields,
       before: now,
       known: only(knownOf(now), fields),
-      isOnOpen: isOnOpen(now, fields),
+      isOnOpen: last.isBehind === true || isOnOpen(now, fields),
       follows: id,
     });
     await app.edit(`undo-${id}`, fields, id, last.before);
@@ -1213,7 +1212,9 @@ async function randomDay(
         fields,
         before: first,
         known: only(knownOf(shown), fields),
-        isOnOpen: isOnOpen(shown, fields),
+        isOnOpen:
+          typed.get(follows ?? '')?.isBehind === true ||
+          isOnOpen(shown, fields),
         ...(follows !== undefined && { follows }),
         isOfMany: true,
       });
@@ -1328,9 +1329,20 @@ async function randomDay(
   ) => {
     const task = of(id);
     const { task: stored, fieldRevisions } = app.serverFor(id);
+    // The person knows the own words that the server stored with no answer.
+    const isOwn = (field: string) =>
+      [...task.stored].some((row) => {
+        const fields = typed.get(row)?.fields ?? {};
+        return (
+          field in fields &&
+          JSON.stringify(Reflect.get(fields, field)) ===
+            JSON.stringify(Reflect.get(stored, field))
+        );
+      });
     const isKept = (field: string) =>
+      !isOwn(field) &&
       JSON.stringify(Reflect.get(device, field)) !==
-      JSON.stringify(Reflect.get(stored, field));
+        JSON.stringify(Reflect.get(stored, field));
     const isBack = (field: (typeof fieldNames)[number]) =>
       isRecorded && fieldRevisions[field] === stored.revision;
     const lastForeign = (field: string) =>
@@ -1366,6 +1378,19 @@ async function randomDay(
       if (one && Object.values(known).some((at) => at < device.revision))
         typed.set(change, { ...one, isBehind: true });
       task.answered.set(change, moved(known));
+    }
+    // The undo of such a change, and what waits on top of it.
+    const unsure = new Set<string>();
+    for (const [change, one] of typed) {
+      if (one.taskId !== id || task.answered.has(change)) continue;
+      const fields = Object.keys(one.fields);
+      if (
+        !typed.get(one.follows ?? '')?.isBehind &&
+        !fields.some((field) => unsure.has(field))
+      )
+        continue;
+      for (const field of fields) unsure.add(field);
+      typed.set(change, { ...one, isOnOpen: true });
     }
     if (editor !== null && id === 'task')
       editor = { ...editor, known: moved(editor.known) };
