@@ -116,7 +116,10 @@ await test('a change without words says what it does, and a conflict names the f
   );
   assert.equal(title, 'Task change');
   assert.deepEqual(lines, ['Move the task to Trash']);
-  assert.equal(cause, 'Changed on another device: name, assignee.');
+  assert.equal(
+    cause,
+    'Changed in another tab or on another device: name, assignee.',
+  );
 });
 
 await test('a refused new task also shows the later words that wait for it', () => {
@@ -200,10 +203,14 @@ await test('a conflict can come from another person only when there is one', () 
       [],
       members,
     );
-  assert.equal(wordsFor([ana]).cause, 'Changed on another device: assignee.');
+  assert.equal(
+    wordsFor([ana]).cause,
+    'Changed in another tab or on another device: assignee.',
+  );
   assert.deepEqual(wordsFor([ana, mia]), {
     title: 'Call the bank',
     lines: ['Assignee: Mia'],
-    cause: 'Changed by another person or on another device: assignee.',
+    cause:
+      'Changed by another person, in another tab or on another device: assignee.',
   });
 });

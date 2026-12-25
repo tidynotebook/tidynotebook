@@ -185,7 +185,7 @@ export function taskChangeWords(
     ),
     cause: conflicts.length
       ? // The server does not say who made the other change.
-        `Changed ${members.length > 1 ? 'by another person or ' : ''}on another device: ${conflicts.map(fieldName).join(', ')}.`
+        `Changed ${members.length > 1 ? 'by another person, ' : ''}in another tab or on another device: ${conflicts.map(fieldName).join(', ')}.`
       : failed
         ? 'The server could not process this change after several tries.'
         : refusalCause({ command, refusal }, members),

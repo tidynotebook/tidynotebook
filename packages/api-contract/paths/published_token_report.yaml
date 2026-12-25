@@ -5,13 +5,16 @@ get:
     Answers one HTML document that the server builds, with no script. The
     form asks for a reason from a fixed list and an optional note. A token
     of a link that opens nothing answers the page of a link that is not
-    available, whatever the cause.
+    available, whatever the cause. The note and the ticket only make the
+    address of the way back to the shared page.
   tags:
     - published
   security: []
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
     - $ref: '../components/parameters/PublishedToken.yaml'
+    - $ref: '../components/parameters/PublishedNote.yaml'
+    - $ref: '../components/parameters/ReadingTicket.yaml'
   responses:
     '200':
       $ref: '../components/responses/PublishedPage.yaml'
