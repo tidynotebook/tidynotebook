@@ -1418,9 +1418,7 @@ function tableEditFilter(
     all.push({ from: fromA, to: toA, insert: inserted.toString() });
   });
   // A table ends on the line above an edit, and that line can have spaces.
-  const low = start.doc.lineAt(
-    Math.min(...all.map((change) => change.from)),
-  ).from;
+  const low = start.doc.lineAt(Math.min(...all.map(({ from }) => from))).from;
   const high = Math.max(...all.map((change) => change.to));
   const tables = tablesIn(start, Math.max(0, low - 1), high);
   if (tables.length === 0) return transaction;
