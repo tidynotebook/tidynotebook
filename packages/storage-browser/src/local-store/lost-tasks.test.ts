@@ -308,6 +308,24 @@ await test('an edit of a part that another person changed since then gives a con
   assert.deepEqual(await seenOf(store), [9, 1]);
 });
 
+await test('an own change that the backup holds without an answer gives no conflict', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'First', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  for (const [index, title] of ['Second', 'Third'].entries())
+    await store.tasks.enqueue(
+      ...place,
+      edit(title, 'plan', index + 6, { title }),
+    );
+  // The server stored "Second", and this device got no answer.
+  const stored = { ...known, title: 'Second', revision: 7 };
+  await takeSnapshot(store, '3', [itemOf(taskOf('plan', { revision: 5 }))], {
+    isRestored: true,
+  });
+  await settle(store, { taskId: 'plan', result: 'returned', task: stored });
+  assert.deepEqual(await fieldsOf(store), [{ title: 7 }, { title: 7 }]);
+});
+
 await test('a waiting change of two parts keeps what the person saw of each', async (t) => {
   const { store } = await openDevice(t);
   const known = taskOf('plan', { title: 'Mine', revision: 6 });

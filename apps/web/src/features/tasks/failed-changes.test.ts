@@ -817,6 +817,8 @@ type Typed = {
    * from before the one that the device gave back.
    */
   readonly isOnOpen?: boolean;
+  /** A restore moved the task after a newer change than this one. */
+  readonly isBehind?: boolean;
   /** Whether it is a part of one change of many tasks. */
   readonly isOfMany?: boolean;
   /** Whether it completes the task or takes a completion back. */
@@ -1014,6 +1016,7 @@ async function randomDay(
         assert.ok(
           own.isOpen ||
             own.isOnOpen ||
+            typed.get(own.follows ?? '')?.isBehind ||
             [...foreign.keys(), ...partial].some((revision) =>
               fields.some((field) => revision > seen(field)),
             ) ||
@@ -1358,8 +1361,12 @@ async function randomDay(
             isOnOpen: true,
           }),
         });
-    for (const [change, known] of task.answered)
+    for (const [change, known] of task.answered) {
+      const one = typed.get(change);
+      if (one && Object.values(known).some((at) => at < device.revision))
+        typed.set(change, { ...one, isBehind: true });
       task.answered.set(change, moved(known));
+    }
     if (editor !== null && id === 'task')
       editor = { ...editor, known: moved(editor.known) };
     const stays = (revision: number) => (field: (typeof fieldNames)[number]) =>

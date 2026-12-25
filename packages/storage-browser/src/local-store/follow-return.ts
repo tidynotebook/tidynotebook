@@ -26,7 +26,30 @@ export const waitingOf = async (
     ({ refusal }) => refusal === null,
   );
 
-function returnOf(device: Task, stored: Task): TaskReturn {
+/**
+ * True when a waiting edit of this device wrote the value. The server stored
+ * that edit before its backup and the answer did not arrive.
+ */
+const isOwnValue = (
+  rows: readonly TaskQueueRow[],
+  field: string,
+  value: unknown,
+): boolean =>
+  rows.some(({ command: { operation, body }, refusal, failed }) => {
+    if (operation !== 'updateTask' || body.command.kind !== 'edit')
+      return false;
+    if (refusal !== null && !failed) return false;
+    const own = new Map<string, unknown>(Object.entries(body.command.fields));
+    return (
+      own.has(field) && JSON.stringify(own.get(field)) === JSON.stringify(value)
+    );
+  });
+
+function returnOf(
+  device: Task,
+  stored: Task,
+  rows: readonly TaskQueueRow[],
+): TaskReturn {
   const after = new Map<string, unknown>(Object.entries(stored));
   return {
     from: device.revision,
@@ -34,7 +57,8 @@ function returnOf(device: Task, stored: Task): TaskReturn {
     kept: new Map(
       Object.entries(device).flatMap(([field, value]) =>
         field !== 'revision' &&
-        JSON.stringify(value) !== JSON.stringify(after.get(field))
+        JSON.stringify(value) !== JSON.stringify(after.get(field)) &&
+        !isOwnValue(rows, field, after.get(field))
           ? [[field, device.revision] as const]
           : [],
       ),
@@ -73,11 +97,11 @@ export async function followReturn(
   device: Task,
   stored: Task,
 ): Promise<void> {
-  const back = returnOf(device, stored);
-  const moved = (revision: number, field?: string): number =>
-    Math.min(sinceReturn(back, revision, field), back.to);
   // This gives a change of an earlier version of the app its `seen` first.
   const rows = await commandsOf(tables, partition, device.id);
+  const back = returnOf(device, stored, rows);
+  const moved = (revision: number, field?: string): number =>
+    Math.min(sinceReturn(back, revision, field), back.to);
   const undone = new Set<string>();
   for (const row of rows) {
     if (row.follows !== undefined) undone.add(row.follows);
