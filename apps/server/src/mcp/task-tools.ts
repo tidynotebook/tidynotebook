@@ -88,32 +88,20 @@ const taskFields = {
             weekdays: {
               type: 'array',
               items: { type: 'integer' },
-              description:
-                'For weekly, such as [1, 4]. Monday is 1 and Sunday is 7.',
+              description: 'Monday is 1 and Sunday is 7.',
             },
             on: {
               type: 'object',
-              description:
-                'For monthly: {"day":15}, {"day":"last"}, or {"ordinal":2,"weekday":1} for the second Monday. ordinal is 1 to 4 or "last".',
+              description: 'Monthly day, or ordinal and weekday.',
             },
-            month: { type: 'integer', description: 'For yearly, 1 to 12.' },
-            day: { type: 'integer', description: 'For yearly, 1 to 31.' },
+            month: { type: 'integer' },
+            day: { type: 'integer' },
           },
           ['frequency'],
         ),
-        anchor: {
-          type: 'string',
-          description:
-            'The date from which the repeat counts, such as 2026-03-02. Use the date of the deadline.',
-        },
-        interval: {
-          type: 'integer',
-          description: 'With weekly, 2 is each second week.',
-        },
-        until: {
-          type: 'string',
-          description: 'The last date, such as 2026-12-31.',
-        },
+        anchor: string,
+        interval: { type: 'integer' },
+        until: string,
       },
       ['pattern', 'anchor', 'interval'],
     ),
@@ -501,7 +489,7 @@ const createTask = taskWriteTool(
   {
     name: 'create_task',
     description:
-      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Priority 1 is the highest and 4 is the lowest. Use repeat.pattern.frequency with anchor date and interval. For a relative reminder, give the minutes before the deadline as a positive number. source.url is a complete web address. When you know the address of the app, give a task from a note the workspaceId of that note and the source.url https://<app>/w/<workspaceId>/notes/<fileId>. The app then shows the task with the note. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
+      'Create a task with a title in Personal unless you give workspaceId. Omit due for Inbox. Use due.date YYYY-MM-DD and due.time HH:mm in the assignee time zone, or your zone if unassigned. Priority 1 is the highest and 4 is the lowest. Use repeat.pattern.frequency with anchor date and interval. Example of a repeat on each second Monday: {"pattern":{"frequency":"weekly","weekdays":[1]},"anchor":"2026-03-02","interval":2}. For a relative reminder, give the minutes before the deadline as a positive number. source.url is a complete web address. When you know the address of the app, give a task from a note the workspaceId of that note and the source.url https://<app>/w/<workspaceId>/notes/<fileId>. The app then shows the task with the note. Give a requestId UUID and reuse the same input to retry a lost response. A stable source.key finds the same task from this app. Reminders can send task details to configured Slack or Discord channels. Reports invalid task fields or a workspace that you cannot change.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
