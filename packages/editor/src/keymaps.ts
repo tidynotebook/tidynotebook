@@ -51,6 +51,7 @@ import {
   tableSpec,
 } from './table-insert.ts';
 import { closeFenceSpec } from './fence-close.ts';
+import { indentOf, nestedIndent, parentIndent } from './list-depth.ts';
 import { parseListLine, type ListLine } from './list-line.ts';
 import { writeMarkerSpec } from './typed-markers.ts';
 
@@ -312,59 +313,6 @@ export function headingLevelSpec(
   }
   if (changes.length === 0) return null;
   return markerSpec(state, changes);
-}
-
-/** The leading white space of one line. */
-function indentOf(lineText: string): string {
-  return /^[ \t]*/.exec(lineText)?.[0] ?? '';
-}
-
-/**
- * The indentation that nests one list line under the item above it.
- *
- * CommonMark nests an item only when it starts at the content column of the
- * item above it, which is the width of that marker and its gap. For a `1. `
- * item that is three spaces, so the indent unit alone left an ordered item
- * where it was. The walk goes up past blank lines and deeper lines, which
- * belong to the item above, and stops at the first line that is not deeper.
- * That line is the sibling when it is a list line at the same indentation.
- * Returns `null` when no sibling is there, as for the first item of a list,
- * which nothing can nest under.
- */
-function nestedIndent(state: EditorState, number: number): string | null {
-  const indent = indentOf(state.doc.line(number).text);
-  if (indent.includes('\t')) return null;
-  for (let at = number - 1; at >= 1; at -= 1) {
-    const text = state.doc.line(at).text;
-    if (text.trim() === '') continue;
-    const above = indentOf(text);
-    if (above.length > indent.length) continue;
-    const parsed = parseListLine(text);
-    if (parsed === null || above !== indent) return null;
-    const column = indent.length + parsed.bullet.length + parsed.gap.length;
-    return ' '.repeat(column);
-  }
-  return null;
-}
-
-/**
- * The indentation that moves one list line out to the item that holds it.
- *
- * The parent is the nearest list line above with less indentation. Returns
- * `null` when no parent is there, and the caller then removes one unit.
- */
-function parentIndent(state: EditorState, number: number): string | null {
-  const indent = indentOf(state.doc.line(number).text);
-  if (indent.includes('\t')) return null;
-  for (let at = number - 1; at >= 1; at -= 1) {
-    const text = state.doc.line(at).text;
-    if (text.trim() === '') continue;
-    const above = indentOf(text);
-    if (above.length >= indent.length) continue;
-    if (parseListLine(text) === null || above.includes('\t')) return null;
-    return above;
-  }
-  return null;
 }
 
 /**
@@ -866,6 +814,8 @@ export type FormatActionId =
   | 'task-list'
   | 'quote'
   | 'table'
+  | 'outdent-item'
+  | 'indent-item'
   | 'move-item-up'
   | 'move-item-down'
   | TableActionId;
@@ -876,9 +826,10 @@ export type FormatActionId =
  * `inline` marks text and applies everywhere. `block` shapes whole lines, so
  * it does nothing inside a table, whose lines are rows. `table` changes a
  * table and applies only inside one. `item` moves the list item, the block or
- * the section of the caret and applies only where it can go.
+ * the section of the caret and applies only where it can go. `depth` nests a
+ * list item or moves it out.
  */
-export type FormatScope = 'inline' | 'block' | 'table' | 'item';
+export type FormatScope = 'inline' | 'block' | 'table' | 'item' | 'depth';
 
 /** One formatting action: its name, its key and its command. */
 export type FormatAction = {
@@ -1047,6 +998,20 @@ export const formatActions: readonly FormatAction[] = [
   ),
   formatAction('table', 'Table', null, { spec: tableSpec }, 'block'),
   formatAction(
+    'outdent-item',
+    'Outdent',
+    'Mod-[',
+    { spec: outdentListSpec },
+    'depth',
+  ),
+  formatAction(
+    'indent-item',
+    'Indent',
+    'Mod-]',
+    { spec: indentListSpec },
+    'depth',
+  ),
+  formatAction(
     'move-item-up',
     'Move up',
     'Alt-ArrowUp',
@@ -1086,6 +1051,8 @@ export function formatActionApplies(
   if (action.scope === 'inline') return true;
   if (action.scope === 'item')
     return action.id === 'move-item-up' ? context.itemUp : context.itemDown;
+  if (action.scope === 'depth')
+    return action.id === 'indent-item' ? context.itemIn : context.itemOut;
   if (!context.table) return false;
   if (action.id === 'table-row-above') return context.bodyRow;
   if (action.id === 'table-delete-row') return context.bodyRow;
@@ -1167,8 +1134,6 @@ export const formattingKeymap: readonly KeyBinding[] = [
           },
         ],
   ),
-  { key: 'Mod-]', run: indentListItem, preventDefault: true },
-  { key: 'Mod-[', run: outdentListItem, preventDefault: true },
   // Inside a table these keys move between cells, the way a spreadsheet
   // does, and a list or a paragraph gets them otherwise.
   {

@@ -19,8 +19,7 @@ import {
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
-  taskStepMarkClassName,
-  taskStepWordsClassName,
+  taskStepClassNames,
 } from '@tidynotebook/ui';
 import { taskPanelFieldId } from './task-panel-field.ts';
 
@@ -124,7 +123,7 @@ function Step({
     : [];
   return (
     <Inline role="listitem" gap={3} align="start">
-      <span className={taskStepMarkClassName()}>
+      <span className={taskStepClassNames.mark}>
         <button
           type="button"
           role="checkbox"
@@ -157,12 +156,12 @@ function Step({
       {change ? (
         <StepWords step={step} change={change} next={next} />
       ) : (
-        <span className={taskStepWordsClassName()}>
+        <span className={taskStepClassNames.words}>
           <LinkedText text={step.text} />
         </span>
       )}
       {links.map(({ href, text }) => (
-        <span key={href} className={taskStepMarkClassName()}>
+        <span key={href} className={taskStepClassNames.mark}>
           <a
             {...linkProps(href, text)}
             aria-label={`Open ${text}`}
@@ -195,7 +194,7 @@ function AddStep({
   useEffect(() => () => closed(), []);
   return (
     <Inline gap={3} align="start" className="text-muted">
-      <span className={taskStepMarkClassName()}>
+      <span className={taskStepClassNames.mark}>
         <PlusIcon className="size-icon-property shrink-0" />
       </span>
       <textarea

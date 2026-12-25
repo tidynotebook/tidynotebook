@@ -14,6 +14,8 @@ const body = {
   align: null,
   itemUp: false,
   itemDown: false,
+  itemIn: false,
+  itemOut: false,
 } as const;
 const header = { ...body, bodyRow: false, row: 0 } as const;
 

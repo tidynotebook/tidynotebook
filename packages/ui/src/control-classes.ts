@@ -47,7 +47,7 @@ export const focusOutlineInset = 'focus-visible:focus-outline-inset';
 const propertyTarget =
   'relative coarse:before:absolute coarse:before:inset-y-0 coarse:before:end-0 coarse:before:min-w-touch-target';
 
-const forcedSelection =
+export const forcedSelection =
   'forced-colors:outline-1 forced-colors:-outline-offset-1 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:-outline-offset-2';
 
 /** Forced colours remove a fill, so an edge shows where the button is. */
@@ -356,28 +356,6 @@ export function edgeControlClassName(options: {
 }
 
 /**
- * The box of a row of small compact controls that scrolls sideways, as
- * classes.
- *
- * A row that can hold more controls than its width, such as the formatting
- * tools of a note, scrolls instead of hiding the rest in a menu, so every
- * control stays one press away and no list covers the text.
- *
- * A box that scrolls clips what reaches past it. The first control of the row
- * pulls its box into the gutter so its mark lands on the line of the text
- * (`edgeControlClassName`), and inside a scroller that pull is the part the
- * box cuts off. The scroller takes the pull instead: it grows by the pull on
- * both sides, so the first and the last mark land on the line. From the
- * medium width up a control is as small as its surface, and the focus outline
- * reaches four pixels past it, so the scroller grows four pixels more and
- * pads them back. Under touch the 44 px box already holds the outline.
- * `control-classes.test.ts` holds the strings to that arithmetic.
- */
-export function controlStripClassName(): string {
-  return 'flex items-center overflow-x-auto py-1';
-}
-
-/**
  * The appearance of a clickable row, as classes.
  *
  * One recipe for every row a person can press: a tree row, a list row, a menu
@@ -565,20 +543,6 @@ export function taskRowEndClassName(): string {
 }
 
 /**
- * The slot of the box, the plus or the link of a step, as classes. Under touch
- * the words of a step have the padding of a touch row, so the slot starts at
- * their first line.
- */
-export function taskStepMarkClassName(): string {
-  return 'box-content flex h-5 min-w-4 shrink-0 items-center justify-center self-start coarse:py-touch-row';
-}
-
-/** The words of a step that a person cannot change, as classes. */
-export function taskStepWordsClassName(): string {
-  return 'min-w-0 flex-1 wrap-anywhere text-secondary text-strong coarse:py-touch-row';
-}
-
-/**
  * The slot of the actions button at the end of a task row, as classes. The
  * button is wider than its glyph, so a negative end margin puts the glyph on
  * the content edge, the way the task box is on the other edge. The rest of
@@ -600,25 +564,6 @@ export function taskMarkClassName(): string {
 }
 
 /**
- * The appearance of one tab of a set of views, as classes.
- *
- * A tab chooses which view of one thing a panel shows, such as the changes
- * of a version or its preview in History. It reads as a chip: the text of a
- * control at the medium weight, `rounded-md`, the hover fill at rest and the
- * fill of a chosen row when its view shows, so the tab that is open is the one
- * mark of the set and no line is drawn under it. It is 28 px on a desktop and
- * 44 px under touch, like a row.
- */
-export function tabClassName(options: { readonly selected: boolean }): string {
-  return [
-    `ui-button ui-compact h-compact-control px-3 coarse:h-touch-target narrow-coarse:px-4 inline-flex shrink-0 cursor-pointer items-center rounded-md text-label ${transitionSurface} ${focusOutline}`,
-    options.selected
-      ? `bg-active text-strong ${forcedSelection}`
-      : 'text-muted hover:bg-hover hover:text-strong',
-  ].join(' ');
-}
-
-/**
  * The appearance of a field inside a row, as classes.
  *
  * A row of the tree turns its name into this field while a person renames
@@ -631,61 +576,13 @@ export function inlineFieldClassName(): string {
 }
 
 /**
- * The title uses a separate text layer for highlights, so its native text
- * stays transparent.
- *
- * The description takes the smaller muted text of the description in a task
- * row, so the editor keeps the two levels of the row it replaces. Its
- * placeholder is slanted: it has the colour of a typed description, so the
- * slant tells the empty field from a written one.
- */
-export function inlineTextAreaClassName(
-  part: 'title' | 'description' | 'detail-title' | 'step',
-): string {
-  const text =
-    part === 'title'
-      ? 'relative wrap-anywhere text-body placeholder:text-body text-transparent'
-      : part === 'detail-title'
-        ? 'text-title-header text-strong'
-        : part === 'step'
-          ? 'wrap-anywhere text-secondary placeholder:text-secondary text-strong'
-          : 'text-secondary placeholder:text-secondary text-muted placeholder:italic';
-  return `block w-full resize-none field-sizing-content border-0 bg-transparent caret-strong ${focusOutlineInset} coarse:min-h-touch-target coarse:py-touch-row placeholder:text-muted ${text}`;
-}
-
-/**
  * An inline edit target pads its hover fill, and its wrapper bleeds by the
  * same amount, so the text keeps the column edge of the rows around it.
  */
 export const inlineTaskEditBleed = '-mx-2 -my-0.5';
 export const inlineTaskEditTarget = 'px-2 py-0.5 coarse:min-h-touch-target';
 
-/**
- * The editor that replaces a task row, as classes. Its card goes into the
- * gutter of the page by its own padding, the way the fill of a selected row
- * does, so the task box and the title keep their place. Above and below the
- * text it has the padding of the row. Under touch the text fields hold that
- * padding, so the box takes it too. The options start at the text.
- */
-export const taskRowEditClassNames = {
-  card: '-mx-2 narrow-coarse:-mx-3',
-  text: 'px-2 narrow-coarse:px-3 py-list-row coarse:py-0',
-  check: 'flex shrink-0 self-start coarse:py-touch-row',
-  options: 'narrow-coarse:ps-1',
-  optionStrip: 'ps-8 pe-2 coarse:py-0',
-  // The touch target goes over the lower padding of the name.
-  description: 'coarse:-mt-2',
-} as const;
-
 export const taskPropertyRowClassName = '-ms-1';
-
-export const taskTitleMatchClasses = {
-  mirror:
-    'pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap wrap-anywhere text-body text-strong coarse:py-touch-row',
-  // The negative margin cancels the highlight padding so the mirror keeps the textarea's text layout.
-  match:
-    '-mx-hairline box-decoration-clone rounded-sm bg-accent-match px-hairline text-accent-match-text',
-};
 
 /** The classes of the parts of one checkbox and its label. */
 export type CheckboxClassNames = {
@@ -823,58 +720,13 @@ export function fieldClassName(
 }
 
 /** The box, the fill and the focus ring that every field shares. */
-const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
+export const fieldSurface = `rounded-md border bg-app px-3 text-strong outline-none focus-visible:ring-2 focus-visible:ring-focus/25 ${forcedFieldFocus}`;
 
 /** The edge of a field at rest and in its error state. */
-function fieldEdge(invalid: boolean): string {
+export function fieldEdge(invalid: boolean): string {
   return invalid
     ? 'border-danger'
     : 'border-edge-line focus-visible:border-focus';
-}
-
-/**
- * The appearance of a field of several lines, as classes.
- *
- * It is a field in every part but its size: it holds a document in Markdown,
- * so it is tall, a person can make it taller, and it sets its text in the
- * code face at the control step, as a source text is.
- */
-export function textAreaClassName(
-  options: {
-    readonly invalid?: boolean | undefined;
-    readonly size?: 'document' | 'short' | 'growing';
-  } = {},
-): string {
-  return [
-    `block w-full ${options.size === 'growing' ? 'max-h-48' : options.size === 'short' ? '' : 'min-h-64 font-mono'} resize-y py-2 text-body placeholder:text-body ${fieldSurface}`,
-    fieldEdge(options.invalid === true),
-  ].join(' ');
-}
-
-/**
- * The appearance of a field with no box of its own, as classes.
- *
- * The query of the command palette is a field inside a surface that already
- * frames it, so it takes no edge, no fill and no radius, and it takes the
- * body step of the chrome and the target height of every field. It owns
- * equal inner block padding, including the space above a containing row edge.
- */
-export function bareFieldClassName(): string {
-  return `ui-field ui-bare-field h-control coarse:h-touch-target py-field-block coarse:py-touch-row min-w-0 flex-1 border-0 bg-transparent text-body placeholder:text-body text-strong placeholder:text-muted`;
-}
-
-/**
- * The appearance of a select, as classes: a field with its own chevron.
- *
- * Safari on iOS and on macOS draws a native select in its own shape and
- * height and ignores the height of a field, so the select stood apart from
- * the fields beside it. The native appearance is removed, the field recipe
- * draws the box, and `SelectField` draws the chevron in the space at the end.
- */
-export function selectClassName(): string {
-  return fieldClassName({
-    className: 'ui-select cursor-pointer appearance-none pe-select-edge',
-  });
 }
 
 /**
@@ -903,108 +755,6 @@ export function badgeClassName(): string {
 
 export const railBadgeClassName =
   'pointer-events-none absolute -top-1 -right-2 min-w-key-cap rounded-full bg-accent-fill text-center text-avatar text-on-accent ring-2 ring-surface tabular-nums coarse:top-0 coarse:right-0';
-
-/** The real fill percentage, clamped to the track. */
-export function meterFillPercent(value: number, max: number): number {
-  if (!Number.isFinite(value) || value < 0 || !Number.isFinite(max) || max <= 0)
-    throw new RangeError(
-      'A meter needs a nonnegative value and a positive maximum.',
-    );
-  return Math.min(value / max, 1) * 100;
-}
-
-/** Whether use is near the limit but has not reached it. */
-export function meterAlmostFull(value: number, max: number): boolean {
-  return value / max >= 0.9 && value < max;
-}
-
-/** The one recipe of a static meter, including its limit state. */
-export function meterClassNames(
-  value: number,
-  max: number,
-  kind: 'capacity' | 'progress' = 'capacity',
-): {
-  readonly text: string;
-  readonly settingsValue: string;
-  readonly track: string;
-  readonly fill: string;
-} {
-  const reached = kind === 'capacity' && value >= max;
-  return {
-    text: `text-secondary ${reached ? 'text-danger' : 'text-muted'}`,
-    settingsValue: `text-body ${reached ? 'text-danger' : 'text-muted'}`,
-    track: 'h-1.5 w-full overflow-hidden rounded-sm bg-hover',
-    fill: `block h-1.5 w-full rounded-sm ${reached ? 'fill-danger-fill' : 'fill-accent-fill'}`,
-  };
-}
-
-/**
- * The appearance of one day of a month calendar, as classes.
- *
- * A day fills the width of its cell of the sidebar calendar and is 28 px
- * high on a desktop, the height of a row, and 32 px under touch. Seven cells
- * of 44 px do not fit the narrowest sidebar, and the target stays above the
- * 24 px minimum of WCAG 2.5.8. It takes `rounded-md` and the row hover. Every
- * state is a fact a person reads without colour alone (the accent is only for a
- * link, a focus ring, a caret and a selection):
- *
- * - `selected` is the day the keyboard stands on and the calendar opens. It
- *   takes the fill of a chosen row.
- * - `today` takes the resting edge of a control and the title weight, so it
- *   reads beside a selected day and on its own. Every other day keeps a
- *   transparent edge of the same width, so no day moves.
- * - `inMonth` false is a day of the month before or after, in muted text.
- *
- * The mark of a day that holds a note is `calendarNoteMarkClassName`.
- */
-export function calendarDayClassName(options: {
-  readonly selected: boolean;
-  readonly today: boolean;
-  readonly inMonth: boolean;
-}): string {
-  const text =
-    options.selected || options.today
-      ? 'text-strong'
-      : options.inMonth
-        ? 'text-ink'
-        : 'text-muted';
-  return [
-    `ui-calendar-day h-compact-control coarse:h-touch-target p-0 relative inline-flex w-full cursor-pointer items-center justify-center rounded-md border ${options.selected || options.today ? 'text-label' : 'text-body'} tabular-nums ${transitionSurface} ${focusOutlineInset}`,
-    options.today ? 'border-edge-line' : 'border-transparent',
-    options.selected
-      ? `bg-active ${forcedSelection}`
-      : 'hover:bg-hover hover:text-strong',
-    text,
-  ].join(' ');
-}
-
-/**
- * One day of a week strip, as classes: the weekday, the number of the day and
- * a count, one below the other. `over` marks the day under dragged items.
- */
-export function weekDayClassName(options: {
-  readonly today: boolean;
-  readonly over: boolean;
-}): string {
-  return [
-    `flex h-16 w-full cursor-pointer flex-col items-center justify-center rounded-md border p-0 tabular-nums aria-disabled:cursor-default ${transitionSurface} ${focusOutlineInset}`,
-    options.over
-      ? `border-focus bg-active ${forcedSelection}`
-      : `${options.today ? 'border-edge-line' : 'border-transparent'} hover:bg-hover`,
-    options.today ? 'text-label text-strong' : 'text-body text-ink',
-  ].join(' ');
-}
-
-/**
- * The mark under the number of a day that holds a note, as classes.
- *
- * A dot in the muted text colour, which the contrast test holds on every
- * surface a day sits on. It is a shape, so it needs no colour to be read, and
- * the name of the day states it to a person who cannot see it.
- */
-export function calendarNoteMarkClassName(): string {
-  return 'pointer-events-none absolute bottom-0.5 size-1 rounded-full bg-muted forced-colors:border forced-colors:border-current';
-}
 
 /**
  * The approved history controls are tools of the format row.

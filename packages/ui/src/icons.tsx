@@ -116,54 +116,11 @@ export function SearchIcon(props: IconProps): ReactNode {
   );
 }
 
-/** A magnifier with a plus, for a closer zoom of a picture. */
-export function ZoomInIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      <line x1="11" y1="8" x2="11" y2="14" />
-      <line x1="8" y1="11" x2="14" y2="11" />
-    </IconFrame>
-  );
-}
-
-/** A magnifier with a minus, for a wider zoom of a picture. */
-export function ZoomOutIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <circle cx="11" cy="11" r="8" />
-      <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      <line x1="8" y1="11" x2="14" y2="11" />
-    </IconFrame>
-  );
-}
-
-/** A box with an arrow out of it, for a page that opens in a new tab. */
-export function ExternalLinkIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-      <polyline points="15 3 21 3 21 9" />
-      <line x1="10" y1="14" x2="21" y2="3" />
-    </IconFrame>
-  );
-}
-
 /** A plus add icon. */
 export function PlusIcon(props: IconProps): ReactNode {
   return (
     <IconFrame {...props}>
       <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </IconFrame>
-  );
-}
-
-/** A minus icon, for one step less. */
-export function MinusIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
       <line x1="5" y1="12" x2="19" y2="12" />
     </IconFrame>
   );
@@ -414,15 +371,6 @@ export function ChevronRightIcon(props: IconProps): ReactNode {
   return (
     <IconFrame {...props}>
       <polyline points="9 18 15 12 9 6" />
-    </IconFrame>
-  );
-}
-
-/** A chevron down icon. */
-export function ChevronDownIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <polyline points="6 9 12 15 18 9" />
     </IconFrame>
   );
 }
@@ -870,55 +818,12 @@ export function WorkspaceIcon(props: IconProps): ReactNode {
   );
 }
 
-/** A curved arrow for the local history of the open note. */
-export function UndoIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M9 14 4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    </IconFrame>
-  );
-}
-
-/** The forward action of the same local history. */
-export function RedoIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="m15 14 5-5-5-5" />
-      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
-    </IconFrame>
-  );
-}
-
-/** A paint palette for appearance. */
-export function PaletteIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.2-2.5H18A3 3 0 0 0 21 12a9 9 0 0 0-9-9Z" />
-      <circle cx="7.5" cy="10" r=".5" />
-      <circle cx="10" cy="6.5" r=".5" />
-      <circle cx="14.5" cy="7" r=".5" />
-      <circle cx="17.5" cy="10.5" r=".5" />
-    </IconFrame>
-  );
-}
-
 /** One person for an account. */
 export function PersonIcon(props: IconProps): ReactNode {
   return (
     <IconFrame {...props}>
       <circle cx="12" cy="7" r="4" />
       <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-    </IconFrame>
-  );
-}
-
-/** A key for program access. */
-export function KeyIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <circle cx="16" cy="8" r="5" />
-      <path d="m12.5 11.5-9.5 9.5v-5l3-3h3v-3" />
     </IconFrame>
   );
 }
@@ -939,14 +844,6 @@ export function MailIcon(props: IconProps): ReactNode {
     <IconFrame {...props}>
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="m3 6 9 7 9-7" />
-    </IconFrame>
-  );
-}
-/** A report that needs attention. */
-export function FlagIcon(props: IconProps): ReactNode {
-  return (
-    <IconFrame {...props}>
-      <path d="M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0" />
     </IconFrame>
   );
 }

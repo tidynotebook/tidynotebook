@@ -157,6 +157,40 @@ function useRowPresses(
   };
 }
 
+/** The check of a row. While a person picks rows, it picks its task. */
+function RowCheck({
+  task,
+  completion,
+  actions,
+  picked,
+  checking,
+  canComplete,
+}: {
+  task: Task;
+  completion: TaskCompletion | undefined;
+  actions: RefObject<RowActions>;
+  picked: boolean | undefined;
+  checking: boolean;
+  canComplete: boolean;
+}) {
+  return (
+    <TaskCheck
+      task={task}
+      completed={!!completion}
+      checking={checking}
+      picked={picked}
+      disabled={picked === undefined && !canComplete}
+      change={(event) => {
+        const row = event.currentTarget.closest<HTMLElement>('[data-task-row]');
+        const how = rowClickPicks(event, picked !== undefined, false);
+        if (how && row) actions.current.pick(task, how, row);
+        else
+          void actions.current.complete(task, completion, event.currentTarget);
+      }}
+    />
+  );
+}
+
 export const TaskListRow = memo(function TaskListRow({
   task,
   completion,
@@ -205,9 +239,6 @@ export const TaskListRow = memo(function TaskListRow({
   const key = task.workspaceId + task.id;
   const words = descriptionWords(task.description);
   const presses = useRowPresses(task, actions, { editable, picking, list });
-  function change(trigger: HTMLElement) {
-    if (canComplete) void actions.current.complete(task, completion, trigger);
-  }
   return (
     <Inline
       role="listitem"
@@ -237,8 +268,9 @@ export const TaskListRow = memo(function TaskListRow({
         if (event.target !== event.currentTarget) return;
         const intent = taskRowKeyIntent(event);
         const row = event.currentTarget;
-        if (intent === 'complete') change(row);
-        else if (
+        if (intent === 'complete') {
+          if (canComplete) void actions.current.complete(task, completion, row);
+        } else if (
           !intent ||
           !pressRow(intent, row, task, actions.current, { editable, readOnly })
         )
@@ -246,12 +278,13 @@ export const TaskListRow = memo(function TaskListRow({
         event.preventDefault();
       }}
     >
-      <TaskCheck
+      <RowCheck
         task={task}
-        completed={!!completion}
+        completion={completion}
+        actions={actions}
+        picked={picking && editable ? picked : undefined}
         checking={checking}
-        disabled={!canComplete}
-        change={(event) => change(event.currentTarget)}
+        canComplete={canComplete}
       />
       <Stack gap={0.5} className="min-w-0 flex-1">
         <span className="overflow-hidden text-ellipsis text-body text-strong">

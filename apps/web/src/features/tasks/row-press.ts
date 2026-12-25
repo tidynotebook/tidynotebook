@@ -35,6 +35,16 @@ export function rowClickPicks(
   return picking ? 'toggle' : null;
 }
 
+/** What a press on the check of a task does, for a screen reader. */
+export function taskCheckLabel(
+  title: string,
+  checked: boolean,
+  picking: boolean,
+) {
+  if (picking) return `Select ${title}`;
+  return `${checked ? 'Reopen' : 'Complete'} ${title}`;
+}
+
 /** The longest time between two taps that still makes a double tap. */
 export const doubleTapMs = 500;
 

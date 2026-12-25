@@ -84,46 +84,52 @@ export type {
 export {
   avatarClassName,
   badgeClassName,
-  bareFieldClassName,
   buttonClassName,
-  calendarDayClassName,
-  weekDayClassName,
-  calendarNoteMarkClassName,
   checkboxClassNames,
   compactButtonVisualClassName,
-  controlStripClassName,
   edgeControlClassName,
   fieldClassName,
   inlineFieldClassName,
-  inlineTextAreaClassName,
   inlineTaskEditBleed,
   inlineTaskEditTarget,
   railBadgeClassName,
-  selectClassName,
   sidebarViewClassName,
-  tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowActionsClassName,
-  taskRowEditClassNames,
   taskRowEndClassName,
-  taskStepMarkClassName,
-  taskStepWordsClassName,
   taskPropertyRowClassName,
-  taskTitleMatchClasses,
-  textAreaClassName,
   focusOutline,
   focusOutlineInset,
   kbdClassName,
   menuSurfaceClassName,
   menuSurfaceStyle,
   menuSurfaceValues,
+  rowClassName,
+} from './control-classes.ts';
+export {
+  taskRowEditClassNames,
+  taskStepClassNames,
+  taskTitleMatchClasses,
+} from './task-row-classes.ts';
+export { controlStripClassName, tabClassName } from './strip-classes.ts';
+export {
+  bareFieldClassName,
+  inlineTextAreaClassName,
+  selectClassName,
+  textAreaClassName,
+} from './field-classes.ts';
+export {
+  calendarDayClassName,
+  weekDayClassName,
+  calendarNoteMarkClassName,
+} from './calendar-classes.ts';
+export {
   meterAlmostFull,
   meterClassNames,
   meterFillPercent,
-  rowClassName,
-} from './control-classes.ts';
+} from './meter-classes.ts';
 export { defaultIconSize, iconAttributes, iconGrid } from './icon-grid.ts';
 export type { GlyphPart } from './glyph-parts.ts';
 export {
@@ -139,20 +145,22 @@ export { glyph } from './glyph.ts';
 export { codeFigureClassName } from './code-figure.ts';
 export type { CopyControlWords, CopyState } from './copy-action.ts';
 export { copiedForMs, copyCodeWords, copyControlWords } from './copy-action.ts';
-export type { SelectOption } from './controls.tsx';
+export type { SelectOption } from './fields.tsx';
 export {
   Badge,
   Button,
-  Checkbox,
   CollapsibleSection,
   DisclosureRow,
-  Meter,
+  TextField,
+} from './controls.tsx';
+export {
   ReadOnlyField,
   SelectField,
   StatusRegion,
   TextAreaField,
-  TextField,
-} from './controls.tsx';
+} from './fields.tsx';
+export { Checkbox } from './choice-controls.tsx';
+export { Meter } from './meter.tsx';
 export type { LoadingShape } from './loading.tsx';
 export { LoadingState } from './loading.tsx';
 export {
@@ -249,7 +257,6 @@ export {
   CalendarIcon,
   CheckIcon,
   CheckCircleIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
@@ -263,9 +270,7 @@ export {
   DownloadIcon,
   PrintIcon,
   ExpandAllIcon,
-  ExternalLinkIcon,
   MailIcon,
-  FlagIcon,
   FileTextIcon,
   FolderIcon,
   FolderOpenIcon,
@@ -287,7 +292,6 @@ export {
   OrderedListIcon,
   PanelLeftIcon,
   PencilIcon,
-  MinusIcon,
   PlusIcon,
   QuoteIcon,
   SearchIcon,
@@ -304,13 +308,19 @@ export {
   TrashIcon,
   UploadIcon,
   UsersIcon,
-  PaletteIcon,
   PersonIcon,
-  KeyIcon,
   WorkspaceIcon,
+} from './icons.tsx';
+export {
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  FlagIcon,
+  MinusIcon,
+  PaletteIcon,
+  KeyIcon,
   ZoomInIcon,
   ZoomOutIcon,
-} from './icons.tsx';
+} from './page-icons.tsx';
 
 export { publicLayout } from './public-layout.ts';
 
@@ -332,13 +342,9 @@ export {
   historyButtonName,
   historyButtonVisualClassName,
 } from './control-classes.ts';
-export { UndoIcon, RedoIcon } from './icons.tsx';
-export {
-  SectionAddAction,
-  Segment,
-  SegmentedControl,
-  Switch,
-} from './controls.tsx';
+export { UndoIcon, RedoIcon } from './page-icons.tsx';
+export { SectionAddAction } from './fields.tsx';
+export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
@@ -403,7 +409,8 @@ export { useToolbarOverflow } from './toolbar-overflow.ts';
 export { PanelHeader } from './primitives.tsx';
 export { SectionHeading, Pill } from './section-heading.tsx';
 
-export { Field, SwitchRow } from './controls.tsx';
+export { Field } from './controls.tsx';
+export { SwitchRow } from './choice-controls.tsx';
 export {
   ContentHeader,
   HeaderTitle,
@@ -423,17 +430,18 @@ export { PreviewSurface } from './preview-surface.tsx';
 export { Dialog as Sheet } from './dialog.tsx';
 
 export * from './frame-classes.ts';
+export * from './note-classes.ts';
 export * from './format-toolbar-classes.ts';
 export { ApplicationContent, FrameNotices } from './application-content.tsx';
 export { NavigationHeading } from './navigation-heading.tsx';
 export { FieldPopover as Popover } from './field-popover.tsx';
 export { Viewport, CanvasImage } from './primitives.tsx';
-export { FieldButton } from './controls.tsx';
+export { FieldButton } from './fields.tsx';
 export { ThemePreview, ThemeFamilyGrid } from './theme-preview.tsx';
 export { tileClassName } from './choice-tile-classes.ts';
 export { AccentTile, ColourInput, TypefaceTile } from './choice-tile.tsx';
 export { Stepper } from './stepper.tsx';
-export { FieldGroup } from './controls.tsx';
+export { FieldGroup } from './fields.tsx';
 export { fieldLabelClassName } from './control-classes.ts';
 export { Form } from './form.tsx';
 export { useValidationFocus } from './validation-focus.ts';

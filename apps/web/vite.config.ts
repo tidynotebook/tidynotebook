@@ -603,7 +603,7 @@ export default defineConfig(({ command }) => ({
           groups: [
             {
               name: 'task-commands',
-              test: /\/packages\/core\/dist\/tasks\/(?:create|commands|lifecycle|occurrence|model)\.js$/,
+              test: /\/packages\/core\/dist\/tasks\/(?:lifecycle|occurrence|model)\.js$/,
               includeDependenciesRecursively: false,
             },
             {

@@ -12,6 +12,9 @@ import type {
 /** How many names one pass tries for one note. */
 const mostNames = 5;
 
+/** The name that the app gives a new note. */
+const defaultName = 'New note';
+
 const sizeOf = (text: string): number => new TextEncoder().encode(text).length;
 
 /** The start of a name that leaves room for `end` in one segment of a path. */
@@ -25,9 +28,17 @@ function shortened(name: string, end: string): string {
 /**
  * The first free path of the form `Plan 2.md`. `taken` holds every path that
  * the server holds or may hold. Two paths that differ only in case are one
- * name. The name `Plan 2` counts on from its number when `Plan` is in use too.
+ * name.
+ *
+ * Only a number that the app wrote counts on: the one of the default name, and
+ * the one of a path in `tried`. In `Chapter 12` the number is a word of the
+ * person, and `Chapter 13` would name another chapter.
  */
-export function numberedPath(path: string, taken: readonly string[]): string {
+export function numberedPath(
+  path: string,
+  taken: readonly string[],
+  tried: readonly string[] = [],
+): string {
   const held = new Set(taken.map((candidate) => candidate.toLowerCase()));
   const suffix = path.endsWith('.md') ? '.md' : '';
   const nameStart = path.lastIndexOf('/') + 1;
@@ -37,7 +48,7 @@ export function numberedPath(path: string, taken: readonly string[]): string {
   const isCounted =
     base !== undefined &&
     Number(digits) > 1 &&
-    held.has(`${folder}${base}${suffix}`.toLowerCase());
+    (base === defaultName || tried.includes(`${folder}${base}${suffix}`));
   const stem = isCounted ? base : name;
   for (let number = isCounted ? Number(digits) + 1 : 2; ; number += 1) {
     const end = ` ${String(number)}${suffix}`;
@@ -126,11 +137,11 @@ export async function giveFreeNames(
     failures.names.set(fileId, tried);
     // The person can have chosen another name since the refused save.
     const toPath = tried.includes(last.path)
-      ? numberedPath(last.path, [
-          ...held.map((other) => other.path),
-          ...tried,
-          ...given,
-        ])
+      ? numberedPath(
+          last.path,
+          [...held.map((other) => other.path), ...tried, ...given],
+          tried,
+        )
       : last.path;
     if (await local.renameUnsentNote(accountId, workspaceId, fileId, toPath)) {
       given.push(toPath);

@@ -104,15 +104,15 @@ async function textOfVersion(
     workspaceId,
     revisionId,
   ]);
-  const digest =
-    stored !== undefined
-      ? validateCheckpoint(stored).digest
-      : revisionId === file?.acceptedHeadRevisionId
-        ? file.acceptedHeadDigest
-        : null;
-  return digest === null
-    ? null
-    : bodyOfDigest(ctx, accountId, workspaceId, digest);
+  const bodyOf = async (digest: string | null) =>
+    digest === null ? null : bodyOfDigest(ctx, accountId, workspaceId, digest);
+  // The server can merge a save, and its checkpoint keeps the text as sent.
+  return (
+    (revisionId === file?.acceptedHeadRevisionId
+      ? await bodyOf(file.acceptedHeadDigest)
+      : null) ??
+    (stored === undefined ? null : bodyOf(validateCheckpoint(stored).digest))
+  );
 }
 
 /** The state of a file whose leading working copy is `draft`. */

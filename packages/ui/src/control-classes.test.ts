@@ -16,14 +16,9 @@ import {
   requiredFieldMessage,
   avatarClassName,
   badgeClassName,
-  bareFieldClassName,
   buttonClassName,
-  calendarDayClassName,
-  calendarNoteMarkClassName,
-  weekDayClassName,
   checkboxClassNames,
   compactButtonVisualClassName,
-  controlStripClassName,
   disabledButtonSurface,
   edgeControlClassName,
   fieldClassName,
@@ -33,30 +28,41 @@ import {
   menuSurfaceClassName,
   menuSurfaceStyle,
   menuSurfaceValues,
-  meterAlmostFull,
-  meterClassNames,
-  meterFillPercent,
   rowClassName,
   switchClassNames,
-  selectClassName,
   inlineFieldClassName,
-  inlineTextAreaClassName,
   sidebarViewClassName,
-  tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-  taskStepMarkClassName,
-  taskStepWordsClassName,
-  taskTitleMatchClasses,
-  textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
   type EdgeMark,
   type FrameEdge,
 } from './control-classes.ts';
+import {
+  taskStepClassNames,
+  taskTitleMatchClasses,
+} from './task-row-classes.ts';
+import { controlStripClassName, tabClassName } from './strip-classes.ts';
+import {
+  bareFieldClassName,
+  selectClassName,
+  inlineTextAreaClassName,
+  textAreaClassName,
+} from './field-classes.ts';
+import {
+  calendarDayClassName,
+  calendarNoteMarkClassName,
+  weekDayClassName,
+} from './calendar-classes.ts';
+import {
+  meterAlmostFull,
+  meterClassNames,
+  meterFillPercent,
+} from './meter-classes.ts';
 import { defaultIconSize } from './icon-grid.ts';
 import { contrastRatio, textContrastMinimum } from './theme.ts';
 import { themes } from './themes/index.ts';
@@ -921,9 +927,9 @@ await test('the box of a step stays on the first line of its words', () => {
   const words = inlineTextAreaClassName('step').split(' ');
   assert.ok(words.includes('coarse:py-touch-row'));
   assert.ok(
-    taskStepWordsClassName().split(' ').includes('coarse:py-touch-row'),
+    taskStepClassNames.words.split(' ').includes('coarse:py-touch-row'),
   );
-  assert.ok(taskStepMarkClassName().split(' ').includes('coarse:py-touch-row'));
+  assert.ok(taskStepClassNames.mark.split(' ').includes('coarse:py-touch-row'));
 });
 
 await test('task facts that wrap stay one text line apart under touch', () => {
