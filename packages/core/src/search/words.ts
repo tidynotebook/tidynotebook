@@ -97,6 +97,21 @@ export function wordsOf(folded: string): readonly TextWord[] {
   return found;
 }
 
+const wordCharacter = /[\p{L}\p{N}\p{M}]/u;
+
+/** Whether a text holds words that are no part of a longer word. */
+export function holdsWords(text: string, word: string): boolean {
+  if (wordsOf(word).some(({ unspaced }) => unspaced))
+    return text.includes(word);
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1))
+    if (
+      !wordCharacter.test(text.charAt(at - 1)) &&
+      !wordCharacter.test(text.charAt(at + word.length))
+    )
+      return true;
+  return false;
+}
+
 /**
  * The terms that an index keeps for one word.
  *

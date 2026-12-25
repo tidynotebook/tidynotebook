@@ -2,19 +2,24 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { floatingTimeAt } from '@tidynotebook/core';
 import { Button, PageHeader, PlusIcon, Stack } from '@tidynotebook/ui';
 import { dayLabel } from './date-labels.ts';
-import { TaskSortMenu } from './sort-menu.tsx';
 import type { TaskListModel } from './use-task-list.ts';
 
-type HeaderPart = ComponentType<{ page: TaskListModel }>;
+/** A part that loads after the list. The list works when it cannot load. */
+const headerPart = <Props,>(
+  load: () => Promise<ComponentType<Props>>,
+  missing: ComponentType<Props> = () => null,
+) =>
+  lazy(() =>
+    load().then(
+      (part) => ({ default: part }),
+      () => ({ default: missing }),
+    ),
+  );
 
 // The keys do the same, so the list works without the buttons.
-const TaskPickActions = lazy(() =>
-  import('./task-pick-actions.tsx').then(
-    ({ TaskPickActions }): { default: HeaderPart } => ({
-      default: TaskPickActions,
-    }),
-    (): { default: HeaderPart } => ({ default: PickActionsMissing }),
-  ),
+const TaskPickActions = headerPart<{ page: TaskListModel }>(
+  async () => (await import('./task-pick-actions.tsx')).TaskPickActions,
+  PickActionsMissing,
 );
 
 function PickActionsMissing() {
@@ -25,12 +30,11 @@ function PickActionsMissing() {
   );
 }
 
-// The list works without the week, so it only stays away when it cannot load.
-const WeekStrip = lazy(() =>
-  import('./week-strip.tsx').then(
-    ({ WeekStrip }): { default: HeaderPart } => ({ default: WeekStrip }),
-    (): { default: HeaderPart } => ({ default: () => null }),
-  ),
+const WeekStrip = headerPart(
+  async () => (await import('./week-strip.tsx')).WeekStrip,
+);
+const TaskSortMenu = headerPart(
+  async () => (await import('./sort-menu.tsx')).TaskSortMenu,
 );
 
 export function TaskListHeader({ page }: { page: TaskListModel }) {
@@ -59,12 +63,14 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
         ) : showAdd || sortable ? (
           <>
             {sortable && (
-              <TaskSortMenu
-                list={sortable}
-                sort={sort.sort}
-                setSort={(choice) => void sort.choose(choice)}
-                busy={sort.busy}
-              />
+              <Suspense fallback={<span className="size-control" />}>
+                <TaskSortMenu
+                  list={sortable}
+                  sort={sort.sort}
+                  setSort={(choice) => void sort.choose(choice)}
+                  busy={sort.busy}
+                />
+              </Suspense>
             )}
             {showAdd && (
               <Button

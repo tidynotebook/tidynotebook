@@ -102,7 +102,7 @@ export function useRowActions({
     },
     panel(task, field, opener) {
       selection.select(task, opener);
-      side.open?.(opener, taskPanelFieldId(field));
+      side.open?.(opener, taskPanelFieldId(field, task));
     },
     focused,
     copy,
