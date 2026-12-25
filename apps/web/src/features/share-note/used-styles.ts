@@ -6,10 +6,14 @@
  * the device. The reset stays out too, so a heading and a list look as in each
  * document.
  */
+/** A state or a part of an element. The name of a class can hold the same words. */
 const state =
-  /::?(?:before|after|marker|placeholder|hover|active|focus(?:-visible|-within)?)\b/g;
+  /(?<!\\)::?(?:before|after|marker|placeholder|hover|active|focus(?:-visible|-within)?)\b/g;
 
-function reaches(page: ParentNode, selector: string): boolean {
+export function reaches(
+  page: Pick<ParentNode, 'querySelector'>,
+  selector: string,
+): boolean {
   try {
     return page.querySelector(selector.replace(state, '')) !== null;
   } catch {

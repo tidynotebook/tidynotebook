@@ -84,13 +84,18 @@ const stringifier = unified().use(rehypeStringify).freeze();
 const words = (value: string): ElementContent => ({ type: 'text', value });
 
 /** A link that opens on a click, because a picture asks its server at once. */
-function linkedPicture(image: Element, isInLink: boolean): ElementContent {
+function linkedPicture(
+  image: Element,
+  isInLink: boolean,
+  look: ElementLook,
+): ElementContent {
   const address = String(image.properties['src']);
   const label = String(image.properties['alt'] ?? '') || address;
   return isInLink
     ? words(label)
     : elementOf('a', [words(label)], {
         href: address,
+        className: look('a', [], '').split(' ').filter(Boolean),
         rel: ['noopener', 'noreferrer'],
       });
 }
@@ -136,7 +141,7 @@ export async function noteFile(
       return;
     const key = pictures.get(String(node.properties['src']));
     if (key === undefined) {
-      parent.children[index] = linkedPicture(node, links.has(node));
+      parent.children[index] = linkedPicture(node, links.has(node), look);
       return SKIP;
     }
     if (parent.type === 'root' || parent.type === 'element')

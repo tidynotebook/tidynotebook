@@ -6,16 +6,16 @@
  * the cards of the published page. Its own classes reach an element through
  * its place in the note, and here each element gets its own.
  */
-import { codeFigureClassName } from './code-figure.ts';
 import { noteProseClassName } from './static.ts';
 
 export const noteFileLook = {
   body: 'm-0 bg-app font-sans text-strong antialiased',
-  note: `mx-auto box-border w-full max-w-note px-6 py-12 ${noteProseClassName} ${codeFigureClassName} text-note text-strong`,
+  note: `mx-auto box-border w-full max-w-note px-6 py-12 ${noteProseClassName} text-note text-strong`,
   name: 'text-note-h1 tracking-display',
 } as const;
 
 const card = 'border border-edge-subtle bg-surface';
+const block = `${card} rounded-lg px-4 font-mono text-note-mono`;
 const cell = `max-w-table-cell min-w-table-cell-min border border-edge-subtle px-3 py-2 align-top`;
 
 const tags: Readonly<Record<string, string>> = {
@@ -30,8 +30,7 @@ const tags: Readonly<Record<string, string>> = {
   s: 'text-muted',
   strike: 'text-muted',
   blockquote: 'm-0 text-muted',
-  figure: 'm-0',
-  pre: `${card} rounded-lg px-4 py-3 font-mono text-note-mono`,
+  figure: 'relative m-0',
   code: 'rounded-sm bg-hover px-1 font-mono text-note-mono',
   kbd: `${card} rounded-sm px-1 font-mono text-note-mono`,
   sub: 'text-note-script',
@@ -40,11 +39,11 @@ const tags: Readonly<Record<string, string>> = {
   summary: 'cursor-pointer',
   img: 'h-auto max-w-full rounded-lg',
   hr: 'border-0 border-t border-edge-line',
-  table: 'border-collapse text-note-mono',
+  table: 'border-collapse text-start text-note-mono',
   th: `${cell} bg-surface`,
   td: cell,
   input:
-    'absolute -start-note-list-indent top-note-list-marker-offset m-0 size-4',
+    'absolute -start-note-list-indent top-note-list-marker-offset m-0 size-4 text-note',
 };
 
 const parts: Readonly<Record<string, string>> = {
@@ -52,6 +51,8 @@ const parts: Readonly<Record<string, string>> = {
   'notes-task-mark': 'hidden',
   'notes-alert': 'm-0 text-ink',
   'notes-alert-title': 'text-strong',
+  'notes-code-label':
+    'absolute top-3 left-4 font-mono text-secondary text-muted',
   'notes-code-keyword': 'text-syntax-keyword',
   'notes-code-string': 'text-syntax-string',
   'notes-code-comment': 'text-syntax-comment italic',
@@ -75,5 +76,7 @@ export function noteElementLook(
   );
   if (named.length > 0) return named.join(' ');
   if (tag === 'code' && parent === 'pre') return 'font-mono';
+  if (tag === 'pre')
+    return `${block} ${parent === 'figure' ? 'pt-12 pb-3' : 'py-3'}`;
   return Object.hasOwn(tags, tag) ? (tags[tag] ?? '') : '';
 }
