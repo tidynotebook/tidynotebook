@@ -47,8 +47,9 @@ post:
   summary: Create a file with its first revision.
   description: >-
     Creates a file that does not exist yet, together with the first
-    revision of its content. The client assigns the file, revision, and
-    mutation identifiers, so a retry that lost its answer repeats the same
+    revision of its content, as Markdown in `text` or as the document work
+    of a device. The client assigns the file, revision, and mutation
+    identifiers, so a retry that lost its answer repeats the same
     operation instead of creating a second file. The answer carries a
     strong entity tag that names the accepted revision.
   tags:

@@ -8,7 +8,13 @@ import {
   type WorkspaceStore,
 } from '@tidynotebook/core';
 import { createDocumentService } from '@tidynotebook/storage-server';
-import { commitBatch, readCheckpointMessage } from './files.ts';
+import { RequestContractError } from '../plugins/problem.ts';
+import {
+  commitBatch,
+  readCheckpointMessage,
+  seenDocument,
+  submittedNote,
+} from './files.ts';
 
 const workspaceId = randomUUID();
 const fileId = randomUUID();
@@ -85,4 +91,46 @@ await test('a checkpoint keeps its name when one character cannot be stored', ()
   );
   assert.equal(readCheckpointMessage({ message: null }), null);
   assert.equal(readCheckpointMessage({}), null);
+});
+
+const save = { update: 'AQI=', epoch: 3, observed: 'AwQ=' };
+
+await test('a write states the text of a note or the work of a device', () => {
+  assert.deepEqual(submittedNote({ text: '# Plan\n' }, fileId, 2), {
+    kind: 'markdown',
+    document: {
+      work: { kind: 'text', text: '# Plan\n' },
+      epoch: 2,
+      observed: null,
+    },
+  });
+  assert.deepEqual(submittedNote({ document: save }, fileId, 2), {
+    kind: 'markdown',
+    document: {
+      work: { kind: 'update', update: new Uint8Array([1, 2]) },
+      epoch: 3,
+      observed: new Uint8Array([3, 4]),
+    },
+  });
+  assert.throws(
+    () => submittedNote({ text: '', document: save }, fileId, 2),
+    RequestContractError,
+  );
+});
+
+await test('an empty text is new content, and no text is none', () => {
+  assert.notEqual(submittedNote({ text: '' }, fileId, 1), null);
+  assert.equal(submittedNote({ path: 'Plan.md' }, fileId, 1), null);
+});
+
+await test('a deletion with no document saw the version of its entity tag', () => {
+  assert.deepEqual(seenDocument({}, fileId, 2), {
+    work: { kind: 'none' },
+    epoch: 2,
+    observed: null,
+  });
+  assert.deepEqual(
+    seenDocument({ document: save }, fileId, 2).observed,
+    new Uint8Array([3, 4]),
+  );
 });

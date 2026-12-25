@@ -344,6 +344,47 @@ export function submittedDocument(
   };
 }
 
+/**
+ * The new content that a single file write states, or `null` for none.
+ *
+ * Plain text is workspace text: the server writes the difference into the
+ * document. The strict head of the request makes that safe, because the text
+ * replaces exactly the version that the program read.
+ */
+export function submittedNote(
+  body: unknown,
+  fileId: string,
+  epoch: number,
+): ContentRef | null {
+  const text = readOptionalText(body, 'text');
+  const document = readProperty(body, 'document') ?? null;
+  if (text !== null && document !== null)
+    throw new RequestContractError('body', [
+      { path: '/text', message: 'Give text or document, not both.' },
+    ]);
+  if (text !== null) return workspaceText(text, epoch);
+  return document === null
+    ? null
+    : markdownContent(submittedDocument(document, fileId));
+}
+
+/**
+ * What a deletion states that its sender had seen.
+ *
+ * A program that keeps no document states no `document`. Its entity tag then
+ * names the version that it saw, and the commit refuses every other head.
+ */
+export function seenDocument(
+  body: unknown,
+  fileId: string,
+  epoch: number,
+): DocumentSave {
+  const document = readProperty(body, 'document') ?? null;
+  return document === null
+    ? { work: { kind: 'none' }, epoch, observed: null }
+    : submittedDocument(document, fileId);
+}
+
 /** The content that one submitted revision carries. */
 export function submittedContent(entry: unknown, fileId: string): ContentRef {
   const content = readProperty(entry, 'content');
@@ -798,14 +839,17 @@ export function createFileHandlers(store: FileStore): HandlerMap {
       const workspaceId = readText(request.params, 'workspaceId');
       const body = request.body;
       const fileId = readText(body, 'fileId');
+      const content = submittedNote(body, fileId, 1);
+      if (content === null)
+        throw new RequestContractError('body', [
+          { path: '/text', message: 'Give the Markdown of the note.' },
+        ]);
       const changeset = createFileChangeset({
         workspaceId,
         fileId,
         revisionId: readText(body, 'revisionId'),
         path: readText(body, 'path'),
-        content: markdownContent(
-          submittedDocument(readProperty(body, 'document'), fileId),
-        ),
+        content,
         message: readCheckpointMessage(body),
         ids: submissionIds(body),
       });
@@ -847,7 +891,6 @@ export function createFileHandlers(store: FileStore): HandlerMap {
       });
       if (replayed !== null) return replayed;
       const head = await conditionalHead(request, workspaceId, fileId, tags);
-      const document = readProperty(body, 'document');
       const path = readProperty(body, 'path');
       // A rename keeps the text of the head, and the document that holds it
       // keeps its generation.
@@ -862,9 +905,7 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         // path.
         path: typeof path === 'string' ? path : head.path,
         content:
-          document === undefined || document === null
-            ? contentOf(head, headEpoch)
-            : markdownContent(submittedDocument(document, fileId)),
+          submittedNote(body, fileId, headEpoch) ?? contentOf(head, headEpoch),
         deleted: false,
         message: readCheckpointMessage(body),
         ids: submissionIds(body),
@@ -910,7 +951,7 @@ export function createFileHandlers(store: FileStore): HandlerMap {
         // refuse a deletion that would hide unseen text.
         content: tombstoneContent(
           contentOf(head, head.epoch ?? 1),
-          submittedDocument(readProperty(body, 'document'), fileId),
+          seenDocument(body, fileId, head.epoch ?? 1),
         ),
         deleted: true,
         message: readCheckpointMessage(body),

@@ -7677,15 +7677,14 @@ export const operations: readonly OperationEntry[] = [
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "description": "The identifiers, the path, and the first content of a new file.",
+        "description": "The identifiers, the path, and the first content of a new file. Give either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "fileId",
           "revisionId",
           "mutationId",
           "deviceId",
-          "path",
-          "document"
+          "path"
         ],
         "properties": {
           "fileId": {
@@ -7722,6 +7721,14 @@ export const operations: readonly OperationEntry[] = [
               }
             ],
             "description": "Path of the new note, which must end in .md."
+          },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
+              }
+            ],
+            "description": "The Markdown of the note, for a program that keeps no document of its own."
           },
           "document": {
             "allOf": [
@@ -9213,8 +9220,7 @@ export const operations: readonly OperationEntry[] = [
         "required": [
           "revisionId",
           "mutationId",
-          "deviceId",
-          "document"
+          "deviceId"
         ],
         "properties": {
           "revisionId": {
@@ -9250,7 +9256,7 @@ export const operations: readonly OperationEntry[] = [
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
-            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw."
+            "description": "What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw. A program that keeps no document leaves it out, and the entity tag of the request states what it saw."
           }
         }
       },
@@ -30884,7 +30890,7 @@ export const operations: readonly OperationEntry[] = [
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
-        "description": "The identifiers and the new content or path of a file.",
+        "description": "The identifiers and the new content or path of a file. New content is either `text` or `document`.",
         "additionalProperties": false,
         "required": [
           "revisionId",
@@ -30909,13 +30915,21 @@ export const operations: readonly OperationEntry[] = [
             ],
             "description": "New path of the file. The path of the expected head is kept when this member is absent."
           },
+          "text": {
+            "allOf": [
+              {
+                "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
+              }
+            ],
+            "description": "The whole new Markdown of the note, for a program that keeps no document of its own. The server writes only the parts that differ from the expected head. The text of the head is kept when `text` and `document` are absent, which is how a plain rename is written."
+          },
           "document": {
             "allOf": [
               {
                 "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentSave"
               }
             ],
-            "description": "The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written."
+            "description": "The document work of this save."
           },
           "message": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared30"

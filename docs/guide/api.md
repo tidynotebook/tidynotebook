@@ -77,16 +77,96 @@ note with more. The note itself keeps all.
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 
-## Add notes from a program
+## Add and change notes
 
-To add notes as plain Markdown, import a zip file. The commands below use the
-variables from the steps above.
+A program sends a note as plain Markdown. This Python program adds a note,
+changes it, makes a to-do, and moves the note to Trash. It needs no packages.
+Save it as `notes.py`, and run it with `python3 notes.py`:
 
-1. Make the zip file:
+```python
+import json
+import os
+import urllib.request
+import uuid
+
+API = "https://app.tidynotebook.com/api"
+KEY = os.environ["TIDY_NOTEBOOK_API_KEY"]
+
+
+def call(method, path, body=None, version=None):
+    headers = {"Authorization": f"Bearer {KEY}", "User-Agent": "notes.py"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(body).encode()
+    if version is not None:
+        headers["If-Match"] = f'"{version}"'
+    request = urllib.request.Request(API + path, body, headers, method=method)
+    with urllib.request.urlopen(request) as answer:
+        return json.load(answer)
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+def change():
+    return {"mutationId": new_id(), "revisionId": new_id(), "deviceId": "notes.py"}
+
+
+workspace_id = call("GET", "/workspaces")["workspaces"][0]["workspaceId"]
+workspace = f"/workspaces/{workspace_id}"
+
+# Add a note.
+file_id = new_id()
+note = f"{workspace}/files/{file_id}"
+call(
+    "POST",
+    f"{workspace}/files",
+    {**change(), "fileId": file_id, "path": "Ideas/My idea.md", "text": "# My idea\n"},
+)
+
+# Read the note, and add a line at the end.
+file = call("GET", f"{note}?content=text")
+text = file["head"]["text"] + "\nA new line.\n"
+call("PUT", note, {**change(), "text": text}, version=file["headRevisionId"])
+
+# Make a to-do.
+call(
+    "POST",
+    f"{workspace}/tasks",
+    {
+        "mutationId": new_id(),
+        "deviceId": "notes.py",
+        "id": new_id(),
+        "occurrenceId": new_id(),
+        "position": "z",
+        "title": "Read my idea again",
+        "due": {"date": "2030-01-31"},
+    },
+)
+
+# Move the note to Trash.
+file = call("GET", f"{note}?content=text")
+call("DELETE", note, change(), version=file["headRevisionId"])
+```
+
+- **To change a note,** send its whole new text. The server compares it with the
+  version in `If-Match` and saves only the parts that differ. Thus, words that
+  another device wrote offline stay in the note.
+- **If somebody changed the note after you read it,** you get the error **412**
+  with the code `stale_head`, and nothing is saved. Read the note again and
+  repeat your change.
+- **To rename or move a note,** send `path` in place of `text`.
+
+## Add many notes
+
+To add many notes at the same time, import a zip file. The commands below use
+the variables from [Try the key](#try-the-key).
+
+1. Make a zip file of a folder with notes:
 
    ```bash
-   echo "# My idea" > "My idea.md"
-   zip notes.zip "My idea.md"
+   zip -r notes.zip "My notes"
    ```
 
 2. Tell the server the size of the file:
@@ -113,18 +193,13 @@ variables from the steps above.
      -X POST "$IMPORT/complete"
    ```
 
-   The answer tells you how many notes came in. The note is now in the app.
+   The answer tells you how many notes came in. The notes are now in the app.
 
 The answer in step 2 also has `partBytes`. If your zip file is larger than that,
 cut it into parts of that size and send them as `parts/1`, `parts/2` and so on.
 
 An import only adds notes. If a note with the same name is already in that
 folder, the import stops.
-
-**To change a note that you have,** a program cannot send plain Markdown. The
-request `commitChangeset` needs an encoded update of the document, the same as
-the app sends. It is easier to [connect through MCP](mcp.md), where the tools
-`edit_note` and `append_to_note` take plain text.
 
 ## Stop a key
 
