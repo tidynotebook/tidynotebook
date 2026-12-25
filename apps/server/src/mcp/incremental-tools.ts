@@ -32,8 +32,10 @@ import {
 import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
 import {
   accepted,
+  documentText,
   exactMatch,
   maxWriteTextUnits,
+  unsavedText,
   writeContract,
   writeTool,
 } from './write-tools.ts';
@@ -74,11 +76,6 @@ const outputSchema = {
     ),
   ],
 };
-function cannotSave(): never {
-  throw new NoteStateFailure(
-    'The text cannot be saved. Use less text or check its characters and try again.',
-  );
-}
 /** Reserved operation names cannot equal a commitChangeset request digest. */
 export function incrementalProbe(
   name: string,
@@ -123,7 +120,7 @@ async function readHead(input: Record<string, unknown>, call: ContractCall) {
   if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 1)
     throw new Error('The document generation is missing.');
   const bytes = Buffer.from(text(head, 'document'), 'base64');
-  const source = documents.readText(bytes);
+  const source = documentText(bytes);
   if (source !== text(head, 'text'))
     throw new Error('The document and text do not match.');
   return { file, head, epoch, bytes, source };
@@ -437,7 +434,7 @@ const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
         throw new NoteStateFailure(
           'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
         );
-      cannotSave();
+      throw new NoteStateFailure(unsavedText(written.error.code));
     }
     const version = text(head.head, 'revisionId');
     const answer = await call('commitChangeset', {

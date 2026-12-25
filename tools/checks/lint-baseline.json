@@ -1021,7 +1021,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 164
+      "size": 158
     },
     {
       "rule": "complexity",

@@ -231,6 +231,17 @@ export type AcceptedChangeset = {
   readonly superseded: readonly SupersededHead[];
 };
 
+/** The work that the documents of one changeset needed until now. */
+export type RequestWork = {
+  spent: number;
+  /** The file of the operation, for the log of the server. */
+  fileId: string;
+  /** Starts the work of the next file. Other requests can run before it. */
+  readonly start: (fileId: string) => Promise<void>;
+  /** As `start`, but refuses the file when no work is left. */
+  readonly open: (fileId: string) => Promise<Result<void>>;
+};
+
 /**
  * One changeset with everything that the workspace derived from it.
  *
@@ -303,7 +314,9 @@ export type HeldSaves = {
  * and `document_too_large` are the refusals of one update: bytes that are not
  * an update, work that names an insertion or a deletion the document lacks,
  * work that writes anything other than the text of the note, and work that
- * passes a bound. Each leaves the accepted state exactly as it was.
+ * passes a bound. `document_too_complex` means that the work needs too much
+ * computing to join the note, or that the changeset needs too much together.
+ * Each leaves the accepted state exactly as it was.
  *
  * `published_link_unavailable` is the one refusal of the reader path of a
  * published link. A link that never existed, a revoked link, an expired link
@@ -402,6 +415,7 @@ export type DomainErrorCode =
   | 'document_dependency_missing'
   | 'document_unsupported'
   | 'document_too_large'
+  | 'document_too_complex'
   | NoteRefusal
   | 'published_link_unavailable'
   | 'not_found'
