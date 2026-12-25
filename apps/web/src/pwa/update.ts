@@ -20,23 +20,24 @@ import {
   isLeaseExpired,
   type LocalStore,
 } from '@tidynotebook/sync';
-import { productName } from '@tidynotebook/core';
 import type { PageInput } from './input-hold.ts';
-
-/** The channel that carries the messages of an update between tabs. */
-export const updateChannelName = 'notesapp-update';
-
-/** The Web Lock that every open tab holds in shared mode. */
-export const openTabLockName = 'notesapp-open-tab';
+import {
+  openTabLockName,
+  updateChannelName,
+  type OpenTab,
+} from './open-tab.ts';
+import {
+  storeAndHold,
+  storeTimeoutMs,
+  UpdateFailedError,
+  within,
+} from './store-text.ts';
 
 /** How long the leader waits for every other tab to close. */
 export const closeOthersTimeoutMs = 10_000;
 
 /** How long the leader waits for the new version to take over. */
 export const startTimeoutMs = 10_000;
-
-/** How long a tab waits for each last step of its own store. */
-export const storeTimeoutMs = 10_000;
 
 /**
  * How long a closed tab waits for the end of the update. It is longer than each
@@ -78,50 +79,6 @@ export function readUpdateMessage(value: unknown): SentUpdateMessage | null {
   if (type === 'NOTESAPP_UPDATE_SETTLED')
     return { from, message: { type: 'NOTESAPP_UPDATE_SETTLED' } };
   return null;
-}
-
-/** Why an update stopped. Each reason has one sentence below. */
-export type UpdateFailure =
-  | 'offline'
-  | 'install-failed'
-  | 'not-ready'
-  | 'other-tab-open'
-  | 'open-words'
-  | 'store-slow'
-  | 'start-failed';
-
-/** An update that stopped for one known reason. */
-export class UpdateFailedError extends Error {
-  readonly reason: UpdateFailure;
-
-  constructor(reason: UpdateFailure) {
-    super(updateFailureMessage(reason));
-    this.name = 'UpdateFailedError';
-    this.reason = reason;
-  }
-}
-
-/**
- * One sentence for each reason, with the action that helps.
- *
- * Every reason except `start-failed` leaves this tab as it was. A failed
- * start comes after this tab closed its database, so its action is a reload,
- * which is safe because the text is stored by then.
- */
-export function updateFailureMessage(reason: UpdateFailure): string {
-  if (reason === 'offline')
-    return 'The new version needs a connection. Your work stays on this device. Try again when you are online.';
-  if (reason === 'install-failed')
-    return 'The new version could not install. Your work stays on this device. Try again later.';
-  if (reason === 'not-ready')
-    return 'The new version is not ready yet. Your work stays on this device. Try again later.';
-  if (reason === 'other-tab-open')
-    return `Another tab of ${productName} did not close. Close the other tabs, then try again.`;
-  if (reason === 'open-words')
-    return 'A field in this tab has words that are not saved. Save or clear them, then try again.';
-  if (reason === 'store-slow')
-    return 'This device needs too much time to store your text, so this tab stays open. Try again in a moment.';
-  return 'The new version could not start. Your work is stored on this device. Reload this tab.';
 }
 
 /** One installed or installing worker, as the update needs it. */
@@ -241,30 +198,6 @@ function activate(worker: UpdateWorker): Promise<boolean> {
 }
 
 /**
- * Stores every word of this tab, and lets no later word in.
- *
- * The input stays stopped on success, so nothing on the screen is newer than
- * the store. A failure gives the input back.
- */
-export async function storeAndHold(
-  ports: Pick<LeaderPorts, 'input' | 'flushDrafts'>,
-): Promise<void> {
-  const { input } = ports;
-  const refuseOpenWords = (): void => {
-    if (input.openWords()) throw new UpdateFailedError('open-words');
-  };
-  refuseOpenWords();
-  try {
-    await input.hold();
-    refuseOpenWords();
-    await within(storeTimeoutMs, ports.flushDrafts());
-  } catch (failure) {
-    input.release();
-    throw failure;
-  }
-}
-
-/**
  * Leads one update of this browser.
  *
  * The order is the rule. A failure before the other tabs close leaves every
@@ -309,18 +242,6 @@ async function closeTab({
     await within(storeTimeoutMs, step()).catch(() => undefined);
 }
 
-/** Rejects when a step of the store takes longer than `ms`. */
-function within(ms: number, work: Promise<void>): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new UpdateFailedError('store-slow'));
-    }, ms);
-    work.then(resolve, reject).finally(() => {
-      clearTimeout(timer);
-    });
-  });
-}
-
 /** Every effect of a tab that another tab asks to close. */
 export type FollowerPorts = {
   readonly input: PageInput;
@@ -356,45 +277,31 @@ export async function closeForUpdate(
   return 'closed';
 }
 
-/** The tab lock of one browser tab, with the claim that an update needs. */
-export type TabLock = OpenTabs & {
-  /** Gives up the shared lock, when this tab closes for another update. */
-  readonly leave: () => void;
-};
-
-/** Reads the Web Locks API of this browser, or `null`. */
-function browserLocks(): LockManager | null {
-  if (typeof navigator === 'undefined' || navigator.locks === undefined)
-    return null;
-  return navigator.locks;
-}
-
-/** What a tab lock reads besides the store, for injection in tests. */
-export type TabLockOptions = {
+/** What a claim reads besides the store, for injection in tests. */
+export type ClaimOptions = {
   /** Milliseconds since the Unix epoch. Defaults to the system clock. */
   readonly clock?: () => number;
-  /** The Web Locks API, or `null` where the browser has none. */
-  readonly locks?: LockManager | null;
   /** How long the leader waits for every other tab to close. */
   readonly timeoutMs?: number;
 };
 
 /**
- * Holds the shared tab lock of this tab and returns its claim.
+ * The claim of this tab on the browser, for one update that it leads.
  *
  * A browser without the Web Locks API cannot state which tabs are open, so
  * the claim falls back to the sync lease: it refuses while another tab holds
  * a live lease, which is the check that this application made in an earlier
- * release. The lock ends by itself when the tab unloads.
+ * release.
  */
-export function holdTabLock(
+export function claimTabs(
+  tab: OpenTab,
   store: LocalStore | null,
   ownerId: string,
-  options: TabLockOptions = {},
-): TabLock {
+  options: ClaimOptions = {},
+): OpenTabs {
   const clock = options.clock ?? Date.now;
   const timeoutMs = options.timeoutMs ?? closeOthersTimeoutMs;
-  const locks = options.locks === undefined ? browserLocks() : options.locks;
+  const { locks } = tab;
   if (locks === null)
     return {
       closeOthers: async () => {
@@ -407,29 +314,11 @@ export function holdTabLock(
         );
       },
       reopen: () => {},
-      leave: () => {},
     };
-  let releaseShared: (() => void) | null = null;
-  const hold = (): void => {
-    if (releaseShared !== null) return;
-    const held = new Promise<void>((resolve) => {
-      releaseShared = resolve;
-    });
-    void locks
-      .request(openTabLockName, { mode: 'shared' }, () => held)
-      .catch(() => undefined);
-  };
-  const leave = (): void => {
-    const release = releaseShared;
-    releaseShared = null;
-    release?.();
-  };
-  hold();
   let releaseExclusive: (() => void) | null = null;
   return {
-    leave,
     closeOthers: () => {
-      leave();
+      tab.leave();
       const stop = new AbortController();
       const timer = setTimeout(() => {
         stop.abort();
@@ -457,7 +346,7 @@ export function holdTabLock(
       const release = releaseExclusive;
       releaseExclusive = null;
       release?.();
-      hold();
+      tab.hold();
     },
   };
 }
@@ -509,16 +398,12 @@ export function postUpdateMessage(tabId: string, message: UpdateMessage): void {
  * called. A message that this tab sent is not delivered.
  */
 export function listenForUpdates(
+  tab: OpenTab,
   tabId: string,
   listener: (message: UpdateMessage) => void,
 ): () => void {
-  if (typeof BroadcastChannel === 'undefined') return () => {};
-  const channel = new BroadcastChannel(updateChannelName);
-  channel.onmessage = (event: MessageEvent<unknown>): void => {
-    const sent = readUpdateMessage(event.data);
+  return tab.listen((data) => {
+    const sent = readUpdateMessage(data);
     if (sent !== null && sent.from !== tabId) listener(sent.message);
-  };
-  return () => {
-    channel.close();
-  };
+  });
 }

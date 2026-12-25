@@ -1294,6 +1294,40 @@ await test('work that another editor put in a version gets no second one', async
   assert.equal(page.state, 'saved-server');
 });
 
+await test('the words of a tab that closed get a version from the open one', async () => {
+  const { session, versions, held, clock, page } = openNote();
+  session.reads.mount();
+  session.received(() => 'Text of the other tab');
+  await clock.pass(10_000);
+  session.received(() => 'More text of the other tab');
+  await clock.pass(14_000);
+  assert.deepEqual(versions, []);
+  await clock.pass(4000);
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More text of the other tab'],
+  );
+  assert.equal(page.state, 'saved-server');
+
+  // The other tab, or the server, has the words already.
+  held.unversioned = false;
+  session.received(() => 'Words with a version');
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('a reader, and a note that closed, take no words of another tab', async () => {
+  const reader = openNote({ input: { readOnly: true } });
+  reader.session.received(() => 'Text of the other tab');
+  await reader.clock.pass(60_000);
+  assert.deepEqual(reader.versions, []);
+  const closed = openNote();
+  closed.session.received(() => 'Text of the other tab');
+  closed.session.stopWaiting();
+  await closed.clock.pass(60_000);
+  assert.deepEqual(closed.versions, []);
+});
+
 await test('a key is unsaved until this device holds it', async () => {
   const { session, type, clock, page } = openNote();
   session.reads.mount();
