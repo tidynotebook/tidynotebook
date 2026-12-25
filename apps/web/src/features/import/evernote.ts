@@ -412,7 +412,7 @@ export async function fromEvernote(
       else converted.push(...filesOfNote(note, place, number));
     }
     if (!whole) converted.push({ ...file, refused: 'damaged' });
-    else if (number === 0) converted.push(file);
+    else if (number === 0) converted.push({ ...file, refused: 'no-text' });
   }
   return converted;
 }

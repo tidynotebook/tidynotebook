@@ -61,7 +61,7 @@ import {
   UnsupportedMediaTypeError,
 } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { ServerBusyError } from '../plugins/server-busy.ts';
+import { ImageCheckBusyError } from '../plugins/busy.ts';
 
 /** The name of a download whose stored path holds none. */
 const fallbackAttachmentName = 'image';
@@ -72,7 +72,7 @@ async function inspectUpload(path: string, declaredType: string) {
     const inspection = await inspectImage(path, declaredType);
     if (inspection.ok) return inspection;
     if (inspection.error === 'timeout')
-      throw new ServerBusyError(inspection.reason);
+      throw new ImageCheckBusyError(inspection.reason);
     if (inspection.error === 'payload_too_large')
       throw new PayloadTooLargeError(inspection.reason);
     if (inspection.error === 'unsupported_media_type')

@@ -22,8 +22,8 @@ import {
   type ArchiveDelete,
   type CoordinationHandle,
 } from '@tidynotebook/storage-server';
+import { ArchiveJobLeaseLostError } from '../plugins/busy.ts';
 import { ArchiveJobRefusedError } from '../plugins/problem.ts';
-import { ArchiveJobLeaseLostError } from '../plugins/server-busy.ts';
 
 /** How many archive jobs one account runs at once. */
 export const archiveJobsPerAccount = 1;

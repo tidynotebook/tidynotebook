@@ -18,7 +18,7 @@ import {
   ResponseContractError,
   UsageRefusedError,
 } from './problem.ts';
-import { ServerBusyError } from './server-busy.ts';
+import { ImageCheckBusyError } from './busy.ts';
 
 await test('a request contract failure becomes a 400 with its issues', () => {
   const classified = classifyError(
@@ -49,7 +49,9 @@ await test('storage unavailability becomes a 503 without the cause', () => {
 });
 
 await test('work that the server cannot do now becomes a 503 that says so', () => {
-  const classified = classifyError(new ServerBusyError());
+  const classified = classifyError(
+    new ImageCheckBusyError('The server is busy. Try again.'),
+  );
   assert.equal(classified.status, 503);
   assert.equal(classified.code, 'storage_unavailable');
   assert.equal(classified.detail, 'The server is busy. Try again.');

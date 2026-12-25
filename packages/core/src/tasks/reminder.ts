@@ -11,7 +11,7 @@ export function reminderInstant(
   task: Task,
   reminder: TaskReminder,
   zone: string | null,
-  automaticMinutes: AutomaticReminderMinutes,
+  automaticMinutes: number | null,
 ): number | null {
   if (
     !zone ||

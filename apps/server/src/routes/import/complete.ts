@@ -11,12 +11,12 @@ import {
   importAttemptKey,
   importKey,
 } from '@tidynotebook/storage-server';
+import { ArchiveJobLeaseLostError } from '../../plugins/busy.ts';
 import {
   classifyError,
   ImportStateError,
   NotFoundError,
 } from '../../plugins/problem.ts';
-import { ArchiveJobLeaseLostError } from '../../plugins/server-busy.ts';
 import type { HandlerResult } from '../../plugins/register.ts';
 import { openArchiveFile, writeArchiveFile } from '../archive-file.ts';
 import { reserveArchiveJob } from '../archive-jobs.ts';
