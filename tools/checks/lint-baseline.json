@@ -1063,7 +1063,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 300
+      "size": 299
     },
     {
       "rule": "max-lines-per-function",
