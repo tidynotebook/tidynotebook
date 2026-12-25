@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
+import { startDocument } from '@tidynotebook/storage-browser';
 import type { LocalChange, LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
@@ -68,7 +69,20 @@ async function openTab(
       _workspace: string,
       fileIds: readonly string[] = ['note'],
     ) => fileIds.map((fileId) => ({ fileId, sendsAtStart: true })),
-    readCachedNote: async () => null,
+    readCachedNote: async (
+      _account: string,
+      _workspace: string,
+      fileId: string,
+    ) =>
+      fileId.startsWith('saved')
+        ? {
+            text: 'Text',
+            document: { bytes: startDocument('Text'), epoch: 1 },
+            path: `${fileId}.md`,
+          }
+        : null,
+    listHeldPaths: async () => [],
+    checkpoint: async () => ({}),
     // The last step of the job.
     unlistedNotes: async () => {
       full += 1;
@@ -299,6 +313,18 @@ await test('the words of a note that came back from Trash go after the next read
   assert.equal(tab.fullJobs(), 1);
   tab.engine.abort();
   assert.equal(tab.listeners.size, 0);
+});
+
+await test('restored notes above the limit of one run go in the next run', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  for (let count = 1; count <= 21; count += 1) tab.restore(`saved ${count}`);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 21]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 22]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [4, 22]);
 });
 
 await test('a full download starts the job again', async (t) => {

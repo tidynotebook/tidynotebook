@@ -13,7 +13,7 @@ import type { TabNotices } from '../pwa/notices.ts';
  * the notes that were deleted for good, one time for each engine and after each
  * full download. The words of a note that came back from Trash go after the
  * restore, also from the open workspace alone. The words that a server lost go
- * from each workspace. They go in groups, and the next group
+ * from each workspace. Both go in groups, and the next group
  * waits until the engine sent the one before it. The words of an open note go
  * with its next save, or when it closes.
  */
@@ -82,6 +82,21 @@ export function savesWaitingWords(
     if (end === 'more') wordsWait = true;
     else void runWhenOneCloses(open);
   };
+  const saveRestored = async (
+    canWrite: () => Promise<boolean>,
+    isAll: boolean,
+    back: readonly string[],
+  ): Promise<void> => {
+    const { end, left } = await saveWaitingWords(
+      store,
+      place,
+      canWrite,
+      isAll ? {} : { fileIds: back },
+    );
+    if (end !== 'more') return;
+    for (const fileId of left) if (back.includes(fileId)) restored.add(fileId);
+    if (restored.size > 0) wordsWait = true;
+  };
   const run = async (): Promise<void> => {
     runs = true;
     wordsWait = false;
@@ -95,12 +110,7 @@ export function savesWaitingWords(
     // Work that fails here stays as it is, and the next start tries again.
     if (isReturn) await saveReturned(canWrite).catch(() => {});
     if (!takesAll && (isAll || back.length > 0))
-      await saveWaitingWords(
-        store,
-        place,
-        canWrite,
-        isAll ? {} : { fileIds: back },
-      ).catch(() => {});
+      await saveRestored(canWrite, isAll, back).catch(() => {});
     runs = false;
     if (isTidy) return;
     isTidy = true;
