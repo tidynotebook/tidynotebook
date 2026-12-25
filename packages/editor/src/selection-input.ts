@@ -15,6 +15,26 @@ import {
 } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 
+/**
+ * Removes the selected text of more cells in one row, or null for another
+ * selection.
+ *
+ * An input method writes its text in steps, and the page cannot refuse them. So
+ * the selection goes before the first step. CodeMirror does the same for a
+ * selection of more lines.
+ */
+export function cellsBeforeComposition(
+  state: EditorState,
+): TransactionSpec | null {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || state.doc.lineAt(main.from).to < main.to) return null;
+  if (!state.sliceDoc(main.from, main.to).includes('|')) return null;
+  return {
+    changes: ranges.map(({ from, to }) => ({ from, to })),
+    userEvent: 'input',
+  };
+}
+
 /** The text that the browser is about to write, or null for another edit. */
 const writtenText = ViewPlugin.define(
   (): { text: string | null } => ({ text: null }),
@@ -24,6 +44,10 @@ const writtenText = ViewPlugin.define(
         const writes =
           inputType === 'insertText' || inputType === 'insertCompositionText';
         this.text = writes ? data : null;
+      },
+      compositionstart(_event, view) {
+        const spec = view.composing ? null : cellsBeforeComposition(view.state);
+        if (spec !== null) view.dispatch(spec);
       },
     },
   },
