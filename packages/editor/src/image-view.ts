@@ -70,3 +70,10 @@ export const imageStyle = {
   // height of the note.
   '.cm-np-widget-image-open > .cm-np-widget-image': { display: 'block' },
 };
+
+/** What a picture of the workspace shows while this device lacks it. */
+export function missingImageText(): string {
+  return globalThis.navigator?.onLine === false
+    ? 'This picture needs a connection.'
+    : 'The attachment is not ready yet.';
+}

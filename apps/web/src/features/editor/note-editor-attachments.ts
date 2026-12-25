@@ -17,6 +17,9 @@ import { createAttachmentReader } from './attachment-reader.ts';
 /** Attachment revision references in stored Markdown. */
 const attachmentReferencePattern = /\/attachments\/([0-9a-fA-F-]{36})/g;
 
+/** How long after a new connection the images get a second try. */
+const onlineSettleMs = 3000;
+
 /** Largest pasted file the editor uploads directly, matching the server cap. */
 export const maxPastedBytes = 20 * 1024 * 1024;
 
@@ -73,9 +76,15 @@ export type AttachmentUrls = {
  * the screen renders, only when a URL comes or goes.
  */
 export function useAttachmentUrls(
-  store: LocalStore,
-  accountId: string,
-  workspaceId: string,
+  {
+    store,
+    accountId,
+    workspaceId,
+  }: {
+    readonly store: LocalStore;
+    readonly accountId: string;
+    readonly workspaceId: string;
+  },
   notePathRef: { readonly current: string },
   initialText: string,
   recentAttachments: ReadonlyMap<string, string>,
@@ -130,7 +139,20 @@ export function useAttachmentUrls(
       )
         read.ask();
     });
+    // The browser tells of its connection before the first request can go.
+    let later: number | undefined;
+    const readOnline = (): void => {
+      if (reader.complete()) return;
+      read.ask();
+      window.clearTimeout(later);
+      later = window.setTimeout(() => {
+        if (!reader.complete()) read.ask();
+      }, onlineSettleMs);
+    };
+    window.addEventListener('online', readOnline);
     return () => {
+      window.removeEventListener('online', readOnline);
+      window.clearTimeout(later);
       unsubscribe();
       reader.stop();
       read.stop();
