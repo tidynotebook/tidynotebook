@@ -108,7 +108,7 @@ function withKnown(
   limits: KnownFields,
 ): TaskQueueRow {
   if (read <= lastKnown(later.command, limits)) return later;
-  const confirmed: Partial<Record<string, number>> = { ...later.confirmed };
+  const confirmed: Record<string, number> = { ...later.confirmed };
   for (const field of comparedFields(later.command))
     confirmed[field] = Math.min(
       Math.max(read, confirmed[field] ?? 0),
