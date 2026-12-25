@@ -2,6 +2,9 @@ import {
   Stack,
   Inline,
   Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
   EmptyState,
   focusOutline,
   LinkIcon,
@@ -27,10 +30,8 @@ import {
  * the workspace. The screen reports no reader count, because
  * the reader path counts nothing.
  *
- * Revoke acts at once and asks nothing. A person revokes a link because it
- * reached somebody it should not have reached, and a confirmation step would
- * slow down the one action that a person wants to be immediate. The step back
- * is to publish again, which costs one dialog.
+ * Revoke asks one question first. The link is with other people, it cannot
+ * come back, and a new link has another address that they do not have.
  *
  * A row shows the name of what the link opens and the first two facts about
  * it. The rest go to the tooltip of the line, because a row states one name
@@ -43,6 +44,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -54,6 +56,7 @@ import {
 } from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
+import { useMayPublish } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
@@ -80,6 +83,7 @@ export function PublishedLinksView(): ReactNode {
   const params = useParams();
   const workspaceId =
     typeof params.workspaceId === 'string' ? params.workspaceId : null;
+  const mayPublish = useMayPublish(workspaceId ?? '');
   useDocumentTitle(publishedLinksTitle);
 
   if (workspaceId === null)
@@ -94,7 +98,54 @@ export function PublishedLinksView(): ReactNode {
       </Page>
     );
 
+  if (!mayPublish)
+    return (
+      <Page>
+        <PageHeader title={publishedLinksTitle} />
+        <EmptyState
+          icon={<LinkIcon size={20} />}
+          title="Only an owner or an admin can publish"
+          description="Ask one of them for a link to a note or a folder of this workspace."
+        />
+      </Page>
+    );
+
   return <PublishedLinksList workspaceId={workspaceId} />;
+}
+
+/** The question before a link stops. */
+function RevokeDialog({
+  name,
+  onClose,
+  onConfirm,
+}: {
+  readonly name: string;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}): ReactNode {
+  return (
+    <Dialog
+      open
+      title={`Revoke the link to ${name}?`}
+      titleId="revoke-link-title"
+      onClose={onClose}
+    >
+      <DialogBody>
+        <p className="m-0 text-body text-strong">
+          The link stops immediately for each person who has it, and you cannot
+          start it again.
+        </p>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="danger" onClick={onConfirm}>
+          Revoke
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
 }
 
 /** The title, and what to do about the links that closed, if there are any. */
@@ -128,6 +179,10 @@ function PublishedLinksList({
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
+  const [asked, setAsked] = useState<PublishedLink | null>(null);
+  const content = useRef<HTMLDivElement | null>(null);
+  /** The row that the person revokes, whose button loses the focus. */
+  const revokedAt = useRef<number | null>(null);
 
   const reload = useCallback((): void => {
     setGeneration((value) => value + 1);
@@ -159,8 +214,21 @@ function PublishedLinksList({
     [state, notes],
   );
 
+  useEffect(() => {
+    const at = revokedAt.current;
+    if (at === null || busy !== null) return;
+    revokedAt.current = null;
+    const left =
+      content.current?.querySelectorAll<HTMLElement>('li button') ?? [];
+    (left[Math.min(at, left.length - 1)] ?? content.current)?.focus();
+  }, [rows, busy]);
+
   const revoke = (link: PublishedLink, name: string): void => {
+    setAsked(null);
     if (busy !== null) return;
+    revokedAt.current = rows
+      .filter(({ takenDown }) => !takenDown)
+      .indexOf(link);
     setBusy(link.publicationId);
     setNotice('');
     setFailure('');
@@ -201,6 +269,9 @@ function PublishedLinksList({
     >
       <LinksHeader links={rows} />
       <Stack
+        ref={content}
+        tabIndex={-1}
+        className={focusOutline}
         gap={4}
         as="div"
         hidden={
@@ -296,7 +367,7 @@ function PublishedLinksList({
                           size="compact"
                           disabled={busy !== null}
                           label={`Revoke the link to ${name}`}
-                          onClick={() => revoke(link, name)}
+                          onClick={() => setAsked(link)}
                         >
                           Revoke
                         </Button>
@@ -309,6 +380,13 @@ function PublishedLinksList({
           </section>
         )}
       </Stack>
+      {asked === null ? null : (
+        <RevokeDialog
+          name={linkTitle(asked.scope, notes)}
+          onClose={() => setAsked(null)}
+          onConfirm={() => revoke(asked, linkTitle(asked.scope, notes))}
+        />
+      )}
     </Page>
   );
 }

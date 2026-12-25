@@ -33,6 +33,7 @@ can read the note.
 
 1. Select **Published links** at the bottom left.
 2. Find the note and select **Revoke**.
+3. Select **Revoke** again to confirm.
 
 The link stops immediately, and you cannot start it again. To share the note
 later, publish it again.

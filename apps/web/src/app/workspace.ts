@@ -22,3 +22,12 @@ export function useWorkspaceRole(
       )?.role
     : undefined;
 }
+
+/**
+ * Whether this person can publish in the workspace. While the role is not
+ * known, as in the first moment, the answer is yes, so no control jumps in.
+ */
+export function useMayPublish(workspaceId: string): boolean {
+  const role = useWorkspaceRole(workspaceId);
+  return role !== 'editor' && role !== 'viewer';
+}

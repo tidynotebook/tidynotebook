@@ -17,6 +17,7 @@ const frame: PaletteFrame = {
   taskList: undefined,
   readOnly: false,
   administrator: false,
+  mayPublish: true,
   folder: '',
   phone: false,
   sidePanel: false,
@@ -168,4 +169,12 @@ await test('Enter runs no guessed action and no move to Trash by itself', () => 
   assert.equal(markOf(remove, null), -1);
   assert.equal(markOf(remove, remove[0].id), 0);
   assert.equal(markOf(listed('new note'), null), 0);
+});
+
+await test('the row of Published links is for a person who can publish', () => {
+  const has = (mayPublish: boolean) =>
+    paletteActions({ ...frame, mayPublish }).some(
+      ({ id }) => id === 'published-links',
+    );
+  assert.deepEqual([has(true), has(false)], [true, false]);
 });

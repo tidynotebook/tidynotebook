@@ -204,8 +204,9 @@ export function openableLinkScope(
 /**
  * The facts about one link, in the order the row states them.
  *
- * It carries what the link opens, whether a password guards it, when it
- * stops, and when the owner made it. No instant reaches the person as it is
+ * It carries what the link opens, when it stops, whether a password guards it,
+ * and when the owner made it. A link that never stops says so after the
+ * password, because only an end is news. No instant reaches the person as it is
  * stored: every one of them is how long ago, or how long from now.
  *
  * They are separate facts and not one joined sentence, because a row shows
@@ -233,8 +234,10 @@ export function linkFacts(
         ? `Folder with ${noteCountPhrase(noteCount)}`
         : 'One note',
     );
+  const end = expiryPhrase(link.expiresAt, now);
+  if (link.expiresAt !== null) parts.push(end);
   if (link.passwordProtected) parts.push('Password');
-  parts.push(expiryPhrase(link.expiresAt, now));
+  if (link.expiresAt === null) parts.push(end);
   const made = relativeTime(link.createdAt, now);
   if (made !== '') parts.push(`published ${made}`);
   return parts;

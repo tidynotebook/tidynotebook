@@ -185,8 +185,8 @@ await test('the row facts state the reach, the password, the expiry and the age'
   };
   assert.deepEqual(linkFacts(link, 3, now), [
     'Folder with 3 notes',
-    'Password',
     'Stops in 7 days',
+    'Password',
     'published 2 days ago',
   ]);
 });
