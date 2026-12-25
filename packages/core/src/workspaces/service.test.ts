@@ -24,6 +24,7 @@ import type {
   WorkspaceSummary,
 } from './ports.ts';
 import type { WorkspaceIcon } from './icon.ts';
+import { remakeWorkspace } from './lost-workspace.ts';
 import { defaultDisplayPreferences } from './display-preferences.ts';
 import {
   customThemeLimit,
@@ -94,6 +95,7 @@ type FakeStore = WorkspaceAdminStore & {
 /** Builds one in-memory store. */
 function createFakeStore(): FakeStore {
   const spaces = new Map<string, Space>();
+  const deleted = new Set<string>();
   const accountAudit = new Map<string, string[]>();
   const preferences = new Map<string, Preferences>();
   const themes = new Map<string, ImportedTheme[]>();
@@ -260,6 +262,22 @@ function createFakeStore(): FakeStore {
         space(input.workspaceId).locked = true;
         return Promise.resolve();
       },
+      remakeWorkspace: async (input) => {
+        const held = spaces.get(input.workspaceId);
+        if (held !== undefined)
+          return held.members.get(actor.accountId) === 'owner'
+            ? 'yours'
+            : 'taken';
+        if (deleted.has(input.workspaceId)) return 'deleted';
+        await tx.createWorkspace(input);
+        return 'made';
+      },
+      workspaceAccess: (workspaceId) =>
+        Promise.resolve(
+          spaces.get(workspaceId)?.members.has(actor.accountId) === true
+            ? 'member'
+            : 'unknown',
+        ),
       lockWorkspace: (workspaceId: string) => {
         space(workspaceId).locked = true;
         return Promise.resolve();
@@ -299,6 +317,7 @@ function createFakeStore(): FakeStore {
       destroy: () => {
         value.destroyed = true;
         spaces.delete(workspaceId);
+        deleted.add(workspaceId);
         return Promise.resolve();
       },
       auditAccount: (input) => {
@@ -450,6 +469,37 @@ await test('a created workspace has its creator as owner', async () => {
   assert.deepEqual(store.space(space).changes, [
     { accountId: alice, removed: false },
   ]);
+});
+
+await test('a lost workspace is made once and records one membership', async () => {
+  const store = createFakeStore();
+  store.seed(other, [[bob, 'owner']]);
+  const ask = (workspaceId: string, name: string) =>
+    remakeWorkspace(store, actorFor(alice, other), { workspaceId, name });
+  const workspace = {
+    workspaceId: space,
+    name: 'notes',
+    role: 'owner',
+    personal: false,
+  };
+  assert.deepEqual(await ask(space, 'notes'), {
+    ok: true,
+    value: { made: true, workspace },
+  });
+  assert.deepEqual(await ask(space, 'other name'), {
+    ok: true,
+    value: { made: false, workspace },
+  });
+  assert.equal(store.space(space).changes.length, 1);
+  const taken = await ask(other, 'notes');
+  assert.equal(taken.ok ? '' : taken.error.code, 'workspace_id_taken');
+  assert.deepEqual(store.space(other).changes, []);
+
+  store.seed(carol, [[alice, 'owner']]);
+  await deleteWorkspace(store, actorFor(alice, space), space);
+  const deleted = await ask(space, 'notes');
+  assert.equal(deleted.ok ? '' : deleted.error.code, 'workspace_deleted');
+  assert.equal(store.spaces.has(space), false);
 });
 
 await test('an appearance outside the union is rejected', async () => {

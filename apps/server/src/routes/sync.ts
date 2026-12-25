@@ -108,6 +108,7 @@ export function createSyncHandlers(
           versions: [...supportedSyncVersions],
           snapshotRevisionBatches: true,
           cursorMarks: true,
+          workspaceRecovery: true,
           notificationProtocols: [],
           ...(noticeProtocols().length > 0
             ? { liveNotificationProtocol: noticeProtocols()[0] }

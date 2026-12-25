@@ -114,6 +114,8 @@ export function operationEvents(
   const { client, body, answer } = facts;
   switch (id) {
     case 'createWorkspace':
+      // A lost workspace that the app makes again is not a new one.
+      if (readProperty(body, 'workspaceId') !== undefined) return [];
       return [{ name: 'workspace.created', properties: {} }];
     case 'createWorkspaceInvites': {
       const role = inviteRole(readProperty(body, 'role'));
