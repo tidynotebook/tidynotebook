@@ -58,6 +58,25 @@ await test('a move that names an item that is gone changes nothing', () => {
     assert.equal(after(change), keys(list));
 });
 
+await test('a search gets another name in its place, and its query names it', () => {
+  const search = (name: string): Favorite => ({
+    kind: 'search',
+    query: 'tag:idea is:todo',
+    name,
+  });
+  const held = applyFavoriteChanges(list, [
+    { type: 'add', item: search('Ideas') },
+    { type: 'add', item: search('Twice') },
+    { type: 'move', item: search('Ideas'), before: note('b') },
+  ]);
+  assert.equal(keys(held), 'note:a folder:Work search:tag:idea is:todo note:b');
+  assert.deepEqual(held[2], search('Ideas'));
+  const renamed = applyFavoriteChanges(held, [
+    { type: 'replace', item: search('Ideas'), with: search('Open ideas') },
+  ]);
+  assert.deepEqual(renamed, held.with(2, search('Open ideas')));
+});
+
 await test('changes that run twice give the same list', () => {
   const changes: readonly FavoriteChange[] = [
     { type: 'add', item: note('c') },
