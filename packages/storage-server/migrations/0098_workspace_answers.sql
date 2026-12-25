@@ -58,10 +58,6 @@ create policy workspace_delete on attachment_objects for delete to notesapp_app
   using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
 --> statement-breakpoint
-alter policy workspace_read on changesets
-  using (workspace_id = (select notesapp_named_workspace_member())
-    or notesapp_is_member(workspace_id));
---> statement-breakpoint
 drop policy workspace_write on changesets;
 --> statement-breakpoint
 create policy workspace_insert on changesets for insert to notesapp_app
@@ -142,10 +138,6 @@ alter policy claim_own_note_client on note_client_bindings
   with check ((account_id = notesapp_current_account()) AND can_write AND (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor'])));
 --> statement-breakpoint
-alter policy workspace_read on note_client_bindings
-  using (workspace_id = (select notesapp_named_workspace_member())
-    or notesapp_is_member(workspace_id));
---> statement-breakpoint
 alter policy workspace_read on note_documents
   using (workspace_id = (select notesapp_named_workspace_member())
     or notesapp_is_member(workspace_id));
@@ -206,10 +198,6 @@ create policy workspace_delete on note_tags for delete to notesapp_app
   using (workspace_id = (select notesapp_named_workspace_role(array['owner', 'admin', 'editor']))
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
 --> statement-breakpoint
-alter policy workspace_read on purge_markers
-  using (workspace_id = (select notesapp_named_workspace_member())
-    or notesapp_is_member(workspace_id));
---> statement-breakpoint
 drop policy workspace_write on purge_markers;
 --> statement-breakpoint
 create policy workspace_insert on purge_markers for insert to notesapp_app
@@ -233,14 +221,6 @@ alter policy record_revision_contributor on revision_contributors
   WHERE ((r.workspace_id = revision_contributors.workspace_id) AND (r.id = revision_contributors.revision_id) AND (r.actor_account_id = notesapp_current_account()) AND ((revision_contributors.account_id = r.actor_account_id) OR (EXISTS ( SELECT 1
            FROM note_client_bindings b
           WHERE ((b.workspace_id = r.workspace_id) AND (b.file_id = r.file_id) AND (b.epoch = r.document_epoch) AND (b.account_id = revision_contributors.account_id) AND b.can_write))))))));
---> statement-breakpoint
-alter policy workspace_read on revision_contributors
-  using (workspace_id = (select notesapp_named_workspace_member())
-    or notesapp_is_member(workspace_id));
---> statement-breakpoint
-alter policy workspace_read on revision_parents
-  using (workspace_id = (select notesapp_named_workspace_member())
-    or notesapp_is_member(workspace_id));
 --> statement-breakpoint
 drop policy workspace_write on revision_parents;
 --> statement-breakpoint
@@ -381,6 +361,27 @@ alter policy task_update on tasks
     or notesapp_member_role(workspace_id) = any (array['owner', 'admin', 'editor']));
 --> statement-breakpoint
 -- Written by `pnpm db:functions` from packages/storage-server/functions.
+CREATE OR REPLACE FUNCTION public.notesapp_task_clock(p_workspace uuid, p_assignee uuid, p_creator uuid)
+ RETURNS TABLE(zone text, automatic_minutes integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER ROWS 1
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT coalesce(pref.time_zone, 'UTC'),
+         CASE WHEN pref.account_id IS NULL THEN 0 ELSE pref.automatic_reminder_minutes END
+  FROM public.memberships m
+  LEFT JOIN public.account_preferences pref ON pref.account_id = m.account_id
+  WHERE m.workspace_id = p_workspace AND public.notesapp_is_member(p_workspace)
+    AND (m.account_id = p_assignee OR (p_assignee IS NULL AND
+         (m.account_id = p_creator OR m.role = 'owner')))
+  ORDER BY CASE WHEN m.account_id = p_creator THEN 0 ELSE 1 END, m.account_id
+  LIMIT 1
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_task_clock(uuid, uuid, uuid) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_task_clock(uuid, uuid, uuid) TO notesapp_app;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  RETURNS integer
  LANGUAGE sql

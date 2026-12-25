@@ -213,19 +213,26 @@ void test('the next statement sees a right that ended', async () => {
   await client.query('rollback');
 });
 
-/** Tables where a statement reaches few rows, so a rule for each row is cheap. */
+/** Rules of tables where a statement reaches few rows, so it asks for each. */
 const answeredByRow = [
-  'daily_note_settings',
-  'memberships',
-  'mutation_receipts',
-  'publications',
-  'reading_tickets',
-  'snapshots',
-  'template_settings',
-  'workspace_cursors',
-  'workspace_favorites',
-  'workspace_usage',
-  'workspace_welcome_notes',
+  'changesets.workspace_read',
+  'daily_note_settings.daily_note_settings_member_policy',
+  'memberships.memberships_read_policy',
+  'mutation_receipts.mutation_receipts_member_policy',
+  'note_client_bindings.workspace_read',
+  'publications.publications_member_policy',
+  'purge_markers.workspace_read',
+  'reading_tickets.reading_tickets_member_policy',
+  'revision_contributors.workspace_read',
+  'revision_parents.workspace_read',
+  'snapshots.snapshots_member_policy',
+  'template_settings.template_settings_member_policy',
+  'workspace_cursors.workspace_read',
+  'workspace_cursors.workspace_write',
+  'workspace_favorites.workspace_favorites_member_policy',
+  'workspace_usage.workspace_read',
+  'workspace_usage.workspace_write',
+  'workspace_welcome_notes.workspace_welcome_notes_account_owner',
 ];
 
 void test('each access policy asks one time for each statement', async () => {
@@ -254,7 +261,7 @@ void test('each access policy asks one time for each statement', async () => {
             '',
           );
         assert.doesNotMatch(plain, /member:|\]:/, `${table}.${name}`);
-        if (/notesapp_(is_member|member_role)\(/.test(plain)) byRow.add(table);
+        if (/notesapp_(is_member|member_role)\(/.test(plain)) byRow.add(`${table}.${name}`);
       }
   assert.deepEqual([...byRow].sort(), answeredByRow);
 });
