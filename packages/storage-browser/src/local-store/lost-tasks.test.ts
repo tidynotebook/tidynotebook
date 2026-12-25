@@ -15,6 +15,7 @@ import {
   type QueuedTaskCommand,
   type SnapshotFacts,
 } from '@tidynotebook/sync';
+import { createDatabase, defaultDatabaseName } from '../database.ts';
 import { openLocalStore } from '../index.ts';
 
 const place = ['me', 'area'] as const;
@@ -60,13 +61,13 @@ const itemOf = (
 
 async function openDevice(t: TestContext) {
   const time = { minutes: 0 };
+  const backend = { indexedDB: new IDBFactory(), IDBKeyRange };
   const store = await openLocalStore('https://notes.example.test', {
-    indexedDB: new IDBFactory(),
-    IDBKeyRange,
+    ...backend,
     now: () => noon + time.minutes * 60_000,
   });
   t.after(() => store.close());
-  return { store, time };
+  return { store, time, backend };
 }
 
 let snapshots = 0;
@@ -164,6 +165,9 @@ const seenOf = async (store: LocalStore) =>
   (await store.tasks.list(...place)).map(({ command }) =>
     'seenRevision' in command.body ? command.body.seenRevision : null,
   );
+
+const fieldsOf = async (store: LocalStore) =>
+  (await store.tasks.list(...place)).map(({ seen }) => seen);
 
 const shownOf = async (store: LocalStore) => {
   const { tasks, completions } = await store.tasks.readView(...place);
@@ -266,17 +270,14 @@ await test('only accepted changes go back, and the waiting ones follow the new r
     (await store.tasks.lost(...place)).map(({ task }) => task),
     [accepted],
   );
-  assert.deepEqual(await seenOf(store), [2, 3]);
+  assert.deepEqual(await seenOf(store), [2, 2]);
   await settle(store, {
     taskId: 'rent',
     result: 'returned',
     task: { ...accepted, revision: 7 },
   });
-  assert.deepEqual(await seenOf(store), [7, 8]);
-  assert.deepEqual(
-    (await store.tasks.list(...place)).map(({ confirmed }) => confirmed),
-    [{ title: 7 }, { title: 7 }],
-  );
+  assert.deepEqual(await seenOf(store), [7, 7]);
+  assert.deepEqual(await fieldsOf(store), [{ title: 7 }, { title: 7 }]);
 });
 
 await test('an edit of a part that another person changed since then gives a conflict', async (t) => {
@@ -304,7 +305,166 @@ await test('an edit of a part that another person changed since then gives a con
     result: 'returned',
     task: { ...known, title: 'Theirs', priority: 1, revision: 9 },
   });
-  assert.deepEqual(await seenOf(store), [9, 2]);
+  assert.deepEqual(await seenOf(store), [9, 1]);
+});
+
+await test('a waiting change of two parts keeps what the person saw of each', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'Mine', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(
+    ...place,
+    edit('both', 'plan', 6, { title: 'Next', description: 'More' }),
+  );
+  // A tab that read an earlier state never saw what the server takes back.
+  await store.tasks.enqueue(
+    ...place,
+    edit('old', 'plan', 4, { description: 'From an old tab' }),
+    undefined,
+    [],
+  );
+  await takeSnapshot(store, '3', [itemOf(taskOf('plan', { revision: 5 }))], {
+    isRestored: true,
+  });
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, title: 'Theirs', revision: 8 },
+  });
+  assert.deepEqual(await fieldsOf(store), [
+    { title: 1, description: 8 },
+    { description: 4 },
+  ]);
+  assert.deepEqual(await seenOf(store), [1, 4]);
+});
+
+await test('the changes of an earlier version of the app follow the new revision', async (t) => {
+  const { store, backend } = await openDevice(t);
+  const known = taskOf('plan', { revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(...place, edit('name', 'plan', 6, { title: 'A' }));
+  await store.tasks.enqueue(
+    ...place,
+    edit('about', 'plan', 6, { description: 'B' }),
+  );
+  const { db, tables } = createDatabase(defaultDatabaseName, backend);
+  await db.open();
+  // That version counted the changes that wait before a change.
+  for (const row of await tables.taskQueue.toArray()) {
+    const { seen: _seen, unseen: _unseen, ...before } = row;
+    assert.ok('seenRevision' in before.command.body);
+    before.command.body.seenRevision = row.mutationId === 'name' ? 6 : 7;
+    await tables.taskQueue.put(before);
+  }
+  db.close();
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, revision: 9 },
+  });
+  assert.deepEqual(await fieldsOf(store), [{ title: 9 }, { description: 9 }]);
+  assert.deepEqual(await seenOf(store), [9, 9]);
+});
+
+await test('a change that names another revision is a new request', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(...place, edit('name', 'plan', 6, { title: 'A' }));
+  const returnAs = async (cursor: string, revision: number) => {
+    const [before] = await store.tasks.list(...place);
+    assert.ok(before);
+    const { mutationId, command, digest } = before;
+    await takeSnapshot(store, cursor, [], { isRestored: true });
+    await settle(store, {
+      taskId: 'plan',
+      result: 'returned',
+      task: { ...known, revision },
+    });
+    const [after] = await store.tasks.list(...place);
+    assert.ok(after);
+    assert.equal(after.mutationId, mutationId);
+    return [
+      after.command.body.mutationId === command.body.mutationId,
+      after.digest === digest,
+    ];
+  };
+  assert.deepEqual(await returnAs('3', 6), [true, true]);
+  assert.deepEqual(await returnAs('4', 9), [false, false]);
+});
+
+await test('an undo names the state that came back', async (t) => {
+  for (const [title, revision] of [
+    ['New', 9],
+    // Another person changed the title after the restore.
+    ['Theirs', 1],
+  ] as const) {
+    const { store } = await openDevice(t);
+    const before = taskOf('plan', { title: 'Old', revision: 5 });
+    await takeSnapshot(store, '9', [itemOf(before)]);
+    await store.tasks.enqueue(
+      ...place,
+      edit('change', 'plan', 5, { title: 'New' }),
+    );
+    const undo = (id: string) =>
+      store.tasks.enqueue(
+        ...place,
+        edit(id, 'plan', 6, { title: 'Old' }),
+        'change',
+      );
+    await undo('early');
+    const known = { ...before, title: 'New', revision: 6 };
+    await accept(store, 'change', known);
+    await takeSnapshot(store, '3', [], { isRestored: true });
+    await settle(store, {
+      taskId: 'plan',
+      result: 'returned',
+      task: { ...known, title, revision: 9 },
+    });
+    await undo('late');
+    for (const id of ['early', 'late']) {
+      const waiting = (await store.tasks.list(...place)).find(
+        ({ mutationId }) => mutationId === id,
+      );
+      assert.ok(waiting);
+      const { command } =
+        (await store.tasks.release(...place, waiting)) ?? waiting;
+      assert.ok('seenRevision' in command.body);
+      assert.equal(command.body.seenRevision, revision, `${id} ${title}`);
+    }
+  }
+});
+
+await test('an editor that was open before the restore names no unseen change', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'Mine', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await takeSnapshot(
+    store,
+    '3',
+    [itemOf(taskOf('plan', { title: 'Theirs', revision: 5 }))],
+    { isRestored: true },
+  );
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, title: 'Theirs', revision: 8 },
+  });
+  const save = (id: string, seen: number) =>
+    store.tasks.enqueue(
+      ...place,
+      edit(id, 'plan', seen, { title: 'Again', description: 'More' }),
+      undefined,
+      [],
+    );
+  // The first editor shows the state of before the restore.
+  await save('before', 6);
+  await save('after', 8);
+  assert.deepEqual(await fieldsOf(store), [
+    { title: 1, description: 8 },
+    { title: 8, description: 8 },
+  ]);
 });
 
 await test('an accepted change that the feed does not bring is kept', async (t) => {

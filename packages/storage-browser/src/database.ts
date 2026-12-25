@@ -393,6 +393,11 @@ export type Tables = {
        * A change that counts this one names no newer revision for the field.
        */
       known?: Readonly<Partial<Record<string, number>>>;
+      /**
+       * Only in the note of a return, which has the to-do in place of a
+       * command. The revision that the device knew before `revision`.
+       */
+      returnedFrom?: number;
     },
     [string, string, string, string]
   >;

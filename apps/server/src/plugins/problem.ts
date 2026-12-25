@@ -392,6 +392,7 @@ const domainStatus: Readonly<
   },
   document_unsupported: { status: 422, code: 'document_unsupported' },
   document_too_large: { status: 413, code: 'document_too_large' },
+  document_too_complex: { status: 422, code: 'document_too_complex' },
   published_link_unavailable: {
     status: 404,
     code: 'published_link_unavailable',
@@ -467,8 +468,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'An app can only read the folder of this file. Nothing was changed. A person can change this for the folder in the application.',
   read_only_folder_limit:
     'The workspace has 100 or more folders that apps can only read. Remove the marks that you do not need, until fewer than 100 are left. Then mark this folder again.',
-  mutation_reused:
-    'That mutation identity was already used for another operation.',
+  mutation_reused: problemTitles.mutation_reused,
   purged:
     'The file was permanently deleted, so this identifier can never be written again.',
   snapshot_required:
@@ -481,10 +481,10 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names an insertion or a deletion that the document does not hold.',
-  document_unsupported:
-    'The document work writes something other than the text of the note.',
+  document_unsupported: problemTitles.document_unsupported,
   document_too_large:
     'The document work, or the document it would produce, passes a bound of the workspace.',
+  document_too_complex: problemTitles.document_too_complex,
   unsupported_version:
     'The requested sync protocol version is not served. No data was changed.',
   invalid_path: 'A submitted path does not follow the workspace path rules.',

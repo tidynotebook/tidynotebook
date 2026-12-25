@@ -1,15 +1,20 @@
 /** The waiting commands of a to-do that the server took back. */
-import type { Task } from '@tidynotebook/core';
+import { generateUUID, type Task } from '@tidynotebook/core';
+import { taskCommandDigest } from '@tidynotebook/sync';
+import { Dexie } from 'dexie';
 import type { Tables } from '../database.ts';
+import type { TaskPartition } from './task-mirror.ts';
 import {
   commandsOf,
-  comparedFields,
-  isCountedBy,
-  nameRevision,
-  seenOf,
+  eachField,
+  named,
+  noteReturn,
+  sinceReturn,
+  withSeen,
+  type TaskKey,
   type TaskQueueRow,
-} from './task-gaps.ts';
-import type { TaskPartition } from './task-mirror.ts';
+  type TaskReturn,
+} from './task-seen.ts';
 
 /** The commands of one task that have no answer, in order. */
 export const waitingOf = async (
@@ -21,9 +26,42 @@ export const waitingOf = async (
     ({ refusal }) => refusal === null,
   );
 
+function returnOf(device: Task, stored: Task): TaskReturn {
+  const after = new Map<string, unknown>(Object.entries(stored));
+  return {
+    from: device.revision,
+    to: stored.revision,
+    kept: new Map(
+      Object.entries(device).flatMap(([field, value]) =>
+        field !== 'revision' &&
+        JSON.stringify(value) !== JSON.stringify(after.get(field))
+          ? [[field, device.revision] as const]
+          : [],
+      ),
+    ),
+  };
+}
+
 /**
- * Moves the revisions that the waiting commands of a to-do name, after the
- * server took back the state `device` as `stored`.
+ * A command that names another revision is another request. The server can
+ * have the first one from before its loss, and refuses its ID with a new body.
+ */
+async function asNewRequest(
+  row: TaskQueueRow,
+  next: TaskQueueRow,
+): Promise<TaskQueueRow> {
+  if (next.command === row.command) return next;
+  const command = structuredClone(next.command);
+  command.body.mutationId = generateUUID();
+  const digest = await Dexie.waitFor(
+    taskCommandDigest(row.workspaceId, command),
+  );
+  return { ...next, command, digest };
+}
+
+/**
+ * Moves what the person saw in the commands of a to-do, after the server took
+ * back the state `device` as `stored`.
  *
  * The server can keep a field that somebody changed after its restore. The
  * person did not see that change, so an edit of such a field names an early
@@ -35,42 +73,54 @@ export async function followReturn(
   device: Task,
   stored: Task,
 ): Promise<void> {
-  const moved = stored.revision - device.revision;
-  const [before, after] = [device, stored].map(
-    (task) => new Map<string, unknown>(Object.entries(task)),
-  );
-  const isUnseen = (field: string): boolean =>
-    JSON.stringify(before?.get(field)) !== JSON.stringify(after?.get(field));
+  const back = returnOf(device, stored);
+  const moved = (revision: number, field?: string): number =>
+    Math.min(sinceReturn(back, revision, field), back.to);
+  // This gives a change of an earlier version of the app its `seen` first.
+  const rows = await commandsOf(tables, partition, device.id);
   const undone = new Set<string>();
-  const waiting = await waitingOf(tables, partition, device.id);
-  for (const row of waiting) {
+  for (const row of rows) {
     if (row.follows !== undefined) undone.add(row.follows);
-    const seen = seenOf(row.command);
-    if (seen === undefined) continue;
-    const confirmed = Object.fromEntries(
-      Object.entries(row.confirmed ?? {}).flatMap(([field, known = 0]) =>
-        isUnseen(field) ? [] : [[field, Math.max(known + moved, 1)]],
-      ),
+    const { body } = row.command;
+    const seen = eachField(row, (field) =>
+      moved(row.seen?.[field] ?? 1, field),
     );
-    const told = row.confirmed === undefined ? row : { ...row, confirmed };
-    const between = waiting.filter((one) => isCountedBy(one, row)).length;
-    const next = comparedFields(row.command).some(isUnseen)
-      ? 1 + between
-      : Math.max(seen + moved, 1);
-    if (next !== seen) await nameRevision(tables, told, next);
-    else if (told !== row) await tables.taskQueue.put(told);
+    // Such a command goes again as a new one, which names what is on the screen.
+    if (row.refusal !== null && !row.failed)
+      await tables.taskQueue.put({ ...row, seen });
+    else if (Object.keys(seen).length > 0)
+      await tables.taskQueue.put(
+        await asNewRequest(row, await withSeen(row, seen)),
+      );
+    else if ('seenRevision' in body && body.seenRevision !== undefined)
+      await tables.taskQueue.put(
+        await asNewRequest(row, await named(row, moved(body.seenRevision))),
+      );
   }
+  // An undo that goes later reads the revision of its change here.
   for (const mutationId of undone) {
-    const receipt = await tables.taskReceipts.get([
+    const key: TaskKey = [
       partition.serverOrigin,
       partition.accountId,
       partition.workspaceId,
       mutationId,
-    ]);
-    if (receipt?.revision !== undefined)
+    ];
+    const receipt = await tables.taskReceipts.get(key);
+    if (receipt)
       await tables.taskReceipts.put({
         ...receipt,
-        revision: receipt.revision + moved,
+        ...(receipt.revision !== undefined && {
+          revision: moved(receipt.revision),
+        }),
+        ...(receipt.known && {
+          known: Object.fromEntries(
+            Object.entries(receipt.known).map(([field, revision = 1]) => [
+              field,
+              moved(revision, field),
+            ]),
+          ),
+        }),
       });
   }
+  await noteReturn(tables, partition, device.id, back);
 }

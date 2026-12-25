@@ -21,12 +21,19 @@ export function archiveReads(
       return withClient(
         actor,
         workspaceId,
-        (client) =>
-          permitRead(
+        async (client) => {
+          const permitted = await permitRead(
             membershipRepository({ client, workspaceId }),
             actor,
             workspaceId,
-          ),
+          );
+          if (!permitted.ok) return permitted;
+          const { rows } = await client.query(
+            'select name, personal, icon_text, icon_color from workspaces where id = $1',
+            [workspaceId],
+          );
+          return { ok: true, value: rows[0]?.name ?? '' };
+        },
         { readOnly: true, signal, readFence },
       );
     },

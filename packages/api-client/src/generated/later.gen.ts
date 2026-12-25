@@ -2572,7 +2572,7 @@ export const getPublishedPage = <ThrowOnError extends boolean = false>(options: 
 /**
  * Give the password of a published link from its page.
  *
- * Takes the password that the form of the published page carries and answers the page again. A served page holds no script, so the form sends a form encoded body and the answer is a document rather than a program. The right password answers the note, and every address on that page carries the reading ticket. A wrong password answers the same form and the same words as a link that was never opened. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route guards the password check.
+ * Takes the password that the form of the published page carries and answers the page again. A served page holds no script, so the form sends a form encoded body and the answer is a document rather than a program. The right password answers 303 with the address of the page and its reading ticket, so the browser reads the page and sends the password one time. A wrong password answers the same form and the same words as a link that was never opened. The operation declares an empty security requirement, so no identity hook runs for it. The attempt limit of this route guards the password check.
  */
 export const openPublishedPage = <ThrowOnError extends boolean = false>(options: Options<OpenPublishedPageData, ThrowOnError>): RequestResult<OpenPublishedPageResponses, OpenPublishedPageErrors, ThrowOnError> => (options.client ?? client).post<OpenPublishedPageResponses, OpenPublishedPageErrors, ThrowOnError>({
     ...urlSearchParamsBodySerializer,
@@ -2594,7 +2594,7 @@ export const getPublishedAttachment = <ThrowOnError extends boolean = false>(opt
 /**
  * Read the report form of a published link.
  *
- * Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause.
+ * Answers one HTML document that the server builds, with no script. The form asks for a reason from a fixed list and an optional note. A token of a link that opens nothing answers the page of a link that is not available, whatever the cause. The note and the ticket only make the address of the way back to the shared page.
  */
 export const getReportPage = <ThrowOnError extends boolean = false>(options: Options<GetReportPageData, ThrowOnError>): RequestResult<GetReportPageResponses, GetReportPageErrors, ThrowOnError> => (options.client ?? client).get<GetReportPageResponses, GetReportPageErrors, ThrowOnError>({ url: '/published/{token}/report', ...options });
 

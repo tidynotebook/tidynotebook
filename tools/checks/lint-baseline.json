@@ -191,7 +191,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/export.ts",
       "match": "function `createExportHandlers`",
-      "size": 395
+      "size": 391
     },
     {
       "rule": "max-lines-per-function",
@@ -227,7 +227,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/published.ts",
       "match": "function `createPublishedHandlers`",
-      "size": 222
+      "size": 218
     },
     {
       "rule": "max-lines-per-function",
@@ -1021,7 +1021,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 164
+      "size": 158
     },
     {
       "rule": "complexity",

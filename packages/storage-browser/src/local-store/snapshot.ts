@@ -296,7 +296,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
-      const keepLost = keepsLostTasks ? await loadAnswerKeeper() : undefined;
+      const keepLost = keepsLostTasks
+        ? await loadAnswerKeeper().catch(() => undefined)
+        : undefined;
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -415,7 +417,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             await deleted.finish();
             const removed = await confirmPage(tables, partition, {
               records: taskRecords,
-              answers: taskAnswers,
+              // Without the code that looks for a loss, the answers wait.
+              answers: keepsLostTasks && !keepLost ? [] : taskAnswers,
               keepLost,
             });
             // Only an empty read proves that nothing waits after the cursor.

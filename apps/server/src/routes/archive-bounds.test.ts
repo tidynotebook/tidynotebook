@@ -7,7 +7,7 @@ import {
   maxArchiveNameBytes,
 } from '@tidynotebook/core';
 import { ExportTooLargeError } from '../plugins/problem.ts';
-import { exportRefusal } from './export.ts';
+import { archiveName, exportRefusal } from './export.ts';
 import { archiveDiskReserveBytes, bodyRoomRefusal } from './import/room.ts';
 import { archiveLength, zipArchive } from './zip.ts';
 
@@ -106,6 +106,12 @@ await test('an export whose names pass the bound of an import is refused before 
   ]);
   assert.ok(refusal instanceof ExportTooLargeError);
   assert.match(refusal.message, /names of the notes and folders/);
+});
+
+await test('an export has the name of its workspace', () => {
+  assert.equal(archiveName('Team A/B', null), 'Team A-B.zip');
+  assert.equal(archiveName('Team', 2), 'Team part 2.zip');
+  assert.equal(archiveName(' ', null), 'notes.zip');
 });
 
 await test('an export past the bytes of the format is refused before its first byte', () => {
