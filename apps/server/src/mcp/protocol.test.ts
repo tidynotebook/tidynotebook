@@ -475,6 +475,8 @@ await test('all registered note and task handlers send no notification before or
               hits: [],
               backlinks: [],
               revisions: [],
+              tags: [],
+              notesToRead: 0,
               nextCursor: null,
               fileId,
               path: 'Note.md',
