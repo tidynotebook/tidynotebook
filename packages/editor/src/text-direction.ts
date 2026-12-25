@@ -14,6 +14,7 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Extension, Range } from '@codemirror/state';
 import {
   Decoration,
+  Direction,
   EditorView,
   ViewPlugin,
   type DecorationSet,
@@ -123,6 +124,39 @@ export function rightToLeftLines(
     }
   return [...starts];
 }
+
+/** The side of the screen where the text of a line starts at a position. */
+export type StartEdge = {
+  readonly top: number;
+  readonly bottom: number;
+  readonly x: number;
+  readonly isRightToLeft: boolean;
+};
+
+export function startEdge(
+  view: EditorView,
+  position: number,
+): StartEdge | null {
+  const box = view.coordsAtPos(position, 1);
+  if (box === null) return null;
+  const { top, bottom } = box;
+  if (view.textDirectionAt(position) === Direction.LTR)
+    return { top, bottom, x: box.left, isRightToLeft: false };
+  // CodeMirror gives the left edge of a drawn marker in both directions.
+  const { node, offset } = view.domAtPos(position, 1);
+  const marker = node.childNodes[offset];
+  const x =
+    marker instanceof Element
+      ? marker.getBoundingClientRect().right
+      : box.right;
+  return { top, bottom, x, isRightToLeft: true };
+}
+
+/** The left edge of a control that stands before the start of a line. */
+export const beforeStart = (
+  { x, isRightToLeft }: StartEdge,
+  width: number,
+): number => (isRightToLeft ? x : x - width);
 
 const rightToLeftLine = Decoration.line({ attributes: { dir: 'rtl' } });
 

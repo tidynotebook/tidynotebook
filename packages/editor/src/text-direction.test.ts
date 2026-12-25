@@ -6,7 +6,7 @@ import { Direction } from '@codemirror/view';
 import { noteMarkdown, parsedWhole } from './language.ts';
 import { isDirected } from './live-preview/cells.ts';
 import { buildPreview } from './live-preview.ts';
-import { rightToLeftLines } from './text-direction.ts';
+import { beforeStart, rightToLeftLines } from './text-direction.ts';
 
 const stateOf = (doc: string): EditorState =>
   parsedWhole(
@@ -99,4 +99,10 @@ await test('a note with no such letter gets no direction at all', () => {
     '# Café\n\n- [ ] 日本語\n- Ελλάδα\n\n> Привет\n\n| a | b |\n| - | - |\n| 1 | 2 |';
   assert.deepEqual(linesOf(doc), []);
   assert.deepEqual(cellsOf(doc), [null, null, null, null]);
+});
+
+await test('a control stands before the side where the text starts', () => {
+  const edge = { top: 0, bottom: 20, x: 300 };
+  assert.equal(beforeStart({ ...edge, isRightToLeft: false }, 16), 284);
+  assert.equal(beforeStart({ ...edge, isRightToLeft: true }, 16), 300);
 });
