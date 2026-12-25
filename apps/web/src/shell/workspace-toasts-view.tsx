@@ -3,17 +3,21 @@ import { Toast, ToastStack } from '@tidynotebook/ui';
 import type { LostWords } from '../lib/note-typing.ts';
 import { LostWordsToast } from './lost-words-toast.tsx';
 import { returnedNotesMessage } from '../lib/returned-notes.ts';
+import { SecondDayToast } from './second-day-toast.tsx';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 
 export function WorkspaceToastsView({
   workspaceId,
   lost,
+  dayNotes,
   dismissRoleChange,
   returned,
 }: {
   readonly workspaceId: string;
   readonly lost: LostWords | null;
+  /** The second notes of a day, as this device keeps them. */
+  readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
   readonly returned: {
     readonly count: number;
@@ -32,6 +36,9 @@ export function WorkspaceToastsView({
           onDismiss={dismissRoleChange}
         />
       ) : null}
+      {dayNotes === '' ? null : (
+        <SecondDayToast workspaceId={workspaceId} stored={dayNotes} />
+      )}
       {returned.count === 0 ? null : (
         <Toast
           message={returnedNotesMessage(returned.count)}

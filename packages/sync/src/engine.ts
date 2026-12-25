@@ -56,10 +56,10 @@ import {
   type ContentRef,
 } from '@tidynotebook/core';
 import type { LocalStore } from './local-port.ts';
-import { startPass } from './engine-pass.ts';
+import { startPass, type EnginePass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
-import { saveWaits, waitingWork } from './waiting-work.ts';
+import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
 import { readServedProtocol } from './served-protocol.ts';
 import {
@@ -213,8 +213,8 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
-  /** Whether a new note keeps its name although another note has it. */
-  readonly keepsName?: SyncContext['keepsName'];
+  /** Loads what the app knows about the notes of a day. */
+  readonly dayNotes?: SyncContext['dayNotes'];
   /**
    * Whether the engine finds out that the server went back to an earlier state
    * and lost accepted work. The device then sends that work again.
@@ -318,7 +318,7 @@ export function createSyncEngine(
     history: options.followsHistory === true ? history : undefined,
     watchResponse: observeResponseProgress,
     watchReturn: options.watchReturn,
-    keepsName: options.keepsName,
+    dayNotes: options.dayNotes,
   };
 
   /**
@@ -354,9 +354,7 @@ export function createSyncEngine(
     // every change of the queue, so a long writing session held one live
     // timer and one live listener for each early wake.
     const own = new AbortController();
-    const stopEarly = (): void => {
-      own.abort();
-    };
+    const stopEarly = (): void => own.abort();
     // A signal that already aborted fires no listener, so the run signal is
     // read as well as listened to. Without that read the sleep would wait on
     // a signal that never aborts and the run would never return.
@@ -385,10 +383,12 @@ export function createSyncEngine(
     }
   }
 
+  const untilSave = ({ startedAt }: EnginePass): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, startedAt, clock());
+
   /** A failed pass uses the polling rest even with a live notice stream. */
-  function retryRest(signal: AbortSignal): Promise<boolean> {
-    return rest(Math.min(interval(), pollIntervalMs), signal);
-  }
+  const retryRest = (signal: AbortSignal): Promise<boolean> =>
+    rest(Math.min(interval(), pollIntervalMs), signal);
 
   /**
    * The rest of a session that serves no sync. The application must read a
@@ -472,7 +472,7 @@ export function createSyncEngine(
         lost = false;
         // The protocol read of this pass ends with the pass when the session
         // check stops it early.
-        const pass = startPass(signal, lease, operations);
+        const pass = startPass(signal, lease, operations, clock());
         try {
           const ctx: SyncContext = {
             owner: ownerId,
@@ -597,7 +597,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(interval(), signal)))
+              : rest(Math.min(interval(), await untilSave(pass)), signal)))
           )
             return;
         } catch (error: unknown) {

@@ -16,12 +16,17 @@ import {
   lostWords,
   type LostWords,
 } from '../lib/note-typing.ts';
+import {
+  onSecondDayNotes,
+  storedSecondDayNotes,
+} from '../lib/second-day-record.ts';
 import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 type ToastsProps = {
   readonly workspaceId: string;
   readonly lost: LostWords | null;
+  readonly dayNotes: string;
   readonly dismissRoleChange: (() => void) | undefined;
   readonly returned: ReturnType<typeof useReturnedNotes>;
 };
@@ -59,12 +64,16 @@ export function WorkspaceToasts({
   useEffect(leaveNoteTyping, [location.key]);
   useEffect(() => stopNoteTyping, []);
   const returned = useReturnedNotes(workspaceId);
+  const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
+    storedSecondDayNotes(accountId ?? '', workspaceId),
+  );
   if (
     !joined &&
     !changed.visible &&
     recoveryNotice == null &&
     returned.count === 0 &&
-    lost === null
+    lost === null &&
+    dayNotes === ''
   )
     return null;
   return (
@@ -72,6 +81,7 @@ export function WorkspaceToasts({
       <Toasts
         workspaceId={workspaceId}
         lost={lost}
+        dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
         returned={returned}
       />

@@ -4,6 +4,7 @@ import {
   completeTask,
   createTask,
   reopenTask,
+  type TaskCompletion,
   type TaskDue,
 } from '@tidynotebook/core';
 import { taskAfterCompletion } from '../../lib/task-completion-selection.ts';
@@ -200,4 +201,33 @@ await test('the count of a list is the number of its rows', () => {
     return [count];
   });
   assert.deepEqual(counts, [2, 2, 1, 4, 1]);
+});
+
+await test('the newest completion is first, in each time zone', () => {
+  const done = (id: string, completedAt: string): TaskCompletion => ({
+    id,
+    workspaceId: 'workspace',
+    taskId: 'Water',
+    occurrenceId: id,
+    due: null,
+    completedAt,
+    completedBy: 'account',
+  });
+  // The server can write the times of another zone. The device writes UTC.
+  const rows = rowsForList(
+    'completed',
+    [task('Water', null)],
+    [
+      done('first', '2026-12-03T12:00:00+05:30'),
+      done('last', '2026-12-03T10:00:00.000Z'),
+      done('second', '2026-12-03T14:30:00+05:30'),
+    ],
+    'account',
+    now,
+    zoneOf,
+  );
+  assert.deepEqual(
+    rows.map(({ completion }) => completion?.id),
+    ['last', 'second', 'first'],
+  );
 });
