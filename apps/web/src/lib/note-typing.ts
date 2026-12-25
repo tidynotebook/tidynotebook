@@ -114,7 +114,14 @@ function keepFocus(): void {
 
 /** A click on plain text gives the focus to nothing, with no `focusin`. */
 function keepFocusOnClick({ relatedTarget }: FocusEvent): void {
-  if (relatedTarget === null) keepFocus();
+  if (relatedTarget !== null) return;
+  keepFocus();
+  // Safari puts the caret at the place of the click after this event.
+  setTimeout(() => {
+    const field = hold?.typing.field;
+    if (field === undefined || document.activeElement !== field) return;
+    field.setSelectionRange(field.value.length, field.value.length);
+  }, 0);
 }
 
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
