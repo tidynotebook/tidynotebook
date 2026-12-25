@@ -15,6 +15,13 @@ import {
 type Attempts = CompletionFeedback['attempts'];
 export type TaskGroups = readonly (readonly [string, readonly TaskRow[]])[];
 
+/** From this number of rows, the browser skips the rows out of view. */
+const longListRows = 150;
+
+/** Whether the groups together hold a long list. */
+export const isLongList = (groups: TaskGroups) =>
+  groups.reduce((sum, [, rows]) => sum + rows.length, 0) >= longListRows;
+
 /** The identity of a row, which one task can have for each completion. */
 export const taskRowKey = ({ task, completion }: TaskRow) =>
   completion?.id ?? taskKey(task);
