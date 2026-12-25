@@ -28,7 +28,7 @@ export type TableActionRow = {
   /** The menu that holds the action, or `table` for the menus of both. */
   readonly kind: TableMenuKind | 'table';
   /** The group of the menu: rows of one group stand together. */
-  readonly group: 'insert' | 'move' | 'align' | 'delete';
+  readonly group: 'insert' | 'move' | 'align' | 'sort' | 'delete';
 };
 
 /** Every table action, in the order the menus and the palette show them. */
@@ -98,6 +98,18 @@ export const tableActionRows: readonly TableActionRow[] = [
     icon: 'align-right',
     kind: 'column',
     group: 'align',
+  },
+  {
+    id: 'table-sort-ascending',
+    icon: 'sort',
+    kind: 'column',
+    group: 'sort',
+  },
+  {
+    id: 'table-sort-descending',
+    icon: 'sort',
+    kind: 'column',
+    group: 'sort',
   },
   {
     id: 'table-delete-row',
