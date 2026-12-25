@@ -7,7 +7,7 @@
  * reads as well, and each row runs its action on the cell of the handle
  * through `runTableAction`, whatever cell holds the caret.
  */
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import {
   runTableAction,
   tableControlLabels,
@@ -41,6 +41,10 @@ export function TableMenu({
     },
     [onClose, request, view],
   );
+  // With the taller rows of a touch screen, the usual height hides the sort.
+  const [touch] = useState(
+    () => window.matchMedia('(pointer: coarse)').matches,
+  );
   const items = tableMenuEntries(request.kind, request.context).map(
     (entry): MenuItem => ({
       id: entry.id,
@@ -66,6 +70,7 @@ export function TableMenu({
       }
       items={items}
       anchor={request.anchor}
+      fitViewportHeight={touch}
       onClose={close}
     />
   );

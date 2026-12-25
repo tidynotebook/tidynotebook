@@ -2,7 +2,7 @@ import { CloseIcon, IconButton, Notice } from '@tidynotebook/ui';
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app/session.ts';
-import { storageLine } from '../../lib/accounts.ts';
+import { storageLine } from '../../lib/byte-words.ts';
 import { planStorageAnchor, storagePressure } from '../../lib/hosted-plan.ts';
 import { searchWithSettings } from '../../lib/settings-address.ts';
 import { useOpenSettings } from '../../shell/open-settings.ts';

@@ -288,6 +288,8 @@ await test('the slash menu offers every block tool of the row, in its order', ()
   );
   assert.ok(commands[0]?.keywords.includes('h1'));
   assert.equal(commands[0]?.hint, 'keys of Cmd or Ctrl + 1');
+  // A touch screen shows no keys.
+  assert.equal(slashMenuCommands(() => null)[0]?.hint, null);
   // The table has no key, so its row states none.
   assert.equal(commands.find((command) => command.id === 'table')?.hint, null);
 });

@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Page, LoadingState } from '@tidynotebook/ui';
 import { useSession } from '../../app/session.ts';
-import { waitsForConsent } from '../../lib/legal.ts';
+import { waitsForConsent } from '../../lib/legal-wait.ts';
 import { isLocked } from '../../lib/locked.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
 import { StartupScreen } from '../../shell/startup-screen.ts';

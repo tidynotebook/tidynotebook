@@ -23,7 +23,7 @@ import { useImageUndo } from './image-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
-import { useReportLiveConnection } from './note-save-context.ts';
+import { useReportLiveConnection } from './note-save-hooks.ts';
 import { blocksInput } from './open-note.ts';
 import { useNoteTags } from './use-note-tags.ts';
 import { useEditorView, useFocusNewNote } from './use-editor-view.ts';

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, Inline, SignOutIcon } from '@tidynotebook/ui';
-import { signedInSentence } from '../../lib/locked.ts';
+import { signedInSentence } from '../../lib/locked-words.ts';
 
 /**
  * The account that is signed in, and Sign out, under the card of a screen

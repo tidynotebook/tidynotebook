@@ -85,6 +85,11 @@
           "type": "string",
           "maxLength": 1024
         },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
         "mode": {
           "enum": ["templates", "attachments"]
         }
@@ -183,6 +188,10 @@
               "type": "null"
             }
           ]
+        },
+        "notesToRead": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": ["nextCursor"]
@@ -461,6 +470,70 @@
         }
       },
       "required": ["hits", "nextOffset", "nextCursor"]
+    }
+  },
+  "list_tags": {
+    "scope": "notes:read",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 200
+        },
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": ["workspaceId"]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "notes": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": ["name", "notes"]
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notesToRead": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": ["tags", "nextCursor", "notesToRead"]
     }
   },
   "list_backlinks": {

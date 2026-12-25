@@ -1,7 +1,7 @@
 import { useSession } from '../../app/session.ts';
 import { useState, useEffect } from 'react';
 import { type HostedPlanView, getHostedPlan } from '@tidynotebook/api-client';
-import { observeHostedPlan } from '../../lib/hosted-plan.ts';
+import { observeHostedPlan } from '../../lib/plan-billing.ts';
 
 export function useHostedPlan({
   enabled = true,
