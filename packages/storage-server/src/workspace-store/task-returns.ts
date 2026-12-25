@@ -186,32 +186,78 @@ async function writeEvents(
     );
 }
 
+/** Adds the completions, and answers the ones that the server has now. */
+async function writeCompletions(
+  { db, workspaceId }: RepositoryContext,
+  taskId: string,
+  completions: readonly TaskCompletion[],
+): Promise<readonly TaskCompletion[]> {
+  if (completions.length === 0) return [];
+  const added = await db
+    .insert(taskCompletions)
+    .values(
+      completions.map((row) => ({
+        workspaceId,
+        taskId,
+        id: row.id,
+        occurrenceId: row.occurrenceId,
+        dueDate: row.due?.date,
+        dueTime: row.due?.time,
+        completedBy: row.completedBy,
+        completedAt: new Date(row.completedAt),
+      })),
+    )
+    // The ID can belong to a completion of another to-do.
+    .onConflictDoNothing()
+    .returning({ id: taskCompletions.id });
+  const written = new Set(added.map(({ id }) => id));
+  return completions.filter(({ id }) => written.has(id));
+}
+
+async function removeCompletion(
+  { client, workspaceId }: RepositoryContext,
+  { id, taskId, occurrenceId }: TaskCompletion,
+): Promise<TaskFeedRecord> {
+  await client.query(
+    'delete from task_completions where workspace_id = $1 and id = $2',
+    [workspaceId, id],
+  );
+  return { kind: 'task_reopen', taskId, occurrenceId, completionId: id };
+}
+
+async function keyIsFree(
+  ctx: RepositoryContext,
+  { id, source }: ReturnedTask,
+): Promise<boolean> {
+  if (!source?.clientId || !source.key) return true;
+  const holder = await taskWithSourceKey(ctx, source.clientId, source.key);
+  return holder === undefined || holder.id === id;
+}
+
+type ServerFacts = {
+  readonly members: ReadonlySet<string>;
+  /** The sent to-dos that somebody deleted for good. */
+  readonly purged: ReadonlySet<string>;
+};
+
 async function takeBack(
   ctx: RepositoryContext,
   deviceId: string,
   returned: ReturnedTask,
-  server: {
-    readonly members: ReadonlySet<string>;
-    /** The sent to-dos that somebody deleted for good. */
-    readonly purged: ReadonlySet<string>;
-  },
+  { members, purged }: ServerFacts,
   records: TaskFeedRecord[],
 ): Promise<TaskReturnResult> {
-  const { actor, client, db, workspaceId } = ctx;
   const taskId = returned.id;
   const now = new Date();
   const knownAt = new Date(now.getTime() - returned.knownFor);
   const current = await heldTask(ctx, returned, knownAt);
-  if (current === null && server.purged.has(taskId))
+  if (current === null && purged.has(taskId))
     return { taskId, result: 'purged' };
-  const { clientId, key } = returned.source ?? {};
-  const owner =
-    clientId && key ? await taskWithSourceKey(ctx, clientId, key) : undefined;
   const merge = mergeReturnedTask(returned, current?.held ?? null, {
-    workspaceId,
-    accountId: actor.accountId,
-    member: (accountId) => server.members.has(accountId),
-    keyIsFree: owner === undefined || owner.id === taskId,
+    workspaceId: ctx.workspaceId,
+    accountId: ctx.actor.accountId,
+    member: (accountId) => members.has(accountId),
+    keyIsFree: await keyIsFree(ctx, returned),
     now,
   });
   if (merge.kind === 'refused') return { taskId, result: 'refused' };
@@ -220,78 +266,49 @@ async function takeBack(
     await persistTask(ctx, task, changed, current?.row);
     if (current !== null) await updateReminders(ctx, task, current.row.task);
   }
-  if (removed !== null) {
-    await client.query(
-      'delete from task_completions where workspace_id = $1 and id = $2',
-      [workspaceId, removed.id],
-    );
-    records.push({
-      kind: 'task_reopen',
-      taskId,
-      occurrenceId: removed.occurrenceId,
-      completionId: removed.id,
-    });
-  }
-  const added =
-    merge.added.length === 0
-      ? []
-      : await db
-          .insert(taskCompletions)
-          .values(
-            merge.added.map((row) => ({
-              workspaceId,
-              taskId,
-              id: row.id,
-              occurrenceId: row.occurrenceId,
-              dueDate: row.due?.date,
-              dueTime: row.due?.time,
-              completedBy: row.completedBy,
-              completedAt: new Date(row.completedAt),
-            })),
-          )
-          // The ID can belong to a completion of another to-do.
-          .onConflictDoNothing()
-          .returning({ id: taskCompletions.id });
-  const written = new Set(added.map(({ id }) => id));
-  for (const completion of merge.added)
-    if (written.has(completion.id))
-      records.push({ kind: 'task_completion', completion });
-  if (changed.length > 0)
+  if (removed !== null) records.push(await removeCompletion(ctx, removed));
+  const added = await writeCompletions(ctx, taskId, merge.added);
+  for (const completion of added)
+    records.push({ kind: 'task_completion', completion });
+  if (changed.length > 0) {
+    const createdAt = current === null ? madeAt(returned, knownAt) : null;
     await writeEvents(
       ctx,
       task,
-      {
-        deviceId,
-        changed,
-        knownAt,
-        createdAt: current === null ? madeAt(returned, knownAt) : null,
-      },
+      { deviceId, changed, knownAt, createdAt },
       now,
     );
-  const { rows } = await client.query<{ task: Task }>(
-    `select ${taskProjection} as task from tasks t
-      where t.workspace_id = $1 and t.id = $2`,
-    [workspaceId, taskId],
-  );
-  const stored = rows[0]?.task ?? task;
+  }
+  const stored = await storedTask(ctx, taskId, task);
   if (changed.length > 0) records.push({ kind: 'task', task: stored });
-  const kept = new Set([
-    ...written,
-    ...(current?.held.completions ?? [])
+  const kept = new Set(
+    [...added, ...(current?.held.completions ?? [])]
       .filter(({ id }) => id !== removed?.id)
       .map(({ id }) => id),
-  ]);
+  );
+  const isChanged = changed.length > 0 || added.length > 0 || removed !== null;
   return {
     taskId,
-    result:
-      changed.length > 0 || written.size > 0 || removed !== null
-        ? 'returned'
-        : 'unchanged',
+    result: isChanged ? 'returned' : 'unchanged',
     task: stored,
     completionIds: returned.completions.flatMap(({ id }) =>
       kept.has(id) ? [id] : [],
     ),
   };
+}
+
+/** The to-do as each reader gets it, also with the time at which it was made. */
+async function storedTask(
+  { client, workspaceId }: RepositoryContext,
+  taskId: string,
+  written: Task,
+): Promise<Task> {
+  const { rows } = await client.query<{ task: Task }>(
+    `select ${taskProjection} as task from tasks t
+      where t.workspace_id = $1 and t.id = $2`,
+    [workspaceId, taskId],
+  );
+  return rows[0]?.task ?? written;
 }
 
 const madeAt = ({ createdAt }: ReturnedTask, knownAt: Date): Date =>
@@ -320,7 +337,7 @@ export async function takeBackTasks(
         and entity_kind = 'task_purge' and entity_id = any($2::uuid[])`,
     [workspaceId, returned.map(({ id }) => id)],
   );
-  const server = {
+  const server: ServerFacts = {
     members: new Set(members.rows.map((row) => row.account_id)),
     purged: new Set(purges.rows.map((row) => row.entity_id)),
   };

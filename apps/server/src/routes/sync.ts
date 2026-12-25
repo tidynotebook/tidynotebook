@@ -8,25 +8,15 @@
  * no request digest is needed.
  */
 import type { FastifyRequest } from 'fastify';
-import { requestValidator } from '@tidynotebook/api-contract';
-import type {
-  FileVersion,
-  SyncChange,
-  WorkspaceStore,
-} from '@tidynotebook/core';
+import type { SyncChange, WorkspaceStore } from '@tidynotebook/core';
 import {
-  checkVersions,
   getChanges,
   getSnapshotPage,
   getSnapshotRevisions,
   startSnapshot,
   supportedSyncVersions,
 } from '@tidynotebook/core';
-import {
-  readableAreas,
-  requireActor,
-  requireSessionActor,
-} from '../auth/actor.ts';
+import { readableAreas, requireActor } from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -35,6 +25,7 @@ import {
   unwrapDomain,
 } from '../plugins/problem.ts';
 import { readOptionalText, readText } from './files.ts';
+import { createLostWorkHandlers } from './lost-work.ts';
 
 const jsonMediaType = 'application/json';
 
@@ -99,10 +90,12 @@ function recordBody(change: SyncChange) {
   };
 }
 
-const isVersionsBody = (
-  body: unknown,
-): body is { readonly versions: readonly FileVersion[] } =>
-  requestValidator('checkVersions', 'body')?.(body) === true;
+/** What this server can do for a device after a restore from a backup. */
+const lostWorkSupport = {
+  workspaceRecovery: true,
+  versionChecks: true,
+  taskReturns: true,
+};
 
 /** Builds the snapshot and incremental sync handlers. */
 export function createSyncHandlers(
@@ -110,6 +103,7 @@ export function createSyncHandlers(
   noticeProtocols: () => readonly string[],
 ): HandlerMap {
   return {
+    ...createLostWorkHandlers(store),
     // The versions are a fact of the build, not of an account, so the answer
     // reads no session and no store. The client reads it before a push or a
     // pull.
@@ -123,9 +117,7 @@ export function createSyncHandlers(
           versions: [...supportedSyncVersions],
           snapshotRevisionBatches: true,
           cursorMarks: true,
-          workspaceRecovery: true,
-          taskReturns: true,
-          versionChecks: true,
+          ...lostWorkSupport,
           notificationProtocols: [],
           ...(noticeProtocols().length > 0
             ? { liveNotificationProtocol: noticeProtocols()[0] }
@@ -224,24 +216,6 @@ export function createSyncHandlers(
           })),
         },
       };
-    },
-
-    checkVersions: async (request: FastifyRequest): Promise<HandlerResult> => {
-      const { actor } = requireSessionActor(request);
-      const body = request.body;
-      if (!isVersionsBody(body))
-        throw new RequestContractError('body', [
-          { path: '/versions', message: 'The versions are invalid.' },
-        ]);
-      const states = unwrapDomain(
-        await checkVersions(
-          store,
-          actor,
-          readText(request.params, 'workspaceId'),
-          body.versions,
-        ),
-      );
-      return { status: 200, mediaType: jsonMediaType, body: { states } };
     },
 
     getChanges: async (request: FastifyRequest): Promise<HandlerResult> => {
