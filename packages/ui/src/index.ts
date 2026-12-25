@@ -348,7 +348,7 @@ export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
-export { isTouchInput } from './input-focus.ts';
+export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';
 

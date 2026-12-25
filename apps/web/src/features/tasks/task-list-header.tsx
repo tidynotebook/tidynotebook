@@ -63,7 +63,11 @@ export function TaskListHeader({ page }: { page: TaskListModel }) {
         ) : showAdd || sortable ? (
           <>
             {sortable && (
-              <Suspense fallback={<span className="size-control" />}>
+              <Suspense
+                fallback={
+                  <span className="size-control coarse:size-touch-target" />
+                }
+              >
                 <TaskSortMenu
                   list={sortable}
                   sort={sort.sort}

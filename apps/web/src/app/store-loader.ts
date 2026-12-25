@@ -86,20 +86,20 @@ export function useIdleAccountReset(
         import('../lib/forget-favourites.ts'),
         import('../lib/opened-notes.ts'),
         import('../lib/folder-lists.ts'),
-        import('../lib/kept-folds.ts'),
+        import('../lib/kept-note-keys.ts'),
       ])
         .then(
           ([
             { forgetIdleFavourites },
             { forgetIdleOpenedNotes },
             { forgetIdleFolderLists },
-            { forgetIdleKeptFolds },
+            { forgetIdleKeptNoteKeys },
           ]) => {
             if (!isStillOpen(confirmedAccountId)) return;
             forgetIdleFavourites(confirmedAccountId);
             forgetIdleOpenedNotes(confirmedAccountId);
             forgetIdleFolderLists(confirmedAccountId);
-            forgetIdleKeptFolds(confirmedAccountId);
+            forgetIdleKeptNoteKeys(confirmedAccountId);
           },
         )
         .catch(() => {});

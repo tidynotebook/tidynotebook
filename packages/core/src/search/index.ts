@@ -36,6 +36,7 @@ export {
   holdsQuote,
   inFolder,
   readFilters,
+  renameTagFilters,
 } from './filters.ts';
 export type { NoteExcerpts } from './excerpt.ts';
 export { excerptOf, excerptsOf } from './excerpt.ts';

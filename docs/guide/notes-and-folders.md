@@ -12,6 +12,11 @@ note.
 The new note goes in the folder that is selected in the sidebar. To put it
 outside all folders, select **All notes** first.
 
+When you open a note again, it shows the place where you stopped. The app keeps
+this only on this device, for the last 100 notes, and forgets it when you sign
+out. A link to a heading and a search result go to their own place, and the daily
+note of today opens at its start.
+
 ## Change the name of a note
 
 Change the heading, and the name changes too.
@@ -98,6 +103,10 @@ offline, with the notes that are on your device.
 The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
 When the new tag exists already, the two tags become one. You need a connection,
 and a role that can change notes. Notes in Trash do not change.
+
+Your saved searches do not change alone. When one of them looks for the old tag,
+the page says so below the rename. Select **Change it** or **Change them** to put
+the new name into your saved searches. The searches of other people stay.
 
 A note that has the tag in its properties stays as it is when the old or the new
 name has only one character, for example `#a` or `#本`. The preview and the page
