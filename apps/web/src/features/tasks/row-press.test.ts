@@ -6,6 +6,7 @@ import {
   rowDoubleClickEdits,
   rowPressOpens,
   rowClickPicks,
+  taskCheckLabel,
 } from './row-press.ts';
 
 type Fake = { closest(selector: string): unknown };
@@ -71,4 +72,10 @@ await test('a click with a key opens a row that nobody can pick', () => {
   const keys = { shiftKey: true, ctrlKey: true, metaKey: true };
   assert.equal(rowClickPicks(keys, false, false), null);
   assert.equal(rowClickPicks(keys, true, false), 'range');
+});
+
+await test('the check says that it picks its task while a person picks rows', () => {
+  assert.equal(taskCheckLabel('Buy milk', false, false), 'Complete Buy milk');
+  assert.equal(taskCheckLabel('Buy milk', true, false), 'Reopen Buy milk');
+  assert.equal(taskCheckLabel('Buy milk', false, true), 'Select Buy milk');
 });

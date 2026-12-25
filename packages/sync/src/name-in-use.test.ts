@@ -207,6 +207,20 @@ await test('a pull that does not show the other note still ends with a free name
   nothingWaits(store);
 });
 
+await test('the number that the app gave counts on, and the number of a person stays', async () => {
+  for (const [name, free] of [
+    ['Trip', 'Trip 4'],
+    ['Chapter 12', 'Chapter 12 4'],
+  ] as const) {
+    const store = queued(save('mine', 'first', { path: `${name}.md` }));
+    const taken = [`${name}.md`, `${name} 2.md`, `${name} 3.md`];
+    const { net, sent } = server(taken);
+    await push(store, net, []);
+    assert.deepEqual(sent.at(-1), [`first: ${free}.md`]);
+    nothingWaits(store);
+  }
+});
+
 await test('a name that stays in use goes to Needs attention, with no endless try', async () => {
   const names = Array.from({ length: 20 }, (_, n) => `New note ${n}.md`);
   const store = queued(save('mine', 'first'));
@@ -259,9 +273,9 @@ await test('a free name counts from two and ignores the case', () => {
   const names: [string, string[], string][] = [
     ['a/Plan.md', ['a/plan 2.md'], 'a/Plan 3.md'],
     ['Plan', [], 'Plan 2'],
-    ['Plan 2.md', ['Plan.md', 'Plan 2.md'], 'Plan 3.md'],
-    ['Plan 2.md', ['Plan 2.md'], 'Plan 2 2.md'],
-    ['Plan 2026.md', ['Plan.md', 'Plan 2026.md'], 'Plan 2026 2.md'],
+    ['a/New note 2.md', ['a/New note 2.md'], 'a/New note 3.md'],
+    ['Chapter 12.md', ['Chapter.md', 'Chapter 12.md'], 'Chapter 12 2.md'],
+    ['New note 2026.md', ['New note 2026.md'], 'New note 2026 2.md'],
   ];
   for (const [path, taken, free] of names)
     assert.equal(numberedPath(path, taken), free);
