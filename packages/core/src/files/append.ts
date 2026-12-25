@@ -78,6 +78,18 @@ export function linesAt(source: string, lines: string, offset: number): string {
   return start + lines + end + apart;
 }
 
+const putIn = (source: string, added: string, offset: number): string =>
+  source.slice(0, offset) + added + source.slice(offset);
+
+/** The text with `lines` at an offset, each of them a whole line. */
+export function insertLines(
+  source: string,
+  lines: string,
+  offset: number,
+): string {
+  return putIn(source, linesAt(source, lines, offset), offset);
+}
+
 /**
  * The save of a note that gets `added` at an offset.
  *
@@ -92,7 +104,7 @@ export function addedContent(
   offset: number,
   added: string,
 ): ContentRef {
-  const text = note.text.slice(0, offset) + added + note.text.slice(offset);
+  const text = putIn(note.text, added, offset);
   const written =
     document &&
     service.editRanges(document, [{ offset, length: 0, text: added }]);

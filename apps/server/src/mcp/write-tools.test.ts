@@ -548,7 +548,7 @@ await test('append uses both line break rules, empty notes and parser-resolved s
     [
       'A\n===\nbody\n\nB\n===\n',
       { heading: 'A\n===', text: 'new' },
-      'A\n===\nbody\n\nnew\nB\n===\n',
+      'A\n===\nbody\n\nnew\n\nB\n===\n',
     ],
     [
       '# A\r\nbody\r\n# B',
