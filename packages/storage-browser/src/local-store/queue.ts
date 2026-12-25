@@ -95,9 +95,9 @@ const acceptedPathOf = (
  * The unsent saves that follow an accepted one, with the head that they name
  * from now on: the accepted save.
  *
- * When the server placed that save at the name of another device, those with
- * the older name keep the head that it named. The server finds that name there,
- * so it reads the name as carried and not as a rename.
+ * When the server placed that save at the name of another device, they keep
+ * the head that it named. The server finds their older name there, so it reads
+ * the name as carried and not as a rename.
  *
  * The feed can move the accepted head first. A note still follows its own
  * saves then. An attachment keeps the older head, so its deletion cannot
@@ -112,8 +112,7 @@ function advanceFollowers(
 ): readonly QueueRow[] {
   const { fileId, revisionId } = checkpoint;
   const named = entry.input.expectedHeads[fileId] ?? null;
-  const sentPath = checkpoint.path.normalize('NFC');
-  const older = placedPath === sentPath ? null : named;
+  let keepsNamed = placedPath !== checkpoint.path.normalize('NFC');
   const chain = new Set([revisionId]);
   const advanced: QueueRow[] = [];
   for (const row of laterQueue) {
@@ -123,6 +122,11 @@ function advanceFollowers(
         revision.parents.some((parent) => chain.has(parent)),
     );
     if (followers.length === 0) continue;
+    // The feed can bring the new name before the answer. Work that builds on
+    // that name carries it, and so does all work after it.
+    if (chain.size === 1 && followers.some(({ path }) => path === placedPath))
+      keepsNamed = false;
+    const head = (keepsNamed ? named : null) ?? revisionId;
     for (const { id } of followers) chain.add(id);
     const expected = row.input.expectedHeads[fileId];
     const isNote = followers.every(
@@ -134,10 +138,6 @@ function advanceFollowers(
       (expected !== previousAcceptedHead && !(isNote && expected === named))
     )
       continue;
-    const isOlder = followers.some(
-      ({ path }) => path.normalize('NFC') === sentPath,
-    );
-    const head = (isOlder ? older : null) ?? revisionId;
     advanced.push({
       ...row,
       input: {
