@@ -240,6 +240,10 @@ export type Queries = {
     values: readonly [string | null];
     row: { client_id: string; user_id: string; };
   };
+  "select (select (extract(epoch from c.committed_at) * 1000000)::bigint::text\n               from sync_changes c\n               where c.workspace_id = $1 and c.cursor = asked.cursor\n               limit 1) as time\n       from unnest($2::bigint[]) with ordinality as asked(cursor, place)\n       order by asked.place": {
+    values: readonly [string | null, readonly (string | number | bigint | null)[] | null];
+    row: { time: string | null; };
+  };
   "select (select count(*)::int from auth_oauth_client c where not exists (\n          select 1 from auth_oauth_consent g where g.client_id = c.client_id)) as count,\n        exists(select 1 from auth_oauth_client where client_id = $1) as existing": {
     values: readonly [string | null];
     row: { count: number | null; existing: boolean | null; };

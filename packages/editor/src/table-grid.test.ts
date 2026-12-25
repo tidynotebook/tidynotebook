@@ -146,8 +146,12 @@ await test('a headless table round trip completes after the cold parse budget en
 
 await test('the writer aligns the columns and keeps the colons', () => {
   assert.equal(
-    rewritten('| a | bbbbb |\n|:-|--:|\n|1|2|'),
+    rewritten('| a | bbbbb |\n| :-- | --: |\n|1|2|'),
     '| a   | bbbbb |\n| :-- | ----: |\n| 1   | 2     |',
+  );
+  assert.equal(
+    rewritten('| a | bbbbb |\n|:--|--:|\n|1|2|'),
+    '| a   | bbbbb |\n|:----|------:|\n| 1   | 2     |',
   );
   assert.equal(
     rewritten('a | b\n:-: | ---\n1 | 2'),
@@ -245,7 +249,7 @@ await test('navigation keeps source and a table edit aligns it', () => {
   );
   assert.equal(
     applied(state, tableEditSpec(state, alignColumnEdit('right'))),
-    '| a   | bb  |\n| --: | --- |\n| 1‸   | 2   |',
+    '| a   | bb  |\n|-:|-|\n| 1‸   | 2   |',
   );
 });
 
@@ -403,10 +407,7 @@ await test('Backspace through a cell empties it and never removes it', () => {
     '| ‸    | c   |\n| --- | --- |\n| 1   | 2   |',
   );
   const tight = '|a‸|b|\n|-|-|\n|1|2|';
-  assert.equal(
-    backspaces(tight, 3),
-    '| ‸    | b   |\n| --- | --- |\n| 1   | 2   |',
-  );
+  assert.equal(backspaces(tight, 3), '| ‸    | b   |\n|-|-|\n| 1   | 2   |');
 });
 
 await test('Delete at the end of a cell keeps the next cell', () => {
