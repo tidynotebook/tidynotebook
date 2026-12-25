@@ -13,12 +13,12 @@ type Folder = Extract<TreeNode, { readonly kind: 'folder' }>;
 const counts = new WeakMap<Folder, number>();
 
 /** The notes in a folder and in the folders below it. */
-export function notesInFolder(folder: Folder): number {
+export function folderNoteCount(folder: Folder): number {
   const known = counts.get(folder);
   if (known !== undefined) return known;
   let count = 0;
   for (const node of folder.children)
-    count += node.kind === 'note' ? 1 : notesInFolder(node);
+    count += node.kind === 'note' ? 1 : folderNoteCount(node);
   counts.set(folder, count);
   return count;
 }

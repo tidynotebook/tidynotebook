@@ -9,7 +9,7 @@
  *
  * The module is pure, so `tree-rows.test.ts` states every rule.
  */
-import { notesInFolder } from './folder-counts.ts';
+import { folderNoteCount } from './folder-counts.ts';
 import type { NoteSummary, TreeNode } from './note-list.ts';
 import { displayNoteName } from './note-name.ts';
 
@@ -106,7 +106,7 @@ export function visibleTreeRows(
         path: node.fullPath,
         name: node.name,
         expanded,
-        notes: withCounts ? notesInFolder(node) : null,
+        notes: withCounts ? folderNoteCount(node) : null,
       });
       if (!expanded) return;
       if (node.children.length === 0)
