@@ -305,8 +305,11 @@ function createFakeStore(): FakeStore {
           icon: value.icon,
         }),
       role: () => Promise.resolve(value.members.get(actor.accountId) ?? null),
-      accountWorkspaceCount: () =>
-        Promise.resolve(memberships(actor.accountId).length),
+      writableWorkspaceCount: () =>
+        Promise.resolve(
+          memberships(actor.accountId).filter(({ role }) => role !== 'viewer')
+            .length,
+        ),
       rename: (name: string) => {
         value.name = name;
         return Promise.resolve();
@@ -414,7 +417,7 @@ await test('an account does not delete its last workspace', async () => {
   store.seed(space, [[alice, 'owner']]);
   const refused = await deleteWorkspace(store, actorFor(alice), space);
   assert.equal(refused.ok, false);
-  assert.equal(refused.ok ? '' : refused.error.code, 'forbidden');
+  assert.equal(refused.ok ? '' : refused.error.code, 'last_workspace');
   assert.equal(store.spaces.has(space), true);
   assert.equal(store.space(space).destroyed, false);
   // The refusal leaves no trail either, because nothing happened.
@@ -429,8 +432,32 @@ await test('the last workspace rule counts this account only', async () => {
   // one, and the rule reads her memberships and not the workspace table.
   const refused = await deleteWorkspace(store, actorFor(alice), space);
   assert.equal(refused.ok, false);
-  assert.equal(refused.ok ? '' : refused.error.code, 'forbidden');
+  assert.equal(refused.ok ? '' : refused.error.code, 'last_workspace');
   assert.equal(store.spaces.has(space), true);
+});
+
+await test('a workspace that an account can only read does not count', async () => {
+  for (const [role, removed] of [
+    ['viewer', false],
+    ['editor', true],
+  ] as const) {
+    const store = createFakeStore();
+    store.seed(space, [[alice, 'owner']]);
+    store.seed(other, [
+      [bob, 'owner'],
+      [alice, role],
+    ]);
+    const answer = await deleteWorkspace(
+      store,
+      actorFor(alice, space, other),
+      space,
+    );
+    assert.equal(
+      answer.ok ? 'removed' : answer.error.code,
+      removed ? 'removed' : 'last_workspace',
+    );
+    assert.equal(store.spaces.has(space), !removed);
+  }
 });
 
 await test('the personal workspace is not protected while another exists', async () => {

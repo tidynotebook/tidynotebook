@@ -20,7 +20,7 @@ import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { signInAddress } from '../../lib/sign-in-return.ts';
-import { invitationTokenOf } from '../../lib/accounts.ts';
+import { invitationTokenOf, refusedInvitation } from '../../lib/accounts.ts';
 import { AuthFrame } from './auth-frame.tsx';
 import { AcceptForm } from './invitation.tsx';
 import {
@@ -29,6 +29,22 @@ import {
   savedToken,
   useWorkspaceInvite,
 } from './use-workspace-invite.ts';
+
+function RefusedInvitation({
+  signedIn,
+}: {
+  readonly signedIn: boolean;
+}): ReactNode {
+  const { message, action } = refusedInvitation(signedIn);
+  return (
+    <AuthFrame title="This invitation no longer works">
+      <Notice message={message} />
+      <Link className={buttonClassName({ variant: 'primary' })} to="/">
+        {action}
+      </Link>
+    </AuthFrame>
+  );
+}
 
 export function JoinWorkspacePage(): ReactNode {
   useDocumentTitle('Workspace invitation');
@@ -129,14 +145,7 @@ export function JoinWorkspacePage(): ReactNode {
       </AuthFrame>
     );
   if (state.kind !== 'ready' || token === null)
-    return (
-      <AuthFrame title="This invitation no longer works">
-        <Notice message="It expired, was revoked or was used already. Ask for a new invitation." />
-        <Link className={buttonClassName({ variant: 'primary' })} to="/">
-          Go to my notes
-        </Link>
-      </AuthFrame>
-    );
+    return <RefusedInvitation signedIn={session.account !== null} />;
 
   const { invite } = state;
   const role =
