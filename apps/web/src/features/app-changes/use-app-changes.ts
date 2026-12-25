@@ -7,7 +7,6 @@ import {
   appRuns,
   dayIsRead,
   goesOn,
-  statesAreKnown,
   type AppChangeList,
   type AppRun,
 } from '../../lib/app-changes.ts';
@@ -95,7 +94,7 @@ export function useAppChanges(grantId: string) {
     [grantId],
   );
   const readFirst = useCallback(
-    () => read(null, (held) => rowsOf(held) > 0 && statesAreKnown(held)),
+    () => read(null, (held) => rowsOf(held) > 0),
     [read],
   );
   useEffect(() => {
@@ -170,7 +169,7 @@ export function useAppChanges(grantId: string) {
     readMore: () => {
       const rows = rowsOf(list);
       setFailure('');
-      void read(list, (held) => rowsOf(held) > rows && statesAreKnown(held));
+      void read(list, (held) => rowsOf(held) > rows);
     },
   };
 }

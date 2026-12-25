@@ -57,3 +57,33 @@ await test('a page that cannot be read keeps the pages before it', async () => {
   assert.equal(list, null);
   assert.deepEqual(seen, [2]);
 });
+
+await test('each read goes on until it knows if an undone row of a later day is undone', async () => {
+  const file = {
+    headRevisionId: 'back',
+    path: 'n.md',
+    deleted: false,
+    restoredFrom: 'mine',
+  };
+  const saved = (id: string, before: string, sameApp: boolean, at: string) => ({
+    ...link(id),
+    fileId: 'n',
+    path: 'n.md',
+    linkUpdate: false,
+    at,
+    before: { revisionId: before, path: 'n.md', deleted: false, sameApp },
+    file,
+  });
+  const late = saved('a2', 'a1', true, '2026-12-24T10:00:00Z');
+  const early = saved('a1', 'mine', false, '2026-12-20T10:00:00Z');
+  const list = await readPages(
+    { changes: [late], carried: new Map(), nextCursor: '1' },
+    () => true,
+    () => Promise.resolve({ changes: [early], nextCursor: '2' }),
+    () => undefined,
+  );
+  assert.deepEqual(
+    list?.changes.map(({ revisionId }) => revisionId),
+    ['a2', 'a1'],
+  );
+});
