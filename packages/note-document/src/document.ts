@@ -15,6 +15,7 @@
 import * as Y from 'yjs';
 import { documentBounds, type DocumentBounds } from './bounds.ts';
 import { textChanges } from './text-changes.ts';
+import { WorkLimitError } from './work-limit.ts';
 
 /** The name of the one text root of a note document. */
 export const noteTextRoot = 'text';
@@ -25,6 +26,8 @@ export type DocumentRefusal =
   | 'malformed'
   /** The update or the result is past a bound. */
   | 'too-large'
+  /** The update or the document needs more work than the caller allows. */
+  | 'too-much-work'
   /** The update writes something other than the plain text root. */
   | 'unsupported-structure'
   /** The update names an insertion or deletion that the document lacks. */
@@ -220,6 +223,42 @@ function gainedAnotherRoot(doc: Y.Doc): boolean {
   return false;
 }
 
+/** Why an update is refused before a document loads, or `null`. */
+export function updateRefusal(
+  update: Uint8Array,
+  bounds: DocumentBounds,
+): DocumentRefusal | null {
+  if (update.byteLength > bounds.maxUpdateBytes) return 'too-large';
+  return checkStructure(update, bounds);
+}
+
+/** Applies one checked update to a trial document, or refuses it. */
+export function joinUpdate(
+  doc: Y.Doc,
+  update: Uint8Array,
+  bounds: DocumentBounds,
+): DocumentResult<AppliedDocument> {
+  try {
+    Y.applyUpdate(doc, update);
+  } catch (error) {
+    if (error instanceof WorkLimitError) throw error;
+    return { ok: false, refusal: 'malformed' };
+  }
+  if (waitsForDependency(doc))
+    return { ok: false, refusal: 'missing-dependency' };
+  if (gainedAnotherRoot(doc))
+    return { ok: false, refusal: 'unsupported-structure' };
+  // A lone surrogate becomes U+FFFD when the text is encoded as UTF-8, so
+  // the stored bytes would differ from the text that the document holds.
+  // The document is the one door to the text, so the door refuses it.
+  const text = doc.getText(noteTextRoot).toJSON();
+  if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
+  const next = encodeDocument(doc);
+  if (next.byteLength > bounds.maxDocumentBytes)
+    return { ok: false, refusal: 'too-large' };
+  return { ok: true, value: { document: next, text } };
+}
+
 /**
  * Applies one foreign update to a document, or refuses it.
  *
@@ -233,30 +272,11 @@ export function applyDocumentUpdate(
   update: Uint8Array,
   bounds: DocumentBounds = documentBounds,
 ): DocumentResult<AppliedDocument> {
-  if (update.byteLength > bounds.maxUpdateBytes)
-    return { ok: false, refusal: 'too-large' };
-  const structure = checkStructure(update, bounds);
-  if (structure !== null) return { ok: false, refusal: structure };
+  const refusal = updateRefusal(update, bounds);
+  if (refusal !== null) return { ok: false, refusal };
   const doc = loadDocument(document);
   try {
-    try {
-      Y.applyUpdate(doc, update);
-    } catch {
-      return { ok: false, refusal: 'malformed' };
-    }
-    if (waitsForDependency(doc))
-      return { ok: false, refusal: 'missing-dependency' };
-    if (gainedAnotherRoot(doc))
-      return { ok: false, refusal: 'unsupported-structure' };
-    // A lone surrogate becomes U+FFFD when the text is encoded as UTF-8, so
-    // the stored bytes would differ from the text that the document holds.
-    // The document is the one door to the text, so the door refuses it.
-    const text = doc.getText(noteTextRoot).toJSON();
-    if (!text.isWellFormed()) return { ok: false, refusal: 'not-well-formed' };
-    const next = encodeDocument(doc);
-    if (next.byteLength > bounds.maxDocumentBytes)
-      return { ok: false, refusal: 'too-large' };
-    return { ok: true, value: { document: next, text } };
+    return joinUpdate(doc, update, bounds);
   } finally {
     doc.destroy();
   }

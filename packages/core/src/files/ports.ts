@@ -62,6 +62,16 @@ export type AppliedDocument = {
   readonly state: Uint8Array;
 };
 
+/** The work that the document operations of one request needed until now. */
+export type WorkTally = { spent: number };
+
+/**
+ * The work after which one changeset takes no further text work. The save that
+ * reaches it is complete, so a save that comes alone never meets this limit. A
+ * device sends each save of a refused changeset alone.
+ */
+export const maxChangesetWork = 16_000_000;
+
 /** One range resolved against the original UTF-16 text of a document. */
 export type DocumentRangeEdit = {
   readonly offset: number;
@@ -86,7 +96,11 @@ export type DocumentService = {
    * the caller exactly as they were, and refused work is never kept as work
    * that a later update could activate.
    */
-  apply(document: Uint8Array, update: Uint8Array): Result<AppliedDocument>;
+  apply(
+    document: Uint8Array,
+    update: Uint8Array,
+    tally?: WorkTally,
+  ): Result<AppliedDocument>;
   /**
    * Writes one text into a document and keeps its identities.
    *
@@ -94,7 +108,11 @@ export type DocumentService = {
    * History or Trash, an import into a note that exists, and the link
    * rewrites that follow a move.
    */
-  replaceText(document: Uint8Array, text: string): Result<AppliedDocument>;
+  replaceText(
+    document: Uint8Array,
+    text: string,
+    tally?: WorkTally,
+  ): Result<AppliedDocument>;
   /** Edits exact character identities in bounded, disjoint original ranges. */
   editRanges(
     document: Uint8Array,
@@ -112,6 +130,7 @@ export type DocumentService = {
     before: Uint8Array,
     after: Uint8Array,
     slots: readonly TextSlot[],
+    tally?: WorkTally,
   ): Result<AppliedDocument>;
   /** The complete observed state of a document. */
   observe(document: Uint8Array): Uint8Array;
@@ -120,7 +139,7 @@ export type DocumentService = {
   /** The work of a document that a reader with one state vector lacks. */
   delta(document: Uint8Array, stateVector: Uint8Array): Uint8Array;
   /** The text that a document derives. */
-  readText(document: Uint8Array): string;
+  readText(document: Uint8Array, tally?: WorkTally): string;
   /**
    * Whether an observed state covers every insertion and deletion of a
    * document of the same generation.
@@ -134,6 +153,7 @@ export const documentRefusals: readonly DomainErrorCode[] = [
   'document_dependency_missing',
   'document_unsupported',
   'document_too_large',
+  'document_too_complex',
 ];
 
 /** A stored outcome of an earlier accepted changeset, kept for safe retries. */

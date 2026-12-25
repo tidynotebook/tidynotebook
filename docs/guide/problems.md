@@ -234,6 +234,10 @@ The document work passes a bound of the workspace.
 
 Make the note into smaller notes.
 
+### `document_too_complex`
+
+The note has too many changes to join in one save. Send the saves one at a time, or keep the text as a new note.
+
 ### `notices_unavailable`
 
 This deployment does not open the notice stream now.

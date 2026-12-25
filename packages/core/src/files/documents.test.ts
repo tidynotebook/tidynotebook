@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { acceptDocumentWork } from './documents.ts';
-import { ok, type RevisionInput } from './model.ts';
-import type { DocumentService, StoredDocument } from './ports.ts';
+import { fail, ok, type RevisionInput } from './model.ts';
+import {
+  maxChangesetWork,
+  type DocumentService,
+  type StoredDocument,
+} from './ports.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 const fileId = 'f0000000-0000-4000-8000-000000000001';
@@ -135,4 +139,25 @@ await test('a merging save with no doubled box asks for nothing', async () => {
   );
   assert.equal(text, '- [x] task\nmore\n');
   assert.deepEqual(asked, []);
+});
+
+await test('a changeset takes no further text work after its limit', async () => {
+  const costly: DocumentService = {
+    ...service,
+    apply: (document, update, tally) => {
+      if (tally !== undefined) tally.spent += maxChangesetWork;
+      return service.apply(document, update);
+    },
+  };
+  const stored = new Map<string, StoredDocument>([
+    [fileId, { bytes: bytesOf('one'), epoch: 1 }],
+  ]);
+  const accept = (...saves: RevisionInput[]) =>
+    acceptDocumentWork(costly, stored, new Map(), saves);
+  const first = save('one two', 'one');
+  assert.ok((await accept(first)).ok);
+  assert.deepEqual(
+    await accept(first, save('one two three', 'one two')),
+    fail('document_too_complex', [fileId]),
+  );
 });

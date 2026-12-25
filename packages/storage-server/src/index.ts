@@ -6,7 +6,10 @@
  * migrations, and the roles and row access policies that protect the data.
  * A browser package must never import it.
  */
-export { createDocumentService } from './document-service.ts';
+export {
+  createDocumentService,
+  documentWorkLimits,
+} from './document-service.ts';
 export {
   openPool,
   poolSizes,
@@ -224,7 +227,7 @@ export {
 } from './oauth-store.ts';
 
 export {
-  applyDocumentUpdate,
+  applyUpdateWithin,
   decodeNoteAwareness,
   decodeNoteSync,
   documentStateVector,

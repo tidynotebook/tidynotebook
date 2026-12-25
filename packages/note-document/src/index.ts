@@ -59,3 +59,10 @@ export {
   type NoteSync,
   type AwarenessEntry,
 } from './live.ts';
+
+export {
+  applyUpdateWithin,
+  saveUpdateWithin,
+  type WorkLimits,
+} from './limited-update.ts';
+export { countWork, WorkLimitError, type CountedWork } from './work-limit.ts';

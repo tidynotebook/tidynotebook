@@ -28,18 +28,21 @@ import {
   ok,
   type AcceptedChangeset,
   type ChangesetInput,
+  type DocumentSave,
   type DocumentWrite,
   type Result,
   type RevisionInput,
   type StoredRevisionInput,
   type SupersededHead,
 } from './model.ts';
-import type {
-  AppliedDocument,
-  DocumentService,
-  HeadState,
-  StoredDocument,
-  WorkspaceTransaction,
+import {
+  maxChangesetWork,
+  type AppliedDocument,
+  type DocumentService,
+  type HeadState,
+  type StoredDocument,
+  type WorkspaceTransaction,
+  type WorkTally,
 } from './ports.ts';
 import type { Actor } from '../identity/actor.ts';
 import { guardReadOnlyFolders } from './read-only.ts';
@@ -80,10 +83,36 @@ function settleTaskBoxes(
   service: DocumentService,
   before: Uint8Array,
   applied: AppliedDocument,
+  tally: WorkTally,
 ): Result<AppliedDocument> {
   const slots = doubledTaskBoxes(applied.text);
   if (slots.length === 0) return ok(applied);
-  return service.keepWrittenCharacter(before, applied.bytes, slots);
+  return service.keepWrittenCharacter(before, applied.bytes, slots, tally);
+}
+
+/** The document of a note after the work of one save. */
+function documentAfter(
+  service: DocumentService,
+  before: Uint8Array,
+  work: DocumentSave['work'],
+  { deleted }: RevisionInput,
+  tally: WorkTally,
+): Result<AppliedDocument> {
+  if (work.kind === 'text')
+    return service.replaceText(before, work.text, tally);
+  if (work.kind === 'update') {
+    const applied = service.apply(before, work.update, tally);
+    if (!applied.ok) return applied;
+    return settleTaskBoxes(service, before, applied.value, tally);
+  }
+  // A save with no text work, which is how a deletion states what the device
+  // had seen, leaves the document exactly as it is. A deletion stores no text,
+  // so it does not read the document.
+  return ok({
+    bytes: before,
+    text: deleted ? '' : service.readText(before, tally),
+    state: service.observe(before),
+  });
 }
 
 /** The document that a note holds now, or a started one for a new note. */
@@ -198,12 +227,15 @@ export async function acceptDocumentWork(
   const merged = new Set<string>();
   const states = new Map<string, Uint8Array>();
   const accepted: StoredRevisionInput[] = [];
+  const tally: WorkTally = { spent: 0 };
 
   for (const revision of revisions) {
     if (revision.content.kind !== 'markdown') {
       accepted.push({ ...revision, content: revision.content });
       continue;
     }
+    if (tally.spent >= maxChangesetWork)
+      return fail('document_too_complex', [revision.fileId]);
     const save = revision.content.document;
     const before =
       working.get(revision.fileId) ??
@@ -231,23 +263,7 @@ export async function acceptDocumentWork(
     // that keeps a full workspace manageable reserves capacity for operations
     // that add nothing. The document therefore stays exactly as it is.
     const work = revision.deleted ? { kind: 'none' as const } : save.work;
-    const applied =
-      work.kind === 'update'
-        ? service.apply(before.bytes, work.update)
-        : work.kind === 'text'
-          ? service.replaceText(before.bytes, work.text)
-          : // A save with no text work, which is how a deletion states what
-            // the device had seen, leaves the document exactly as it is.
-            ok({
-              bytes: before.bytes,
-              text: service.readText(before.bytes),
-              state: service.observe(before.bytes),
-            });
-    if (!applied.ok) return applied;
-    const result =
-      work.kind === 'update'
-        ? settleTaskBoxes(service, before.bytes, applied.value)
-        : applied;
+    const result = documentAfter(service, before.bytes, work, revision, tally);
     if (!result.ok) return result;
     const beforeObserved = service.observe(before.bytes);
     const newWork = !sameBytes(result.value.state, beforeObserved);

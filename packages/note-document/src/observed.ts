@@ -11,14 +11,22 @@
  * another, so a comparison across epochs has no answer.
  */
 import * as Y from 'yjs';
-import { loadDocument, type DocumentResult } from './document.ts';
+import type { DocumentResult } from './document.ts';
+
+/**
+ * The snapshot of a document. The bytes name every insertion and deletion, so
+ * the document does not load, and a large one costs no more than its size.
+ */
+function snapshotOf(document: Uint8Array): Y.Snapshot {
+  return Y.createSnapshot(
+    Y.decodeUpdate(document).ds,
+    Y.decodeStateVector(Y.encodeStateVectorFromUpdate(document)),
+  );
+}
 
 /** The complete observed state of the document that a device holds. */
 export function observeDocument(document: Uint8Array): Uint8Array {
-  const doc = loadDocument(document);
-  const state = Y.encodeSnapshot(Y.snapshot(doc));
-  doc.destroy();
-  return state;
+  return Y.encodeSnapshot(snapshotOf(document));
 }
 
 /** How an observed state stands against a current document. */
@@ -117,9 +125,7 @@ export function observedCoverage(
     return { ok: true, value: 'other-epoch' };
   const seen = decodeObserved(observed.state);
   if (seen === null) return { ok: false, refusal: 'malformed' };
-  const doc = loadDocument(current.document);
-  const now = Y.snapshot(doc);
-  doc.destroy();
+  const now = snapshotOf(current.document);
   return {
     ok: true,
     value: snapshotCovers(seen, now) ? 'covered' : 'unseen-work',

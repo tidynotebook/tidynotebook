@@ -3,8 +3,10 @@ description: >-
   names the reason: invalid_path, invalid_graph, invalid_content, or
   too_many_files. A save of a note adds document_malformed for bytes that
   are not an update, document_dependency_missing for work that names an
-  insertion or a deletion the document lacks, and document_unsupported
-  for work that writes anything other than the text of the note, and
+  insertion or a deletion the document lacks, document_unsupported for
+  work that writes anything other than the text of the note,
+  document_too_complex for work that needs too much computing to join the
+  note or that is too much together with the other saves of the request, and
   unrenderable_note for a note over a limit of the Markdown grammar, with
   the limit in noteRefusal. Each of them leaves the accepted state exactly
   as it was.
