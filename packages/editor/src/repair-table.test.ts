@@ -17,6 +17,8 @@ function repaired(doc: string, at: string, readOnly = false): string | null {
   const spec = repairTableSpec(state);
   if (spec === null) return null;
   const next = parsedWhole(state.update(spec).state);
+  const { head } = next.selection.main;
+  assert.ok(next.sliceDoc(head).startsWith(at.includes('-') ? 'Day' : at));
   assert.ok(tableAt(next, next.doc.toString().indexOf('Day')));
   return next.doc.toString();
 }
@@ -53,6 +55,16 @@ await test('a repair counts the cells as the parser does', () => {
   assert.equal(
     repaired('Plan:\n| Day | Dig |\n| --- |\n| Mon | x |', 'Mon'),
     'Plan:\n| Day | Dig |\n| --- | --- |\n| Mon | x |',
+  );
+});
+
+await test('a repair keeps the alignment that a person set', () => {
+  assert.equal(
+    repaired(
+      '| Day | Dig | Who |\n|:---:--|--- : --|: ---|\n| Mon | x | Ann |',
+      'Mon',
+    ),
+    '| Day | Dig | Who |\n|:---:|----:|:----|\n| Mon | x | Ann |',
   );
 });
 

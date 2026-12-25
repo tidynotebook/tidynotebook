@@ -20,7 +20,11 @@ const parseBudget = 200;
 
 /** Quote marks and spaces before the text of a line. */
 const lineLead = /^[\s>]*/;
+const firstCell = /^[\s>]*\|? ?/;
 const dashLine = /^(?=.*\|)(?=.*-)[|:\-\s]+$/;
+
+/** New dashes of one person can stand after the new colon of another. */
+const dashesAfterColon = /(-\s*:)[-:\s]+(?=\||$)/g;
 
 /** The text between the pipes of a row, without the pipes at its ends. */
 function rowCells(row: string): readonly string[] {
@@ -43,9 +47,10 @@ function paragraphAt(state: EditorState, pos: number): SyntaxNode | null {
 export function repairTableSpec(state: EditorState): TransactionSpec | null {
   if (state.readOnly) return null;
   const { doc, selection } = state;
-  const paragraph = paragraphAt(state, selection.main.head);
+  const { head } = selection.main;
+  const paragraph = paragraphAt(state, head);
   if (paragraph === null) return null;
-  const last = doc.lineAt(selection.main.head).number;
+  const last = doc.lineAt(head).number;
   const end = Math.min(doc.lineAt(paragraph.to).number, last + 1);
   for (
     let number = doc.lineAt(paragraph.from).number + 1;
@@ -55,11 +60,17 @@ export function repairTableSpec(state: EditorState): TransactionSpec | null {
     const line = doc.line(number);
     const lead = lineLead.exec(line.text)?.[0].length ?? 0;
     const dashes = line.text.slice(lead);
-    const header = doc.line(number - 1).text.replace(lineLead, '');
+    const headerLine = doc.line(number - 1);
+    const header = headerLine.text.replace(lineLead, '');
     if (!dashLine.test(dashes) || !header.includes('|')) continue;
     const widths = rowCells(header).map((cell) => Math.max(3, cell.length - 2));
-    const { text } = delimiterRow(tableAlignments(dashes), widths, dashes);
-    return { changes: { from: line.from + lead, to: line.to, insert: text } };
+    const alignments = tableAlignments(dashes.replace(dashesAfterColon, '$1'));
+    const { text } = delimiterRow(alignments, widths, dashes);
+    const changes = { from: line.from + lead, to: line.to, insert: text };
+    if (number !== last) return { changes };
+    // No text goes into a dash line, so the cursor goes to the first cell.
+    const start = firstCell.exec(headerLine.text)?.[0].length ?? 0;
+    return { changes, selection: { anchor: headerLine.from + start } };
   }
   return null;
 }
