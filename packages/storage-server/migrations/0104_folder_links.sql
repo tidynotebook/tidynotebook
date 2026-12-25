@@ -32,8 +32,10 @@ BEGIN
 	SELECT max(p.left_at) INTO v_left
 	FROM (
 		SELECT DISTINCT r.file_id FROM public.revisions r
+		JOIN public.files f
+			ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
 		WHERE r.workspace_id = p_workspace_id AND NOT r.deleted
-			AND starts_with(r.path, v_folder || '/') AND r.path LIKE '%.md'
+			AND starts_with(r.path, v_folder || '/')
 	) seen
 	CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, seen.file_id, v_since) p
 	WHERE NOT p.deleted AND starts_with(p.path, v_folder || '/')
@@ -73,7 +75,8 @@ AS $function$
 		v_kept timestamptz := p_cutoff - interval '30 days';
 	BEGIN
 		DELETE FROM public.publications WHERE expires_at < p_cutoff
-			AND (taken_down_at IS NULL OR taken_down_at < v_kept);
+			AND (taken_down_at IS NULL OR taken_down_at < v_kept)
+			AND (folder_left_at IS NULL OR folder_left_at < v_kept);
 		GET DIAGNOSTICS v_expired = ROW_COUNT;
 		DELETE FROM public.publications WHERE revoked_at < p_cutoff
 			AND (taken_down_at IS NULL OR taken_down_at < v_kept);
@@ -246,7 +249,7 @@ $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_notes_were_in_folder(uuid, text, text, timestamp with time zone, timestamp with time zone, uuid, text) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_open_folder_again(p_workspace_id uuid, p_publication_id uuid)
+CREATE OR REPLACE FUNCTION public.notesapp_open_folder_again(p_workspace_id uuid, p_publication_id uuid, p_limit integer)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -263,6 +266,11 @@ BEGIN
 		AND p.scope_kind = 'folder' AND p.revoked_at IS NULL
 		AND p.taken_down_at IS NULL AND p.folder_left_at IS NOT NULL
 		AND (p.expires_at IS NULL OR p.expires_at > clock_timestamp())
+		AND (
+			SELECT count(*) FROM public.publications o
+			WHERE o.workspace_id = p_workspace_id
+				AND o.revoked_at IS NULL AND o.folder_left_at IS NULL
+		) < p_limit
 		AND public.notesapp_notes_were_in_folder(
 			p_workspace_id, p.scope_path, p.scope_path,
 			greatest(coalesce(p.folder_since, p.created_at),
@@ -271,9 +279,9 @@ BEGIN
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_open_folder_again(uuid, uuid) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_open_folder_again(uuid, uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_open_folder_again(uuid, uuid) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_open_folder_again(uuid, uuid, integer) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_publication_by_token(p_token_digest text)
  RETURNS TABLE(publication_id uuid, workspace_id uuid, owner_account_id uuid, scope_kind text, scope_file_id uuid, scope_path text, password_protected boolean, created_at timestamp with time zone, expires_at timestamp with time zone, revoked_at timestamp with time zone)
@@ -367,8 +375,9 @@ AS $function$
 			SELECT DISTINCT r.file_id FROM public.changesets c
 			JOIN public.revisions r
 				ON r.workspace_id = c.workspace_id AND r.changeset_id = c.id
+			JOIN public.files f
+				ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
 			WHERE c.workspace_id = p_workspace_id AND c.server_time > l.since
-				AND r.path LIKE '%.md'
 				AND (r.deleted OR NOT starts_with(r.path, l.prefix))
 		) recent ON true
 		CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, recent.file_id, l.since) s

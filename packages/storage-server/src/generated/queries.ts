@@ -800,8 +800,8 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { notesapp_oauth_lock_pair: boolean | null; };
   };
-  "select notesapp_open_folder_again($1, $2)": {
-    values: readonly [string | null, string | null];
+  "select notesapp_open_folder_again($1, $2, $3)": {
+    values: readonly [string | null, string | null, number | null];
     row: { notesapp_open_folder_again: string | null; };
   };
   "select notesapp_open_handoff($1)": {

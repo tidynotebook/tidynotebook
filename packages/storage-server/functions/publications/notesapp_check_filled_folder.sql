@@ -33,8 +33,10 @@ BEGIN
 	SELECT max(p.left_at) INTO v_left
 	FROM (
 		SELECT DISTINCT r.file_id FROM public.revisions r
+		JOIN public.files f
+			ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
 		WHERE r.workspace_id = p_workspace_id AND NOT r.deleted
-			AND starts_with(r.path, v_folder || '/') AND r.path LIKE '%.md'
+			AND starts_with(r.path, v_folder || '/')
 	) seen
 	CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, seen.file_id, v_since) p
 	WHERE NOT p.deleted AND starts_with(p.path, v_folder || '/')

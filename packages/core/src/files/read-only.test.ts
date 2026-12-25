@@ -30,6 +30,7 @@ const mark = (path: string): ReadOnlyFolder => ({ path, movedFrom: null });
 
 const headAt = (path: string, deleted = false): HeadState => ({
   revisionId: path,
+  kind: 'note',
   path,
   deleted,
 });

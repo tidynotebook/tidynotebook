@@ -22,8 +22,9 @@ AS $function$
 			SELECT DISTINCT r.file_id FROM public.changesets c
 			JOIN public.revisions r
 				ON r.workspace_id = c.workspace_id AND r.changeset_id = c.id
+			JOIN public.files f
+				ON f.workspace_id = r.workspace_id AND f.id = r.file_id AND f.kind = 'note'
 			WHERE c.workspace_id = p_workspace_id AND c.server_time > l.since
-				AND r.path LIKE '%.md'
 				AND (r.deleted OR NOT starts_with(r.path, l.prefix))
 		) recent ON true
 		CROSS JOIN LATERAL public.notesapp_note_places(p_workspace_id, recent.file_id, l.since) s

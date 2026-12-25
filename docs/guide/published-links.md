@@ -49,7 +49,8 @@ link closes when it cannot follow:
 - all the notes go to Trash
 
 After that, a new folder with the old name is not on the link. If you bring the
-same notes back to the folder, the link opens again.
+same notes back to the folder, the link opens again. It stays closed when the
+notes left the folder more than 15 minutes apart. Then publish the folder again.
 
 A note that stays behind keeps the link at the old folder. The link then opens
 each note that you put in that folder.

@@ -16,7 +16,8 @@ AS $function$
 		v_kept timestamptz := p_cutoff - interval '30 days';
 	BEGIN
 		DELETE FROM public.publications WHERE expires_at < p_cutoff
-			AND (taken_down_at IS NULL OR taken_down_at < v_kept);
+			AND (taken_down_at IS NULL OR taken_down_at < v_kept)
+			AND (folder_left_at IS NULL OR folder_left_at < v_kept);
 		GET DIAGNOSTICS v_expired = ROW_COUNT;
 		DELETE FROM public.publications WHERE revoked_at < p_cutoff
 			AND (taken_down_at IS NULL OR taken_down_at < v_kept);

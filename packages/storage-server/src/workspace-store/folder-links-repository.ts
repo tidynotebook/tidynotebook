@@ -5,7 +5,10 @@
  * also follows the rename of an editor. The functions of the migration therefore
  * read and change it, and they decide from the history whether it may move.
  */
-import type { WorkspaceTransaction } from '@tidynotebook/core';
+import {
+  maxPublishedLinksPerWorkspace,
+  type WorkspaceTransaction,
+} from '@tidynotebook/core';
 import type { RepositoryContext } from './context.ts';
 
 export function folderLinksRepository({
@@ -43,9 +46,10 @@ export function folderLinksRepository({
     },
 
     async openAgain({ publicationId }) {
-      await client.query('select notesapp_open_folder_again($1, $2)', [
+      await client.query('select notesapp_open_folder_again($1, $2, $3)', [
         workspaceId,
         publicationId,
+        maxPublishedLinksPerWorkspace,
       ]);
     },
 

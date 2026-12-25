@@ -95,6 +95,7 @@ export function notesRepository(
         .select({
           id: files.id,
           head: files.headRevisionId,
+          kind: files.kind,
           path: files.path,
           deleted: files.deleted,
         })
@@ -111,6 +112,7 @@ export function notesRepository(
         if (row.head === null) continue;
         result.set(row.id, {
           revisionId: row.head,
+          kind: row.kind,
           path: row.path,
           deleted: row.deleted,
         });

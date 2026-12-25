@@ -44,7 +44,9 @@ export function ClosedLinks({
       <ClosedLinksToast
         workspaceId={workspaceId}
         folders={gone}
-        onDone={() => setGone([])}
+        onDone={(told) =>
+          setGone((now) => now.filter((folder) => !told.includes(folder)))
+        }
       />
     </Suspense>
   );

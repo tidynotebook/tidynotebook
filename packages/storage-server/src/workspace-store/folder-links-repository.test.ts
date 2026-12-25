@@ -4,10 +4,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   commitChangeset,
+  createFileChangeset,
+  maxPublishedLinksPerWorkspace,
   purgeFiles,
   updateFileChangeset,
   workspaceText,
   type Actor,
+  type ContentRef,
 } from '@tidynotebook/core';
 import {
   actorOf,
@@ -48,6 +51,7 @@ class Workspace {
   readonly id: string;
   readonly own: Device;
   readonly #notes = new Map<string, Note>();
+  readonly #attachments = new Map<string, ContentRef>();
 
   constructor(owner: TestAccount) {
     this.id = owner.workspaceId;
@@ -60,6 +64,36 @@ class Workspace {
       const { revisions } = valueOf(
         await commitChangeset(store, this.own.actor, input, input.mutationId),
       );
+      for (const { fileId, revisionId } of revisions)
+        this.#notes.set(path, { fileId, path, head: revisionId });
+    }
+  }
+
+  /** Adds attachments. The name of one can end with `.md` too. */
+  async attach(...paths: readonly string[]): Promise<void> {
+    for (const path of paths) {
+      const objectId = randomUUID();
+      const digest = createHash('sha256').update(path).digest('hex');
+      await database.admin.query(
+        `insert into attachment_objects
+           (workspace_id, id, digest, size, media_type, state, finalized_at)
+         values ($1, $2, $3, 1, 'text/plain', 'finalized', now())`,
+        [this.id, objectId, digest],
+      );
+      const content = { kind: 'attachment', digest, objectId } as const;
+      const input = createFileChangeset({
+        workspaceId: this.id,
+        fileId: randomUUID(),
+        revisionId: randomUUID(),
+        path,
+        content,
+        message: null,
+        ids: submission(),
+      });
+      const { revisions } = valueOf(
+        await commitChangeset(store, this.own.actor, input, input.mutationId),
+      );
+      this.#attachments.set(path, content);
       for (const { fileId, revisionId } of revisions)
         this.#notes.set(path, { fileId, path, head: revisionId });
     }
@@ -81,7 +115,9 @@ class Workspace {
           revisionId: randomUUID(),
           expectedHead: note.head,
           path,
-          content: workspaceText(to === null ? '' : name, 1),
+          content:
+            this.#attachments.get(name) ??
+            workspaceText(to === null ? '' : name, 1),
           deleted: to === null,
           message: null,
           ids,
@@ -570,6 +606,24 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   await space.wait(2 * 24 * 60);
   assert.deepEqual(await listed(), [['Tour', false]]);
 
+  const ended = await workspace('Trip/a.md');
+  await ended.publish('Trip');
+  await ended.move({ 'Trip/a.md': null });
+  await database.admin.query(
+    'update publications set expires_at = now() where workspace_id = $1',
+    [ended.id],
+  );
+  const stored = async (days: number) => {
+    await store.cleanupPublications(new Date(Date.now() + days * 86_400_000));
+    const { rowCount } = await database.admin.query(
+      'select 1 from publications where workspace_id = $1',
+      [ended.id],
+    );
+    return rowCount;
+  };
+  assert.equal(await stored(29), 1);
+  assert.equal(await stored(31), 0);
+
   const kept = await workspace('Trip/a.md');
   await kept.publish('Trip');
   await kept.move({ 'Trip/a.md': null });
@@ -592,5 +646,109 @@ void test('a permanent deletion of another note does not close a link to an empt
   const link = await space.publish('Trip');
   await purge(space, 'other.md');
   await space.write('Trip/a.md');
+  assert.deepEqual(await link.opens(), ['Trip/a.md']);
+});
+
+void test('an attachment does not hold a link, and does not send it to another folder', async () => {
+  const stays = await workspace('Trip/a.md');
+  await stays.attach('Trip/scan.md');
+  const held = await stays.publish('Trip');
+  await stays.move({ 'Trip/a.md': 'Tour/a.md' });
+  assert.deepEqual(await held.opens(), ['Tour/a.md']);
+
+  const other = await workspace('Trip/a.md');
+  await other.attach('Trip/scan.md');
+  const sent = await other.publish('Trip');
+  await other.move({ 'Trip/scan.md': 'Files/scan.md' });
+  assert.deepEqual(await sent.opens(), ['Trip/a.md']);
+  await other.move({ 'Trip/scan.md': 'Trip/scan.md' });
+  await other.move({
+    'Trip/a.md': 'Tour/a.md',
+    'Trip/scan.md': 'Files/scan.md',
+  });
+  assert.deepEqual(await sent.opens(), ['Tour/a.md']);
+});
+
+void test('a link follows into a folder that has attachments, also in Trash', async () => {
+  const space = await workspace('Trip/a.md');
+  await space.attach('Tour/scan.md', 'Tour/old.md');
+  await space.move({ 'Tour/old.md': null });
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': 'Tour/a.md' });
+  assert.deepEqual(await link.opens(), ['Tour/a.md']);
+});
+
+void test('a link closes when only attachments stay in its folder', async () => {
+  const space = await workspace('Trip/a.md');
+  await space.attach('Trip/scan.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': null });
+  assert.equal(await link.opens(), 'closed');
+  await space.write('Trip/new.md');
+  assert.equal(await link.opens(), 'closed');
+});
+
+void test('an attachment that leaves a folder does not close its link', async () => {
+  for (const leave of ['move', 'Trash', 'purge']) {
+    const space = await workspace();
+    await space.attach('Trip/scan.md');
+    const link = await space.publish('Trip');
+    if (leave === 'purge') await purge(space, 'Trip/scan.md');
+    else
+      await space.move({
+        'Trip/scan.md': leave === 'move' ? 'Files/scan.md' : null,
+      });
+    assert.deepEqual(await link.opens(), [], leave);
+    await space.write('Trip/a.md');
+    assert.deepEqual(await link.opens(), ['Trip/a.md'], leave);
+  }
+});
+
+void test('an attachment that leaves a folder does not start a rename', async () => {
+  const space = await workspace('Trip/a.md');
+  await space.attach('Trip/scan.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/scan.md': 'Tour/scan.md' });
+  await space.write('Trip/b.md');
+  await space.move({ 'Trip/a.md': 'Tour/a.md' });
+  assert.deepEqual(await link.opens(), ['Trip/b.md']);
+});
+
+void test('an attachment does not open a link again, and does not keep it closed', async () => {
+  const space = await workspace('Trip/a.md');
+  await space.attach('Trip/scan.md', 'new.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': null, 'Trip/scan.md': null });
+  await space.move({ 'Trip/scan.md': 'Trip/scan.md' });
+  assert.equal(await link.opens(), 'closed');
+  await space.move({ 'new.md': 'Trip/new.md' });
+  assert.equal(await link.opens(), 'closed');
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
+  assert.deepEqual(await link.opens(), ['Trip/a.md']);
+});
+
+void test('a link opens again only while the workspace is below its limit of links', async () => {
+  const space = await workspace('Trip/a.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': null });
+  await database.admin.query(
+    `insert into publications
+     select (jsonb_populate_record(p, jsonb_build_object(
+       'id', gen_random_uuid(), 'folder_left_at', null, 'scope_path', 'Other',
+       'token_digest', encode(sha256((p.id::text || n)::bytea), 'hex')))).*
+     from publications p, generate_series(1, $2::integer) n
+     where p.workspace_id = $1`,
+    [space.id, maxPublishedLinksPerWorkspace],
+  );
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
+  assert.equal(await link.opens(), 'closed');
+  await space.move({ 'Trip/a.md': null });
+  await database.admin.query(
+    `update publications set revoked_at = now() where id = (
+       select id from publications
+       where workspace_id = $1 and scope_path = 'Other' limit 1)`,
+    [space.id],
+  );
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
   assert.deepEqual(await link.opens(), ['Trip/a.md']);
 });

@@ -42,7 +42,8 @@ export type FolderLinkRepository = {
   follow(link: FolderLink, to: string | null, deviceId: string): Promise<void>;
   /**
    * Opens a closed link again, when each live note in its folder was on it in
-   * the 15 minutes before it closed.
+   * the 15 minutes before it closed, and the workspace is below its limit of
+   * links.
    */
   openAgain(link: FolderLink): Promise<void>;
   /**
@@ -57,9 +58,14 @@ type NewState = {
   readonly fileId: string;
   readonly path: string;
   readonly deleted: boolean;
+  /** The content, which tells the kind of a file with no state before. */
+  readonly content?: { readonly kind: 'markdown' | 'attachment' };
 };
 
-const isIn = (folder: string, state: Omit<NewState, 'fileId'> | undefined) =>
+const isIn = (
+  folder: string,
+  state: Pick<NewState, 'path' | 'deleted'> | undefined,
+) =>
   state !== undefined &&
   !state.deleted &&
   isBelowFolder(folder.split('/'), state.path.split('/'));
@@ -91,7 +97,11 @@ export async function followFolderLinks(
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly NewState[],
 ): Promise<void> {
-  const notes = revisions.filter(({ path }) => path.endsWith('.md'));
+  // The name of an attachment can end with `.md` too, so only the kind tells.
+  const notes = revisions.filter(({ fileId, content }) => {
+    const head = heads.get(fileId);
+    return head ? head.kind === 'note' : content?.kind === 'markdown';
+  });
   const tips = [...new Map(notes.map((tip) => [tip.fileId, tip])).values()].map(
     (tip) => ({ tip, old: heads.get(tip.fileId) }),
   );

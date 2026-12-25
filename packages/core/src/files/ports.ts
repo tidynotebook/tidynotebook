@@ -156,6 +156,7 @@ export type FileKind = 'note' | 'attachment';
  */
 export type HeadState = {
   readonly revisionId: string;
+  readonly kind: 'note' | 'attachment';
   readonly path: string;
   readonly deleted: boolean;
 };
