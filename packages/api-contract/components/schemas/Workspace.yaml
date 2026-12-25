@@ -32,6 +32,11 @@ properties:
     minimum: 1
     readOnly: true
     description: Current number of members.
+  ownerAccountId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    readOnly: true
+    description: The account that owns the workspace. The list states it.
   icon:
     allOf:
       - $ref: './WorkspaceIcon.yaml'

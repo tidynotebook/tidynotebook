@@ -39,6 +39,11 @@ export type {
 } from './commands.ts';
 export type { LinkPreviewRequest } from './link-preview.ts';
 export type { NoteChoice, NoteLinkSource } from './completion.ts';
+export {
+  codeLanguageLabel,
+  setCodeLanguage,
+  type CodeLanguageRequest,
+} from './code-language.ts';
 export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
 export { showFoundPlace } from './found-place.ts';
@@ -114,11 +119,11 @@ export type {
   RichWidgetResolvers,
   RichWidgetSet,
 } from './widgets.ts';
+export { isExternalImage } from './image-view.ts';
 export {
   attachmentIdOf,
   buildRichWidgets,
   findRichRegions,
-  isExternalImage,
   richLimits,
   richWidgets,
   shouldPreserveAsSource,

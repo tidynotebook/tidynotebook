@@ -426,6 +426,8 @@ export const sanitizeSchema: SanitizeSchema = {
       'ariaHidden',
       [
         'className',
+        'notes-video',
+        'notes-video-title',
         ...codeTokenClasses,
         'notes-math',
         'notes-math-inline',

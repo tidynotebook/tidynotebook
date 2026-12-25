@@ -5651,7 +5651,7 @@
       "post": {
         "operationId": "createWorkspace",
         "summary": "Create a workspace owned by the signed in account.",
-        "description": "Creates a workspace whose only member is the account that created it, as its owner.",
+        "description": "Creates a workspace whose only member is the account that created it, as its owner. After a server is restored from a backup, the app sends the identifier of a workspace that the server lost, and makes it again. Only a browser session can send an identifier.",
         "tags": [
           "workspaces"
         ],
@@ -5669,9 +5669,19 @@
           }
         ],
         "requestBody": {
-          "$ref": "#/components/requestBodies/WorkspaceName"
+          "$ref": "#/components/requestBodies/NewWorkspace"
         },
         "responses": {
+          "200": {
+            "description": "The account already owns the workspace with this identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          },
           "201": {
             "$ref": "#/components/responses/Workspace"
           },
@@ -5683,6 +5693,9 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceIdConflict"
           },
           "413": {
             "$ref": "#/components/responses/PayloadTooLarge"
@@ -5784,6 +5797,52 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/access": {
+      "get": {
+        "operationId": "readWorkspaceAccess",
+        "summary": "Read how an access to a workspace ended.",
+        "description": "A device asks before it clears its copy of a workspace that is no longer in the list of the account. The answer is unknown for a workspace that never had this account as a member.",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/WorkspaceAccess"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -11598,6 +11657,17 @@
           }
         }
       },
+      "NewWorkspace": {
+        "description": "The new workspace.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/NewWorkspaceInput"
+            }
+          }
+        }
+      },
       "WorkspaceIcon": {
         "description": "The custom mark to give the workspace.",
         "required": true,
@@ -13221,6 +13291,26 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/PortalAddress"
+            }
+          }
+        }
+      },
+      "WorkspaceIdConflict": {
+        "description": "The account deleted the workspace with this identifier (workspace_deleted), or the identifier cannot be used (workspace_id_taken).",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "WorkspaceAccess": {
+        "description": "The access of the signed in account to one workspace.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WorkspaceAccess"
             }
           }
         }
@@ -18859,6 +18949,30 @@
           }
         }
       },
+      "NewWorkspaceInput": {
+        "type": "object",
+        "description": "The name of a new workspace, and the identifier of a lost one.",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the workspace.",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "The identifier of a workspace of this account that the server lost. The server makes the workspace again with it. Leave it out for a new workspace.",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          }
+        }
+      },
       "NotificationChannel": {
         "type": "object",
         "additionalProperties": false,
@@ -22258,6 +22372,11 @@
             "readOnly": true,
             "description": "Whether this server reads and answers the marks of feed cursors."
           },
+          "workspaceRecovery": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server can make a lost workspace again and states how an access to a workspace ended."
+          },
           "liveNotificationProtocol": {
             "allOf": [
               {
@@ -24295,6 +24414,15 @@
             "readOnly": true,
             "description": "Current number of members."
           },
+          "ownerAccountId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true,
+            "description": "The account that owns the workspace. The list states it."
+          },
           "icon": {
             "allOf": [
               {
@@ -24303,6 +24431,37 @@
             ],
             "readOnly": true,
             "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
+          }
+        }
+      },
+      "WorkspaceAccess": {
+        "type": "object",
+        "description": "How the signed in account stands to one workspace.",
+        "additionalProperties": false,
+        "required": [
+          "workspaceId",
+          "access"
+        ],
+        "properties": {
+          "workspaceId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true,
+            "description": "Identifier of the workspace."
+          },
+          "access": {
+            "type": "string",
+            "readOnly": true,
+            "description": "member when the account can open the workspace. deleted when the workspace was deleted. removed when the account left it or was removed. unknown when the server has no record of an access of this account, for example because it was restored from a backup.",
+            "enum": [
+              "member",
+              "deleted",
+              "removed",
+              "unknown"
+            ]
           }
         }
       },

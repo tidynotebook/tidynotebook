@@ -9,9 +9,9 @@ You do not need to know Markdown. Select some text, and then select a button
 above the note, such as **Bold** or **Bullet list**.
 
 You can also type `/` at the start of a line or after a space. A menu opens with
-all that you can insert: headings, lists, a table, an image, code, a note box, a
-formula, a diagram, a divider, a footnote, a link to a note, the properties, and the
-date. Your last choices stand at the top.
+all that you can insert: headings, lists, a table, an image, a video, code, a note
+box, a formula, a diagram, a divider, a footnote, a link to a note, the properties,
+and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
 for Python code, and `/template` shows your templates.
@@ -93,6 +93,27 @@ number at the end of the text of the picture, for example
 `![Garden plan|300](plan.png)`. You can type a different number,
 up to 1600. A larger number, for example a year, stays a part of the text.
 
+## Add a video
+
+1. Copy the address of the video.
+2. Type `/video` in the note and press <kbd>Enter</kbd>.
+3. Paste the address between the round brackets.
+4. If you want a title, type it between the square brackets:
+
+`![How to sharpen a rake](https://www.youtube.com/watch?v=VIDEO)`
+
+When you move to another line, the note shows a card with the title and a link
+that opens the video on its site. If the address has a start time, the video
+starts there. If you write no title, the card has the name of the site.
+
+This works for YouTube and Vimeo. The app loads nothing from the site, and the
+site knows nothing of you until you open the link.
+
+To change the card, select its title. With the keyboard, put the cursor at the
+end of the line above it and press <kbd>→</kbd>.
+
+An address without the exclamation mark stays a usual link.
+
 ## Add a table
 
 1. Put the cursor on an empty line and select **Table** above the note.
@@ -125,6 +146,12 @@ const answer = 42;
 The app shows colours for JavaScript, TypeScript, JSON, CSS, HTML, XML, Python,
 shell, SQL, Go, Rust, YAML, TOML, Java, Kotlin, Swift, Ruby, PHP, C, C++, C#,
 Dockerfile and Diff.
+
+To change the language, put the cursor in the code and select the name of the
+language at the top right. Choose **Plain text** for code with no language.
+
+In a note, long lines of code wrap. On a published page, a reader can move the
+code to the side or select **Wrap**.
 
 ## Add a diagram, a formula or a note box
 

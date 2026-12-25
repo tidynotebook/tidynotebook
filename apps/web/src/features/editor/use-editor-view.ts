@@ -24,6 +24,7 @@ import {
   type NoteTagSource,
   type RichWidgetResolvers,
   type SlashMenu,
+  type CodeLanguageRequest,
   type TableMenuRequest,
 } from '@tidynotebook/editor';
 import { useSpellCheck } from '../../app/session.ts';
@@ -88,6 +89,9 @@ export function useEditorView({
     null,
   );
   const [tableMenu, setTableMenu] = useState<TableMenuRequest | null>(null);
+  const [codeLanguage, setCodeLanguage] = useState<CodeLanguageRequest | null>(
+    null,
+  );
   // The resolvers that the view holds, so the view never takes the ones that
   // it was made with again.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
@@ -129,6 +133,7 @@ export function useEditorView({
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.selectText,
         onTableMenu: setTableMenu,
+        onCodeLanguage: setCodeLanguage,
         slashMenu,
         // A toggle of a task box is a whole action, so it saves at once and
         // another device reads it before the person reaches that device. Two
@@ -203,6 +208,8 @@ export function useEditorView({
     closeLinkPreview: useCallback(() => setLinkPreview(null), []),
     tableMenu,
     closeTableMenu: useCallback(() => setTableMenu(null), []),
+    codeLanguage,
+    closeCodeLanguage: useCallback(() => setCodeLanguage(null), []),
   };
 }
 
