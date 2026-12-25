@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { Writable } from 'type-fest';
 import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
@@ -1356,6 +1358,25 @@ await test('an open note writes nothing after its data left the device', async (
     assert.equal(log.includes('keep'), openedStored);
   }
 });
+
+for (const end of ['stays open', 'closes'] as const)
+  await test(`an editor that did not hear of the removal yet leaves no words: ${end}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    const { session, type, clock, leave } = openNote({ store });
+    await store.clearPrivateData('me');
+    type('Text a');
+    assert.equal(await session.versions.saveDraft(), false);
+    if (end === 'closes') leave();
+    await clock.pass(20_000);
+    await session.versions.ended();
+    assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+    assert.equal(await store.readNoteDocument('me', 'area', 'note'), null);
+    assert.deepEqual(await store.pending('me', 'area'), []);
+  });
 
 await test('an editor hands its last keys to the next one after the server came back', async () => {
   const { session, latest, type, tell, log, clock } = openNote();

@@ -11,12 +11,14 @@
 import type { Draft, LocalStore } from '@tidynotebook/sync';
 import { guard, type DraftRow } from '../database.ts';
 import { validateAcceptedFile, validateDraft } from '../migrations.ts';
+import { refuseMissing } from './documents.ts';
 import { readCachedNote } from './drafts/cached-note.ts';
 import { dropDraft } from './drafts/drop-draft.ts';
 import {
   draftRow,
   localVersion,
   statedPath,
+  storedCursor,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -24,6 +26,25 @@ export type DraftsSlice = Pick<
   LocalStore,
   'saveDraft' | 'readDraft' | 'readCachedNote' | 'rebaseDraft' | 'dropDraft'
 >;
+
+/**
+ * Refuses the draft of an open editor after the data of its account left this
+ * device. A missing document alone says too little, because a note that is
+ * deleted for good loses it too, and its last words must stay.
+ */
+async function refuseAfterClear(
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, fileId }: Draft,
+): Promise<void> {
+  if ((await storedCursor(ctx, accountId, workspaceId)) !== null) return;
+  const document: unknown = await ctx.tables.documents.get([
+    ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  if (document === undefined) refuseMissing(null);
+}
 
 export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -45,12 +66,19 @@ export function createDraftsSlice(ctx: LocalStoreContext): DraftsSlice {
   });
 
   return {
-    async saveDraft(draft: Draft): Promise<void> {
+    async saveDraft(draft: Draft, wasStored = false): Promise<void> {
       await guard('saving a draft', () =>
         db.transaction(
           'rw',
-          [tables.drafts, tables.acceptedFiles, tables.checkpoints],
+          [
+            tables.drafts,
+            tables.acceptedFiles,
+            tables.checkpoints,
+            tables.documents,
+            tables.cursors,
+          ],
           async () => {
+            if (wasStored) await refuseAfterClear(ctx, draft);
             const stored: unknown = await tables.drafts.get([
               serverOrigin,
               draft.accountId,

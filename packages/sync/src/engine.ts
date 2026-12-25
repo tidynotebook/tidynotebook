@@ -938,6 +938,7 @@ function toAccepted(data: GeneratedAccepted): AcceptedChangeset {
       previousHeadRevisionId: entry.previousHeadRevisionId,
       acceptedRevisionId: entry.acceptedRevisionId,
     })),
+    ...(data.appAccess === undefined ? {} : { appAccess: data.appAccess }),
   };
 }
 

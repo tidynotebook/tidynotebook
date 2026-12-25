@@ -4,7 +4,8 @@
  *
  * Each list belongs to one account in one workspace. No server has them, so
  * an empty folder lives only here. The folder moves that wait for the server
- * (`shell/folder-moves-kept.ts`) have a key of the same form and go with them.
+ * (`shell/folder-moves-kept.ts`) and the messages that wait for the person
+ * (`app-access-kept.ts`) have keys of the same form and go with them.
  */
 import { memberSettingsKey } from './member-settings.ts';
 
@@ -12,7 +13,7 @@ type ListName = 'open-folders' | 'empty-folders' | 'recent-folders';
 
 /** The older keys name the workspace alone: `notesapp.open-folders:<workspace>`. */
 const listKey =
-  /^notesapp\.(open-folders|empty-folders|recent-folders|folder-moves):([^:]+)(:[^:]+)?$/;
+  /^notesapp\.(open-folders|empty-folders|recent-folders|folder-moves|app-access):([^:]+)(:[^:]+)?$/;
 
 type ListStorage = Pick<
   Storage,

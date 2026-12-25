@@ -92,13 +92,6 @@ export const settingsPages = [
     scope: 'Choose where to receive task reminders.',
   },
   {
-    path: 'offline',
-    title: 'Offline',
-    group: 'Preferences',
-    sections: ['offline'],
-    scope: 'This device only. Notes are always kept on this device.',
-  },
-  {
     path: 'members',
     title: 'Members',
     group: 'Workspace',
