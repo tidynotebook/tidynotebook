@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import {
   opensAtTextStart,
   typeEarlyWords,
@@ -6,6 +6,7 @@ import {
 } from '@tidynotebook/editor';
 import { takesFocusOnOpen } from '../../lib/note-name-input.ts';
 import { noteWordsFor, onNoteTyping } from '../../lib/note-typing.ts';
+import { useFocusOnOpen } from './focus-on-open.ts';
 
 const movesInText = /^(Arrow|Page|Home$|End$)/;
 
@@ -29,10 +30,9 @@ export function useOpeningFocus(
     readonly focusText: boolean;
   },
 ): void {
-  useEffect(() => {
-    if (focusText && noteWordsFor(fileId) === null && takesFocusOnOpen())
-      viewRef.current?.focus();
-  }, [viewRef, fileId, focusText]);
+  // The focus goes to the text together with the words.
+  const [hadWords] = useState(() => noteWordsFor(fileId) !== null);
+  useFocusOnOpen(viewRef, focusText && !hadWords, inputBlocked);
   useEffect(() => {
     let isOpen = true;
     let later: ReturnType<typeof setTimeout> | undefined;

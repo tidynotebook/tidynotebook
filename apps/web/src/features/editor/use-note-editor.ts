@@ -64,7 +64,7 @@ export type NoteEditorProps = {
   readonly initialSequence?: number | undefined;
   /** When this device made the note, for a note that it just made. */
   readonly madeAt?: number | null | undefined;
-  /** A new note: the caret goes into its text. */
+  /** A new note or a note from the search: the caret goes into its text. */
   readonly focusText?: boolean | undefined;
   /** Selects a new name on first focus; by default it follows focusText. */
   readonly selectNameOnFirstFocus?: boolean | undefined;

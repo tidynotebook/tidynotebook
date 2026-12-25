@@ -29,7 +29,7 @@ import {
   dailyTargetSchema,
   findDailyNote,
 } from './daily-note.ts';
-import { toolMutationId } from './mutation-id.ts';
+import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
 import {
   accepted,
   exactMatch,
@@ -187,14 +187,33 @@ function patchRanges(
     };
   });
 }
-/** What makes a second call a retry of the first one. */
-function callIdentity(edit: Record<string, unknown>): Record<string, unknown> {
+/**
+ * What makes a second call a retry of the first one. Without a version, the
+ * request ID alone names the call, so its content needs a comparison.
+ */
+function callIdentity(
+  grantId: string,
+  name: string,
+  edit: Record<string, unknown>,
+) {
   const { workspaceId, fileId, requestId, version } = edit;
-  if (requestId === undefined || version !== undefined) return edit;
-  return {
+  if (requestId === undefined || version !== undefined)
+    return {
+      mutationId: toolMutationId(grantId, name, edit),
+      uncomparedId: null,
+    };
+  const identity = {
     workspaceId,
     ...(fileId === undefined ? { daily: true } : { fileId }),
     requestId,
+  };
+  return {
+    mutationId: toolMutationId(grantId, `${name}:request`, identity),
+    /**
+     * Earlier servers saved under this ID. Their daily notes have no revision
+     * ID to compare, so such a receipt always counts as a retry.
+     */
+    uncomparedId: toolMutationId(grantId, name, identity),
   };
 }
 
@@ -208,7 +227,7 @@ function changeRevision(
   edit: Record<string, unknown>,
 ): string | null {
   const { version: _version, ...change } = edit;
-  return change.requestId === undefined || change.fileId === undefined
+  return change.requestId === undefined
     ? null
     : toolMutationId(grantId, `${name}:revision`, change);
 }
@@ -244,32 +263,47 @@ async function changeState(
     : 'saved';
 }
 
-/** Finds the save of an earlier attempt of the same change. */
+/**
+ * Finds the save of an earlier attempt of the same change. Refuses a request
+ * ID that already saved another change.
+ */
 async function earlierChange(
   call: ContractCall,
   grantId: string,
   name: string,
   edit: Record<string, unknown>,
-  mutationId: string,
 ) {
   const workspaceId = text(edit, 'workspaceId');
   const probe = await incrementalProbe(name, edit);
+  const { mutationId, uncomparedId } = callIdentity(grantId, name, edit);
   const changeId = changeRevision(grantId, name, edit);
   let revisionId = changeId ?? randomUUID();
+  async function hasReceipt(id: string) {
+    const receipt = await writeContract(call, 'getMutationReceipt', {
+      params: { workspaceId, mutationId: id },
+      query: { digest: probe },
+    });
+    if (
+      !['absent', 'other_request', 'accepted'].includes(text(receipt, 'status'))
+    )
+      throw new Error('The receipt state is missing.');
+    return receipt.status !== 'absent';
+  }
   return {
+    mutationId,
     revisionId: () => revisionId,
     async isSaved() {
-      const receipt = await writeContract(call, 'getMutationReceipt', {
-        params: { workspaceId, mutationId },
-        query: { digest: probe },
-      });
-      if (
-        !['absent', 'other_request', 'accepted'].includes(
-          text(receipt, 'status'),
+      if (await hasReceipt(mutationId)) {
+        if (
+          uncomparedId !== null &&
+          changeId !== null &&
+          (await changeState(call, workspaceId, changeId, undefined)) === 'new'
         )
-      )
-        throw new Error('The receipt state is missing.');
-      if (receipt.status !== 'absent') return true;
+          throw new ToolFailure(reusedRequestMessage);
+        return true;
+      }
+      if (uncomparedId !== null && (await hasReceipt(uncomparedId)))
+        return true;
       if (changeId === null) return false;
       const state = await changeState(
         call,
@@ -529,8 +563,7 @@ function incrementalTool(
       if (grantId === undefined)
         throw new Error('The grant identity is missing.');
       const { returnText, ...edit } = input;
-      const mutationId = toolMutationId(grantId, name, callIdentity(edit));
-      const change = await earlierChange(call, grantId, name, edit, mutationId);
+      const change = await earlierChange(call, grantId, name, edit);
       const earlier = {
         workspaceId: text(input, 'workspaceId'),
         ...(typeof input.fileId === 'string' ? { fileId: input.fileId } : {}),
@@ -540,10 +573,10 @@ function incrementalTool(
       };
       if (await change.isSaved()) return earlier;
       try {
-        const saved = await save(input, call, { mutationId, ...change });
-        return saved === null
-          ? earlier
-          : await withSavedText(saved, returnText, call);
+        const saved = await save(input, call, change);
+        if (saved !== null) return await withSavedText(saved, returnText, call);
+        await change.isSaved();
+        return earlier;
       } catch (error) {
         if (error instanceof NoteStateFailure && (await change.isSaved()))
           return earlier;

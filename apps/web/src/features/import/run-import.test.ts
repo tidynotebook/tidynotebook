@@ -126,7 +126,7 @@ await test('a stop of the to-dos keeps the notes and tells the rest', async (t) 
   assert.ok(last?.step === 'done');
   assert.equal(
     last.sentence,
-    'Imported 1 note. Added 1 to-do. 2 to-dos did not come in.',
+    'Imported 1 note. Added 1 task. 2 tasks did not come in.',
   );
 });
 
@@ -154,6 +154,6 @@ await test('the to-dos come after the notes, and go on after an error', async (t
     await new Promise((resolve) => setImmediate(resolve));
   const last = states.at(-1);
   assert.ok(last?.step === 'done');
-  assert.equal(last.sentence, 'Imported 1 note. Added 2 to-dos.');
+  assert.equal(last.sentence, 'Imported 1 note. Added 2 tasks.');
   assert.equal(requests.length, before);
 });

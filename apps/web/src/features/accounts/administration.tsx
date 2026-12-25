@@ -888,8 +888,8 @@ function InviteDialog({
           <DialogBody>
             <Inset as="p" className="text-secondary text-muted">
               {mailConfigured
-                ? `The link goes to this address by mail. It works for ${lifetime}.`
-                : `This installation sends no mail, so you get the link here and send it yourself. It works for ${lifetime}.`}
+                ? `The link goes to this address by email. It works for ${lifetime}.`
+                : `This installation sends no email, so you get the link here and send it yourself. It works for ${lifetime}.`}
             </Inset>
             <TextField
               id="invite-email"
@@ -916,7 +916,7 @@ function InviteDialog({
           <DialogBody>
             {made.link === null ? (
               <p className="m-0 text-body text-strong">
-                The link went to {made.email} by mail.
+                The link went to {made.email} by email.
               </p>
             ) : (
               <>

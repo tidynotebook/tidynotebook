@@ -125,7 +125,7 @@ await test('the modal groups its sections as the wireframe does, with no Sign ou
     if (page.path === 'mail')
       assert.equal(
         page.scope,
-        'Mail delivery for this installation. Without a mail server, an invitation shows its link once and nobody can reset a password.',
+        'Email delivery for this installation. Without a mail server, an invitation shows its link once and nobody can reset a password.',
       );
     else assert.ok(page.scope.length <= 80, page.path);
   }

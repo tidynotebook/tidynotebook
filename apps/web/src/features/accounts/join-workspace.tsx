@@ -208,8 +208,8 @@ export function JoinWorkspacePage(): ReactNode {
     );
   if (state.kind !== 'ready' || token === null)
     return (
-      <AuthFrame title="This invite no longer works">
-        <Notice message="It expired, someone revoked it, or someone used it. Ask for a new invite." />
+      <AuthFrame title="This invitation no longer works">
+        <Notice message="It expired, was revoked or was used already. Ask for a new invitation." />
         <Link className={buttonClassName({ variant: 'primary' })} to="/">
           Go to my notes
         </Link>
@@ -270,9 +270,9 @@ export function JoinWorkspacePage(): ReactNode {
 
   if (session.account.email?.toLowerCase() !== invite.email)
     return (
-      <AuthFrame title="This invite is for another email">
+      <AuthFrame title="This invitation is for another email address">
         <Notice
-          message={`The invite is for ${invite.email}. You are signed in as ${session.account.email ?? 'another account'}.`}
+          message={`The invitation is for ${invite.email}. You are signed in as ${session.account.email ?? 'another account'}.`}
         />
         <ActionGroup>
           <Button

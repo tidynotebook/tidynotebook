@@ -6,6 +6,7 @@ import {
   DialogHeaderActionsContext,
   FixedDialogContext,
 } from './dialog-layout-context.ts';
+import { useCloseOnBack } from './close-on-back.ts';
 import { isComposingKey } from './composition.ts';
 import { Inline } from './primitives.tsx';
 /**
@@ -198,10 +199,7 @@ export function Dialog({
   // the effect must not run again for that: it moves focus when it starts and
   // when it ends, so a repeat would take the caret out of the field a person
   // is typing in.
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
+  const closeRef = useCloseOnBack(open, onClose);
   const returnRef = useRef(returnFocus);
   useEffect(() => {
     returnRef.current = returnFocus;
@@ -322,7 +320,7 @@ export function Dialog({
         document.body.style.overflow = previousBodyOverflow;
       giveFocusBack(opener, returnRef.current);
     };
-  }, [open, opener]);
+  }, [open, opener, closeRef]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -352,7 +350,7 @@ export function Dialog({
       disposed = true;
       stop?.();
     };
-  }, [open, phone, width]);
+  }, [open, phone, width, closeRef]);
 
   if (!open) return null;
 

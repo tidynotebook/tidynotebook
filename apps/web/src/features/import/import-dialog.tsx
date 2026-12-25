@@ -28,7 +28,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { notesAndImages } from '../../lib/import-result.ts';
 import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
-import { newTaskId, tasksLeftLine, toDos } from './exported-tasks.ts';
+import { newTaskId, tasksLeftLine, taskCount } from './exported-tasks.ts';
 import {
   extrasLine,
   leftLines,
@@ -110,12 +110,12 @@ function folderOf({ target, inNewFolder, name }: Choices): string | null {
   return target === '' ? folder : `${target}/${folder}`;
 }
 
-/** Such as "2 notes and 3 to-dos come in", or an empty text for nothing. */
+/** Such as "2 notes and 3 tasks come in", or an empty text for nothing. */
 function comesIn(notes: number, pictures: number, tasks: number): string {
   const parts = [
     ...(notes === 0 ? [] : [notesAndImages(notes, 0)]),
     ...(pictures === 0 ? [] : [notesAndImages(0, pictures)]),
-    ...(tasks === 0 ? [] : [toDos(tasks)]),
+    ...(tasks === 0 ? [] : [taskCount(tasks)]),
   ];
   const words = new Intl.ListFormat('en-GB').format(parts);
   return words === ''
@@ -227,7 +227,7 @@ function PreviewStep({
         {newTasks === 0 ? null : (
           <Checkbox
             id="import-tasks"
-            label={`Add ${toDos(newTasks)}`}
+            label={`Add ${taskCount(newTasks)}`}
             checked={choices.withTasks}
             onChange={(next) => onChoose({ ...choices, withTasks: next })}
           />
@@ -315,7 +315,7 @@ function RunningStep({
         : `Reading the files: ${String(done)} of ${String(total)}`,
     send: `Sending the files: ${String(percent)}%`,
     store: 'The server stores the notes. This can take a few minutes.',
-    tasks: `Adding the to-dos: ${String(done)} of ${String(total)}`,
+    tasks: `Adding the tasks: ${String(done)} of ${String(total)}`,
     stop: 'Stopping the import',
   }[phase];
   const canStop = phase !== 'store' && phase !== 'stop';
@@ -429,7 +429,7 @@ function FailedStep({
         {state.retry === 'cancel' ? null : (
           <Button variant="secondary" onClick={state.cancel}>
             {state.retry === 'tasks'
-              ? 'Leave the to-dos out'
+              ? 'Leave the tasks out'
               : 'Cancel the import'}
           </Button>
         )}

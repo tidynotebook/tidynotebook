@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from '@tidynotebook/core';
 import { ToolFailure } from './read-support.ts';
 
+export const reusedRequestMessage =
+  'This request ID was already used for different input, so nothing was saved. Send this change again with a new request ID.';
+
 /** RFC 9562 version 5, in a private namespace for MCP call identities. */
 export function toolMutationId(
   grantId: string | undefined,
