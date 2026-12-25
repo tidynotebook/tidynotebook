@@ -257,6 +257,64 @@ await test('Trash sends only the observed state of the head and no text update',
   assert.equal(record(result.structuredContent).deleted, true);
 });
 
+await test('a path that cannot be used names its input and the reason', async () => {
+  const run = async (name: string, input: Record<string, unknown>) => {
+    const refused = await tool(name).run(input, {
+      grantId: randomUUID(),
+      call: (id) => {
+        assert.ok(id === 'getFile' || id === 'getMutationReceipt', id);
+        return Promise.resolve({
+          status: 200,
+          body: id === 'getFile' ? head : { status: 'absent' },
+        });
+      },
+    });
+    assert.equal(refused.isError, true);
+    const [content] = refused.content;
+    assert.ok(content?.type === 'text');
+    return content.text;
+  };
+  for (const [path, reason] of [
+    [`${'n'.repeat(253)}.md`, 'name is too long. Use at most 255 bytes'],
+    [`${'é'.repeat(127)}.md`, 'name is too long. Use at most 255 bytes'],
+    [`${'folder/'.repeat(145)}${'é'.repeat(6)}.md`, 'at most 1024 bytes'],
+    ['One\\Two.md', 'Use / and not \\'],
+    ['One//Two.md', 'two slashes together'],
+    ['../Two.md', 'without . or ..'],
+    ['One /Two.md', 'Remove the spaces'],
+    ['One/.md', 'Give a name before .md'],
+    ['One\u200bTwo.md', 'characters that do not show'],
+  ] as const) {
+    for (const [name, input] of [
+      ['create_note', { workspaceId, path, text: 'x' }],
+      ['move_note', { ...existing, path }],
+    ] as const) {
+      const text = await run(name, input);
+      assert.ok(text.startsWith('The value of path is not a valid'), text);
+      assert.ok(text.includes(reason), text);
+    }
+  }
+  const bad = `${'n'.repeat(253)}.md`;
+  assert.match(
+    await run('create_note', {
+      workspaceId,
+      requestId: randomUUID(),
+      items: [
+        { path: 'Good.md', text: 'x' },
+        { path: bad, text: 'x' },
+      ],
+    }),
+    /^The value of items\[1\]\.path is not .+ too long/,
+  );
+  assert.match(
+    await run('move_note', {
+      workspaceId,
+      items: [{ fileId, version, path: bad }],
+    }),
+    /^The value of items\[0\]\.path is not .+ too long/,
+  );
+});
+
 await test('write errors keep safe words and no contract detail', async () => {
   for (const status of [400, 401, 403, 404, 409, 412, 413, 422, 423, 500]) {
     const result = await tool('create_note').run(
@@ -1036,8 +1094,14 @@ await test('one note moves to a folder and keeps its name', async () => {
   for (const [input, problem] of [
     [{ folder: 'Archive', path: 'Other.md' }, /folder/],
     [{ folder: 'Archive/Note.md' }, /complete new path of the note as path/],
-    [{ folder: 'Archive/' }, /folder without a slash at the start or the end/],
-    [{ folder: '/Archive' }, /folder without a slash at the start or the end/],
+    [
+      { folder: 'Archive/' },
+      /value of folder is not a valid path\. Do not start or end it with a slash/,
+    ],
+    [
+      { folder: '/Archive' },
+      /value of folder is not a valid path\. Do not start or end it with a slash/,
+    ],
     [{ folder: '' }, /Give path in place of folder/],
     [{ folder: 'Archive', version: undefined }, /^Give version\./],
   ] as const) {

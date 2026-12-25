@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
+import {
+  compileSchema,
+  findOperation,
+  standaloneContractSchema,
+  type OperationId,
+} from '@tidynotebook/api-contract';
 import type { Tool } from '@modelcontextprotocol/server';
 import { taskListSorts, workspaceRoles } from '@tidynotebook/core';
+import { inputProblem } from './input-problem.ts';
 import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
 import {
   alternativesOf,
@@ -42,7 +48,7 @@ async function taskCall(
           ? 'This account is locked. Open the application to unlock it.'
           : reply.status === 429 || reply.status >= 500
             ? 'The server cannot finish the task request. Try again later.'
-            : taskError(record(reply.body).code),
+            : taskError(record(reply.body).code, id, input.body),
     );
   return record(reply.body);
 }
@@ -82,20 +88,32 @@ const taskFields = {
             weekdays: {
               type: 'array',
               items: { type: 'integer' },
-              description: 'Monday is 1 and Sunday is 7.',
+              description:
+                'For weekly, such as [1, 4]. Monday is 1 and Sunday is 7.',
             },
             on: {
               type: 'object',
-              description: 'Monthly day, or ordinal and weekday.',
+              description:
+                'For monthly: {"day":15}, {"day":"last"}, or {"ordinal":2,"weekday":1} for the second Monday. ordinal is 1 to 4 or "last".',
             },
-            month: { type: 'integer' },
-            day: { type: 'integer' },
+            month: { type: 'integer', description: 'For yearly, 1 to 12.' },
+            day: { type: 'integer', description: 'For yearly, 1 to 31.' },
           },
           ['frequency'],
         ),
-        anchor: string,
-        interval: { type: 'integer' },
-        until: string,
+        anchor: {
+          type: 'string',
+          description:
+            'The date from which the repeat counts, such as 2026-03-02. Use the date of the deadline.',
+        },
+        interval: {
+          type: 'integer',
+          description: 'With weekly, 2 is each second week.',
+        },
+        until: {
+          type: 'string',
+          description: 'The last date, such as 2026-12-31.',
+        },
       },
       ['pattern', 'anchor', 'interval'],
     ),
@@ -443,11 +461,7 @@ function taskWriteTool(
           const answer = answers[i];
           if (!answer) throw new Error('A task result is missing.');
           try {
-            if (answer.error) throw new ToolFailure(taskError(answer.error));
-            results.push({
-              index,
-              result: projectWrite(write.operation, record(answer.result)),
-            });
+            results.push({ index, result: batchedWrite(write, answer) });
           } catch (error) {
             if (!(error instanceof ToolFailure)) throw error;
             results.push({ index, error: error.message });
@@ -474,11 +488,35 @@ function taskWriteTool(
   );
 }
 
-function taskError(code: unknown): string {
+function batchedWrite(
+  { operation, body }: TaskWrite,
+  answer: Record<string, unknown>,
+) {
+  if (answer.error)
+    throw new ToolFailure(taskError(answer.error, operation, body));
+  return projectWrite(operation, record(answer.result));
+}
+
+/** The correction of a body that the contract refuses, or an empty text. */
+function bodyProblem(operation: OperationId, body: unknown): string {
+  const schema = findOperation(operation)?.request.body;
+  return schema
+    ? inputProblem(record(standaloneContractSchema(schema)), body)
+    : '';
+}
+
+function taskError(
+  code: unknown,
+  operation: OperationId,
+  body: unknown,
+): string {
   if (code === 'mutation_reused') return reusedRequestMessage;
   if (code === 'forbidden' || code === 'not_found')
     return 'The task or workspace is unavailable. Check your access.';
-  return 'The task request is invalid. Check the field names, values and date formats.';
+  const problem = bodyProblem(operation, body);
+  return problem === ''
+    ? 'The task request is invalid. Check the field names, values and date formats.'
+    : `The task request is invalid. ${problem}`;
 }
 
 function projectWrite(
@@ -506,7 +544,7 @@ function writeResult(answer: Record<string, unknown>) {
       trashed:
         'The task is in Trash. Restore it with delete_task before changing it.',
       invalid:
-        'The task fields do not form a valid task. Check the deadline, repeat, reminders and assignee.',
+        'The task fields do not form a valid task. A repeat needs a deadline, and its until date is on or after its anchor. An automatic or relative reminder needs a deadline with a time, so remove that reminder before you clear the deadline or its time. A task has at most 10 reminders and one automatic reminder. The assignee is a member of the workspace.',
     };
     throw new ToolFailure(
       typeof answer.reason === 'string' &&

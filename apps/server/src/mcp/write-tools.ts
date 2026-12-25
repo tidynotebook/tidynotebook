@@ -25,6 +25,7 @@ import type { CallToolResult, Tool } from '@modelcontextprotocol/server';
 import { createDocumentService } from '@tidynotebook/storage-server';
 import { toolMutationId } from './mutation-id.ts';
 import { closestLines, hintList, linesWith } from './note-hints.ts';
+import { notePath } from './note-path.ts';
 import { NoteStateFailure } from './note-sections.ts';
 import type { ContractCall, ContractInput, McpTool } from './registry.ts';
 import {
@@ -350,7 +351,7 @@ const createNote = writeTool(
     const workspaceId = text(input, 'workspaceId');
     if (input.daily !== undefined)
       return openDailyNote(call, workspaceId, input.daily);
-    const path = text(input, 'path').normalize('NFC');
+    const path = notePath(text(input, 'path'));
     if (typeof input.text === 'string')
       return createNoteAt(call, workspaceId, path, input.text);
     const template = typeof input.templateFileId === 'string';
@@ -561,7 +562,7 @@ const moveNote = writeTool(
   ['getFile', 'updateFile'],
   async (input, call) => {
     const head = await currentNote(input, call);
-    const path = text(input, 'path').normalize('NFC');
+    const path = notePath(text(input, 'path'));
     if (path === text(head.file, 'path'))
       return unchanged(head.params.workspaceId, head.file, head.head);
     return accepted(

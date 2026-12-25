@@ -1038,6 +1038,15 @@ await test('contract errors use safe messages with no source detail', async () =
   }
 });
 
+await test('the list of published links says who can read it', async () => {
+  assert.match(
+    await fails('list_published_links', { workspaceId: randomUUID() }, () =>
+      Promise.resolve({ status: 403, body: { code: 'forbidden' } }),
+    ),
+    /^Only an owner or an admin of the workspace/,
+  );
+});
+
 await test('an empty account-search page still continues past the first ten workspaces', async () => {
   const workspaces = Array.from({ length: 11 }, (_, index) => ({
     workspaceId: randomUUID(),

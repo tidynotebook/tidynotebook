@@ -9,7 +9,7 @@ import {
   offsetPage,
   offsetSchema,
   pageLimit,
-  readContract,
+  readContractAnswer,
   readTool,
   record,
   rows,
@@ -81,9 +81,14 @@ const listPublishedLinks = readTool(
   },
   ['listPublishedLinks'],
   async (input, call) => {
-    const answer = await readContract(call, 'listPublishedLinks', {
+    const reply = await call('listPublishedLinks', {
       params: { workspaceId: text(input, 'workspaceId') },
     });
+    if (reply.status === 403)
+      throw new ToolFailure(
+        'Only an owner or an admin of the workspace can list its published links.',
+      );
+    const answer = readContractAnswer(reply);
     return offsetPage(
       rows(answer, 'links'),
       number(input, 'offset', 0),
