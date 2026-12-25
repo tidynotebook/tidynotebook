@@ -202,11 +202,12 @@ export async function keepWordsInTrash(
   key: DocumentKey,
   {
     refused = false,
-    servedPath,
+    servedPath: newestPath,
   }: { readonly refused?: boolean; readonly servedPath?: string } = {},
 ): Promise<boolean> {
   const stored = await readFile(ctx, key);
   if (stored === null || stored.acceptedPath !== null) return false;
+  const servedPath = newestPath ?? stored.trashPath;
   const waiting = await savesOf(ctx, key);
   const before =
     servedPath === undefined

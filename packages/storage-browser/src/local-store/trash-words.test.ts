@@ -497,6 +497,21 @@ for (const isDeleted of [true, false])
     assert.equal((await d.store.readCachedNote(...note))?.path, 'Other.md');
   });
 
+await test('a refused save after an earlier name keeps the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.markSending('me', rename.input.mutationId, 'digest');
+  await d.save('Text mine', 'New.md');
+  await d.feed('trash', true, 'Other.md');
+  await d.store.acknowledge('me', [answer(rename, '1', false)]);
+  await d.store.keepInTrash(...place, ['note'], false);
+  await d.assertWaits('Text mine');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
 await test('a restore with the newer name states no new name when the answer to its deletion comes late', async (t) => {
   const d = await device(t);
   await d.store.trashFiles(...place, ['note']);
