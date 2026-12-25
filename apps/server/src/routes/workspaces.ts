@@ -5,14 +5,8 @@
  * tell a missing workspace from a hidden one and must not try: the answer
  * would disclose that the workspace exists.
  */
-import { randomUUID } from 'node:crypto';
-import type {
-  WorkspaceAdminStore,
-  WorkspaceIcon,
-  WorkspaceSummary,
-} from '@tidynotebook/core';
+import type { WorkspaceAdminStore, WorkspaceIcon } from '@tidynotebook/core';
 import {
-  createWorkspace,
   deleteWorkspace,
   isWorkspaceIconColor,
   listWorkspaces,
@@ -32,6 +26,7 @@ import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
+import { createNewWorkspaceHandlers, workspaceBody } from './new-workspaces.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
 import {
   decodeWorkspaceCursor,
@@ -53,19 +48,6 @@ async function inWorkspace<T>(run: () => Promise<T>): Promise<T> {
     if (error instanceof WorkspaceUnavailableError) throw new NotFoundError();
     throw error;
   }
-}
-
-function workspaceBody(summary: WorkspaceSummary): Record<string, unknown> {
-  return {
-    workspaceId: summary.workspaceId,
-    name: summary.name,
-    role: summary.role,
-    personal: summary.personal,
-    ...(summary.memberCount === undefined
-      ? {}
-      : { memberCount: summary.memberCount }),
-    ...(summary.icon === undefined ? {} : { icon: summary.icon }),
-  };
 }
 
 /**
@@ -131,20 +113,7 @@ export function createWorkspaceHandlers(
       };
     },
 
-    createWorkspace: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
-      const created = unwrap(
-        await createWorkspace(store, resolved.actor, {
-          workspaceId: randomUUID(),
-          name: readString(request.body, 'name'),
-        }),
-      );
-      return {
-        status: 201,
-        mediaType: jsonMediaType,
-        body: workspaceBody(created),
-      };
-    },
+    ...createNewWorkspaceHandlers(store),
 
     updateWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);

@@ -1,0 +1,6 @@
+description: The folder to mark.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/ReadOnlyFolderInput.yaml'

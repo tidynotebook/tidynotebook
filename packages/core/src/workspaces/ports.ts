@@ -1,4 +1,5 @@
 import type { WorkspaceIcon } from './icon.ts';
+import type { RemadeWorkspace, WorkspaceAccess } from './lost-workspace.ts';
 import type {
   DisplayPreferences,
   DisplayPreferencesChange,
@@ -149,6 +150,8 @@ export type WorkspaceSummary = {
   /** True for the workspace that was created with the account. */
   readonly personal: boolean;
   readonly memberCount?: number;
+  /** The account that owns the workspace, when the reader asked for the list. */
+  readonly ownerAccountId?: string;
   /** The custom mark, absent for the default. A reader then draws the default. */
   readonly icon?: WorkspaceIcon;
 };
@@ -279,6 +282,17 @@ export type AccountTransaction = {
     readonly workspaceId: string;
     readonly name: string;
   }): Promise<void>;
+  /**
+   * Makes a workspace again with the identifier that it had before the database
+   * came back from a backup. It takes the workspace lock and has the limits of
+   * `createWorkspace`.
+   */
+  remakeWorkspace(input: {
+    readonly workspaceId: string;
+    readonly name: string;
+  }): Promise<RemadeWorkspace>;
+  /** How the access of the account to one workspace stands. */
+  workspaceAccess(workspaceId: string): Promise<WorkspaceAccess>;
   /** Takes the workspace lock inside this transaction. */
   lockWorkspace(workspaceId: string): Promise<void>;
   /** Appends one incremental membership record under the workspace lock. */
@@ -315,6 +329,8 @@ export type WorkspaceAdminTransaction = {
   rename(name: string): Promise<void>;
   /** Stores the custom mark of the workspace. */
   setIcon(icon: WorkspaceIcon): Promise<void>;
+  /** Whether the workspace has a folder that apps can only read. */
+  hasReadOnlyFolder(): Promise<boolean>;
   /** Deletes the workspace and every record that belongs to it. */
   destroy(): Promise<void>;
   /**

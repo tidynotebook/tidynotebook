@@ -19,7 +19,7 @@ import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
 import { useHeldText } from './held-text.ts';
-import { useImageUndo } from './image-undo.tsx';
+import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
 import { useNoteLinkSource } from './note-link-source.ts';
@@ -162,7 +162,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   );
   scan.current = attachments.scan;
   const [openImage, setOpenImage] = useState<ImageOpenRequest | null>(null);
-  const imageUndo = useImageUndo(viewRef);
+  const removalUndo = useRemovalUndo(viewRef);
   const history = useEditorHistory(viewRef);
   const commandsRef = useRef<NoteCommands | null>(null);
   const slashMenu = useSlashMenu({ fileId, filesRef, commandsRef });
@@ -180,7 +180,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     slashMenu,
     onOpenLink: props.onOpenLink,
     tags: useNoteTags(store, accountId, workspaceId),
-    changed: imageUndo.clear,
+    changed: removalUndo.clear,
     watchHistory: history.watch,
   });
   useFocusNewNote(viewRef, focusText);
@@ -199,6 +199,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     setNotice,
     onMoveToFolder: props.onMoveToFolder,
     onPublish: props.onPublish,
+    removed: removalUndo.removed,
   });
   commandsRef.current = commands.actions;
   const live = useEditorLiveBinding({
@@ -240,8 +241,8 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     image: {
       open: openImage,
       close: () => setOpenImage(null),
-      removed: imageUndo.removed,
+      removed: () => removalUndo.removed('Image removed from note.'),
     },
-    toast: imageUndo.toast ?? commands.toast,
+    toast: removalUndo.toast ?? commands.toast,
   };
 }

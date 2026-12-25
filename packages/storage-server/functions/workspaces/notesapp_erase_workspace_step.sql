@@ -23,7 +23,7 @@ BEGIN
     'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
-    'workspace_welcome_notes', 'workspace_invitations',
+    'workspace_welcome_notes', 'workspace_invitations', 'read_only_folders',
     'portable_markdown_migration_report', 'archive_import_results', 'archive_import_uploads'
   ] LOOP
     EXECUTE format(

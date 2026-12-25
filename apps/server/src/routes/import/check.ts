@@ -9,6 +9,7 @@ import {
   maxPageSize,
   normalizePath,
   type WorkspaceStore,
+  permitNewPaths,
 } from '@tidynotebook/core';
 import {
   checkNote,
@@ -22,6 +23,7 @@ import {
   DomainProblemError,
   ImportNoteRefusedError,
   InvalidContentError,
+  unwrapDomain,
 } from '../../plugins/problem.ts';
 import type { ArchiveJobLease } from '../archive-jobs.ts';
 import { manifestEntries, manifestPath } from '../archive-manifest.ts';
@@ -265,6 +267,14 @@ export async function checkArchive(
     checkEntrySize(entry, attachmentBytes);
   for (const { checked } of remainingImages)
     checkEntrySize(checked.entry, attachmentBytes);
+  // An import saves in more than one changeset, so it asks for all its files
+  // before the first one.
+  unwrapDomain(
+    await permitNewPaths(context.store, context.actor, context.workspaceId, [
+      ...remainingNotes.map(({ path }) => path),
+      ...remainingImages.map(({ checked }) => checked.path),
+    ]),
+  );
   const taken = await livePaths(
     context.store,
     context.actor,

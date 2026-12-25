@@ -177,6 +177,11 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
   const bodies: string[] = [];
   let lost = 1;
   t.mock.method(globalThis, 'fetch', async (request: Request) => {
+    const asked = /\/tasks\/([^/]+)$/.exec(request.url)?.[1];
+    if (request.method === 'GET' && asked !== undefined)
+      return asked === importedTaskId(to, id(6))
+        ? Response.json({ id: asked })
+        : Response.json({}, { status: 404 });
     if (request.method === 'GET')
       return Response.json({
         members: [me, id(802)].map((accountId) => ({ accountId })),
@@ -191,7 +196,7 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
     );
     return Response.json({
       results: titles.map((title) =>
-        title === 'To-do 3'
+        /^To-do [367]$/.test(title ?? '')
           ? { result: { kind: 'refused', reason: 'invalid' } }
           : title === 'To-do 4'
             ? { error: 'invalid_request' }
@@ -206,13 +211,15 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
   );
   const sender = taskSender({
     tasks: open,
+    held: new Set([importedTaskId(to, id(3))]),
     workspaceId: to,
     accountId: me,
     deviceId: 'device',
     pause: () => Promise.resolve(),
   });
   const progress: number[] = [];
-  await sender.send((done) => progress.push(done));
+  const stopper = new AbortController();
+  await sender.send((done) => progress.push(done), stopper.signal);
   assert.deepEqual(progress, [0, 20]);
   assert.equal(bodies.length, 3);
   assert.equal(bodies[1], bodies[2]);
@@ -220,6 +227,43 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
   assert.ok(!bodies.join('').includes(from));
   assert.equal(
     tasksSentence(sender.report(), sender.total),
-    'Added 23 to-dos. 1 to-do was in the workspace already. 1 to-do has no person now, because the person is not in this workspace. The server did not take 1 to-do.',
+    'Added 21 to-dos. 2 to-dos were in the workspace already. 1 to-do has no person now, because the person is not in this workspace. The server did not take 2 to-dos.',
+  );
+});
+
+await test('a stop ends after the group that runs now', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  const stopper = new AbortController();
+  let groups = 0;
+  t.mock.method(globalThis, 'fetch', (request: Request) => {
+    if (request.method === 'GET')
+      return Promise.resolve(
+        Response.json({
+          members: [{ accountId: me }],
+          nextAfterAccountId: null,
+        }),
+      );
+    groups += 1;
+    stopper.abort();
+    const result = { kind: 'applied', task: {}, conflicts: [] };
+    return Promise.resolve(
+      Response.json({
+        results: Array.from({ length: 20 }, () => ({ result })),
+      }),
+    );
+  });
+  const { open } = read(...Array.from({ length: 50 }, (_, at) => task(at)));
+  const sender = taskSender({
+    tasks: open,
+    held: new Set(),
+    workspaceId: to,
+    accountId: me,
+    deviceId: 'device',
+  });
+  await sender.send(() => undefined, stopper.signal);
+  assert.equal(groups, 1);
+  assert.equal(
+    tasksSentence(sender.report(), sender.total),
+    'Added 20 to-dos. 30 to-dos did not come in.',
   );
 });
