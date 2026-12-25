@@ -356,6 +356,69 @@ await test('an own change without an answer still gives a conflict to an editor 
   ]);
 });
 
+/** A device with a change that the server took in part, and one behind it. */
+async function openWithPartlyTaken(t: TestContext) {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'First', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(
+    ...place,
+    edit('both', 'plan', 6, { title: 'Second', description: 'Mine' }),
+  );
+  await store.tasks.enqueue(
+    ...place,
+    edit('next', 'plan', 7, { title: 'Third' }),
+  );
+  const [entry] = await store.tasks.list(...place);
+  assert.ok(entry);
+  const taken = { ...known, title: 'Second', revision: 7 };
+  await store.tasks.settle(...place, entry, {
+    kind: 'applied',
+    task: taken,
+    conflicts: ['description'],
+  });
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 7 });
+  const save = (id: string, seen: number, shown: readonly string[]) =>
+    store.tasks.enqueue(
+      ...place,
+      edit(id, 'plan', seen, { title: id }),
+      undefined,
+      shown,
+    );
+  return { store, known, taken, save };
+}
+
+await test('a change behind one that the server took in part gives a conflict', async (t) => {
+  const { store, known, save } = await openWithPartlyTaken(t);
+  const theirs = taskOf('plan', { title: 'Theirs', revision: 7 });
+  await takeSnapshot(store, '3', [itemOf(theirs)], { isRestored: true });
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, title: 'Theirs', revision: 8 },
+  });
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 1 });
+  // This editor was open before the restore and shows the first change.
+  await save('before', 7, ['both']);
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 1 });
+  await store.tasks.resolve(...place, 'both', null);
+  await save('later', 7, ['both']);
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 1 });
+  await save('after', 8, []);
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 8 });
+});
+
+await test('a part that the server took and still has gives no conflict', async (t) => {
+  const { store, taken } = await openWithPartlyTaken(t);
+  await takeSnapshot(store, '3', [itemOf(taken)], { isRestored: true });
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...taken, priority: 1, revision: 8 },
+  });
+  assert.deepEqual((await fieldsOf(store)).at(-1), { title: 7 });
+});
+
 await test('a waiting change of two parts keeps what the person saw of each', async (t) => {
   const { store } = await openDevice(t);
   const known = taskOf('plan', { title: 'Mine', revision: 6 });
@@ -713,6 +776,39 @@ await test('completions over the limit of one request go with the next one', asy
   });
   assert.deepEqual(await seenOf(store), [9]);
   assert.deepEqual((await shownOf(store)).completions, [taken, ...left].sort());
+});
+
+await test('a change between two answers keeps the number that it saw', async (t) => {
+  const { store } = await openDevice(t);
+  const task = taskOf('run', { revision: 4 });
+  await takeSnapshot(store, '9', [
+    itemOf(task, completionOf('one', 'run'), completionOf('two', 'run')),
+  ]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  const [lost] = await store.tasks.lost(...place);
+  assert.ok(lost);
+  const [first, second] = lost.completions;
+  assert.ok(first && second);
+  const answer = {
+    taskId: 'run',
+    result: 'returned',
+    task: { ...task, revision: 8 },
+    completionIds: [first.id],
+  } as const;
+  await store.tasks.settleLost(
+    ...place,
+    [{ ...lost, completions: [first] }],
+    [answer],
+  );
+  const theirs = { ...task, title: 'Theirs', revision: 9 };
+  await readPage(store, '10', [{ kind: 'task', task: theirs }]);
+  await store.tasks.enqueue(...place, edit('later', 'run', 9, { title: 'R' }));
+  await settle(store, {
+    ...answer,
+    task: { ...theirs, revision: 10 },
+    completionIds: [first.id, second.id],
+  });
+  assert.deepEqual(await fieldsOf(store), [{ title: 9 }]);
 });
 
 await test('a text that a later one replaced waits in Needs attention one time', async (t) => {

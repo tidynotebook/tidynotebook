@@ -2,7 +2,7 @@
 import { generateUUID, type Task } from '@tidynotebook/core';
 import { taskCommandDigest } from '@tidynotebook/sync';
 import { Dexie } from 'dexie';
-import type { Tables } from '../database.ts';
+import type { LostTaskState, Tables } from '../database.ts';
 import type { TaskPartition } from './task-mirror.ts';
 import {
   commandsOf,
@@ -26,14 +26,15 @@ export const waitingOf = async (
     ({ refusal }) => refusal === null,
   );
 
-/** Whether a waiting edit of this device wrote the value. */
+/** Whether an edit of this device wrote the value, or can have written it. */
 function wroteValue(
-  { command: { operation, body }, refusal, failed }: TaskQueueRow,
+  { command: { operation, body }, refusal, failed, conflicts }: TaskQueueRow,
   field: string,
   value: unknown,
 ): boolean {
   if (operation !== 'updateTask' || body.command.kind !== 'edit') return false;
-  if (refusal !== null && !failed) return false;
+  const isTaken = refusal === 'field_conflict' && !conflicts.includes(field);
+  if (refusal !== null && !failed && !isTaken) return false;
   const own = new Map<string, unknown>(Object.entries(body.command.fields));
   return (
     own.has(field) && JSON.stringify(own.get(field)) === JSON.stringify(value)
@@ -92,33 +93,40 @@ async function asNewRequest(
 
 /**
  * Moves what the person saw in the commands of a to-do, after the server took
- * back the state `device` as `stored`.
+ * back its lost state as `now`.
  *
  * The server can keep a field that somebody changed after its restore. The
  * person did not see that change, so an edit of such a field names an early
  * revision and the server reports a conflict.
+ *
+ * Until the first answer, this is so for each number, also for one above the
+ * state of the device. The server gives such a number when it takes a part of a
+ * change, and the restored server can give the same number to other words.
  */
 export async function followReturn(
   tables: Tables,
   partition: TaskPartition,
-  device: Task,
-  stored: Task,
+  { task, stored }: LostTaskState,
+  now: Task,
 ): Promise<void> {
   // This gives a change of an earlier version of the app its `seen` first.
-  const rows = await commandsOf(tables, partition, device.id);
-  const back = returnOf(device, stored);
-  const values = new Map<string, unknown>(Object.entries(stored));
+  const rows = await commandsOf(tables, partition, task.id);
+  const back = returnOf(stored ?? task, now);
+  const values = new Map<string, unknown>(Object.entries(now));
   const moved = (row: TaskQueueRow, revision: number, field?: string) => {
     const isOwn =
       field !== undefined && isOwnValue(rows, row, field, values.get(field));
+    const isKept = field !== undefined && !isOwn && back.kept.has(field);
+    if (isKept && stored === undefined) return 1;
     return Math.min(
       sinceReturn(back, revision, isOwn ? undefined : field),
       back.to,
     );
   };
-  const undone = new Map<string, TaskQueueRow>();
+  const answered = new Map<string, TaskQueueRow>();
   for (const row of rows) {
-    if (row.follows !== undefined) undone.set(row.follows, row);
+    if (row.refusal !== null) answered.set(row.mutationId, row);
+    if (row.follows !== undefined) answered.set(row.follows, row);
     const { body } = row.command;
     const seen = eachField(row, (field) =>
       moved(row, row.seen?.[field] ?? 1, field),
@@ -138,8 +146,9 @@ export async function followReturn(
         ),
       );
   }
-  // An undo that goes later reads the revision of its change here.
-  for (const [mutationId, undo] of undone) {
+  // An undo that goes later reads the revision of its change here. An editor
+  // that was open before reads the one of a change in Needs attention.
+  for (const [mutationId, reader] of answered) {
     const key: TaskKey = [
       partition.serverOrigin,
       partition.accountId,
@@ -151,17 +160,17 @@ export async function followReturn(
       await tables.taskReceipts.put({
         ...receipt,
         ...(receipt.revision !== undefined && {
-          revision: moved(undo, receipt.revision),
+          revision: moved(reader, receipt.revision),
         }),
         ...(receipt.known && {
           known: Object.fromEntries(
             Object.entries(receipt.known).map(([field, revision = 1]) => [
               field,
-              moved(undo, revision, field),
+              moved(reader, revision, field),
             ]),
           ),
         }),
       });
   }
-  await noteReturn(tables, partition, device.id, back);
+  await noteReturn(tables, partition, task.id, back);
 }
