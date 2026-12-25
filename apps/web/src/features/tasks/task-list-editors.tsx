@@ -2,14 +2,9 @@ import { useContext } from 'react';
 import { FrameSideTarget } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskComposer, TaskInlineEditor } from './editor.tsx';
+import { FailedTasks } from './failed-tasks.tsx';
 import type { TaskRow } from './lists.ts';
-import {
-  dayOfList,
-  editorBase,
-  failedSaveKey,
-  saveTask,
-  type LivePage,
-} from './new-tasks.ts';
+import { dayOfList, editorBase, saveTask, type LivePage } from './new-tasks.ts';
 import { mayTakeFocus } from './task-focus.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
@@ -25,10 +20,6 @@ export function TaskAddLine({
   const { add, scope, view } = page;
   const base = editorBase(page);
   if (!base) return null;
-  // The person saw the task that came back, and ends it now.
-  const settle = () => {
-    if (add.draft) page.settle(failedSaveKey);
-  };
   return (
     <TaskComposer
       editorKey={add.added}
@@ -39,11 +30,13 @@ export function TaskAddLine({
       }}
       caret={add.early ?? undefined}
       focus={mayTakeFocus()}
-      start={add.draft ?? undefined}
-      takeBack={
-        add.returned.length ? () => add.send({ type: 'takeBack' }) : undefined
+      failed={
+        <FailedTasks
+          tasks={add.failed}
+          retry={() => add.send({ type: 'retry' })}
+        />
       }
-      workspaceId={add.draft?.workspaceId ?? page.workspaceId}
+      workspaceId={page.workspaceId}
       workspaces={
         scope.all
           ? Array.from(scope.names, ([id, name]) => ({ id, name })).filter(
@@ -53,13 +46,9 @@ export function TaskAddLine({
       }
       {...base}
       initialDate={dayOfList(page, page.now)}
-      close={(restoreFocus) => {
-        settle();
-        add.close(restoreFocus);
-      }}
-      save={(target, body, draft) => {
-        settle();
-        saveTask(page, live, target, body, draft);
+      close={add.close}
+      save={(target, body, words) => {
+        saveTask(page, live, target, body, words, add.saved);
         add.send({ type: 'added' });
       }}
       keep={page.commands.create}

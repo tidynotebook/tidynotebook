@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
@@ -54,7 +55,8 @@ import { useTaskDirectory } from './task-directory.ts';
 import { TaskDeadline } from './deadline.tsx';
 import { useTaskParser, localDateOrder } from './parser.ts';
 import { useLineRanges } from './use-line-ranges.ts';
-import { placeCaret, useReturnedDraft } from './use-returned-draft.ts';
+import { placeCaret } from './place-caret.ts';
+import type { TaskWords } from './coming-task.ts';
 import { usePressOutside } from './use-press-outside.ts';
 import { DescriptionField, editorCard } from './editor-parts.tsx';
 import { TaskTitleField } from './title-field.tsx';
@@ -111,8 +113,6 @@ function TaskEditor({
   close,
   caret,
   focus,
-  start,
-  takeBack,
   existing,
 }: {
   accountId: string;
@@ -123,22 +123,19 @@ function TaskEditor({
   initialWords: { title: string; description: string };
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
-  /** Takes a new task over. After a failure, its draft comes back. */
-  save: (workspace: string, body: CreateTaskInput, draft: RowDraft) => void;
+  /** Takes a new task over, with the words that the person typed. */
+  save: (workspace: string, body: CreateTaskInput, words: TaskWords) => void;
   keep: (workspace: string, body: CreateTaskInput) => Promise<unknown>;
   close: (restoreFocus: boolean) => void;
   /** The place of the caret in the name. It is at the end without it. */
   caret?: EarlyText | undefined;
   focus?: boolean;
-  start?: RowDraft | undefined;
-  /** Shows a task whose save failed. It waits until this editor is empty. */
-  takeBack?: (() => void) | undefined;
   existing?: ExistingTask | undefined;
 }) {
   // The task that the draft started from. Save sends only the fields that the
   // person changed from it, with its revision, so the server refuses a field
   // that another device changed after it.
-  const [kept] = useState(() => existing?.draft?.read() ?? start);
+  const [kept] = useState(() => existing?.draft?.read());
   const [original, setOriginal] = useState(kept?.original ?? existing?.task);
   const [line, setLine] = useState(
       kept?.line ?? original?.title ?? initialWords.title,
@@ -336,9 +333,8 @@ function TaskEditor({
       return;
     }
     const body = newTask({ title: parsed.title, description });
-    save(workspace, body, rowDraft);
+    save(workspace, body, { line, description });
   }
-  useReturnedDraft(!line && !description, takeBack);
   const liveTask = existing?.task;
   const edited =
     original && parsed
@@ -684,14 +680,17 @@ function TaskEditor({
 export function TaskComposer({
   editorKey,
   addedTo,
+  failed,
   ...props
 }: ComponentProps<typeof TaskEditor> & {
   editorKey: number;
   addedTo: ReturnType<typeof newTaskDestination>;
+  failed: ReactNode;
 }) {
   return (
     <Stack gap={{ fine: 2, coarse: 1 }}>
       <TaskEditor key={editorKey} {...props} />
+      {failed}
       <div
         id="task-add-notice"
         role="status"

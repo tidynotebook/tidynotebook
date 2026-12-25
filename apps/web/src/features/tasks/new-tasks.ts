@@ -5,10 +5,9 @@
 import type { RefObject } from 'react';
 import { floatingTimeAt, type Role } from '@tidynotebook/core';
 import type { CreateTaskInput } from '@tidynotebook/api-client';
-import { giveBackTasks } from './coming-task.ts';
+import { giveBackTasks, type TaskWords } from './coming-task.ts';
 import { newTaskDestination } from './input.ts';
 import { lineTask } from './line-task.ts';
-import { untouchedDraft, type RowDraft } from './row-draft.ts';
 import type { WaitingLine } from './use-early-lines.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
@@ -31,9 +30,6 @@ export function editorBase({ accountId, view }: TaskListModel) {
   );
 }
 
-/** The key of the failure of a save, which the next try removes. */
-export const failedSaveKey = 'new-task';
-
 /** The day of a new task in this list, or nothing. */
 export const dayOfList = (
   { add, list, view }: TaskListModel,
@@ -44,29 +40,29 @@ export const dayOfList = (
 
 let last: Promise<void> = Promise.resolve();
 
-/** Saves a task. A failure gives its `draft` back to the add line. */
+/** Saves a task. The add line shows its `words` after a failure. */
 export function saveTask(
   page: TaskListModel,
   live: LivePage,
   target: string,
   body: CreateTaskInput,
-  draft: RowDraft,
-  saved = page.add.saved,
+  words: TaskWords,
+  saved: (() => void) | undefined,
 ): void {
   const turn: Promise<void> = last.then(async () => {
     let role: Role;
     try {
       role = await page.commands.create(target, body);
     } catch {
-      if (!live.current) {
-        giveBackTasks([draft]);
-        return;
-      }
-      live.current.add.send({ type: 'returned', draft });
-      live.current.fail(
-        `"${body.title}" could not be saved on this device. The field shows it again when it is empty.`,
-        failedSaveKey,
-      );
+      if (live.current?.add.open)
+        live.current.add.send({
+          type: 'failed',
+          task: {
+            ...words,
+            again: () => saveTask(page, live, target, body, words, saved),
+          },
+        });
+      else giveBackTasks([words]);
       return;
     }
     saved?.();
@@ -120,7 +116,7 @@ export function saveLines(
           members: people?.length ? people : [base.self],
         },
       ),
-      { ...untouchedDraft({ workspaceId, description }), line },
+      { line, description },
       saved,
     );
 }

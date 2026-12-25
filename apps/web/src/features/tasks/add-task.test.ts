@@ -5,7 +5,6 @@ import {
   closedAddTask,
   type AddTaskState,
 } from './add-task.ts';
-import { untouchedDraft } from './row-draft.ts';
 
 const addedTo: AddTaskState['addedTo'] = {
   taskId: 'task',
@@ -22,7 +21,6 @@ const nothing = {
   to: 0,
 };
 const early = { ...nothing, text: 'Buy', from: 1, to: 3 };
-const draft = untouchedDraft({ workspaceId: 'workspace', title: 'Failed' });
 
 await test('the line stays open for the next task and closes with no notice', () => {
   let state: AddTaskState = addTaskReducer(closedAddTask, { type: 'open' });
@@ -45,20 +43,19 @@ await test('a task added in the small editor does not end it', () => {
   assert.equal(state.early, null);
 });
 
-await test('a failed task waits for an empty field, also in a closed line', () => {
-  let state = addTaskReducer(closedAddTask, { type: 'returned', draft });
-  assert.equal(state.open, true);
-  assert.equal(state.draft, null);
-  const second = { ...draft, line: 'Second' };
-  state = addTaskReducer(state, { type: 'returned', draft: second });
-  state = addTaskReducer(state, { type: 'takeBack' });
-  assert.equal(state.draft, draft);
-  assert.equal(state.added, 1);
-  state = addTaskReducer(state, { type: 'close' });
-  assert.equal(state.open, true);
-  assert.equal(state.draft, second);
-  state = addTaskReducer(state, { type: 'close' });
-  assert.deepEqual(state, closedAddTask);
+await test('failed tasks stay beside the field until the next try', () => {
+  const again = () => undefined;
+  const first = { line: 'First', description: '', again };
+  const second = { line: 'Second', description: 'Words', again };
+  let state = addTaskReducer(closedAddTask, { type: 'open' });
+  state = addTaskReducer(state, { type: 'ready', early });
+  state = addTaskReducer(state, { type: 'failed', task: first });
+  state = addTaskReducer(state, { type: 'failed', task: second });
+  assert.equal(state.early, early);
+  assert.equal(state.added, 0);
+  assert.deepEqual(state.failed, [first, second]);
+  assert.deepEqual(addTaskReducer(state, { type: 'retry' }).failed, []);
+  assert.deepEqual(addTaskReducer(state, { type: 'close' }), closedAddTask);
 });
 
 await test('a day of the list stays for the next task until the line closes', () => {

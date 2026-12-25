@@ -40,17 +40,18 @@ export function giveBackTask(words: string): void {
   if (words.trim()) strandTask(stranded + (stranded && '\n') + words);
 }
 
+export type TaskWords = {
+  readonly line: string;
+  readonly description: string;
+};
+
+/** All words of a task, in one line. */
+export const wordsOfTask = ({ line, description }: TaskWords): string =>
+  `${line} ${description}`.replace(/\s+/g, ' ').trim();
+
 /** Keeps tasks that ended with Enter. The next add line saves them. */
-export const giveBackTasks = (
-  tasks: readonly { readonly line: string; readonly description: string }[],
-): void =>
-  giveBackTask(
-    tasks
-      .map(({ line, description }) =>
-        `${line} ${description}`.replace(/\s+/g, ' ').trim(),
-      )
-      .join('\n') + '\n',
-  );
+export const giveBackTasks = (tasks: readonly TaskWords[]): void =>
+  giveBackTask(tasks.map(wordsOfTask).join('\n') + '\n');
 
 function end(): ComingTask | undefined {
   const last = coming;

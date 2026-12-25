@@ -1,7 +1,10 @@
 /** The line that adds tasks to a list. */
 import type { EarlyText } from './early-editor.tsx';
 import type { newTaskDestination } from './input.ts';
-import type { RowDraft } from './row-draft.ts';
+import type { TaskWords } from './coming-task.ts';
+
+/** A task that the device could not save. */
+export type FailedTask = TaskWords & { readonly again: () => void };
 
 export type AddTaskState = {
   readonly open: boolean;
@@ -13,17 +16,14 @@ export type AddTaskState = {
   readonly addedTo: ReturnType<typeof newTaskDestination>;
   /** The text of the small editor, once the full one has its place. */
   readonly early: EarlyText | null;
-  /** The draft that the editor starts with, after a save of it failed. */
-  readonly draft: RowDraft | null;
-  /** The drafts whose saves failed, until the field is empty. */
-  readonly returned: readonly RowDraft[];
+  readonly failed: readonly FailedTask[];
 };
 
 export type AddTaskEvent =
   | { readonly type: 'open'; readonly date?: string }
-  | { readonly type: 'noticeEnded' | 'close' | 'added' | 'takeBack' }
+  | { readonly type: 'noticeEnded' | 'close' | 'added' | 'retry' }
   | { readonly type: 'ready'; readonly early: EarlyText }
-  | { readonly type: 'returned'; readonly draft: RowDraft }
+  | { readonly type: 'failed'; readonly task: FailedTask }
   | { readonly type: 'saved'; readonly addedTo: AddTaskState['addedTo'] };
 
 export const closedAddTask: AddTaskState = {
@@ -32,8 +32,7 @@ export const closedAddTask: AddTaskState = {
   added: 0,
   addedTo: null,
   early: null,
-  draft: null,
-  returned: [],
+  failed: [],
 };
 
 const noEarlyText: EarlyText = {
@@ -43,14 +42,6 @@ const noEarlyText: EarlyText = {
   from: 0,
   to: 0,
 };
-
-/** The next editor, with nothing of the last one. */
-const next = (state: AddTaskState, draft: RowDraft | null): AddTaskState => ({
-  ...state,
-  added: state.added + 1,
-  early: state.early && noEarlyText,
-  draft,
-});
 
 export function addTaskReducer(
   state: AddTaskState,
@@ -66,21 +57,18 @@ export function addTaskReducer(
     case 'saved':
       return { ...state, addedTo: event.addedTo };
     case 'added':
-      return next(state, null);
-    case 'returned':
       return {
         ...state,
-        open: true,
-        returned: [...state.returned, event.draft],
+        added: state.added + 1,
+        early: state.early && noEarlyText,
       };
+    case 'failed':
+      return { ...state, failed: [...state.failed, event.task] };
+    case 'retry':
+      return { ...state, failed: [] };
     case 'noticeEnded':
       return { ...state, addedTo: null };
-    case 'takeBack':
-    case 'close': {
-      const [draft, ...returned] = state.returned;
-      // A task that is not saved keeps the line open.
-      if (draft) return { ...next(state, draft), returned };
-      return event.type === 'close' ? closedAddTask : state;
-    }
+    case 'close':
+      return closedAddTask;
   }
 }
