@@ -76,6 +76,11 @@ await test('the account contract names every browser session operation', () => {
     // A key holder is a script, not a person in a browser, so it sends no
     // product analytics events.
     'ingestClientBatch',
+    'createApiKey',
+    'createInvitation',
+    'updateAccount',
+    'updateMailSettings',
+    'removeMailSettings',
   ]);
   const found = [];
   for (const operation of operations) {
