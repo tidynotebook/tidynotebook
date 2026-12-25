@@ -8,6 +8,7 @@ import {
   useState,
   type MouseEvent,
 } from 'react';
+import { useCloseOnBack } from '@tidynotebook/ui';
 import type { FramePage } from '../lib/breadcrumb.ts';
 import {
   sideBand,
@@ -156,6 +157,9 @@ export function useSidePanel({
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [sheetOpen]);
+
+  // The sheet of a task closes when Back takes the task out of the address.
+  useCloseOnBack(sheetOpen && !taskId, close);
 
   const { drawer } = geometry;
   const context = useMemo(
