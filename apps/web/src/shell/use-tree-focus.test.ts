@@ -15,7 +15,10 @@ for (const [name, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 
 /** A tree that has only some of its rows in the document. */
-async function openTree(order: readonly string[]) {
+async function openTree(
+  order: readonly string[],
+  renamed: { readonly from: string; readonly to: string } | null = null,
+) {
   const focused: [string, boolean][] = [];
   const revealed: number[] = [];
   let tree: ReturnType<typeof useTreeFocus> | null = null;
@@ -32,7 +35,8 @@ async function openTree(order: readonly string[]) {
       indexByKey: new Map(rows.map((key, index) => [key, index])),
       elements,
       reveal: (index) => revealed.push(index),
-      focusKey: null,
+      focusKey: renamed?.from ?? null,
+      keyAfter: (key) => (key === renamed?.from ? renamed.to : undefined),
       place: () => {},
     });
     return shown.map((key) =>
@@ -73,4 +77,15 @@ await test('a new row that the tree did not know yet scrolls into view', async (
   await show(['a', 'b', 'new'], ['a', 'b', 'new']);
   assert.deepEqual(revealed, []);
   assert.deepEqual(focused, [['new', false]]);
+});
+
+await test('the focus follows a folder that a rename gives a new row', async () => {
+  const { focused, show, tree } = await openTree(['large', 'inner'], {
+    from: 'large',
+    to: 'huge',
+  });
+  const row = document.createElement('div');
+  tree()?.entered(row);
+  await show(['huge', 'inner'], ['huge', 'inner']);
+  assert.deepEqual(focused.at(-1), ['huge', false]);
 });

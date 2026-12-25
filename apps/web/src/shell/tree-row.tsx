@@ -203,11 +203,13 @@ function RowActions({
 /** The glyph, the name and the badge of a row. */
 function RowName({
   row,
+  name: shownName,
   local,
   renaming,
   send,
 }: {
   readonly row: ActionableRow;
+  readonly name: string;
   readonly local: boolean;
   readonly renaming: RenameField | null;
   readonly send: (event: RenameEvent) => void;
@@ -228,9 +230,9 @@ function RowName({
       <span
         data-tree-name
         className={treeNameTextClassName}
-        data-tooltip={row.name}
+        data-tooltip={shownName}
       >
-        {row.name}
+        {shownName}
       </span>
     ) : (
       <NameField
@@ -279,15 +281,13 @@ function ActionRow({
   const occupied = isFolder ? undefined : tree.presence.get(row.note.fileId);
   const local =
     !isFolder && noteIsLocal(row.note) && tree.localBadges.has(row.note.fileId);
+  const name = tree.names.nameOf(row);
+  // A row whose path changes now cannot move, and takes no other row.
+  const waits = tree.names.waits('move', tree.targetsOf([row.key]));
   const controls: TreeRowControls = treeRowControls(
     isFolder
-      ? {
-          kind: 'folder',
-          name: row.name,
-          expanded: row.expanded,
-          notes: row.notes,
-        }
-      : { kind: 'note', name: row.name, local },
+      ? { kind: 'folder', name, expanded: row.expanded, notes: row.notes }
+      : { kind: 'note', name, local },
   );
   return (
     <div
@@ -309,7 +309,7 @@ function ActionRow({
       tabIndex={row.key === tree.tabStop ? 0 : -1}
       className={`flex ${treeItemClassName}`}
 
-      draggable={!readOnly && renaming === null}
+      draggable={!readOnly && renaming === null && !waits}
       onFocus={(event) => {
         tree.entered(row.key, event.currentTarget);
         if (row.kind === 'note' && event.target === event.currentTarget)
@@ -353,7 +353,8 @@ function ActionRow({
       onDragStart={(event) => drag.begin(event, tree.dragItems(row.key))}
       onDragEnd={() => drag.end()}
       onDragOver={(event) => {
-        if (readOnly || !isFolder || !drag.accepts(row.path)) return;
+        if (readOnly || !isFolder || waits) return;
+        if (!drag.accepts(row.path)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = 'move';
         drag.hover(row.path);
@@ -362,7 +363,7 @@ function ActionRow({
         if (isTarget) drag.hover(null);
       }}
       onDrop={(event) => {
-        if (readOnly || !isFolder) return;
+        if (readOnly || !isFolder || waits) return;
         event.preventDefault();
         drag.drop(row.path);
       }}
@@ -390,6 +391,7 @@ function ActionRow({
           />
           <RowName
             row={row}
+            name={name}
             local={local}
             renaming={renaming}
             send={rename.send}

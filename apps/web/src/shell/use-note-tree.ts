@@ -15,6 +15,7 @@ import {
   type TreeAction,
   type TreeTarget,
 } from '../lib/tree-actions.ts';
+import { nameWaitsText } from '../lib/tree-name-writes.ts';
 import { isActionable, noteRowKey } from '../lib/tree-rows.ts';
 import { actionTargets } from '../lib/tree-selection.ts';
 import { treeTabStop } from '../lib/tree-state.ts';
@@ -24,6 +25,7 @@ import type { TreeDrag } from './tree-drag.ts';
 import { treeGestures } from './tree-gestures.ts';
 import { useLocalBadges } from './use-local-badges.ts';
 import type { OpenFoldersControl } from './use-open-folders.ts';
+import { useNameWrites } from './use-name-writes.ts';
 import { useTreeActions } from './use-tree-actions.ts';
 import { useTreeFocus } from './use-tree-focus.ts';
 import { useTreeRename } from './use-tree-rename.ts';
@@ -69,22 +71,36 @@ export type NoteTreeProps = {
 
 export type NoteTreeModel = ReturnType<typeof useNoteTree>;
 
+/** What the role of a person lets them do with the rows. */
+const accessOf = (role: ReturnType<typeof useWorkspaceRole>) => ({
+  readOnly: role === 'viewer',
+  canPublish: role === 'owner' || role === 'admin',
+});
+
+/** Why an action must wait, or `null` when it can run. */
+function waitText(
+  action: TreeAction,
+  targets: readonly TreeTarget[],
+  complete: boolean,
+  names: Pick<ReturnType<typeof useNameWrites>, 'waits'>,
+): string | null {
+  if (waitsForList(action, targets, complete)) return folderWaitsText;
+  return names.waits(action, targets) ? nameWaitsText : null;
+}
+
 /** The state of the sidebar tree, which its rows and its menu share. */
 export function useNoteTree(props: NoteTreeProps) {
   const { workspaceId, drag, selectedFolder, onSelectFolder } = props;
   const { openFolders, toggleFolder, openFolder } = props.folders;
-  const role = useWorkspaceRole(workspaceId);
-  const access = {
-    readOnly: role === 'viewer',
-    canPublish: role === 'owner' || role === 'admin',
-  };
+  const access = accessOf(useWorkspaceRole(workspaceId));
   const navigate = useNavigate();
   const files = useFiles();
   const accountId = useSession().account?.accountId ?? null;
   const { state, send, say } = useTreeState();
   const { selection, focusKey, menu } = state;
+  const names = useNameWrites(files.notes, props.nodes);
   const { rows, order, rowByKey, indexByKey, inView, rendered } = useTreeRows(
-    props.nodes,
+    names.nodes,
     openFolders,
     focusKey,
   );
@@ -108,6 +124,7 @@ export function useNoteTree(props: NoteTreeProps) {
     elements,
     reveal: inView.reveal,
     focusKey,
+    keyAfter: names.keyAfter,
     place: (key) => send({ kind: 'focus', key }),
   });
   const { focusRow } = focus;
@@ -138,6 +155,7 @@ export function useNoteTree(props: NoteTreeProps) {
   const rename = useTreeRename({
     files,
     knownFolders: props.knownFolders,
+    names,
     write: actions.renameFiles,
     folderMoved: (from, to) => {
       files.moveEmptyFolders(from, to);
@@ -159,8 +177,8 @@ export function useNoteTree(props: NoteTreeProps) {
   /** Runs one action of the tree on some rows. */
   function run(action: TreeAction, keys: readonly string[]): void {
     if (!treeActionAllowed(action, access)) return;
-    if (waitsForList(action, targetsOf(keys), files.complete))
-      return say({ tone: 'status', text: folderWaitsText });
+    const wait = waitText(action, targetsOf(keys), files.complete, names);
+    if (wait !== null) return say({ tone: 'status', text: wait });
     if (action !== 'rename') actions.run(action, targetsOf(keys));
     else if (keys[0] !== undefined) startRename(keys[0]);
   }
@@ -210,6 +228,7 @@ export function useNoteTree(props: NoteTreeProps) {
     menu,
     message: state.message,
     rename,
+    names,
     targetsOf,
     dragItems: (key: string) => targetsOf(keysFor(key)).map(dragItemOf),
     register: (key: string, element: HTMLElement | null): void => {
