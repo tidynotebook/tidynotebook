@@ -1810,6 +1810,8 @@ export type LocalStore = {
     readStartedAt?: string,
     /** The mark of `nextCursor`, when the server gave one. */
     mark?: string,
+    /** Keeps the state of `taskAnswers` that the feed did not bring. */
+    keepsLostTasks?: boolean,
   ): Promise<boolean>;
 
   /**

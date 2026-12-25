@@ -9,7 +9,75 @@ import {
   type QueueNetwork,
   type SyncContext,
 } from './queue.ts';
-import { pushTaskQueue, type TaskSender } from './task-queue.ts';
+import { readHistory, type SnapshotNetwork } from './snapshot.ts';
+import {
+  pushTaskQueue,
+  tasksOf,
+  type TaskQueueStore,
+  type TaskSender,
+} from './task-queue.ts';
+import {
+  hasCommandToSend,
+  returnLostTasks,
+  type TaskReturnRun,
+} from './task-returns.ts';
+
+type PushNetwork = QueueNetwork &
+  SnapshotNetwork & { readonly sendTask?: TaskSender };
+
+/**
+ * Finds the to-dos that the server lost and gives them back. A waiting command
+ * first waits until the device read the feed again after a lost connection. A
+ * restored server could else refuse the command, or take it for an old state.
+ */
+async function prepareTasks(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  network: PushNetwork,
+  ctx: SyncContext,
+  confirmRead: PullChanges,
+  saveWaits: () => Promise<boolean>,
+): Promise<TaskReturnRun> {
+  if (network.returnTasks === undefined || ctx.history === undefined)
+    return { outcome: 'done', held: new Set() };
+  if (
+    ctx.history.isUnchecked &&
+    (await hasCommandToSend(local, accountId, workspaceId))
+  ) {
+    const outcome = await readHistory(
+      local,
+      accountId,
+      workspaceId,
+      network,
+      ctx,
+      saveWaits,
+    );
+    if (outcome !== 'done') return { outcome, held: new Set() };
+  }
+  return returnLostTasks(
+    local,
+    accountId,
+    workspaceId,
+    network.returnTasks,
+    ctx,
+    confirmRead,
+  );
+}
+
+/** The queue without the commands of the `held` to-dos. */
+const queueWithout = (
+  tasks: TaskQueueStore,
+  held: ReadonlySet<string>,
+): Pick<TaskQueueStore, 'list' | 'release' | 'settle' | 'noteFailedTry'> => ({
+  list: async (...place) =>
+    (await tasks.list(...place)).filter(
+      ({ command }) => !tasksOf(command).some((id) => held.has(id)),
+    ),
+  release: (...args) => tasks.release(...args),
+  settle: (...args) => tasks.settle(...args),
+  noteFailedTry: (...args) => tasks.noteFailedTry(...args),
+});
 
 /**
  * Sends the queued saves, then the queued task commands.
@@ -22,7 +90,7 @@ export async function pushChanges(
   local: LocalStore,
   accountId: string,
   workspaceId: string,
-  operations: QueueNetwork & { readonly sendTask?: TaskSender },
+  operations: PushNetwork,
   ctx: SyncContext,
   pull: PullChanges,
   confirmRead: PullChanges,
@@ -58,9 +126,26 @@ export async function pushChanges(
     if (saves !== 'done') pushed = saves;
     // A save that the push left at its place must not cut the tasks again.
     const left = await nextSave();
+    const { outcome, held } = await prepareTasks(
+      local,
+      accountId,
+      workspaceId,
+      operations,
+      ctx,
+      confirmRead,
+      async () => {
+        const next = await nextSave();
+        return next !== undefined && next !== left;
+      },
+    );
+    if (outcome !== 'done') {
+      pushed = outcome;
+      // The commands of the other to-dos can still go.
+      if (outcome !== 'held' || held.size === 0) return pushed;
+    }
     let isCut = false;
     const tasks = await pushTaskQueue(
-      local.tasks,
+      held.size === 0 ? local.tasks : queueWithout(local.tasks, held),
       accountId,
       workspaceId,
       operations.sendTask,

@@ -40,6 +40,7 @@ import {
 import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
+import { lostTaskKeeper } from './lost-tasks.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
 import { confirmTaskAnswers } from './tasks.ts';
 
@@ -398,8 +399,8 @@ export function createSnapshotDownload(
               await replaceTaskMirror(
                 tables,
                 partition,
-                token,
-                plan.taskCount ?? 0,
+                plan,
+                lostTaskKeeper(tables, partition, facts, taskAnswers),
               );
               taskAnswersRemoved = await confirmTaskAnswers(
                 tables,

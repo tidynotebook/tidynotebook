@@ -23,7 +23,7 @@ export function WorkspaceToasts({
     !joined &&
     !changed.visible &&
     recoveryNotice == null &&
-    returned.count === 0
+    returned.work.notes + returned.work.tasks === 0
   )
     return null;
   return (

@@ -8,6 +8,7 @@ import {
 import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
+import type { keepLostAnswers } from './lost-tasks.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { createTaskEnqueue } from './task-enqueue.ts';
 import { appliedRevision, releaseFollowing } from './task-follow.ts';
@@ -56,7 +57,7 @@ export async function confirmTaskAnswers(
     .delete();
 }
 
-export async function confirmTaskFeed(
+async function confirmTaskFeed(
   tables: Tables,
   partition: TaskPartition,
   records: readonly TaskFeedRecord[],
@@ -82,6 +83,26 @@ export async function confirmTaskFeed(
       return purged.has(accepted.taskId);
     })
     .delete();
+}
+
+/** What one page of the feed says about the accepted commands. */
+type PageAnswers = {
+  readonly records: readonly TaskFeedRecord[];
+  /** The commands that the server accepted before it gave an empty page. */
+  readonly answers: readonly TaskQueueEntry[];
+  /** Keeps the state of the ones that the feed did not bring. */
+  readonly keepLost: typeof keepLostAnswers | undefined;
+};
+
+/** Removes the accepted commands that need no wait any more. */
+export async function confirmPage(
+  tables: Tables,
+  partition: TaskPartition,
+  { records, answers, keepLost }: PageAnswers,
+): Promise<number> {
+  const matched = await confirmTaskFeed(tables, partition, records);
+  await keepLost?.(tables, partition, answers);
+  return matched + (await confirmTaskAnswers(tables, partition, answers));
 }
 
 /**
@@ -234,7 +255,7 @@ const resolveInTurn = (
 
 /** Stores the answer to one command, and corrects the ones behind it. */
 async function storeAnswer(
-  tables: Tables,
+  { tables, nowIso }: Pick<LocalStoreContext, 'tables' | 'nowIso'>,
   row: TaskQueueEntry & TaskPartition,
   answer: Parameters<TaskQueueStore['settle']>[3],
 ): Promise<void> {
@@ -267,7 +288,8 @@ async function storeAnswer(
       ...('failed' in answer && answer.failed && { failed: answer.failed }),
     });
     await pauseUndo(tables, row);
-  } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
+  } else if (accepted)
+    await tables.taskQueue.put({ ...answered, accepted, acceptedAt: nowIso() });
   const isChanged = 'task' in answer && answer.kind !== 'unchanged';
   if (refusal !== null && !isChanged) await closeGap(tables, row);
   else if ('task' in answer)
@@ -276,6 +298,21 @@ async function storeAnswer(
       isChanged,
       conflicts: 'conflicts' in answer ? answer.conflicts : [],
     });
+}
+
+function lostTasksOnDemand(
+  ctx: LocalStoreContext,
+): Pick<TaskQueueStore, 'lost' | 'settleLost'> {
+  const load = () =>
+    guard('loading the code for lost tasks', () => import('./lost-tasks.ts'));
+  return {
+    async lost(...args) {
+      return (await load()).readLostTasks(ctx, ...args);
+    },
+    async settleLost(...args) {
+      await (await load()).settleLostTasks(ctx, ...args);
+    },
+  };
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
@@ -311,6 +348,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     };
   }
   return {
+    ...lostTasksOnDemand(ctx),
     readMembers(accountId, workspaceId) {
       return guard(
         'reading task members',
@@ -337,6 +375,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       );
     },
     cacheList(accountId, workspaceId, list, tasks, startCursor) {
+      const place = { serverOrigin, accountId, workspaceId };
       return guard('caching a task list', () =>
         db.transaction(
           'rw',
@@ -366,17 +405,10 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                 task.id,
               ]);
               if (!row || task.revision > row.task.revision)
-                await tables.tasks.put({
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  task,
-                });
+                await tables.tasks.put({ ...row, ...place, task });
             }
             await tables.taskLists.put({
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...place,
               list,
               ids: tasks.map((task) => task.id),
             });
@@ -524,7 +556,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               row.accepted
             )
               return;
-            await storeAnswer(tables, row, answer);
+            await storeAnswer(ctx, row, answer);
           },
         ),
       );

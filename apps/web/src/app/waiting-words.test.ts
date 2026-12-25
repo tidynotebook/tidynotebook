@@ -71,7 +71,7 @@ async function openTab(
     const wrap = useWaitingWords(store, 'me', 'area');
     announce = wrap(() => {
       announced += 1;
-    }, engine.signal);
+    }, engine.signal).announce;
     return null;
   }
   const background = savesWaitingWords(

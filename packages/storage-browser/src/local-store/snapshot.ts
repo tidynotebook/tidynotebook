@@ -9,7 +9,7 @@
  */
 import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord } from './task-mirror.ts';
-import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
+import { confirmPage } from './tasks.ts';
 import {
   createDeletedFiles,
   deletedFileTables,
@@ -105,6 +105,12 @@ async function acceptWork(
         text,
       );
 }
+
+const loadAnswerKeeper = () =>
+  guard(
+    'loading the code for lost tasks',
+    async () => (await import('./lost-tasks.ts')).keepLostAnswers,
+  );
 
 export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -272,11 +278,13 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       taskAnswers = [],
       readStartedAt?: string,
       mark?: string,
+      keepsLostTasks = false,
     ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
+      const keepLost = keepsLostTasks ? await loadAnswerKeeper() : undefined;
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -284,7 +292,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           // feed are empty, so each read locks only what it writes.
           [
             tables.cursors,
-            ...(hasTasks ? [tables.tasks, tables.completions] : []),
+            ...(hasTasks || keepLost ? [tables.tasks, tables.completions] : []),
             ...(hasTasks || taskAnswers.length > 0 ? [tables.taskQueue] : []),
             ...deleted.tablesFor(changes),
           ],
@@ -393,16 +401,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               }
             }
             await deleted.finish();
-            const matched = await confirmTaskFeed(
-              tables,
-              partition,
-              taskRecords,
-            );
-            const confirmed = await confirmTaskAnswers(
-              tables,
-              partition,
-              taskAnswers,
-            );
+            const removed = await confirmPage(tables, partition, {
+              records: taskRecords,
+              answers: taskAnswers,
+              keepLost,
+            });
             // Only an empty read proves that nothing waits after the cursor.
             await tables.cursors.put({
               syncVersion,
@@ -416,7 +419,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 ? { currentAt: readStartedAt ?? nowIso() }
                 : await keptCurrentAt(accountId, workspaceId)),
             });
-            return matched + confirmed;
+            return removed;
           },
         ),
       );
@@ -425,7 +428,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       // change, of the file when the page names one and of the workspace when
       // it names more. A record of neither kind only moved the cursor.
       deleted.announce();
-      if (taskRecords.length > 0)
+      if (taskRecords.length > 0 || keepsLostTasks)
         publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       if (taskAnswersRemoved > 0)
         publish({ accountId, workspaceId, fileId: null, kind: 'queue' });

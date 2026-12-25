@@ -340,7 +340,20 @@ type WorkspacePartition = {
   readonly workspaceId: string;
 };
 
-export type TaskRow = WorkspacePartition & { readonly task: Task };
+export type TaskRow = WorkspacePartition & {
+  readonly task: Task;
+  /** The state that the server lost, until the server answers its return. */
+  readonly lost?: LostTaskState;
+};
+export type LostTaskState = {
+  readonly task: Task;
+  /** The completions of this to-do that the server lost. */
+  readonly completionIds: readonly string[];
+  /** When this device last knew that the state was the newest one. */
+  readonly knownAt: string | null;
+  /** The server cannot take the state, so only this device keeps it. */
+  readonly isRefused?: true;
+};
 export type CompletionRow = WorkspacePartition & {
   readonly completion: TaskCompletion;
 };

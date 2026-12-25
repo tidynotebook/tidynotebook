@@ -20,6 +20,7 @@ import type {
   Task,
   TaskCompletion,
   TaskMember,
+  TaskReturnResult,
   TaskWriteResult,
 } from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
@@ -37,6 +38,7 @@ import {
   type SyncContext,
 } from './queue.ts';
 import { sendUntilAnswer } from './send.ts';
+import type { LostTask } from './task-returns.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -57,6 +59,8 @@ export type TaskQueueEntry = {
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
   readonly accepted?: AcceptedTaskAnswer;
+  /** When the answer came. An earlier version of the app wrote no time. */
+  readonly acceptedAt?: string;
   /** Absent while the server never failed to process this command. */
   readonly failed?: FailedTries;
   /**
@@ -85,6 +89,18 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
   ): Promise<readonly TaskDirectoryMember[]>;
+  /** The to-dos whose newer state the server lost, until it answers. */
+  lost(accountId: string, workspaceId: string): Promise<readonly LostTask[]>;
+  /**
+   * Stores what the server did with the `sent` to-dos. The waiting commands of
+   * a to-do then name the revision that it has on the server.
+   */
+  settleLost(
+    accountId: string,
+    workspaceId: string,
+    sent: readonly LostTask[],
+    results: readonly TaskReturnResult[],
+  ): Promise<void>;
   cacheMembers(
     accountId: string,
     workspaceId: string,
@@ -229,7 +245,7 @@ export function createTaskSender(
 }
 
 /** The tasks that one command changes. */
-function tasksOf(command: QueuedTaskCommand): readonly string[] {
+export function tasksOf(command: QueuedTaskCommand): readonly string[] {
   if (command.operation === 'createTask') return [command.body.id];
   if (command.operation === 'emptyTaskTrash')
     return command.body.entries.map((entry) => entry.taskId);

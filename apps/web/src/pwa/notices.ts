@@ -208,7 +208,7 @@ function tableChanged(
 
 /**
  * Creates an engine that knows the daily notes of the member, and that keeps
- * the number of notes that go to the server again for the message of the shell.
+ * the numbers of notes and tasks that go to the server again for the message of the shell.
  */
 const createTabEngine: typeof createSyncEngine = (
   store,
@@ -218,9 +218,12 @@ const createTabEngine: typeof createSyncEngine = (
 ) =>
   createSyncEngine(store, accountId, workspaceId, {
     ...options,
+    followsHistory: true,
     announce: (notice) => {
       if (notice.kind === 'work-returns')
         noteReturn({ accountId, workspaceId }, notice.count);
+      if (notice.kind === 'tasks-returned')
+        noteReturn({ accountId, workspaceId }, notice.count, 'tasks');
       options?.announce?.(notice);
     },
     keepsName: (path) =>

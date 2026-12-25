@@ -66,6 +66,7 @@ import {
   SyncFailedError,
   type PushOutcome,
   type QueueNetwork,
+  type ServerHistory,
   type ServiceOutcome,
   type SyncContext,
   type SyncNotice,
@@ -87,7 +88,8 @@ import {
 } from './snapshot.ts';
 import { type ProtocolFit } from './protocol.ts';
 import { pushChanges } from './push.ts';
-import { createTaskSender, type TaskSender } from './task-queue.ts';
+import type { TaskSender } from './task-queue.ts';
+import { taskOperations } from './task-returns.ts';
 import { toProblem } from './problem.ts';
 
 /** The generated body of one submitted revision. */
@@ -168,6 +170,7 @@ export type ProtocolNetwork = {
       readonly snapshotRevisionBatches?: boolean;
       readonly cursorMarks?: boolean;
       readonly versionChecks?: boolean;
+      readonly taskReturns?: boolean;
     }>
   >;
 };
@@ -220,6 +223,8 @@ export type EngineOptions = {
    * and lost accepted work. The device then sends that work again.
    */
   readonly followsHistory?: boolean;
+  /** Whether the person can write in the workspace. Yes by default. */
+  readonly mayWrite?: () => boolean;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -265,6 +270,11 @@ function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+const newHistory = ({ mayWrite }: EngineOptions): ServerHistory => ({
+  isUnchecked: true,
+  mayWrite,
+});
+
 /** The code of a failure that ends only one pass, or `null` for a defect. */
 function cycleErrorCode(error: unknown): string | null {
   if (error instanceof SyncFailedError) return error.code;
@@ -304,7 +314,7 @@ export function createSyncEngine(
   let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
-  const history = { isUnchecked: true };
+  const history = newHistory(options);
   const report = (notice: SyncNotice): void => {
     if (notice.kind === 'retry') connectionPending = history.isUnchecked = true;
     announce(notice);
@@ -483,7 +493,7 @@ export function createSyncEngine(
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readServedProtocol(operations, ctx).then(
+          const protocolRead = readServedProtocol(pass.operations, ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -520,8 +530,8 @@ export function createSyncEngine(
           }
           // A refused precondition makes the queue read the server again
           // before it decides what to do with the refused mutation.
-          const network: SnapshotNetwork = {
-            ...operations,
+          const network: EngineOperations = {
+            ...pass.operations,
             changes: (cursor, attempt, limit, mark) => {
               wakesAtRead = wakes;
               return operations.changes(cursor, attempt, limit, mark);
@@ -534,7 +544,7 @@ export function createSyncEngine(
             local,
             accountId,
             workspaceId,
-            pass.operations,
+            network,
             ctx,
             pull,
             async () => {
@@ -662,7 +672,7 @@ function createOperations(
   extraHeaders: () => Record<string, string>,
 ): EngineOperations {
   return {
-    sendTask: createTaskSender(workspaceId, extraHeaders),
+    ...taskOperations(workspaceId, extraHeaders),
     async prepareCommit(input: ChangesetInput): Promise<string> {
       return requestDigest(
         'commitChangeset',

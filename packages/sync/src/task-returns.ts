@@ -1,0 +1,246 @@
+/**
+ * Gives to-dos back to a server that lost their newer state.
+ *
+ * The to-dos go before the waiting commands, because a command can need a
+ * to-do that the server does not have. The commands of a to-do that did not go
+ * back wait, and the others go.
+ */
+import { returnTasks, type ReturnTasksData } from '@tidynotebook/api-client';
+import {
+  taskReturnLimit,
+  type RepeatRule,
+  type Task,
+  type TaskCompletion,
+  type TaskReturnResult,
+} from '@tidynotebook/core';
+import { isServerFailure } from './failed-tries.ts';
+import type { LocalStore } from './local-port.ts';
+import { toProblem } from './problem.ts';
+import { routeNotFoundCode } from './protocol.ts';
+import type {
+  PullChanges,
+  PushOutcome,
+  ServiceOutcome,
+  SyncContext,
+} from './queue.ts';
+import { sendUntilAnswer } from './send.ts';
+import { createTaskSender } from './task-queue.ts';
+
+/** A to-do as the server gave it to this device before the loss. */
+export type LostTask = {
+  readonly task: Task;
+  /** The completions that the server lost. The newest ones go first. */
+  readonly completions: readonly TaskCompletion[];
+  /** When this device last knew that the state was the newest one. */
+  readonly knownAt: string | null;
+};
+
+type ReturnTasksBody = ReturnTasksData['body'];
+
+export type TaskReturnSender = (
+  body: ReturnTasksBody,
+  signal: AbortSignal,
+) => Promise<ServiceOutcome<readonly TaskReturnResult[]>>;
+
+/** The most completions that the server takes with one to-do. */
+const completionLimit = 100;
+
+/** The longest `knownFor` of the contract, in milliseconds. */
+const longestTime = 1_000_000_000_000;
+
+/** How many to-dos may fail alone before the rest waits for the next pass. */
+const failureLimit = 2;
+
+const createTaskReturnSender =
+  (
+    workspaceId: string,
+    headers: () => Record<string, string>,
+  ): TaskReturnSender =>
+  async (body, signal) => {
+    const sent = await returnTasks({
+      headers: headers(),
+      path: { workspaceId },
+      body,
+      signal,
+    });
+    return sent.error !== undefined || sent.data === undefined
+      ? { ok: false, problem: toProblem(sent.error, sent.response) }
+      : { ok: true, value: sent.data.results };
+  };
+
+export const taskOperations = (
+  workspaceId: string,
+  headers: () => Record<string, string>,
+) => ({
+  sendTask: createTaskSender(workspaceId, headers),
+  returnTasks: createTaskReturnSender(workspaceId, headers),
+});
+
+function writableRepeat({ pattern, ...rule }: RepeatRule) {
+  return {
+    ...rule,
+    pattern:
+      pattern.frequency === 'weekly'
+        ? { ...pattern, weekdays: [...pattern.weekdays] }
+        : pattern,
+  };
+}
+
+function bodyOf(
+  { task, completions, knownAt }: LostTask,
+  now: number,
+): ReturnTasksBody['tasks'][number] {
+  const elapsed = knownAt === null ? longestTime : now - Date.parse(knownAt);
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    due: task.due,
+    priority: task.priority,
+    assigneeId: task.assigneeId,
+    repeat: task.repeat && writableRepeat(task.repeat),
+    occurrenceId: task.occurrenceId,
+    position: task.position,
+    revision: task.revision,
+    state: task.state,
+    source: task.source,
+    reminders: [...task.reminders],
+    ...(task.createdAt !== undefined && { createdAt: task.createdAt }),
+    completions: completions.map(({ id, occurrenceId, due, completedAt }) => ({
+      id,
+      occurrenceId,
+      due,
+      completedAt,
+    })),
+    knownFor: Math.min(Math.max(elapsed, 0), longestTime),
+  };
+}
+
+type Sent =
+  | { readonly kind: 'settled'; readonly returned: number }
+  | { readonly kind: 'failed' | 'rejected' | 'stopped' }
+  | { readonly kind: 'ended'; readonly outcome: PushOutcome };
+
+/** What this pass did with the to-dos that the server lost. */
+export type TaskReturnRun = {
+  readonly outcome: PushOutcome;
+  /** The to-dos whose waiting commands must not go yet. */
+  readonly held: ReadonlySet<string>;
+};
+
+/** Gives back the to-dos that this device holds and the server lost. */
+export async function returnLostTasks(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  send: TaskReturnSender,
+  ctx: SyncContext,
+  confirmRead: PullChanges,
+): Promise<TaskReturnRun> {
+  const { history } = ctx;
+  const none: TaskReturnRun = { outcome: 'done', held: new Set() };
+  if (history === undefined || history.lostTasks === 'none') return none;
+  let waiting = await local.tasks.lost(accountId, workspaceId);
+  history.lostTasks = waiting.length === 0 ? 'none' : 'waits';
+  if (waiting.length === 0) return none;
+  const held = new Set(waiting.map(({ task }) => task.id));
+  if (history.mayWrite?.() === false) return { outcome: 'done', held };
+
+  const submit = async (group: readonly LostTask[]): Promise<Sent> => {
+    const tasks = group.map((item) => ({
+      ...item,
+      completions: item.completions.slice(0, completionLimit),
+    }));
+    const now = (ctx.clock ?? Date.now)();
+    const body = {
+      deviceId: local.deviceId,
+      tasks: tasks.map((item) => bodyOf(item, now)),
+    };
+    const sent = await sendUntilAnswer(ctx, (signal) => send(body, signal));
+    if (sent.answer === null)
+      return isServerFailure(sent.problem)
+        ? { kind: 'failed' }
+        : { kind: 'ended', outcome: 'deferred' };
+    if (sent.answer.ok) {
+      const results = sent.answer.value;
+      await local.tasks.settleLost(accountId, workspaceId, tasks, results);
+      for (const { taskId } of results) held.delete(taskId);
+      return {
+        kind: 'settled',
+        returned: results.filter(({ result }) => result === 'returned').length,
+      };
+    }
+    const { status, code } = sent.answer.problem;
+    if (status === 401) return { kind: 'ended', outcome: 'paused' };
+    // A request can reach an older replica during a rolling update.
+    if (code === routeNotFoundCode)
+      return { kind: 'ended', outcome: 'deferred' };
+    if (status === 403 || status === 404) {
+      const access = await confirmRead();
+      return access === 'done'
+        ? { kind: 'stopped' }
+        : { kind: 'ended', outcome: access };
+    }
+    if (status === 423 || code === 'account_locked') {
+      ctx.announce({ kind: 'account-locked' });
+      return { kind: 'stopped' };
+    }
+    if (group.length > 1) return { kind: 'rejected' };
+    await local.tasks.settleLost(
+      accountId,
+      workspaceId,
+      tasks,
+      tasks.map(({ task }) => ({ taskId: task.id, result: 'refused' })),
+    );
+    for (const { task } of tasks) held.delete(task.id);
+    return { kind: 'settled', returned: 0 };
+  };
+
+  let returned = 0;
+  let failures = 0;
+  const finish = (outcome: PushOutcome): TaskReturnRun => {
+    if (returned > 0) ctx.announce({ kind: 'tasks-returned', count: returned });
+    if (held.size === 0) history.lostTasks = 'none';
+    return { outcome, held };
+  };
+  while (waiting.length > 0) {
+    const groups: (readonly LostTask[])[] = [];
+    for (let start = 0; start < waiting.length; start += taskReturnLimit)
+      groups.push(waiting.slice(start, start + taskReturnLimit));
+    for (let group = groups.shift(); group; group = groups.shift()) {
+      const sent = await submit(group);
+      if (sent.kind === 'ended') return finish(sent.outcome);
+      if (sent.kind === 'stopped') return finish('done');
+      if (sent.kind === 'settled') returned += sent.returned;
+      // One bad to-do must not hold back the others of its group.
+      else if (group.length > 1) groups.unshift(...group.map((one) => [one]));
+      else if ((failures += 1) >= failureLimit) return finish('held');
+    }
+    const more = new Set(
+      waiting.flatMap(({ task, completions }) =>
+        completions.length > completionLimit && !held.has(task.id)
+          ? [task.id]
+          : [],
+      ),
+    );
+    waiting =
+      more.size === 0
+        ? []
+        : (await local.tasks.lost(accountId, workspaceId)).filter(({ task }) =>
+            more.has(task.id),
+          );
+  }
+  return finish(held.size > 0 ? 'held' : 'done');
+}
+
+/** Whether a to-do command waits, so a return must come before it. */
+export async function hasCommandToSend(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+): Promise<boolean> {
+  return (await local.tasks.list(accountId, workspaceId)).some(
+    ({ accepted, refusal, failed }) =>
+      !accepted && (refusal === null || failed !== undefined),
+  );
+}

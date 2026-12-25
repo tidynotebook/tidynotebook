@@ -152,6 +152,7 @@ export function useBackgroundSync(
         ownerId: syncSession.ownerId,
         lease: notices.gate,
         interval: notices.interval,
+        mayWrite: () => mayWriteNow.current(workspaceId),
         watchReturn: onPageReturn,
       });
       const unregisterWake = notices.register(workspaceId, () => {

@@ -1,0 +1,396 @@
+/** Checks which to-dos a device keeps when its server lost their newer state. */
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import type {
+  FrozenTaskItem,
+  Task,
+  TaskCompletion,
+  TaskFeedRecord,
+  TaskReturnResult,
+} from '@tidynotebook/core';
+import type {
+  LocalStore,
+  QueuedTaskCommand,
+  SnapshotFacts,
+} from '@tidynotebook/sync';
+import { openLocalStore } from '../index.ts';
+
+const place = ['me', 'area'] as const;
+const noon = Date.UTC(2026, 9, 3, 12);
+const at = (minutes: number) => new Date(noon + minutes * 60_000).toISOString();
+
+const taskOf = (id: string, fields: Partial<Task> = {}): Task => ({
+  id,
+  workspaceId: 'area',
+  title: id,
+  description: '',
+  priority: 4,
+  position: 'a',
+  revision: 1,
+  due: null,
+  repeat: null,
+  occurrenceId: `${id}-first`,
+  state: 'open',
+  assigneeId: null,
+  source: null,
+  reminders: [],
+  createdBy: 'me',
+  createdByGrant: null,
+  trashedAt: null,
+  trashToken: null,
+  ...fields,
+});
+
+const completionOf = (id: string, taskId: string): TaskCompletion => ({
+  id,
+  workspaceId: 'area',
+  taskId,
+  occurrenceId: `${taskId}-${id}`,
+  due: null,
+  completedAt: at(0),
+  completedBy: 'me',
+});
+
+const itemOf = (
+  task: Task,
+  ...completions: TaskCompletion[]
+): FrozenTaskItem => ({ kind: 'task', task, completions });
+
+async function openDevice(t: TestContext) {
+  const time = { minutes: 0 };
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+    now: () => noon + time.minutes * 60_000,
+  });
+  t.after(() => store.close());
+  return { store, time };
+}
+
+let snapshots = 0;
+/** Reads a snapshot of to-dos as the engine does. */
+async function takeSnapshot(
+  store: LocalStore,
+  cursor: string,
+  items: readonly FrozenTaskItem[],
+  facts: SnapshotFacts = {},
+): Promise<void> {
+  const token = `snapshot-${(snapshots += 1)}`;
+  const answers = (await store.tasks.list(...place)).filter(
+    ({ accepted }) => accepted !== undefined,
+  );
+  const base = await store.readCursor(...place);
+  await store.stageSnapshot(
+    ...place,
+    token,
+    [],
+    cursor,
+    base,
+    'engine',
+    items,
+    2,
+  );
+  await store.activateSnapshot(token, answers, facts);
+}
+
+/** Reads one page of the feed. An empty page proves the end. */
+async function readPage(
+  store: LocalStore,
+  cursor: string,
+  records: readonly TaskFeedRecord[] = [],
+  keepsLostTasks = false,
+): Promise<void> {
+  const answers = (await store.tasks.list(...place)).filter(
+    ({ accepted }) => accepted !== undefined,
+  );
+  assert.equal(
+    await store.applyRemoteChanges(
+      ...place,
+      records.map((taskRecord) => ({
+        file: null,
+        purgedFileId: null,
+        taskRecord,
+      })),
+      cursor,
+      await store.readCursor(...place),
+      2,
+      records.length === 0 ? answers : [],
+      undefined,
+      undefined,
+      keepsLostTasks,
+    ),
+    true,
+  );
+}
+
+const edit = (
+  mutationId: string,
+  taskId: string,
+  seenRevision: number,
+  fields: { title?: string; description?: string },
+): QueuedTaskCommand => ({
+  operation: 'updateTask',
+  taskId,
+  body: {
+    mutationId,
+    deviceId: 'device',
+    seenRevision,
+    command: { kind: 'edit', fields },
+  },
+});
+
+async function accept(
+  store: LocalStore,
+  mutationId: string,
+  task: Task,
+  completion?: TaskCompletion,
+): Promise<void> {
+  const entry = (await store.tasks.list(...place)).find(
+    (row) => row.mutationId === mutationId,
+  );
+  assert.ok(entry);
+  await store.tasks.settle(
+    ...place,
+    entry,
+    completion
+      ? { kind: 'completed', task, completion }
+      : { kind: 'applied', task, conflicts: [] },
+  );
+}
+
+const seenOf = async (store: LocalStore) =>
+  (await store.tasks.list(...place)).map(({ command }) =>
+    'seenRevision' in command.body ? command.body.seenRevision : null,
+  );
+
+const shownOf = async (store: LocalStore) => {
+  const { tasks, completions } = await store.tasks.readView(...place);
+  return {
+    titles: tasks.map(({ title }) => title).sort(),
+    completions: completions.map(({ id }) => id).sort(),
+  };
+};
+
+const settle = async (
+  store: LocalStore,
+  ...results: readonly TaskReturnResult[]
+) =>
+  store.tasks.settleLost(...place, await store.tasks.lost(...place), results);
+
+await test('the newer state stays in the list and waits until the server has it', async (t) => {
+  const { store, time } = await openDevice(t);
+  const [first, second] = ['one', 'two'].map((id) => completionOf(id, 'water'));
+  assert.ok(first && second);
+  const water = taskOf('water', { title: 'Water later', revision: 5 });
+  await takeSnapshot(store, '9', [
+    itemOf(water, first, second),
+    itemOf(taskOf('made')),
+    itemOf(taskOf('same')),
+    itemOf(taskOf('trashed', { trashedAt: at(0), trashToken: 'x' })),
+  ]);
+  time.minutes = 5;
+  await readPage(store, '9');
+  time.minutes = 9;
+  await takeSnapshot(
+    store,
+    '4',
+    [
+      itemOf(taskOf('water', { revision: 2 }), first),
+      itemOf(taskOf('same')),
+      itemOf(taskOf('trashed')),
+      itemOf(taskOf('other')),
+    ],
+    { isRestored: true },
+  );
+  assert.deepEqual(await shownOf(store), {
+    titles: ['Water later', 'made', 'other', 'same', 'trashed'],
+    completions: ['one', 'two'],
+  });
+  const lost = await store.tasks.lost(...place);
+  assert.deepEqual(
+    lost.map(({ task, completions, knownAt }) => [
+      task.id,
+      task.revision,
+      completions.map(({ id }) => id),
+      knownAt,
+    ]),
+    [
+      ['made', 1, [], at(5)],
+      ['water', 5, ['two'], at(5)],
+    ],
+  );
+
+  // An app that stopped here goes on later, also after another snapshot.
+  await readPage(store, '5', [
+    { kind: 'task', task: taskOf('water', { title: 'Old', revision: 3 }) },
+  ]);
+  await takeSnapshot(store, '6', [itemOf(taskOf('water', { revision: 3 }))], {
+    isRestored: false,
+  });
+  assert.deepEqual(
+    (await store.tasks.lost(...place)).map(({ task }) => task.title),
+    ['made', 'Water later'],
+  );
+
+  await settle(
+    store,
+    { taskId: 'made', result: 'purged' },
+    {
+      taskId: 'water',
+      result: 'returned',
+      task: { ...water, revision: 6 },
+      completionIds: ['two'],
+    },
+  );
+  assert.deepEqual(await store.tasks.lost(...place), []);
+  assert.deepEqual(await shownOf(store), {
+    titles: ['Water later'],
+    completions: ['two'],
+  });
+});
+
+await test('only accepted changes go back, and the waiting ones follow the new revision', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('rent'))]);
+  for (const [index, title] of ['Accepted', 'Waiting', 'Last'].entries())
+    await store.tasks.enqueue(
+      ...place,
+      edit(`edit-${index}`, 'rent', index + 1, { title }),
+    );
+  const accepted = taskOf('rent', { title: 'Accepted', revision: 2 });
+  await accept(store, 'edit-0', accepted);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  assert.deepEqual(
+    (await store.tasks.lost(...place)).map(({ task }) => task),
+    [accepted],
+  );
+  assert.deepEqual(await seenOf(store), [2, 3]);
+  await settle(store, {
+    taskId: 'rent',
+    result: 'returned',
+    task: { ...accepted, revision: 7 },
+  });
+  assert.deepEqual(await seenOf(store), [7, 8]);
+});
+
+await test('an edit of a part that another person changed since then gives a conflict', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'Mine', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  await store.tasks.enqueue(
+    ...place,
+    edit('about', 'plan', 6, { description: 'more' }),
+  );
+  await store.tasks.enqueue(
+    ...place,
+    edit('name', 'plan', 7, { title: 'My next name' }),
+  );
+  await takeSnapshot(
+    store,
+    '12',
+    [itemOf(taskOf('plan', { title: 'Theirs', revision: 8 }))],
+    { isRestored: true },
+  );
+  // The higher revision is the newer change of another person.
+  assert.deepEqual((await shownOf(store)).titles, ['Theirs']);
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, title: 'Theirs', priority: 1, revision: 9 },
+  });
+  assert.deepEqual(await seenOf(store), [9, 2]);
+});
+
+await test('an accepted change that the feed does not bring is kept', async (t) => {
+  const { store, time } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('call')), itemOf(taskOf('x'))]);
+  await readPage(store, '9');
+  await store.tasks.enqueue(...place, {
+    operation: 'completeTask',
+    taskId: 'call',
+    body: {
+      mutationId: 'done',
+      deviceId: 'device',
+      seenRevision: 1,
+      occurrenceId: 'call-first',
+      completionId: 'end',
+    },
+  });
+  await store.tasks.enqueue(...place, edit('back', 'x', 1, { title: 'X' }));
+  time.minutes = 3;
+  const call = taskOf('call', { state: 'completed', revision: 2 });
+  await accept(store, 'done', call, completionOf('end', 'call'));
+  const x = taskOf('x', { title: 'X', revision: 2 });
+  await accept(store, 'back', x);
+  await readPage(store, '10', [{ kind: 'task', task: x }], true);
+  time.minutes = 4;
+  await readPage(store, '10', [], true);
+  assert.deepEqual(await store.tasks.lost(...place), [
+    {
+      task: call,
+      completions: [completionOf('end', 'call')],
+      knownAt: at(3),
+    },
+  ]);
+  assert.deepEqual(await store.tasks.list(...place), []);
+});
+
+await test('with the option off, the snapshot replaces the to-dos', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('a', { revision: 4 }))]);
+  await takeSnapshot(store, '3', [itemOf(taskOf('b'))]);
+  assert.deepEqual((await shownOf(store)).titles, ['b']);
+  assert.deepEqual(await store.tasks.lost(...place), []);
+});
+
+await test('a to-do that the server cannot take stays on the device', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('odd'))]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  await settle(store, { taskId: 'odd', result: 'refused' });
+  assert.deepEqual(await store.tasks.lost(...place), []);
+  await takeSnapshot(store, '4', [], { isRestored: false });
+  assert.deepEqual((await shownOf(store)).titles, ['odd']);
+  assert.deepEqual(await store.tasks.lost(...place), []);
+});
+
+await test('completions over the limit of one request go with the next one', async (t) => {
+  const { store } = await openDevice(t);
+  const ids = ['one', 'two', 'three'];
+  const task = taskOf('run', { revision: 4 });
+  await takeSnapshot(store, '9', [
+    itemOf(task, ...ids.map((id) => completionOf(id, 'run'))),
+  ]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  const [lost] = await store.tasks.lost(...place);
+  assert.ok(lost);
+  const sent = { ...lost, completions: lost.completions.slice(0, 2) };
+  const [taken, refused] = sent.completions.map(({ id }) => id);
+  assert.ok(taken && refused);
+  await store.tasks.settleLost(
+    ...place,
+    [sent],
+    [{ taskId: 'run', result: 'returned', task, completionIds: [taken] }],
+  );
+  const left = ids.filter((id) => !sent.completions.some((c) => c.id === id));
+  assert.deepEqual(
+    (await store.tasks.lost(...place)).map(({ completions }) =>
+      completions.map(({ id }) => id),
+    ),
+    [left],
+  );
+  assert.deepEqual((await shownOf(store)).completions, [taken, ...left].sort());
+});
+
+await test('a sign-out keeps the to-dos that only this device has', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [itemOf(taskOf('only here'))]);
+  await takeSnapshot(store, '3', [], { isRestored: true });
+  assert.deepEqual(await store.clearIdleAccounts('someone else'), ['me']);
+  const copies = await store.workspaceAccessCopies(...place);
+  assert.deepEqual(
+    copies.map(({ path }) => path),
+    ['only here'],
+  );
+});

@@ -69,32 +69,35 @@ export function savesWaitingWords(
   };
 }
 
-/** `savesWaitingWords` for the engine of the open workspace. */
+/** The options of the engine of the open workspace, with `savesWaitingWords`. */
 export function useWaitingWords(
   store: LocalStore | null,
   accountId: string | null,
   workspaceId: string | null,
-): (announce: Announce, signal: AbortSignal) => Announce {
+): (
+  announce: Announce,
+  signal: AbortSignal,
+) => { readonly announce: Announce; readonly mayWrite: () => boolean } {
   const notices = useContext(NoticesContext);
   const mayWrite = useRef(false);
   mayWrite.current = useMayWrite(workspaceId);
   return useCallback(
-    (announce, signal) =>
-      store === null ||
-      accountId === null ||
-      workspaceId === null ||
-      notices === null
-        ? announce
-        : savesWaitingWords(
-            store,
-            { accountId, workspaceId },
-            {
-              gate: notices.gate,
-              mayWrite: () => mayWrite.current,
-              signal,
-              isOpen: true,
-            },
-          )(announce),
+    (announce, signal) => {
+      const mayWriteNow = () => mayWrite.current;
+      if (
+        store === null ||
+        accountId === null ||
+        workspaceId === null ||
+        notices === null
+      )
+        return { announce, mayWrite: mayWriteNow };
+      const saving = savesWaitingWords(
+        store,
+        { accountId, workspaceId },
+        { gate: notices.gate, mayWrite: mayWriteNow, signal, isOpen: true },
+      );
+      return { announce: saving(announce), mayWrite: mayWriteNow };
+    },
     [store, accountId, workspaceId, notices],
   );
 }

@@ -9,8 +9,14 @@ import {
 } from '@tidynotebook/core';
 import { FakeStore } from '../test-data/fake-store.ts';
 import { createSyncEngine, type EngineOperations } from './engine.ts';
-import type { CommitResult, SyncContext, SyncNotice } from './queue.ts';
+import type {
+  CommitResult,
+  ServerHistory,
+  SyncContext,
+  SyncNotice,
+} from './queue.ts';
 import { pushQueue } from './queue.ts';
+import type { LostTask } from './task-returns.ts';
 import {
   pullNew,
   pullPages,
@@ -19,6 +25,31 @@ import {
 } from './snapshot.ts';
 
 const place = ['account-1', 'workspace-1'] as const;
+
+const lostTask: LostTask = {
+  knownAt: null,
+  completions: [],
+  task: {
+    id: 'call',
+    workspaceId: place[1],
+    title: 'Call',
+    description: '',
+    priority: 4,
+    position: 'a',
+    revision: 2,
+    due: null,
+    repeat: null,
+    occurrenceId: 'first',
+    state: 'open',
+    assigneeId: null,
+    source: null,
+    reminders: [],
+    createdBy: 'me',
+    createdByGrant: null,
+    trashedAt: null,
+    trashToken: null,
+  },
+};
 const key = place.join('/');
 
 type Changes = Awaited<ReturnType<SnapshotNetwork['changes']>>;
@@ -353,11 +384,18 @@ for (const [status, code] of [
   });
 
 await test('the engine asks nothing until both sides follow the history', async () => {
-  for (const [followsHistory, cursorMarks, versionChecks, mark] of [
-    [true, true, true, 'none'],
-    [true, false, true, undefined],
-    [true, true, false, undefined],
-    [false, true, true, undefined],
+  for (const [
+    followsHistory,
+    cursorMarks,
+    versionChecks,
+    taskReturns,
+    mark,
+  ] of [
+    [true, true, true, true, 'none'],
+    [true, false, true, true, undefined],
+    [true, true, false, true, undefined],
+    [true, true, true, false, undefined],
+    [false, true, true, true, undefined],
   ] as const) {
     const store = storeAt('5');
     store.savesOnWay = versionsOf('save');
@@ -384,6 +422,7 @@ await test('the engine asks nothing until both sides follow the history', async 
             versions: [syncProtocolVersion],
             cursorMarks,
             versionChecks,
+            taskReturns,
           },
         }),
     };
@@ -408,5 +447,98 @@ await test('the engine asks nothing until both sides follow the history', async 
         ? [{ mark: '1-5', isRestored: false, lostRevisions: new Set() }]
         : [{}],
     );
+  }
+});
+
+await test('a restored server gets the to-dos back in the next pass, without a new wake', async () => {
+  const store = storeAt('9');
+  store.marks.set(key, '1-old');
+  const { network } = serverAt('4', (cursor, mark) =>
+    mark === '1-old' ? refused(410, 'history_replaced') : emptyPage(cursor),
+  );
+  const activate = store.activateSnapshot.bind(store);
+  store.activateSnapshot = async (...args) => {
+    const sentBack = await activate(...args);
+    store.lostTasks = [lostTask];
+    return sentBack;
+  };
+  const returned: string[] = [];
+  const { promise: isBack, resolve } = Promise.withResolvers<void>();
+  const engine = createSyncEngine(store, ...place, {
+    followsHistory: true,
+    sleep: (ms, signal) =>
+      ms === 15_000
+        ? new Promise((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('end')));
+          })
+        : Promise.resolve(),
+    announce: ({ kind }) => {
+      if (kind === 'tasks-returned') resolve();
+    },
+    operations: {
+      ...network,
+      prepareCommit: () => Promise.reject(new Error('unexpected')),
+      commit: () => Promise.reject(new Error('unexpected')),
+      mutationReceipt: () => Promise.reject(new Error('unexpected')),
+      sendTask: () => Promise.reject(new Error('unexpected')),
+      returnTasks: ({ tasks }) => {
+        returned.push(...tasks.map(({ id }) => id));
+        return Promise.resolve({
+          ok: true,
+          value: tasks.map(({ id }) => ({ taskId: id, result: 'returned' })),
+        });
+      },
+      verifySession: () =>
+        Promise.resolve({ ok: true, value: { accountId: place[0] } }),
+      syncProtocol: () =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            versions: [syncProtocolVersion],
+            cursorMarks: true,
+            versionChecks: true,
+            taskReturns: true,
+          },
+        }),
+    },
+  });
+  const running = engine.run(new AbortController().signal);
+  await isBack;
+  engine.stop();
+  await running;
+  assert.deepEqual(returned, ['call']);
+});
+
+await test('only an accepted command that the feed left out makes the engine look for lost to-dos', async () => {
+  const entry = {
+    sequence: 1,
+    mutationId: 'edit',
+    digest: 'digest',
+    refusal: null,
+    conflicts: [],
+    command: {
+      operation: 'restoreTask' as const,
+      taskId: 'call',
+      body: { mutationId: 'edit', deviceId: 'device', seenRevision: 1 },
+    },
+    accepted: {
+      kind: 'applied' as const,
+      task: lostTask.task,
+      conflicts: [],
+    },
+  };
+  for (const isRead of [true, false]) {
+    const store = storeAt('5');
+    let lists = 0;
+    store.tasks.list = () => {
+      lists += 1;
+      return Promise.resolve(isRead && lists > 1 ? [] : [entry]);
+    };
+    const { network } = serverAt('5', (cursor) => emptyPage(cursor, '1-5'));
+    const history: ServerHistory = { isUnchecked: true };
+    const { ctx } = contextOf({ history });
+    const { more } = await pullPages(store, ...place, network, ctx);
+    assert.equal(more, !isRead);
+    assert.equal(history.lostTasks, isRead ? undefined : 'waits');
   }
 });

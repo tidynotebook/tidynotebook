@@ -1,6 +1,6 @@
 import { LocalStorageError } from '@tidynotebook/sync';
 import type { FrozenTaskItem, TaskFeedRecord } from '@tidynotebook/core';
-import type { Tables } from '../database.ts';
+import type { SnapshotRow, Tables } from '../database.ts';
 
 export type TaskPartition = {
   serverOrigin: string;
@@ -9,11 +9,19 @@ export type TaskPartition = {
 };
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
 
+/**
+ * Finds the to-dos that must stay when the `served` ones replace the rows, and
+ * answers the function that writes them after that.
+ */
+export type LostTaskKeeper = (
+  served: readonly FrozenTaskItem[],
+) => Promise<() => Promise<void>>;
+
 export async function replaceTaskMirror(
   tables: Tables,
   partition: TaskPartition,
-  token: string,
-  expected: number,
+  { token, taskCount = 0 }: Pick<SnapshotRow, 'token' | 'taskCount'>,
+  keepLost?: LostTaskKeeper,
 ) {
   const key = [
     partition.serverOrigin,
@@ -24,8 +32,9 @@ export async function replaceTaskMirror(
     .where('[serverOrigin+accountId+workspaceId+token]')
     .equals([...key, token]);
   const items = await staged.toArray();
-  if (items.length !== expected)
+  if (items.length !== taskCount)
     throw new LocalStorageError('aborted', 'The task snapshot is incomplete.');
+  const writeLost = await keepLost?.(items.map(({ item }) => item));
   await tables.tasks.where(partitionIndex).equals(key).delete();
   await tables.completions.where(partitionIndex).equals(key).delete();
   for (const { item } of items) {
@@ -36,6 +45,7 @@ export async function replaceTaskMirror(
         completion,
       });
   }
+  await writeLost?.();
   await staged.delete();
 }
 
@@ -74,7 +84,11 @@ export async function applyTaskRecord(
         record.task.id,
       ]);
       if (!previous || record.task.revision >= previous.task.revision)
-        await tables.tasks.put({ ...partition, task: record.task });
+        await tables.tasks.put({
+          ...previous,
+          ...partition,
+          task: record.task,
+        });
       break;
     }
     case 'task_completion':

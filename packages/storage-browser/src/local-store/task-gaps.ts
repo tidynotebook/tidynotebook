@@ -246,6 +246,68 @@ export async function followAnswer(
   }
 }
 
+/** The later requests of one to-do, in order. */
+const waitingOf = (tables: Tables, partition: TaskPartition, taskId: string) =>
+  tables.taskQueue
+    .where('[serverOrigin+accountId+workspaceId]')
+    .equals([
+      partition.serverOrigin,
+      partition.accountId,
+      partition.workspaceId,
+    ])
+    .filter(
+      (row) =>
+        row.refusal === null && !row.accepted && taskOf(row.command) === taskId,
+    )
+    .sortBy('sequence');
+
+/**
+ * Moves the revisions that the waiting commands of a to-do name, after the
+ * server took back the state `device` as `stored`.
+ *
+ * The server can keep a field that somebody changed after its restore. The
+ * person did not see that change, so an edit of such a field names an early
+ * revision and the server reports a conflict.
+ */
+export async function followReturn(
+  tables: Tables,
+  partition: TaskPartition,
+  device: Task,
+  stored: Task,
+): Promise<void> {
+  const moved = stored.revision - device.revision;
+  const [before, after] = [device, stored].map(
+    (task) => new Map<string, unknown>(Object.entries(task)),
+  );
+  const isUnseen = (field: string): boolean =>
+    JSON.stringify(before?.get(field)) !== JSON.stringify(after?.get(field));
+  const undone = new Set<string>();
+  for (const [index, row] of (
+    await waitingOf(tables, partition, device.id)
+  ).entries()) {
+    if (row.follows !== undefined) undone.add(row.follows);
+    const seen = seenOf(row.command);
+    if (seen === undefined) continue;
+    const next = editedFields(row.command)?.some(isUnseen)
+      ? 1 + index
+      : Math.max(seen + moved, 1);
+    if (next !== seen) await nameRevision(tables, row, next);
+  }
+  for (const mutationId of undone) {
+    const receipt = await tables.taskReceipts.get([
+      partition.serverOrigin,
+      partition.accountId,
+      partition.workspaceId,
+      mutationId,
+    ]);
+    if (receipt?.revision !== undefined)
+      await tables.taskReceipts.put({
+        ...receipt,
+        revision: receipt.revision + moved,
+      });
+  }
+}
+
 /**
  * The task that this device last read, when it holds the change of a command
  * that failed. The server can store a change and still answer that it failed.

@@ -11,6 +11,7 @@ import {
   validateRecovery,
 } from '../../migrations.ts';
 import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
 import {
   draftHoldsWork,
   matchesPartition,
@@ -165,7 +166,7 @@ async function addDocuments(
   }
 }
 
-/** The task changes that the server has not accepted. */
+/** The task changes that the server has not accepted, or that it lost. */
 async function addTaskChanges(
   ctx: LocalStoreContext,
   accountId: string,
@@ -188,6 +189,17 @@ async function addTaskChanges(
       text: JSON.stringify(row.command, null, 2),
     });
   }
+  for (const { lost } of await lostTaskRows(
+    tables,
+    serverOrigin,
+    accountId,
+    workspaceId,
+  ))
+    add({
+      identity: lost.task.id,
+      path: lost.task.title,
+      text: JSON.stringify(lost.task, null, 2),
+    });
 }
 
 /**
