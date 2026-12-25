@@ -332,7 +332,7 @@ export function createFileActionsSlice(
               state.parentId,
             );
             const { save, restoredFrom } = await saveOfAction(
-              tables,
+              ctx,
               { ...partition, fileId: state.fileId },
               action,
               file,

@@ -12,8 +12,8 @@ import {
 } from '@tidynotebook/core';
 import { readDocumentText } from '@tidynotebook/note-document';
 import { LocalStorageError, type QueueEntry } from '@tidynotebook/sync';
-import { guard, type FileRow, type Tables } from '../database.ts';
-import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { guard, type FileRow } from '../database.ts';
+import { validateAcceptedFile } from '../migrations.ts';
 import { endChoicesOfLiveNotes } from './deleted-words.ts';
 import {
   deletionSave,
@@ -24,7 +24,7 @@ import {
 } from './documents.ts';
 import type { FileState, PlannedAction } from './file-actions.ts';
 import { createFilesSlice } from './files.ts';
-import { queueRowsOf } from './parked.ts';
+import { deletionToEnd, queueRowsOf } from './parked.ts';
 import type { LocalStoreContext } from './shared.ts';
 
 /** The parts of a whole-file action that a restore uses. */
@@ -73,20 +73,30 @@ function refuseAbsentNote(): never {
  * The caller runs inside the transaction of the action.
  */
 export async function saveOfAction(
-  tables: Tables,
+  ctx: LocalStoreContext,
   key: DocumentKey,
-  { text, restoredEpoch }: PlannedAction,
+  { state, deleted, text, restoredEpoch }: PlannedAction,
   file: FileRow | null,
   parentId: string | null,
 ): Promise<{
   readonly save: DocumentSave;
   readonly restoredFrom: string | null;
 }> {
+  const { tables } = ctx;
   const noteExists = (file?.acceptedHeadRevisionId ?? null) !== null;
   if (restoredEpoch === undefined)
     return {
       save: await deletionSave(tables, key, noteExists),
-      restoredFrom: null,
+      restoredFrom:
+        deleted || parentId === state.parentId
+          ? null
+          : await deletionToEnd(
+              ctx,
+              key.accountId,
+              key.workspaceId,
+              key.fileId,
+              parentId,
+            ),
     };
   const frozen = await freezeDocument(
     tables,
@@ -139,16 +149,19 @@ async function isTrashedElsewhere(
   return file.acceptedHeadRevisionId !== null && file.acceptedPath === null;
 }
 
-/** Whether this device holds a version of the note from before its deletion. */
-async function holdsLiveVersion(
+/**
+ * Whether this device made a version of the note, also only its deletion. It
+ * then showed the note live, so an empty text is the text of the note.
+ */
+async function madeVersion(
   { tables }: LocalStoreContext,
   { serverOrigin, accountId, workspaceId, fileId }: DocumentKey,
 ): Promise<boolean> {
-  const versions: unknown[] = await tables.checkpoints
+  const versions = await tables.checkpoints
     .where('[serverOrigin+accountId+workspaceId+fileId]')
     .equals([serverOrigin, accountId, workspaceId, fileId])
-    .toArray();
-  return versions.some((version) => !validateCheckpoint(version).deleted);
+    .count();
+  return versions > 0;
 }
 
 /**
@@ -174,7 +187,7 @@ async function readTrashed(
   const row = await readDocumentRow(ctx.tables, key);
   if (row === null || state.parentId === null) refuseAbsentNote();
   const text = readDocumentText(row.bytes);
-  if (text === '' && !(await holdsLiveVersion(ctx, key))) refuseAbsentNote();
+  if (text === '' && !(await madeVersion(ctx, key))) refuseAbsentNote();
   return { state, text, epoch: row.epoch };
 }
 

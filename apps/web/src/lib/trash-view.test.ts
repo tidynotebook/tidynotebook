@@ -101,6 +101,30 @@ await test('a removed note stays out while both sources still hold it', () => {
   assert.deepEqual(items, []);
 });
 
+await test('a note that is live on this device is not in Trash', () => {
+  const items = mergeTrash(
+    [
+      {
+        fileId: first,
+        path: 'back.md',
+        deletedAt: '2026-09-19T09:00:00.000Z',
+      },
+    ],
+    [
+      {
+        fileId: first,
+        path: 'back.md',
+        deleted: false,
+        updatedAt: '2026-09-19T10:00:00.000Z',
+        acceptedHeadRevisionId: 'gone',
+        localHeadRevisionId: 'restore',
+      },
+    ],
+  );
+
+  assert.deepEqual(items, []);
+});
+
 await test('deleted note rows have one named space between them', () => {
   const classes = trashListClassName.split(' ');
 

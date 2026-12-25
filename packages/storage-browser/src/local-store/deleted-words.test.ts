@@ -616,7 +616,6 @@ for (const [name, order] of [
   await test(`the person deletes the note for good here ${name}: nothing stays`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
-    await d.save('Text mine');
     await d.feed('trash', '', null);
     const tab = await d.open();
     await d.store.setDeletedHere(...place, ['note'], true);
@@ -629,15 +628,17 @@ for (const [name, order] of [
   });
 
 for (const hearsOfTrash of [true, false])
-  await test(`the person deletes a note for good that this device still holds as live, with Trash news: ${hearsOfTrash}`, async (t) => {
+  await test(`a note that this device holds as live, or that has a save that waits, takes no choice, with Trash news: ${hearsOfTrash}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.save('Text mine');
-    await d.store.setDeletedHere(...place, ['note'], true);
     if (hearsOfTrash) await d.feed('trash', '', null);
+    assert.deepEqual(
+      await d.store.setDeletedHere(...place, ['note'], true),
+      [],
+    );
     await d.deleted();
-    assert.deepEqual(await d.kept(), []);
-    assert.doesNotMatch(await d.onDevice(), /mine/);
+    assert.deepEqual(await d.kept(), keptAs('Text mine'));
   });
 
 for (const [name, undo] of [
@@ -672,9 +673,7 @@ for (const [name, undo] of [
 await test('the answer of the server removes each text of the notes', async (t) => {
   const d = await device(t);
   await d.type('Text mine');
-  await d.save('Text mine');
-  const twin = { fileId: 'twin', path: 'Twin.md' };
-  await d.store.cacheServerNote(...place, { ...(await d.live()), ...twin });
+  await d.feed('trash', '', null);
   await d.store.setDeletedHere(...place, ['note', 'twin'], true);
   await d.store.forgetPurgedFiles(...place, ['note', 'twin']);
   assert.deepEqual(await d.kept(), []);
@@ -684,6 +683,7 @@ await test('the answer of the server removes each text of the notes', async (t) 
 await test('a live version of another note ends no choice', async (t) => {
   const d = await device(t);
   await d.type('Text mine');
+  await d.feed('trash', '', null);
   await d.store.setDeletedHere(...place, ['note'], true);
   await d.store.cacheServerNote(...place, {
     ...(await d.live()),

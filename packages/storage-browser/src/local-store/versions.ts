@@ -59,6 +59,7 @@ import {
   validateContent,
   validateDraft,
 } from '../migrations.ts';
+import { placeOfNextSave } from './parked.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -66,7 +67,6 @@ import {
   expectedHeadOfNextSave,
   nextCheckpointSequence,
   nextQueueSequence,
-  parentOfNextSave,
   pathOfFile,
   pathOfSave,
   type LocalStoreContext,
@@ -531,10 +531,9 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           // A parked save holds no revision on the server, so the save names
           // the nearest revision of its chain that is not parked, and carries
           // the parked work with its own.
-          const parentId = await parentOfNextSave(
+          const { parentId, restoredFrom } = await placeOfNextSave(
             ctx,
-            accountId,
-            workspaceId,
+            draft,
             anchor,
           );
           const parents = parentId === null ? [] : [parentId];
@@ -611,7 +610,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                 content: { kind: 'markdown', document: folded.save },
                 clientTime,
                 message,
-                restoredFrom: null,
+                restoredFrom,
               },
             ],
           };

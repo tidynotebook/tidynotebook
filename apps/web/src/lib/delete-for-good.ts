@@ -34,7 +34,8 @@ export type DeletedForGood = {
 /**
  * Deletes notes for good. This device notes the choice before each request, so
  * it does not keep unsent words that the person deletes here. After no clear
- * answer the choice stays, because the server can have deleted the notes.
+ * answer the choice stays, because the server can have deleted the notes. A
+ * note that is live on this device stays on the server too.
  */
 export async function deleteForGood(
   { store, accountId, workspaceId }: Place,
@@ -43,22 +44,26 @@ export async function deleteForGood(
 ): Promise<DeletedForGood> {
   const deletedIds = new Set<string>();
   let refusal: DeletedForGood['refusal'] = null;
-  const note = (ids: readonly string[], isDeleted: boolean): Promise<void> =>
+  const note = (
+    ids: readonly string[],
+    isDeleted: boolean,
+  ): Promise<readonly string[]> =>
     store === null || ids.length === 0
-      ? Promise.resolve()
+      ? Promise.resolve(ids)
       : store
           .setDeletedHere(accountId, workspaceId, ids, isDeleted)
-          .catch(() => {
-            // The deletion goes on. At worst, unsent words stay in Needs
-            // attention.
-          });
+          // The deletion goes on. At worst, unsent words stay in Needs
+          // attention.
+          .catch(() => ids);
   for (
     let index = 0;
     index < fileIds.length && refusal === null;
     index += purgeBatchSize
   ) {
-    const batch = fileIds.slice(index, index + purgeBatchSize);
-    await note(batch, true);
+    const batch = [
+      ...(await note(fileIds.slice(index, index + purgeBatchSize), true)),
+    ];
+    if (batch.length === 0) continue;
     const { data, error } = await purge({
       mutationId: generateUUID(),
       fileIds: batch,

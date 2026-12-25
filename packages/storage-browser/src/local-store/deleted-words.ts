@@ -492,13 +492,32 @@ export async function forgetUnlisted(
     await writeDocumentRow(tables, { ...row, unversioned: undefined });
 }
 
+/** The notes that are live on this device, or that have a save that waits. */
+async function notesInUse(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const inUse = new Set<string>();
+  const files: unknown[] = await ctx.tables.acceptedFiles.bulkGet(
+    fileIds.map((fileId) => [ctx.serverOrigin, accountId, workspaceId, fileId]),
+  );
+  for (const stored of files) {
+    if (stored === undefined) continue;
+    const file = validateAcceptedFile(stored);
+    if (!file.deleted) inUse.add(file.fileId);
+  }
+  for (const { state, input } of await queueRowsOf(ctx, accountId, workspaceId))
+    if (state !== 'conflict')
+      for (const { fileId } of input.revisions) inUse.add(fileId);
+  return inUse;
+}
+
 export type DeletedWords = Pick<LocalStore, 'setDeletedHere' | 'unlistedNotes'>;
 
-export function createDeletedWords({
-  serverOrigin,
-  db,
-  tables,
-}: LocalStoreContext): DeletedWords {
+export function createDeletedWords(ctx: LocalStoreContext): DeletedWords {
+  const { serverOrigin, db, tables } = ctx;
   return {
     unlistedNotes: (accountId, workspaceId) =>
       guard('finding the notes that are not listed', () =>
@@ -534,14 +553,34 @@ export function createDeletedWords({
 
     setDeletedHere: (accountId, workspaceId, fileIds, isDeleted) =>
       guard('noting a permanent deletion of this device', () =>
-        db.transaction('rw', tables.preferences, async () => {
-          const place = { serverOrigin, accountId, workspaceId };
-          const keys = fileIds.map((fileId) => choiceKey(place, fileId));
-          if (!isDeleted) return tables.preferences.bulkDelete(keys);
-          await tables.preferences.bulkPut(
-            keys.map(([, , , name]) => ({ ...place, name, value: '' })),
-          );
-        }),
+        db.transaction(
+          'rw',
+          [tables.preferences, tables.acceptedFiles, tables.queue],
+          async (): Promise<readonly string[]> => {
+            const place = { serverOrigin, accountId, workspaceId };
+            const keysOf = (ids: readonly string[]) =>
+              ids.map((fileId) => choiceKey(place, fileId));
+            if (!isDeleted) {
+              await tables.preferences.bulkDelete(keysOf(fileIds));
+              return fileIds;
+            }
+            const inUse = await notesInUse(
+              ctx,
+              accountId,
+              workspaceId,
+              fileIds,
+            );
+            const taken = fileIds.filter((fileId) => !inUse.has(fileId));
+            await tables.preferences.bulkPut(
+              keysOf(taken).map(([, , , name]) => ({
+                ...place,
+                name,
+                value: '',
+              })),
+            );
+            return taken;
+          },
+        ),
       ),
   };
 }

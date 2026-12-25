@@ -788,8 +788,12 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(true);
   }
 
-  setDeletedHere(): Promise<void> {
-    return Promise.resolve();
+  setDeletedHere(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+  ): Promise<readonly string[]> {
+    return Promise.resolve(fileIds);
   }
 
   forgetPurgedFiles(

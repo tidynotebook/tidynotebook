@@ -1775,13 +1775,17 @@ export type LocalStore = {
    * the server refused it. The words of such a file are not kept. The note
    * comes before the request, because the feed can bring the deletion before
    * the answer, and another tab can read that feed.
+   *
+   * Answers the files that took the note. A file that is live on this device,
+   * for example after a restore that waits, or that has a save that waits,
+   * takes no choice, and the caller must not delete it.
    */
   setDeletedHere(
     accountId: string,
     workspaceId: string,
     fileIds: readonly string[],
     isDeleted: boolean,
-  ): Promise<void>;
+  ): Promise<readonly string[]>;
 
   /** Closes the database connection. A schema upgrade needs every tab to. */
   close(): Promise<void>;

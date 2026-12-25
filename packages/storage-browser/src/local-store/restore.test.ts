@@ -20,8 +20,8 @@ import { openLocalStore } from './index.ts';
 const place = ['me', 'area'] as const;
 const note = [...place, 'note'] as const;
 
-/** The note `Plan.md` with the text `Text`, which the server holds. */
-async function heldNote(t: TestContext) {
+/** The note `Plan.md` with one text, which the server holds. */
+async function heldNote(t: TestContext, text = 'Text') {
   const indexedDB = new IDBFactory();
   const open = async () => {
     const store = await openLocalStore('https://notes.example.test', {
@@ -32,7 +32,7 @@ async function heldNote(t: TestContext) {
     return store;
   };
   const store = await open();
-  let mine = startDocument('Text');
+  let mine = startDocument(text);
   let sequence = 0;
   let cursor = 0;
   await store.cacheServerNote(...place, {
@@ -40,8 +40,8 @@ async function heldNote(t: TestContext) {
     path: 'Plan.md',
     kind: 'note',
     revisionId: 'head',
-    digest: await contentDigest('Text'),
-    text: 'Text',
+    digest: await contentDigest(text),
+    text,
     document: mine,
     epoch: 1,
   });
@@ -100,6 +100,18 @@ async function heldNote(t: TestContext) {
   };
   const restore = async (): Promise<QueueEntry> =>
     (await store.restoreFile(...note)) ?? assert.fail('Nothing came back.');
+  /** Types a text in the open note and saves it as a version. */
+  const save = async (words: string, baseRevisionId: string) => {
+    await type(words);
+    const saved = await store.checkpoint(
+      { ...draft(words), baseRevisionId },
+      null,
+      { kind: 'document', epoch: 1 },
+    );
+    return saved ?? assert.fail('The words are in no save.');
+  };
+  const refuse = ({ input }: QueueEntry, errorCode = 'quota') =>
+    store.markConflict('me', input.mutationId, { errorCode });
   const shown = async (from = store) => {
     const files = await from.listLocalFiles(...place);
     const file = files.find(({ fileId }) => fileId === 'note');
@@ -125,6 +137,8 @@ async function heldNote(t: TestContext) {
     accept,
     trash,
     restore,
+    save,
+    refuse,
     shown,
     waiting,
   };
@@ -334,7 +348,114 @@ for (const [name, refuse] of [
       head: 'head',
     });
     assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+    // The restore already took the deletion back, so nobody must decide on it.
+    assert.deepEqual(await store.listLocalConflicts(...place), []);
   });
+
+for (const action of ['Discard', 'Retry'] as const)
+  for (const order of ['before', 'after'] as const)
+    await test(`${action} works for words typed ${order} the refusal of a restore`, async (t) => {
+      const { store, accept, trash, restore, save, refuse, shown, waiting } =
+        await heldNote(t);
+      const deletion = await trash();
+      await accept(deletion);
+      const back = await restore();
+      if (order === 'after') await refuse(back);
+      const later = await save('Text and words', idOf(back));
+      if (order === 'before') await refuse(back);
+      const next = (await waiting()).at(-1);
+      assert.deepEqual(
+        [next?.parents, next?.restoredFrom],
+        [[idOf(deletion)], idOf(deletion)],
+      );
+      await refuse(later);
+      const { mutationId } = later.input;
+      assert.deepEqual(
+        (await store.listLocalConflicts(...place)).map(
+          (conflict) => conflict.mutationId,
+        ),
+        [mutationId],
+      );
+      if (action === 'Discard')
+        await store.discardQueueEntry('me', mutationId, 'drop');
+      else
+        assert.deepEqual(
+          await store.takeParked(...place, {
+            mutationId,
+            fileId: 'note',
+            recoveryId: 'none',
+          }),
+          { kind: 'restore' },
+        );
+      assert.deepEqual((await shown()).slice(0, 2), ['Plan.md', true]);
+      assert.deepEqual(await waiting(), []);
+      await restore();
+      assert.deepEqual(await shown(), ['Plan.md', false, 'Text and words']);
+    });
+
+await test('a refused save that was on its way stays a restore', async (t) => {
+  const { store, accept, trash, restore, save, refuse, shown } =
+    await heldNote(t);
+  await accept(await trash());
+  const back = await restore();
+  const later = await save('Text and words', idOf(back));
+  await store.markSending('me', later.input.mutationId, 'digest');
+  await refuse(back);
+  await refuse(later);
+  await store.discardQueueEntry('me', later.input.mutationId, 'drop');
+  assert.deepEqual((await shown()).slice(0, 2), ['Plan.md', true]);
+});
+
+for (const order of ['before', 'after'] as const)
+  await test(`a rename ${order} the refusal of a restore brings the note back`, async (t) => {
+    const { store, accept, trash, restore, refuse, shown, waiting } =
+      await heldNote(t);
+    const deletion = await trash();
+    await accept(deletion);
+    const back = await restore();
+    const move = () =>
+      store.moveFiles(...place, [{ fileId: 'note', toPath: 'Moved.md' }]);
+    if (order === 'before') await move();
+    await refuse(back);
+    if (order === 'after') await move();
+    assert.equal((await waiting()).at(-1)?.restoredFrom, idOf(deletion));
+    assert.deepEqual(
+      await store.takeParked(...place, {
+        mutationId: back.input.mutationId,
+        fileId: 'note',
+        recoveryId: 'none',
+      }),
+      { kind: 'restore' },
+    );
+    assert.equal(await store.restoreFile(...note), null);
+    assert.deepEqual(await shown(), ['Moved.md', false, 'Text']);
+    assert.deepEqual(
+      (await waiting()).map(({ path, restoredFrom }) => [path, restoredFrom]),
+      [['Moved.md', idOf(deletion)]],
+    );
+  });
+
+await test('an empty note comes back', async (t) => {
+  const { accept, trash, restore, shown } = await heldNote(t, '');
+  await accept(await trash());
+  await restore();
+  assert.deepEqual(await shown(), ['Plan.md', false, '']);
+});
+
+await test('a live note takes no choice to delete it for good', async (t) => {
+  const { store, accept, trash, restore, refuse } = await heldNote(t);
+  const choose = () =>
+    store.setDeletedHere(...place, ['note', 'elsewhere'], true);
+  assert.deepEqual(await choose(), ['elsewhere']);
+  const deletion = await trash();
+  assert.deepEqual(await choose(), ['elsewhere']);
+  await accept(deletion);
+  assert.deepEqual(await choose(), ['note', 'elsewhere']);
+  const back = await restore();
+  assert.deepEqual(await choose(), ['elsewhere']);
+  await refuse(back);
+  assert.deepEqual(await choose(), ['elsewhere']);
+});
 
 for (const action of ['Discard', 'Retry'] as const)
   await test(`${action} of a refused restore puts the note back in Trash`, async (t) => {
