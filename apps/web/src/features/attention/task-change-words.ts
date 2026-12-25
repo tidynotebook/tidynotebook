@@ -2,11 +2,14 @@ import type { TaskEditField } from '@tidynotebook/core';
 import {
   lostTaskRefusal,
   type QueuedTaskCommand,
+  type TaskDirectoryMember,
   type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import { dayLabel } from '../tasks/date-labels.ts';
 import { repeatLabel } from '../tasks/repeat-label.ts';
 import { lineEdits } from './merge-lines.ts';
+
+type Members = readonly TaskDirectoryMember[];
 
 type Fields = Partial<
   Pick<
@@ -43,8 +46,10 @@ function descriptionLines(description: string, before: string | undefined) {
 /** What the person typed or chose, one line for each field. */
 function fieldLines(
   { title, description, due, priority, assigneeId, repeat }: Fields,
+  members: Members,
   before?: string,
 ): readonly string[] {
+  const assignee = members.find(({ accountId }) => accountId === assigneeId);
   return [
     ...(title === undefined ? [] : [`Name: ${title}`]),
     ...(description === undefined ? [] : descriptionLines(description, before)),
@@ -58,29 +63,39 @@ function fieldLines(
     ...(priority === undefined ? [] : [`Priority: P${String(priority)}`]),
     ...(assigneeId === undefined
       ? []
-      : [assigneeId ? 'New assignee' : 'No assignee']),
+      : [
+          assignee
+            ? `Assignee: ${assignee.name}`
+            : assigneeId
+              ? 'New assignee'
+              : 'No assignee',
+        ]),
     ...(repeat === undefined
       ? []
       : [repeat ? `Repeat: ${repeatLabel(repeat)}` : 'No repeat']),
   ];
 }
 
-function changeLines(command: QueuedTaskCommand): readonly string[] {
+function changeLines(
+  command: QueuedTaskCommand,
+  members: Members,
+): readonly string[] {
   switch (command.operation) {
     case 'createTask': {
       const { title: _title, description, due, ...rest } = command.body;
-      return fieldLines({
+      const fields = {
         ...(description && { description }),
         ...(due && { due }),
         ...(rest.priority !== undefined &&
           rest.priority !== 4 && { priority: rest.priority }),
         ...(rest.repeat && { repeat: rest.repeat }),
-      });
+      };
+      return fieldLines(fields, members);
     }
     case 'updateTask': {
       const change = command.body.command;
       if (change.kind === 'edit') {
-        const lines = fieldLines(change.fields, command.before);
+        const lines = fieldLines(change.fields, members, command.before);
         return change.fields.source === undefined
           ? lines
           : [...lines, 'Source link'];
@@ -106,18 +121,59 @@ function changeLines(command: QueuedTaskCommand): readonly string[] {
   }
 }
 
+/** Whether a change gives the task to a person who is not a known member. */
+function assignsStranger(command: QueuedTaskCommand, members: Members) {
+  const fields =
+    command.operation === 'createTask'
+      ? command.body
+      : command.operation === 'updateTask' &&
+          command.body.command.kind === 'edit'
+        ? command.body.command.fields
+        : null;
+  return (
+    !!fields?.assigneeId &&
+    members.length > 0 &&
+    !members.some(({ accountId }) => accountId === fields.assigneeId)
+  );
+}
+
+/** Why the server did not take a change. */
+function refusalCause(
+  { command, refusal }: Pick<TaskQueueEntry, 'command' | 'refusal'>,
+  members: Members,
+): string {
+  switch (refusal) {
+    case lostTaskRefusal:
+      return 'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.';
+    case 'trashed':
+      return 'The task is in Trash. Restore it before you apply this change again.';
+    case 'permission':
+      return 'Your role in this workspace cannot make this change.';
+    case 'reminder_not_found':
+      return 'The task does not have this reminder now.';
+    case 'later_completion':
+      return 'The task was completed again after this.';
+    case 'invalid':
+      if (assignsStranger(command, members))
+        return 'The new assignee is not a member of this workspace.';
+  }
+  return 'The task could not accept this change.';
+}
+
 /** What Needs attention says about one task change, with its typed words. */
 export function taskChangeWords(
   {
     command,
+    refusal,
     conflicts,
     failed,
-    refusal,
-  }: Pick<TaskQueueEntry, 'command' | 'conflicts' | 'failed' | 'refusal'>,
+  }: Pick<TaskQueueEntry, 'command' | 'refusal' | 'conflicts' | 'failed'>,
   /** The name of the task on this device, when the device has the task. */
   name: string | undefined,
   /** The later changes of a task that the server does not have. */
   waiting: readonly QueuedTaskCommand[],
+  /** The members of the workspace that this device knows. */
+  members: Members,
 ): {
   readonly title: string;
   readonly lines: readonly string[];
@@ -127,14 +183,15 @@ export function taskChangeWords(
     title:
       name ??
       (command.operation === 'createTask' ? command.body.title : 'Task change'),
-    lines: [command, ...waiting].flatMap(changeLines),
+    lines: [command, ...waiting].flatMap((change) =>
+      changeLines(change, members),
+    ),
     cause: conflicts.length
-      ? `Changed on another device: ${conflicts.map(fieldName).join(', ')}.`
+      ? // The server does not say who made the other change.
+        `Changed ${members.length > 1 ? 'by another person or ' : ''}on another device: ${conflicts.map(fieldName).join(', ')}.`
       : failed
         ? 'The server could not process this change after several tries.'
-        : refusal === lostTaskRefusal
-          ? 'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.'
-          : 'The task could not accept this change.',
+        : refusalCause({ command, refusal }, members),
   };
 }
 

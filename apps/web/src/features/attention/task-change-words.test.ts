@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   lostTaskRefusal,
   type QueuedTaskCommand,
+  type TaskDirectoryMember,
   type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import { taskChangeWords, waitingChanges } from './task-change-words.ts';
@@ -34,6 +35,18 @@ const create: QueuedTaskCommand = {
     priority: 4,
   },
 };
+const ana: TaskDirectoryMember = {
+  accountId: 'ana',
+  name: 'Ana',
+  timeZone: 'UTC',
+  owner: true,
+};
+const mia: TaskDirectoryMember = {
+  accountId: 'mia',
+  name: 'Mia',
+  timeZone: 'UTC',
+  owner: false,
+};
 const row = (
   command: QueuedTaskCommand,
   sequence: number,
@@ -59,10 +72,12 @@ await test('a task change names its task and every value that the person chose',
           assigneeId: null,
           repeat: null,
         }),
+        refusal: 'internal_error',
         conflicts: [],
         failed: { count: 5, at: '2026-12-25T00:00:00.000Z' },
       },
       'Old name',
+      [],
       [],
     ),
     {
@@ -93,10 +108,12 @@ await test('a change without words says what it does, and a conflict names the f
           trashToken: 'token',
         },
       },
+      refusal: 'field_conflict',
       conflicts: ['title', 'assigneeId'],
     },
     undefined,
     [],
+    [ana],
   );
   assert.equal(title, 'Task change');
   assert.deepEqual(lines, ['Move the task to Trash']);
@@ -107,6 +124,7 @@ await test('a task of only this device says that Apply again makes a new one', (
   const { title, lines, cause } = taskChangeWords(
     row(create, 1, lostTaskRefusal),
     undefined,
+    [],
     [],
   );
   assert.equal(title, 'Call the bank');
@@ -126,7 +144,7 @@ await test('a refused new task also shows the later words that wait for it', () 
     row(other, 3),
     row(edit({ title: 'Refused' }), 4, 'field_conflict'),
   ]);
-  const { title, lines } = taskChangeWords(refused, undefined, waiting);
+  const { title, lines } = taskChangeWords(refused, undefined, waiting, []);
   assert.equal(title, 'Call the bank');
   assert.deepEqual(lines, [
     'Deadline: Fri 25 Dec',
@@ -146,7 +164,62 @@ await test('a change of a description shows only its changed lines', () => {
     before: 'Cake\nBring\n- [ ] One',
   };
   assert.deepEqual(
-    taskChangeWords({ command, conflicts: ['description'] }, 'Party', []).lines,
+    taskChangeWords(
+      { command, refusal: 'field_conflict', conflicts: ['description'] },
+      'Party',
+      [],
+      [],
+    ).lines,
     ['Removed from the description: Cake', 'Description: - [x] One'],
   );
+});
+
+await test('a refused change says why', () => {
+  const causeOf = (
+    refusal: string,
+    command = edit({ title: 'Call' }),
+    members = [ana, mia],
+  ) =>
+    taskChangeWords(
+      { command, refusal, conflicts: [] },
+      'Call the bank',
+      [],
+      members,
+    ).cause;
+  const unknown = 'The task could not accept this change.';
+  const left = 'The new assignee is not a member of this workspace.';
+  assert.match(causeOf('trashed'), /^The task is in Trash\./);
+  assert.match(causeOf('permission'), /^Your role /);
+  assert.equal(causeOf('invalid', edit({ assigneeId: 'tom' })), left);
+  assert.equal(
+    causeOf('invalid', {
+      ...create,
+      body: { ...create.body, assigneeId: 'tom' },
+    }),
+    left,
+  );
+  assert.equal(causeOf('invalid', edit({ assigneeId: 'mia' })), unknown);
+  assert.equal(causeOf('invalid', edit({ assigneeId: null })), unknown);
+  assert.equal(causeOf('invalid', edit({ assigneeId: 'tom' }), []), unknown);
+  assert.equal(causeOf('a_new_reason'), unknown);
+});
+
+await test('a conflict can come from another person only when there is one', () => {
+  const wordsFor = (members: readonly TaskDirectoryMember[]) =>
+    taskChangeWords(
+      {
+        command: edit({ assigneeId: 'mia' }),
+        refusal: 'field_conflict',
+        conflicts: ['assigneeId'],
+      },
+      'Call the bank',
+      [],
+      members,
+    );
+  assert.equal(wordsFor([ana]).cause, 'Changed on another device: assignee.');
+  assert.deepEqual(wordsFor([ana, mia]), {
+    title: 'Call the bank',
+    lines: ['Assignee: Mia'],
+    cause: 'Changed by another person or on another device: assignee.',
+  });
 });
