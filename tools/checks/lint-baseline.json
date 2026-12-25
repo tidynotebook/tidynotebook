@@ -227,7 +227,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/published.ts",
       "match": "function `createPublishedHandlers`",
-      "size": 222
+      "size": 218
     },
     {
       "rule": "max-lines-per-function",
