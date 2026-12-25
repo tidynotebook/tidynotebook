@@ -53,6 +53,7 @@ import { useNow } from '../../shell/now.ts';
 import { useTagsToType } from '../../shell/use-palette-search.ts';
 import { useKeptOffset } from '../notes/kept-offset.ts';
 import { NoteRowName } from '../notes/note-row-name.tsx';
+import { SaveSearch } from './save-search.tsx';
 import { useNoteSearch } from './use-note-search.ts';
 
 /** How many notes the page lists at first, and with each press for more. */
@@ -387,17 +388,20 @@ function SearchResults({ workspaceId }: { readonly workspaceId: string }) {
               fieldRef.current?.focus();
             }}
           />
-          <SegmentedControl label="Sort the notes">
-            {sortNames.map(([value, name]) => (
-              <Segment
-                key={value}
-                pressed={sort === value}
-                onClick={() => setSearch({ query, sort: value })}
-              >
-                {name}
-              </Segment>
-            ))}
-          </SegmentedControl>
+          <Inline wrap gap={2}>
+            <SegmentedControl label="Sort the notes">
+              {sortNames.map(([value, name]) => (
+                <Segment
+                  key={value}
+                  pressed={sort === value}
+                  onClick={() => setSearch({ query, sort: value })}
+                >
+                  {name}
+                </Segment>
+              ))}
+            </SegmentedControl>
+            <SaveSearch query={query} />
+          </Inline>
           <p
             id="search-page-status"
             role="status"

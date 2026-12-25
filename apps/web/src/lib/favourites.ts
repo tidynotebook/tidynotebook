@@ -109,9 +109,9 @@ export function parseFavourites(source: string | null): HeldFavourites | null {
 
 /** One favourite that the sidebar shows. */
 export type FavouriteRow = {
-  readonly item: Exclude<Favorite, { readonly kind: 'search' }>;
+  readonly item: Favorite;
   readonly name: string;
-  /** Where the note or the folder is, for a tooltip. */
+  /** Where the note or the folder is, or the query, for a tooltip. */
   readonly path: string;
 };
 
@@ -119,8 +119,8 @@ export type FavouriteRow = {
  * The favourites that exist in this workspace now, in the order of the person.
  *
  * A note in Trash and a folder that is gone keep their place in the list and
- * show no row, so a restored note comes back where it was. A saved search has no
- * row in this version.
+ * show no row, so a restored note comes back where it was. A saved search
+ * always has a row.
  */
 export function favouriteRows(
   list: readonly Favorite[],
@@ -131,7 +131,8 @@ export function favouriteRows(
   const paths = new Map(notes.map((note) => [note.fileId, note.path]));
   const known = new Set(folders);
   return list.flatMap((item): readonly FavouriteRow[] => {
-    if (item.kind === 'search') return [];
+    if (item.kind === 'search')
+      return [{ item, name: item.name, path: item.query }];
     const path =
       item.kind === 'note'
         ? paths.get(item.fileId)
