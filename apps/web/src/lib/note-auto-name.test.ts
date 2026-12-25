@@ -5,6 +5,7 @@ import {
   dailyGuardLayout,
   followsHeading,
   headingNameOf,
+  nameOfText,
   headingStep,
   isPlaceholderName,
   maxHeadingNameLength,
@@ -217,4 +218,17 @@ await test('the rule holds with no answer of the daily note settings', () => {
     }).path,
     null,
   );
+});
+
+await test('a text gives a name by its heading or its first words', () => {
+  for (const [text, name] of [
+    ['## Plan of the garden\n\nroses', 'Plan of the garden'],
+    ['- [ ] Call **Ada** / Bob\n- [ ] more', 'Call Ada - Bob'],
+    ['1. one\n2. two', 'one'],
+    ['> A [link](https://a.example)', 'A link'],
+    ['![](attachments/a.png)', 'New note'],
+    ['---\n\ntext', 'New note'],
+    ['', 'New note'],
+  ] as const)
+    assert.equal(nameOfText(text), name, text);
 });
