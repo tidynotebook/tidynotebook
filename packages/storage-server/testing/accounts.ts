@@ -83,3 +83,24 @@ export async function addMember(
     [workspaceId, accountId, role],
   );
 }
+
+/** Gives an app access to the notes of an account, and gives its grant. */
+export async function connectApp(
+  { admin }: TestDatabase,
+  { accountId }: Pick<TestAccount, 'accountId'>,
+  name: string,
+): Promise<string> {
+  const grantId = randomUUID();
+  await admin.query(
+    `insert into auth_oauth_client (id, client_id, name, redirect_uris, scopes, created_at)
+     values (gen_random_uuid(), $1, $2, '{}', '{notes:write}', now())`,
+    [`client-${grantId}`, name],
+  );
+  await admin.query(
+    `insert into auth_oauth_consent (id, client_id, user_id, scopes, created_at, updated_at)
+     select $2, 'client-' || $2, auth_user_id, '{notes:read,notes:write}', now(), now()
+     from account_identities where account_id = $1`,
+    [accountId, grantId],
+  );
+  return grantId;
+}

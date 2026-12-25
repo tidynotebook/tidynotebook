@@ -123,13 +123,31 @@ permanently, invite people, or change your settings. See
 
 ## See what an agent changed
 
-Open the note, select **Note actions**, and then select **Version history**.
-Each version that an agent made for you shows **through** and the name that the
-agent gives itself. Select a version to see the change, or select **Restore** to
-go back to an older version.
+To see all the notes that one agent changed:
 
-Only you see this mark. Other members of the workspace see only your name. After
-you disconnect the agent, you see **through a connected app**, without its name.
+1. Open **Settings**, then **API keys and apps**.
+2. Find the agent below **Connected apps** and select **Changes**.
+3. Select a note to see its text before and after.
+
+The list has your notes in all your workspaces, but not your tasks. A change from
+before Tidy Notebook kept a mark for the agent is not in the list.
+
+- **Undo** puts the note back as it was before the agent changed it. A note that
+  the agent created goes to Trash.
+- **Undo all** does this for each note of that day.
+- **Changed later** means that somebody changed the note after the agent. Open
+  its version history to select what to restore. You can also see this when the
+  undo of a move wrote the links of the note back.
+
+An undo makes a new version, so you can restore the change of the agent too.
+
+You can also open one note, select **Note actions**, and then select **Version
+history**. Each version that an agent made for you shows **through** and the name
+that the agent gives itself.
+
+Only you see the list and this mark. Other members of the workspace see only your
+name. After you disconnect the agent, the list goes away, and version history
+shows **through a connected app**, without the name.
 
 A version from before Tidy Notebook kept this mark shows nothing.
 

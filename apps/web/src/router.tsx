@@ -94,6 +94,10 @@ const TrashView = lazy(async () => ({
 const AttentionRoute = lazy(async () => ({
   default: (await import('./features/attention/attention.tsx')).AttentionRoute,
 }));
+const AppChangesView = lazy(async () => ({
+  default: (await import('./features/app-changes/app-changes.tsx'))
+    .AppChangesView,
+}));
 const SharePage = lazy(async () => ({
   default: (await import('./features/share/share-page.tsx')).SharePage,
 }));
@@ -280,6 +284,11 @@ const routes: RouteObject[] = [
                   path: 'accounts',
                   element: deferred(<AccountsView />),
                   handle: page('accounts'),
+                },
+                {
+                  path: 'app-changes/:grantId',
+                  element: deferred(<AppChangesView />),
+                  handle: page('app-changes'),
                 },
                 {
                   path: 'attention',

@@ -666,6 +666,13 @@
       "when": 1798146266336,
       "tag": "0094_workspace_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798154198900,
+      "tag": "0095_app_change_list",
+      "breakpoints": true
     }
   ]
 }

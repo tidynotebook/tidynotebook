@@ -163,6 +163,7 @@ const titles: PageTitles = {
   trash: 'Trash',
   published: 'Published links',
   accounts: 'Accounts',
+  'app-changes': 'App changes',
   attention: 'Needs attention',
   share: 'Save shared item',
   settings: 'Settings',
@@ -291,6 +292,10 @@ await test('a page goes back to the page above it', () => {
   });
   assert.deepEqual(backTarget('accounts', 'w1', null), {
     to: '/w/w1?settings=account',
+    label: 'Back to Settings',
+  });
+  assert.deepEqual(backTarget('app-changes', 'w1', null), {
+    to: '/w/w1?settings=api-keys-apps',
     label: 'Back to Settings',
   });
   assert.deepEqual(backTarget('history', 'w1', 'f1'), {

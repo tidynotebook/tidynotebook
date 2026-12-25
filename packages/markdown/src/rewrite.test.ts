@@ -77,6 +77,15 @@ await test('a move rewrites inbound links and links inside the moved note', () =
   assert.equal(rewritten.count, 2);
 });
 
+await test('a version that goes to its own path does not follow the note that leaves it', () => {
+  const moved = new Map([['Plan.md', 'Archive/Other.md']]);
+  const source = '[X](X.md) and [the other](Plan.md)';
+  assert.equal(
+    rewriteRelativeReferences(source, 'Plan.md', moved, 'Plan.md').text,
+    '[X](X.md) and [the other](Archive/Other.md)',
+  );
+});
+
 await test('legacy references migrate and dead references are reported', () => {
   const migrated = migrateLegacyReferences(
     '[A](/notes/3f2504e0-4f89-41d3-9a0c-0305e82c3301) ![x](/attachments/0a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d) [dead](/notes/7c9e6679-7425-40de-944b-e07fc1f90ae7)',

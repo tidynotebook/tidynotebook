@@ -12,6 +12,7 @@ import {
 } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { closeGap } from './task-gaps.ts';
 
 function atRevision(
   command: QueuedTaskCommand,
@@ -80,6 +81,7 @@ export async function releaseFollowing(
       if (row?.follows === undefined) return { entry: null, removed: false };
       if (!command || !digest) {
         await tables.taskQueue.delete(key);
+        await closeGap(tables, row);
         return { entry: null, removed: true };
       }
       const { follows: _answered, ...rest } = row;

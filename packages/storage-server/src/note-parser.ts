@@ -55,6 +55,7 @@ type NoteRequest =
       readonly text: string;
       readonly path: string;
       readonly movedPaths: ReadonlyMap<string, string>;
+      readonly nextPath: string | undefined;
     };
 
 type NoteResult = {
@@ -105,6 +106,7 @@ function parse(request: NoteRequest): NoteResult {
           request.text,
           request.path,
           request.movedPaths,
+          request.nextPath,
         ),
       };
   }
@@ -304,12 +306,14 @@ export async function rewriteMovedReferences(
   text: string,
   path: string,
   movedPaths: ReadonlyMap<string, string>,
+  nextPath?: string,
 ): Promise<ReferenceRewrite> {
   const { rewrite } = await parseNote({
     kind: 'rewrite',
     text,
     path,
     movedPaths,
+    nextPath,
   });
   if (rewrite === undefined)
     throw new Error('Tidy Notebook: the note parser gave no rewrite.');

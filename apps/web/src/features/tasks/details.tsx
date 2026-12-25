@@ -132,10 +132,7 @@ export function TaskDetails({
   now: number;
   list: string;
   members: readonly TaskMember[];
-  write: (
-    command: UpdateTaskInput['command'],
-    revision?: number,
-  ) => Promise<boolean>;
+  write: (command: UpdateTaskInput['command']) => Promise<boolean>;
   readOnly: boolean;
   zone: string;
   workspaceName: string;
@@ -230,17 +227,12 @@ export function TaskDetails({
         ? 0
         : minutes
       : null;
-  const edit = (fields: Edit, revision?: number) =>
-    write(
-      {
-        kind: 'edit',
-        fields,
-        ...(fields.due !== undefined
-          ? { nextOccurrenceId: generateUUID() }
-          : {}),
-      },
-      revision,
-    );
+  const edit = (fields: Edit) =>
+    write({
+      kind: 'edit',
+      fields,
+      ...(fields.due !== undefined ? { nextOccurrenceId: generateUUID() } : {}),
+    });
   const done = task.state === 'completed';
   const completion = done
     ? Array.from(selection.knownCompletions.values()).find(

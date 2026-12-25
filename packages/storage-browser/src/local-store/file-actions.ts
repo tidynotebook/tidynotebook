@@ -21,8 +21,13 @@ import {
   type LocalStore,
   type QueueEntry,
 } from '@tidynotebook/sync';
-import { guard, type CheckpointRow, type FileRow } from '../database.ts';
-import { validateAcceptedFile } from '../migrations.ts';
+import {
+  guard,
+  type CheckpointRow,
+  type DraftRow,
+  type FileRow,
+} from '../database.ts';
+import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -46,7 +51,7 @@ type FileState = {
   readonly fileId: string;
   readonly path: string;
   /**
-   * The text the note reads with, or `null` when this device does not hold
+   * The text of the newest version, or `null` when this device does not hold
    * the body. A tombstone carries none, so a deletion needs no body and a
    * move does.
    */
@@ -80,6 +85,57 @@ type PlannedAction = {
   readonly mutationId: string;
 };
 
+/**
+ * The text of the version that a draft builds on, or `null` when this device
+ * does not hold it. A move carries no text work, so its version must not state
+ * words that no version holds. The device would then read those words as saved,
+ * and they would never go to the server.
+ */
+async function textOfVersion(
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  { accountId, workspaceId }: DraftRow,
+  revisionId: string | null,
+): Promise<string | null> {
+  if (revisionId === null) return '';
+  const stored: unknown = await ctx.tables.checkpoints.get([
+    ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    revisionId,
+  ]);
+  const digest =
+    stored !== undefined
+      ? validateCheckpoint(stored).digest
+      : revisionId === file?.acceptedHeadRevisionId
+        ? file.acceptedHeadDigest
+        : null;
+  return digest === null
+    ? null
+    : bodyOfDigest(ctx, accountId, workspaceId, digest);
+}
+
+/** The state of a file whose leading working copy is `draft`. */
+async function stateOfDraft(
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  draft: DraftRow,
+): Promise<FileState> {
+  // Never a checkpoint that left the device.
+  const parentId = await anchorOfDraft(ctx, draft, file);
+  return {
+    fileId: draft.fileId,
+    path: await pathOfDraft(ctx, file, draft),
+    text: draft.deleted
+      ? ''
+      : ((await textOfVersion(ctx, file, draft, parentId)) ?? draft.text),
+    deleted: draft.deleted,
+    parentId,
+    seenAcceptedHead: file?.acceptedHeadRevisionId ?? null,
+    workingCopyId: draft.workingCopyId,
+  };
+}
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -88,8 +144,8 @@ export function createFileActionsSlice(
   /**
    * The state that one file acts from.
    *
-   * The newest working copy that still describes the file wins, so an action
-   * never reverts text the person typed and has not turned into a version yet.
+   * The newest working copy that still describes the file wins. Text that the
+   * person typed and has not turned into a version yet stays in it.
    * A file with no such working copy acts from its local head, and a draft left
    * over from an older head is not promoted to a version by an action: it keeps
    * its text and follows the action with every other copy.
@@ -119,17 +175,7 @@ export function createFileActionsSlice(
     const drafts = await draftsOfFile(ctx, accountId, workspaceId, fileId);
     const leading = drafts.find((draft) => draftLeads(file, draft)) ?? null;
 
-    if (leading !== null)
-      return {
-        fileId,
-        path: await pathOfDraft(ctx, file, leading),
-        text: leading.deleted ? '' : leading.text,
-        deleted: leading.deleted,
-        // Never a checkpoint that left the device.
-        parentId: await anchorOfDraft(ctx, leading, file),
-        seenAcceptedHead: file?.acceptedHeadRevisionId ?? null,
-        workingCopyId: leading.workingCopyId,
-      };
+    if (leading !== null) return stateOfDraft(ctx, file, leading);
     if (file === null) return null;
     if (file.deleted)
       return {

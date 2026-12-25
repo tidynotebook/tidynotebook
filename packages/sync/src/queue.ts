@@ -36,8 +36,32 @@ import {
   type RecoveryInput,
 } from './local-port.ts';
 import { createNote } from './create-note.ts';
-import { downloadLimitCode } from './failure-codes.ts';
+import {
+  acknowledgeBatch,
+  announceSuperseded,
+  readReceipt,
+  settleByFeed,
+  settleByReceipt,
+  settleSentBatches,
+} from './held-saves.ts';
+import { giveFreeNames } from './name-in-use.ts';
+import { sendUntilAnswer, sendWithRetry } from './send.ts';
+import {
+  afterFailure,
+  createPassFailures,
+  type Failure,
+  isServerFailure,
+  isSpent,
+  type PassFailures,
+} from './failed-tries.ts';
 import type { ProtocolFit } from './protocol.ts';
+import {
+  batchBody,
+  divideQueue,
+  sentRun,
+  takeBatchable,
+  type DividedQueue,
+} from './queue-order.ts';
 
 /** A stable service failure: HTTP status, application code, and file IDs. */
 export type Problem = {
@@ -168,12 +192,27 @@ export type SyncContext = {
   readonly watchReturn?: ((returned: () => void) => () => void) | undefined;
   readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   readonly random: () => number;
+  /** Milliseconds since the Unix epoch. Defaults to the system clock. */
+  readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
+  /**
+   * Whether the name of a note says what the note is, as the date of a daily
+   * note does. Such a note never takes another name by itself.
+   */
+  readonly keepsName?: ((path: string) => boolean) | undefined;
 };
 
-/** How one push run ended. `deferred` means transport failed; retry later. */
-export type PushOutcome = 'done' | 'deferred' | 'paused' | 'access-lost';
+/**
+ * How one push run ended. `deferred` means that the connection or the server
+ * failed; retry later. `held` means that the server failed to process some
+ * commands, which wait, and that others can still go.
+ */
+export type PushOutcome =
+  'done' | 'held' | 'deferred' | 'paused' | 'access-lost';
+
+/** `renamed` means that refused notes have a free name now and can go again. */
+type Submitted = PushOutcome | 'renamed';
 
 /**
  * Brings the local accepted state up to date.
@@ -216,174 +255,6 @@ export class SnapshotRestartNeeded extends Error {
     super(`Tidy Notebook snapshot restart: ${reason}`);
     this.name = 'SnapshotRestartNeeded';
     this.reason = reason;
-  }
-}
-
-/** The base delay of the backoff schedule, in milliseconds. */
-export const backoffBaseMs = 500;
-
-/** The largest single backoff delay, in milliseconds. */
-export const backoffCapMs = 8000;
-
-/** How many times one service call is attempted before a cycle gives up. */
-export const maxAttempts = 4;
-
-/**
- * The longest gap without a sync response, in milliseconds.
- *
- * Before headers, allow the server's default receive window and its answer.
- * After headers, each received chunk starts the bound again. A large slow
- * download can take as long as it needs while data continues to arrive.
- */
-export const requestIdleTimeoutMs = 120_000;
-
-/**
- * How long the first try of a read may wait for any answer, in milliseconds.
- *
- * A connection between the proxies in front of a server can stall. The
- * request then never reaches the server, while a new request answers at once.
- * Only the first try has this bound, so a slow network still gets the whole
- * idle bound on the next one. A save keeps the idle bound on every try.
- */
-export const stalledReadTimeoutMs = 5_000;
-
-/**
- * The longest wait for the next response data after a return to the page.
- *
- * A phone can end the connection of a suspended page without an error, and
- * the request then never answers. A request that still lives gets its usual
- * bound back with its next chunk.
- */
-export const returnedRequestTimeoutMs = 10_000;
-
-/**
- * One bounded exponential backoff delay with jitter.
- *
- * `attempt` counts the failures so far, starting at zero. The delay doubles
- * per attempt from the base, never passes the cap, and carries up to 500 ms
- * of jitter so two devices do not retry in lockstep.
- */
-export function backoffDelay(attempt: number, random: () => number): number {
-  const grown = backoffBaseMs * 2 ** Math.max(0, attempt);
-  return Math.min(backoffCapMs, grown) + Math.floor(random() * 500);
-}
-
-/** Whether an HTTP status is worth retrying within one run. */
-export function isRetryableStatus(status: number): boolean {
-  return (
-    status === 0 ||
-    status === 408 ||
-    status === 429 ||
-    (status >= 500 && status <= 599)
-  );
-}
-
-/**
- * Bounds inactivity and stops the transport when the bound or caller ends.
- *
- * The race also ends an adapter that does not settle after an abort. A lost
- * answer can still mean an accepted save, so the caller retries its frozen
- * body. Only the run signal cancels the caller, not a request's error name.
- */
-async function requestWithinBound<T>(
-  ctx: SyncContext,
-  run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
-  firstAnswerMs: number,
-): Promise<ServiceOutcome<T>> {
-  const { signal } = ctx;
-  signal.throwIfAborted();
-  const attempt = new AbortController();
-  const cancel = (): void => {
-    attempt.abort(signal.reason);
-  };
-  signal.addEventListener('abort', cancel, { once: true });
-  const timeout = (): void => {
-    attempt.abort(
-      new DOMException('The sync request did not answer.', 'TimeoutError'),
-    );
-  };
-  let active = true;
-  let timer = setTimeout(timeout, firstAnswerMs);
-  const waitFor = (ms: number): void => {
-    if (!active) return;
-    clearTimeout(timer);
-    timer = setTimeout(timeout, ms);
-  };
-  const received = (): void => {
-    waitFor(requestIdleTimeoutMs);
-  };
-  let unwatch: (() => void) | undefined;
-  let unwatchReturn: (() => void) | undefined;
-  let onAbort: () => void = () => {};
-  const ended = new Promise<never>((_resolve, reject) => {
-    onAbort = (): void => {
-      reject(attempt.signal.reason);
-    };
-    attempt.signal.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    unwatch = ctx.watchResponse?.(attempt.signal, received);
-    unwatchReturn = ctx.watchReturn?.(() => {
-      waitFor(returnedRequestTimeoutMs);
-    });
-    return await Promise.race([run(attempt.signal), ended]);
-  } finally {
-    active = false;
-    clearTimeout(timer);
-    unwatch?.();
-    unwatchReturn?.();
-    signal.removeEventListener('abort', cancel);
-    attempt.signal.removeEventListener('abort', onAbort);
-  }
-}
-
-/** Runs one read, whose first try gives up early on a stalled connection. */
-export function readWithRetry<T>(
-  ctx: SyncContext,
-  run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
-): Promise<ServiceOutcome<T> | null> {
-  return sendWithRetry(ctx, run, stalledReadTimeoutMs);
-}
-
-/**
- * Runs one service call with bounded backoff for transport failures.
- *
- * A retryable HTTP status and a thrown transport failure both wait out a
- * bounded delay and try again. A cancellation propagates at once. Returns
- * `null` when every attempt failed without an answer the caller can act on,
- * so the cycle ends and a later cycle retries.
- */
-export async function sendWithRetry<T>(
-  ctx: SyncContext,
-  run: (signal: AbortSignal) => Promise<ServiceOutcome<T>>,
-  firstAnswerMs: number = requestIdleTimeoutMs,
-): Promise<ServiceOutcome<T> | null> {
-  for (let attempt = 0; ; attempt += 1) {
-    let outcome: ServiceOutcome<T>;
-    try {
-      outcome = await requestWithinBound(
-        ctx,
-        run,
-        attempt === 0 ? firstAnswerMs : requestIdleTimeoutMs,
-      );
-    } catch (error: unknown) {
-      if (ctx.signal.aborted) throw error;
-      if (attempt + 1 >= maxAttempts) return null;
-      const delayMs = backoffDelay(attempt, ctx.random);
-      ctx.announce({ kind: 'retry', attempt: attempt + 1, delayMs });
-      await ctx.sleep(delayMs, ctx.signal);
-      continue;
-    }
-    if (outcome.ok) return outcome;
-    if (
-      !isRetryableStatus(outcome.problem.status) ||
-      outcome.problem.code === downloadLimitCode
-    )
-      return outcome;
-    if (attempt + 1 >= maxAttempts) return null;
-    const delayMs = backoffDelay(attempt, ctx.random);
-    ctx.announce({ kind: 'retry', attempt: attempt + 1, delayMs });
-    await ctx.sleep(delayMs, ctx.signal);
   }
 }
 
@@ -466,32 +337,6 @@ export async function parkRefusedSave(
     errorCode: code,
     recovery,
   });
-}
-
-/**
- * Announces every head that the server rebased for one submission.
- *
- * The answer of an accepted changeset names the heads that it passed. Each
- * one means that text saved elsewhere is now only in the history of that
- * file, so the person gets one notice per file rather than a silent replace.
- */
-function announceSuperseded(
-  ctx: SyncContext,
-  input: ChangesetInput,
-  accepted: AcceptedChangeset,
-): void {
-  for (const entry of accepted.superseded) {
-    const revision =
-      accepted.revisions.find(
-        (candidate) => candidate.revisionId === entry.acceptedRevisionId,
-      ) ??
-      input.revisions.find((candidate) => candidate.fileId === entry.fileId);
-    ctx.announce({
-      kind: 'superseded',
-      fileId: entry.fileId,
-      path: revision?.path ?? '',
-    });
-  }
 }
 
 /** The path that one queued mutation gave the named file. */
@@ -593,7 +438,8 @@ async function recoverStaleHead(
   pull: PullChanges,
   entry: QueueEntry,
   problem: Problem,
-): Promise<PushOutcome> {
+  failures: PassFailures,
+): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
   const files = refusedFiles(entry, problem);
@@ -663,53 +509,19 @@ async function recoverStaleHead(
     heads,
   );
   if (moved === null) return 'done';
-  return submitSingle(local, accountId, workspaceId, net, ctx, pull, moved, {
-    recoverStale: false,
-  });
-}
-
-/** The most entries combined into one atomic changeset submission. */
-const maxBatchEntries = 100;
-
-/** The most files one combined changeset submission may change. */
-const maxBatchFiles = 1000;
-
-/**
- * The leading run of never-sent entries that one changeset can carry.
- *
- * Only `pending` entries combine: a `sending` entry already froze its
- * identity and must be retried alone. Entries after the first gap stay for
- * the next pass, so one poisoned entry cannot pin the whole queue.
- *
- * The revisions of one file in one changeset must form one chain, each naming
- * the one before it (`packages/core/src/files/graph.ts`). Two open tabs of one
- * note are two working copies with a chain each, so the run ends before an
- * entry that would start a second chain for a file. The server refused such a
- * run as a whole, and each save of it then waited for a retry alone.
- */
-export function takeBatchable(entries: readonly QueueEntry[]): QueueEntry[] {
-  const batch: QueueEntry[] = [];
-  let files = new Set<string>();
-  /** The last revision of each file in the run. */
-  let tips = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.state !== 'pending' || batch.length >= maxBatchEntries) break;
-    const next = new Set(files);
-    const nextTips = new Map(tips);
-    let continues = true;
-    for (const revision of entry.input.revisions) {
-      next.add(revision.fileId);
-      const tip = nextTips.get(revision.fileId);
-      if (tip !== undefined && !revision.parents.includes(tip))
-        continues = false;
-      nextTips.set(revision.fileId, revision.id);
-    }
-    if (next.size > maxBatchFiles || !continues) break;
-    files = next;
-    tips = nextTips;
-    batch.push(entry);
-  }
-  return batch;
+  return submitSingle(
+    local,
+    accountId,
+    workspaceId,
+    net,
+    ctx,
+    pull,
+    moved,
+    failures,
+    {
+      recoverStale: false,
+    },
+  );
 }
 
 /**
@@ -774,7 +586,8 @@ async function placeEarlierWork(
  *
  * Returns `paused` when the session expired and `access-lost` when the
  * workspace no longer accepts this account's writes. Both stop the cycle;
- * the engine decides whether reads may continue.
+ * the engine decides whether reads may continue. A save that the server
+ * fails to process waits with the later saves of its notes, and the others go.
  */
 export async function pushQueue(
   local: LocalStore,
@@ -783,6 +596,7 @@ export async function pushQueue(
   net: QueueNetwork,
   ctx: SyncContext,
   pull: PullChanges,
+  failures: PassFailures = createPassFailures(),
 ): Promise<PushOutcome> {
   const placed = await placeEarlierWork(
     local,
@@ -794,64 +608,113 @@ export async function pushQueue(
   );
   if (placed === 'waiting') return 'done';
   if (placed !== 'done') return placed;
-  const entries = await local.pending(accountId, workspaceId);
-  const work = entries.filter((entry) => entry.state !== 'conflict');
-  if (work.length === 0) return 'done';
-  const head = work[0];
-  if (head === undefined) return 'done';
-  const batch =
-    head.state === 'sending'
-      ? await sentRun(net, workspaceId, work, head)
-      : takeBatchable(work);
-  if (batch.length <= 1)
-    return submitSingle(local, accountId, workspaceId, net, ctx, pull, head);
-  return submitBatch(local, accountId, workspaceId, net, ctx, pull, batch);
+  const divide = async (): Promise<DividedQueue<QueueEntry>> =>
+    divideQueue(
+      await local.pending(accountId, workspaceId),
+      failures,
+      nowOf(ctx),
+    );
+  let pushed: PushOutcome = 'done';
+  for (;;) {
+    const { clear } = await divide();
+    const head = clear[0];
+    if (head === undefined) break;
+    const batch =
+      head.state === 'sending'
+        ? await sentRun(net, workspaceId, clear, head)
+        : takeBatchable(clear);
+    const sent =
+      batch.length <= 1
+        ? await submitSingle(
+            local,
+            accountId,
+            workspaceId,
+            net,
+            ctx,
+            pull,
+            head,
+            failures,
+          )
+        : await submitBatch(
+            local,
+            accountId,
+            workspaceId,
+            net,
+            ctx,
+            pull,
+            batch,
+            failures,
+          );
+    if (sent === 'done') break;
+    if (sent === 'renamed') {
+      if (failures.tried.size > 0) pushed = 'held';
+      continue;
+    }
+    if (sent !== 'held') return sent;
+    pushed = 'held';
+  }
+  for (;;) {
+    const { again } = await divide();
+    const entry = again[0];
+    if (entry === undefined) return pushed;
+    failures.tried.add(entry.input.mutationId);
+    const sent = await submitSingle(
+      local,
+      accountId,
+      workspaceId,
+      net,
+      ctx,
+      pull,
+      entry,
+      failures,
+    );
+    if (sent === 'held') pushed = 'held';
+    else if (sent !== 'done' && sent !== 'renamed') return sent;
+  }
 }
 
-/** The one body that carries a run of entries, under the first identity. */
-function batchBody(
-  workspaceId: string,
-  first: QueueEntry,
-  batch: readonly QueueEntry[],
-): ChangesetInput {
-  const expectedHeads: Record<string, string | null> = {};
-  for (const entry of batch) {
-    for (const [fileId, head] of Object.entries(entry.input.expectedHeads)) {
-      if (!(fileId in expectedHeads)) expectedHeads[fileId] = head;
-    }
-  }
-  return {
-    workspaceId,
-    mutationId: first.input.mutationId,
-    deviceId: first.input.deviceId,
-    expectedHeads,
-    revisions: batch.flatMap((entry) => entry.input.revisions),
-  };
-}
+const nowOf = (ctx: SyncContext): number => (ctx.clock ?? Date.now)();
 
 /**
- * The run of entries that the frozen digest of a sent entry covers.
- *
- * Only the first entry of a batch records that it was sent. The server can
- * hold the whole batch after a lost answer, and it refuses another body under
- * the same identity, so the retry must carry the same entries. They are the
- * entries that follow the sent one, and the digest shows how many. A digest
- * that names no such run belongs to the entry alone.
+ * Keeps one save that the server failed to process, or parks it with its text
+ * after its last try.
  */
-async function sentRun(
-  net: QueueNetwork,
-  workspaceId: string,
-  work: readonly QueueEntry[],
-  head: QueueEntry,
-): Promise<readonly QueueEntry[]> {
-  if (head.digest === null) return [head];
-  const run = takeBatchable([{ ...head, state: 'pending' }, ...work.slice(1)]);
-  for (let length = 1; length <= run.length; length += 1) {
-    const sent = run.slice(0, length);
-    const digest = await net.prepareCommit(batchBody(workspaceId, head, sent));
-    if (digest === head.digest) return sent;
+async function countFailedSave(
+  local: LocalStore,
+  accountId: string,
+  ctx: SyncContext,
+  entry: QueueEntry,
+  code: string,
+  failure: Failure,
+): Promise<void> {
+  const { mutationId, revisions } = entry.input;
+  const failed = afterFailure(entry.failed, failure, nowOf(ctx));
+  if (!isSpent(failed)) {
+    await local.noteFailedTry(accountId, mutationId, failed);
+    return;
   }
-  return [head];
+  await parkRefusedSave(local, accountId, entry, code);
+  ctx.announce({
+    kind: 'preserved',
+    mutationId,
+    code,
+    fileIds: [...new Set(revisions.map((revision) => revision.fileId))],
+  });
+}
+
+/** Keeps one save whose request or receipt failed, and counts the try. */
+function keepFailed(
+  local: LocalStore,
+  accountId: string,
+  ctx: SyncContext,
+  entry: QueueEntry,
+  failures: PassFailures,
+  { problem }: { readonly problem: Problem | null },
+): Promise<PushOutcome> {
+  failures.tried.add(entry.input.mutationId);
+  return failures.failed(problem, (failure) =>
+    countFailedSave(local, accountId, ctx, entry, problem?.code ?? '', failure),
+  );
 }
 
 /**
@@ -872,68 +735,56 @@ async function submitBatch(
   ctx: SyncContext,
   pull: PullChanges,
   batch: readonly QueueEntry[],
-): Promise<PushOutcome> {
+  failures: PassFailures,
+): Promise<Submitted> {
   const first = batch[0];
   if (first === undefined) return 'done';
   const body = batchBody(workspaceId, first, batch);
   const digest = await net.prepareCommit(body);
   await local.markSending(accountId, first.input.mutationId, digest);
-  const outcome = await sendWithRetry(ctx, (signal) =>
-    net.commit(body, signal),
-  );
-  if (outcome === null) return 'deferred';
-  if (outcome.ok) {
-    let offset = 0;
-    const results = batch.map((entry): AcceptedChangeset => {
-      const count = entry.input.revisions.length;
-      const revisionIds = outcome.value.revisionIds.slice(
-        offset,
-        offset + count,
-      );
-      const revisions = outcome.value.revisions.slice(offset, offset + count);
-      offset += count;
-      return {
-        mutationId: entry.input.mutationId,
-        revisionIds,
-        revisions,
-        cursor: outcome.value.cursor,
-        superseded: outcome.value.superseded.filter((moved) =>
-          entry.input.revisions.some(
-            (revision) => revision.fileId === moved.fileId,
-          ),
-        ),
-      };
-    });
-    await local.acknowledge(accountId, results);
-    announceSuperseded(ctx, body, outcome.value);
-    ctx.announce({
-      kind: 'pushed',
-      mutationIds: batch.map((entry) => entry.input.mutationId),
-      fileIds: [
-        ...new Set(
-          batch.flatMap((entry) =>
-            entry.input.revisions.map((revision) => revision.fileId),
-          ),
-        ),
-      ],
-    });
+  const sent = await sendUntilAnswer(ctx, (signal) => net.commit(body, signal));
+  let outcome = sent.answer;
+  if (outcome === null && 'problem' in sent) {
+    if (!isServerFailure(sent.problem)) return 'deferred';
+    // The server can hold a batch whose answer failed, and it refuses a part
+    // of the batch under the same identity.
+    const { mutationId } = first.input;
+    const receipt = await readReceipt({ net, ctx }, mutationId, digest);
+    if ('problem' in receipt)
+      return keepFailed(local, accountId, ctx, first, failures, receipt);
+    if (receipt.accepted !== null)
+      outcome = { ok: true, value: receipt.accepted };
+  }
+  if (outcome?.ok) {
+    await failures.accepted();
+    await acknowledgeBatch(local, accountId, ctx, body, batch, outcome.value);
     return 'done';
   }
-  const action = submissionAction(outcome.problem);
-  if (action === 'paused') return 'paused';
-  if (action === 'access-lost') return 'access-lost';
-  if (isLockedRefusal(outcome.problem))
-    ctx.announce({ kind: 'account-locked' });
-  if (action === 'leave') return 'done';
-  for (const sent of batch) {
+  if (outcome !== null) {
+    const action = submissionAction(outcome.problem);
+    if (action === 'paused' || action === 'access-lost') return action;
+    if (isLockedRefusal(outcome.problem))
+      ctx.announce({ kind: 'account-locked' });
+    if (action === 'leave') return 'done';
+    const queue = { local, accountId, workspaceId, ctx, failures, pull };
+    const named = await giveFreeNames(queue, batch, outcome.problem);
+    if (named !== 'refused') return named;
+  }
+  let pushed: PushOutcome = 'done';
+  for (const { input } of batch) {
     // Each entry is read again, because the answer to the one before it can
     // change it: a parked save moves its unsent children to its own parent,
-    // and an accepted save removes the parked saves it carries.
-    const entries = await local.pending(accountId, workspaceId);
-    const entry = entries.find(
-      (candidate) => candidate.input.mutationId === sent.input.mutationId,
+    // and an accepted save removes the parked saves it carries. A save that
+    // failed holds back the later saves of its notes.
+    const { clear } = divideQueue(
+      await local.pending(accountId, workspaceId),
+      failures,
+      nowOf(ctx),
     );
-    if (entry === undefined || entry.state === 'conflict') continue;
+    const entry = clear.find(
+      (candidate) => candidate.input.mutationId === input.mutationId,
+    );
+    if (entry === undefined) continue;
     const single = await submitSingle(
       local,
       accountId,
@@ -942,10 +793,12 @@ async function submitBatch(
       ctx,
       pull,
       entry,
+      failures,
     );
-    if (single !== 'done') return single;
+    if (single === 'held') pushed = 'held';
+    else if (single !== 'done') return single;
   }
-  return 'done';
+  return pushed;
 }
 
 /**
@@ -963,16 +816,26 @@ async function submitSingle(
   ctx: SyncContext,
   pull: PullChanges,
   entry: QueueEntry,
-  options: { readonly recoverStale: boolean } = { recoverStale: true },
-): Promise<PushOutcome> {
+  failures: PassFailures,
+  options: {
+    readonly recoverStale: boolean;
+  } = { recoverStale: true },
+): Promise<Submitted> {
   const input = entry.input;
+  const queue = { local, accountId, workspaceId, net, ctx, failures };
+  const before = await settleSentBatches(queue, entry);
+  if (before === 'gone') return 'done';
+  if (before !== 'waits' && !isServerFailure(before.problem)) return 'deferred';
   const digest = entry.digest ?? (await net.prepareCommit(input));
   await local.markSending(accountId, input.mutationId, digest);
-  const outcome = await sendWithRetry(ctx, (signal) =>
+  const sent = await sendUntilAnswer(ctx, (signal) =>
     net.commit(input, signal),
   );
-  if (outcome === null) return 'deferred';
+  if (sent.answer === null)
+    return keepFailed(local, accountId, ctx, entry, failures, sent);
+  const outcome = sent.answer;
   if (outcome.ok) {
+    await failures.accepted();
     await local.acknowledge(accountId, [
       {
         mutationId: input.mutationId,
@@ -996,6 +859,23 @@ async function submitSingle(
   if (isLockedRefusal(outcome.problem))
     ctx.announce({ kind: 'account-locked' });
   if (action === 'leave') return 'done';
+  if (outcome.problem.code === 'mutation_reused') {
+    const settled = await settleByReceipt(queue, input.mutationId, digest);
+    if (settled === 'settled') return 'done';
+    if (settled !== 'absent')
+      return keepFailed(local, accountId, ctx, entry, failures, settled);
+  }
+  // The server refuses a revision that it holds already. A batch that it stored
+  // late can hold this one, and so can a request whose answer is lost.
+  if (outcome.problem.code === 'invalid_graph') {
+    const after = await settleSentBatches(queue, entry);
+    if (after === 'gone') return 'done';
+    const pulled = await pull();
+    if (pulled !== 'done') return pulled;
+    if (await settleByFeed(queue, entry)) return 'done';
+    if (after !== 'waits')
+      return keepFailed(local, accountId, ctx, entry, failures, after);
+  }
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only
   // this device holds as one kept text, unless the person deleted the file here.
@@ -1021,7 +901,14 @@ async function submitSingle(
       pull,
       entry,
       outcome.problem,
+      failures,
     );
+  const named = await giveFreeNames(
+    { ...queue, pull },
+    [entry],
+    outcome.problem,
+  );
+  if (named !== 'refused') return named;
   await parkRefusedSave(
     local,
     accountId,

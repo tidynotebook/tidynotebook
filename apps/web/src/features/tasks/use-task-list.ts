@@ -183,13 +183,9 @@ export function useTaskList(input: TaskListInput) {
       });
     },
     /** Edits a task. Answers false after a failure, which the page states. */
-    async update(
-      task: Task,
-      command: UpdateTaskInput['command'],
-      revision?: number,
-    ) {
+    async update(task: Task, command: UpdateTaskInput['command']) {
       try {
-        await commands.update(task, command, revision);
+        await commands.update(task, command);
         return true;
       } catch {
         fail();

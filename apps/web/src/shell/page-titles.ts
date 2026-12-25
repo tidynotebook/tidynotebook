@@ -1,5 +1,6 @@
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
 import { accountsTitle } from '../lib/accounts.ts';
+import { appChangesTitle } from '../lib/connected-apps.ts';
 import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
 import { shareTitle } from '../pwa/app-entries.ts';
@@ -25,6 +26,7 @@ export const pageTitles: PageTitles = {
   trash: 'Trash',
   published: publishedLinksTitle,
   accounts: accountsTitle,
+  'app-changes': appChangesTitle,
   attention: attentionTitle,
   share: shareTitle,
   settings: settingsTitle,

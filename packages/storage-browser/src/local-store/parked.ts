@@ -18,7 +18,7 @@ import {
   validateQueueRow,
   validateRecovery,
 } from '../migrations.ts';
-import { forgetReviews } from './reviews.ts';
+import { forgetKeptText } from './reviews.ts';
 import {
   forgetMutationWork,
   parentOfNextSave,
@@ -174,23 +174,7 @@ export async function dropSupersededSaves(
     const record = validateRecovery(value);
     if (record.mutationId === null || !superseded.has(record.mutationId))
       continue;
-    await tables.recovery.delete([
-      serverOrigin,
-      accountId,
-      workspaceId,
-      record.recoveryId,
-    ]);
-    await forgetReviews(
-      ctx,
-      accountId,
-      workspaceId,
-      record.fileId,
-      record.recoveryId,
-    );
-    changes.push(
-      { accountId, workspaceId, fileId: record.fileId, kind: 'conflict' },
-      { accountId, workspaceId, fileId: record.fileId, kind: 'review' },
-    );
+    changes.push(...(await forgetKeptText(ctx, record)));
   }
   return changes;
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor } from './actor.ts';
 import {
+  listAppChanges,
   listConnectedApps,
   revokeConnectedApp,
   type ConnectedAppRecord,
@@ -20,7 +21,9 @@ const app: ConnectedAppRecord = {
 function fixture(): {
   store: WorkspaceAdminStore;
   held: ConnectedAppRecord[];
+  asked: unknown[];
 } {
+  const asked: unknown[] = [];
   const held: ConnectedAppRecord[] = [];
   const fail = (): never => {
     throw new Error('Not used');
@@ -31,6 +34,10 @@ function fixture(): {
       assert.equal(who, actor);
       return run({
         connectedApps: async () => held,
+        appChanges: async (grantId, cursor, limit) => {
+          asked.push([grantId, cursor, limit]);
+          return { changes: [], nextCursor: 'next' };
+        },
         revokeConnectedApp: async (id) => {
           const index = held.findIndex((entry) => entry.grantId === id);
           if (index < 0) return false;
@@ -68,7 +75,7 @@ function fixture(): {
       });
     },
   };
-  return { store, held };
+  return { store, held, asked };
 }
 
 await test('the account lists and revokes only through its bound transaction', async () => {
@@ -86,4 +93,19 @@ await test('the account lists and revokes only through its bound transaction', a
   const missing = await revokeConnectedApp(store, actor, app.grantId);
   assert.ok(!missing.ok);
   assert.equal(missing.error.code, 'not_found');
+});
+
+await test('the changes of an app need a grant of the account', async () => {
+  const { store, held, asked } = fixture();
+  const page = { cursor: null, limit: null };
+  const refused = await listAppChanges(store, actor, app.grantId, page);
+  assert.ok(!refused.ok);
+  assert.equal(refused.error.code, 'not_found');
+  assert.deepEqual(asked, []);
+  held.push(app);
+  assert.deepEqual(await listAppChanges(store, actor, app.grantId, page), {
+    ok: true,
+    value: { clientName: 'My app', changes: [], nextCursor: 'next' },
+  });
+  assert.deepEqual(asked, [['grant', null, 50]]);
 });

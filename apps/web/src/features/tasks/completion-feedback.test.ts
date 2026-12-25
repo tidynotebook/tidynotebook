@@ -241,7 +241,7 @@ await test('a second click queues Undo after the pending offline completion and 
   assert.deepEqual(projection.completions, []);
   assert.deepEqual(projection.tasks, [
     earlier,
-    { ...task, revision: 3 },
+    { ...task, revision: 3, counted: ['complete-task', 'undo'] },
     later,
   ]);
   const position = (items: readonly Task[]) =>
@@ -281,6 +281,7 @@ await test('a second click queues Undo after the pending offline completion and 
     {
       ...next,
       revision: next.revision + 2,
+      counted: ['complete-task', 'next', 'undo-next'],
     },
   );
 

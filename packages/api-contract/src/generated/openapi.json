@@ -427,6 +427,96 @@
         }
       }
     },
+    "/api/account/connected-apps/{grantId}/changes": {
+      "get": {
+        "operationId": "listConnectedAppChanges",
+        "summary": "List the changes that a connected app made.",
+        "description": "Lists the file versions that one connected app made for this account, in all workspaces of the account, newest first. Another account gets 404, and so does this account after the access of the app ends. Task changes are not in the list. With MCP authorization off, this operation answers 404.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "name": "grantId",
+            "in": "path",
+            "required": true,
+            "style": "simple",
+            "explode": false,
+            "description": "Opaque identifier of the consent of the app.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Position returned in nextCursor by the preceding page.",
+            "schema": {
+              "$ref": "#/components/schemas/ConnectedAppChangeCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "Largest number of changes to return. Defaults to 50.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The changes of a connected app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAppChangePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/account/consent": {
       "post": {
         "operationId": "acceptLegalDocuments",
@@ -15241,6 +15331,169 @@
             "format": "date-time",
             "readOnly": true,
             "description": "Last token issue of this pair, or null when no token is issued yet."
+          }
+        }
+      },
+      "ConnectedAppChange": {
+        "type": "object",
+        "description": "One file version that a connected app made for this account.",
+        "additionalProperties": false,
+        "required": [
+          "workspaceId",
+          "changesetId",
+          "revisionId",
+          "fileId",
+          "kind",
+          "path",
+          "deleted",
+          "at",
+          "before",
+          "linkUpdate",
+          "file"
+        ],
+        "properties": {
+          "workspaceId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "changesetId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "revisionId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "fileId": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "note",
+              "attachment"
+            ]
+          },
+          "path": {
+            "$ref": "#/components/schemas/FilePath"
+          },
+          "deleted": {
+            "type": "boolean",
+            "description": "True when the app moved the file to Trash."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "description": "The version before this one, or null when the app created the file.",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "revisionId",
+                  "path",
+                  "deleted",
+                  "sameApp"
+                ],
+                "properties": {
+                  "revisionId": {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  "path": {
+                    "$ref": "#/components/schemas/FilePath"
+                  },
+                  "deleted": {
+                    "type": "boolean"
+                  },
+                  "sameApp": {
+                    "type": "boolean",
+                    "description": "True when this app made that version too. The list then has it, on this page or on a later one."
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "linkUpdate": {
+            "type": "boolean",
+            "description": "True when the server made this version to keep the links of the file, because the app moved another file in the same change."
+          },
+          "file": {
+            "type": "object",
+            "description": "The file as it is now.",
+            "additionalProperties": false,
+            "required": [
+              "headRevisionId",
+              "path",
+              "deleted",
+              "restoredFrom"
+            ],
+            "properties": {
+              "headRevisionId": {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              "path": {
+                "$ref": "#/components/schemas/FilePath"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "restoredFrom": {
+                "description": "The version that a person or another app brought back in the current version, or null.",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "ConnectedAppChangeCursor": {
+        "type": "string",
+        "description": "Opaque position in the changes of a connected app.",
+        "minLength": 1,
+        "maxLength": 100,
+        "pattern": "^[0-9]{1,17}\\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+      },
+      "ConnectedAppChangePage": {
+        "type": "object",
+        "description": "One page of the changes that a connected app made.",
+        "additionalProperties": false,
+        "required": [
+          "clientName",
+          "changes",
+          "nextCursor"
+        ],
+        "properties": {
+          "clientName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name that the client claims, or null when no name is supplied."
+          },
+          "changes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppChange"
+            }
+          },
+          "nextCursor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ConnectedAppChangeCursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

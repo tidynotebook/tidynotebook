@@ -23,6 +23,11 @@ change the heading.
 Two notes in the same folder cannot have the same name. A name cannot contain
 `/` or `\`.
 
+If you make a note with no connection, another device can use its name first. The
+app then adds a number to the name of your new note, for example **Plan 2**. A
+daily note keeps its date as its name, so the app asks you in **Needs attention**
+instead.
+
 ## Put notes in a folder
 
 1. Select **New folder** at the top of the sidebar.

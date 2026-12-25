@@ -24,11 +24,19 @@ import type {
 } from '@tidynotebook/core';
 import { toProblem } from './problem.ts';
 import {
-  sendWithRetry,
+  afterFailure,
+  createPassFailures,
+  isSpent,
+  type FailedTries,
+  type PassFailures,
+} from './failed-tries.ts';
+import { divideChanges, type DividedQueue } from './queue-order.ts';
+import {
   type PushOutcome,
   type ServiceOutcome,
   type SyncContext,
 } from './queue.ts';
+import { sendUntilAnswer } from './send.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -49,11 +57,19 @@ export type TaskQueueEntry = {
   readonly refusal: string | null;
   readonly conflicts: readonly string[];
   readonly accepted?: AcceptedTaskAnswer;
+  /** Absent while the server never failed to process this command. */
+  readonly failed?: FailedTries;
   /**
    * The mutation ID of the command that this one takes back. It waits for the
    * answer to that command, and is not sent when that command changed nothing.
    */
   readonly follows?: string;
+  /**
+   * The sequence of the last command that does not count this one in the
+   * revision that it names. Only a command that waited in Needs attention and
+   * goes again has it.
+   */
+  readonly uncountedTo?: number;
 };
 
 export type TaskDirectoryMember = TaskMember & {
@@ -122,11 +138,17 @@ export type TaskQueueStore = {
      */
     source: 'none' | 'open' | 'synced';
   }>;
+  /**
+   * Queues a command. `counted` names the waiting changes that its revision
+   * counts, as the person saw the task. The queue takes each one out that gave
+   * the task no revision after all.
+   */
   enqueue(
     accountId: string,
     workspaceId: string,
     command: QueuedTaskCommand,
     follows?: string,
+    counted?: readonly string[],
   ): Promise<void>;
   /**
    * Gives a command that follows another one the revision of the answer to
@@ -141,8 +163,22 @@ export type TaskQueueStore = {
     accountId: string,
     workspaceId: string,
     entry: TaskQueueEntry,
-    answer: TaskAnswer | { kind: 'refused'; reason: string },
+    /** `failed` tells that a command used up its tries and got no answer. */
+    answer:
+      TaskAnswer | { kind: 'refused'; reason: string; failed?: FailedTries },
   ): Promise<void>;
+  /** Records that the server failed to process one command. */
+  noteFailedTry(
+    accountId: string,
+    workspaceId: string,
+    entry: TaskQueueEntry,
+    failed: FailedTries,
+  ): Promise<void>;
+  /**
+   * Replaces a refused command, or drops it with its undo. A command that the
+   * server failed to process can replace itself: the server can hold it, and
+   * it answers the same request with the first result.
+   */
   resolve(
     accountId: string,
     workspaceId: string,
@@ -192,29 +228,100 @@ export function createTaskSender(
   };
 }
 
+/** The tasks that one command changes. */
+function tasksOf(command: QueuedTaskCommand): readonly string[] {
+  if (command.operation === 'createTask') return [command.body.id];
+  if (command.operation === 'emptyTaskTrash')
+    return command.body.entries.map((entry) => entry.taskId);
+  return [command.taskId];
+}
+
+/**
+ * Divides the queued commands.
+ *
+ * The later commands of a task wait behind one that failed, because each one
+ * builds on the one before. That stays so after the last try, until the person
+ * decides, and for a task whose creation was refused: the server has no such
+ * task yet.
+ */
+function divideCommands(
+  entries: readonly TaskQueueEntry[],
+  failures: PassFailures,
+  now: number,
+): DividedQueue<TaskQueueEntry> {
+  return divideChanges(
+    entries
+      .filter(
+        ({ accepted, refusal, failed, command }) =>
+          !accepted &&
+          (refusal === null ||
+            failed !== undefined ||
+            command.operation === 'createTask'),
+      )
+      .map((entry) => ({
+        entry,
+        mutationId: entry.mutationId,
+        targets: tasksOf(entry.command),
+        failed: entry.failed,
+        isRefused: entry.refusal !== null,
+      })),
+    failures,
+    now,
+  );
+}
+
+type TaskQueueWriter = Pick<
+  TaskQueueStore,
+  'list' | 'release' | 'settle' | 'noteFailedTry'
+>;
+
+/**
+ * Sends the queued task commands in order. A command that the server fails to
+ * process waits with the later commands of its task, and the others go.
+ */
 export async function pushTaskQueue(
-  store: Pick<TaskQueueStore, 'list' | 'release' | 'settle'>,
+  store: TaskQueueWriter,
   accountId: string,
   workspaceId: string,
   send: TaskSender,
   ctx: SyncContext,
   confirmRead: () => Promise<PushOutcome>,
+  failures: PassFailures = createPassFailures(),
 ): Promise<PushOutcome> {
-  const entries = await store.list(accountId, workspaceId);
-  for (const listed of entries) {
-    if (listed.refusal !== null || listed.accepted) continue;
+  const clock = ctx.clock ?? Date.now;
+  const divide = async (): Promise<DividedQueue<TaskQueueEntry>> =>
+    divideCommands(await store.list(accountId, workspaceId), failures, clock());
+  /** Sends one command. Answers `stop` when the account is locked. */
+  const submit = async (
+    listed: TaskQueueEntry,
+  ): Promise<PushOutcome | 'stop'> => {
     const entry =
       listed.follows === undefined
         ? listed
         : await store.release(accountId, workspaceId, listed);
-    if (!entry) continue;
-    const outcome = await sendWithRetry(ctx, (signal) =>
+    if (entry === null) return 'done';
+    const sent = await sendUntilAnswer(ctx, (signal) =>
       send(entry.command, signal),
     );
-    if (!outcome) return 'deferred';
+    if (sent.answer === null) {
+      const { problem } = sent;
+      failures.tried.add(entry.mutationId);
+      return failures.failed(problem, (failure) => {
+        const failed = afterFailure(entry.failed, failure, clock());
+        return isSpent(failed)
+          ? store.settle(accountId, workspaceId, entry, {
+              kind: 'refused',
+              reason: problem?.code ?? '',
+              failed,
+            })
+          : store.noteFailedTry(accountId, workspaceId, entry, failed);
+      });
+    }
+    const outcome = sent.answer;
     if (outcome.ok) {
+      await failures.accepted();
       await store.settle(accountId, workspaceId, entry, outcome.value);
-      continue;
+      return 'done';
     }
     const { status, code } = outcome.problem;
     if (status === 401) return 'paused';
@@ -224,12 +331,36 @@ export async function pushTaskQueue(
     }
     if (status === 423 || code === 'account_locked') {
       ctx.announce({ kind: 'account-locked' });
-      return 'done';
+      return 'stop';
     }
     await store.settle(accountId, workspaceId, entry, {
       kind: 'refused',
       reason: code,
     });
+    return 'done';
+  };
+  let pushed: PushOutcome = 'done';
+  const passed = new Set<string>();
+  for (;;) {
+    const { clear, again } = await divide();
+    const next = (entries: readonly TaskQueueEntry[]) =>
+      entries.filter(({ mutationId }) => !passed.has(mutationId));
+    const first = next(clear);
+    const run = first.length > 0 ? first : next(again).slice(0, 1);
+    if (run.length === 0) return pushed;
+    const changed = new Set<string>();
+    for (const entry of run) {
+      const tasks = tasksOf(entry.command);
+      // An answer can change the later commands of its task in the store.
+      if (tasks.some((task) => changed.has(task))) break;
+      for (const task of tasks) changed.add(task);
+      passed.add(entry.mutationId);
+      const sent = await submit(entry);
+      if (sent === 'done') continue;
+      if (sent === 'stop') return 'done';
+      if (sent !== 'held') return sent;
+      pushed = 'held';
+      break;
+    }
   }
-  return 'done';
 }
