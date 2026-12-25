@@ -151,6 +151,13 @@ const endOfFoldedHeading = EditorState.transactionFilter.of((transaction) => {
   const past = transaction.isUserEvent('select.pointer') ? 1 : 0;
   let moved = false;
   const ranges = selection.ranges.map((range) => {
+    if (
+      !range.empty &&
+      range.from === 0 &&
+      range.to === doc.length &&
+      past === 0
+    )
+      return range;
     const at = folds.find(
       ({ from, to }) =>
         range.to >= to &&
@@ -173,6 +180,50 @@ const endOfFoldedHeading = EditorState.transactionFilter.of((transaction) => {
           sequential: true,
         },
       ]
+    : transaction;
+});
+
+/**
+ * A deletion or new words in place of a selection do not take a section that
+ * nobody sees. The first try only opens the sections in the selection, and the
+ * next one does the change. The whole note is an exception, but a note that is
+ * one closed section is not: there, a selection of the heading line is the same
+ * as a selection of the note.
+ *
+ * An input method is also an exception. A browser does not let a page cancel
+ * its text, and a change that is refused in the middle of it can lose letters.
+ */
+const openBeforeDeletion = EditorState.transactionFilter.of((transaction) => {
+  const { changes, docChanged, startState } = transaction;
+  if (
+    !docChanged ||
+    transaction.isUserEvent('input.type.compose') ||
+    !(transaction.isUserEvent('delete') || transaction.isUserEvent('input'))
+  )
+    return transaction;
+  const { doc, selection } = startState;
+  const selected = foldsOf(startState).filter(({ from, to }) =>
+    selection.ranges.some(
+      (range) =>
+        range.from <= from &&
+        range.to >= to &&
+        !(
+          range.from === 0 &&
+          range.to === doc.length &&
+          !(to === doc.length && doc.lineAt(from).from === 0)
+        ),
+    ),
+  );
+  let lost = false;
+  changes.iterChanges((start, end) => {
+    lost ||= selected.some(({ from, to }) => start <= from && end >= to);
+  });
+  return lost
+    ? {
+        effects: unfold.of((range) =>
+          selected.some(({ from }) => from === range.from),
+        ),
+      }
     : transaction;
 });
 
@@ -385,6 +436,7 @@ export function foldedSections(): Extension {
   return [
     headingFolds,
     endOfFoldedHeading,
+    openBeforeDeletion,
     openForPrint,
     keymap.of([...foldKeymap]),
     foldTheme,

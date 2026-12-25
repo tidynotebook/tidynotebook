@@ -181,3 +181,65 @@ await test('the end of a folded heading takes no hidden text', () => {
   const more = select(start, range.to + 1);
   assert.ok(more.includes('Shade'));
 });
+
+await test('a deletion of a selection with a closed section opens it first', () => {
+  const start = note.indexOf('## Beds');
+  const [range] = foldsOf(beds());
+  assert.ok(range);
+  const selection = { anchor: start, head: range.to + 1 };
+  const changes = { from: start, to: range.to + 1 };
+  const selected = changed(beds(), { selection });
+  assert.equal(shown(selected), bedsFolded);
+  for (const spec of [
+    { changes, userEvent: 'delete.selection' },
+    { changes, userEvent: 'delete.cut' },
+    { changes: { ...changes, insert: 'x' }, userEvent: 'input.type' },
+    { changes: { ...changes, insert: 'x' }, userEvent: 'input.paste' },
+  ]) {
+    const first = changed(selected, spec);
+    assert.equal(first.doc.toString(), note);
+    assert.deepEqual(foldsOf(first), []);
+    assert.ok(first.selection.eq(selected.selection));
+    const second = changed(first, spec);
+    assert.equal(second.doc.toString().includes('Herbs'), false);
+  }
+});
+
+await test('a move, an input method, another person and undo change a closed section at once', () => {
+  const start = note.indexOf('## Beds');
+  const end = note.indexOf('## Tools');
+  const selected = changed(beds(), { selection: { anchor: start, head: end } });
+  for (const userEvent of [
+    'move.line',
+    'input.type.compose.start',
+    'undo',
+    'redo',
+    undefined,
+  ]) {
+    const next = changed(selected, {
+      changes: { from: start, to: end },
+      ...(userEvent === undefined ? {} : { userEvent }),
+    });
+    assert.equal(next.doc.toString().includes('Herbs'), false);
+  }
+});
+
+await test('a selection of the whole note has all the text', () => {
+  const all = run(stateOf(note), 'all');
+  const whole = changed(all, { selection: { anchor: 0, head: note.length } });
+  const erase = {
+    changes: { from: 0, to: note.length },
+    userEvent: 'delete.selection',
+  };
+  assert.equal(changed(whole, erase).doc.toString(), '');
+  const one = '# One\nText';
+  const closed = run(stateOf(one), 'all');
+  const line = changed(closed, { selection: { anchor: 0, head: one.length } });
+  assert.equal(line.selection.main.to, one.length);
+  const first = changed(line, {
+    changes: { from: 0, to: one.length },
+    userEvent: 'delete.selection',
+  });
+  assert.equal(first.doc.toString(), one);
+  assert.deepEqual(foldsOf(first), []);
+});
