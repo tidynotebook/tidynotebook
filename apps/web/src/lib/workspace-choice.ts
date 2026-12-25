@@ -146,6 +146,7 @@ function parseWorkspace(value: unknown): Workspace | null {
   const role = member(value, 'role');
   const personal = member(value, 'personal');
   const memberCount = member(value, 'memberCount');
+  const ownerName = member(value, 'ownerName');
   const icon = parseIcon(member(value, 'icon'));
   if (typeof workspaceId !== 'string' || workspaceId === '') return null;
   if (typeof name !== 'string' || name === '') return null;
@@ -167,6 +168,7 @@ function parseWorkspace(value: unknown): Workspace | null {
     memberCount > 1
       ? { memberCount }
       : {}),
+    ...(typeof ownerName === 'string' && ownerName !== '' ? { ownerName } : {}),
     ...(icon === undefined ? {} : { icon }),
   };
 }
