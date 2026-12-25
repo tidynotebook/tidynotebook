@@ -31,7 +31,11 @@ import { useNoteTags } from './use-note-tags.ts';
 import { useEditorView } from './use-editor-view.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
-import { useNoteSaving, useNoteSession } from './use-note-session.ts';
+import {
+  useNoteSaving,
+  useNoteSession,
+  useRestoring,
+} from './use-note-session.ts';
 import { useRichResolvers } from './use-rich-resolvers.ts';
 import { useSlashMenu } from './use-slash-menu.ts';
 
@@ -220,6 +224,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     initialText,
     rootRef,
     readOnly,
+    restoring: useRestoring(props.initialAcceptance, accepted),
     inputBlocked,
     updating,
     showsUpdating,

@@ -93,11 +93,13 @@ export function Backlinks({
   accountId,
   workspaceId,
   fileId,
+  restoring,
 }: {
   readonly store: LocalStore;
   readonly accountId: string;
   readonly workspaceId: string;
   readonly fileId: string;
+  readonly restoring: boolean;
 }): ReactNode {
   const online = useOnline();
   const files = useFiles();
@@ -105,6 +107,7 @@ export function Backlinks({
   const read = serverBacklinkRead({
     known: note !== undefined || !files.loading,
     localOnly: note?.localOnly ?? false,
+    restoring,
     online,
   });
   const [attempt, setAttempt] = useState(0);
