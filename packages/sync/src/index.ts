@@ -173,7 +173,7 @@ export { tagList } from './tag-list.ts';
 
 export { base64, bytesOfBase64 } from './bytes.ts';
 
-export { taskCommandDigest } from './task-digest.ts';
+export { lowestSeen, taskCommandDigest } from './task-digest.ts';
 export type {
   QueuedTaskCommand,
   TaskQueueEntry,
@@ -183,4 +183,4 @@ export type {
 } from './task-queue.ts';
 export type { FailedTries } from './failed-tries.ts';
 export type { SessionNetwork } from './session-check.ts';
-export { lowestSeen, pushTaskQueue } from './task-queue.ts';
+export { pushTaskQueue } from './task-queue.ts';

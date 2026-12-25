@@ -37,6 +37,7 @@ import {
   type SyncContext,
 } from './queue.ts';
 import { sendUntilAnswer } from './send.ts';
+import { lowestSeen } from './task-digest.ts';
 
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
@@ -86,14 +87,6 @@ export type TaskQueueEntry = {
   /** The earlier changes of the task that the screen of this one did not show. */
   readonly unseen?: readonly string[];
 };
-
-/** The revision that an edit names, or nothing for a command that edits none. */
-export function lowestSeen({
-  seen = {},
-}: Pick<TaskQueueEntry, 'seen'>): number | undefined {
-  const revisions = Object.values(seen).filter((one) => one !== undefined);
-  return revisions.length === 0 ? undefined : Math.min(...revisions);
-}
 
 /** Whether an earlier version of the app raised the revision of a command. */
 function isRaised(entry: TaskQueueEntry): boolean {
