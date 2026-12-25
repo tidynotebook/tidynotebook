@@ -42,37 +42,48 @@ const linked = (source: string): string => {
 
 for (const [name, source, expected] of [
   ['two list items', '«- one\n- two»', '«- **one**\n- **two»**'],
-  ['a check box', '«- [ ] one»', '«- [ ] **one»**'],
   [
     'a done check box and an item',
     '«- [x] one\n- two»',
     '«- [x] **one**\n- **two»**',
   ],
-  ['a heading', '«## Title»', '«## **Title»**'],
-  ['a closed heading', '«# Title #»\n', '«# **Title** #»\n'],
-  ['a heading with a line below', '«Title\n===»', '**«Title**\n===»'],
   ['numbers', '«1. one\n2. two»', '«1. **one**\n2. **two»**'],
   [
     'a quote',
     '«> one\n> two\n>\n> three»',
     '«> **one\n> two**\n>\n> **three»**',
   ],
-  ['an alert', '«> [!NOTE]\n> text»', '«> [!NOTE]\n> **text»**'],
   [
     'a list below an item',
     '«- one\n  - two\n\n    more»',
     '«- **one**\n  - **two**\n\n    **more»**',
   ],
-  ['a footnote', '«[^1]: one»\n', '«[^1]: **one»**\n'],
+  ['a footnote', '«[^1]: one\n\ntwo»', '«[^1]: **one**\n\n**two»**'],
   ['two paragraphs', 'a «b\n\nc» d', 'a **«b**\n\n**c»** d'],
   ['empty lines', '«one\n\n\n  \ntwo\n\n»', '**«one**\n\n\n  \n**two**\n\n»'],
   ['an empty item', '«- one\n- \n- two»', '«- **one**\n- \n- **two»**'],
-  ['the start of the next block', '«one\n\n»two', '**«one**\n\n»two'],
 ] as const)
   await test(`bold goes around the text of ${name}`, () => {
     const withMark = toggled(source);
     assert.equal(withMark, expected);
     assert.equal(toggled(withMark), source);
+  });
+
+for (const [name, source, expected] of [
+  ['one list item', '«- one»', '- **«one»**'],
+  ['one check box', '«- [ ] one»', '- [ ] **«one»**'],
+  ['a heading', '«## Title»', '## **«Title»**'],
+  ['a closed heading', '«# Title #»\n', '# **«Title»** #\n'],
+  ['a heading with a line below', '«Title\n===»', '**«Title»**\n==='],
+  ['one number', '«1. one»', '1. **«one»**'],
+  ['one quoted line', '«> one»', '> **«one»**'],
+  ['an alert', '«> [!NOTE]\n> text»', '> [!NOTE]\n> **«text»**'],
+  ['a line and the next start', '«one\n\n»two', '**«one»**\n\ntwo'],
+] as const)
+  await test(`bold and its selection go around the text of ${name}`, () => {
+    const withMark = toggled(source);
+    assert.equal(withMark, expected);
+    assert.equal(toggled(withMark), expected.replaceAll('**', ''));
   });
 
 for (const marker of ['**', '*', '`', '~~', '=='] as const)
@@ -130,6 +141,13 @@ await test('a selection that starts or ends in bold text makes that text longer'
   assert.equal(toggled('- **a «b**\n- two»'), '- **a «b**\n- **two»**');
 });
 
+await test('a piece of bold text loses the mark, and the text beside it keeps it', () => {
+  assert.equal(toggled('**a «b» c**'), '**a** «b» **c**');
+  assert.equal(toggled('**«a» b**'), '«a» **b**');
+  assert.equal(toggled('**a «b»**'), '**a** «b»');
+  assert.equal(toggled('- **a «b**\n- **c»**'), '- **a** «b\n- c»');
+});
+
 await test('italic and bold on the same text stay apart', () => {
   assert.equal(toggled('«- **one**\n- two»', '*'), '«- ***one***\n- *two»*');
   assert.equal(toggled('«- ***one***\n- *two*»', '*'), '«- **one**\n- two»');
@@ -137,9 +155,9 @@ await test('italic and bold on the same text stay apart', () => {
 });
 
 await test('the spaces at both ends stay outside of the marks', () => {
-  assert.equal(toggled('«one »two'), '**«one** »two');
-  assert.equal(toggled('**«one** »two'), '«one »two');
-  assert.equal(toggled('one« two»'), 'one« **two»**');
+  assert.equal(toggled('«one »two'), '**«one»** two');
+  assert.equal(toggled('**«one** »two'), '«one» two');
+  assert.equal(toggled('one« two»'), 'one **«two»**');
   assert.equal(toggled('**«one »**two'), '«one »two');
 });
 

@@ -76,6 +76,8 @@ const nodeOfMarker: Readonly<Record<InlineMarker, string>> = {
   '==': 'Highlight',
 };
 
+const pairNodes: ReadonlySet<string> = new Set(Object.values(nodeOfMarker));
+
 const isSpace = (text: string): boolean => /^\s$/.test(text);
 
 /** The place of the text in one block, after its mark. */
@@ -149,7 +151,8 @@ export function selectedText(
       if (isBlockMark.test(name)) return false;
       blocks += 1;
       if (!holdsText.test(name)) {
-        isSource = block.from < from || block.to > to;
+        isSource =
+          name !== 'HorizontalRule' && (block.from < from || block.to > to);
         return false;
       }
       const text = textOf(doc, block);
@@ -189,32 +192,50 @@ function insideMarks(tree: Tree, { from, to }: Span): Span {
   return { from, to };
 }
 
-/**
- * The pair of marks that is around exactly this text, also with other marks
- * between, or around more than this text when `isPiece` is set.
- */
-function pairAround(
-  tree: Tree,
-  part: Span,
-  name: string,
-  isPiece: boolean,
-): SyntaxNode | null {
+/** The pair of marks around this text, also with other marks between. */
+function pairAround(tree: Tree, part: Span, name: string): SyntaxNode | null {
   const inside = insideMarks(tree, part);
   let node: SyntaxNode | null = tree.resolveInner(inside.from, 1);
   for (; node !== null && !holdsText.test(node.name); node = node.parent) {
     if (node.name !== name) continue;
     const text = insideMarks(tree, node);
-    if (text.from === inside.from && text.to === inside.to) return node;
-    if (isPiece && text.from <= inside.from && text.to >= inside.to)
-      return node;
+    if (text.from <= inside.from && text.to >= inside.to) return node;
   }
   return null;
 }
 
-const withoutMarks = ({ firstChild, lastChild }: SyntaxNode): ChangeSpec[] =>
+const withoutMarks = ({ firstChild, lastChild }: SyntaxNode): Span[] =>
   [firstChild, lastChild].flatMap((mark) =>
     mark === null ? [] : [{ from: mark.from, to: mark.to }],
   );
+
+/**
+ * Takes a text out of its pair of marks. When the pair is around more text,
+ * the text before and the text after keep the mark.
+ */
+function outOfPair(
+  doc: Text,
+  tree: Tree,
+  part: Span,
+  pair: SyntaxNode,
+): ChangeSpec[] {
+  const [start, end] = withoutMarks(pair);
+  if (start === undefined || end === undefined) return [];
+  const inside = insideMarks(tree, part);
+  const whole = insideMarks(tree, pair);
+  let holder: SyntaxNode | null = tree.resolveInner(inside.from, 1);
+  while (holder !== null && !pairNodes.has(holder.name)) holder = holder.parent;
+  // Another pair between them would cross the new marks.
+  if (holder?.from !== pair.from || holder.to !== pair.to) return [start, end];
+  const before = doc.sliceString(whole.from, inside.from).trimEnd();
+  const rest = doc.sliceString(inside.to, whole.to);
+  const gap = rest.length - rest.trimStart().length;
+  const mark = doc.sliceString(start.from, start.to);
+  return [
+    before === '' ? start : { from: whole.from + before.length, insert: mark },
+    gap === rest.length ? end : { from: inside.to + gap, insert: mark },
+  ];
+}
 
 /**
  * One pair of marks around the text, in place of the same marks in it. A pair
@@ -248,21 +269,23 @@ function withMarks(tree: Tree, part: Span, marker: InlineMarker): ChangeSpec[] {
 function toggleParts(
   state: EditorState,
   tree: Tree,
-  { from, to }: SelectionRange,
+  selected: SelectionRange,
   parts: readonly Span[],
   marker: InlineMarker,
 ): Toggled {
   const found = parts.map((part) => ({
     part,
-    pair: pairAround(tree, part, nodeOfMarker[marker], parts.length > 1),
+    pair: pairAround(tree, part, nodeOfMarker[marker]),
   }));
   const isSet = found.every(({ pair }) => pair !== null);
   const changes = state.changes(
     found.flatMap(({ part, pair }) => {
       if (pair === null) return withMarks(tree, part, marker);
-      return isSet ? withoutMarks(pair) : [];
+      return isSet ? outOfPair(state.doc, tree, part, pair) : [];
     }),
   );
+  // The next press finds a mark that Markdown does not read only at the ends.
+  const { from, to } = parts.length === 1 ? (parts[0] ?? selected) : selected;
   return {
     changes,
     range: EditorSelection.range(
