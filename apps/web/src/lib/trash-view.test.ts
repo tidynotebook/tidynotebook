@@ -12,6 +12,28 @@ import {
 const first = '10000000-0000-4000-8000-000000000001';
 const second = '10000000-0000-4000-8000-000000000002';
 
+/** The heads of a deletion that this device did not send yet. */
+const waits = { acceptedHeadRevisionId: 'live', localHeadRevisionId: 'gone' };
+
+await test('with no server list, only an unsent deletion is pending', () => {
+  const file = { path: 'note.md', deleted: true, updatedAt: '' };
+  const sent = { acceptedHeadRevisionId: 'gone', localHeadRevisionId: 'gone' };
+  const items = mergeTrash(
+    [],
+    [
+      { ...file, ...sent, fileId: first },
+      { ...file, ...waits, fileId: second },
+    ],
+  );
+  assert.deepEqual(
+    items.map(({ fileId, pending }) => [fileId, pending]),
+    [
+      [first, false],
+      [second, true],
+    ],
+  );
+});
+
 await test('the server statement wins over the local tombstone', () => {
   const items = mergeTrash(
     [
@@ -27,12 +49,14 @@ await test('the server statement wins over the local tombstone', () => {
         path: 'local-name.md',
         deleted: true,
         updatedAt: '2026-09-19T08:00:00.000Z',
+        ...waits,
       },
       {
         fileId: second,
         path: 'local-only.md',
         deleted: true,
         updatedAt: '2026-09-19T10:00:00.000Z',
+        ...waits,
       },
     ],
   );
@@ -68,9 +92,34 @@ await test('a removed note stays out while both sources still hold it', () => {
         path: 'gone.md',
         deleted: true,
         updatedAt: '2026-09-19T09:00:00.000Z',
+        ...waits,
       },
     ],
     new Set([first]),
+  );
+
+  assert.deepEqual(items, []);
+});
+
+await test('a note that is live on this device is not in Trash', () => {
+  const items = mergeTrash(
+    [
+      {
+        fileId: first,
+        path: 'back.md',
+        deletedAt: '2026-09-19T09:00:00.000Z',
+      },
+    ],
+    [
+      {
+        fileId: first,
+        path: 'back.md',
+        deleted: false,
+        updatedAt: '2026-09-19T10:00:00.000Z',
+        acceptedHeadRevisionId: 'gone',
+        localHeadRevisionId: 'restore',
+      },
+    ],
   );
 
   assert.deepEqual(items, []);

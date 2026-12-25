@@ -16,7 +16,7 @@ function facts(overrides: Partial<OperationFacts> = {}): OperationFacts {
 
 await test('a changeset counts new, trashed, restored and edited notes', () => {
   const body = {
-    expectedHeads: { a: null, b: 'r1', c: 'r2', d: 'r3', e: 'r4' },
+    expectedHeads: { a: null, b: 'r1', c: 'r2', d: 'r3', e: 'r4', f: 'r5' },
     revisions: [
       { fileId: 'a', parents: [], content: markdown },
       { fileId: 'a', parents: [], content: markdown },
@@ -25,6 +25,7 @@ await test('a changeset counts new, trashed, restored and edited notes', () => {
       { fileId: 'd', parents: ['r3'], content: markdown },
       { fileId: 'd', parents: ['r3'], content: markdown },
       { fileId: 'e', parents: ['r4'], content: { kind: 'attachment' } },
+      { fileId: 'f', parents: ['r5'], restoredFrom: 'r5', content: markdown },
     ],
   };
   assert.deepEqual(changesetFacts(body), {
