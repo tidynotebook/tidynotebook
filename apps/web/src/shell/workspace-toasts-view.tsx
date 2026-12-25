@@ -1,11 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { buttonClassName, Toast, ToastStack } from '@tidynotebook/ui';
-import {
-  hasReturnedWork,
-  returnedWorkMessage,
-  type ReturnedWork,
-} from '../lib/returned-notes.ts';
+import { hasReturnedWork, type ReturnedWork } from '../lib/returned-notes.ts';
+import { returnedWorkMessage } from '../lib/returned-work-message.ts';
 import { WorkspaceJoinedToast } from './workspace-joined.tsx';
 import { WorkspaceRecoveryToast } from './workspace-recovery-toast.tsx';
 

@@ -42,7 +42,7 @@ import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
 import { lostTaskKeeper } from './lost-tasks.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
-import { confirmTaskAnswers } from './tasks.ts';
+import { confirmTaskAnswers } from './task-answers.ts';
 
 /** Content bodies to check in one read during activation. */
 const snapshotContentCheckBatchSize = 32;

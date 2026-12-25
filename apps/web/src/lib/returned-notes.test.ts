@@ -9,8 +9,8 @@ import {
   onReturnedNotes,
   returnedCount,
   returnedWordsWait,
-  returnedWorkMessage,
 } from './returned-notes.ts';
+import { returnedWorkMessage } from './returned-work-message.ts';
 
 const window = new Window({ url: 'https://notes.example.test' });
 for (const [name, value] of Object.entries({

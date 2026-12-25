@@ -20,7 +20,7 @@ import {
 } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import type { LostTaskState, Tables } from '../database.ts';
-import { followReturn, waitingOf } from './task-gaps.ts';
+import { followReturn, waitingOf } from './follow-return.ts';
 import { keyInPartition, type TaskPartition } from './task-mirror.ts';
 
 /** The command that makes the to-do again. A sent reminder does not go again. */

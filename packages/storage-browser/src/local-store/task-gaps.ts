@@ -18,7 +18,7 @@ import { Dexie } from 'dexie';
 import type { Tables } from '../database.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
-type TaskQueueRow = TaskQueueEntry & TaskPartition;
+export type TaskQueueRow = TaskQueueEntry & TaskPartition;
 
 export type TaskKey = [string, string, string, string];
 
@@ -34,11 +34,11 @@ function taskOf(command: QueuedTaskCommand): string | null {
   return 'taskId' in command ? command.taskId : null;
 }
 
-const seenOf = ({ body }: QueuedTaskCommand): number | undefined =>
+export const seenOf = ({ body }: QueuedTaskCommand): number | undefined =>
   'seenRevision' in body ? body.seenRevision : undefined;
 
 /** The fields of an edit, which the server compares with the named revision. */
-function comparedFields({
+export function comparedFields({
   operation,
   body,
 }: QueuedTaskCommand): readonly string[] {
@@ -98,7 +98,7 @@ const lastKnown = (command: QueuedTaskCommand, known: KnownFields) =>
   Math.min(...comparedFields(command).map((field) => known[field] ?? Infinity));
 
 /** The commands of one task that the server did not take, in order. */
-const commandsOf = (
+export const commandsOf = (
   tables: Tables,
   { serverOrigin, accountId, workspaceId }: TaskPartition,
   taskId: string,
@@ -108,16 +108,6 @@ const commandsOf = (
     .equals([serverOrigin, accountId, workspaceId])
     .filter(({ accepted, command }) => !accepted && taskOf(command) === taskId)
     .sortBy('sequence');
-
-/** The commands of one task that have no answer, in order. */
-export const waitingOf = async (
-  tables: Tables,
-  partition: TaskPartition,
-  taskId: string,
-): Promise<readonly TaskQueueRow[]> =>
-  (await commandsOf(tables, partition, taskId)).filter(
-    ({ refusal }) => refusal === null,
-  );
 
 /** The commands of the same task as this one that the server did not take. */
 async function queuedOn(
@@ -134,7 +124,7 @@ const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
     ({ refusal, sequence }) => refusal === null && sequence > row.sequence,
   );
 
-async function nameRevision(
+export async function nameRevision(
   tables: Tables,
   row: TaskQueueRow,
   seenRevision: number,
@@ -149,7 +139,7 @@ async function nameRevision(
 }
 
 /** Whether the revision that a later command names includes this one. */
-const isCountedBy = (
+export const isCountedBy = (
   { sequence, mutationId, uncountedTo = 0 }: TaskQueueRow,
   later: TaskQueueRow,
 ) =>
@@ -378,60 +368,6 @@ export async function followAnswer(
     const seen = Math.max(next, 1) + between;
     if (seen !== laterSeen) await nameRevision(tables, told, seen);
     else if (told !== later) await tables.taskQueue.put(told);
-  }
-}
-
-/**
- * Moves the revisions that the waiting commands of a to-do name, after the
- * server took back the state `device` as `stored`.
- *
- * The server can keep a field that somebody changed after its restore. The
- * person did not see that change, so an edit of such a field names an early
- * revision and the server reports a conflict.
- */
-export async function followReturn(
-  tables: Tables,
-  partition: TaskPartition,
-  device: Task,
-  stored: Task,
-): Promise<void> {
-  const moved = stored.revision - device.revision;
-  const [before, after] = [device, stored].map(
-    (task) => new Map<string, unknown>(Object.entries(task)),
-  );
-  const isUnseen = (field: string): boolean =>
-    JSON.stringify(before?.get(field)) !== JSON.stringify(after?.get(field));
-  const undone = new Set<string>();
-  const waiting = await waitingOf(tables, partition, device.id);
-  for (const row of waiting) {
-    if (row.follows !== undefined) undone.add(row.follows);
-    const seen = seenOf(row.command);
-    if (seen === undefined) continue;
-    const confirmed = Object.fromEntries(
-      Object.entries(row.confirmed ?? {}).flatMap(([field, known = 0]) =>
-        isUnseen(field) ? [] : [[field, Math.max(known + moved, 1)]],
-      ),
-    );
-    const told = row.confirmed === undefined ? row : { ...row, confirmed };
-    const between = waiting.filter((one) => isCountedBy(one, row)).length;
-    const next = comparedFields(row.command).some(isUnseen)
-      ? 1 + between
-      : Math.max(seen + moved, 1);
-    if (next !== seen) await nameRevision(tables, told, next);
-    else if (told !== row) await tables.taskQueue.put(told);
-  }
-  for (const mutationId of undone) {
-    const receipt = await tables.taskReceipts.get([
-      partition.serverOrigin,
-      partition.accountId,
-      partition.workspaceId,
-      mutationId,
-    ]);
-    if (receipt?.revision !== undefined)
-      await tables.taskReceipts.put({
-        ...receipt,
-        revision: receipt.revision + moved,
-      });
   }
 }
 

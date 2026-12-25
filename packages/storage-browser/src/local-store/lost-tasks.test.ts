@@ -662,7 +662,6 @@ await test('a command gets a new request when the answer can come from a loss', 
   const asks = (answer: Parameters<typeof store.tasks.askAgain>[3]) =>
     store.tasks.askAgain(...place, entry, answer);
   assert.equal(await asks(unchanged(7)), false);
-  assert.equal(await asks({ ...unchanged(5), kind: 'applied' }), false);
   assert.deepEqual((await read()).entry, entry);
   assert.equal(await asks(unchanged(5)), true);
   const { entry: next, undo } = await read();

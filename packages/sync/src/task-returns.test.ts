@@ -112,6 +112,7 @@ async function push(
     readonly found?: readonly LostTask[];
     /** Whether the answer to a command can come from the loss of its to-do. */
     readonly isDoubtful?: boolean;
+    readonly kind?: 'applied' | 'unchanged';
   } = {},
 ) {
   const store = new FakeStore();
@@ -175,7 +176,11 @@ async function push(
       steps.push(command.body.mutationId);
       return Promise.resolve({
         ok: true,
-        value: { kind: 'unchanged', task: taskOf('x'), conflicts: [] },
+        value: {
+          kind: facts.kind ?? 'unchanged',
+          task: taskOf('x'),
+          conflicts: [],
+        },
       });
     },
   };
@@ -370,6 +375,12 @@ await test('a command that changed nothing goes again after the server has the t
     isDoubtful: true,
   });
   assert.deepEqual(off.steps, ['edit-a']);
+  const applied = await push({
+    commands: [commandOn('a')],
+    isDoubtful: true,
+    kind: 'applied',
+  });
+  assert.deepEqual(applied.steps, ['edit-a']);
 });
 
 await test('after a new connection, a waiting command goes when the feed was read', async () => {

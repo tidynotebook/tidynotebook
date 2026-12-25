@@ -118,6 +118,8 @@ export async function pushChanges(
       history === undefined ||
       operations.returnTasks === undefined ||
       asked.has(entry.mutationId) ||
+      !('kind' in answer) ||
+      (answer.kind !== 'refused' && answer.kind !== 'unchanged') ||
       !(await local.tasks.askAgain(accountId, workspaceId, entry, answer))
     )
       return false;

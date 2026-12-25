@@ -26,12 +26,14 @@ import {
 import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { keepForPerson, keepReplacedTexts } from './refused-returns.ts';
-import { followReturn } from './task-gaps.ts';
+import { followReturn } from './follow-return.ts';
 import {
   keyInPartition as keyOf,
   type LostTaskKeeper,
   type TaskPartition,
 } from './task-mirror.ts';
+
+export { askTaskAgain } from './ask-again.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
 
@@ -59,7 +61,9 @@ const without = (
 };
 
 const newestFirst = (rows: readonly TaskCompletion[]) =>
-  rows.toSorted((a, b) => (a.completedAt < b.completedAt ? 1 : -1));
+  rows.toSorted(
+    (a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt),
+  );
 
 const sharedOf = (rows: readonly TaskCompletion[]) => ({
   sharedIds: rows.map(({ id }) => id),

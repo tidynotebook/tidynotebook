@@ -9,7 +9,7 @@
  */
 import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord } from './task-mirror.ts';
-import { confirmPage } from './tasks.ts';
+import { confirmPage } from './task-answers.ts';
 import {
   createDeletedFiles,
   deletedFileTables,
