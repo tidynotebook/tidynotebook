@@ -30,6 +30,7 @@ import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
 import { newTaskId, tasksLeftLine, toDos } from './exported-tasks.ts';
 import {
+  extrasLine,
   leftLines,
   planImport,
   storableFolder,
@@ -208,6 +209,7 @@ function PreviewStep({
       : tasksLeftLine(tasks, tasks.open.length - newTasks);
   const withTasks = choices.withTasks && newTasks > 0;
   const nothing = plan.files.length === 0;
+  const extras = extrasLine(plan.files);
   const hasFiles = !nothing || plan.left.length > 0 || tasks === undefined;
   return (
     <>
@@ -219,6 +221,9 @@ function PreviewStep({
               ? 'No note and no image comes in from these files.'
               : 'Nothing new comes in from these files.')}
         </p>
+        {extras === '' ? null : (
+          <p className="text-secondary text-muted">{extras}</p>
+        )}
         {newTasks === 0 ? null : (
           <Checkbox
             id="import-tasks"
@@ -380,9 +385,9 @@ function ChooseStep({
       <DialogBody>
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
-          Choose Markdown, text, HTML and image files, or a ZIP file of them. A
-          folder of Obsidian and the exports of Notion, Evernote and Google Keep
-          work too.
+          Choose Markdown, text, Word, HTML and image files, or a ZIP file of
+          them. A folder of Obsidian and the exports of Notion, Evernote and
+          Google Keep work too.
         </p>
         <p className="text-secondary text-muted">
           You see what comes in before anything changes.

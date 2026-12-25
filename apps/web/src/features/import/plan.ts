@@ -33,7 +33,11 @@ export type LeftReason =
   | 'pixels'
   | 'limits'
   | 'zip'
-  | 'trash';
+  | 'trash'
+  | 'word'
+  | 'password'
+  | 'large'
+  | 'no-text';
 
 export type LeftFile = { readonly path: string; readonly reason: LeftReason };
 
@@ -256,13 +260,29 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   size: 'larger than 1 MB for a note or 20 MB for an image',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',
-  damaged: 'damaged files',
+  damaged: 'files that are damaged or not complete',
   pixels: 'images with more than 40 million pixels',
   zip: 'ZIP files that did not open, because they are damaged, have a password or are too large',
   limits:
     'notes with a structure that is too deep or a table that is too large',
   trash: 'notes in the trash of the other app',
+  word: 'files in the old format of Word. Save each one as .docx, then import it',
+  password:
+    'Word files with a password. Remove the password, then import each one',
+  large: 'Word files that are too large to open',
+  'no-text':
+    'Word files with no text for a note, only parts such as text boxes or comments',
 };
+
+/** What stays out of the notes that come in, or an empty text. */
+export function extrasLine(files: readonly PlannedFile[]): string {
+  const sources = files.map(({ source }) => source);
+  const extras = [...new Set(sources.flatMap(({ extras = [] }) => extras))];
+  const words = new Intl.ListFormat('en-GB').format(extras);
+  return words === ''
+    ? ''
+    : `${words.charAt(0).toUpperCase()}${words.slice(1)} of Word files do not come in.`;
+}
 
 /** The files that stay out, one line for each reason. */
 export function leftLines(
