@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type {
-  QueuedTaskCommand,
-  TaskDirectoryMember,
-  TaskQueueEntry,
+import {
+  lostTaskRefusal,
+  type QueuedTaskCommand,
+  type TaskDirectoryMember,
+  type TaskQueueEntry,
 } from '@tidynotebook/sync';
 import {
   taskChangeText,
@@ -123,6 +124,21 @@ await test('a change without words says what it does, and a conflict names the f
   assert.equal(
     cause,
     'Changed in another tab or on another device: name, assignee.',
+  );
+});
+
+await test('a task of only this device says that Apply again makes a new one', () => {
+  const { title, lines, cause } = taskChangeWords(
+    row(create, 1, lostTaskRefusal),
+    undefined,
+    [],
+    [],
+  );
+  assert.equal(title, 'Call the bank');
+  assert.deepEqual(lines, ['Deadline: Fri 25 Dec']);
+  assert.equal(
+    cause,
+    'The server lost this task and could not take it back. It is only on this device. Apply again makes a new task.',
   );
 });
 

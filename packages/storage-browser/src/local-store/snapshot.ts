@@ -9,7 +9,7 @@
  */
 import { syncProtocolVersion, type TaskFeedRecord } from '@tidynotebook/core';
 import { applyTaskRecord } from './task-mirror.ts';
-import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
+import { confirmPage } from './task-answers.ts';
 import {
   createDeletedFiles,
   dropUnsentNote,
@@ -31,6 +31,7 @@ import {
   workspaceChangeFile,
 } from './remote-heads.ts';
 import type { RestoredServerChecks } from './restored-server.ts';
+import { savesToCheck } from './saves-to-check.ts';
 import {
   bodyOfDigest,
   byteLength,
@@ -42,6 +43,7 @@ import {
 export type SnapshotSlice = RestoredServerChecks &
   Pick<
     LocalStore,
+    | 'savesToCheck'
     | 'stageSnapshot'
     | 'storeSnapshotRevision'
     | 'storeSnapshotRevisions'
@@ -108,14 +110,22 @@ async function acceptWork(
       );
 }
 
-/** The checks after a restore of the server, whose code loads on demand. */
-function checksOnDemand(
+/** The code that looks for lost tasks, when it is needed and it loads. */
+const answerKeeper = async (isNeeded: boolean) =>
+  isNeeded
+    ? guard(
+        'loading the code for lost tasks',
+        async () => (await import('./lost-tasks.ts')).keepLostAnswers,
+      ).catch(() => undefined)
+    : undefined;
+
+/** The checks of the history. After a restore, their code loads on demand. */
+function historyChecks(
+  ctx: LocalStoreContext,
   load: () => Promise<RestoredServerChecks>,
-): RestoredServerChecks {
+): RestoredServerChecks & Pick<LocalStore, 'savesToCheck'> {
   return {
-    async savesToCheck(...args) {
-      return (await load()).savesToCheck(...args);
-    },
+    savesToCheck: (...args) => savesToCheck(ctx, ...args),
     async versionsToCheck(...args) {
       return (await load()).versionsToCheck(...args);
     },
@@ -152,7 +162,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
     },
-    ...checksOnDemand(download),
+    ...historyChecks(ctx, download),
 
     async cacheServerNote(
       accountId: string,
@@ -286,11 +296,13 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       taskAnswers = [],
       readStartedAt?: string,
       mark?: string,
+      keepsLostTasks = false,
     ): Promise<boolean> {
       const partition = { serverOrigin, accountId, workspaceId };
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
+      const keepLost = await answerKeeper(keepsLostTasks);
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -298,7 +310,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           // feed are empty, so each read locks only what it writes.
           [
             tables.cursors,
-            ...(hasTasks ? [tables.tasks, tables.completions] : []),
+            ...(hasTasks || keepLost ? [tables.tasks, tables.completions] : []),
             ...(hasTasks || taskAnswers.length > 0 ? [tables.taskQueue] : []),
             ...deleted.tablesFor(changes),
           ],
@@ -407,16 +419,12 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               }
             }
             await deleted.finish();
-            const matched = await confirmTaskFeed(
-              tables,
-              partition,
-              taskRecords,
-            );
-            const confirmed = await confirmTaskAnswers(
-              tables,
-              partition,
-              taskAnswers,
-            );
+            const removed = await confirmPage(tables, partition, {
+              records: taskRecords,
+              // Without the code that looks for a loss, the answers wait.
+              answers: keepsLostTasks && !keepLost ? [] : taskAnswers,
+              keepLost,
+            });
             // Only an empty read proves that nothing waits after the cursor.
             await tables.cursors.put({
               syncVersion,
@@ -430,7 +438,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 ? { currentAt: readStartedAt ?? nowIso() }
                 : await keptCurrentAt(accountId, workspaceId)),
             });
-            return matched + confirmed;
+            return removed;
           },
         ),
       );
@@ -439,7 +447,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       // change, of the file when the page names one and of the workspace when
       // it names more. A record of neither kind only moved the cursor.
       deleted.announce();
-      if (taskRecords.length > 0)
+      if (taskRecords.length > 0 || keepsLostTasks)
         publish({ accountId, workspaceId, fileId: null, kind: 'task' });
       if (taskAnswersRemoved > 0)
         publish({ accountId, workspaceId, fileId: null, kind: 'queue' });

@@ -42,11 +42,17 @@ export function useMayPublish(workspaceId: string): boolean {
   return role !== 'editor' && role !== 'viewer';
 }
 
-/** Whether the person can write in the workspace, as far as this tab knows. */
-export function mayWriteIn(
+/** Whether the person can write in the workspace, when this tab knows it. */
+export function writeAccessIn(
   state: WorkspaceState,
   workspaceId: string | null,
-): boolean {
+): boolean | undefined {
   const role = roleIn(state, workspaceId ?? '');
-  return role !== undefined && role !== 'viewer';
+  return role && role !== 'viewer';
 }
+
+/** Whether the person can write in the workspace, as far as this tab knows. */
+export const mayWriteIn = (
+  state: WorkspaceState,
+  workspaceId: string | null,
+): boolean => writeAccessIn(state, workspaceId) === true;
