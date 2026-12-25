@@ -55,6 +55,34 @@ export async function copyPngImage(png: Promise<Blob>): Promise<boolean> {
   }
 }
 
+/** Whether the share window of the system takes this content. */
+export function canShare(data: ShareData): boolean {
+  try {
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare(data)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Opens the share window of the system. Only a press of a person can do it. */
+export async function shareContent(
+  data: ShareData,
+): Promise<'shared' | 'closed' | 'failed'> {
+  try {
+    await navigator.share(data);
+    return 'shared';
+  } catch (error) {
+    return error instanceof DOMException && error.name === 'AbortError'
+      ? 'closed'
+      : 'failed';
+  }
+}
+
 /** Reads the system dark-theme preference when media queries are available. */
 export function systemPrefersDark(): boolean {
   try {

@@ -81,7 +81,7 @@ import { headingSlug } from './heading-slug.ts';
 import type { Highlight } from './highlight.ts';
 import { linearHandlers } from './linear-handlers.ts';
 import { createMarkdownProcessor, parseMarkdown } from './parse.ts';
-import { renderMath } from './math.ts';
+import { renderMath, renderMathMl } from './math.ts';
 import { sizedImageText } from './image-size.ts';
 import { videoCard } from './video-link.ts';
 import { allowsExternalImage, classifyUrl, sanitizeSchema } from './policy.ts';
@@ -299,6 +299,11 @@ export type RenderMarkdownOptions = {
    * published page is the surface that passes one.
    */
   readonly noteHref?: (target: NoteTarget) => string | null;
+  /**
+   * `mathml` needs no stylesheet and no font of KaTeX. `source` keeps the
+   * words of each formula, for a text with no layout.
+   */
+  readonly math?: 'drawn' | 'mathml' | 'source';
 };
 
 /**
@@ -850,7 +855,10 @@ const mathPlaceholderPattern =
  * KaTeX HTML is already sanitized, so inserting it here does not reopen the
  * main sanitizer.
  */
-function renderMathPlaceholders(html: string): string {
+function renderMathPlaceholders(
+  html: string,
+  render: typeof renderMath,
+): string {
   return html.replace(
     mathPlaceholderPattern,
     (full, mode: string, escaped: string): string => {
@@ -858,7 +866,7 @@ function renderMathPlaceholders(html: string): string {
       const source = decodePlaceholderText(escaped);
       let rendered: string;
       try {
-        rendered = renderMath(source, display);
+        rendered = render(source, display);
       } catch {
         return full;
       }
@@ -1002,5 +1010,9 @@ export async function renderMarkdown(
       ? renderProcessor
       : buildRenderProcessor(options);
   const html = processor.stringify(await processor.run(tree));
-  return renderMathPlaceholders(html);
+  if (options.math === 'source') return html;
+  return renderMathPlaceholders(
+    html,
+    options.math === 'mathml' ? renderMathMl : renderMath,
+  );
 }

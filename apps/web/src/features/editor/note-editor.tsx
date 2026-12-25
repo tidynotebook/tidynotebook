@@ -137,7 +137,9 @@ const NoteEditorBody = memo(function NoteEditorBody(
         onDuplicate={actions.duplicate}
         onAttachImage={actions.attachImage}
         onExport={actions.exportMarkdown}
+        onExportHtml={actions.exportHtml}
         onPrint={actions.printNote}
+        onShare={actions.share}
         onPublish={props.onPublish}
         onDelete={actions.deleteAndLeave}
       />
@@ -165,6 +167,7 @@ const NoteEditorBody = memo(function NoteEditorBody(
         </div>
       </div>
       {note.toast}
+      {commands.dialog}
     </Inset>
   );
 });

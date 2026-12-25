@@ -347,6 +347,9 @@ export type HeldSaves = {
  * newer rename of the same tag is undone, and `tag_rename_storage` one that
  * needs more than its rename paid while the account is full.
  *
+ * `heading_not_found` refuses lines for a section when its heading is not in the
+ * note one time.
+ *
  * `account_locked` refuses an operation of a locked account that is not on its
  * list, and a write to a workspace whose owner is locked. `controls_changed`
  * refuses a write of the controls of an account whose revision is not the one
@@ -386,6 +389,7 @@ export type DomainErrorCode =
   | 'invalid_path'
   | 'invalid_graph'
   | 'invalid_content'
+  | 'heading_not_found'
   | 'too_many_files'
   | 'quota'
   | 'managed_quota'

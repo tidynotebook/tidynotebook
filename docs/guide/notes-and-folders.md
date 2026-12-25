@@ -12,6 +12,11 @@ note.
 The new note goes in the folder that is selected in the sidebar. To put it
 outside all folders, select **All notes** first.
 
+When you open a note again, it shows the place where you stopped. The app keeps
+this only on this device, for the last 100 notes, and forgets it when you sign
+out. A link to a heading and a search result go to their own place, and the daily
+note of today opens at its start.
+
 ## Change the name of a note
 
 Change the heading, and the name changes too.
@@ -99,6 +104,10 @@ The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
 When the new tag exists already, the two tags become one. You need a connection,
 and a role that can change notes. Notes in Trash do not change.
 
+Your saved searches do not change alone. When one of them looks for the old tag,
+the page says so below the rename. Select **Change it** or **Change them** to put
+the new name into your saved searches. The searches of other people stay.
+
 A note that has the tag in its properties stays as it is when the old or the new
 name has only one character, for example `#a` or `#本`. The preview and the page
 **Tags** show these notes. Open such a note and change the tag there.
@@ -168,7 +177,8 @@ Open the note and select **Note actions** at the top of the page:
 - **Make a copy** makes a second note with the same text.
 - **Copy link** copies a link for you and the members of the workspace.
 - **Copy as Markdown** copies the text.
-- **Export as Markdown** downloads the note as a file.
+- **Share…** gives the text or a file of the note to another app of your device.
+- **Export as Markdown** and **Export as HTML** download the note as a file.
 - **Print note** prints it, or saves it as a PDF.
 - **Version history** shows [older versions](saving-and-history.md).
 - **Publish** makes a [link for other people](published-links.md).

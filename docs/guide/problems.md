@@ -161,6 +161,13 @@ Choose a different name. `detail` tells you what is not correct.
 
 The submitted content is not valid.
 
+### `heading_not_found`
+
+The note does not name this section one time.
+
+Give `heading` as the complete line, such as `## Log`. If the note has the same
+line more than one time, give `headingOccurrence` too. Nothing was saved.
+
 ### `unrenderable_note`
 
 The note cannot be read as Markdown.

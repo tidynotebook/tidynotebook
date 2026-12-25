@@ -63,12 +63,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "function `incrementalTool`",
-      "size": 185
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "async function",
       "size": 195
@@ -125,7 +119,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 847
+      "size": 838
     },
     {
       "rule": "max-lines-per-function",
@@ -671,12 +665,6 @@
     },
     {
       "rule": "complexity",
-      "file": "apps/web/src/features/tasks/pending-commands.ts",
-      "match": "function `applyPendingTasks`",
-      "size": 30
-    },
-    {
-      "rule": "complexity",
       "file": "apps/web/src/features/tasks/reminders.tsx",
       "match": "function `AddReminder`",
       "size": 29
@@ -817,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 852
+      "size": 839
     },
     {
       "rule": "complexity",
@@ -997,7 +985,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1924
+      "size": 1896
     },
     {
       "rule": "max-lines-per-function",
@@ -1051,13 +1039,13 @@
       "rule": "complexity",
       "file": "packages/storage-server/src/workspace-store/task-writes.ts",
       "match": "async function `nextChange`",
-      "size": 48
+      "size": 47
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/task-writes.ts",
       "match": "async function `nextChange`",
-      "size": 184
+      "size": 168
     },
     {
       "rule": "max-lines-per-function",

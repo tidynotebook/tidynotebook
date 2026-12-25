@@ -8,7 +8,8 @@ description: >-
   document_too_complex for work that needs too much computing to join the
   note or that is too much together with the other saves of the request, and
   unrenderable_note for a note over a limit of the Markdown grammar, with
-  the limit in noteRefusal. Each of them leaves the accepted state exactly
+  the limit in noteRefusal. New lines for a section add heading_not_found.
+  Each of them leaves the accepted state exactly
   as it was.
 content:
   application/problem+json:

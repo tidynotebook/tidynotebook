@@ -36,6 +36,7 @@ export type NoteMenuAction =
   | 'next-day'
   | 'history'
   | 'favourite'
+  | 'share'
   | 'publish'
   | 'rename'
   | 'move'
@@ -44,6 +45,7 @@ export type NoteMenuAction =
   | 'copy-markdown'
   | 'attach-image'
   | 'export'
+  | 'export-html'
   | 'print'
   | 'move-to-trash';
 
@@ -71,6 +73,8 @@ export type NoteMenuOffer = {
   readonly canMove: boolean;
   /** False when the screen holds no Publish dialog. */
   readonly canPublish: boolean;
+  /** False where the browser has no share window. */
+  readonly canShare?: boolean | undefined;
   /** True when the note is a favourite, so the row removes it. */
   readonly favourite?: boolean | undefined;
   /** The daily note has an earlier one, or a later one, to open. */
@@ -152,6 +156,13 @@ const allRows: readonly (NoteMenuRow & {
     surfaces: ['header'],
   },
   {
+    id: 'share',
+    label: 'Share…',
+    icon: 'share',
+    group: 'share',
+    surfaces: ['header'],
+  },
+  {
     id: 'publish',
     label: 'Publish',
     icon: 'publish',
@@ -178,6 +189,13 @@ const allRows: readonly (NoteMenuRow & {
     icon: 'export',
     group: 'share',
     surfaces: ['header', 'tree'],
+  },
+  {
+    id: 'export-html',
+    label: 'Export as HTML',
+    icon: 'export',
+    group: 'share',
+    surfaces: ['header'],
   },
   {
     id: 'print',
@@ -221,7 +239,8 @@ export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
         (row.id !== 'previous-day' || offer.hasPreviousDay === true) &&
         (row.id !== 'next-day' || offer.hasNextDay === true) &&
         (row.id !== 'move' || offer.canMove) &&
-        (row.id !== 'publish' || offer.canPublish),
+        (row.id !== 'publish' || offer.canPublish) &&
+        (row.id !== 'share' || offer.canShare === true),
     )
     .map(({ id, label, icon, group }) => ({
       id,

@@ -33,6 +33,7 @@ export type ProblemCode =
   | 'invalid_path'
   | 'invalid_graph'
   | 'invalid_content'
+  | 'heading_not_found'
   | 'archive_invalid'
   | 'archive_too_many_files'
   | 'archive_too_large'
@@ -147,6 +148,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   invalid_path: 'The path does not follow the workspace path rules.',
   invalid_graph: 'The submitted revisions are not a valid change.',
   invalid_content: 'The submitted content is not valid.',
+  heading_not_found: 'The note does not name this section one time.',
   archive_invalid: 'The file is not a zip archive that this server can read.',
   archive_too_many_files:
     'The archive holds more files than one import can take.',

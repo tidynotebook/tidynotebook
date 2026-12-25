@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   acceptDocumentWork,
+  addedContent,
+  linesAt,
   type DocumentSave,
   type HeadState,
   type RevisionInput,
@@ -118,4 +120,78 @@ await test('a save sends only its own work when the note does not come back', as
   assert.ok((await small('live', gone)) < words.length);
   assert.ok((await small('trash', none)) < words.length);
   assert.ok((await small('trash', restored, gone)) < words.length);
+});
+
+await test('added lines stay whole when a device changed the next heading offline', () => {
+  const day = '# Day\n\n## Log\n- one\n\n## Tasks\n- call\n';
+  const under = 'Log\n===\n- one\n\nTasks\n=====\n- call\n';
+  const meeting = '### 14:00 Meeting\nBudget is 500';
+  const cases: readonly (readonly [
+    source: string,
+    before: string,
+    lines: string,
+    typed: string,
+    result: string,
+  ])[] = [
+    [
+      day,
+      '## Tasks',
+      meeting,
+      '',
+      `# Day\n\n## Log\n- one\n\n${meeting}\n\n- call\n`,
+    ],
+    [
+      day,
+      '## Tasks',
+      meeting,
+      '### Tasks',
+      `# Day\n\n## Log\n- one\n\n${meeting}\n### Tasks\n- call\n`,
+    ],
+    [
+      under,
+      'Tasks',
+      'Talk to Bob',
+      'Work',
+      'Log\n===\n- one\n\nTalk to Bob\n\nWork\n=====\n- call\n',
+    ],
+    ['- call\n- call', '', '- call', '', '- call\n- call\n- call'],
+  ];
+  for (const [source, before, lines, typed, result] of cases) {
+    const note = service.start(source);
+    const offset = before === '' ? source.length : source.indexOf(before);
+    const device = service.editRanges(note, [
+      { offset, length: before.length, text: typed },
+    ]);
+    assert.ok(device.ok);
+    const content = addedContent(
+      service,
+      note,
+      { text: source, epoch: 1 },
+      offset,
+      linesAt(source, lines, offset),
+    );
+    assert.ok(content.kind === 'markdown');
+    const { work } = content.document;
+    assert.ok(work.kind === 'update');
+    assert.equal(textOn(device.value.bytes, work.update), result);
+  }
+});
+
+await test('added lines that the document refuses go the way of a whole text', () => {
+  const note = { text: words, epoch: 2 };
+  const whole = (content: ReturnType<typeof addedContent>) => {
+    assert.ok(content.kind === 'markdown');
+    return content.document;
+  };
+  const text = `${words}\nMore`;
+  const expected = { work: { kind: 'text', text }, epoch: 2, observed: null };
+  const at = words.length;
+  assert.deepEqual(
+    whole(addedContent(service, undefined, note, at, '\nMore')),
+    expected,
+  );
+  assert.deepEqual(
+    whole(addedContent(service, service.start('Other'), note, at, '\nMore')),
+    expected,
+  );
 });
