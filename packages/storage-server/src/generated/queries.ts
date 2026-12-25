@@ -512,6 +512,10 @@ export type Queries = {
     values: readonly [];
     row: { time_zone: string; };
   };
+  "select e.command,\n            coalesce(fact.value->'edited', (select coalesce(jsonb_agg(name), '[]')\n              from jsonb_array_elements_text(e.changed_fields) name\n             where e.command = 'edit' and name in ('due','description'))) as edited,\n            coalesce(fact.value->'completionIds', '[]') as added,\n            coalesce(fact.value->'removedIds', '[]') as removed,\n            (select coalesce(jsonb_agg(c.id), '[]') from task_completions c\n              where c.workspace_id = e.workspace_id and c.task_id = e.task_id\n                and fact.value->'completionIds' ? c.id::text) as kept\n       from task_events e\n       cross join lateral (select jsonb_path_query_first(\n         e.changed_fields, '$[*] ? (@.type() == \"object\")') as value) fact\n      where e.workspace_id = $1 and e.task_id = $2\n        and (e.command in ('complete','reopen','return')\n          or (e.command = 'edit' and e.changed_fields ?| array['due','description']))\n      order by e.revision desc": {
+    values: readonly [string | null, string | null];
+    row: { command: string; edited: unknown; added: unknown; removed: unknown; kept: unknown; };
+  };
   "select entity_id from sync_changes where workspace_id = $1\n        and entity_kind = 'task_purge' and entity_id = any($2::uuid[])": {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { entity_id: string; };
@@ -1395,10 +1399,6 @@ export type Queries = {
   "with closed as (\n         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and (not $5 or committed_files = 0) returning session_id\n       ), queued as (\n         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)\n         select $1, $2, $4, action, case when action = 'session' then session_id end,\n           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action\n         on conflict do nothing\n       )\n       select exists (select 1 from closed) as closed": {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
-  };
-  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 when 'return'\n             then jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].completionIds'))\n                - jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].removedIds')) else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen','return') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command in ('complete','return') and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command in ('edit','return') and revision > completed": {
-    values: readonly [string | null, string | null];
-    row: { due: boolean | null; description: boolean | null; };
   };
   "with recursive accepted(id) as (\n           select head_revision_id\n             from public.files\n            where workspace_id = $1 and id = $2 and deleted = false\n           union\n           select parent.parent_id\n             from accepted current\n             join public.revision_parents parent\n               on parent.workspace_id = $1 and parent.child_id = current.id\n         )\n         select exists(\n           select 1 from accepted where id = $3\n         ) as accepted": {
     values: readonly [string | null, string | null, string | null];

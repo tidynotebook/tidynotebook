@@ -24,6 +24,7 @@ import {
   WorkspaceUnavailableError,
 } from '@tidynotebook/storage-server';
 import { readProperty } from '../values.ts';
+import { UnavailableNowError } from './busy.ts';
 import {
   problemTitles,
   workspaceInvitationsOffTitle,
@@ -246,15 +247,6 @@ export class ArchiveJobRefusedError extends Error {
     super(detail);
     this.name = 'ArchiveJobRefusedError';
     this.refusal = refusal;
-  }
-}
-
-export class ArchiveJobLeaseLostError extends Error {
-  constructor() {
-    super(
-      'The server could not keep the space reserved for the import. Try again.',
-    );
-    this.name = 'ArchiveJobLeaseLostError';
   }
 }
 
@@ -856,7 +848,7 @@ export function classifyError(error: unknown): {
       detail: problemTitles.not_found,
       issues: [],
     };
-  if (error instanceof ArchiveJobLeaseLostError)
+  if (error instanceof UnavailableNowError)
     return {
       status: 503,
       code: 'storage_unavailable',
