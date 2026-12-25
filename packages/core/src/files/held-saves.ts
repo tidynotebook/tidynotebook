@@ -9,11 +9,13 @@
 import type { Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { sameBytes } from './documents.ts';
+import { joinedAppAccess } from './read-only.ts';
 import {
   fail,
   ok,
   type AcceptedChangeset,
   type AcceptedRevision,
+  type AppAccessChange,
   type ChangesetInput,
   type HeldSaves,
   type Result,
@@ -112,6 +114,7 @@ export async function separateHeldSaves(
   const filesWithNewWork = new Set<string>();
   const added: RevisionInput[] = [];
   const held: AcceptedRevision[] = [];
+  let appAccess: AppAccessChange | undefined;
   let cursor = 0n;
   for (const revision of input.revisions) {
     const { fileId } = revision;
@@ -133,7 +136,14 @@ export async function separateHeldSaves(
       continue;
     }
     lastHeld.set(fileId, revision.id);
-    const { cursor: acceptedAt, ...accepted } = stored;
+    const { cursor: acceptedAt, appAccess: changed, ...accepted } = stored;
+    appAccess = joinedAppAccess(
+      appAccess,
+      changed && {
+        ...changed,
+        openedFileIds: changed.openedFileIds.filter((id) => id === fileId),
+      },
+    );
     if (BigInt(acceptedAt) > cursor) cursor = BigInt(acceptedAt);
     held.push({
       ...accepted,
@@ -158,6 +168,7 @@ export async function separateHeldSaves(
       order: input.revisions.map((revision) => revision.id),
       revisions: held,
       cursor: cursor.toString(),
+      appAccess,
     },
   });
 }
@@ -173,6 +184,7 @@ export function heldOutcome(
     cursor: held.cursor,
     revisions: held.revisions,
     superseded: [],
+    ...(held.appAccess === undefined ? {} : { appAccess: held.appAccess }),
   };
 }
 

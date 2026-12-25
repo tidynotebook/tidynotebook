@@ -8,6 +8,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 import { insertText, type EditorView } from '@tidynotebook/editor';
+import { blockBreakAfter } from './block-break.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../../lib/save-open-notes.ts';
 
 /** How long text waits for its note to open. */
@@ -49,12 +50,6 @@ async function storedNow(): Promise<boolean> {
   await Promise.resolve();
   await saveOpenNotes();
   return !hasUnwrittenWords();
-}
-
-/** What goes between the end of a note and a new block. */
-export function blockBreakAfter(text: string): string {
-  if (text.trim() === '') return '';
-  return text.endsWith('\n\n') ? '' : text.endsWith('\n') ? '\n' : '\n\n';
 }
 
 /** Adds the held text of the note when its editor takes input. */

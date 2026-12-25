@@ -29,7 +29,7 @@ import {
 import { readFolderList, writeFolderList } from '../lib/folder-lists.ts';
 import { fileListLimitNotice, type BoundedFiles } from '../lib/file-load.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
-import { tellMove } from '../features/folders/move-signal.ts';
+import { tellFolderMoved } from '../features/folders/move-signal.ts';
 import { useSameItems } from './use-same-items.ts';
 import { useFavourites } from './favourites-context.ts';
 import {
@@ -237,7 +237,7 @@ function useEmptyFolders(
       });
       followFolder(fromFolder, toFolder);
       const folder = { from: fromFolder, to: toFolder };
-      tellMove({ kind: 'folder-moved', workspaceId, folder });
+      tellFolderMoved({ workspaceId, folder });
     },
     [remember, followFolder, workspaceId],
   );

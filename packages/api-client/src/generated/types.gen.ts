@@ -28,6 +28,7 @@ export type AcceptedChangeset = {
      * Every file whose accepted head this changeset rebased, empty for the normal case. A client shows the person that a save from another device is now only in the history of the file.
      */
     readonly superseded: Array<SupersededHead>;
+    appAccess?: AppAccessChange;
 };
 
 /**
@@ -649,6 +650,20 @@ export type ApiKeyList = {
      * Keys of the account, newest first.
      */
     readonly keys: Array<ApiKey>;
+};
+
+/**
+ * What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.
+ */
+export type AppAccessChange = {
+    /**
+     * The files that left the read-only folders. Apps could only read them before, and can change them now.
+     */
+    openedFileIds: Array<Uuid>;
+    /**
+     * The new folders that became read-only, because a file came to them from a read-only folder.
+     */
+    markedFolders: Array<FilePath>;
 };
 
 /**
@@ -5320,6 +5335,13 @@ export type WorkspaceTask = {
 };
 
 /**
+ * The outcome of one accepted changeset.
+ */
+export type AcceptedChangesetWritable = {
+    appAccess?: AppAccessChangeWritable;
+};
+
+/**
  * The signed in account and its settings.
  */
 export type AccountWritable = {
@@ -5432,6 +5454,20 @@ export type AddressVerificationInputWritable = {
  */
 export type ApiKeyCreatedWritable = {
     [key: string]: never;
+};
+
+/**
+ * What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.
+ */
+export type AppAccessChangeWritable = {
+    /**
+     * The files that left the read-only folders. Apps could only read them before, and can change them now.
+     */
+    openedFileIds: Array<Uuid>;
+    /**
+     * The new folders that became read-only, because a file came to them from a read-only folder.
+     */
+    markedFolders: Array<FilePath>;
 };
 
 /**
@@ -5598,6 +5634,13 @@ export type ExpectedHeadsWritable = {
 };
 
 /**
+ * The revision that one single file operation accepted.
+ */
+export type FileChangeWritable = {
+    [key: string]: never;
+};
+
+/**
  * Display and usage for the signed-in hosted account.
  */
 export type HostedPlanViewWritable = {
@@ -5686,6 +5729,13 @@ export type MailSettingsInputWritable = {
      * The sender of every message, an address or a name and an address, for example Tidy Notebook <no-reply@notes.example.com>.
      */
     sender: string;
+};
+
+/**
+ * What the workspace knows about one mutation identity. A device reads it when it does not know whether a save reached the server, before it transforms work that may already have committed. The answer states the outcome and never the text of a note.
+ */
+export type MutationReceiptWritable = {
+    [key: string]: never;
 };
 
 /**

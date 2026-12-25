@@ -80,6 +80,7 @@ export type { EditorState } from '@codemirror/state';
 export { EditorView } from '@codemirror/view';
 export {
   findTaskBox,
+  insertPlacedText,
   insertText,
   linkSpanAt,
   taskToggleAt,
