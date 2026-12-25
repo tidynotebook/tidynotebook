@@ -30,7 +30,7 @@ const none = {
 };
 
 await test('the mail section says where its server comes from', () => {
-  assert.match(mailDescription(none), /sends no mail/);
+  assert.match(mailDescription(none), /sends no email/);
   assert.match(
     mailDescription({ ...none, source: 'environment' }),
     /environment/,

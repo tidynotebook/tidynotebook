@@ -1,5 +1,4 @@
-import { isComposingKey } from '@tidynotebook/ui';
-import { holdTyping } from '../../shell/held-typing.ts';
+import { holdTyping, isComposingKey } from '@tidynotebook/ui';
 
 /** The keys of a person before the name field of a task is there. */
 export type HeldTaskName = {

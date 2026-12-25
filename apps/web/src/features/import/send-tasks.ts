@@ -6,7 +6,7 @@ import {
   type CreateTaskInput,
 } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
-import { newTaskId, toDos, type ExportedTasks } from './exported-tasks.ts';
+import { newTaskId, taskCount, type ExportedTasks } from './exported-tasks.ts';
 
 /** The most changes that one request takes. */
 const batchSize = 20;
@@ -54,7 +54,7 @@ async function membersOf(workspaceId: string): Promise<ReadonlySet<string>> {
 async function isThere(workspaceId: string, taskId: string): Promise<boolean> {
   const { data, response } = await getTask({ path: { workspaceId, taskId } });
   if (data === undefined && response?.status !== 404)
-    throw new Error('The to-do did not load.');
+    throw new Error('The task did not load.');
   return data !== undefined;
 }
 
@@ -119,7 +119,7 @@ export function taskSender({
         return data.results;
       const wait = waits[attempt];
       if (wait === undefined || signal.aborted)
-        throw new Error('The to-dos did not arrive.');
+        throw new Error('The tasks did not arrive.');
       await pause(wait);
     }
   }
@@ -162,15 +162,15 @@ export function tasksSentence(
 ): string {
   const missing = total - added - existing - refused;
   const parts = [
-    added === 0 ? 'No to-do is new.' : `Added ${toDos(added)}.`,
+    added === 0 ? 'No task is new.' : `Added ${taskCount(added)}.`,
     existing === 0
       ? ''
-      : `${toDos(existing)} ${existing === 1 ? 'was' : 'were'} in the workspace already.`,
+      : `${taskCount(existing)} ${existing === 1 ? 'was' : 'were'} in the workspace already.`,
     unassigned === 0
       ? ''
-      : `${toDos(unassigned)} ${unassigned === 1 ? 'has' : 'have'} no person now, because the person is not in this workspace.`,
-    refused === 0 ? '' : `The server did not take ${toDos(refused)}.`,
-    missing === 0 ? '' : `${toDos(missing)} did not come in.`,
+      : `${taskCount(unassigned)} ${unassigned === 1 ? 'has' : 'have'} no person now, because the person is not in this workspace.`,
+    refused === 0 ? '' : `The server did not take ${taskCount(refused)}.`,
+    missing === 0 ? '' : `${taskCount(missing)} did not come in.`,
   ];
   return parts.filter((part) => part !== '').join(' ');
 }

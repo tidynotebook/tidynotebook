@@ -120,7 +120,7 @@ await test('the preview counts the to-dos that stay out', () => {
   );
   assert.equal(
     tasksLeftLine(found, 1),
-    'To-dos that stay out: 1 to-do in the workspace already or in its Trash, 1 finished, 1 from Trash and 4 that the app cannot read.',
+    'Tasks that stay out: 1 task in the workspace already or in its Trash, 1 finished, 1 from Trash and 4 that the app cannot read.',
   );
   assert.equal(tasksLeftLine(read(task(1)), 0), '');
   for (const text of ['', '[]', '{"tasks":{}}'])
@@ -227,7 +227,7 @@ await test('the to-dos go in groups, and a second try sends the same', async (t)
   assert.ok(!bodies.join('').includes(from));
   assert.equal(
     tasksSentence(sender.report(), sender.total),
-    'Added 21 to-dos. 2 to-dos were in the workspace already. 1 to-do has no person now, because the person is not in this workspace. The server did not take 2 to-dos.',
+    'Added 21 tasks. 2 tasks were in the workspace already. 1 task has no person now, because the person is not in this workspace. The server did not take 2 tasks.',
   );
 });
 
@@ -264,6 +264,6 @@ await test('a stop ends after the group that runs now', async (t) => {
   assert.equal(groups, 1);
   assert.equal(
     tasksSentence(sender.report(), sender.total),
-    'Added 20 to-dos. 30 to-dos did not come in.',
+    'Added 20 tasks. 30 tasks did not come in.',
   );
 });

@@ -283,8 +283,7 @@ function PaletteDialog({
       return;
     }
     if (row.kind === 'note') {
-      const { fileId } = row.match;
-      closeThen(() => void navigate(`/w/${workspaceId}/notes/${fileId}`));
+      note.open(row.match);
       return;
     }
     if (row.kind === 'filter') {

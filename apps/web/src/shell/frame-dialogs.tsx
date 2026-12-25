@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { PublicationScope } from '@tidynotebook/core';
+import { deferredDialog } from '@tidynotebook/ui';
 import { ExportFolderDialog } from '../features/export/export-folder-dialog-entry.tsx';
 import {
   MoveItemsDialog,
@@ -23,9 +24,12 @@ const StartNoteDialog = lazy(async () => ({
   default: (await import('./start-note-dialog.tsx')).StartNoteDialog,
 }));
 
-const RenameSearchDialog = lazy(async () => ({
-  default: (await import('./rename-search-dialog.tsx')).RenameSearchDialog,
-}));
+const RenameSearchDialog = deferredDialog(
+  async () => ({
+    default: (await import('./rename-search-dialog.tsx')).RenameSearchDialog,
+  }),
+  'Rename the saved search',
+);
 
 /**
  * The one dialog that the frame shows.
@@ -162,12 +166,11 @@ export function FrameDialogs({
         </Suspense>
       )}
       {dialog?.kind === 'rename-search' && (
-        <Suspense fallback={null}>
-          <RenameSearchDialog
-            search={dialog.search}
-            onClose={() => closeDialog('rename-search')}
-          />
-        </Suspense>
+        <RenameSearchDialog
+          open
+          search={dialog.search}
+          onClose={() => closeDialog('rename-search')}
+        />
       )}
       {dialog?.kind === 'publish' && (
         <Suspense fallback={null}>
