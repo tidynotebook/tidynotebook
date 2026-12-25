@@ -37,7 +37,7 @@ await test('the build and the worker agree on every kind of the list', () => {
 });
 
 await test('the build and the worker agree on a kind outside the list', () => {
-  for (const kind of ['map', 'br', 'gz', 'json', 'txt', '']) {
+  for (const kind of ['map', 'br', 'gz', 'json', 'txt', 'ttf', 'woff', '']) {
     const path = kind === '' ? '/assets/file' : `/assets/file.${kind}`;
     assert.equal(precaches(path), false, `the build skips ${kind}`);
     assert.equal(keeps(path), false, `the worker skips ${kind}`);
