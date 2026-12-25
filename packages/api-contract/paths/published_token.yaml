@@ -31,8 +31,9 @@ post:
     Takes the password that the form of the published page carries and
     answers the page again. A served page holds no script, so the form
     sends a form encoded body and the answer is a document rather than a
-    program. The right password answers the note, and every address on that
-    page carries the reading ticket. A wrong password answers the same form
+    program. The right password answers 303 with the address of the page and
+    its reading ticket, so the browser reads the page and sends the password
+    one time. A wrong password answers the same form
     and the same words as a link that was never opened. The operation
     declares an empty security requirement, so no identity hook runs for it.
     The attempt limit of this route guards the password check.
@@ -48,6 +49,8 @@ post:
   responses:
     '200':
       $ref: '../components/responses/PublishedPage.yaml'
+    '303':
+      $ref: '../components/responses/PublishedPageOpened.yaml'
     '400':
       $ref: '../components/responses/BadRequest.yaml'
     '413':

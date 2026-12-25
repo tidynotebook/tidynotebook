@@ -62,6 +62,7 @@ export async function applyTaskAgain(
   { mutationId, command, failed }: TaskQueueEntry,
 ): Promise<{ readonly mutationId: string; readonly message?: string }> {
   const copy: QueuedTaskCommand = structuredClone(command);
+  let counted: readonly string[] | undefined;
   if (failed === undefined) {
     copy.body.mutationId = generateUUID();
     if ('taskId' in copy) {
@@ -81,9 +82,10 @@ export async function applyTaskAgain(
             message: `${lost}. Nothing was applied. Open the task to change it.`,
           };
         copy.body.seenRevision = current.revision;
+        counted = current.counted ?? [];
       }
     }
   }
-  await store.tasks.resolve(accountId, workspaceId, mutationId, copy);
+  await store.tasks.resolve(accountId, workspaceId, mutationId, copy, counted);
   return { mutationId: copy.body.mutationId };
 }
