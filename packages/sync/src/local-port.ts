@@ -614,13 +614,19 @@ export type NoteDocument = {
  * document, and a diff of it would write a revert or a second copy of remote
  * work as work of this device. `epoch` is the generation of the document
  * that the editor holds. A stored document of another generation holds none
- * of its work, so the checkpoint is refused as `stale`.
+ * of its work, so the checkpoint is refused as `stale`. `wasStored` has the
+ * meaning that it has in `mergeNoteWork`.
  *
  * `text`: a writer with no open document, such as a new note or a text that
  * a person places, so the checkpoint writes the text into the document.
  */
 export type CheckpointSource =
-  { readonly kind: 'document'; readonly epoch: number } | 'text';
+  | {
+      readonly kind: 'document';
+      readonly epoch: number;
+      readonly wasStored?: boolean;
+    }
+  | 'text';
 
 /** One parked save of one note, with the kept text that shows it. */
 export type ParkedSaveKey = {
@@ -896,9 +902,13 @@ export type LocalStore = {
    *
    * The design's target is at most 150 ms after input. A write with a lower
    * `sequence` than the stored one is ignored, so a late save cannot undo a
-   * newer one.
+   * newer one. `wasStored` states that this device held the document of the
+   * note. When the document and the cursor of the workspace are both missing,
+   * the data of the account left this device and the draft is refused as
+   * `stale`. A note that only itself was deleted for good keeps its cursor, so
+   * its last words are still stored.
    */
-  saveDraft(draft: Draft): Promise<void>;
+  saveDraft(draft: Draft, wasStored?: boolean): Promise<void>;
 
   /**
    * The text of one local revision, or `null` when this device holds none.
@@ -1515,7 +1525,9 @@ export type LocalStore = {
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
    * it. `isOwn` states that the person typed the work, so it waits as an
-   * append does until a version holds it.
+   * append does until a version holds it. `wasStored` states that this device
+   * held the document, so a missing one left the device, for example at a
+   * sign-out in another tab, and the work is refused as `stale`.
    */
   mergeNoteWork(
     accountId: string,
@@ -1524,6 +1536,7 @@ export type LocalStore = {
     epoch: number,
     update: Uint8Array,
     isOwn?: boolean,
+    wasStored?: boolean,
   ): Promise<NoteDocument>;
 
   /**

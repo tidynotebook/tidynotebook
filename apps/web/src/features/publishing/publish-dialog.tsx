@@ -305,7 +305,7 @@ export function PublishDialog({
             )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="ghost" size="compact" onClick={requestClose}>
+            <Button variant="secondary" size="compact" onClick={requestClose}>
               Cancel
             </Button>
             <PublishButton busy={busy} />
