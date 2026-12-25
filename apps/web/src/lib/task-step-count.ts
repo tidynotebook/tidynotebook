@@ -1,14 +1,9 @@
+import { stepLine } from '@tidynotebook/core';
+
 /**
  * What a row shows of the steps in a description. The rules that change the
  * steps are in `task-steps.ts`, which loads with the side panel.
  */
-
-/**
- * The line of a step: what is before the mark, the mark and the words. No part
- * can match the same text in two ways, so a long line stays fast.
- */
-export const stepLine =
-  /^([ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+\[)([ xX])\](?:[ \t\r]([^]*))?$/;
 
 export function stepCount(description: string) {
   const marks = description

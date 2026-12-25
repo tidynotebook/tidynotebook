@@ -3,7 +3,7 @@
  * `- [ ] Book the hall`. The description stays the one place that holds them,
  * so each device, export and integration keeps them as text.
  */
-import { stepLine } from './task-step-count.ts';
+import { stepLine } from '@tidynotebook/core';
 
 export type TaskStep = {
   /** The line of the description that holds the step. */

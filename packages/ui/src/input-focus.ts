@@ -25,3 +25,18 @@ export function inputSettings(
     spellCheck: false,
   };
 }
+
+/** Types the text in the field that has the focus, as the person would. */
+export function typeInFocusedField(text: string): void {
+  const field = document.activeElement;
+  if (text === '' || !(field instanceof HTMLInputElement)) return;
+  // A checkbox and a button are inputs too, and have no selection.
+  if (field.selectionStart === null) return;
+  field.setRangeText(
+    field.maxLength < 0 ? text : text.slice(0, field.maxLength),
+    field.selectionStart,
+    field.selectionEnd ?? field.selectionStart,
+    'end',
+  );
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+}

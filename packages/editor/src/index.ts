@@ -51,7 +51,7 @@ export { blockUnitAt, runBlockAction } from './block-actions.ts';
 export { textToMove, type MovingText } from './move-out.ts';
 export { repairTable, repairTableSpec } from './repair-table.ts';
 export { showFoundPlace } from './found-place.ts';
-export type { FoldMemory } from './fold-memory.ts';
+export type { NoteMemory } from './fold-memory.ts';
 export type { FoldAction } from './heading-fold.ts';
 export { runFoldAction, showHiddenText } from './heading-fold.ts';
 export type { NoteTagSource, TagChoice } from './note-tags.ts';
