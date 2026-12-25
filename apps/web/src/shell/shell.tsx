@@ -26,7 +26,7 @@ import { FilesProvider } from './files.tsx';
 import { FrameDialogs } from './frame-dialogs.tsx';
 import { FrameHeader } from './frame-header.tsx';
 import { HeaderSlotProvider } from './header-slot.tsx';
-import { ReadOnlyMoveNotice } from './read-only-move.tsx';
+import { ReadOnlyMoves } from './read-only-move.tsx';
 import { SettingsModalHost } from './settings-modal.tsx';
 import { SidePanel } from './side-panel-view.tsx';
 import { Sidebar } from './sidebar.tsx';
@@ -181,7 +181,7 @@ function ShellFrame({
           </ApplicationContent>
           <SidePanel frame={frame} />
           <DeleteNoticeBar />
-          <ReadOnlyMoveNotice workspaceId={workspaceId} />
+          <ReadOnlyMoves workspaceId={workspaceId} />
           {palette.View && (
             <palette.View
               open={palette.open}

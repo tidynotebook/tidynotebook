@@ -141,6 +141,11 @@ note there. You can change everything as before.
 - A picture that a note shows from another folder is not protected.
 - If another note moves, the app still corrects the links in your read-only
   notes.
+- A device that was offline can still know the old name of a folder. A note from
+  that device then comes to a folder with the old name, and agents can change it.
+  Move the note, or make the old name read-only too.
+- An agent can read the folder, so it can copy a text or show a picture from it in
+  another note.
 
 To see all read-only folders of a workspace, open **Settings**, then **API keys
 and apps**, and look below **Read-only folders**. Select **Remove** to let agents

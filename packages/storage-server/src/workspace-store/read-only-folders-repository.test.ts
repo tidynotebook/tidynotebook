@@ -153,6 +153,23 @@ void test('a mark stays when a person removes the mark that it followed', async 
   );
 });
 
+void test('the mark of an empty folder goes to its new name', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const rename = async (from: string, to: string, writer = actor) =>
+    addReadOnlyFolder(store, writer, workspaceId, to, from);
+  await mark(actor, workspaceId, 'Work');
+  await mark(actor, workspaceId, 'Old');
+  assert.equal(refusalOf(await rename('Work', 'Job', app)), 'forbidden');
+  valueOf(await rename('Work', 'Job'));
+  valueOf(await rename('Free', 'Other'));
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Old']);
+
+  const note = await writeNote(store, actor, workspaceId, 'Old/a.md', 'One');
+  valueOf(await changeNote(store, actor, workspaceId, note, 'delete'));
+  valueOf(await rename('Old', 'New'));
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'New', 'Old']);
+});
+
 void test('an app keeps its access beside a marked folder, and a person inside it', async () => {
   const { actor, app, workspaceId } = await owner();
   const inside = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');

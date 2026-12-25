@@ -1,26 +1,25 @@
 /**
- * Tells the frame that notes start to move.
+ * Tells the frame what a move changes in the folders.
  *
  * The tree, a drag, the palette and a dialog all move notes, and the frame
  * looks at the result of each one, so they tell it here and not through props.
  */
 import type { PathMove } from '../../lib/folder-moves.ts';
+import type { FolderMove } from '../../lib/read-only-folders.ts';
 
-export type StartedMoves = {
-  readonly workspaceId: string;
-  readonly moves: readonly PathMove[];
-};
+export type MoveSignal = { readonly workspaceId: string } & (
+  | { readonly kind: 'notes-start'; readonly moves: readonly PathMove[] }
+  | { readonly kind: 'empty-folders'; readonly folders: readonly FolderMove[] }
+);
 
-const listeners = new Set<(started: StartedMoves) => void>();
+const listeners = new Set<(signal: MoveSignal) => void>();
 
-export function tellMovesStart(started: StartedMoves): void {
-  for (const listener of [...listeners]) listener(started);
+export function tellMove(signal: MoveSignal): void {
+  for (const listener of [...listeners]) listener(signal);
 }
 
 /** Hears each move. Answers the function that stops it. */
-export function onMovesStart(
-  listener: (started: StartedMoves) => void,
-): () => void {
+export function onMove(listener: (signal: MoveSignal) => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

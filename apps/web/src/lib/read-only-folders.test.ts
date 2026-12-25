@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   folderAppAccess,
   folderWithCopiedMark,
+  movedEmptyFolders,
   movesAccepted,
   newFoldersOf,
 } from './read-only-folders.ts';
@@ -82,4 +83,20 @@ await test('only a copied mark of a folder that is still marked needs a message'
     folderWithCopiedMark([mark('Ideas'), mark('Journal')], ['Ideas']),
     null,
   );
+});
+
+await test('only a folder without a note needs its mark moved by the app', () => {
+  const moved = (emptyFolders: string[], paths: string[]) =>
+    movedEmptyFolders(emptyFolders, paths, { from: 'P', to: 'Q' }).map(
+      ({ from, to }) => `${from} > ${to}`,
+    );
+  assert.deepEqual(moved(['P'], []), ['P > Q']);
+  assert.deepEqual(moved(['P/a/b', 'Pa', 'Other'], []), [
+    'P > Q',
+    'P/a > Q/a',
+    'P/a/b > Q/a/b',
+  ]);
+  // The list can show the notes at the old or at the new place.
+  assert.deepEqual(moved(['P/a'], ['P/One.md']), ['P/a > Q/a']);
+  assert.deepEqual(moved(['P', 'P/a'], ['Q/One.md']), ['P/a > Q/a']);
 });

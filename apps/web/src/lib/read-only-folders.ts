@@ -29,6 +29,9 @@ export function folderAppAccess(
     : { kind: 'write' };
 }
 
+/** The new path of one folder. */
+export type FolderMove = { readonly from: string; readonly to: string };
+
 /** A folder with each folder above it. */
 function withFoldersAbove(folder: string): readonly string[] {
   const parts = folder === '' ? [] : folder.split('/');
@@ -47,6 +50,28 @@ export function newFoldersOf(
     withFoldersAbove(folderOf(toPath)),
   );
   return [...new Set(entered)].filter((folder) => !held.has(folder));
+}
+
+/**
+ * The folders without a note that a rename took along. The server learns the
+ * new name of every other folder from its notes.
+ */
+export function movedEmptyFolders(
+  emptyFolders: readonly string[],
+  paths: readonly string[],
+  { from, to }: FolderMove,
+): readonly FolderMove[] {
+  const inside = new Set(
+    emptyFolders
+      .flatMap(withFoldersAbove)
+      .filter((folder) => isInsideFolder(folder, from)),
+  );
+  const held = new Set(
+    paths.flatMap((path) => withFoldersAbove(folderOf(path))),
+  );
+  return [...inside]
+    .map((folder) => ({ from: folder, to: to + folder.slice(from.length) }))
+    .filter((move) => !held.has(move.from) && !held.has(move.to));
 }
 
 /** Whether the server has each moved note at its new path. */

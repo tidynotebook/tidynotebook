@@ -8252,7 +8252,7 @@
       "post": {
         "operationId": "addReadOnlyFolder",
         "summary": "Mark a folder that apps can only read.",
-        "description": "Marks one folder and gives all marks after the change. A folder that has a mark keeps it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
+        "description": "Marks one folder and gives all marks after the change. A folder that has a mark keeps it. With `movedFrom`, the mark of a renamed empty folder goes to its new path. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
         "tags": [
           "workspaces"
         ],
@@ -20861,6 +20861,12 @@
             "minLength": 1,
             "maxLength": 1024,
             "description": "The path of the folder, without a slash at the start or the end. The folder can be empty."
+          },
+          "movedFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The former path of a folder that has a mark and no note. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
           }
         }
       },

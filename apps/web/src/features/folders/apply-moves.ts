@@ -12,7 +12,7 @@
 import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import type { PathMove } from '../../lib/folder-moves.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
-import { tellMovesStart } from './move-signal.ts';
+import { tellMove } from './move-signal.ts';
 
 /** The one sentence that states why a set of moves did not run. */
 export function moveFailureMessage(
@@ -43,7 +43,7 @@ export async function applyMoves(
   moves: readonly PathMove[],
 ): Promise<string | null> {
   if (moves.length === 0) return null;
-  tellMovesStart({ workspaceId, moves });
+  tellMove({ kind: 'notes-start', workspaceId, moves });
   try {
     await store.moveFiles(accountId, workspaceId, moves);
     return null;

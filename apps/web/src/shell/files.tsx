@@ -29,6 +29,8 @@ import {
 import { readFolderList, writeFolderList } from '../lib/folder-lists.ts';
 import { fileListLimitNotice, type BoundedFiles } from '../lib/file-load.ts';
 import { isListShown, namesInUse } from '../lib/note-list.ts';
+import { movedEmptyFolders } from '../lib/read-only-folders.ts';
+import { tellMove } from '../features/folders/move-signal.ts';
 import { useSameItems } from './use-same-items.ts';
 import { useFavourites } from './favourites-context.ts';
 import {
@@ -235,8 +237,14 @@ function useEmptyFolders(
         return next;
       });
       followFolder(fromFolder, toFolder);
+      const folders = movedEmptyFolders(emptyFolders, notePaths, {
+        from: fromFolder,
+        to: toFolder,
+      });
+      if (folders.length > 0)
+        tellMove({ kind: 'empty-folders', workspaceId, folders });
     },
-    [remember, followFolder],
+    [remember, followFolder, emptyFolders, notePaths, workspaceId],
   );
 
   const removeEmptyFolders = useCallback(

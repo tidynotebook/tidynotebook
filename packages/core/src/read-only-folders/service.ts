@@ -54,18 +54,30 @@ function changeMarks(
   );
 }
 
-/** Marks a folder, or changes nothing when it has a mark. */
+/**
+ * Marks a folder, or changes nothing when it has a mark.
+ *
+ * No note tells the server that an empty folder has a new name, so the
+ * application sends its former path as `movedFrom`, and the mark goes along.
+ */
 export function addReadOnlyFolder(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
   path: string,
+  movedFrom: string | null = null,
 ): Promise<Result<readonly ReadOnlyFolder[]>> {
   return changeMarks(store, actor, workspaceId, async (tx) => {
     if (!isStoredFolderPath(path)) return fail('invalid_path');
+    if (movedFrom !== null && movedFrom !== path) {
+      const marks = await tx.readOnlyFolders();
+      if (!marks.some((mark) => mark.path === movedFrom)) return ok(undefined);
+      const files = (await tx.filesBelow([movedFrom])).get(movedFrom);
+      if (files?.all === 0) await dropMark(tx, movedFrom);
+    }
     const marks = await tx.readOnlyFolders();
     if (marks.some((mark) => mark.path === path)) return ok(undefined);
-    const set = marks.filter(({ movedFrom }) => movedFrom === null);
+    const set = marks.filter((mark) => mark.movedFrom === null);
     if (set.length >= maxReadOnlyFolders) return fail('read_only_folder_limit');
     await tx.addReadOnlyFolder({ path, movedFrom: null });
     return ok(undefined);
