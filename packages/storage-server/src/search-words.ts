@@ -9,16 +9,17 @@ import type pg from 'pg';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
 
 const changesPerRun = 100;
+const wordsPerRun = 500;
 
-/** One short run over the changes of all workspaces. */
-async function settleSome(client: pg.PoolClient): Promise<number> {
+/** One short run over all workspaces. It answers whether more work waits. */
+async function settleSome(client: pg.PoolClient): Promise<boolean> {
   const previous = await setQueryWorkload(client, 'changeset', false);
   try {
     const { rows } = await client.query(
-      'select public.notesapp_settle_search_words($1) as settled /* not null: settled */',
-      [changesPerRun],
+      'select public.notesapp_settle_search_words($1, $2) as settled /* not null: settled */',
+      [changesPerRun, wordsPerRun],
     );
-    return rows[0]?.settled ?? 0;
+    return rows[0]?.settled ?? false;
   } finally {
     await restoreQueryWorkload(client, previous, false);
   }
@@ -31,5 +32,5 @@ async function settleSome(client: pg.PoolClient): Promise<number> {
 export async function settleSearchWords(
   withClient: <T>(run: (client: pg.PoolClient) => Promise<T>) => Promise<T>,
 ): Promise<void> {
-  while ((await withClient(settleSome)) > 0);
+  while (await withClient(settleSome));
 }

@@ -1108,9 +1108,9 @@ export type Queries = {
     values: readonly [];
     row: { version: number | null; };
   };
-  "select public.notesapp_settle_search_words($1) as settled /* not null: settled */": {
-    values: readonly [number | null];
-    row: { settled: number; };
+  "select public.notesapp_settle_search_words($1, $2) as settled /* not null: settled */": {
+    values: readonly [number | null, number | null];
+    row: { settled: boolean; };
   };
   "select public.notesapp_unlock_task_archive_job($1) as released": {
     values: readonly [string | null];

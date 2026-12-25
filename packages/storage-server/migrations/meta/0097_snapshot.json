@@ -1,5 +1,5 @@
 {
-  "id": "eebf26ca-e2b2-443a-9c88-31953d2a1c23",
+  "id": "04251d17-a8d3-49fc-8dc5-c3324becb6d5",
   "prevId": "bac231f7-148a-42d2-81d4-0a8258e1455b",
   "version": "7",
   "dialect": "postgresql",
@@ -7868,9 +7868,39 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "in_doubt": {
+          "name": "in_doubt",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "search_words_in_doubt_idx": {
+          "name": "search_words_in_doubt_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "word",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"search_words\".\"in_doubt\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "search_words_workspace_id_workspaces_id_fk": {
           "name": "search_words_workspace_id_workspaces_id_fk",

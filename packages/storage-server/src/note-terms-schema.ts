@@ -1,6 +1,8 @@
 /** The tables of the words of the live notes. */
+import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   foreignKey,
   index,
   integer,
@@ -63,8 +65,15 @@ export const searchWords = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     word: text('word').notNull(),
+    /** A note lost the word, and nobody looked if another note holds it. */
+    inDoubt: boolean('in_doubt').notNull().default(false),
   },
-  (table) => [primaryKey({ columns: [table.workspaceId, table.word] })],
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.word] }),
+    index('search_words_in_doubt_idx')
+      .on(table.workspaceId, table.word)
+      .where(sql`${table.inDoubt}`),
+  ],
 );
 
 /**
