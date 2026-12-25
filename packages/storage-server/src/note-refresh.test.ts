@@ -282,6 +282,23 @@ void test('a short error of the database is reported, and the read goes on soon'
   assert.equal(server.faults(), 1);
 });
 
+void test('a list of words that cannot follow does not hold up the notes', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One', 'Two', 'Three']);
+  await setRule(workspaceId, 3, 'old');
+  const codes = ['57014', 'XX000', '57014'];
+  const server = openServer({ batchNotes: 1 }, 'settle_search_words', () =>
+    Promise.reject(Object.assign(new Error('no'), { code: codes.shift() })),
+  );
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(codes, []);
+  assert.equal(server.faults(), 1);
+  assert.deepEqual(await rowsOf(workspaceId), [
+    `0.md ${current} One`,
+    `1.md ${current} Two`,
+    `2.md ${current} Three`,
+  ]);
+});
+
 void test('a damaged note holds up no other note and loses no row', async () => {
   const { workspaceId, actor, notes } = await openWorkspace(['a', 'b', 'c']);
   const target = notes[0];

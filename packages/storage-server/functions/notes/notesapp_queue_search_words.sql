@@ -1,6 +1,6 @@
 -- Notes for `search_words` which words a change of `note_terms` brought or
--- took away. A row holds at most 1,000 words, so one run of
--- `notesapp_settle_search_words` always ends in time. The function runs as the
+-- took away. A row holds at most 1,000 words, because a run of
+-- `notesapp_settle_search_words` takes one row or more. The function runs as the
 -- owner of the schema, because the runtime role cannot read or write these
 -- words.
 CREATE OR REPLACE FUNCTION public.notesapp_queue_search_words()

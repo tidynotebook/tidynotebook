@@ -11,6 +11,8 @@ import {
 } from '../testing/content.ts';
 import { openTestDatabase, type TestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
+import { openPool } from './pool.ts';
+import { settleSearchWords } from './search-words.ts';
 import {
   openWorkspaceStore,
   type WorkspaceStoreHandle,
@@ -139,4 +141,87 @@ void test('a note with many different words is one save and some runs', async ()
   );
   assert.deepEqual(rows, [{ words: 1000 }, { words: 1000 }, { words: 501 }]);
   assert.equal((await wordsOf(workspaceId)).length, 2501);
+});
+
+/** Changes that wait, each with 1,000 words of a set of 2,000. */
+const addFullChanges = (workspaceId: string, count: number) =>
+  database.admin.query(
+    `insert into search_word_changes (workspace_id, added, removed)
+     select $1, (select array_agg('w' || (change * 37 + at) % 2000)
+                   from generate_series(1, 1000) as at), '{}'
+       from generate_series(1, $2::integer) as change`,
+    [workspaceId, count],
+  );
+
+async function waiting(): Promise<number> {
+  const { rows } = await database.admin.query<{ changes: number }>(
+    'select count(*)::integer as changes from search_word_changes',
+  );
+  return rows[0]?.changes ?? 0;
+}
+
+void test('one run takes a limited number of words, and at least one change', async () => {
+  const { workspaceId } = await owner();
+  await addFullChanges(workspaceId, 310);
+  const settle = async (words: number | null) => {
+    await database.admin.query('select notesapp_settle_search_words($1)', [
+      words,
+    ]);
+    return waiting();
+  };
+  assert.equal(await settle(3_500), 307);
+  assert.equal(await settle(1), 306);
+  assert.equal(await settle(-1), 305);
+  assert.equal(await settle(null), 304);
+  // The database permits 20,000 words in one run.
+  assert.equal(await settle(1_000_000), 284);
+  await store.settleSearchWords();
+  assert.equal(await waiting(), 0);
+  const { rows } = await database.admin.query(
+    `select count(*)::integer as words, sum(notes)::integer as notes
+     from search_words where workspace_id = $1`,
+    [workspaceId],
+  );
+  assert.deepEqual(rows, [{ words: 2000, notes: 310_000 }]);
+});
+
+void test('a run that takes too long comes again with fewer words', async () => {
+  const { workspaceId } = await owner();
+  await addFullChanges(workspaceId, 6);
+  const pool = openPool({ connectionString: database.appUrl, max: 1 });
+  const asked: number[] = [];
+  let most = 400;
+  const settle = () =>
+    settleSearchWords(async (run) => {
+      const client = await pool.connect();
+      const query: (text: unknown, values?: number[]) => Promise<unknown> =
+        client.query.bind(client);
+      const watched = Object.assign(client, {
+        query: (text: unknown, values?: number[]) => {
+          const words = String(text).includes('settle') ? values?.[0] : 0;
+          if (words === undefined || words === 0) return query(text, values);
+          asked.push(words);
+          return words > most
+            ? query(
+                "do $$ begin raise exception using errcode = '57014'; end $$",
+              )
+            : query(text, values);
+        },
+      });
+      try {
+        return await run(watched);
+      } finally {
+        client.release(true);
+      }
+    });
+  await settle();
+  assert.deepEqual(asked.slice(0, 4), [20_000, 2_500, 312, 624]);
+  assert.equal(await waiting(), 0);
+  // A run of one change that takes too long is a failure of the upkeep.
+  await addFullChanges(workspaceId, 1);
+  most = 0;
+  await assert.rejects(settle(), { code: '57014' });
+  assert.equal(asked.at(-1), 1);
+  assert.equal(await waiting(), 1);
+  await pool.end();
 });
