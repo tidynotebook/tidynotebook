@@ -42,12 +42,19 @@ function folded(text: string): string {
     .replace(marks, '');
 }
 
-/** The rows whose label holds the query, ignoring case and accents. */
+/**
+ * The rows whose label holds the query, or with another name that starts with
+ * it, ignoring case and accents.
+ */
 export function filterMenuItems(
   items: readonly MenuItem[],
   query: string,
 ): readonly MenuItem[] {
   const wanted = folded(query.trim());
   if (wanted === '') return items;
-  return items.filter((item) => folded(item.label).includes(wanted));
+  return items.filter(
+    ({ label, keywords = [] }) =>
+      folded(label).includes(wanted) ||
+      keywords.some((name) => folded(name).startsWith(wanted)),
+  );
 }
