@@ -159,28 +159,46 @@ const acceptedRow = (
   accepted: true,
 });
 
-/** One file after the server accepted a save of it. */
+/**
+ * One file after the late answer to a save.
+ *
+ * The feed brought this save before its answer, and what came after it, so the
+ * file stays where the feed put it. The answer proves that no work waits at a
+ * local head that still names the save.
+ */
+const fileAfterFeed = (
+  file: FileRow,
+  { fileId, revisionId }: CheckpointRow,
+  { input }: QueueRow,
+): FileRow => ({
+  ...file,
+  // The feed is past this save, but the note is still at the version that the
+  // save named. So a full download left the note out of the list.
+  ...(file.acceptedHeadRevisionId === input.expectedHeads[fileId] && {
+    isLeftOut: true,
+  }),
+  ...(file.localHeadRevisionId === revisionId && {
+    localHeadRevisionId: file.acceptedHeadRevisionId,
+    path: file.acceptedPath ?? file.trashPath ?? file.path,
+    deleted: file.acceptedPath === null,
+  }),
+});
+
+/**
+ * One file after the server accepted a save of it. `late` is the save when the
+ * feed is already past it.
+ */
 function fileAfterAnswer(
   ctx: LocalStoreContext,
   file: FileRow | null,
   checkpoint: CheckpointRow,
   result: AcceptedChangeset,
-  isRead: boolean,
+  late: QueueRow | null,
 ): FileRow {
   const acceptedPath = acceptedPathOf(result, checkpoint);
   const { accountId, workspaceId, fileId, revisionId } = checkpoint;
-  if (isRead && file !== null && file.acceptedHeadRevisionId !== null)
-    // The feed brought this save before its late answer, and what came after
-    // it, so the file stays where the feed put it. The answer proves that no
-    // work waits at a local head that still names the save.
-    return file.localHeadRevisionId !== revisionId
-      ? file
-      : {
-          ...file,
-          localHeadRevisionId: file.acceptedHeadRevisionId,
-          path: file.acceptedPath ?? file.trashPath ?? file.path,
-          deleted: file.acceptedPath === null,
-        };
+  if (late !== null && file !== null && file.acceptedHeadRevisionId !== null)
+    return fileAfterFeed(file, checkpoint, late);
   // The path and the deletion state follow the accepted checkpoint while it is
   // still the local head. Later local work moves the local head past it, and
   // that work keeps whatever it set, so a checkpoint created after the
@@ -207,7 +225,7 @@ function fileAfterAnswer(
         ? (file?.acceptedHeadDigest ?? checkpoint.digest)
         : checkpoint.digest,
     acceptedPath,
-    ...(isRead && file?.isLeftOut === true && { isLeftOut: true }),
+    ...(late !== null && file?.isLeftOut === true && { isLeftOut: true }),
     localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
     updatedAt: ctx.nowIso(),
   };
@@ -326,6 +344,21 @@ const keepWords = async (
   for (const change of await keepAnswered(ctx, notes)) ctx.publish(change);
 };
 
+async function acceptedFileOf(
+  { serverOrigin, tables }: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileId: string,
+): Promise<FileRow | null> {
+  const stored: unknown = await tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+  ]);
+  return stored === undefined ? null : validateAcceptedFile(stored);
+}
+
 /**
  * Forgets each note of an accepted save that a full download left out after the
  * server took the save. The feed is past it, so nothing else would take the
@@ -343,13 +376,8 @@ async function forgetLeftOut(
   );
   for (const fileId of new Set(input.revisions.map((one) => one.fileId))) {
     if (inUse.has(fileId)) continue;
-    const stored: unknown = await ctx.tables.acceptedFiles.get([
-      ctx.serverOrigin,
-      accountId,
-      workspaceId,
-      fileId,
-    ]);
-    if (stored !== undefined && validateAcceptedFile(stored).isLeftOut === true)
+    const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+    if (file?.isLeftOut === true)
       await forgetUnlisted(ctx, accountId, workspaceId, fileId);
   }
 }
@@ -462,14 +490,14 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         );
         changes.push({ accountId, workspaceId, fileId, kind: 'review' });
       }
-      const stored: unknown = await tables.acceptedFiles.get([
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-      ]);
-      const file = stored === undefined ? null : validateAcceptedFile(stored);
-      const next = fileAfterAnswer(ctx, file, checkpoint, result, isRead);
+      const file = await acceptedFileOf(ctx, accountId, workspaceId, fileId);
+      const next = fileAfterAnswer(
+        ctx,
+        file,
+        checkpoint,
+        result,
+        isRead ? entry : null,
+      );
       await tables.acceptedFiles.put(next);
       noteMove(file, next, changes, trashed);
       await settleDrafts(ctx, checkpoint, file, next, isRead);

@@ -1,5 +1,10 @@
 import type { RemoteChange } from '@tidynotebook/sync';
-import { guard, type DocumentRow, type FileRow } from '../database.ts';
+import {
+  guard,
+  partitionRange,
+  type DocumentRow,
+  type FileRow,
+} from '../database.ts';
 import { showRestored } from './restored-name.ts';
 import type { LocalStoreContext } from './shared.ts';
 
@@ -19,12 +24,49 @@ export type TrashFeed = {
     document: DocumentRow | null,
   ) => Promise<void>;
   /** Tells the screens about the notes, after the transaction. */
-  readonly announce: () => void;
+  readonly announce: () => Promise<void>;
 };
 
 /** The code that keeps unsent words. Few pages have a deletion that meets some. */
 export const loadTrashWords = () =>
   guard('loading the code of Trash', () => import('./trash-words.ts'));
+
+/** The workspaces that this store has compared with Trash. */
+const comparedIn = new WeakMap<LocalStoreContext, Set<string>>();
+
+/**
+ * Takes each note off the list that the server has in Trash. An earlier
+ * version of the app kept a note in the list when it had unsent words, and the
+ * feed is past its deletion. One time for each start is sufficient.
+ */
+async function leaveListed(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+): Promise<void> {
+  const { serverOrigin, tables, publish } = ctx;
+  const compared = comparedIn.get(ctx) ?? new Set();
+  const place = JSON.stringify([accountId, workspaceId]);
+  if (compared.has(place)) return;
+  const range = partitionRange(serverOrigin, accountId, workspaceId);
+  const notes = await guard('finding the listed notes of Trash', () =>
+    tables.acceptedFiles
+      .where('[serverOrigin+accountId+workspaceId+fileId]')
+      .between(range.lower, range.upper, true, true)
+      .filter(
+        (file) =>
+          !file.deleted &&
+          file.acceptedHeadRevisionId !== null &&
+          file.acceptedPath === null,
+      )
+      .toArray(),
+  );
+  if (notes.length > 0) {
+    const { keepAnswered } = await loadTrashWords();
+    for (const change of await keepAnswered(ctx, notes)) publish(change);
+  }
+  comparedIn.set(ctx, compared.add(place));
+}
 
 /** The notes that one page of the feed moves to Trash or brings back. */
 export async function createTrashFeed(
@@ -58,7 +100,7 @@ export async function createTrashFeed(
       )
         trashed.push(fileId);
     },
-    announce() {
+    async announce() {
       for (const fileId of trashed)
         for (const change of words?.trashChanges(
           accountId,
@@ -74,6 +116,8 @@ export async function createTrashFeed(
           kind: 'file',
           restored: true,
         });
+      // A page with changes can have a later one, which brings a note back.
+      if (changes.length === 0) await leaveListed(ctx, accountId, workspaceId);
     },
   };
 }
