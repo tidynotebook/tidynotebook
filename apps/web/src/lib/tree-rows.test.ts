@@ -83,3 +83,19 @@ await test('an open folder with no row shows one line that takes no place', () =
 await test('the keys of a folder and a note never meet', () => {
   assert.notEqual(folderRowKey('a'), noteRowKey('a'));
 });
+
+await test('a folder counts its notes and the notes below it, only on request', () => {
+  const counts = (withCounts: boolean) =>
+    visibleTreeRows(tree, new Set(['Work']), withCounts).flatMap((row) =>
+      row.kind === 'folder' ? [[row.path, row.notes]] : [],
+    );
+  assert.deepEqual(counts(true), [
+    ['Empty', 0],
+    ['Work', 3],
+    ['Work/Reports', 1],
+  ]);
+  assert.deepEqual(
+    counts(false).map(([, notes]) => notes),
+    [null, null, null],
+  );
+});
