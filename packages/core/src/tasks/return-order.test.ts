@@ -383,10 +383,11 @@ await test('three devices give one result in each order', () => {
       }
       assert.ok(server);
       const { task } = server;
-      const expected: Record<string, unknown> = Object.assign(
-        {},
-        ...groups.map((fields) =>
-          valuesOf(newestOf(fields, newest, served, backup).task, fields),
+      const expected: Record<string, unknown> = Object.fromEntries(
+        groups.flatMap((fields) =>
+          Object.entries(
+            valuesOf(newestOf(fields, newest, served, backup).task, fields),
+          ),
         ),
       );
       if (expected.assigneeId === mia && !isMember) expected.assigneeId = null;
