@@ -1020,6 +1020,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null];
     row: { notesapp_defer_archive_multipart: string | null; };
   };
+  "select public.notesapp_drop_deleted_terms() as more /* not null: more */": {
+    values: readonly [];
+    row: { more: boolean; };
+  };
   "select public.notesapp_finish_archive_multipart($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
     row: { notesapp_finish_archive_multipart: string | null; };

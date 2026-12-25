@@ -225,3 +225,40 @@ void test('a run that takes too long comes again with fewer words', async () => 
   assert.equal(await waiting(), 1);
   await pool.end();
 });
+
+void test('the upkeep removes the words that an earlier server left in Trash', async () => {
+  const { actor, workspaceId } = await owner();
+  await writeNote(store, actor, workspaceId, 'a.md', 'soil');
+  const note = await writeNote(store, actor, workspaceId, 'b.md', 'sand');
+  assert.deepEqual(await wordsOf(workspaceId), ['a', 'b', 'sand', 'soil']);
+  await database.admin.query('update files set deleted = true where id = $1', [
+    note.fileId,
+  ]);
+  assert.deepEqual(await wordsOf(workspaceId), ['a', 'soil']);
+  assert.equal(await termsOf(note), undefined);
+});
+
+void test('a slow removal of words in Trash does not stop the list', async () => {
+  const { workspaceId } = await owner();
+  await addFullChanges(workspaceId, 2);
+  const pool = openPool({ connectionString: database.appUrl, max: 1 });
+  const settled = settleSearchWords(async (run) => {
+    const client = await pool.connect();
+    const query: (text: unknown, values?: number[]) => Promise<unknown> =
+      client.query.bind(client);
+    const watched = Object.assign(client, {
+      query: (text: unknown, values?: number[]) =>
+        String(text).includes('drop_deleted')
+          ? query("do $$ begin raise exception using errcode = '57014'; end $$")
+          : query(text, values),
+    });
+    try {
+      return await run(watched);
+    } finally {
+      client.release(true);
+    }
+  });
+  await assert.rejects(settled, { code: '57014' });
+  assert.equal(await waiting(), 0);
+  await pool.end();
+});

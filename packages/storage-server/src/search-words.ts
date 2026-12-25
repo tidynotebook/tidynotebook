@@ -41,6 +41,15 @@ export const settleSome = (
     return rows[0]?.more ?? false;
   });
 
+/** Removes the words of some notes in Trash. It answers whether more wait. */
+const dropSome = (client: pg.PoolClient): Promise<boolean> =>
+  withLongLimit(client, async () => {
+    const { rows } = await client.query(
+      'select public.notesapp_drop_deleted_terms() as more /* not null: more */',
+    );
+    return rows[0]?.more ?? false;
+  });
+
 /**
  * Settles the changes that wait. A run that takes too long changes nothing, so
  * the next one takes fewer words, down to one change.
@@ -64,5 +73,9 @@ async function settleWaiting(withClient: WithClient): Promise<void> {
  * this work. No error of this work and no answer names a word.
  */
 export async function settleSearchWords(withClient: WithClient): Promise<void> {
-  await settleWaiting(withClient);
+  try {
+    while (await withClient(dropSome));
+  } finally {
+    await settleWaiting(withClient);
+  }
 }
