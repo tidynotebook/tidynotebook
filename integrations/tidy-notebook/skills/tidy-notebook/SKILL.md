@@ -19,7 +19,9 @@ name matches more than one note, use the workspace and path to resolve it.
 
 Pass `nextCursor` as `cursor` for workspace lists, note lists and account-wide
 search. Keep the same search query on each page. An empty search page can
-still have a next cursor. Search in one workspace uses `nextOffset`.
+still have a next cursor. Search in one workspace uses `nextOffset`. When
+`searchKind` changes between two pages of it, start again with no offset. When
+`moreMatches` is true, use a narrower query to find the other notes.
 
 `read_note` returns a version and a page of Markdown. Pass `nextCursor` as `cursor` when it is present. For earlier servers,
 pass `nextOffset` as `offset` with the same version. Summarize the text

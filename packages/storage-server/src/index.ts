@@ -27,6 +27,7 @@ export {
   type QueryVerb,
 } from './pool-observer.ts';
 export { readOnlyFunctions } from './read-only-functions.ts';
+export { shareSearchWait } from './search-state.ts';
 export { ArchiveCommitUnknownError } from './archive-job-fence.ts';
 export {
   ArchiveBackendUnconfirmedError,

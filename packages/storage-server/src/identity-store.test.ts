@@ -267,7 +267,7 @@ void test('a deleted workspace is closed at once and then loses each row', async
         owner.workspaceId,
         'stays',
       ),
-    ).map(({ fileId }) => fileId),
+    ).hits.map(({ fileId }) => fileId),
     [kept.fileId],
   );
 });

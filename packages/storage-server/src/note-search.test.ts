@@ -50,7 +50,7 @@ async function openWorkspace(texts: Readonly<Record<string, string>>) {
     limit: number | null = null,
     by = actor,
   ): Promise<string[]> =>
-    valueOf(await searchFiles(store, by, workspaceId, query, limit)).map(
+    valueOf(await searchFiles(store, by, workspaceId, query, limit)).hits.map(
       ({ path }) => path.replace(/^.*\/|\.md$/g, ''),
     );
   return { account, actor, workspaceId, found };
@@ -84,10 +84,10 @@ async function searchWith(
         return text === statement ? send(text, values) : send(text);
       },
     });
-    const hits = await searchNotes(watched, workspaceId, query, 20);
+    const answer = await searchNotes(watched, workspaceId, query, 20);
     // The transaction is still open after each answer.
     await client.query('select 1');
-    return hits;
+    return answer?.hits ?? null;
   } finally {
     // The connection keeps the step, so no other search gets it again.
     client.release(true);
@@ -183,7 +183,7 @@ void test('an excerpt marks the words of the query', async () => {
   });
   const [hit] = valueOf(
     await searchFiles(store, actor, workspaceId, 'harb oslo'),
-  );
+  ).hits;
   assert.match(
     (hit?.excerpt ?? []).map(({ text }) => text).join(''),
     /harbour of Oslo/,

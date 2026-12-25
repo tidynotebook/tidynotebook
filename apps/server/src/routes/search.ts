@@ -23,7 +23,7 @@ export function createSearchHandlers(store: WorkspaceStore): HandlerMap {
       const actor = requireActor(request).actor;
       const workspaceId = readText(request.params, 'workspaceId');
       const query = readText(request.query, 'query');
-      const hits = unwrapDomain(
+      const { hits, moreMatches, searchKind } = unwrapDomain(
         await searchFiles(
           store,
           actor,
@@ -35,7 +35,11 @@ export function createSearchHandlers(store: WorkspaceStore): HandlerMap {
       return {
         status: 200,
         mediaType: jsonMediaType,
-        body: { hits: hits.map((hit) => ({ ...hit })) },
+        body: {
+          hits: hits.map((hit) => ({ ...hit })),
+          moreMatches,
+          ...(searchKind === null ? {} : { searchKind }),
+        },
       };
     },
   };

@@ -108,7 +108,8 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
-    search: () => Promise.resolve([]),
+    search: () =>
+      Promise.resolve({ hits: [], moreMatches: false, searchKind: null }),
     dailyNoteSettings: () => Promise.resolve(null),
     saveDailyNoteSettings: () => Promise.resolve(),
     templateSettings: () => Promise.resolve(null),

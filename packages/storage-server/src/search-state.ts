@@ -1,4 +1,5 @@
 /** What this process remembers of its last searches. It holds no answer. */
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 /**
  * How long a workspace uses the text index alone after a search that took too
@@ -21,14 +22,25 @@ const mostWaiting = 2;
 const waitMs = 500;
 const waiting = new Set<() => void>();
 
+const sharedWait = new AsyncLocalStorage<{ leftMs: number }>();
+
+/**
+ * Lets all the searches of `work` wait together no longer than one search
+ * alone. A search of a whole account searches many workspaces in turn.
+ */
+export const shareSearchWait = <T>(work: () => Promise<T>): Promise<T> =>
+  sharedWait.run({ leftMs: waitMs }, work);
+
 /** Takes a place for a search by words. A `patient` search waits for one. */
 export async function startWords(patient: boolean): Promise<boolean> {
   if (running < mostAtOnce) {
     running += 1;
     return true;
   }
-  if (!patient || waiting.size >= mostWaiting) return false;
-  return new Promise((resolve) => {
+  const wait = sharedWait.getStore() ?? { leftMs: waitMs };
+  if (!patient || wait.leftMs <= 0 || waiting.size >= mostWaiting) return false;
+  const startedAt = performance.now();
+  const started = await new Promise<boolean>((resolve) => {
     const start = () => {
       clearTimeout(timer);
       resolve(true);
@@ -36,9 +48,11 @@ export async function startWords(patient: boolean): Promise<boolean> {
     const timer = setTimeout(() => {
       waiting.delete(start);
       resolve(false);
-    }, waitMs);
+    }, wait.leftMs);
     waiting.add(start);
   });
+  wait.leftMs = started ? wait.leftMs - (performance.now() - startedAt) : 0;
+  return started;
 }
 
 /** Gives a place back, or gives it to the search that waits longest. */

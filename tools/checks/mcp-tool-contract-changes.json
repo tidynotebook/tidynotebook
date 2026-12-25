@@ -467,6 +467,12 @@
               "type": "null"
             }
           ]
+        },
+        "moreMatches": {
+          "type": "boolean"
+        },
+        "searchKind": {
+          "enum": ["words", "index", "mixed", null]
         }
       },
       "required": ["hits", "nextOffset", "nextCursor"]

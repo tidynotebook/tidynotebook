@@ -24,6 +24,7 @@ import {
   type Postings,
   type QueryPart,
   type RankedNote,
+  type SearchAnswer,
   type SearchHit,
 } from '@tidynotebook/core';
 import { localTimeoutStatement } from './database-workloads.ts';
@@ -348,6 +349,12 @@ async function hitsOf(
   });
 }
 
+const noNotes: SearchAnswer = {
+  hits: [],
+  moreMatches: false,
+  searchKind: 'words',
+};
+
 /**
  * The best notes for a query, or `null` while the words of a live note are not
  * read yet.
@@ -358,21 +365,21 @@ async function findNotes(
   query: string,
   limit: number,
   now: number,
-): Promise<readonly SearchHit[] | null> {
+): Promise<SearchAnswer | null> {
   const {
     rows: [state],
   } = await client.query(
     'select notes, read, average_length, zone from public.notesapp_search_state($1) /* not null: notes, read, average_length, zone */',
     [workspaceId],
   );
-  if (state === undefined) return [];
+  if (state === undefined) return noNotes;
   if (state.read < state.notes) {
     markStale(workspaceId);
     return null;
   }
   const { text, filters } = readFilters(query, now, state.zone);
   const parts = queryParts(text);
-  if (parts.length === 0 && filters.length === 0) return [];
+  if (parts.length === 0 && filters.length === 0) return noNotes;
   const size = {
     notes: state.notes,
     averageLength: Math.max(1, state.average_length),
@@ -381,6 +388,7 @@ async function findNotes(
   const words = await askedWords(client, workspaceId, parts);
   const together =
     parts.length > 1 ? foldText(text).replace(/\s+/g, ' ').trim() : null;
+  const most = parts.length === 0 ? limit : Math.max(limit, mostCandidates);
   const find = (asked: Partial<Asked>) =>
     findCandidates(
       client,
@@ -391,7 +399,7 @@ async function findNotes(
         texts: parts.filter((part) => part.exact || words.length === 0),
         conditions,
         byWords: words.length > 0,
-        limit: parts.length === 0 ? limit : Math.max(limit, mostCandidates),
+        limit: most,
         ...asked,
       },
       together,
@@ -435,7 +443,11 @@ async function findNotes(
           },
           limit,
         );
-  return hitsOf(client, workspaceId, found, parts, words);
+  return {
+    hits: await hitsOf(client, workspaceId, found, parts, words),
+    moreMatches: found.length >= limit || notes.length >= most,
+    searchKind: 'words',
+  };
 }
 
 /** How long one statement of a search can take. */
@@ -455,13 +467,13 @@ export async function searchNotes(
   query: string,
   limit: number,
   now = Date.now(),
-): Promise<readonly SearchHit[] | null> {
+): Promise<SearchAnswer | null> {
   if (rests(workspaceId)) return null;
   await queryBatch(client, [
     'savepoint note_search',
     localTimeoutStatement({ statementTimeoutMs: searchTimeMs }),
   ]);
-  let found: readonly SearchHit[] | null = null;
+  let found: SearchAnswer | null = null;
   try {
     found = await findNotes(client, workspaceId, query, limit, now);
   } catch (error: unknown) {
