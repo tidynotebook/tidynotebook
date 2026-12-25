@@ -482,3 +482,29 @@ await test('a to-do that the server does not have and that is too old expires', 
     'merged',
   );
 });
+
+await test('the server records a device that knew more, also when nothing changes', () => {
+  const later = [
+    ...['title', 'description', 'priority', 'state', 'occurrenceId', 'due'],
+    ...['repeat', 'source', 'assigneeId', 'reminders', 'trashedAt'],
+  ];
+  const before = server(held(), later);
+  const ctx = {
+    workspaceId: space,
+    accountId: me,
+    member: () => true,
+    ownApp: () => false,
+    keyIsFree: true,
+    now,
+  };
+  const merge = mergeReturnedTask(returned(), before, ctx);
+  assert.ok(merge.kind === 'merged');
+  assert.deepEqual([merge.changed, merge.isRecorded], [[], true]);
+  assert.equal(merge.task.revision, 6);
+  const again = mergeReturnedTask(
+    returned(),
+    { ...before, task: merge.task, knownRevision: 6 },
+    ctx,
+  );
+  assert.ok(again.kind === 'merged' && !again.isRecorded);
+});

@@ -190,20 +190,21 @@ function newerGroups(
     });
 }
 
-/**
- * Joins the state of the device and the state of the server.
- *
- * The deadline, the repeat, the occurrence and the state are one group. So the
- * next date of a repeating to-do comes from one side and is never counted again.
- */
-export function mergeReturnedTask(
+type Join = {
+  readonly isNewer: (fields: readonly string[]) => boolean;
+  /** Whether the date, the repeat, the occurrence and the state are taken. */
+  readonly hasSchedule: boolean;
+  /** The new source, or `undefined` when it stays. */
+  readonly source: Task['source'] | undefined;
+};
+
+/** Which parts of the device the to-do of the server takes. */
+function joinOf(
   returned: ReturnedTask,
   held: HeldTask | null,
+  before: Task,
   ctx: ReturnContext,
-): TaskMerge {
-  if (held === null && returned.knownFor > deletionKnownFor)
-    return { kind: 'expired' };
-  const before = held?.task ?? newTask(returned, ctx);
+): Join {
   const isNewer = newerGroups(returned, held);
   // A completed to-do with no completion is in no list.
   const isWhole =
@@ -211,12 +212,24 @@ export function mergeReturnedTask(
     [...returned.completions, ...(held?.completions ?? [])].some(
       ({ occurrenceId }) => occurrenceId === returned.occurrenceId,
     );
-  const hasSchedule = isWhole && isNewer(schedule);
-  const source =
-    isNewer(['source']) || (held !== null && !held.changes.source)
-      ? takenSource(returned, before.source, ctx)
-      : undefined;
-  const next: Task = {
+  const takesSource =
+    isNewer(['source']) || (held !== null && !held.changes.source);
+  return {
+    isNewer,
+    hasSchedule: isWhole && isNewer(schedule),
+    source: takesSource ? takenSource(returned, before.source, ctx) : undefined,
+  };
+}
+
+/** The to-do with each part that is newer on the device, without reminders. */
+function joinedTask(
+  returned: ReturnedTask,
+  before: Task,
+  { isNewer, hasSchedule, source }: Join,
+  { member }: ReturnContext,
+): Task {
+  const { assigneeId } = returned;
+  return {
     ...before,
     ...Object.fromEntries(
       single.flatMap((field) =>
@@ -231,15 +244,44 @@ export function mergeReturnedTask(
     }),
     ...(source !== undefined && { source }),
     ...(isNewer(['assigneeId']) && {
-      assigneeId:
-        returned.assigneeId !== null && ctx.member(returned.assigneeId)
-          ? returned.assigneeId
-          : null,
+      assigneeId: assigneeId !== null && member(assigneeId) ? assigneeId : null,
     }),
     ...(isNewer(['trashedAt']) && { trashedAt: null, trashToken: null }),
   };
+}
+
+const changedFields = (
+  { isNewer, hasSchedule, source }: Join,
+  before: Task,
+): readonly string[] => [
+  ...[...single, 'assigneeId', 'reminders', 'trashedAt'].filter((field) =>
+    isNewer([field]),
+  ),
+  ...(hasSchedule ? schedule : []),
+  ...(source !== undefined &&
+  (isNewer(['source']) || !isSame(source, before.source))
+    ? ['source']
+    : []),
+];
+
+/**
+ * Joins the state of the device and the state of the server.
+ *
+ * The deadline, the repeat, the occurrence and the state are one group. So the
+ * next date of a repeating to-do comes from one side and is never counted again.
+ */
+export function mergeReturnedTask(
+  returned: ReturnedTask,
+  held: HeldTask | null,
+  ctx: ReturnContext,
+): TaskMerge {
+  if (held === null && returned.knownFor > deletionKnownFor)
+    return { kind: 'expired' };
+  const before = held?.task ?? newTask(returned, ctx);
+  const join = joinOf(returned, held, before, ctx);
+  const next = joinedTask(returned, before, join, ctx);
   const knowsMore = held === null || isLost(returned, held);
-  const [reminders, others] = isNewer(['reminders'])
+  const [reminders, others] = join.isNewer(['reminders'])
     ? [returned.reminders, before.reminders]
     : [before.reminders, knowsMore ? returned.reminders : []];
   const merged: Task = {
@@ -247,20 +289,11 @@ export function mergeReturnedTask(
     reminders: mergedReminders(reminders, others, next.due),
   };
   if (!validTask(merged, ctx.member)) return { kind: 'refused' };
-  const changed = [
-    ...[...single, 'assigneeId', 'reminders', 'trashedAt'].filter((field) =>
-      isNewer([field]),
-    ),
-    ...(hasSchedule ? schedule : []),
-    ...(source !== undefined &&
-    (isNewer(['source']) || !isSame(source, before.source))
-      ? ['source']
-      : []),
-  ];
+  const changed = changedFields(join, before);
   // A device that knew less can hold completions that were taken back later.
   const { added, removed } =
     knowsMore && returned.revision >= (held?.knownRevision ?? 0)
-      ? mergedCompletions(returned, held, merged, hasSchedule, ctx)
+      ? mergedCompletions(returned, held, merged, join.hasSchedule, ctx)
       : { added: [], removed: [] };
   // The return of a device that knew more is recorded, also when each value is
   // equal. Without that, an older device that comes later would look newer.

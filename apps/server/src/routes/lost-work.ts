@@ -45,7 +45,10 @@ const isStorableTime = (value: string | undefined): boolean =>
 export const hasStorableTimes = ({
   createdAt,
   completions,
-}: ReturnedTask): boolean =>
+}: {
+  readonly createdAt?: string;
+  readonly completions: readonly { readonly completedAt: string }[];
+}): boolean =>
   [createdAt, ...completions.map(({ completedAt }) => completedAt)].every(
     isStorableTime,
   );
