@@ -37,16 +37,19 @@ import { frontMatterStyle } from './front-matter-theme.ts';
 import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
 import { videoCardStyle, videoCardTouchStyle } from './video-card.ts';
 
-/** The note in the contrast colours of the system. */
+/**
+ * The note in the contrast colours of the system. A media rule comes before the
+ * plain rules in the style sheet, so each selector here is more specific.
+ */
 const forcedStyle = {
-  '.cm-np-quote': forcedQuoteStyle,
-  '.cm-np-html-mark': {
+  '.cm-content .cm-np-quote': forcedQuoteStyle,
+  '.cm-content .cm-np-html-mark': {
     forcedColorAdjust: 'none',
     backgroundColor: 'Mark',
     color: 'MarkText',
   },
-  '.cm-np-task': { appearance: 'auto' },
-  '.cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
+  '.cm-content .cm-np-task': { appearance: 'auto' },
+  '.cm-content .cm-np-task:checked + .cm-np-task-mark': { display: 'none' },
 };
 
 /** A mark of the notation, such as a marker of Markdown or an HTML tag. */

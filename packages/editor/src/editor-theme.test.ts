@@ -230,15 +230,18 @@ await test('the task box normally uses the note theme', () => {
 
 await test('forced colors use the native task checkbox and its check mark', () => {
   const forced = rule('@media (forced-colors: active)');
-  assert.deepEqual(forced['.cm-np-task'], { appearance: 'auto' });
-  assert.deepEqual(forced['.cm-np-task:checked + .cm-np-task-mark'], {
-    display: 'none',
-  });
+  assert.deepEqual(forced['.cm-content .cm-np-task'], { appearance: 'auto' });
+  assert.deepEqual(
+    forced['.cm-content .cm-np-task:checked + .cm-np-task-mark'],
+    {
+      display: 'none',
+    },
+  );
 });
 
 await test('forced colors show marked words in the colours of the system', () => {
   const forced = rule('@media (forced-colors: active)');
-  assert.deepEqual(forced['.cm-np-html-mark'], {
+  assert.deepEqual(forced['.cm-content .cm-np-html-mark'], {
     forcedColorAdjust: 'none',
     backgroundColor: 'Mark',
     color: 'MarkText',
@@ -516,7 +519,9 @@ await test('a block quote draws a left bar and never a box', () => {
 
 await test('a quote keeps a bar when forced colors remove its background', () => {
   const forced = rule('@media (forced-colors: active)');
-  assert.deepEqual(forced['.cm-np-quote'], { borderInlineStart: '2px solid' });
+  assert.deepEqual(forced['.cm-content .cm-np-quote'], {
+    borderInlineStart: '2px solid',
+  });
 });
 
 await test('each quote level adds one bar from the theme palette', () => {
