@@ -35,6 +35,7 @@ export const analyticsToolNames = [
   'list_workspaces',
   'list_notes',
   'search_notes',
+  'list_tags',
   'read_note',
   'read_notes',
   'create_note',

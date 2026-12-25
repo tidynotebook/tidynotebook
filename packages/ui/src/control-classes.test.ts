@@ -16,14 +16,9 @@ import {
   requiredFieldMessage,
   avatarClassName,
   badgeClassName,
-  bareFieldClassName,
   buttonClassName,
-  calendarDayClassName,
-  calendarNoteMarkClassName,
-  weekDayClassName,
   checkboxClassNames,
   compactButtonVisualClassName,
-  controlStripClassName,
   disabledButtonSurface,
   edgeControlClassName,
   fieldClassName,
@@ -33,28 +28,38 @@ import {
   menuSurfaceClassName,
   menuSurfaceStyle,
   menuSurfaceValues,
-  meterAlmostFull,
-  meterClassNames,
-  meterFillPercent,
   rowClassName,
   switchClassNames,
-  selectClassName,
   inlineFieldClassName,
-  inlineTextAreaClassName,
   sidebarViewClassName,
-  tabClassName,
   taskBoxClassName,
   taskCheckTargetClassName,
   taskMarkClassName,
   taskRowActionsClassName,
   taskRowEndClassName,
-  taskTitleMatchClasses,
-  textAreaClassName,
   type ButtonSize,
   type ButtonVariant,
   type EdgeMark,
   type FrameEdge,
 } from './control-classes.ts';
+import { taskTitleMatchClasses } from './task-row-classes.ts';
+import { controlStripClassName, tabClassName } from './strip-classes.ts';
+import {
+  bareFieldClassName,
+  selectClassName,
+  inlineTextAreaClassName,
+  textAreaClassName,
+} from './field-classes.ts';
+import {
+  calendarDayClassName,
+  calendarNoteMarkClassName,
+  weekDayClassName,
+} from './calendar-classes.ts';
+import {
+  meterAlmostFull,
+  meterClassNames,
+  meterFillPercent,
+} from './meter-classes.ts';
 import { defaultIconSize } from './icon-grid.ts';
 import { contrastRatio, textContrastMinimum } from './theme.ts';
 import { themes } from './themes/index.ts';

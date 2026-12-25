@@ -1,34 +1,71 @@
 import { followVisibleArea, readVisibleArea } from './visible-area.ts';
 
+type Box = Pick<DOMRect, 'top' | 'height'>;
+
+/**
+ * The line that the notices stand on, in a visible area from `top` to
+ * `bottom`: above the sheets of a phone when `height` fits there, so a notice
+ * covers no choice of a sheet, and else above the lowest footers.
+ */
+export function toastEdge(
+  { top, bottom }: { readonly top: number; readonly bottom: number },
+  height: number,
+  sheets: readonly Box[],
+  footers: readonly Box[],
+): number {
+  // The projected edge is right also while a sheet slides in.
+  const above = Math.min(bottom, ...sheets.map((box) => bottom - box.height));
+  if (above < bottom && above - top >= height) return above;
+  return Math.min(
+    bottom,
+    ...footers.map((box) => Math.min(box.top, bottom - box.height)),
+  );
+}
+
 export function followToastPosition(layer: HTMLElement): () => void {
-  let footers = new Set<HTMLElement>();
+  let sheets: HTMLElement[] = [];
+  let footers: HTMLElement[] = [];
+  const boxes = (elements: readonly HTMLElement[]): Box[] =>
+    elements
+      .filter((element) => !element.closest('[inert]'))
+      .map((element) => element.getBoundingClientRect())
+      .filter((box) => box.height > 0);
   const place = (): void => {
-    const bottom = readVisibleArea().bottom;
-    let edge = bottom;
-    for (const footer of footers) {
-      const bounds = footer.getBoundingClientRect();
-      if (bounds.height === 0 || footer.closest('[inert]')) continue;
-      // The projected edge also clears a footer while its sheet slides in.
-      edge = Math.min(edge, bounds.top, bottom - bounds.height);
-    }
+    const area = readVisibleArea();
+    const edge = toastEdge(
+      area,
+      layer.offsetHeight,
+      boxes(sheets),
+      boxes(footers),
+    );
     layer.style.bottom =
-      edge === bottom
+      edge === area.bottom
         ? ''
         : `${document.documentElement.clientHeight - edge}px`;
   };
   const resize =
     typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
   const sync = (): void => {
-    const next = new Set(
+    const before = [...sheets, ...footers];
+    const grips = document.querySelectorAll('[data-sheet-drag]');
+    sheets = [
+      ...new Set(
+        Array.from(
+          grips,
+          (grip) => grip.closest<HTMLElement>('[role="dialog"]') ?? [],
+        ).flat(),
+      ),
+    ];
+    footers = Array.from(
       document.querySelectorAll<HTMLElement>(
         '[data-phone-sheet-footer], [data-menu-sheet-actions]',
       ),
     );
-    for (const footer of footers)
-      if (!next.has(footer)) resize?.unobserve(footer);
-    for (const footer of next)
-      if (!footers.has(footer)) resize?.observe(footer);
-    footers = next;
+    const now = [...sheets, ...footers];
+    for (const element of before)
+      if (!now.includes(element)) resize?.unobserve(element);
+    for (const element of now)
+      if (!before.includes(element)) resize?.observe(element);
     place();
   };
   const mutation = new MutationObserver(sync);

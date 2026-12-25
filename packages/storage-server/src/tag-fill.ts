@@ -7,9 +7,10 @@
  * this fill. It works with the rights of the person who asked, so no part of
  * the server reads the notes of every account.
  *
- * One process fills one workspace at a time. Each batch reads some notes,
- * parses them with no transaction open, and writes their tags in one short
- * statement. A stop loses one batch at most, and the next read goes on.
+ * One process works on one batch at a time, and the workspaces that wait take
+ * turns. Each batch reads some notes, parses them with no transaction open, and
+ * writes their tags in one short statement. A stop loses one batch at most, and
+ * the next read goes on.
  */
 import { setTimeout as pause } from 'node:timers/promises';
 import type pg from 'pg';
@@ -45,6 +46,13 @@ const defaultLimits: TagFillLimits = {
   answerMs: 1000,
 };
 
+/** The fill of one workspace, and the last note that it read. */
+type Fill = {
+  readonly actor: Actor;
+  readonly after: string;
+  readonly ended: PromiseWithResolvers<void>;
+};
+
 const firstFile = '00000000-0000-0000-0000-000000000000';
 
 /** The tags of a note. A note that the grammar refuses has none. */
@@ -70,8 +78,8 @@ export function createTagFill(
   given: Partial<TagFillLimits> = {},
 ): TagFill & { readonly stop: () => Promise<void> } {
   const limits = { ...defaultLimits, ...given };
-  const fills = new Map<string, Promise<void>>();
-  let last = Promise.resolve();
+  const fills = new Map<string, Fill>();
+  let working = Promise.resolve();
   let stopped = false;
 
   /** Fills one batch, and gives its last note or `null` at the end. */
@@ -109,33 +117,45 @@ export function createTagFill(
     return end.fileId;
   };
 
-  const fill = async (actor: Actor, workspaceId: string): Promise<void> => {
-    let after: string | null = firstFile;
-    try {
-      while (!stopped && after !== null) {
-        after = await fillBatch(actor, workspaceId, after);
-        if (after !== null) await pause(limits.restMs);
+  /** Gives each workspace one batch in turn, so a large one holds up no other. */
+  const work = async (): Promise<void> => {
+    for (;;) {
+      const next = fills.entries().next();
+      if (next.done === true) return;
+      const [workspaceId, fill] = next.value;
+      let after: string | null = null;
+      try {
+        if (!stopped)
+          after = await fillBatch(fill.actor, workspaceId, fill.after);
+      } catch (error) {
+        if (!endsFill(error)) fill.ended.reject(error);
       }
-    } catch (error) {
-      if (!endsFill(error)) throw error;
+      fills.delete(workspaceId);
+      if (after === null) {
+        fill.ended.resolve();
+        continue;
+      }
+      fills.set(workspaceId, { ...fill, after });
+      await pause(limits.restMs);
     }
   };
 
   return {
     async fillTags(actor, workspaceId) {
-      let running = fills.get(workspaceId);
-      if (running === undefined) {
+      let fill = fills.get(workspaceId);
+      if (fill === undefined) {
         if (stopped || fills.size >= limits.waiting) return;
-        running = last
-          .then(() => fill(actor, workspaceId))
-          .finally(() => fills.delete(workspaceId));
-        fills.set(workspaceId, running);
-        last = running.catch(() => undefined);
+        fill = { actor, after: firstFile, ended: Promise.withResolvers() };
+        // A failure after the answer has no reader.
+        fill.ended.promise.catch(() => undefined);
+        const idle = fills.size === 0;
+        fills.set(workspaceId, fill);
+        if (idle) working = work();
       }
       const answer = new AbortController();
       try {
         await Promise.race([
-          running,
+          fill.ended.promise,
           pause(limits.answerMs, undefined, { signal: answer.signal }),
         ]);
       } finally {
@@ -144,7 +164,7 @@ export function createTagFill(
     },
     async stop() {
       stopped = true;
-      await last;
+      await working;
     },
   };
 }

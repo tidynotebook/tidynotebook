@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { tileClassName } from './choice-tile-classes.ts';
 import { focusOutline } from './control-classes.ts';
-import { CheckIcon, PaletteIcon } from './icons.tsx';
+import { CheckIcon } from './icons.tsx';
+import { PaletteIcon } from './page-icons.tsx';
 import { Inline } from './primitives.tsx';
 import type { Theme } from './theme.ts';
 import { useThemeColours } from './use-theme-colours.ts';

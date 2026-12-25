@@ -1,9 +1,6 @@
 import type { Task, TaskFields, TaskReminder } from './model.ts';
-import {
-  validTask,
-  reminderForOccurrence,
-  rebindAbsoluteReminders,
-} from './model.ts';
+import { reminderForOccurrence, rebindAbsoluteReminders } from './model.ts';
+import { validTask } from './valid-task.ts';
 import { actionsForRole, type Role } from '../identity/actor.ts';
 
 export type TaskSourceChange = {

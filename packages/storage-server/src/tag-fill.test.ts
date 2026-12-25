@@ -193,7 +193,7 @@ void test('a fill stops when the person loses the access', async () => {
   assert.equal(await left(), 2);
 });
 
-void test('one fill works at a time, and a full queue takes no other', async () => {
+void test('the workspaces take turns, and a full queue takes no other', async () => {
   const [one, two, three] = [
     await openOld(['#a', '#b']),
     await openOld(['#c']),
@@ -211,8 +211,8 @@ void test('one fill works at a time, and a full queue takes no other', async () 
   assert.deepEqual(seen, [
     [2, 1],
     [1, 1],
-    [0, 1],
-    [0, 1],
+    [1, 0],
+    [0, 0],
     [0, 0],
   ]);
   assert.equal(await three.unread(), 1);

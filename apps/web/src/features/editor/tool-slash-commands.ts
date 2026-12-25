@@ -12,8 +12,11 @@ export function signsOf(keys: string | null): readonly string[] {
 
 /**
  * The blocks of the slash menu, with the keys of this device (issue 259).
- * The platform cannot change while the page is open, so they are built once.
+ * A touch screen shows no keys, as `KeyHint` does. The platform cannot change
+ * while the page is open, so they are built once.
  */
 export const toolSlashCommands = slashMenuCommands((keys) =>
-  keySignsText(signsOf(keys), appleKeyboard),
+  window.matchMedia('(pointer: coarse)').matches
+    ? null
+    : keySignsText(signsOf(keys), appleKeyboard),
 );
