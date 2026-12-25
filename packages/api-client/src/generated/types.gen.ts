@@ -5858,6 +5858,11 @@ export type AfterInvitationId = Uuid;
 export type AfterAccountId = Uuid;
 
 /**
+ * The account whose settings the device shows. The request is refused when the session belongs to another account, for example because another tab signed in to it. A client that keeps no settings can leave it out.
+ */
+export type ShownAccount = Uuid;
+
+/**
  * List files below this folder. An empty string lists files at the root.
  */
 export type FolderFilter = string;
@@ -7248,7 +7253,12 @@ export type UpdatePreferencesData = {
         'x-request-id'?: string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * The account whose settings the device shows. The request is refused when the session belongs to another account, for example because another tab signed in to it. A client that keeps no settings can leave it out.
+         */
+        accountId?: Uuid;
+    };
     url: '/api/account/preferences';
 };
 

@@ -155,7 +155,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 269
+      "size": 256
     },
     {
       "rule": "max-lines-per-function",
