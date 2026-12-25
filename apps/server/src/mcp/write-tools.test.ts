@@ -1172,6 +1172,7 @@ await test('commit conflicts use their code, retry one epoch, and report stale i
     'mutation_reused',
     'epoch_mismatch',
     'path_conflict',
+    'in_trash',
     'success',
   ]) {
     let commits = 0;
@@ -1228,6 +1229,7 @@ await test('an append reports a used request, a refusal, and a note that moved o
     [{ status: 409, body: { code: 'mutation_reused' } }, /earlier attempt/],
     [{ status: 403, body: { code: 'read_only_folder' } }, /only read this/],
     [{ status: 409, body: { code: 'path_conflict' } }, /already uses/],
+    [{ status: 409, body: { code: 'in_trash' } }, /in Trash.*delete_note/],
     [{ status: 413, body: {} }, /too large/],
     [{ status: 422, body: {} }, /not valid/],
     [appended({ text: 'new' }, 'old', randomUUID()).answer, /"headMoved":true/],
