@@ -225,13 +225,13 @@ function noteActions(
     ...offered(note.exportMarkdown, {
       id: 'export-note',
       label: 'Export as Markdown',
-      keywords: 'export download save file markdown',
+      keywords: 'this note download save file',
       icon: 'export',
     }),
     ...offered(note.exportHtml, {
       id: 'export-note-html',
       label: 'Export as HTML',
-      keywords: 'export download save file html web page',
+      keywords: 'this note download save file web page',
       icon: 'export',
     }),
     ...offered(note.printNote, {

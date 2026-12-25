@@ -41,27 +41,27 @@ const linked = (source: string): string => {
 };
 
 for (const [name, source, expected] of [
-  ['two list items', '«- one\n- two»', '«- **one**\n- **two»**'],
+  ['two list items', '«- one\n- two»', '«- **one**\n- **two**»'],
   [
     'a done check box and an item',
     '«- [x] one\n- two»',
-    '«- [x] **one**\n- **two»**',
+    '«- [x] **one**\n- **two**»',
   ],
-  ['numbers', '«1. one\n2. two»', '«1. **one**\n2. **two»**'],
+  ['numbers', '«1. one\n2. two»', '«1. **one**\n2. **two**»'],
   [
     'a quote',
     '«> one\n> two\n>\n> three»',
-    '«> **one\n> two**\n>\n> **three»**',
+    '«> **one\n> two**\n>\n> **three**»',
   ],
   [
     'a list below an item',
     '«- one\n  - two\n\n    more»',
-    '«- **one**\n  - **two**\n\n    **more»**',
+    '«- **one**\n  - **two**\n\n    **more**»',
   ],
-  ['a footnote', '«[^1]: one\n\ntwo»', '«[^1]: **one**\n\n**two»**'],
+  ['a footnote', '«[^1]: one\n\ntwo»', '«[^1]: **one**\n\n**two**»'],
   ['two paragraphs', 'a «b\n\nc» d', 'a **«b**\n\n**c»** d'],
-  ['empty lines', '«one\n\n\n  \ntwo\n\n»', '**«one**\n\n\n  \n**two**\n\n»'],
-  ['an empty item', '«- one\n- \n- two»', '«- **one**\n- \n- **two»**'],
+  ['empty lines', '«one\n\n\n  \ntwo\n\n»', '«**one**\n\n\n  \n**two**\n\n»'],
+  ['an empty item', '«- one\n- \n- two»', '«- **one**\n- \n- **two**»'],
 ] as const)
   await test(`bold goes around the text of ${name}`, () => {
     const withMark = toggled(source);
@@ -89,7 +89,7 @@ for (const [name, source, expected] of [
 for (const marker of ['**', '*', '`', '~~', '=='] as const)
   await test(`${marker} goes around each block and away again`, () => {
     const source = '«# one\n\n- two words\n- [ ] three»';
-    const expected = `«# ${marker}one${marker}\n\n- ${marker}two words${marker}\n- [ ] ${marker}three»${marker}`;
+    const expected = `«# ${marker}one${marker}\n\n- ${marker}two words${marker}\n- [ ] ${marker}three${marker}»`;
     assert.equal(toggled(source, marker), expected);
     assert.equal(toggled(expected, marker), source);
   });
@@ -99,7 +99,7 @@ await test('a selection of all text goes around code, tables and other source', 
     '```js\ncode\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n![a](b.png)\n\n---';
   assert.equal(
     toggled(`«---\nkey: a\n---\n\none\n\n${kept}\n\ntwo»`),
-    `«---\nkey: a\n---\n\n**one**\n\n${kept}\n\n**two»**`,
+    `«---\nkey: a\n---\n\n**one**\n\n${kept}\n\n**two**»`,
   );
 });
 
@@ -131,7 +131,7 @@ await test('the mark goes to the blocks that do not have it', () => {
   );
   assert.equal(
     toggled('«- **one** and **more**\n- two»'),
-    '«- **one and more**\n- **two»**',
+    '«- **one and more**\n- **two**»',
   );
 });
 
@@ -146,10 +146,11 @@ await test('a piece of bold text loses the mark, and the text beside it keeps it
   assert.equal(toggled('**«a» b**'), '«a» **b**');
   assert.equal(toggled('**a «b»**'), '**a** «b»');
   assert.equal(toggled('- **a «b**\n- **c»**'), '- **a** «b\n- c»');
+  assert.equal(toggled('«- **one**\n- **tw»o**'), '«- one\n- tw»**o**');
 });
 
 await test('italic and bold on the same text stay apart', () => {
-  assert.equal(toggled('«- **one**\n- two»', '*'), '«- ***one***\n- *two»*');
+  assert.equal(toggled('«- **one**\n- two»', '*'), '«- ***one***\n- *two*»');
   assert.equal(toggled('«- ***one***\n- *two*»', '*'), '«- **one**\n- two»');
   assert.equal(toggled('«- ***one***\n- **two**»'), '«- *one*\n- two»');
 });
@@ -159,6 +160,21 @@ await test('the spaces at both ends stay outside of the marks', () => {
   assert.equal(toggled('**«one** »two'), '«one» two');
   assert.equal(toggled('one« two»'), 'one **«two»**');
   assert.equal(toggled('**«one »**two'), '«one »two');
+});
+
+await test('text typed after the mark leaves no mark behind', () => {
+  for (const [source, expected] of [
+    ['«- one\n- two»', 'x«»'],
+    ['a «b\n\nc» d', 'a **x«»** d'],
+    ['- a «one\n- two»', '- a **x«»**'],
+    ['- a «one\n- two\n\n»', '- a x«»'],
+    ['«- one\n- tw»o', 'x«»o'],
+  ] as const) {
+    const start = stateOf(source);
+    const marked = after(start, toggleInlineSpec(start, '**'));
+    assert.equal(toggled(shown(marked)), source);
+    assert.equal(shown(after(marked, marked.replaceSelection('x'))), expected);
+  }
 });
 
 await test('one undo restores all blocks', () => {

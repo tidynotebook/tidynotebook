@@ -177,3 +177,16 @@ await test('the row of Published links is for a person who can publish', () => {
     );
   assert.deepEqual([has(true), has(false)], [true, false]);
 });
+
+await test('a person finds the export with its words of before', () => {
+  const actions = paletteActions({
+    ...frame,
+    note: { ...note, exportMarkdown: () => {} },
+  });
+  for (const [query, id] of [
+    ['Export this note as Markdown', 'palette-action-export-note'],
+    ['Export this note as HTML', 'palette-action-export-note-html'],
+    ['export note', 'palette-action-export-note'],
+  ] as const)
+    assert.equal(actionRowsOf(rankActions(query, actions))[0]?.id, id, query);
+});
