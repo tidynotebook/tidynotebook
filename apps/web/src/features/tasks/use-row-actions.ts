@@ -8,6 +8,7 @@ import type { TaskCommands } from './task-commands.ts';
 import type { RowActions } from './task-list-row.tsx';
 import { taskPanelFieldId } from './task-panel-field.ts';
 import type { TaskChangeActions } from './use-task-changes.ts';
+import type { TaskDrag } from './use-task-drag.ts';
 import type { TaskPicks } from './use-task-picks.ts';
 import type { useTaskSelection } from './use-task-selection.ts';
 
@@ -18,6 +19,7 @@ import type { useTaskSelection } from './use-task-selection.ts';
 export function useRowActions({
   commands,
   picks,
+  drag,
   selection,
   selected,
   complete,
@@ -28,6 +30,7 @@ export function useRowActions({
 }: {
   commands: TaskCommands;
   picks: TaskPicks;
+  drag: TaskDrag;
   selection: ReturnType<typeof useTaskSelection>;
   selected: Task | undefined;
   complete: RowActions['complete'];
@@ -103,6 +106,7 @@ export function useRowActions({
     },
     focused,
     copy,
+    drag: (task, transfer) => drag.begin(picks.targets(task), transfer),
     reschedule: (task, opener) => changes.askDate(picks.targets(task), opener),
     prioritize: (task, priority) =>
       changes.prioritize(picks.targets(task), priority),
