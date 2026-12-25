@@ -72,6 +72,22 @@ function useViewReport() {
   }, [pathname, search]);
 }
 
+/** The views that a key opens, and that load at their first opening. */
+function useKeyedViews(workspaceId: string) {
+  const palette = useOnDemandView(
+    loadCommandPalette,
+    workspaceId,
+    'Search notes, tasks, and actions',
+    () => track('ui.view_changed', { view: 'search' }),
+  );
+  const shortcuts = useOnDemandView(
+    loadShortcutsDialog,
+    workspaceId,
+    'Search shortcuts',
+  );
+  return { palette, shortcuts };
+}
+
 /** The folders of the tree, and the one that receives a new item. */
 function useFolderTree(
   accountId: string | null,
@@ -118,10 +134,7 @@ export function useShellFrame(workspaceId: string) {
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
   const portal = useOpenPortal();
-  const palette = useOnDemandView(loadCommandPalette, workspaceId, () =>
-    track('ui.view_changed', { view: 'search' }),
-  );
-  const shortcuts = useOnDemandView(loadShortcutsDialog, workspaceId);
+  const { palette, shortcuts } = useKeyedViews(workspaceId);
   const [dialog, openDialog] = useState<FrameDialog | null>(null);
 
   const geometry = useFrameSize(page === 'note');

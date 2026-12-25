@@ -18,7 +18,9 @@ import {
   undoUntilText,
   type RenameAction,
 } from '../../lib/tag-rename.ts';
+import { tagStepOf } from '../../lib/renamed-tag-searches.ts';
 import { RenameExceptions } from './rename-exceptions.tsx';
+import { RenamedSearches } from './renamed-searches.tsx';
 import type { TagRenames } from './use-tag-renames.ts';
 
 const firstShown = 3;
@@ -28,11 +30,14 @@ export function RenameStatus({
   rename,
   renames,
   workspaceId,
+  tags,
   takesFocus = false,
 }: {
   readonly rename: TagRename;
   readonly renames: TagRenames;
   readonly workspaceId: string;
+  /** The keys of all tags in the notes, or `null` when they are not known. */
+  readonly tags: readonly string[] | null;
   /** The page shows the result of a start, so its message gets the focus. */
   readonly takesFocus?: boolean;
 }): ReactNode {
@@ -52,6 +57,10 @@ export function RenameStatus({
     run(rename, action);
   };
   const open = isOpen(rename);
+  const step = tagStepOf(rename, renames.renames ?? [], {
+    mine: renames.mine.has(renameId),
+    tags,
+  });
   const mine = working === renameId;
   const { done, all } = progressOf(rename);
   const undoable = state === 'renaming' || state === 'renamed';
@@ -111,6 +120,13 @@ export function RenameStatus({
       {failure?.renameId === renameId ? (
         <Notice tone="problem" message={failure.message} />
       ) : null}
+      {step === null ? null : (
+        <RenamedSearches
+          key={step.to}
+          step={step}
+          onChanged={() => box.current?.focus()}
+        />
+      )}
       {open ? null : (
         <RenameExceptions
           key={state}
@@ -126,9 +142,11 @@ export function RenameStatus({
 export function RecentRenames({
   renames,
   workspaceId,
+  tags,
 }: {
   readonly renames: TagRenames;
   readonly workspaceId: string;
+  readonly tags: readonly string[] | null;
 }): ReactNode {
   const [all, setAll] = useState(false);
   const list = renames.renames ?? [];
@@ -148,6 +166,7 @@ export function RecentRenames({
             rename={rename}
             renames={renames}
             workspaceId={workspaceId}
+            tags={tags}
           />
         ))}
       </Stack>
