@@ -140,6 +140,10 @@ export type Queries = {
     values: readonly [readonly (string | null)[] | null];
     row: {  };
   };
+  "delete from task_completions where workspace_id = $1 and id = $2": {
+    values: readonly [string | null, string | null];
+    row: {  };
+  };
   "delete from task_reminders where workspace_id=$1 and task_id=$2 and id=any($3::uuid[])": {
     values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: {  };
@@ -495,6 +499,10 @@ export type Queries = {
   "select distinct time_zone from account_preferences where time_zone is not null and not exists (select from pg_catalog.pg_timezone_names where name=time_zone) /* not null: time_zone */": {
     values: readonly [];
     row: { time_zone: string; };
+  };
+  "select entity_id from sync_changes where workspace_id = $1\n        and entity_kind = 'task_purge' and entity_id = any($2::uuid[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { entity_id: string; };
   };
   "select exists (\n       select 1 from workspace_welcome_notes n\n       join workspaces w on w.id = n.workspace_id and w.personal\n       join memberships m on m.workspace_id = w.id and m.role = 'owner'\n       where n.workspace_id = $1 and n.completed_at is null\n         and m.account_id = $2\n         and (n.attempted_at is null or n.attempted_at <= now() - interval '5 minutes')\n     ) as pending /* not null: pending */": {
     values: readonly [string | null, string | null];
@@ -1276,9 +1284,17 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null];
     row: { generation: string | null; };
   };
+  "update task_reminders set kind = $4, minutes = $5, local_date = $6,\n              local_time = $7, occurrence_id = $8, spent = $9\n        where workspace_id = $1 and task_id = $2 and id = $3": {
+    values: readonly [string | null, string | null, string | null, string | null, number | null, Date | string | null, string | null, string | null, boolean | null];
+    row: {  };
+  };
   "update task_reminders set occurrence_id=$3\n         where workspace_id=$1 and task_id=$2 and id=any($4::uuid[])": {
     values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null];
     row: {  };
+  };
+  "update task_reminders set spent = $4 where workspace_id = $1\n          and task_id = $2 and id = any($3::uuid[]) and spent <> $4\n        returning id /* not null: id */": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null, boolean | null];
+    row: { id: string; };
   };
   "update workspace_welcome_notes\n         set completed_at = case when $2::text is null then now() else null end,\n             failure_code = $2, attempted_at = now()\n         where workspace_id = $1 and completed_at is null": {
     values: readonly [string | null, string | null];

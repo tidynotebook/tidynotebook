@@ -12,6 +12,7 @@ export type OperationId =
   | 'acceptWorkspaceInvite'
   | 'addReadOnlyFolder'
   | 'changeFavorites'
+  | 'checkVersions'
   | 'claimOperatorHostedPlanWriter'
   | 'commitChangeset'
   | 'completeTask'
@@ -140,6 +141,7 @@ export type OperationId =
   | 'restoreFile'
   | 'restoreRevision'
   | 'restoreTask'
+  | 'returnTasks'
   | 'revokeApiKey'
   | 'revokeConnectedApp'
   | 'revokeInvitation'
@@ -6525,6 +6527,183 @@ export const operations: readonly OperationEntry[] = [
       },
       {
         "status": 422,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 423,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 500,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 503,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      }
+    ],
+    "noContent": []
+  },
+  {
+    "id": "checkVersions",
+    "method": "post",
+    "path": "/api/workspaces/{workspaceId}/sync/versions",
+    "protocol": null,
+    "security": [
+      {
+        "sessionCookie": []
+      }
+    ],
+    "parameters": [
+      {
+        "name": "x-request-id",
+        "location": "header",
+        "required": false,
+        "style": "simple",
+        "explode": false
+      },
+      {
+        "name": "workspaceId",
+        "location": "path",
+        "required": true,
+        "style": "simple",
+        "explode": false
+      }
+    ],
+    "request": {
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+      },
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "headers": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versions"
+        ],
+        "properties": {
+          "versions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "description": "One version of one file.",
+              "additionalProperties": false,
+              "required": [
+                "fileId",
+                "revisionId"
+              ],
+              "properties": {
+                "fileId": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                },
+                "revisionId": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "bodyMediaType": "application/json"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "mediaType": "application/json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "states"
+          ],
+          "properties": {
+            "states": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "`purged` means that somebody deleted the file for good. `unknown` means that this workspace does not have the version.",
+                "enum": [
+                  "known",
+                  "purged",
+                  "unknown"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 401,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 403,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 413,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 415,
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15747,6 +15926,16 @@ export const operations: readonly OperationEntry[] = [
               "type": "boolean",
               "readOnly": true,
               "description": "Whether this server can make a lost workspace again and states how an access to a workspace ended."
+            },
+            "versionChecks": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether this server answers which versions of files it has."
+            },
+            "taskReturns": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether this server takes back the tasks that a device kept when the server lost their newer state."
             },
             "liveNotificationProtocol": {
               "allOf": [
@@ -27342,6 +27531,379 @@ export const operations: readonly OperationEntry[] = [
       },
       {
         "status": 422,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 423,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 500,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 503,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      }
+    ],
+    "noContent": []
+  },
+  {
+    "id": "returnTasks",
+    "method": "post",
+    "path": "/api/workspaces/{workspaceId}/tasks/return",
+    "protocol": null,
+    "security": [
+      {
+        "sessionCookie": []
+      }
+    ],
+    "parameters": [
+      {
+        "name": "x-request-id",
+        "location": "header",
+        "required": false,
+        "style": "simple",
+        "explode": false
+      },
+      {
+        "name": "workspaceId",
+        "location": "path",
+        "required": true,
+        "style": "simple",
+        "explode": false
+      }
+    ],
+    "request": {
+      "params": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+      },
+      "query": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "headers": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared2"
+      },
+      "body": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deviceId",
+          "tasks"
+        ],
+        "properties": {
+          "deviceId": {
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
+          },
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "description": "One task as the server gave it to the device.",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "pattern": "^[^\\r\\n]+$"
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 10000
+                },
+                "due": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared57"
+                },
+                "priority": {
+                  "type": "integer",
+                  "enum": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                },
+                "assigneeId": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared31"
+                },
+                "repeat": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared58"
+                },
+                "occurrenceId": {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                },
+                "position": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000000
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "completed"
+                  ]
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "description": "The source of the task.",
+                      "additionalProperties": false,
+                      "properties": {
+                        "url": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 2048,
+                              "format": "uri"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "key": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1024
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "clientId": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "key",
+                        "clientId"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reminders": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskReminder"
+                  }
+                },
+                "createdAt": {
+                  "type": "string",
+                  "minLength": 20,
+                  "maxLength": 64,
+                  "format": "date-time"
+                },
+                "completions": {
+                  "type": "array",
+                  "description": "Completions of this task that the server does not have. The newest ones go first.",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "description": "One completed occurrence of this task.",
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                      },
+                      "occurrenceId": {
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                      },
+                      "due": {
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared57"
+                      },
+                      "completedAt": {
+                        "type": "string",
+                        "minLength": 20,
+                        "maxLength": 64,
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "occurrenceId",
+                      "due",
+                      "completedAt"
+                    ]
+                  }
+                },
+                "knownFor": {
+                  "type": "integer",
+                  "description": "How many milliseconds ago the device last knew that this state was the newest one.",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "due",
+                "priority",
+                "assigneeId",
+                "repeat",
+                "occurrenceId",
+                "position",
+                "revision",
+                "state",
+                "source",
+                "reminders",
+                "completions",
+                "knownFor"
+              ]
+            }
+          }
+        }
+      },
+      "bodyMediaType": "application/json"
+    },
+    "responses": [
+      {
+        "status": 200,
+        "mediaType": "application/json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "results"
+          ],
+          "properties": {
+            "results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "What the server did with one task.",
+                "additionalProperties": false,
+                "properties": {
+                  "taskId": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                  },
+                  "result": {
+                    "type": "string",
+                    "description": "`purged` means that somebody deleted the task for good.",
+                    "enum": [
+                      "returned",
+                      "unchanged",
+                      "purged",
+                      "refused"
+                    ]
+                  },
+                  "task": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
+                  },
+                  "completionIds": {
+                    "type": "array",
+                    "description": "The sent completions that the server has now.",
+                    "items": {
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "result"
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "status": 400,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 401,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 403,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 404,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 413,
+        "mediaType": "application/problem+json",
+        "schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ProblemDetails"
+        }
+      },
+      {
+        "status": 415,
         "mediaType": "application/problem+json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
