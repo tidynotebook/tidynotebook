@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
 import { memberSettingsKey } from './member-settings.ts';
+import { holdOpenNote } from './open-note-lock.ts';
 import {
   dayNotesOf,
   forgetSecondDayNote,
@@ -49,6 +50,26 @@ await test('the settings of the member say which note is the note of a day', asy
   );
 });
 
+await test('a favourite and an open note are in use', async () => {
+  const { whileUnused } = dayNotesOf(store, ...member);
+  const isUnused = async (fileId: string): Promise<boolean> => {
+    let ran = false;
+    await whileUnused(fileId, async () => {
+      ran = true;
+    });
+    return ran;
+  };
+  assert.equal(await isUnused('mine'), true);
+  const close = holdOpenNote('mine');
+  assert.equal(await isUnused('mine'), false);
+  close();
+  page.localStorage.setItem(
+    memberSettingsKey('favourites', ...member),
+    JSON.stringify({ items: [{ kind: 'note', fileId: 'liked' }] }),
+  );
+  assert.equal(await isUnused('liked'), false);
+});
+
 await test('a second note of a day stays known until the person reads it', () => {
   assert.equal(storedSecondDayNotes(...member), '');
   let changes = 0;
@@ -59,23 +80,20 @@ await test('a second note of a day stays known until the person reads it', () =>
     kind: 'second-day-note',
     fileId: 'mine',
     path,
-    firstId: 'first',
-    isGone: false,
   } as const;
   keepSecondDayNote(...member, notice);
-  keepSecondDayNote(...member, { ...notice, fileId: 'empty', isGone: true });
-  const kept = { day: '2026-12-31', firstId: 'first' };
+  keepSecondDayNote(...member, { ...notice, fileId: 'other' });
   assert.deepEqual(secondDayNotes(...member), [
-    { ...kept, fileId: 'empty', isGone: true },
-    { ...kept, fileId: 'mine', isGone: false },
+    { fileId: 'other', day: '2026-12-31' },
+    { fileId: 'mine', day: '2026-12-31' },
   ]);
   forgetSecondDayNote(...member, 'mine');
   assert.deepEqual(
     secondDayNotes(...member).map(({ fileId }) => fileId),
-    ['empty'],
+    ['other'],
   );
   assert.notEqual(storedSecondDayNotes(...member), '');
-  forgetSecondDayNote(...member, 'empty');
+  forgetSecondDayNote(...member, 'other');
   assert.equal(storedSecondDayNotes(...member), '');
   assert.equal(changes, 4);
   stop();

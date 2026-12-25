@@ -8,6 +8,7 @@ import {
   pushQueue,
   type PushOutcome,
   type QueueNetwork,
+  type DayNotes,
   type SyncContext,
   type SyncNotice,
 } from './queue.ts';
@@ -104,7 +105,9 @@ async function push(
   store: FakeStore,
   net: QueueNetwork,
   known: readonly string[],
-  options: { pulled?: PushOutcome; dayNotes?: SyncContext['dayNotes'] } = {},
+  options: Partial<Pick<SyncContext, 'dayNotes' | 'sleep' | 'clock'>> & {
+    readonly pulled?: PushOutcome;
+  } = {},
 ) {
   const notices: SyncNotice[] = [];
   store.listHeldPaths = async () => [
@@ -120,7 +123,8 @@ async function push(
     net,
     {
       signal: new AbortController().signal,
-      sleep: async () => {},
+      sleep: options.sleep ?? (async () => {}),
+      clock: options.clock ?? (() => Date.parse('2026-12-25T10:05:00.000Z')),
       random: () => 0,
       id: () => 'id',
       announce: (notice) => notices.push(notice),
@@ -266,18 +270,26 @@ await test('a restored note whose name is in use now gets a free one', async () 
 
 const day = 'Daily notes/2026-12-31.md';
 
-const dayNotes = async () => ({
-  isDayPath: (path: string) => path === day,
-  firstText: async () => '# Plan',
-});
+const daysOf =
+  (more: Partial<DayNotes> = {}) =>
+  async (): Promise<DayNotes> => ({
+    isDayPath: (path) => path === day,
+    firstText: async () => '# Plan',
+    whileUnused: (_fileId, remove) => remove(),
+    ...more,
+  });
+const dayNotes = daysOf();
 
-const secondDayNote = (isGone: boolean) => ({
-  kind: 'second-day-note',
-  fileId: 'mine',
-  path: day,
-  firstId: `other ${day}`,
-  isGone,
-});
+const secondDayNote = { kind: 'second-day-note', fileId: 'mine', path: day };
+
+/** The day `day`, whose second note holds only the text of its template. */
+function emptySecondDay(): FakeStore {
+  const store = queued(save('mine', 'first', { path: day }));
+  store.droppable = '# Plan';
+  return store;
+}
+
+const second = 'first: Daily notes/2026-12-31 2.md';
 
 await test('a second note of a day gets a free name, and the app hears of it', async () => {
   const taken = [day, 'Daily notes/2026-12-31 2.md'];
@@ -289,7 +301,7 @@ await test('a second note of a day gets a free name, and the app hears of it', a
     ['first: Daily notes/2026-12-31 2.md'],
     ['first: Daily notes/2026-12-31 3.md'],
   ]);
-  assert.deepEqual(notices[0], secondDayNote(false));
+  assert.deepEqual(notices[0], secondDayNote);
   nothingWaits(store);
 });
 
@@ -314,14 +326,76 @@ await test('a note of a day gets a free name when the app cannot load its days',
 });
 
 await test('a second note of a day with only the text of its template goes away', async () => {
-  const store = queued(save('mine', 'first', { path: day }));
-  store.droppable = '# Plan';
+  const store = emptySecondDay();
   const { net, sent } = server([day]);
   const { outcome, notices } = await push(store, net, [day], { dayNotes });
   assert.equal(outcome, 'done');
   assert.deepEqual(sent, [[`first: ${day}`]]);
-  assert.deepEqual(notices, [secondDayNote(true)]);
+  assert.deepEqual(notices, []);
   nothingWaits(store);
+});
+
+await test('an empty second note of a day stays while it is in use or new', async () => {
+  for (const options of [
+    { dayNotes: daysOf({ whileUnused: async () => {} }) },
+    { dayNotes, clock: () => Date.parse('2026-12-25T10:00:59.000Z') },
+  ]) {
+    const store = emptySecondDay();
+    const { net, sent } = server([day]);
+    const { notices } = await push(store, net, [day], options);
+    assert.deepEqual(sent.at(-1), [second]);
+    assert.deepEqual(notices[0], secondDayNote);
+    nothingWaits(store);
+  }
+});
+
+await test('a note that left the name of the day meanwhile stays, with no message', async () => {
+  const other = 'Daily notes/2026-12-30.md';
+  const store = queued(
+    {
+      ...save('mine', 'first', { path: day }),
+      state: 'sending',
+      digest: 'old',
+    },
+    save('mine', 'second', { parent: 'first', path: other }),
+  );
+  store.droppable = '# Plan';
+  const { net, sent } = server([day]);
+  const { notices } = await push(store, net, [day], {
+    dayNotes: daysOf({ isDayPath: (path) => path === day || path === other }),
+  });
+  assert.deepEqual(sent.at(-1), [`first: ${other}`, `second: ${other}`]);
+  assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+  nothingWaits(store);
+});
+
+await test('a load of the days that never ends holds the queue for a limited time', async () => {
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const waits: number[] = [];
+  await push(store, net, [day], {
+    dayNotes: () => new Promise(() => {}),
+    sleep: async (ms) => {
+      waits.push(ms);
+    },
+  });
+  assert.deepEqual(waits, [3_000]);
+  assert.deepEqual(sent.at(-1), [second]);
+  nothingWaits(store);
+});
+
+await test('a name that can be no day does not load the days', async () => {
+  const store = queued(save('mine', 'first', { path: 'Plan 2.md' }));
+  const { net, sent } = server(['Plan 2.md']);
+  let loads = 0;
+  await push(store, net, ['Plan 2.md'], {
+    dayNotes: () => {
+      loads += 1;
+      return dayNotes();
+    },
+  });
+  assert.equal(loads, 0);
+  assert.deepEqual(sent.at(-1), ['first: Plan 2 2.md']);
 });
 
 await test('a new note keeps its save when the pull has no connection', async () => {

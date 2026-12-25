@@ -130,10 +130,16 @@ for (const { holds, texts, madeText, isDropped } of [
     isDropped: false,
   },
   {
-    holds: 'its template after the person removed all words',
-    texts: ['# Plan\nMilk', '# Plan'],
+    holds: 'an older version with words of the person',
+    texts: ['# Plan', '# Plan\nMilk', '# Plan'],
     madeText: '# Plan',
-    isDropped: true,
+    isDropped: false,
+  },
+  {
+    holds: 'no text now, and words in an older version',
+    texts: ['Milk', ''],
+    madeText: null,
+    isDropped: false,
   },
 ])
   await test(`an unsent note with ${holds} ${isDropped ? 'goes away' : 'stays'}`, async (t) => {
@@ -146,7 +152,11 @@ for (const { holds, texts, madeText, isDropped } of [
       await store.checkpoint(draft(text, index + 1), null, 'text');
     const before = (await store.pending(...place)).length;
     assert.equal(
-      await store.dropUnsentNote(...place, 'new', madeText),
+      await store.dropUnsentNote(...place, {
+        fileId: 'new',
+        path: 'Plan.md',
+        madeText,
+      }),
       isDropped,
     );
     const files = await store.listLocalFiles(...place);
@@ -158,10 +168,23 @@ for (const { holds, texts, madeText, isDropped } of [
     assert.deepEqual(await store.recover(...place), []);
   });
 
+await test('an empty note that has another name now stays', async (t) => {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  await store.checkpoint(draft('', 1), null, 'text');
+  const note = { fileId: 'new', path: 'Day.md', madeText: null };
+  assert.equal(await store.dropUnsentNote(...place, note), false);
+  assert.equal((await store.listLocalFiles(...place)).length, 1);
+});
+
 await test('typed words that no version holds keep an unsent note', async (t) => {
   const { store } = await newNote(t);
   await store.saveDraft(draft('One two three', 3));
-  assert.equal(await store.dropUnsentNote(...place, 'new', 'One two'), false);
+  const note = { fileId: 'new', path: 'Plan.md', madeText: 'One two' };
+  assert.equal(await store.dropUnsentNote(...place, note), false);
   const cached = await store.readCachedNote(...place, 'new');
   assert.equal(cached?.text, 'One two three');
 });

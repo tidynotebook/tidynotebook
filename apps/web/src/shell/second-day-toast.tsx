@@ -37,7 +37,7 @@ export function SecondDayToast({
     return (
       <RecoveryToastView
         notice={{
-          message: `${dayName(date)} already had a note. The words from this device are in “${displayNoteName(path)}”.`,
+          message: `${dayName(date)} already had a note. The note from this device is now “${displayNoteName(path)}”.`,
           ...(isOpen(fileId) ? {} : { note: { workspaceId, fileId } }),
         }}
         dismiss={() => forgetSecondDayNote(accountId, workspaceId, fileId)}
