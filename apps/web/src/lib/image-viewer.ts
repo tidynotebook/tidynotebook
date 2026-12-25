@@ -241,3 +241,21 @@ export function closesOnRelease(press: {
 }): boolean {
   return press.onScrim && Math.hypot(press.dx, press.dy) < tapDistance;
 }
+
+/** The widths that a person can choose, in CSS pixels. */
+const widthSteps = [
+  { id: 'width-small', label: 'Small width', width: 200 },
+  { id: 'width-medium', label: 'Medium width', width: 400 },
+  { id: 'width-usual', label: 'Usual width', width: null },
+] as const;
+
+/** The widths of a picture, with the one that the note states. */
+export function imageWidths(current: number | undefined) {
+  const steps = widthSteps.map((step) => ({
+    ...step,
+    chosen: step.width === (current ?? null),
+  }));
+  if (current === undefined || steps.some(({ chosen }) => chosen)) return steps;
+  const label = `${String(current)} pixels`;
+  return [{ id: 'width-own', label, width: current, chosen: true }, ...steps];
+}

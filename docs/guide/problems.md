@@ -187,6 +187,14 @@ snapshot.
 
 Your cursor is too old. Read the full list again, and use the new cursor.
 
+### `history_replaced`
+
+The server no longer has the history of this cursor.
+
+The server was restored from a backup, and your cursor is newer than that
+backup. Read the full list again, and use the new cursor. Keep the changes that
+you did not send.
+
 ## Sync
 
 ### `sync_protocol_unsupported`

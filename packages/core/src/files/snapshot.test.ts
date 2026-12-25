@@ -121,6 +121,7 @@ function fakeStore(
         token: 'started',
         expiresAt: new Date().toISOString(),
         cursor: '7',
+        cursorMark: null,
         itemCount: 0,
         pageSize: input.pageSize,
       });
@@ -210,6 +211,35 @@ await test('getChanges reports an empty poll at the high-water mark', async () =
   assert.deepEqual(result.ok ? result.value.changes : null, []);
   assert.equal(result.ok ? result.value.nextCursor : '', '9');
 });
+
+for (const [name, position, cursorMark, feed, expected] of [
+  ['the same mark', '9', '1-a', { requested: 'a' }, 'read'],
+  ['no record of the cursor', '9', '1-a', { requested: null }, 'read'],
+  ['no mark yet', '9', 'none', { requested: 'a' }, 'read'],
+  ['a mark of a later form', '9', '2-a', { requested: 'a' }, 'read'],
+  ['another mark', '9', '1-b', { requested: 'a' }, 'history_replaced'],
+  ['a cursor past the server', '10', 'none', {}, 'history_replaced'],
+  ['a cursor past the server, no parameter', '10', undefined, {}, 'read'],
+  ['another mark, too old', '3', '1-b', {}, 'snapshot_required'],
+] as const)
+  await test(`getChanges answers ${expected} for ${name}`, async () => {
+    const store = fakeStore(
+      new Map([[ownerId, 'owner']]),
+      {
+        changes: [],
+        highWater: '9',
+        oldestRetained: '5',
+        marks: { requested: null, next: 'next', ...feed },
+      },
+      {},
+    );
+    const result = await getChanges(store, memberActor(ownerId), workspaceId, {
+      cursor: position,
+      cursorMark,
+    });
+    assert.equal(result.ok ? 'read' : result.error.code, expected);
+    if (result.ok) assert.equal(result.value.nextCursor, position);
+  });
 
 await test('getChanges requires a snapshot when the cursor predates retention', async () => {
   const store = fakeStore(

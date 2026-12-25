@@ -30,6 +30,13 @@ properties:
     minLength: 1
     maxLength: 32
     pattern: ^[0-9]+$
+  cursorMark:
+    allOf:
+      - $ref: './SyncCursorMark.yaml'
+    readOnly: true
+    description: >-
+      The mark of the cursor. It is absent when the server no longer has the
+      record of this position.
   itemCount:
     type: integer
     readOnly: true
