@@ -4,6 +4,20 @@ import { readStored } from './stored-value.ts';
 
 const cachedAccountKey = 'notesapp.cached-account';
 
+/** Names the account that the tabs of this browser have open. */
+export const openAccountKey = 'notesapp.open-account';
+
+/** The value while the server can still know the session of a sign-out. */
+export const endingAccount = 'ending';
+
+/**
+ * Whether the person signed out and the server did not end the session yet.
+ * The cookie then still names the account that left.
+ */
+export function endsAccount(): boolean {
+  return readStored(openAccountKey) === endingAccount;
+}
+
 /** The account that this device kept, so its session is probably alive. */
 export function keptAccountId(): string | null {
   try {
@@ -37,6 +51,8 @@ async function tellWorker(accountId: string): Promise<void> {
 }
 
 export function rememberAccount(account: Account | null): void {
+  // An answer from before the sign-out does not open the account again.
+  if (account !== null && endsAccount()) return;
   // With no answer here, the page asks whose item it is.
   tellWorker(account?.accountId ?? '').catch(() => {});
   try {

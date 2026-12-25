@@ -84,7 +84,12 @@ the message.
 The app asks what to do with changes that are not on the server yet:
 
 - **Sign out and keep them** keeps them on this device until you sign in again.
-- **Remove and sign out** deletes them. Use this on a computer that is not yours.
+- **Remove and sign out** deletes them, and everything else that the app keeps of
+  your account on this device. Use this on a computer that is not yours.
+
+You can also sign out without a connection. The app closes your account at once.
+The next time that the app is open with a connection, it ends the session on the
+server first, before a person can sign in.
 
 When your device did not store the last words, for example because it is full,
 the app tells you in the window where you sign out. Close the question and copy

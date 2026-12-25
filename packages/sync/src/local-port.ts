@@ -1547,28 +1547,13 @@ export type LocalStore = {
   ): Promise<boolean>;
 
   /**
-   * Records that one account signed out while offline.
-   *
-   * The marker survives `clearPrivateData` so reconnect can revoke the
-   * server session before any private content is restored. It is cleared
-   * only after that revocation succeeds.
-   */
-  setSignOutMarker(accountId: string): Promise<void>;
-
-  /** Whether one account carries a pending offline sign-out marker. */
-  hasSignOutMarker(accountId: string): Promise<boolean>;
-
-  /** Clears the offline sign-out marker after revocation succeeds. */
-  clearSignOutMarker(accountId: string): Promise<void>;
-
-  /**
    * Deletes the private local data of one account.
    *
    * With a workspace ID only that partition is cleared, otherwise every
    * workspace of the account. Drafts, checkpoints, contents, accepted
    * metadata, queue entries, receipts, staged snapshots, cursors, recovery
-   * records, and workspace preferences are removed. The account-wide
-   * sign-out marker and the device identity survive.
+   * records, and workspace preferences are removed. The device identity
+   * survives.
    */
   clearPrivateData(accountId: string, workspaceId?: string): Promise<void>;
 

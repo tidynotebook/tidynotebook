@@ -9,6 +9,7 @@
  * hook of `shell/member-settings.ts` does the rest. The rules here are pure,
  * so they are tested without a browser.
  */
+import type { AccountRecord } from './account-records.ts';
 
 /** Where the settings of the member stand. */
 export type MemberSettingsState<T> =
@@ -30,7 +31,7 @@ export type SettingsAnswer<T> =
 /** How one setting of a member reads, writes and caches itself. */
 export type MemberSettingsSource<T> = {
   /** The name of the setting in its browser settings key. */
-  readonly name: string;
+  readonly name: AccountRecord;
   /** Reads the stored settings through a generated operation. */
   readonly read: (workspaceId: string) => Promise<SettingsAnswer<T>>;
   /** Replaces the stored settings through a generated operation. */
@@ -68,7 +69,7 @@ export function refusalSentence<T>(
 
 /** The browser settings key of one setting of one member. */
 export function memberSettingsKey(
-  name: string,
+  name: AccountRecord,
   accountId: string,
   workspaceId: string,
 ): string {

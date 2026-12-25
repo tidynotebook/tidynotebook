@@ -28,12 +28,12 @@ const familyId = 'custom-harbour';
 
 await test('the page keeps an imported theme until the account answers, and leaves it when it is deleted', () => {
   const choice = { familyId, appearance: 'dark' } as const;
-  const first = createThemePainter(familyId);
+  const first = createThemePainter();
   assert.equal(first({ ...choice, themes: [imported] }), familyId);
   assert.equal(shown(), 'custom-harbour-dark');
   assert.notEqual(page.localStorage.getItem(importedPaletteStorageKey), null);
 
-  const next = createThemePainter(familyId);
+  const next = createThemePainter();
   assert.equal(next({ ...choice, themes: null }), familyId);
   assert.equal(shown(), 'custom-harbour-dark');
 
@@ -42,7 +42,7 @@ await test('the page keeps an imported theme until the account answers, and leav
 });
 
 await test('a choice paints its appearance and its family', () => {
-  const paint = createThemePainter(defaultThemeFamilyId);
+  const paint = createThemePainter();
   assert.equal(
     paint({ themes: [], familyId: 'github', appearance: 'light' }),
     'github',
@@ -58,7 +58,7 @@ await test('the accent of this device stays over the theme that it was kept for'
     'notesapp.display',
     '{"accents":{"github-light":{"--notes-focus":"#123456"}}}',
   );
-  const paint = createThemePainter(defaultThemeFamilyId);
+  const paint = createThemePainter();
   const focus = () =>
     page.document.documentElement.style.getPropertyValue('--notes-focus');
   paint({ themes: [], familyId: 'github', appearance: 'light' });

@@ -23,6 +23,7 @@ import {
   importedFamilies,
   isImportedFamilyId,
 } from '../lib/imported-themes.ts';
+import { readStored } from './stored-value.ts';
 
 /** What the page paints. `themes` is `null` until the account answers. */
 export type ThemeChoice = {
@@ -34,22 +35,16 @@ export type ThemeChoice = {
 /** Paints one choice, and answers the family that the page shows. */
 export type ThemePainter = (choice: ThemeChoice) => string;
 
-/**
- * Creates the painter of this page. `familyId` is the family of the first
- * paint.
- */
-export function createThemePainter(familyId: string): ThemePainter {
-  let entry: string | null = null;
-  try {
-    entry = window.localStorage.getItem(importedPaletteStorageKey);
-  } catch {
-    // The page shows the default family until the account answers.
-  }
-  // Until the account answers, the imported theme that this device chose
-  // stands in for the themes of the account, so the page keeps the palette of
-  // the first paint.
-  const kept = keptImportedFamily(entry, familyId);
+/** Creates the painter of this page. */
+export function createThemePainter(): ThemePainter {
   return ({ themes, familyId: wanted, appearance }) => {
+    // Until the account answers, the imported theme that this device chose
+    // stands in for the themes of the account, so the page keeps the palette
+    // of the first paint. A sign-out removes it, so each paint looks again.
+    const kept = keptImportedFamily(
+      readStored(importedPaletteStorageKey),
+      wanted,
+    );
     const imported =
       themes === null
         ? kept === null

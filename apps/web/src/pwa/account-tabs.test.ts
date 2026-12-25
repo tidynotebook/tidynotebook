@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
-import { closeAccountInTabs, watchOpenAccount } from './account-tabs.ts';
+import {
+  closeAccount,
+  onAccountClosed,
+  watchOpenAccount,
+} from './account-tabs.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 for (const [name, value] of Object.entries({
   window: page,
   document: page.document,
+  Event: page.Event,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
 
@@ -41,7 +46,7 @@ for (const event of ['storage', 'focus', 'pageshow'] as const)
     page.localStorage.clear();
     signIn('a');
     const tab = openTab(t, 'a');
-    closeAccountInTabs();
+    closeAccount();
     assert.equal(page.localStorage.getItem(keptKey), null);
     hear(event);
     hear(event);
@@ -73,7 +78,7 @@ await test('another account closes a tab that slept through its whole visit', (t
 await test('the same account can sign in again', (t) => {
   page.localStorage.clear();
   signIn('a');
-  closeAccountInTabs();
+  closeAccount();
   signIn('a');
   const tab = openTab(t, 'a');
   hear('storage');
@@ -89,4 +94,30 @@ await test('an account that the server did not name yet does not count as open',
   signIn('b');
   hear('storage');
   assert.equal(other.left, 0);
+});
+
+await test('the work of the account stops in the tab that signs out, before its data goes', (t) => {
+  page.localStorage.clear();
+  signIn('a');
+  const app = openTab(t, 'a');
+  let stopped = 0;
+  const closed = new AbortController();
+  t.after(() => closed.abort());
+  onAccountClosed('a', () => (stopped += 1), closed.signal);
+  closeAccount();
+  assert.equal(stopped, 1);
+  assert.equal(app.left, 0);
+});
+
+await test('a tab forgets the last pages of the account that left', (t) => {
+  page.localStorage.clear();
+  signIn('a');
+  openTab(t, 'a');
+  page.sessionStorage.setItem('notesapp.last-route.one', '/w/one');
+  page.sessionStorage.setItem('notesapp:open-address', '/w/one');
+  page.localStorage.removeItem(keptKey);
+  page.localStorage.setItem('notesapp.open-account', 'none');
+  hear('storage');
+  assert.equal(page.sessionStorage.getItem('notesapp.last-route.one'), null);
+  assert.equal(page.sessionStorage.getItem('notesapp:open-address'), '/w/one');
 });

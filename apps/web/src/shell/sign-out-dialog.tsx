@@ -14,10 +14,7 @@ import { problemMessage } from '../app/problem-message.ts';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import type { WaitingWork } from '../lib/waiting-words.ts';
-import {
-  signOut as endSession,
-  revokeSessionViaClient,
-} from '../pwa/sign-out.ts';
+import { signOutRemovingWork } from '../pwa/sign-out.ts';
 
 /** What Sign out found waiting on this device. */
 export type Waiting = Exclude<WaitingWork, 'none'>;
@@ -43,12 +40,10 @@ const signOutLabels: Record<Waiting, string> = {
 
 /** Asks how to sign out while saves wait, then signs out. */
 export function SignOutDialog({
-  workspaceId,
   waiting,
   sharedToo,
   onClose,
 }: {
-  readonly workspaceId: string;
   readonly waiting: Waiting;
   /** An item from another app waits besides the other work. */
   readonly sharedToo: boolean;
@@ -72,15 +67,7 @@ export function SignOutDialog({
       void session.signOut();
       return;
     }
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine;
-    void endSession(
-      activeStore,
-      accountId,
-      [workspaceId],
-      online,
-      true,
-      revokeSessionViaClient,
-    )
+    void signOutRemovingWork(activeStore, accountId)
       .then(() => {
         onClose();
         session.refresh();
