@@ -48,6 +48,31 @@
   min-height: 0;
 }
 
+/*
+ * A row out of view costs no style, layout or paint, and stays in the document
+ * for find in page, the keyboard and screen readers. The browser cuts what
+ * such a row paints outside its box, so the box holds the gutter of the page.
+ * A swipe moves the row to the left, so under touch the box holds that
+ * distance too.
+ */
+[data-task-long-list] [role='list'] > [data-task-motion=''] {
+  --task-row-start: --spacing(6);
+  --task-row-end: --spacing(6);
+  contain-intrinsic-block-size: auto --spacing(13);
+  margin-inline: calc(-1 * var(--task-row-start)) calc(-1 * var(--task-row-end));
+  padding-inline: var(--task-row-start) var(--task-row-end);
+  @variant coarse {
+    --task-row-start: --spacing(40);
+  }
+  @variant narrow-coarse {
+    --task-row-end: --spacing(4);
+  }
+}
+
+[data-task-rows-drawn] [role='list'] > [data-task-motion=''] {
+  content-visibility: auto;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [data-task-motion] {
     transition:

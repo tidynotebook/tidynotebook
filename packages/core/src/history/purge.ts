@@ -5,10 +5,11 @@
  * to block subsequent mutations with 410 Gone, and reclaims unreferenced
  * content and attachment bytes. Only owners and admins can preview or execute a purge.
  */
-import { authorize, type Actor } from '../identity/actor.ts';
+import { actsAsApp, authorize, type Actor } from '../identity/actor.ts';
 import { maxFilesPerChangeset } from '../files/commit.ts';
 import { fail, type Result } from '../files/model.ts';
 import { stableRead } from '../files/permit.ts';
+import { readOnlyFor } from '../files/read-only.ts';
 import type {
   PurgePreview,
   PurgedFilesResult,
@@ -77,6 +78,16 @@ export async function purgeFiles(
       if (!preview.ok) return preview;
       if (!preview.value.canPurge) {
         return fail('invalid_graph', fileIds);
+      }
+
+      if (actsAsApp(actor)) {
+        const heads = await tx.headStates(fileIds);
+        const refused = readOnlyFor(
+          actor,
+          await tx.readOnlyFolders(),
+          [...heads].map(([fileId, { path }]) => ({ fileId, paths: [path] })),
+        );
+        if (refused.length > 0) return fail('read_only_folder', refused);
       }
 
       return tx.purgeFiles(actor, mutationId, fileIds, digest);

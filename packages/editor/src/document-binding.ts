@@ -41,6 +41,7 @@ import {
   type DocumentResult,
   type DocumentSession,
 } from '@tidynotebook/note-document';
+import { compositionAsOneStep } from './composition-step.ts';
 import { remoteCaretLabels } from './remote-caret.ts';
 import { documentHistory, historyStep } from './history-controls.ts';
 import {
@@ -158,6 +159,7 @@ export function bindDocument(session: DocumentSession): DocumentBinding {
           };
         },
       }),
+      compositionAsOneStep(binding.undoManager),
       yCollab(binding.text, binding.awareness, {
         undoManager: binding.undoManager,
       }),

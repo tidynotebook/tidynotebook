@@ -1,0 +1,99 @@
+get:
+  operationId: listReadOnlyFolders
+  summary: List the folders that apps can only read.
+  description: >-
+    Gives each marked folder of the workspace, sorted by path. A mark holds for
+    each file in the folder and in the folders below it. A connected app and a
+    request with an API key cannot change, move, delete, restore or publish
+    these files, and get the code read_only_folder.
+  tags:
+    - workspaces
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/ReadOnlyFolders.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
+post:
+  operationId: addReadOnlyFolder
+  summary: Mark a folder that apps can only read.
+  description: >-
+    Marks one folder and gives all marks after the change. A folder that a
+    person marked keeps its mark. When notes move from a marked folder to a new
+    one, the new folder gets a mark too, and the old folder keeps its mark until
+    a person removes it. Each member who can write notes may do this, but only
+    in the application, so an API key and a connected app are refused.
+  tags:
+    - workspaces
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/ReadOnlyFolderInput.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/ReadOnlyFolders.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '409':
+      $ref: '../components/responses/ReadOnlyFolderLimit.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '422':
+      $ref: '../components/responses/UnprocessableContent.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
+delete:
+  operationId: removeReadOnlyFolder
+  summary: Remove the mark of a folder.
+  description: >-
+    Lets apps change the files of the folder again, and gives all marks after
+    the change. A folder without a mark changes nothing. Each member who can
+    write notes may do this, but only in the application.
+  tags:
+    - workspaces
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/ReadOnlyFolderPath.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/ReadOnlyFolders.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

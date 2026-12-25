@@ -59,6 +59,7 @@ import {
   validateContent,
   validateDraft,
 } from '../migrations.ts';
+import { placeOfNextSave } from './parked.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -66,7 +67,6 @@ import {
   expectedHeadOfNextSave,
   nextCheckpointSequence,
   nextQueueSequence,
-  parentOfNextSave,
   pathOfFile,
   pathOfSave,
   type LocalStoreContext,
@@ -293,6 +293,29 @@ async function refuseStartOfServerNote(
     );
 }
 
+/**
+ * The version of this device that a save of one working copy is compared with:
+ * its last one, or the waiting one that it was opened from.
+ */
+async function versionBefore(
+  { serverOrigin, tables }: LocalStoreContext,
+  { accountId, workspaceId }: Pick<Draft, 'accountId' | 'workspaceId'>,
+  lastCheckpointId: string | null,
+  openedFrom: string | null,
+): Promise<PreviousVersion | null> {
+  const revisionId = lastCheckpointId ?? openedFrom;
+  if (revisionId === null) return null;
+  const stored: unknown = await tables.checkpoints.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    revisionId,
+  ]);
+  if (stored === undefined) return null;
+  const version = validateCheckpoint(stored);
+  return lastCheckpointId === null && version.accepted ? null : version;
+}
+
 export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
   const { serverOrigin, deviceId, db, tables, nowIso, newId, publish } = ctx;
 
@@ -406,8 +429,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           const file =
             storedFile === undefined ? null : validateAcceptedFile(storedFile);
 
-          // A note that reached Trash comes back only through a restore,
-          // which the server owns. A live revision over a tombstone would
+          // A note that reached Trash comes back only through a restore. A live revision over a tombstone would
           // undo the deletion, so it is refused and nothing is written. The
           // screen that asked cannot know better than the store: the
           // deletion may have arrived from another tab, another device, or
@@ -431,19 +453,15 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
             },
             file,
           );
-          let previous: PreviousVersion | null = null;
-          if (lastCheckpointId !== null) {
-            const stored: unknown = await tables.checkpoints.get([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              lastCheckpointId,
-            ]);
-            if (stored !== undefined) previous = validateCheckpoint(stored);
-          }
+          let previous = await versionBefore(
+            ctx,
+            { accountId, workspaceId },
+            lastCheckpointId,
+            anchor,
+          );
           // A working copy that has not checkpointed yet is compared with
-          // the accepted head it started from, so opening a file and leaving
-          // it writes no version.
+          // the waiting version or the accepted head it started from, so
+          // opening a file and leaving it writes no version.
           if (
             previous === null &&
             file !== null &&
@@ -513,10 +531,9 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           // A parked save holds no revision on the server, so the save names
           // the nearest revision of its chain that is not parked, and carries
           // the parked work with its own.
-          const parentId = await parentOfNextSave(
+          const { parentId, restoredFrom } = await placeOfNextSave(
             ctx,
-            accountId,
-            workspaceId,
+            draft,
             anchor,
           );
           const parents = parentId === null ? [] : [parentId];
@@ -593,7 +610,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                 content: { kind: 'markdown', document: folded.save },
                 clientTime,
                 message,
-                restoredFrom: null,
+                restoredFrom,
               },
             ],
           };

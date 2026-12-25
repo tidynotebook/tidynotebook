@@ -63,6 +63,8 @@ const note: NoteScreenActions = {
   publish: null,
   format: null,
   formatRows: () => [],
+  blockRows: () => [],
+  fold: () => {},
   insertTemplate: null,
 };
 
@@ -87,6 +89,11 @@ await test('a viewer gets no action that writes', () => {
   ]);
 });
 
+await test('focus mode is an action of an open note', () => {
+  assert.equal(idsOf({}).includes('toggle-focus-mode'), false);
+  assert.equal(idsOf({ note }).includes('toggle-focus-mode'), true);
+});
+
 await test('a phone has no key to list and no sidebar to collapse', () => {
   const ids = idsOf({ phone: true, sidePanel: true });
   assert.equal(ids.includes('toggle-sidebar'), false);
@@ -98,7 +105,16 @@ await test('a note gives only the actions that it offers', () => {
   const none = idsOf({});
   assert.deepEqual(
     idsOf({ note }).filter((id) => !none.includes(id)),
-    ['history', 'favourite-note', 'heading-link', 'print-note'],
+    [
+      'fold-section',
+      'fold-all',
+      'fold-open',
+      'toggle-focus-mode',
+      'history',
+      'favourite-note',
+      'heading-link',
+      'print-note',
+    ],
   );
   assert.equal(
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),

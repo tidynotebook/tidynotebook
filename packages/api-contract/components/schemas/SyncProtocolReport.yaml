@@ -30,6 +30,16 @@ properties:
     type: boolean
     readOnly: true
     description: Whether this server supports batch reads of snapshot revisions.
+  cursorMarks:
+    type: boolean
+    readOnly: true
+    description: Whether this server reads and answers the marks of feed cursors.
+  workspaceRecovery:
+    type: boolean
+    readOnly: true
+    description: >-
+      Whether this server can make a lost workspace again and states how an
+      access to a workspace ended.
   liveNotificationProtocol:
     allOf:
       - $ref: './LiveSyncNoticeProtocol.yaml'

@@ -9,17 +9,20 @@ import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { createTaskEnqueue } from './task-enqueue.ts';
 import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import {
   closeGap,
   countSeen,
   dropUndo,
   followAnswer,
+  knownFields,
   moveUndo,
   pausedTo,
   pauseUndo,
   resumeUndo,
   taskWithChange,
+  unseenBy,
   type TaskKey,
 } from './task-gaps.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -96,7 +99,7 @@ async function insertCommand(
   {
     place,
     follows,
-    counted = [],
+    counted,
   }: {
     place?: number;
     follows?: string | undefined;
@@ -153,8 +156,10 @@ async function insertCommand(
     ...(follows !== undefined && { follows }),
     ...(taken?.refusal && { uncountedTo: pausedTo }),
   };
-  await tables.taskQueue.add(row);
-  if (follows === undefined) await countSeen(tables, row, counted);
+  const unseen = counted ? await unseenBy(tables, row, counted) : [];
+  const added = { ...row, ...(unseen.length > 0 && { unseen }) };
+  await tables.taskQueue.add(added);
+  if (follows === undefined) await countSeen(tables, added, counted ?? []);
 }
 
 /** Repeats a refused command, replaces it, or drops it. */
@@ -248,6 +253,16 @@ async function storeAnswer(
       ? undefined
       : answer;
   const revision = appliedRevision(accepted);
+  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+  const result =
+    'task' in answer
+      ? {
+          revision: answer.task.revision,
+          isChanged,
+          conflicts: 'conflicts' in answer ? answer.conflicts : [],
+        }
+      : null;
+  const known = knownFields(row, result);
   await tables.taskReceipts.put({
     serverOrigin: row.serverOrigin,
     accountId: row.accountId,
@@ -256,6 +271,7 @@ async function storeAnswer(
     digest: row.digest,
     result: 'kind' in answer ? answer.kind : 'emptied',
     ...(revision !== undefined && { revision }),
+    known,
   });
   const { failed: _tries, ...answered } = row;
   if (refusal !== null) {
@@ -267,14 +283,8 @@ async function storeAnswer(
     });
     await pauseUndo(tables, row);
   } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
-  const isChanged = 'task' in answer && answer.kind !== 'unchanged';
-  if (refusal !== null && !isChanged) await closeGap(tables, row);
-  else if ('task' in answer)
-    await followAnswer(tables, row, {
-      revision: answer.task.revision,
-      isChanged,
-      conflicts: 'conflicts' in answer ? answer.conflicts : [],
-    });
+  if (refusal !== null && !isChanged) await closeGap(tables, row, known);
+  else if (result) await followAnswer(tables, row, result);
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
@@ -282,7 +292,6 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
   const changed = (accountId: string, workspaceId: string) =>
     ctx.publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
-  const insert = insertCommand.bind(null, ctx);
   async function readList(
     accountId: string,
     workspaceId: string,
@@ -492,16 +501,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       }
       return view;
     },
-    async enqueue(accountId, workspaceId, input, follows, counted) {
-      const command = structuredClone(input);
-      const digest = await taskCommandDigest(workspaceId, command);
-      await guard('storing task commands', () =>
-        db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          insert(accountId, workspaceId, command, digest, { follows, counted }),
-        ),
-      );
-      changed(accountId, workspaceId);
-    },
+    enqueue: createTaskEnqueue(ctx, insertCommand.bind(null, ctx), changed),
     async release(accountId, workspaceId, entry) {
       const released = await releaseFollowing(
         ctx,

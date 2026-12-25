@@ -62,49 +62,64 @@ const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>
     };
   });
 
-await test('a damaged row of the recovery area does not hide the notes', async (t) => {
-  const indexedDB = new IDBFactory();
-  const store = await openLocalStore('https://notes.example.test', {
-    indexedDB,
-    IDBKeyRange,
-  });
-  t.after(() => store.close());
-  await store.cacheServerNote('me', 'area', {
-    fileId: 'kept',
-    path: 'kept.md',
-    kind: 'note',
-    revisionId: 'head',
-    digest: await contentDigest('kept'),
-    text: 'kept',
-    document: startDocument('kept'),
-    epoch: 1,
-  });
-  for (const fileId of ['damaged', 'whole'])
-    await store.addRecovery('me', 'area', {
-      fileId,
-      path: `${fileId}.md`,
-      text: 'words',
-      reason: 'save_refused',
-    });
-
+/** Changes the one stored row of a file as damage does. */
+async function damageRow(
+  indexedDB: IDBFactory,
+  table: 'queue' | 'recovery',
+  isDamaged: (row: object) => boolean,
+  damage: object,
+): Promise<void> {
   const [known] = await indexedDB.databases();
   const database = await answerOf(indexedDB.open(known?.name ?? ''));
-  const recovery = database
-    .transaction('recovery', 'readwrite')
-    .objectStore('recovery');
-  const rows = await answerOf<{ fileId: string }[]>(recovery.getAll());
-  const damaged = rows.find((row) => row.fileId === 'damaged');
-  await answerOf(recovery.put({ ...damaged, path: 7 }));
+  const rows = database.transaction(table, 'readwrite').objectStore(table);
+  const found = (await answerOf<object[]>(rows.getAll())).filter(isDamaged);
+  assert.equal(found.length, 1);
+  await answerOf(rows.put({ ...found[0], ...damage }));
   database.close();
+}
 
-  const read = await store.readWorkspaceFiles('me', 'area');
-  assert.deepEqual(
-    read.files.map(({ path }) => path),
-    ['kept.md'],
-  );
-  assert.deepEqual(
-    read.heldPaths.map(({ path }) => path),
-    ['kept.md', 'whole.md'],
-  );
-  await assert.rejects(store.listHeldPaths('me', 'area'));
-});
+for (const table of ['recovery', 'queue'] as const)
+  await test(`a damaged row of the ${table} does not hide the notes`, async (t) => {
+    const indexedDB = new IDBFactory();
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB,
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    for (const fileId of ['damaged', 'whole'])
+      await store.cacheServerNote('me', 'area', {
+        fileId,
+        path: `${fileId}.md`,
+        kind: 'note',
+        revisionId: `head-${fileId}`,
+        digest: await contentDigest(fileId),
+        text: fileId,
+        document: startDocument(fileId),
+        epoch: 1,
+      });
+    for (const fileId of ['damaged', 'whole'])
+      if (table === 'queue')
+        await store.moveFiles('me', 'area', [
+          { fileId, toPath: `held-${fileId}.md` },
+        ]);
+      else
+        await store.addRecovery('me', 'area', {
+          fileId,
+          path: `held-${fileId}.md`,
+          text: 'words',
+          reason: 'save_refused',
+        });
+    const whole = await store.readWorkspaceFiles('me', 'area');
+
+    await damageRow(
+      indexedDB,
+      table,
+      (row) => JSON.stringify(row).includes('held-damaged.md'),
+      table === 'queue' ? { input: 7 } : { path: 7 },
+    );
+    const read = await store.readWorkspaceFiles('me', 'area');
+    assert.deepEqual(read.files, whole.files);
+    const paths = read.heldPaths.map(({ path }) => path);
+    assert.ok(paths.includes('held-whole.md'));
+    await assert.rejects(store.listHeldPaths('me', 'area'));
+  });

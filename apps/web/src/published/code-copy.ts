@@ -1,5 +1,5 @@
 /**
- * The copy action of each code block of a published page.
+ * The actions of each code block of a published page: copy and wrap.
  *
  * The page shows each block with its language in a bar at the top of the
  * card, which a reader with no script reads too. This module puts a copy
@@ -11,6 +11,9 @@
  *
  * A copy fails one way. When the browser refuses the clipboard, the control
  * selects the code and says so, and the reader copies it with the keyboard.
+ *
+ * A block with a line longer than its card also has a Wrap switch. It changes
+ * only this view of the page, and a block whose lines fit has no switch.
  */
 import {
   buttonClassName,
@@ -27,21 +30,21 @@ import {
   publishedCodeLabel,
   publishedCodeSelector,
   publishedCopyPlace,
+  wrapSwitchShown,
+  wrappedCodeClass,
 } from '../lib/published-code.ts';
 
 /** The class of the glyph inside the control: the 16 px of a control. */
 const glyphClass = 'size-4 shrink-0';
 
-/** One copy control for the code block of one figure. */
-function copyControl(figure: HTMLElement, code: HTMLElement): HTMLElement {
-  const label = publishedCodeLabel(figure);
+/** One quiet button of the bar, and the part that shows its words. */
+function barButton(): readonly [HTMLButtonElement, HTMLElement] {
   const control = document.createElement('button');
   control.type = 'button';
   control.className = buttonClassName({
     variant: 'ghost',
     size: 'compact',
     compact: true,
-    className: publishedCopyPlace,
   });
   const surface = document.createElement('span');
   surface.className = compactButtonVisualClassName({
@@ -49,6 +52,35 @@ function copyControl(figure: HTMLElement, code: HTMLElement): HTMLElement {
     size: 'compact',
     iconOnly: false,
   });
+  return [control, surface];
+}
+
+/** The switch that wraps the long lines of one block. */
+function wrapSwitch(pre: HTMLElement, label: string | null): HTMLElement {
+  const [control, surface] = barButton();
+  surface.textContent = 'Wrap';
+  control.append(surface);
+  control.setAttribute(
+    'aria-label',
+    label === null ? 'Wrap long lines' : `Wrap long lines of ${label} code`,
+  );
+  const show = (): void => {
+    const wrapped = pre.classList.contains(wrappedCodeClass);
+    control.setAttribute('aria-pressed', String(wrapped));
+    control.hidden = !wrapSwitchShown(pre, wrapped);
+  };
+  control.addEventListener('click', () => {
+    pre.classList.toggle(wrappedCodeClass);
+    show();
+  });
+  new ResizeObserver(show).observe(pre);
+  show();
+  return control;
+}
+
+/** One copy control for the code block of one figure. */
+function copyControl(label: string | null, code: HTMLElement): HTMLElement {
+  const [control, surface] = barButton();
   const word = document.createElement('span');
   const status = document.createElement('span');
   status.className = 'sr-only';
@@ -91,18 +123,24 @@ function copyControl(figure: HTMLElement, code: HTMLElement): HTMLElement {
       },
     );
   });
-  figure.append(control);
   return control;
 }
 
-/** Puts a copy control on every code block of the page. */
+/** Puts the actions on every code block of the page. */
 export function startCodeCopy(): void {
   // `navigator.clipboard` is absent where the page is not a secure context.
-  if (typeof navigator.clipboard?.writeText !== 'function') return;
+  const copies = typeof navigator.clipboard?.writeText === 'function';
   for (const figure of document.querySelectorAll<HTMLElement>(
     publishedCodeSelector,
   )) {
     const code = figure.querySelector<HTMLElement>('pre code');
-    if (code !== null) copyControl(figure, code);
+    const pre = code?.parentElement;
+    if (code === null || pre == null) continue;
+    const label = publishedCodeLabel(figure);
+    const bar = document.createElement('div');
+    bar.className = publishedCopyPlace;
+    bar.append(wrapSwitch(pre, label));
+    if (copies) bar.append(copyControl(label, code));
+    figure.append(bar);
   }
 }

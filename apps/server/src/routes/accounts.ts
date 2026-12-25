@@ -67,6 +67,7 @@ const jsonMediaType = 'application/json';
 export function unwrap<T>(result: Result<T>): T {
   if (result.ok) return result.value;
   if (result.error.code === 'not_found') throw new NotFoundError();
+  if (result.error.code === 'read_only_folder') return unwrapDomain(result);
   throw new ForbiddenError();
 }
 
@@ -201,7 +202,7 @@ export function createAccountHandlers(
       const token = newApiKeySecret();
       const days = readProperty(request.body, 'expiresInDays');
       const key = unwrapDomain(
-        await createApiKey(store, requireActor(request).actor, {
+        await createApiKey(store, requireSessionActor(request).actor, {
           keyId: randomUUID(),
           name: readString(request.body, 'name'),
           tokenDigest: secretDigest.digest(token),

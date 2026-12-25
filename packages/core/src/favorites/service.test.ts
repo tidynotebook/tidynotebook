@@ -46,6 +46,10 @@ function fakeStore(): WorkspaceStore & {
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -86,6 +90,9 @@ function fakeStore(): WorkspaceStore & {
     backlinks: unused,
     tags: unused,
     taggedNotes: unused,
+    tagRenames: () => {
+      throw new Error('No rename of a tag is expected.');
+    },
     notesToRead: unused,
     unreadNotes: unused,
     isAcceptedRevision: unused,
@@ -333,6 +340,40 @@ await test('a folder in another spelling refuses the whole request', async () =>
       assert.equal(store.stored.size, 0);
     }
   }
+});
+
+await test('a search is one plain line of text, and another one refuses the request', async () => {
+  const search = (query: string, name = 'Ideas'): Favorite => ({
+    kind: 'search',
+    query,
+    name,
+  });
+  const store = fakeStore();
+  const change = (...changes: readonly FavoriteChange[]) =>
+    changeFavorites(
+      store,
+      actorFor(alice, ['read']),
+      ownerOf(alice),
+      batchOf(...changes),
+    );
+  for (const wrong of [
+    search(' idea'),
+    search(' '),
+    search('a\u0000b'),
+    search('a\nb'),
+    search('\ud800'),
+    search('idea', ''),
+    search('idea', 'Ideas\t'),
+  ]) {
+    const answer = await change(add(note), add(wrong));
+    assert.ok(!answer.ok);
+    assert.equal(answer.error.code, 'invalid_content');
+    assert.equal(store.stored.size, 0);
+  }
+  const good = search('tag:idée -"to do"', 'Idées 💡');
+  const answer = await change(add(good));
+  assert.ok(answer.ok);
+  assert.deepEqual(answer.value, [good]);
 });
 
 await test('a person with no role gets and changes no favourites', async () => {

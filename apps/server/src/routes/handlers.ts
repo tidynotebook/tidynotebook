@@ -71,6 +71,7 @@ import type { ArchiveJobs } from './archive-jobs.ts';
 import { createBacklinkHandlers } from './backlinks.ts';
 import { createDailyNoteHandlers } from './daily-notes.ts';
 import { createFavoriteHandlers } from './favorites.ts';
+import { createReadOnlyFolderHandlers } from './read-only-folders.ts';
 import { createTagHandlers } from './tags.ts';
 import { createTemplateHandlers } from './templates.ts';
 import { secretDigest } from '../auth/publication-secrets.ts';
@@ -300,6 +301,8 @@ export function createHandlers(
 ): HandlerMap {
   const store = dependencies.store ?? missingStore();
   const content = dependencies.content ?? missingWorkspaceStore();
+  const attachments = dependencies.attachments ?? missingAttachmentStore();
+  const archiveJobs = dependencies.archiveJobs ?? missingArchiveJobs();
   const settings =
     dependencies.settings ??
     createInstallationSettings({
@@ -384,21 +387,18 @@ export function createHandlers(
     ...createDailyNoteHandlers(content),
     ...createTemplateHandlers(content),
     ...createFavoriteHandlers(content),
+    ...createReadOnlyFolderHandlers(content),
     ...createAttachmentHandlers(
-      dependencies.content ?? missingWorkspaceStore(),
-      dependencies.attachments ?? missingAttachmentStore(),
+      content,
+      attachments,
       config.limits,
       scratchFolder(config.storageRoot),
     ),
-    ...createExportHandlers(
-      dependencies.content ?? missingWorkspaceStore(),
-      dependencies.attachments ?? missingAttachmentStore(),
-      dependencies.archiveJobs ?? missingArchiveJobs(),
-    ),
+    ...createExportHandlers(content, attachments, archiveJobs),
     ...createImportHandlers(
-      dependencies.content ?? missingWorkspaceStore(),
-      dependencies.attachments ?? missingAttachmentStore(),
-      dependencies.archiveJobs ?? missingArchiveJobs(),
+      content,
+      attachments,
+      archiveJobs,
       config.limits,
       scratchFolder(config.storageRoot),
       () => config.archiveIntakeV2,

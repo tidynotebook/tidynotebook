@@ -7,16 +7,29 @@ export function isOccurrenceId(value: string): boolean {
 export function followingOccurrenceId(previous: string, date: string): string {
   if (!isOccurrenceId(previous) || !parseCalendarDate(date))
     throw new RangeError('Invalid occurrence identity or date.');
-  // A UUID namespace and an ISO date are 26 bytes. With SHA-1 padding
-  // they fit in one block, including on browsers without Web Crypto.
+  return namedId(previous, date);
+}
+
+/** The identity of a task in the workspace that imports it. It never changes. */
+export function importedTaskId(workspaceId: string, taskId: string): string {
+  if (!isOccurrenceId(workspaceId) || !isOccurrenceId(taskId))
+    throw new RangeError('Invalid workspace or task identity.');
+  return namedId(workspaceId, taskId.toLowerCase());
+}
+
+/**
+ * The UUID v5 of a name of at most 39 ASCII letters. With its namespace and the
+ * SHA-1 padding it fits in one block, so a browser needs no Web Crypto.
+ */
+function namedId(namespace: string, name: string): string {
   const block = new DataView(new ArrayBuffer(64));
-  const hex = previous.replaceAll('-', '');
+  const hex = namespace.replaceAll('-', '');
   for (let i = 0; i < 16; i++)
     block.setUint8(i, parseInt(hex.slice(2 * i, 2 * i + 2), 16));
-  for (let i = 0; i < date.length; i++)
-    block.setUint8(16 + i, date.charCodeAt(i));
-  block.setUint8(26, 0x80);
-  block.setUint32(60, 26 * 8);
+  for (let i = 0; i < name.length; i++)
+    block.setUint8(16 + i, name.charCodeAt(i));
+  block.setUint8(16 + name.length, 0x80);
+  block.setUint32(60, (16 + name.length) * 8);
   const digest = sha1Block(block);
   digest[6] = ((digest[6] ?? 0) & 15) | 0x50;
   digest[8] = ((digest[8] ?? 0) & 63) | 0x80;

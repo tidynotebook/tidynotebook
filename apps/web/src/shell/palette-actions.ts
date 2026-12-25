@@ -28,6 +28,7 @@ import {
   templatePalettePick,
   type TemplateNoteList,
 } from '../lib/templates.ts';
+import { focusMode } from '../lib/view-switch.ts';
 import { filterPick } from '../lib/palette-filters.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
 import { newNoteKeys, settingsKeys, shortcutsKeys } from './frame-keys.ts';
@@ -223,6 +224,7 @@ function noteActions(
     ...(note.format === null
       ? []
       : formatPaletteActions(note.formatRows(), note.format)),
+    ...note.blockRows(),
     ...offered(note.deleteAndLeave, {
       id: 'move-note-to-trash',
       label: moveNoteToTrashPaletteLabel,
@@ -233,9 +235,16 @@ function noteActions(
   ];
 }
 
+const foldRows = [
+  ['section', 'Fold this section', 'collapse-all'],
+  ['all', 'Fold all sections', 'collapse-all'],
+  ['open', 'Open all sections', 'expand-all'],
+] as const;
+
 /** The rows that change what the frame shows. */
 function viewActions({
   phone,
+  note,
   sidePanel,
   themeIcon,
   commands,
@@ -266,6 +275,23 @@ function viewActions({
       icon: 'sidebar',
       keys: sidebarKeys,
       run: () => commands.current.toggleSidebar(),
+    });
+  if (note !== null)
+    for (const [action, label, icon] of foldRows)
+      actions.push({
+        id: `fold-${action}`,
+        label,
+        keywords: 'fold collapse unfold expand heading section',
+        icon,
+        run: () => note.fold(action),
+      });
+  if (note !== null)
+    actions.push({
+      id: 'toggle-focus-mode',
+      label: focusMode.read() ? 'Turn off focus mode' : 'Turn on focus mode',
+      keywords: 'zen distraction free writing typewriter hide panels quiet',
+      icon: 'sidebar',
+      run: () => focusMode.set(!focusMode.read()),
     });
   actions.push({
     id: 'toggle-theme',

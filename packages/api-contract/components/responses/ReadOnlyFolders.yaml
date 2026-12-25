@@ -1,0 +1,5 @@
+description: The folders of the workspace that apps can only read.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/ReadOnlyFolders.yaml'

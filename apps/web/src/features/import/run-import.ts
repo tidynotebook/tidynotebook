@@ -17,6 +17,7 @@ import {
 } from '../export/export.ts';
 import { planImport, type ImportChoices, type LeftFile } from './plan.ts';
 import { prepareImport, tooLarge } from './prepare.ts';
+import { tasksSentence, type TaskSender } from './send-tasks.ts';
 import type { ImportPreview, ImportState } from './use-import.ts';
 
 const moreNames =
@@ -57,8 +58,23 @@ export async function pathsInUse(
   return [...waiting, ...files].map((file) => file.path);
 }
 
-function resultSentence(result: ImportResult, here: boolean): string {
-  const sentence = importResultSentence(result);
+const noFiles: ImportResult = {
+  notes: 0,
+  attachments: 0,
+  skipped: { files: 0, kinds: [] },
+};
+
+function resultSentence(
+  result: ImportResult,
+  sender: TaskSender | undefined,
+  here: boolean,
+): string {
+  const sentence = [
+    ...(result === noFiles ? [] : [importResultSentence(result)]),
+    ...(sender === undefined
+      ? []
+      : [tasksSentence(sender.report(), sender.total)]),
+  ].join(' ');
   return here
     ? sentence
     : `${sentence} They are in the workspace where you started the import.`;
@@ -67,6 +83,8 @@ function resultSentence(result: ImportResult, here: boolean): string {
 export type ImportRunContext = {
   readonly preview: ImportPreview;
   readonly choices: ImportChoices;
+  /** Adds the to-dos of an export, when the person wants them. */
+  readonly sender?: TaskSender | undefined;
   readonly workspaceId: string;
   readonly signal: AbortSignal;
   /** The names in use now. */
@@ -81,6 +99,7 @@ export type ImportRunContext = {
 export async function runImport({
   preview,
   choices,
+  sender,
   workspaceId,
   signal,
   readNames,
@@ -92,7 +111,7 @@ export async function runImport({
   let left: readonly LeftFile[] = [];
   let sentAll = false;
   const running = (
-    phase: 'prepare' | 'send' | 'store' | 'stop',
+    phase: 'prepare' | 'send' | 'store' | 'tasks' | 'stop',
     done = 0,
     total = 0,
   ) => show({ step: 'running', phase, done, total });
@@ -109,6 +128,37 @@ export async function runImport({
     back(await readNames().catch(() => preview.held), problem);
   }
 
+  /** The to-dos come after the notes, which are in the workspace now. */
+  async function addTasks(result: ImportResult): Promise<void> {
+    const end = () => {
+      requestSync();
+      const sentence = resultSentence(result, sender, isOpen());
+      show({ step: 'done', sentence, left });
+    };
+    if (sender === undefined) {
+      end();
+      return;
+    }
+    try {
+      running('tasks', 0, sender.total);
+      await sender.send((done) => running('tasks', done, sender.total), signal);
+      end();
+    } catch {
+      if (signal.aborted) {
+        end();
+        return;
+      }
+      requestSync();
+      show({
+        step: 'failed',
+        problem: `${result === noFiles ? '' : 'Your notes are in the workspace. '}Some to-dos are not there yet. Check the connection, then try again.`,
+        retry: 'tasks',
+        run: () => void addTasks(result),
+        cancel: end,
+      });
+    }
+  }
+
   async function finish(
     work: () => Promise<ImportResult | void>,
   ): Promise<void> {
@@ -118,8 +168,7 @@ export async function runImport({
         await backWithNames(sentAll ? maybeStored : '');
         return;
       }
-      requestSync();
-      show({ step: 'done', sentence: resultSentence(result, isOpen()), left });
+      await addTasks(result);
     } catch (error) {
       const problem = transferFailureMessage(error);
       if (error instanceof ImportCancellationPendingError) {
@@ -160,9 +209,11 @@ export async function runImport({
       running('prepare', done, plan.files.length),
     );
     left = prepared.left;
-    if (prepared.notes + prepared.pictures === 0)
-      throw new Error('None of these files can come in.');
     signal.throwIfAborted();
+    if (prepared.notes + prepared.pictures === 0) {
+      if (sender !== undefined) return noFiles;
+      throw new Error('None of these files can come in.');
+    }
     const { archive } = prepared;
     return importAll(workspaceId, archive, {
       signal,

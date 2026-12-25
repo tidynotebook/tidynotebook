@@ -55,8 +55,11 @@ import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
 import { choicesAsOwnSteps } from './completion-step.ts';
 import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
+import { breakAfterSelection } from './break-after-selection.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
+import { foldControl } from './fold-control.ts';
+import { foldedSections } from './heading-fold.ts';
 import { tableLineKeys } from './table-line-keys.ts';
 
 /** Opens the find panel with its replace field. */
@@ -128,6 +131,7 @@ export function editorCommands(): Extension {
     // The fence openers that the person typed, so Enter closes a fence typed
     // above text and leaves a fence of code alone.
     typedFenceOpeners,
+    breakAfterSelection,
     // A marker that Enter wrote takes the same marker typed by hand.
     typedMarkers(),
     // A closing brace goes back to the indentation of its block.
@@ -137,6 +141,9 @@ export function editorCommands(): Extension {
     tableControls(),
     // A list item carries a grip that drags it to a new place.
     listControls(),
+    // A person folds the text below a heading on this device.
+    foldedSections(),
+    foldControl(),
     // A code block carries its language and a copy action.
     codeControls(),
     // `markdown()` registers its own `Enter` handler with high precedence.

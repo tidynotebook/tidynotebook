@@ -43,7 +43,14 @@ import { isRemoteChange } from './document-binding.ts';
 type BoundEditorDocument = { readonly extension: Extension };
 import { editorCommands } from './extensions.ts';
 import { editorTheme } from './editor-theme.ts';
+import { focusMode, inFocusMode } from './focus-mode.ts';
+import {
+  closeSectionsSpec,
+  foldMemory,
+  type FoldMemory,
+} from './fold-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
+import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
 import {
@@ -54,6 +61,10 @@ import {
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
+import {
+  codeLanguageOpener,
+  type CodeLanguageOpener,
+} from './code-language.ts';
 import { tableMenuOpener, type TableMenuOpener } from './table-menu-request.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
@@ -77,6 +88,8 @@ export type CreateEditorOptions = {
    * without rebuild.
    */
   readonly spellCheck?: boolean | undefined;
+  /** Starts in focus mode. Later changes use `setEditorFocusMode`. */
+  readonly focusMode?: boolean | undefined;
   /** Starting palette. Later changes use `setEditorTheme` without rebuild. */
   readonly theme?: 'light' | 'dark' | undefined;
   /**
@@ -129,6 +142,11 @@ export type CreateEditorOptions = {
    */
   readonly onTableMenu?: TableMenuOpener | undefined;
   /**
+   * Opens the languages of a code block. The application renders the menu and
+   * sets the language with `setCodeLanguage`. No control shows when absent.
+   */
+  readonly onCodeLanguage?: CodeLanguageOpener | undefined;
+  /**
    * The slash menu (issue 259), with the rows that the application gives.
    * No slash menu opens when absent.
    */
@@ -138,6 +156,11 @@ export type CreateEditorOptions = {
    * look and no action.
    */
   readonly tags?: NoteTagSource | undefined;
+  /**
+   * The sections that were closed the last time. The editor starts with them
+   * closed. When absent, a note opens with all its sections open.
+   */
+  readonly folds?: FoldMemory | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -164,6 +187,9 @@ function noteAccessExtensions(readOnly: boolean): Extension {
     ),
   ];
 }
+
+/** The focus mode compartment, so the mode never rebuilds the editor. */
+const focusModeCompartment = new Compartment();
 
 /** The spell check compartment, so the setting never rebuilds the editor. */
 const spellCheckCompartment = new Compartment();
@@ -250,7 +276,7 @@ export function createEditor(
 
   const bound = options.document;
   let sentContext = plainTextContext;
-  const state = EditorState.create({
+  const opened = EditorState.create({
     doc: initialText,
     extensions: [
       imageRemovalTarget,
@@ -268,12 +294,16 @@ export function createEditor(
       saveKeymap,
       noteTags(options.tags),
       editorCommands(),
+      ...(options.folds === undefined ? [] : [foldMemory(options.folds)]),
       ...(options.slashMenu === undefined
         ? []
         : [slashMenu(options.slashMenu)]),
       ...(options.onTableMenu === undefined
         ? []
         : [tableMenuOpener.of(options.onTableMenu)]),
+      ...(options.onCodeLanguage === undefined
+        ? []
+        : [codeLanguageOpener.of(options.onCodeLanguage)]),
       keymap.of([
         ...defaultKeymap,
         ...(bound === undefined ? historyKeymap : []),
@@ -325,6 +355,7 @@ export function createEditor(
             y: event.clientY,
           });
           if (position === null || position === undefined) return false;
+          if (isHidden(view.state, position)) return false;
           const link = linkSpanAt(view.state, position);
           if (link === null) return false;
           const selection = view.state.selection.main;
@@ -340,9 +371,12 @@ export function createEditor(
       EditorView.contentAttributes.of({ 'aria-label': 'Note text' }),
       readOnlyCompartment.of(noteAccessExtensions(readOnly)),
       spellCheckCompartment.of(spellCheck(options.spellCheck ?? false)),
+      focusModeCompartment.of(focusMode(options.focusMode ?? false)),
     ],
   });
 
+  const closing = closeSectionsSpec(opened, options.folds?.read() ?? []);
+  const state = closing === null ? opened : opened.update(closing).state;
   const view = new EditorView({ state, parent });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);
@@ -388,6 +422,18 @@ export function setEditorSpellCheck(view: EditorView, enabled: boolean): void {
   view.dispatch({
     effects: spellCheckCompartment.reconfigure(spellCheck(enabled)),
   });
+}
+
+/**
+ * Turns focus mode on or off without a rebuild of the editor. The note takes the
+ * focus when the mode starts, because the text is quiet only with the focus.
+ */
+export function setEditorFocusMode(view: EditorView, enabled: boolean): void {
+  const starts = enabled && !inFocusMode(view);
+  view.dispatch({
+    effects: focusModeCompartment.reconfigure(focusMode(enabled)),
+  });
+  if (starts) view.focus();
 }
 
 /**

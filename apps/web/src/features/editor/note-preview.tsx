@@ -18,7 +18,8 @@ const noHighlights: readonly string[] = [];
 /** Takes the addresses out of a document, so that it sends no request. */
 function withoutAddresses(parsed: Document): void {
   for (const link of parsed.querySelectorAll('a[href]'))
-    link.removeAttribute('href');
+    if (link.matches('.notes-video a')) link.remove();
+    else link.removeAttribute('href');
   for (const image of parsed.querySelectorAll('img'))
     image.replaceWith(image.alt === '' ? 'Picture' : image.alt);
 }

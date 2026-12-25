@@ -24,7 +24,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { build, defaultClientConditions, type Plugin } from 'vite';
-import { isAssetPath } from './asset-kinds.ts';
+import { isAssetPath, kindOf } from './asset-kinds.ts';
 import { socialCard, isRootIcon } from './icons.ts';
 import { appCachePrefix } from './page-store.ts';
 
@@ -44,6 +44,9 @@ const excludedPrefix = '/src/diagram/';
 
 /** The address prefix of the typefaces that a person can choose for notes. */
 const writingFontPrefix = '/fonts/writing/';
+
+/** The kinds that a part of the application cannot open without. */
+const codeKinds: ReadonlySet<string> = new Set(['css', 'js']);
 
 /** The address prefix of the emitted card of a link preview. */
 const socialCardPrefix = `/assets/${socialCard.file.slice(0, socialCard.file.lastIndexOf('.'))}-`;
@@ -106,13 +109,20 @@ function isPrecached(file: BuiltFile): boolean {
  * The precache of one build.
  *
  * The addresses are sorted, so two builds of the same files produce the same
- * list and the same stamp whatever order the file system reports.
+ * list and the same stamp whatever order the file system reports. The code
+ * comes before the typefaces and the icons, so the parts of the application
+ * are on the device early in a slow install.
  */
 export function derivePrecache(files: readonly BuiltFile[]): Precache {
   const chosen = files
     .filter((file) => isPrecached(file))
     .sort((left, right) => (left.url < right.url ? -1 : 1));
-  const kept = chosen.filter((file) => file.size <= maximumPrecachedBytes);
+  const small = chosen.filter((file) => file.size <= maximumPrecachedBytes);
+  const isCode = (file: BuiltFile): boolean => codeKinds.has(kindOf(file.url));
+  const kept = [
+    ...small.filter((file) => isCode(file)),
+    ...small.filter((file) => !isCode(file)),
+  ];
   const stamp = createHash('sha256')
     .update(kept.map((file) => `${file.url} ${file.digest}`).join('\n'))
     .digest('hex')
@@ -124,6 +134,18 @@ export function derivePrecache(files: readonly BuiltFile[]): Precache {
       .filter((file) => file.size > maximumPrecachedBytes)
       .map((file) => file.url),
   };
+}
+
+/**
+ * The typeface sources of a style sheet that do not name a `.woff2` file first.
+ *
+ * The worker stores no older format, so such a typeface would be missing
+ * offline.
+ */
+export function olderFontSources(css: string): readonly string[] {
+  return [...css.matchAll(/\bsrc:[^;}]*/g)]
+    .map(([source]) => source)
+    .filter((source) => !/^src:\s*url\([^)]+\.woff2["']?\)/.test(source));
 }
 
 /** The bytes of one emitted chunk or asset. */
@@ -292,6 +314,10 @@ export function precacheWorker(): Plugin {
           ...bundleFiles(bundle),
           ...(await directoryFiles(publicDirectory)),
         ]);
+        for (const [name, item] of Object.entries(bundle))
+          if (name.endsWith('.css') && item.type === 'asset')
+            for (const source of olderFontSources(String(item.source)))
+              this.error(`${name} needs a .woff2 file first: ${source}`);
         for (const url of precache.oversize)
           this.warn(`${url} is too large to precache.`);
         const worker = await buildWorker(root, precache);

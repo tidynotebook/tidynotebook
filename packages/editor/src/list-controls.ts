@@ -19,6 +19,7 @@
 import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { editingTransaction } from './commands.ts';
+import { shownPosition } from './heading-fold.ts';
 import { gripPointerQuery } from './editor-theme.ts';
 import { glyph, gripParts } from '@tidynotebook/ui';
 import {
@@ -130,7 +131,9 @@ class ListControls {
         event.pointerType === 'touch'
           ? null
           : this.view.posAtCoords({ x: event.clientX, y: event.clientY });
-      const line = pos === null ? null : this.view.state.doc.lineAt(pos).from;
+      const { state } = this.view;
+      const line =
+        pos === null ? null : state.doc.lineAt(shownPosition(state, pos)).from;
       if (line === this.hovered) return;
       this.hovered = line;
       this.schedule();

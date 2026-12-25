@@ -10,6 +10,7 @@ import {
 import {
   createEditor,
   plainTextContext,
+  setEditorFocusMode,
   setEditorReadOnly,
   setEditorRich,
   setEditorSpellCheck,
@@ -17,18 +18,22 @@ import {
   takeMarginTaps,
   taskBoxClassName,
   type EditorView,
+  type FoldMemory,
   type FormatContext,
   type LinkPreviewRequest,
   type LinkTarget,
   type NoteTagSource,
   type RichWidgetResolvers,
   type SlashMenu,
+  type CodeLanguageRequest,
   type TableMenuRequest,
 } from '@tidynotebook/editor';
 import { useSpellCheck } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
+import { useViewSwitch } from '../../app/use-view-switch.ts';
 import { namesNote } from '../../lib/note-link.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
+import { focusMode } from '../../lib/view-switch.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
@@ -45,6 +50,7 @@ export type EditorViewInput = {
   readonly slashMenu: SlashMenu;
   readonly onOpenLink: (target: LinkTarget) => void;
   readonly tags: NoteTagSource;
+  readonly folds: FoldMemory;
   /** Hears that the document changed, by this person or another device. */
   readonly changed: () => void;
   readonly watchHistory: (view: EditorView) => () => void;
@@ -68,6 +74,7 @@ export function useEditorView({
   slashMenu,
   onOpenLink,
   tags,
+  folds,
   changed,
   watchHistory,
 }: EditorViewInput) {
@@ -77,6 +84,7 @@ export function useEditorView({
   const marginRef = useRef<HTMLDivElement | null>(null);
   const { resolved: theme } = useTheme();
   const spellCheck = useSpellCheck();
+  const quiet = useViewSwitch(focusMode);
   const activeNote = useActiveNoteControl();
   const [formatContext, setFormatContext] =
     useState<FormatContext>(plainTextContext);
@@ -84,6 +92,9 @@ export function useEditorView({
     null,
   );
   const [tableMenu, setTableMenu] = useState<TableMenuRequest | null>(null);
+  const [codeLanguage, setCodeLanguage] = useState<CodeLanguageRequest | null>(
+    null,
+  );
   // The resolvers that the view holds, so the view never takes the ones that
   // it was made with again.
   const viewRichRef = useRef<RichWidgetResolvers | null>(null);
@@ -110,6 +121,7 @@ export function useEditorView({
       {
         navigation: { onOpenLink },
         tags,
+        folds,
         onLinkPreview: (request) => {
           const hasCard = namesNote(request.target, session.name.path.current);
           if (hasCard) setLinkPreview(request);
@@ -118,12 +130,14 @@ export function useEditorView({
         onSave: session.versions.flush,
         theme,
         spellCheck,
+        focusMode: quiet,
         rich,
         document: note,
         readOnly: inputBlocked,
         onFormatContext: setFormatContext,
         onSelectedTextChange: activeNote.selectText,
         onTableMenu: setTableMenu,
+        onCodeLanguage: setCodeLanguage,
         slashMenu,
         // A toggle of a task box is a whole action, so it saves at once and
         // another device reads it before the person reaches that device. Two
@@ -186,6 +200,9 @@ export function useEditorView({
     if (viewRef.current !== null)
       setEditorSpellCheck(viewRef.current, spellCheck);
   }, [viewRef, spellCheck]);
+  useEffect(() => {
+    if (viewRef.current !== null) setEditorFocusMode(viewRef.current, quiet);
+  }, [viewRef, quiet]);
 
   return {
     containerRef,
@@ -195,6 +212,8 @@ export function useEditorView({
     closeLinkPreview: useCallback(() => setLinkPreview(null), []),
     tableMenu,
     closeTableMenu: useCallback(() => setTableMenu(null), []),
+    codeLanguage,
+    closeCodeLanguage: useCallback(() => setCodeLanguage(null), []),
   };
 }
 

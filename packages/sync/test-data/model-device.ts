@@ -91,6 +91,10 @@ export class ModelDevice extends FakeStore {
     draft: Draft,
     message: string | null,
   ): Promise<QueueEntry> {
+    return Promise.resolve(this.#save(draft, message, false));
+  }
+
+  #save(draft: Draft, message: string | null, isRestore: boolean): QueueEntry {
     const { fileId } = draft;
     const fed = this.#fed.get(fileId) ?? new Set();
     const document = draft.deleted
@@ -133,7 +137,7 @@ export class ModelDevice extends FakeStore {
             },
             clientTime: '2026-09-06T10:00:00.000Z',
             message,
-            restoredFrom: null,
+            restoredFrom: isRestore ? parent : null,
           },
         ],
       },
@@ -145,7 +149,28 @@ export class ModelDevice extends FakeStore {
     this.revisionTexts.set(id, [...document].join(' '));
     this.#parents.set(id, parents);
     this.#localHeads.set(fileId, id);
-    return Promise.resolve(entry);
+    return entry;
+  }
+
+  /** The notes that this device shows in Trash. */
+  trashedNotes(): readonly string[] {
+    return [...this.documents.keys()].filter((fileId) => {
+      const newest = [...this.entries.values()]
+        .flatMap(({ input }) => input.revisions)
+        .find(({ id }) => id === this.#localHeads.get(fileId));
+      return newest?.deleted ?? this.mirror.get(fileId)?.deleted === true;
+    });
+  }
+
+  /** The person restores a note of Trash, with the words of its document. */
+  restore(fileId: string): void {
+    const words = this.documents.get(fileId) ?? never();
+    const draft = {
+      ...this.draftWith(fileId, ''),
+      workingCopyId: `restore-${fileId}`,
+      text: [...words].join(' '),
+    };
+    this.#save(draft, null, true);
   }
 
   override async acknowledge(
@@ -279,7 +304,9 @@ export class ModelDevice extends FakeStore {
       expectedHeads: { [fileId]: this.mirror.get(fileId)?.head ?? null },
       revisions: input.revisions.map((revision) => {
         this.#parents.set(revision.id, parents);
-        return { ...revision, parents };
+        const restoredFrom =
+          revision.restoredFrom === id ? null : revision.restoredFrom;
+        return { ...revision, parents, restoredFrom };
       }),
     }));
     if (this.#localHeads.get(fileId) === id) {

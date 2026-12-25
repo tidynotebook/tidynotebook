@@ -1,0 +1,25 @@
+type: object
+description: One line of a note before and after the rename.
+additionalProperties: false
+required:
+  - fileId
+  - path
+  - before
+  - after
+properties:
+  fileId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    readOnly: true
+  path:
+    allOf:
+      - $ref: './FilePath.yaml'
+    readOnly: true
+  before:
+    type: string
+    readOnly: true
+    description: The line as it is now.
+  after:
+    type: string
+    readOnly: true
+    description: The line after the rename.

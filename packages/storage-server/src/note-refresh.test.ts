@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
 import {
   actionsForRole,
+  addReadOnlyFolder,
   listHistory,
   verifyActor,
   type Actor,
@@ -18,7 +20,7 @@ import { openTestDatabase, type TestDatabase } from '../testing/database.ts';
 import { createDocumentService } from './document-service.ts';
 import { createNoteRefresh, type NoteRefreshLimits } from './note-refresh.ts';
 import { openPool } from './pool.ts';
-import { searchTextRule, unfinishedRule } from './search-text.ts';
+import { searchTextRule } from './search-text.ts';
 import {
   openWorkspaceStore,
   workspaceTransactions,
@@ -81,14 +83,19 @@ function openServer(
     };
   });
   const turns = createWorkspaceTurns(0);
+  let faults = 0;
   const refresh = createNoteRefresh(
     watched,
     (client) => workspaceTransactions(client, documents),
     turns,
+    () => {
+      faults += 1;
+    },
     { againMs: 0, ...limits },
   );
   return {
     ...refresh,
+    faults: () => faults,
     stop: turns.stop,
     writes: () =>
       statements.filter((text) => text.includes('fill_search_rows')).length,
@@ -122,6 +129,31 @@ async function rowsOf(workspaceId: string): Promise<string[]> {
     [workspaceId],
   );
   return rows.map(({ row }) => row);
+}
+
+/** The notes with the words of their present version, and what they hold. */
+async function wordsOf(workspaceId: string): Promise<string[]> {
+  const { rows } = await database.admin.query<{ row: string }>(
+    `select concat_ws(' ', f.path, tsvector_to_array(t.terms)) as row
+     from files f
+     join note_terms t on t.workspace_id = f.workspace_id and t.file_id = f.id
+      and t.revision_id = f.head_revision_id
+     where f.workspace_id = $1 order by f.path`,
+    [workspaceId],
+  );
+  return rows.map(({ row }) => row);
+}
+
+/** The rows as an earlier release leaves them: no words, and its own rule. */
+async function asEarlierRelease(workspaceId: string, rule: number) {
+  await database.admin.query('delete from note_terms where workspace_id = $1', [
+    workspaceId,
+  ]);
+  await database.admin.query(
+    `update search_index set text_rule = $2, old_links = false
+     where workspace_id = $1`,
+    [workspaceId, rule],
+  );
 }
 
 async function versionsOf(workspaceId: string, note: Note) {
@@ -202,21 +234,121 @@ void test('two servers read a note one time and change its links one time', asyn
   );
 });
 
-void test('a server leaves a workspace that another server reads', async () => {
+void test('the server changes the old links in a folder that apps can only read', async () => {
+  const { account, workspaceId, actor, notes } = await openWorkspace([
+    'Target',
+  ]);
+  const target = notes[0];
+  assert.ok(target);
+  const source = await writeNote(
+    store,
+    actor,
+    workspaceId,
+    'folder/source.md',
+    `[target](/notes/${target.fileId})`,
+  );
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'folder'));
+  const appGrantId = await connectApp(database, account, 'Assistant');
+  const app: Actor = { ...actor, appGrantId };
+  await openServer().refreshNotes(app, workspaceId);
+  assert.deepEqual(
+    (await versionsOf(workspaceId, source)).map(({ markdown }) => markdown),
+    [`[target](/notes/${target.fileId})`, '[target](../0.md)'],
+  );
+});
+
+void test('a server leaves a workspace that another server reads, and looks again soon', async () => {
   const { workspaceId, actor } = await openWorkspace(['One']);
   await setRule(workspaceId, 3, 'old');
   // The test database has one session, which can take its own lock two times.
+  let taken = false;
   const held = connectThrough((query, text) =>
-    text.includes('pg_try_advisory_lock')
+    text.includes('pg_try_advisory_lock') && !taken
       ? () => Promise.resolve({ rows: [{ taken: false }] })
       : query,
   );
-  await createNoteRefresh(
+  const { refreshNotes } = createNoteRefresh(
     held,
     (client) => workspaceTransactions(client, documents),
     createWorkspaceTurns(0),
-  ).refreshNotes(actor, workspaceId);
+    () => assert.fail('A lock of another server is no fault.'),
+    { retryMs: 50 },
+  );
+  await refreshNotes(actor, workspaceId);
   assert.deepEqual(await rowsOf(workspaceId), ['0.md 3 old']);
+  taken = true;
+  await pause(60);
+  await refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  await pause(60);
+  assert.equal(refreshNotes(actor, workspaceId), undefined);
+});
+
+void test('a short error of the database is reported, and the read goes on soon', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One']);
+  await setRule(workspaceId, 3, 'old');
+  let lost = true;
+  const server = openServer(
+    { againMs: 60_000, retryMs: 50 },
+    'fill_search_rows',
+    () =>
+      lost
+        ? Promise.reject(Object.assign(new Error('lost'), { code: '57P01' }))
+        : Promise.resolve(),
+  );
+  await server.refreshNotes(actor, workspaceId);
+  assert.equal(server.faults(), 1);
+  assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  lost = false;
+  await pause(60);
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} One`]);
+  assert.equal(server.faults(), 1);
+});
+
+void test('a list of words that cannot follow does not hold up the notes', async () => {
+  const { workspaceId, actor } = await openWorkspace(['One', 'Two', 'Three']);
+  await setRule(workspaceId, 3, 'old');
+  const codes = ['57014', 'XX000', '57014'];
+  const server = openServer({ batchNotes: 1 }, 'settle_search_words', () =>
+    Promise.reject(Object.assign(new Error('no'), { code: codes.shift() })),
+  );
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(codes, []);
+  assert.equal(server.faults(), 1);
+  assert.deepEqual(await rowsOf(workspaceId), [
+    `0.md ${current} One`,
+    `1.md ${current} Two`,
+    `2.md ${current} Three`,
+  ]);
+});
+
+void test('a damaged note holds up no other note and loses no row', async () => {
+  const { workspaceId, actor, notes } = await openWorkspace(['a', 'b', 'c']);
+  const target = notes[0];
+  assert.ok(target);
+  const link = `[target](/notes/${target.fileId})`;
+  const damaged = await writeNote(store, actor, workspaceId, '3.md', link);
+  await writeNote(store, actor, workspaceId, '4.md', 'e');
+  await writeNote(store, actor, workspaceId, '5.md', 'f');
+  await setRule(workspaceId, 3, 'old');
+  const { rowCount } = await database.admin.query(
+    `update note_documents set bytes = '\\xffffffff'
+     where workspace_id = $1 and file_id = $2`,
+    [workspaceId, damaged.fileId],
+  );
+  assert.equal(rowCount, 1);
+  const server = openServer({ batchNotes: 2 });
+  await server.refreshNotes(actor, workspaceId);
+  assert.deepEqual(await rowsOf(workspaceId), [
+    `0.md ${current} a`,
+    `1.md ${current} b`,
+    `2.md ${current} c`,
+    '3.md 3 old',
+    `4.md ${current} e`,
+    `5.md ${current} f`,
+  ]);
+  assert.equal(server.faults(), 1);
 });
 
 void test('a restored old backup gets its rows and its links', async () => {
@@ -242,7 +374,7 @@ void test('a restored old backup gets its rows and its links', async () => {
     verifyActor(
       actor.accountId,
       [{ workspaceId, actions: ['read', 'write'] }],
-      grantId,
+      { appGrantId: grantId },
     ),
   );
   await openServer().refreshNotes(app, workspaceId);
@@ -293,7 +425,7 @@ void test('a member who can only read fills the rows and changes no text', async
   );
   assert.deepEqual(await rowsOf(workspaceId), [
     `0.md ${current} Target`,
-    `s.md ${String(unfinishedRule)} target`,
+    `s.md ${current} target`,
   ]);
   assert.equal((await versionsOf(workspaceId, source)).length, 1);
   await server.refreshNotes(actor, workspaceId);
@@ -301,6 +433,47 @@ void test('a member who can only read fills the rows and changes no text', async
     (await versionsOf(workspaceId, source)).map(({ markdown }) => markdown),
     [text, '[target](0.md)'],
   );
+});
+
+void test('each row of an earlier release gets its words', async () => {
+  const long = 'x'.repeat(3000);
+  for (const rule of [0, 4, 5]) {
+    const { workspaceId, actor } = await openWorkspace([
+      'Tomatoes grow',
+      '',
+      long,
+    ]);
+    await writeNote(store, actor, workspaceId, 'l.md', '[a](/notes/none) b');
+    const before = await wordsOf(workspaceId);
+    assert.equal(before.length, 4);
+    await asEarlierRelease(workspaceId, rule);
+    assert.deepEqual(await wordsOf(workspaceId), []);
+    await openServer().refreshNotes(actor, workspaceId);
+    assert.deepEqual(await wordsOf(workspaceId), before);
+    const server = openServer();
+    await server.refreshNotes(actor, workspaceId);
+    assert.equal(server.writes(), 0);
+  }
+});
+
+void test('a note with an old link has its words before an editor comes', async () => {
+  const { workspaceId, actor, notes } = await openWorkspace(['Target']);
+  const text = `[target](/notes/${notes[0]?.fileId ?? ''})`;
+  const source = await writeNote(store, actor, workspaceId, 's.md', text);
+  const words = await wordsOf(workspaceId);
+  await asEarlierRelease(workspaceId, 5);
+  const viewer = await signUp(database, 'viewer-of-links');
+  await addMember(database, workspaceId, viewer, 'viewer');
+  const reader = actorOf(viewer, workspaceId, 'viewer');
+  const server = openServer();
+  await server.refreshNotes(reader, workspaceId);
+  assert.deepEqual(await wordsOf(workspaceId), words);
+  await server.refreshNotes(reader, workspaceId);
+  assert.equal(server.writes(), 1);
+  assert.equal((await versionsOf(workspaceId, source)).length, 1);
+  await server.refreshNotes(actor, workspaceId);
+  assert.equal((await versionsOf(workspaceId, source)).length, 2);
+  assert.deepEqual(await wordsOf(workspaceId), words);
 });
 
 void test('a stranger and a locked workspace change no row', async () => {
@@ -374,10 +547,12 @@ void test('a note that the grammar refuses is found by its name and is done', as
     refused,
     (client) => workspaceTransactions(client, documents),
     createWorkspaceTurns(0),
+    () => assert.fail('A note over a limit is no fault.'),
   ).refreshNotes(actor, workspaceId);
   const server = openServer();
   await server.refreshNotes(actor, workspaceId);
   assert.deepEqual(await rowsOf(workspaceId), [`0.md ${current} `]);
+  assert.deepEqual(await wordsOf(workspaceId), ['0.md {0}']);
   assert.equal(server.writes(), 0);
 });
 

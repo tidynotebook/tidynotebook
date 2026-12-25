@@ -386,6 +386,7 @@ export const sanitizeSchema: SanitizeSchema = {
       'alt',
       'src',
       'title',
+      'width',
       ['loading', 'lazy'],
       ['referrerPolicy', 'no-referrer'],
     ],
@@ -425,6 +426,8 @@ export const sanitizeSchema: SanitizeSchema = {
       'ariaHidden',
       [
         'className',
+        'notes-video',
+        'notes-video-title',
         ...codeTokenClasses,
         'notes-math',
         'notes-math-inline',

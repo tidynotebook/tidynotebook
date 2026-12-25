@@ -245,6 +245,15 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly held?: HeldSaves | null;
   /** The server made this changeset to update links. No request can say so. */
   readonly linkUpdate?: boolean;
+  /**
+   * The rename of a tag that this changeset does or undoes in one note. What a
+   * rename pays is the room of its undo in a full account. No request can say
+   * so.
+   */
+  readonly tagRename?: {
+    readonly renameId: string;
+    readonly action: 'rename' | 'undo';
+  };
 };
 
 /**
@@ -274,6 +283,10 @@ export type HeldSaves = {
  * `snapshot_required` means that a snapshot expired, is unknown, was
  * invalidated by a purge, or that a sync cursor predates the retained event
  * window. The client starts a fresh snapshot and keeps its local work.
+ *
+ * `history_replaced` means that a sync cursor belongs to a history that the
+ * server no longer has, because its database came back from a backup. The
+ * client starts a fresh snapshot and keeps its local work.
  *
  * `unsupported_version` means that the client asked for a sync protocol
  * version that this server does not serve. The request changes nothing.
@@ -325,6 +338,13 @@ export type HeldSaves = {
  * or the mail service does not take the message. `consent_required` refuses a sign-up or a consent that does not name
  * the current versions of the legal documents.
  *
+ * `tag_rename_open` refuses a rename of a tag while another one of the workspace
+ * is not complete. `tags_unread` refuses it while the server did not read the
+ * tags of each note yet, and `tag_rename_limit` while the workspace has too many
+ * renames that can still be undone. `tag_rename_newer` refuses an undo until a
+ * newer rename of the same tag is undone, and `tag_rename_storage` one that
+ * needs more than its rename paid while the account is full.
+ *
  * `account_locked` refuses an operation of a locked account that is not on its
  * list, and a write to a workspace whose owner is locked. `controls_changed`
  * refuses a write of the controls of an account whose revision is not the one
@@ -354,9 +374,13 @@ export function isNoteRefusal(value: unknown): value is NoteRefusal {
 export type DomainErrorCode =
   | 'api_key_limit'
   | 'last_workspace'
+  | 'workspace_deleted'
+  | 'workspace_id_taken'
   | 'forbidden'
   | 'stale_head'
   | 'path_conflict'
+  | 'read_only_folder'
+  | 'read_only_folder_limit'
   | 'invalid_path'
   | 'invalid_graph'
   | 'invalid_content'
@@ -366,6 +390,7 @@ export type DomainErrorCode =
   | 'purged'
   | 'mutation_reused'
   | 'snapshot_required'
+  | 'history_replaced'
   | 'unsupported_version'
   | 'epoch_mismatch'
   | 'unseen_work'
@@ -398,7 +423,12 @@ export type DomainErrorCode =
   | 'account_locked'
   | 'controls_changed'
   | 'hosted_plan_writer_fenced'
-  | 'scheduled_removal_disabled';
+  | 'scheduled_removal_disabled'
+  | 'tag_rename_open'
+  | 'tag_rename_limit'
+  | 'tag_rename_newer'
+  | 'tag_rename_storage'
+  | 'tags_unread';
 
 /**
  * A domain failure and the files it refers to.

@@ -8,7 +8,7 @@
  * no request digest is needed.
  */
 import type { FastifyRequest } from 'fastify';
-import type { WorkspaceStore } from '@tidynotebook/core';
+import type { SyncChange, WorkspaceStore } from '@tidynotebook/core';
 import {
   getChanges,
   getSnapshotPage,
@@ -45,6 +45,50 @@ function base64Of(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64');
 }
 
+/** One record of the feed, with its bytes as base64. */
+function recordBody(change: SyncChange) {
+  if (change.kind === 'membership')
+    return {
+      kind: 'membership' as const,
+      cursor: change.cursor,
+      accountId: change.accountId,
+      removed: change.removed,
+    };
+  if (change.kind === 'purge')
+    return {
+      kind: 'purge' as const,
+      cursor: change.cursor,
+      fileId: change.fileId,
+    };
+  if (change.kind === 'document')
+    return {
+      kind: 'document' as const,
+      cursor: change.cursor,
+      fileId: change.fileId,
+      revisionId: change.revisionId,
+      path: change.path,
+      deleted: change.deleted,
+      digest: change.digest,
+      epoch: change.epoch,
+      document: base64Of(change.document),
+    };
+  if (change.kind !== 'update') return change;
+  return {
+    kind: 'update' as const,
+    cursor: change.cursor,
+    fileId: change.fileId,
+    revisionId: change.revisionId,
+    path: change.path,
+    deleted: change.deleted,
+    digest: change.digest,
+    kindOfFile: change.kindOfFile,
+    epoch: change.epoch,
+    update: change.update === null ? null : base64Of(change.update),
+    stateVector:
+      change.stateVector === null ? null : base64Of(change.stateVector),
+  };
+}
+
 /** Builds the snapshot and incremental sync handlers. */
 export function createSyncHandlers(
   store: WorkspaceStore,
@@ -63,6 +107,8 @@ export function createSyncHandlers(
         body: {
           versions: [...supportedSyncVersions],
           snapshotRevisionBatches: true,
+          cursorMarks: true,
+          workspaceRecovery: true,
           notificationProtocols: [],
           ...(noticeProtocols().length > 0
             ? { liveNotificationProtocol: noticeProtocols()[0] }
@@ -97,6 +143,9 @@ export function createSyncHandlers(
           token: started.token,
           expiresAt: started.expiresAt,
           cursor: started.cursor,
+          ...(started.cursorMark !== null && {
+            cursorMark: started.cursorMark,
+          }),
           itemCount: started.itemCount,
           pageSize: started.pageSize,
         },
@@ -175,6 +224,8 @@ export function createSyncHandlers(
       const page = unwrapDomain(
         await getChanges(store, actor, workspaceId, {
           cursor,
+          cursorMark:
+            readOptionalText(request.query, 'cursorMark') ?? undefined,
           version: readOptionalInteger(request.query, 'version') ?? 1,
           areas: readableAreas(request),
           ...(limit === undefined ? {} : { limit }),
@@ -187,51 +238,11 @@ export function createSyncHandlers(
         body: {
           // Every record of the feed states its own form, so the reader never
           // fetches a revision to learn what changed.
-          changes: page.changes.map((change) => {
-            if (change.kind === 'membership')
-              return {
-                kind: 'membership' as const,
-                cursor: change.cursor,
-                accountId: change.accountId,
-                removed: change.removed,
-              };
-            if (change.kind === 'purge')
-              return {
-                kind: 'purge' as const,
-                cursor: change.cursor,
-                fileId: change.fileId,
-              };
-            if (change.kind === 'document')
-              return {
-                kind: 'document' as const,
-                cursor: change.cursor,
-                fileId: change.fileId,
-                revisionId: change.revisionId,
-                path: change.path,
-                deleted: change.deleted,
-                digest: change.digest,
-                epoch: change.epoch,
-                document: base64Of(change.document),
-              };
-            if (change.kind !== 'update') return change;
-            return {
-              kind: 'update' as const,
-              cursor: change.cursor,
-              fileId: change.fileId,
-              revisionId: change.revisionId,
-              path: change.path,
-              deleted: change.deleted,
-              digest: change.digest,
-              kindOfFile: change.kindOfFile,
-              epoch: change.epoch,
-              update: change.update === null ? null : base64Of(change.update),
-              stateVector:
-                change.stateVector === null
-                  ? null
-                  : base64Of(change.stateVector),
-            };
-          }),
+          changes: page.changes.map(recordBody),
           nextCursor: page.nextCursor,
+          ...(page.nextCursorMark !== null && {
+            nextCursorMark: page.nextCursorMark,
+          }),
         },
       };
     },

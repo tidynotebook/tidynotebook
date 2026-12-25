@@ -161,10 +161,11 @@ export function createRecoverySlice(ctx: LocalStoreContext): RecoverySlice {
 
     async clearIdleAccounts(
       signedInAccountId: string | null,
+      stillSignedIn?: () => boolean,
     ): Promise<readonly string[]> {
       const outcome = await guard('clearing the data of absent accounts', () =>
         db.transaction('rw', privateTables(tables), async () =>
-          clearIdlePartitions(ctx, signedInAccountId),
+          clearIdlePartitions(ctx, signedInAccountId, stillSignedIn),
         ),
       );
       for (const { accountId, workspaceId } of outcome.cleared)

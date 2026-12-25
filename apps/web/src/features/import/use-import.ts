@@ -1,9 +1,11 @@
 /** The steps of one import, from the choice of the files to the report. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { generateUUID } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
 import type { ImportChoices, LeftFile } from './plan.ts';
 import { pathsInUse, runImport } from './run-import.ts';
+import { taskSender } from './send-tasks.ts';
 import { readSource, type ImportInput, type ImportSource } from './sources.ts';
 
 export type ImportPreview = {
@@ -11,6 +13,8 @@ export type ImportPreview = {
   readonly source: ImportSource;
   /** Each path that the workspace has. */
   readonly held: readonly string[];
+  /** The identity of each to-do that this device knows in the workspace. */
+  readonly heldTasks: ReadonlySet<string>;
   readonly problem: string;
 };
 
@@ -20,15 +24,18 @@ export type ImportState =
   | ImportPreview
   | {
       readonly step: 'running';
-      readonly phase: 'prepare' | 'send' | 'store' | 'stop';
+      readonly phase: 'prepare' | 'send' | 'store' | 'tasks' | 'stop';
       readonly done: number;
       readonly total: number;
     }
   | {
       readonly step: 'failed';
       readonly problem: string;
-      /** What the retry does: the import goes on, or its parts go away. */
-      readonly retry: 'import' | 'cancel';
+      /**
+       * What the retry does: the import goes on, its to-dos go on, or its parts
+       * go away.
+       */
+      readonly retry: 'import' | 'tasks' | 'cancel';
       readonly run: () => void;
       readonly cancel: () => void;
     }
@@ -37,6 +44,19 @@ export type ImportState =
       readonly sentence: string;
       readonly left: readonly LeftFile[];
     };
+
+/** The preview is right without them, because the server knows each to-do. */
+async function tasksInUse(
+  store: LocalStore | null,
+  accountId: string | null,
+  workspaceId: string,
+): Promise<ReadonlySet<string>> {
+  if (store === null || accountId === null) return new Set();
+  const { tasks } = await store.tasks
+    .read(accountId, workspaceId)
+    .catch(() => ({ tasks: [] }));
+  return new Set(tasks.map(({ id }) => id));
+}
 
 const nothing: ImportState = { step: 'choose', problem: '' };
 
@@ -49,7 +69,12 @@ function readingProblem(error: unknown): string {
 export type ImportRun = {
   readonly state: ImportState;
   readonly read: (input: ImportInput) => void;
-  readonly start: (preview: ImportPreview, choices: ImportChoices) => void;
+  /** `withTasks` tells whether the to-dos of an export come in too. */
+  readonly start: (
+    preview: ImportPreview,
+    choices: ImportChoices,
+    withTasks: boolean,
+  ) => void;
   readonly stop: () => void;
   /** Forgets everything, unless an import runs or waits for a retry. */
   readonly leave: () => void;
@@ -85,10 +110,11 @@ export function useImport(
       void Promise.all([
         readSource(input, stopper.signal),
         pathsInUse(store, accountId, workspaceId),
+        tasksInUse(store, accountId, workspaceId),
       ]).then(
-        ([source, held]) => {
+        ([source, held, heldTasks]) => {
           if (attempt.current === mine)
-            show({ step: 'preview', source, held, problem: '' });
+            show({ step: 'preview', source, held, heldTasks, problem: '' });
         },
         (error: unknown) => {
           if (attempt.current === mine)
@@ -99,13 +125,27 @@ export function useImport(
     [store, accountId, workspaceId, show],
   );
 
-  function start(preview: ImportPreview, choices: ImportChoices): void {
+  function start(
+    preview: ImportPreview,
+    choices: ImportChoices,
+    withTasks: boolean,
+  ): void {
     if (busy.current) return;
     const stopper = new AbortController();
     controller.current = stopper;
     void runImport({
       preview,
       choices,
+      sender:
+        withTasks && preview.source.tasks !== undefined
+          ? taskSender({
+              tasks: preview.source.tasks.open,
+              held: preview.heldTasks,
+              workspaceId,
+              accountId,
+              deviceId: store?.deviceId ?? generateUUID(),
+            })
+          : undefined,
       workspaceId,
       signal: stopper.signal,
       readNames: () => pathsInUse(store, accountId, workspaceId),

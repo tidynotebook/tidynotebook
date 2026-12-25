@@ -132,6 +132,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
+  "delete from read_only_folders\n         where workspace_id = $1 and path = any($2::text[])": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "delete from snapshots where token_hash = any($1)": {
     values: readonly [readonly (string | null)[] | null];
     row: {  };
@@ -184,6 +188,10 @@ export type Queries = {
     values: readonly [string | null, unknown];
     row: {  };
   };
+  "insert into note_terms (workspace_id, file_id, revision_id, length, holds, terms)\n       select $1, note.file_id, note.revision_id, note.length, note.holds, note.terms\n       from json_to_recordset($2)\n         as note(file_id uuid, revision_id uuid, length integer, holds text[], terms tsvector)\n       on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id, length = excluded.length,\n           holds = excluded.holds, terms = excluded.terms": {
+    values: readonly [string | null, unknown];
+    row: {  };
+  };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
@@ -210,6 +218,10 @@ export type Queries = {
   };
   "insert into public.reading_tickets\n        (ticket_digest, workspace_id, publication_id, issued_at, expires_at)\n      values ($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null];
+    row: {  };
+  };
+  "insert into read_only_folders (workspace_id, path, moved_from)\n         select $1, folder.path, folder.moved_from\n         from unnest($2::text[], $3::text[]) as folder(path, moved_from)\n         on conflict do nothing": {
+    values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
   "insert into revision_contributors (workspace_id, revision_id, account_id)\n      select $1, added.revision_id, added.account_id\n        from unnest($2::uuid[], $3::uuid[]) as added(revision_id, account_id)": {
@@ -239,6 +251,10 @@ export type Queries = {
   "select (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->'query'->>'client_id' as client_id,\n      (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'userId' as user_id from auth_verification\n      where identifier = $1 and value like '{%' and (CASE WHEN value IS JSON OBJECT THEN value::jsonb END)->>'type' = 'authorization_code'\n      union all select client_id, user_id from auth_oauth_access_token where authorization_code_id = $1\n      union all select client_id, user_id from auth_oauth_refresh_token where authorization_code_id = $1 limit 1 /* not null: client_id, user_id */": {
     values: readonly [string | null];
     row: { client_id: string; user_id: string; };
+  };
+  "select (select (extract(epoch from c.committed_at) * 1000000)::bigint::text\n               from sync_changes c\n               where c.workspace_id = $1 and c.cursor = asked.cursor\n               limit 1) as time\n       from unnest($2::bigint[]) with ordinality as asked(cursor, place)\n       order by asked.place": {
+    values: readonly [string | null, readonly (string | number | bigint | null)[] | null];
+    row: { time: string | null; };
   };
   "select (select count(*)::int from auth_oauth_client c where not exists (\n          select 1 from auth_oauth_consent g where g.client_id = c.client_id)) as count,\n        exists(select 1 from auth_oauth_client where client_id = $1) as existing": {
     values: readonly [string | null];
@@ -336,6 +352,10 @@ export type Queries = {
     values: readonly [];
     row: { "?column?": number | null; };
   };
+  "select 1 as one from read_only_folders where workspace_id = $1 limit 1": {
+    values: readonly [string | null];
+    row: { one: number | null; };
+  };
   "select 1 from public.archive_import_uploads\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and not closed and committed_files = $4 and archive_digest = $5": {
     values: readonly [string | null, string | null, string | null, number | null, string | null];
     row: { "?column?": number | null; };
@@ -387,6 +407,10 @@ export type Queries = {
   "select admitted, ttl_ms from notesapp_admit_attempts($1, $2, $3) /* not null: admitted, ttl_ms */": {
     values: readonly [readonly (string | null)[] | null, readonly (number | null)[] | null, number | null];
     row: { admitted: boolean; ttl_ms: number; };
+  };
+  "select bytes, enough\n           from public.notesapp_tag_rename_room($1, $2, $3)\n           /* not null: bytes, enough */": {
+    values: readonly [string | null, string | null, number | null];
+    row: { bytes: string; enough: boolean; };
   };
   "select c.account_id, c.email, c.installation_role, c.state,\n              public.notesapp_operator_hosted_plan_controls_source_revision(c.account_id)::text\n                as hosted_plan_controls_source_revision,\n              c.created_at, c.standing, c.trial_ends_at, c.trial_ended_at, c.trial_state,\n              c.removal_at, c.limit_bytes::text as limit_bytes,\n              c.text_limit_bytes::text as text_limit_bytes,\n              c.published_transfer_limit_bytes::text\n                as published_transfer_limit_bytes,\n              c.download_limit_bytes::text as download_limit_bytes,\n              c.teams, c.collaboration, notesapp_account_member_limit(c.account_id) as member_limit,\n              notesapp_account_plan_limits(c.account_id) as plan_limits,\n              c.controls_revision::text as controls_revision,\n              c.used_bytes::text as used_bytes,\n              c.text_bytes::text as text_bytes,\n              c.published_transfer_bytes::text as published_transfer_bytes,\n              c.download_bytes::text as download_bytes\n         from notesapp_account_controls($1, $2::date) c": {
     values: readonly [string | null, Date | string | null];
@@ -504,6 +528,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, number | null];
     row: { fileId: string; path: string; revisionId: string; };
   };
+  "select file_id as \"fileId\", remaining\n         from public.notesapp_tag_rename_candidates($1, $2, $3, $4, $5)\n         /* not null: fileId, remaining */": {
+    values: readonly [string | null, string | null, number | null, string | null, number | null];
+    row: { fileId: string; remaining: number; };
+  };
   "select file_id as \"fileId\", revision_id as \"revisionId\", markdown as text\n         from public.notesapp_unread_notes($1, $2, $3, $4)\n         /* not null: fileId, revisionId, text */": {
     values: readonly [string | null, string | null, number | null, number | null];
     row: { fileId: string; revisionId: string; text: string; };
@@ -516,6 +544,10 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null, number | null, number | null];
     row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
   };
+  "select folder.path,\n                count(f.id) filter (where not f.deleted) as live,\n                count(f.id) as all\n         from unnest($2::text[]) as folder(path)\n         left join files f on f.workspace_id = $1\n           and f.head_revision_id is not null\n           and starts_with(f.path, folder.path || '/')\n         group by folder.path /* not null: path, live, all */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { path: string; live: string; all: string; };
+  };
   "select format($1, $2::text) as statement /* not null: statement */": {
     values: readonly [string | null, string | null];
     row: { statement: string; };
@@ -523,6 +555,10 @@ export type Queries = {
   "select hosted_plan->'plan' as plan from accounts\n            where id = $1 and controls_revision = $2\n              and hosted_plan->>'controlsRevision' = controls_revision::text\n              and removed_at is null and state = 'enabled' and installation_role = 'member'": {
     values: readonly [string | null, string | number | bigint | null];
     row: { plan: unknown; };
+  };
+  "select id as \"renameId\", from_name as \"from\", to_name as \"to\", state,\n                started_at as \"startedAt\", expires_at as \"undoUntil\",\n                waiting, renamed, kept, undone, not_undone as \"notUndone\"\n         from public.notesapp_tag_renames($1, $2, $3)\n         /* not null: renameId, from, to, state, startedAt, undoUntil, waiting, renamed, kept, undone, notUndone */": {
+    values: readonly [string | null, string | null, number | null];
+    row: { renameId: string; from: string; to: string; state: string; startedAt: Date; undoUntil: Date; waiting: number; renamed: number; kept: number; undone: number; notUndone: number; };
   };
   "select id from auth_oauth_refresh_token\n    where token = $1 and revoked is not null and rotated_at is null": {
     values: readonly [string | null];
@@ -576,6 +612,10 @@ export type Queries = {
     values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: { completed_at: Date | null; standing: "active" | "locked"; existing: boolean; retry_ready: boolean; };
   };
+  "select n.file_id\n         from tag_rename_notes n\n         join tag_renames r on r.workspace_id = n.workspace_id and r.id = n.rename_id\n         where n.workspace_id = $1 and n.rename_id = $2 and n.file_id = $3\n           and n.state = $4 and r.state = $5\n         for update of n": {
+    values: readonly [string | null, string | null, string | null, string | null, string | null];
+    row: { file_id: string; };
+  };
   "select name from pg_catalog.pg_timezone_names order by name /* not null: name */": {
     values: readonly [];
     row: { name: string; };
@@ -599,6 +639,10 @@ export type Queries = {
   "select notesapp_add_monthly_usage($1::date[], $2::uuid[],\n            $3::bigint[], $4::bigint[], $5::bigint[], $6::bigint[])": {
     values: readonly [readonly (Date | string | null)[] | null, readonly (string | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null];
     row: { notesapp_add_monthly_usage: string | null; };
+  };
+  "select notesapp_add_undo_room($1, $2, $3::bigint)": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { notesapp_add_undo_room: string | null; };
   };
   "select notesapp_add_usage($1, $2::bigint, $3::bigint)": {
     values: readonly [string | null, string | number | bigint | null, string | number | bigint | null];
@@ -772,6 +816,10 @@ export type Queries = {
     values: readonly [string | null];
     row: { notesapp_release_stream: string | null; };
   };
+  "select notesapp_remake_workspace($1, $2) as outcome": {
+    values: readonly [string | null, string | null];
+    row: { outcome: string | null; };
+  };
   "select notesapp_remove_account($1)": {
     values: readonly [string | null];
     row: { notesapp_remove_account: string | null; };
@@ -794,6 +842,10 @@ export type Queries = {
   };
   "select notesapp_reserve_stream($1, $2, $3, $4, $5) as reserved": {
     values: readonly [string | null, string | null, string | null, number | null, number | null];
+    row: { reserved: boolean | null; };
+  };
+  "select notesapp_reserved_workspace_id($1) as reserved": {
+    values: readonly [string | null];
     row: { reserved: boolean | null; };
   };
   "select notesapp_retry_archive_import_delete($1, $2, $3)": {
@@ -880,6 +932,14 @@ export type Queries = {
     values: readonly [string | null, Date | string | null];
     row: { first: boolean | null; };
   };
+  "select notesapp_use_undo_room($1, $2, $3::bigint) as used\n         /* not null: used */": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { used: boolean; };
+  };
+  "select notesapp_workspace_access($1) as access": {
+    values: readonly [string | null];
+    row: { access: string | null; };
+  };
   "select notesapp_workspace_invitation_enabled($1) as enabled": {
     values: readonly [string | null];
     row: { enabled: boolean | null; };
@@ -908,9 +968,9 @@ export type Queries = {
     values: readonly [string | null];
     row: { key: string; sessionId: string; ready: boolean; };
   };
-  "select page.*,\n            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count\n           from (\n             select w.id, w.name, w.personal, w.icon_text, w.icon_color,\n                    notesapp_member_role(w.id) as role\n               from memberships m\n               join workspaces w on w.id = m.workspace_id\n              where m.account_id = $1\n                and ($2::boolean is null or w.personal < $2\n                  or (w.personal = $2 and (w.name, w.id) > ($3::text, $4::uuid)))\n              order by w.personal desc, w.name asc, w.id asc\n              limit $5\n           ) page\n           order by page.personal desc, page.name asc, page.id asc /* not null: role, member_count */": {
+  "select page.*,\n            (select count(*)::int from memberships tally where tally.workspace_id = page.id) as member_count,\n            (select owner.account_id from memberships owner\n              where owner.workspace_id = page.id and owner.role = 'owner' limit 1) as owner_account_id\n           from (\n             select w.id, w.name, w.personal, w.icon_text, w.icon_color,\n                    notesapp_member_role(w.id) as role\n               from memberships m\n               join workspaces w on w.id = m.workspace_id\n              where m.account_id = $1\n                and ($2::boolean is null or w.personal < $2\n                  or (w.personal = $2 and (w.name, w.id) > ($3::text, $4::uuid)))\n              order by w.personal desc, w.name asc, w.id asc\n              limit $5\n           ) page\n           order by page.personal desc, page.name asc, page.id asc /* not null: role, member_count */": {
     values: readonly [string | null, boolean | null, string | null, string | null, string | number | bigint | null];
-    row: { id: string; name: string; personal: boolean; icon_text: string | null; icon_color: string | null; role: string; member_count: number; };
+    row: { id: string; name: string; personal: boolean; icon_text: string | null; icon_color: string | null; role: string; member_count: number; owner_account_id: string | null; };
   };
   "select password_digest from public.publications where workspace_id = $1 and id = $2": {
     values: readonly [string | null, string | null];
@@ -1004,6 +1064,10 @@ export type Queries = {
     values: readonly [];
     row: { epoch: string | null; };
   };
+  "select public.notesapp_cleanup_tag_renames($1) as removed /* not null: removed */": {
+    values: readonly [number | null];
+    row: { removed: number; };
+  };
   "select public.notesapp_confirm_archive_upload($1, $2, $3, $4) as confirmed": {
     values: readonly [string | null, string | null, string | null, string | null];
     row: { confirmed: boolean | null; };
@@ -1011,6 +1075,10 @@ export type Queries = {
   "select public.notesapp_defer_archive_multipart($1, $2, $3, $4)": {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null];
     row: { notesapp_defer_archive_multipart: string | null; };
+  };
+  "select public.notesapp_drop_deleted_terms() as more /* not null: more */": {
+    values: readonly [];
+    row: { more: boolean; };
   };
   "select public.notesapp_finish_archive_multipart($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
@@ -1035,6 +1103,10 @@ export type Queries = {
   "select public.notesapp_keep_archive_intake($1, $2, $3, $4, $5, $6) as kept": {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null, readonly (string | null)[] | null];
     row: { kept: boolean | null; };
+  };
+  "select public.notesapp_move_tag_rename($1, $2, $3, $4) as refusal": {
+    values: readonly [string | null, string | null, string | null, number | null];
+    row: { refusal: string | null; };
   };
   "select public.notesapp_notes_to_read($1) as notes /* not null: notes */": {
     values: readonly [string | null];
@@ -1079,6 +1151,14 @@ export type Queries = {
   "select public.notesapp_schema_version() as version": {
     values: readonly [];
     row: { version: number | null; };
+  };
+  "select public.notesapp_settle_search_words($1) as more /* not null: more */": {
+    values: readonly [number | null];
+    row: { more: boolean; };
+  };
+  "select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7, $8, $9) as refusal": {
+    values: readonly [string | null, string | null, string | null, string | null, string | null, string | null, number | null, number | null, number | null];
+    row: { refusal: string | null; };
   };
   "select public.notesapp_unlock_task_archive_job($1) as released": {
     values: readonly [string | null];

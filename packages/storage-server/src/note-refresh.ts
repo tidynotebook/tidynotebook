@@ -26,16 +26,15 @@ import {
 import { MarkdownLimitError } from '@tidynotebook/markdown';
 import type pg from 'pg';
 import { parseSearchableNote } from './note-parser.ts';
+import { noteTerms, type NoteTerms } from './note-terms.ts';
 import { changeOldLinks } from './old-links.ts';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
+import { mayHoldOldLink, noteTitle, searchTextRule } from './search-text.ts';
+import { settleSome } from './search-words.ts';
 import {
-  mayHoldOldLink,
-  noteTitle,
-  sameBodyRule,
-  searchTextRule,
-  unfinishedRule,
-} from './search-text.ts';
-import {
+  DatabaseFailure,
+  WorkspaceUnavailableError,
+  isDatabaseTimeout,
   isDatabaseUnavailable,
   operational,
 } from './workspace-store/errors.ts';
@@ -52,14 +51,20 @@ export type NoteRefreshLimits = {
   readonly waiting: number;
   /** The time until a use of the workspace looks for stale notes again. */
   readonly againMs: number;
+  /**
+   * The same time after an error, or after another server had the workspace.
+   * It is also the shortest time between two reports.
+   */
+  readonly retryMs: number;
 };
 
 const defaultLimits: NoteRefreshLimits = {
-  batchNotes: 50,
-  batchBytes: 1024 * 1024,
+  batchNotes: 25,
+  batchBytes: 256 * 1024,
   writeLength: 64 * 1024,
   waiting: 100,
   againMs: 60 * 60_000,
+  retryMs: 60_000,
 };
 
 /** The most checks whose time a process remembers. */
@@ -75,14 +80,15 @@ type StaleNote = {
   readonly markdown: string;
 };
 
-/** One row to write. With no body, only the rule of the present row changes. */
-type SearchRow = {
+/** One row to write. With no body, only the marks of the present row change. */
+type SearchRow = Partial<NoteTerms> & {
   readonly file_id: string;
   readonly revision_id: string;
   readonly path: string;
   readonly title: string;
   readonly body: string | null;
   readonly rule: number;
+  readonly old_links: boolean;
 };
 
 export type NoteRefresh = {
@@ -94,21 +100,24 @@ export type NoteRefresh = {
 };
 
 /**
- * The readable text of a note. A note that the grammar refuses has none, so a
- * search finds it by its name. `null` is a fault of the parser.
+ * The readable text and the words of a note. A note that the grammar refuses
+ * has no text, so a search finds it by its name.
  */
-async function bodyOf({ markdown, path }: StaleNote): Promise<string | null> {
+async function textOf({ markdown, path }: StaleNote) {
   try {
-    return (await parseSearchableNote(markdown, path, 'worker')).body;
+    const { body, terms } = await parseSearchableNote(markdown, path, 'worker');
+    return { body, ...terms };
   } catch (error) {
-    if (error instanceof MarkdownLimitError) return '';
-    if (isOperationalError(error)) return null;
+    if (error instanceof MarkdownLimitError)
+      return { body: '', ...noteTerms(path, '', [], []) };
     throw error;
   }
 }
 
 /** One batch: the connection that holds the lock, and a store on it. */
 type Work = {
+  /** Learns that something failed, and nothing about the note. */
+  readonly report: () => void;
   readonly client: pg.PoolClient;
   readonly store: WorkspaceStore;
   readonly actor: Actor;
@@ -198,18 +207,24 @@ async function rowOf(
   note: StaleNote,
   canWrite: boolean,
 ): Promise<SearchRow | null> {
+  const { file_id, revision_id, path, row_rule } = note;
+  const complete = row_rule !== null && row_rule >= searchTextRule;
+  if (complete && !canWrite) return null;
   const links = mayHoldOldLink(note.markdown)
     ? await changeOldLinks(client, store, actor, workspaceId, note, canWrite)
     : 'none';
   // The save wrote the row of the new version.
   if (links === 'saved') return null;
-  const rule = links === 'later' ? unfinishedRule : searchTextRule;
-  const { file_id, revision_id, path, row_rule } = note;
-  if (row_rule === rule) return null;
-  const row = { file_id, revision_id, path, title: noteTitle(path), rule };
-  if (row_rule === sameBodyRule) return { ...row, body: null };
-  const body = await bodyOf(note);
-  return body === null ? null : { ...row, body };
+  const row = {
+    file_id,
+    revision_id,
+    path,
+    title: noteTitle(path),
+    rule: searchTextRule,
+    old_links: links === 'later',
+  };
+  if (complete) return row.old_links ? null : { ...row, body: null };
+  return { ...row, ...(await textOf(note)) };
 }
 
 /** One long note can need more time than the limit of a usual statement. */
@@ -241,8 +256,36 @@ async function writeEach(
     await writeRows(work, rows);
   } catch (error) {
     if (isDatabaseUnavailable(error)) throw operational(error);
-    if (rows.length === 1) return;
+    if (rows.length === 1) {
+      work.report();
+      return;
+    }
     for (const row of rows) await writeEach(work, [row]);
+  }
+}
+
+/**
+ * Whether the other notes of the workspace cannot work after this error either.
+ * A fault of the parser has the same kind as a lost database, but it has no
+ * failure of the database as its cause.
+ */
+function endsWork(error: unknown): boolean {
+  if (error instanceof WorkspaceUnavailableError) return true;
+  return (
+    isDatabaseUnavailable(error) &&
+    !(isOperationalError(error) && !(error.cause instanceof DatabaseFailure))
+  );
+}
+
+/**
+ * Moves the new words to the list. The hourly upkeep does what this run leaves,
+ * so a failure here does not hold up the notes that wait.
+ */
+async function settleWords({ client, report }: Work): Promise<void> {
+  try {
+    await settleSome(client);
+  } catch (error) {
+    if (!isDatabaseTimeout(error)) report();
   }
 }
 
@@ -251,33 +294,49 @@ async function refreshBatch(
   work: Work,
   after: string,
   limits: NoteRefreshLimits,
-): Promise<string | null> {
+): Promise<{ readonly last: string | null }> {
   const { notes, canWrite } = await readStale(work, after, limits);
   const rows: (SearchRow & { readonly size: number })[] = [];
   for (const note of notes) {
     try {
       const row = await rowOf(work, note, canWrite);
-      if (row !== null) rows.push({ ...row, size: row.body?.length ?? 0 });
+      if (row !== null)
+        rows.push({
+          ...row,
+          size: (row.body?.length ?? 0) + (row.terms?.length ?? 0),
+        });
     } catch (error) {
+      if (endsWork(error)) throw error;
       // A fault with one note leaves that note for the next check.
-      if (!isOperationalError(error) || isDatabaseUnavailable(error))
-        throw error;
+      work.report();
     }
   }
   for (const part of batchesOf(rows, limits.writeLength))
     await writeEach(work, part);
-  return notes.at(-1)?.file_id ?? null;
+  if (rows.length > 0) await settleWords(work);
+  return { last: notes.at(-1)?.file_id ?? null };
 }
 
-/** `storeOn` gives a store whose transactions run on the connection. */
+/**
+ * `storeOn` gives a store whose transactions run on the connection. `report`
+ * learns of each failure, but not of more than one in `retryMs`.
+ */
 export function createNoteRefresh(
   connect: () => Promise<pg.PoolClient>,
   storeOn: (client: pg.PoolClient) => WorkspaceStore,
   turns: WorkspaceTurns,
+  reportFault: () => void,
   given: Partial<NoteRefreshLimits> = {},
 ): NoteRefresh {
   const limits = { ...defaultLimits, ...given };
   const nextCheck = new Map<string, number>();
+  let nextReport = 0;
+  const report = () => {
+    const now = performance.now();
+    if (now < nextReport) return;
+    nextReport = now + limits.retryMs;
+    reportFault();
+  };
   return {
     refreshNotes(actor, workspaceId) {
       const granted = actor.grants.flatMap((grant) =>
@@ -288,25 +347,36 @@ export function createNoteRefresh(
       // can only read does not take the place of the other one.
       const kind = granted.includes('write') ? 'notes' : 'notes-read';
       const check = `${kind}:${workspaceId}`;
-      const now = performance.now();
-      if ((nextCheck.get(check) ?? 0) > now) return undefined;
+      if ((nextCheck.get(check) ?? 0) > performance.now()) return undefined;
+      const checkIn = (ms: number) => {
+        if (nextCheck.size >= rememberedChecks) nextCheck.clear();
+        nextCheck.set(check, performance.now() + ms);
+      };
       const ended = turns.join(kind, workspaceId, limits.waiting, () => {
         let after = firstFile;
         return async () => {
-          const last = await withNotesLock(connect, workspaceId, (client) =>
-            refreshBatch(
-              { client, store: storeOn(client), actor, workspaceId },
-              after,
-              limits,
-            ),
-          );
-          after = last ?? after;
-          return last !== null;
+          try {
+            const batch = await withNotesLock(connect, workspaceId, (client) =>
+              refreshBatch(
+                { client, store: storeOn(client), actor, workspaceId, report },
+                after,
+                limits,
+              ),
+            );
+            if (batch === null) checkIn(limits.retryMs);
+            after = batch?.last ?? after;
+            return typeof batch?.last === 'string';
+          } catch (error) {
+            // A lost access is no failure, and a retry does not bring it back.
+            if (!(error instanceof WorkspaceUnavailableError)) {
+              checkIn(limits.retryMs);
+              report();
+            }
+            throw error;
+          }
         };
       });
-      if (ended === undefined) return undefined;
-      if (nextCheck.size >= rememberedChecks) nextCheck.clear();
-      nextCheck.set(check, now + limits.againMs);
+      if (ended !== undefined) checkIn(limits.againMs);
       return ended;
     },
   };
