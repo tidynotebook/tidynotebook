@@ -52,6 +52,7 @@ import { typedFenceOpeners } from './fence-close.ts';
 import { typedMarkers } from './typed-markers.ts';
 import { tableControls } from './table-controls.ts';
 import { codeControls } from './code-controls.ts';
+import { selectionInputs } from './selection-input.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
 import { choicesAsOwnSteps } from './completion-step.ts';
 import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
@@ -130,6 +131,7 @@ export function editorCommands(): Extension {
     // The fence openers that the person typed, so Enter closes a fence typed
     // above text and leaves a fence of code alone.
     typedFenceOpeners,
+    selectionInputs,
     // A marker that Enter wrote takes the same marker typed by hand.
     typedMarkers(),
     // A closing brace goes back to the indentation of its block.

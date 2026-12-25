@@ -232,6 +232,40 @@ export async function setMark(
 }
 
 /**
+ * Takes a mark to the new name of its folder, with the marks that followed it.
+ *
+ * The old mark stays when its folder still holds a file, also in Trash. A
+ * refusal comes before the first write, because the transaction of a refused
+ * use case still commits.
+ */
+export async function moveMark(
+  tx: ReadOnlyFolderRepository,
+  from: string,
+  to: string,
+): Promise<Result<void>> {
+  const marks = await tx.readOnlyFolders();
+  if (from === to || !marks.some(({ path }) => path === from))
+    return ok(undefined);
+  if ((await tx.filesBelow([from])).get(from)?.all !== 0)
+    return setMark(tx, to);
+  const byPerson = marks.filter(({ movedFrom }) => movedFrom === null);
+  const left = byPerson.filter(({ path }) => path !== from && path !== to);
+  const count = left.length + 1;
+  if (count > maxReadOnlyFolders && count > byPerson.length)
+    return fail('read_only_folder_limit');
+  const followers = marks
+    .filter(({ path, movedFrom }) => movedFrom === from && path !== to)
+    .map(({ path }) => ({ path, movedFrom: to }));
+  await tx.removeReadOnlyFolders([
+    from,
+    to,
+    ...followers.map(({ path }) => path),
+  ]);
+  await tx.addReadOnlyFolders([{ path: to, movedFrom: null }, ...followers]);
+  return ok(undefined);
+}
+
+/**
  * Removes a mark. The marks that followed it stay, and from then on they are
  * as if a person set them.
  */

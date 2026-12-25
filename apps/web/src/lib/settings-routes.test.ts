@@ -38,7 +38,7 @@ await test('billing and connected apps keep their server capability rules', () =
   assert.ok(!selfHosted.some((page) => page.path === 'billing'));
   const keys = selfHosted.find((page) => page.path === 'api-keys-apps');
   assert.equal(keys?.title, 'API keys');
-  assert.deepEqual(keys?.sections, ['api-keys']);
+  assert.deepEqual(keys?.sections, ['api-keys', 'read-only-folders']);
   const cloud = visibleSettingsPages({
     accountPortal: true,
     mcpAuthorization: true,
@@ -68,7 +68,7 @@ await test('billing and connected apps keep their server capability rules', () =
   assert.equal(administratorBilling?.scope, 'Your access and usage.');
   assert.deepEqual(
     cloud.find((page) => page.path === 'api-keys-apps')?.sections,
-    ['api-keys', 'connected-apps'],
+    ['api-keys', 'connected-apps', 'read-only-folders'],
   );
 });
 

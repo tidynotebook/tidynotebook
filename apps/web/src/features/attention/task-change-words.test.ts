@@ -121,3 +121,14 @@ await test('a refused new task also shows the later words that wait for it', () 
     [],
   );
 });
+
+await test('a change of a description shows only its changed lines', () => {
+  const command = {
+    ...edit({ description: 'Bring\n- [x] One' }),
+    before: 'Cake\nBring\n- [ ] One',
+  };
+  assert.deepEqual(
+    taskChangeWords({ command, conflicts: ['description'] }, 'Party', []).lines,
+    ['Removed from the description: Cake', 'Description: - [x] One'],
+  );
+});

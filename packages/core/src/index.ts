@@ -314,10 +314,10 @@ export {
   type SubscriptionRefusal,
 } from './files/notices.ts';
 export { acceptDocumentWork, acceptWithDocuments } from './files/documents.ts';
-export type { TextSlot } from './files/task-boxes.ts';
-export { doubledTaskBoxes } from './files/task-boxes.ts';
+export { doubledTaskBoxes, type TextSlot } from './files/task-boxes.ts';
 export * from './files/backlinks.ts';
 export * from './files/tags.ts';
+export * from './files/tag-rename.ts';
 export type {
   CreateFileInput,
   FolderMember,

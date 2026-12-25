@@ -20,6 +20,8 @@ import {
   permitNewPaths,
   purgeFiles,
   restoreFile,
+  startTagRename,
+  stepTagRename,
   verifyActor,
   type Actor,
 } from '../../packages/core/src/index.ts';
@@ -27,6 +29,7 @@ import {
   createDocumentService,
   openIdentityStore,
   openWorkspaceStore,
+  renameTagInText,
   type IdentityStoreHandle,
   type WorkspaceStoreHandle,
 } from '../../packages/storage-server/src/index.ts';
@@ -62,6 +65,8 @@ type Place = {
   readonly beside: Note;
   /** `Work/gone.md`, in Trash. */
   readonly gone: Note;
+  /** A complete rename of a tag in `Work/tagged.md` from `old` to `new`. */
+  readonly renameId: string;
   /** The version of `Work/gone.md` before Trash. */
   readonly goneText: string;
 };
@@ -196,6 +201,36 @@ const checked = {
       kind: 'folder',
       path: 'Work/deep',
     })),
+  },
+  startTagRename: {
+    'renames a tag': async ({ store, app, workspaceId }) =>
+      refusalOf(
+        await startTagRename(
+          { ...store, renameTag: renameTagInText },
+          app,
+          workspaceId,
+          randomUUID(),
+          { name: 'new', key: 'new' },
+          { name: 'other', key: 'other' },
+        ),
+      ),
+  },
+  stepTagRename: {
+    'undoes the rename of a tag': async ({
+      store,
+      app,
+      workspaceId,
+      renameId,
+    }) =>
+      refusalOf(
+        await stepTagRename(
+          { ...store, renameTag: renameTagInText },
+          app,
+          workspaceId,
+          renameId,
+          'undo',
+        ),
+      ),
   },
   // The parts of an import save with the rules of `commitChangeset`. This
   // check stops the import before its first part.
@@ -332,6 +367,22 @@ void test('each of these operations refuses a connected app and an API key, and 
       .revisions,
     old,
   );
+  await writeNote(store, person, workspaceId, 'Work/tagged.md', '#old');
+  const renameId = randomUUID();
+  const renames = { ...store, renameTag: renameTagInText };
+  valueOf(
+    await startTagRename(
+      renames,
+      person,
+      workspaceId,
+      renameId,
+      { name: 'old', key: 'old' },
+      { name: 'new', key: 'new' },
+    ),
+  );
+  const step = () =>
+    stepTagRename(renames, person, workspaceId, renameId, 'rename');
+  while (valueOf(await step()).state === 'renaming');
   valueOf(await addReadOnlyFolder(store, person, workspaceId, 'Work'));
   const connected: Actor = {
     ...person,
@@ -351,6 +402,7 @@ void test('each of these operations refuses a connected app and an API key, and 
           inside,
           beside,
           gone,
+          renameId,
           goneText: old.head,
         };
         const label = `${id} ${what} (${name})`;

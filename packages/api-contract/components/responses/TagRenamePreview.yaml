@@ -1,0 +1,5 @@
+description: A part of the preview of a rename.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TagRenamePreview.yaml'

@@ -1,0 +1,37 @@
+get:
+  operationId: listTagRenameNotes
+  summary: List the notes that a rename did not change completely.
+  description: >-
+    Lists the notes that the rename or its undo did not change in all their
+    places, each with its reason, in the order of their identifiers.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/RenameId.yaml'
+    - name: cursor
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: The opaque cursor from the previous page.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+  responses:
+    '200':
+      $ref: '../components/responses/TagRenameNoteList.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

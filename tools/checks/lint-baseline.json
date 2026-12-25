@@ -125,7 +125,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 855
+      "size": 847
     },
     {
       "rule": "max-lines-per-function",
@@ -331,7 +331,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1319
+      "size": 1317
     },
     {
       "rule": "max-lines-per-function",
@@ -349,7 +349,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 752
+      "size": 751
     },
     {
       "rule": "complexity",
@@ -644,7 +644,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 250
+      "size": 249
     },
     {
       "rule": "complexity",
@@ -1033,13 +1033,13 @@
       "rule": "complexity",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 44
+      "size": 29
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 398
+      "size": 353
     },
     {
       "rule": "max-lines-per-function",
