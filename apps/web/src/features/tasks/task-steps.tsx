@@ -4,9 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
-import { addSteps, type TaskStep } from '../../lib/task-steps.ts';
-import { keyedDescription } from '../../lib/task-step-keys.ts';
 import type { Task } from '@tidynotebook/core';
 import { linkedTextParts } from '@tidynotebook/markdown';
 import {
@@ -23,10 +22,11 @@ import {
   taskStepClassNames,
 } from '@tidynotebook/ui';
 import {
-  createStepField,
+  createStepList,
   type ChangeDescription,
-  type StepField,
-} from './step-field.ts';
+  type StepList,
+  type StepRow,
+} from './step-list.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
 
 const linkProps = (href: string, name: string) => {
@@ -58,14 +58,12 @@ function LinkedText({ text }: { text: string }) {
 
 /** The words of a step. Enter and a press outside save them, Escape does not. */
 function StepWords({
-  text,
-  typed,
-  field,
+  step: { id, text, typed },
+  list,
   next,
 }: {
-  text: string;
-  typed: string | undefined;
-  field: StepField;
+  step: StepRow;
+  list: StepList;
   next: () => void;
 }) {
   return (
@@ -75,14 +73,14 @@ function StepWords({
       enterKeyHint="done"
       value={typed ?? text}
       className={inlineTextAreaClassName('step')}
-      onChange={(event) => field.type(event.currentTarget.value)}
-      onBlur={() => void field.leave()}
+      onChange={(event) => list.type(id, event.currentTarget.value)}
+      onBlur={() => void list.leave(id)}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           next();
-        } else if (event.key === 'Escape' && field.cancel()) {
+        } else if (event.key === 'Escape' && list.cancel(id)) {
           event.preventDefault();
         }
       }}
@@ -92,21 +90,19 @@ function StepWords({
 
 function Step({
   step,
-  change,
+  list,
+  editable,
   next,
 }: {
-  step: TaskStep;
-  change: ChangeDescription | undefined;
+  step: StepRow;
+  list: StepList;
+  editable: boolean;
   next: () => void;
 }) {
-  const [typed, setTyped] = useState<string>();
-  const [field] = useState(() => createStepField(step, setTyped));
-  useLayoutEffect(() => {
-    field.update(step, change);
-  }, [field, step, change]);
-  // The panel can close with no blur of the field.
-  useEffect(() => () => void field.leave(), [field]);
-  const links = change
+  const { id } = step;
+  // The panel can close, or the step can go away, with no blur of the field.
+  useEffect(() => () => void list.leave(id), [list, id]);
+  const links = editable
     ? linkedTextParts(step.text).flatMap(({ href, text }) =>
         href === null ? [] : [{ href, text }],
       )
@@ -119,9 +115,9 @@ function Step({
           role="checkbox"
           aria-checked={step.done}
           aria-label={step.text || 'Step with no words'}
-          disabled={!change}
+          disabled={!editable}
           className={taskCheckTargetClassName()}
-          onClick={() => void field.press()}
+          onClick={() => void list.press(id)}
         >
           <span
             className={
@@ -139,8 +135,8 @@ function Step({
           </span>
         </button>
       </span>
-      {change ? (
-        <StepWords text={step.text} typed={typed} field={field} next={next} />
+      {editable ? (
+        <StepWords step={step} list={list} next={next} />
       ) : (
         <span className={taskStepClassNames.words}>
           <LinkedText text={step.text} />
@@ -163,20 +159,17 @@ function Step({
 
 /** The line that adds steps. A pasted list gives one step for each line. */
 function AddStep({
-  change,
+  list,
   field,
 }: {
-  change: ChangeDescription;
+  list: StepList;
   field: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const [text, setText] = useState('');
   async function add() {
     if (!text.trim()) return;
     setText('');
-    const saved = await change((description) => addSteps(description, text), {
-      words: text,
-    });
-    if (!saved) setText((typed) => typed || text);
+    if (!(await list.add(text))) setText((typed) => typed || text);
   }
   const closed = useEffectEvent(() => void add());
   useEffect(() => () => closed(), []);
@@ -210,6 +203,45 @@ function AddStep({
   );
 }
 
+/** The longest time from the end of a touch to its click, in milliseconds. */
+const clickDelay = 300;
+
+/**
+ * Keeps the rows in their places from the press of a pointer to its click. The
+ * press can end a field, and the save of that field must not move a row away
+ * from the pointer.
+ */
+function holdRows(list: StepList) {
+  const ended = new AbortController();
+  const release = (delay: number) => {
+    setTimeout(() => {
+      if (ended.signal.aborted) return;
+      ended.abort();
+      list.release();
+    }, delay);
+  };
+  const on = (
+    types: readonly (keyof WindowEventMap)[],
+    end: (event: Event) => void,
+  ) => {
+    for (const type of types)
+      window.addEventListener(type, end, {
+        capture: true,
+        signal: ended.signal,
+      });
+  };
+  list.hold();
+  on(['pointerup'], () => release(clickDelay));
+  on(['click', 'pointercancel', 'contextmenu', 'dragend'], () => release(0));
+  // The window can miss the end of a press outside it.
+  on(['blur'], ({ target }) => target === window && release(0));
+  on(
+    ['pointermove'],
+    (event) =>
+      event instanceof PointerEvent && event.buttons === 0 && release(0),
+  );
+}
+
 /** The words of a description and its steps, which the person can check off. */
 export function TaskDescription({
   task,
@@ -221,15 +253,18 @@ export function TaskDescription({
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { description } = task;
-  const [shown, setShown] = useState(() => keyedDescription(description));
-  let current = shown;
-  if (shown.description !== description) {
-    current = keyedDescription(description, shown);
-    setShown(current);
-  }
+  const [list] = useState(() => createStepList(description));
+  const blocks = useSyncExternalStore(list.subscribe, list.view);
+  useLayoutEffect(() => {
+    list.update(description, change);
+  }, [list, description, change]);
   return (
-    <Stack gap={2} id={taskPanelFieldId('steps', task)}>
-      {current.blocks.map((block) =>
+    <Stack
+      gap={2}
+      id={taskPanelFieldId('steps', task)}
+      onPointerDownCapture={() => holdRows(list)}
+    >
+      {blocks.map((block) =>
         block.kind === 'text' ? (
           <p
             key={block.key}
@@ -244,18 +279,19 @@ export function TaskDescription({
             aria-label="Steps"
             gap={{ fine: 1, coarse: 0 }}
           >
-            {block.steps.map(({ key, step }) => (
+            {block.steps.map((step) => (
               <Step
-                key={key}
+                key={step.id}
                 step={step}
-                change={change}
+                list={list}
+                editable={!!change}
                 next={() => field.current?.focus()}
               />
             ))}
           </Stack>
         ),
       )}
-      {change && <AddStep change={change} field={field} />}
+      {change && <AddStep list={list} field={field} />}
     </Stack>
   );
 }

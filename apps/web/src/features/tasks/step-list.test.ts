@@ -1,32 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keyedDescription } from '../../lib/task-step-keys.ts';
 import type { StepChange } from '../../lib/task-steps.ts';
-import {
-  createStepField,
-  type ChangeDescription,
-  type StepField,
-} from './step-field.ts';
+import { createStepList, type ChangeDescription } from './step-list.ts';
 
-/** A panel with a field for each step, as `task-steps.tsx` keeps them. */
+/** A panel with a list of steps, as `task-steps.tsx` keeps it. */
 function setUp(first: string) {
   let description = first;
-  let page = keyedDescription(first);
   let full = false;
   /** How long a save takes. */
   let turns = 1;
-  let last = Promise.resolve();
   let message: string | undefined;
   const failed: (string | undefined)[] = [];
-  const typed = new Map<number, string | undefined>();
-  const fields = new Map<number, StepField>();
+  const list = createStepList(first);
   const save: ChangeDescription = async (edit, { words, told } = {}) => {
-    const turn = last.then(async () => {
-      for (let index = 0; index < turns; index += 1)
-        await new Promise((resolve) => setImmediate(resolve));
-    });
-    last = turn;
-    await turn;
+    for (let index = 0; index < turns; index += 1)
+      await new Promise((resolve) => setImmediate(resolve));
     if (full) {
       failed.push(words);
       return null;
@@ -36,35 +24,37 @@ function setUp(first: string) {
     message = changed.message ?? told;
     return changed;
   };
-  const shown = () =>
-    page.blocks.flatMap((block) => (block.kind === 'steps' ? block.steps : []));
+  const rows = () =>
+    list.view().flatMap((block) => (block.kind === 'steps' ? block.steps : []));
+  const rowOf = (id: number) => rows().find((row) => row.id === id);
+  let mounted = new Set(rows().map(({ id }) => id));
+  list.subscribe(() => {
+    const now = new Set(rows().map(({ id }) => id));
+    const gone = [...mounted].filter((id) => !now.has(id));
+    mounted = now;
+    for (const id of gone) void list.leave(id);
+  });
   /** The page shows the newest description. */
-  function render() {
-    page = keyedDescription(description, page);
-    for (const { key, step } of shown()) {
-      const field =
-        fields.get(key) ??
-        createStepField(step, (words) => typed.set(key, words));
-      fields.set(key, field);
-      field.update(step, save);
-    }
-    for (const [key, field] of fields)
-      if (!shown().some((item) => item.key === key)) {
-        fields.delete(key);
-        void field.leave();
-      }
-  }
+  const render = () => list.update(description, save);
   render();
   const fieldAt = (index: number) => {
-    const key = shown()[index]?.key ?? -1;
-    const field = fields.get(key);
-    assert.ok(field);
-    return { field, typed: () => typed.get(key) };
+    const id = rows()[index]?.id ?? -1;
+    assert.ok(rowOf(id));
+    const field = {
+      type: (words: string) => list.type(id, words),
+      cancel: () => list.cancel(id),
+      leave: () => list.leave(id),
+      press: () => list.press(id),
+    };
+    return { field, id, typed: () => rowOf(id)?.typed };
   };
   return {
     ...fieldAt(0),
     fieldAt,
+    list,
     failed,
+    /** The words on the screen, with the ones that are not saved. */
+    shown: () => rows().map(({ typed, text }) => typed ?? text),
     message: () => message,
     read: () => description,
     render,
@@ -127,7 +117,7 @@ await test('words for a step that another device changed become a new step', asy
   );
   render();
   await field.press();
-  assert.equal(read(), both.replace('- [ ] One', '- [x] One'));
+  assert.equal(read(), both.replace('- [ ] Mine', '- [x] Mine'));
 });
 
 await test('the same words of another device make no new step', async () => {
@@ -214,6 +204,13 @@ for (const { name, start, at = 0, words, other, read, message } of [
     words: 'Mine',
     other: '- [ ] Two\n- [ ] One',
     read: '- [ ] Two\n- [x] Mine',
+  },
+  {
+    name: 'a step that another device checked off',
+    start: '- [ ] One\n- [ ] Two',
+    words: 'Mine',
+    other: '- [x] One\n- [ ] Two',
+    read: '- [ ] Mine\n- [ ] Two',
   },
   {
     name: 'the same words on another device',
@@ -332,4 +329,162 @@ await test('a check mark waits until its words are saved', async () => {
   set({ full: false });
   await field.press();
   assert.equal(read(), '- [x] More');
+});
+
+await test('typed words keep the check mark of another device', async () => {
+  const { field, sync, read, message } = setUp('- [ ] One\n- [ ] Two');
+  field.type('Mine');
+  sync('- [x] One\n- [ ] Two');
+  await field.leave();
+  assert.equal(read(), '- [x] Mine\n- [ ] Two');
+  sync('- [ ] Mine\n- [ ] Two');
+  field.type('Mine too');
+  sync('- [x] By Mia\n- [ ] Two');
+  await field.leave();
+  assert.equal(read(), '- [x] By Mia\n- [ ] Mine too\n- [ ] Two');
+  assert.match(message() ?? '', /Your words are now a new step/);
+});
+
+await test('typed words for a step that another device removed stay in their place', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two\n- [ ] Three');
+  const { field } = page.fieldAt(1);
+  field.type('Mine');
+  page.sync('- [ ] One\n- [ ] Three');
+  await field.leave();
+  page.render();
+  assert.equal(page.read(), '- [ ] One\n- [ ] Mine\n- [ ] Three');
+  assert.match(page.message() ?? '', /Your words are now a new step/);
+});
+
+await test('a press after the save of the words goes to these words', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  const { field } = page;
+  field.type('Mine');
+  page.sync('- [ ] One by Mia\n- [ ] Two');
+  page.list.hold();
+  await field.leave();
+  page.render();
+  assert.deepEqual(page.shown(), ['Mine', 'Two']);
+  await field.press();
+  page.render();
+  page.list.release();
+  assert.equal(page.read(), '- [ ] One by Mia\n- [x] Mine\n- [ ] Two');
+  assert.deepEqual(page.shown(), ['One by Mia', 'Mine', 'Two']);
+});
+
+await test('a message stays until the person starts another action', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  const two = page.fieldAt(1).field;
+  page.field.type('Mine');
+  page.sync('- [ ] One by Mia\n- [ ] Two');
+  page.list.hold();
+  await page.field.leave();
+  await two.press();
+  page.list.release();
+  assert.match(page.message() ?? '', /Your words are now a new step/);
+  page.list.hold();
+  await two.press();
+  assert.equal(page.message(), undefined);
+});
+
+await test('the rows stay in their places while a pointer is down', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two\n- [ ] Three');
+  const two = page.fieldAt(1);
+  page.field.type('');
+  page.list.hold();
+  await page.field.leave();
+  page.render();
+  assert.deepEqual(page.shown(), ['', 'Two', 'Three']);
+  assert.equal(page.fieldAt(1).id, two.id);
+  const pressed = two.field.press();
+  page.list.release();
+  assert.deepEqual(page.shown(), ['Two', 'Three']);
+  await pressed;
+  assert.equal(page.read(), '- [x] Two\n- [ ] Three');
+});
+
+await test('the field stays with its step after equal ones change', async () => {
+  const page = setUp('- [ ] Call\n- [ ] Call\n- [ ] Pay');
+  const [first, second] = [page.fieldAt(0), page.fieldAt(1)];
+  first.field.type('');
+  const removed = first.field.leave();
+  second.field.type('Call B');
+  await removed;
+  page.render();
+  assert.equal(page.fieldAt(0).id, second.id);
+  assert.deepEqual(page.shown(), ['Call B', 'Pay']);
+  second.field.type('Call Bob today');
+  await second.field.leave();
+  page.render();
+  assert.equal(page.read(), '- [ ] Call Bob today\n- [ ] Pay');
+  assert.equal(page.message(), undefined);
+});
+
+await test('the check mark goes to the equal step that the person pressed', async () => {
+  const page = setUp('- [ ] Call\n- [ ] Call\n- [ ] Call');
+  page.field.type('');
+  const second = page.fieldAt(1).field;
+  await Promise.all([page.field.leave(), second.press()]);
+  assert.equal(page.read(), '- [x] Call\n- [ ] Call');
+});
+
+await test('an older description of this person does not take back the newer words', async () => {
+  const page = setUp('- [ ] One\n- [ ] Two');
+  page.field.type('One and');
+  await page.field.leave();
+  const older = page.read();
+  page.field.type('One and more');
+  await page.field.leave();
+  page.list.update(older, undefined);
+  page.render();
+  assert.deepEqual(page.shown(), ['One and more', 'Two']);
+  await page.field.press();
+  assert.equal(page.read(), '- [x] One and more\n- [ ] Two');
+  assert.equal(page.message(), undefined);
+});
+
+await test('new steps get their own place and take no ID of another one', async () => {
+  const page = setUp('Words\n- [ ] One\n  a detail\nMore words');
+  const { id } = page;
+  assert.equal(await page.list.add('- [x] Two\nThree'), true);
+  page.render();
+  assert.equal(
+    page.read(),
+    'Words\n- [ ] One\n  a detail\n- [x] Two\n- [ ] Three\nMore words',
+  );
+  assert.equal(page.fieldAt(0).id, id);
+  assert.equal(new Set([0, 1, 2].map((at) => page.fieldAt(at).id)).size, 3);
+  page.set({ full: true });
+  assert.equal(await page.list.add('Four'), false);
+});
+
+await test('a step keeps its ID when the steps around it change', () => {
+  const steps = (...words: string[]) =>
+    words.map((word) => `- [ ] ${word}`).join('\n');
+  const ids = (...words: string[]) => {
+    const page = setUp(steps('One', 'Two', 'Three'));
+    page.sync(steps(...words));
+    return words.map((_, at) => page.fieldAt(at).id);
+  };
+  assert.deepEqual(ids('One', 'Two by Mia', 'Three'), [0, 1, 2]);
+  assert.deepEqual(ids('New', 'One', 'Two', 'Three'), [3, 0, 1, 2]);
+  assert.deepEqual(ids('One', 'Three'), [0, 2]);
+  assert.deepEqual(ids('New', 'More', 'Two', 'Newer'), [3, 4, 1, 2]);
+  assert.deepEqual(ids('Three', 'One', 'Two'), [2, 0, 1]);
+});
+
+await test('a list of steps keeps its key while it has one of its steps', () => {
+  const lists = (description: string) => {
+    const page = setUp('- [ ] One\n- [ ] Two\n- [ ] Three');
+    page.sync(description);
+    return page.list
+      .view()
+      .flatMap((block) => (block.kind === 'steps' ? block.key : []));
+  };
+  assert.deepEqual(lists('- [ ] Two\n- [ ] Three'), ['steps 0']);
+  assert.deepEqual(lists('Words\n- [ ] New\n- [ ] One'), ['steps 0']);
+  assert.deepEqual(lists('- [ ] One\nWords\n- [ ] Two\n- [ ] Three'), [
+    'steps 0',
+    'steps 1',
+  ]);
 });

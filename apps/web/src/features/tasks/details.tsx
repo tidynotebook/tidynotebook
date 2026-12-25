@@ -27,7 +27,7 @@ import { dayLabel } from './date-labels.ts';
 import { TaskRepeatChoice } from './repeat-fields.tsx';
 import { TaskReminders } from './reminders.tsx';
 import { TaskSource } from './source.tsx';
-import type { ChangeDescription } from './step-field.ts';
+import type { ChangeDescription } from './step-list.ts';
 import { TaskDescription } from './task-steps.tsx';
 import { useReminderReach } from '../../pwa/channel-attention.ts';
 import { SetupHint } from '../setup-hints/setup-hint.tsx';

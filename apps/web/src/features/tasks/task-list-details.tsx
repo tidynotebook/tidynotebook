@@ -3,7 +3,7 @@ import type { Task } from '@tidynotebook/core';
 import { FrameSideTarget, Inset, Notice } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskDetails, TaskDetailsEmpty } from './details.tsx';
-import type { ChangeDescription } from './step-field.ts';
+import type { ChangeDescription } from './step-list.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** Why a change failed. The sheet covers the page, which states it too. */

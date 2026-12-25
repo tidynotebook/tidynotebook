@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Task } from '@tidynotebook/core';
-import {
-  setStepDone,
-  setStepWords,
-  taskSteps,
-  type StepChange,
-} from '../../lib/task-steps.ts';
+import { createStepIds } from '../../lib/task-step-ids.ts';
+import type { StepChange } from '../../lib/task-steps.ts';
 import { draftDescription } from './row-draft.ts';
 
 const saved = '- [ ] One\n- [ ] Two';
@@ -30,10 +26,26 @@ const original: Task = {
   trashedAt: null,
   trashToken: null,
 };
-const [one] = taskSteps(saved);
-assert.ok(one);
-const check = (description: string) => setStepDone(description, one, true);
-const mine = (description: string) => setStepWords(description, one, 'Mine');
+
+/** The change that the side panel makes in the first step. */
+function sidePanel(
+  operation: (
+    ids: ReturnType<typeof createStepIds>,
+    one: number,
+  ) => Parameters<typeof ids.apply>[0],
+) {
+  const ids = createStepIds();
+  ids.take(saved);
+  const [one = -1] = ids.newest().ids;
+  const change = operation(ids, one);
+  return (description: string) => ids.apply(change, description);
+}
+const check = sidePanel((ids, one) =>
+  ids.done(one, { text: 'One', done: true }),
+);
+const mine = sidePanel((ids, one) =>
+  ids.words(one, 'Mine', { text: 'One', done: false }),
+);
 
 /** What an open editor has after a change of the side panel. */
 function after(description: string, change: (text: string) => StepChange) {
