@@ -107,12 +107,31 @@ const statusOf = (response: Response | undefined): number =>
 const keepsList = (responseStatus: number): boolean =>
   responseStatus === 0 || responseStatus >= 500;
 
-/** The workspaces that the account lost, or can only read now. */
-function lostAccess(
+/** Whether this device holds work that the account cannot send. */
+async function holdsRefusedWork(
+  store: LocalStore,
+  accountId: string,
+  { workspaceId, role }: Workspace,
+): Promise<boolean> {
+  if (role !== 'viewer') return false;
+  const [saves, tasks] = await Promise.all([
+    store.pending(accountId, workspaceId),
+    store.tasks.list(accountId, workspaceId),
+  ]).catch(() => [[], []]);
+  return saves.length > 0 || tasks.some(({ accepted }) => !accepted);
+}
+
+/**
+ * The workspaces that the account lost, or can only read now, and those that
+ * it can only read while this device still holds work for them.
+ */
+async function lostAccess(
+  store: LocalStore | null,
+  accountId: string,
   previous: readonly Workspace[],
   workspaces: readonly Workspace[],
-): readonly Workspace[] {
-  return previous.filter((old) => {
+): Promise<readonly Workspace[]> {
+  const lost = previous.filter((old) => {
     const current = workspaces.find(
       (entry) => entry.workspaceId === old.workspaceId,
     );
@@ -121,6 +140,17 @@ function lostAccess(
       (current.role === 'viewer' && old.role !== 'viewer')
     );
   });
+  if (store === null) return lost;
+  const held = await Promise.all(
+    workspaces.map((entry) => holdsRefusedWork(store, accountId, entry)),
+  );
+  return [
+    ...lost,
+    ...workspaces.filter(
+      ({ workspaceId }, index) =>
+        held[index] === true && !isMemberOf(lost, workspaceId),
+    ),
+  ];
 }
 
 /** Keeps the work of each workspace that the account lost. */
@@ -310,7 +340,7 @@ export function useWorkspaceLoader(
           recoveryBaseline.current?.accountId === activeAccount
             ? recoveryBaseline.current.workspaces
             : keptWorkspaces(activeAccount);
-        changes = lostAccess(previous, workspaces);
+        changes = await lostAccess(store, activeAccount, previous, workspaces);
         if (changes.length === 0) rememberAccess(workspaces);
       }
       const needsRecovery =

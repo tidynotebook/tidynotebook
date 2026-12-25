@@ -74,7 +74,7 @@ function lateList(
   };
 }
 
-function openPage(t: TestContext) {
+function openPage(t: TestContext, held?: object) {
   // The logger reads the build mode, which only the bundler sets.
   t.mock.method(webLogger, 'emit', () => {});
   page.localStorage.clear();
@@ -83,15 +83,17 @@ function openPage(t: TestContext) {
     JSON.stringify([workspace('of-a')]),
   );
   const calls: string[] = [];
-  const store: unknown = new Proxy(
-    {},
-    {
-      get: (_, name) => () => {
-        calls.push(String(name));
-        return Promise.reject(new Error('The store is closed.'));
+  const store: unknown =
+    held ??
+    new Proxy(
+      {},
+      {
+        get: (_, name) => () => {
+          calls.push(String(name));
+          return Promise.reject(new Error('The store is closed.'));
+        },
       },
-    },
-  );
+    );
   assert.ok(isStore(store));
   const localStore = store;
   const earlyList: { current: EarlyWorkspaces | null } = { current: null };
@@ -223,3 +225,47 @@ await test('a session that ended reads the account again and keeps the list of t
   assert.equal(tab.rechecks(), 1);
   assert.deepEqual(tab.shown(), ['of-a']);
 });
+
+for (const { work, saves, tasks, cleared } of [
+  { work: 'a save', saves: [{}], tasks: [], cleared: ['two'] },
+  { work: 'a task change', saves: [], tasks: [{}], cleared: ['two'] },
+  { work: 'no work', saves: [], tasks: [{ accepted: {} }], cleared: [] },
+])
+  await test(`a workspace that is only for reading and holds ${work} here`, async (t) => {
+    const places: string[] = [];
+    const tab = openPage(t, {
+      pending: () => Promise.resolve(saves),
+      tasks: { list: () => Promise.resolve(tasks) },
+      workspaceAccessCopies: () => Promise.resolve([]),
+      clearWorkspaceAccess: (
+        _account: string,
+        workspaceId: string,
+        _copies: unknown,
+        removed: boolean,
+      ) => {
+        assert.equal(removed, false);
+        places.push(workspaceId);
+        return Promise.resolve(true);
+      },
+    });
+    const reader: Workspace = { ...workspace('two'), role: 'viewer' };
+    const workspaces = [workspace('of-a'), reader];
+    page.localStorage.setItem(
+      workspaceListKey('a'),
+      JSON.stringify(workspaces),
+    );
+    const answer = lateList('a', { status: 200, workspaceId: 'of-a' });
+    await tab.show('a', true, {
+      ...answer,
+      result: {
+        ...answer.result,
+        result: Promise.resolve({
+          response: new Response(),
+          data: { workspaces, nextCursor: null },
+          error: undefined,
+        }),
+      },
+    });
+    assert.deepEqual(tab.shown(), ['of-a', 'two']);
+    assert.deepEqual(places, cleared);
+  });
