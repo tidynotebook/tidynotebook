@@ -28,6 +28,7 @@ const saved: FileSaveSnapshot = {
   queueState: null,
   acceptedHeadRevisionId: 'head',
   localHeadRevisionId: 'head',
+  awaitsRestore: false,
   hasUncheckpointedDraft: false,
 };
 const change: LocalChange = {
@@ -141,7 +142,12 @@ function openNote({
     draft: null,
     listeners: 0,
   };
-  const page = { reloadBlocked: false, replaced: 0, state: '' };
+  const page = {
+    reloadBlocked: false,
+    replaced: 0,
+    state: '',
+    accepted: false,
+  };
   let typedWork = 0;
   let released = false;
   // A released document answers only its work.
@@ -252,7 +258,7 @@ function openNote({
       baseRevisionId: 'opened',
     },
     screen: createScreenNote(() => bound),
-    accepted: { set: () => {} },
+    accepted: { set: (accepted) => void (page.accepted = accepted) },
     show: {
       showState: (state) => {
         page.state = state;
@@ -1244,6 +1250,18 @@ await test('the next version descends from the head that another device wrote', 
   type('Text a');
   await clock.pass(2620);
   assert.equal(versions[0]?.baseRevisionId, 'head');
+});
+
+await test('a restored note counts as accepted when the server has the restore', async () => {
+  const { session, held, page, tell } = openNote({
+    snapshot: { ...saved, awaitsRestore: true },
+  });
+  session.reads.mount();
+  await settle();
+  assert.equal(page.accepted, false);
+  held.snapshot = saved;
+  await tell('file');
+  assert.equal(page.accepted, true);
 });
 
 await test('a recovered draft gets one version, and only a poll tries again', async () => {

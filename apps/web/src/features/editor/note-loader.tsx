@@ -80,6 +80,7 @@ import {
   type NoteLoadStatus,
 } from '../../lib/note-load-state.ts';
 import {
+  acceptanceOf,
   createDeviceOpens,
   isRestoreOf,
   keepsEditor,
@@ -667,7 +668,7 @@ export function NoteEditorLoader({
       workspaceId={workspaceId}
       fileId={fileId}
       baseRevisionId={status.headRevisionId}
-      initiallyAccepted={status.acceptedRevisionId !== null}
+      initialAcceptance={acceptanceOf(status)}
       initialText={status.text}
       readOnly={role === 'viewer'}
       initialDocument={status.document ?? null}
