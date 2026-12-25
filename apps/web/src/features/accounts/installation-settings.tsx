@@ -408,7 +408,7 @@ function MailSettingsForm({
       {confirming ? (
         <ConfirmRemoval
           title="Remove the mail server?"
-          message="The server sends no mail, and the saved password goes for good. An invitation shows its link once again."
+          message="The server sends no email, and the saved password goes for good. An invitation shows its link once again."
           action="Remove mail server"
           onCancel={() => {
             setConfirming(false);

@@ -111,7 +111,7 @@ export function mailPortOf(text: string): number | null {
 export function mailDescription(mail: MailSettings): string {
   switch (mail.source) {
     case 'none':
-      return 'This installation sends no mail. An invitation shows its link once, and nobody can reset a password alone.';
+      return 'This installation sends no email. An invitation shows its link once, and nobody can reset a password alone.';
     case 'environment':
       return 'The server environment sets the mail server, so it changes there and not on this page.';
     case 'application':

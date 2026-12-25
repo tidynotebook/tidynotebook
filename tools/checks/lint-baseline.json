@@ -461,7 +461,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 34
+      "size": 33
     },
     {
       "rule": "complexity",
@@ -751,7 +751,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 239
+      "size": 238
     },
     {
       "rule": "max-lines-per-function",

@@ -1,4 +1,10 @@
-import { useId, useState, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Button,
   Dialog,
@@ -16,18 +22,22 @@ import { useFavourites } from './favourites-context.ts';
 
 /** Gives a saved search another name. Its query stays as it is. */
 export function RenameSearchDialog({
+  open,
   search,
   onClose,
 }: {
+  readonly open: boolean;
   readonly search: SavedSearch;
   readonly onClose: () => void;
 }): ReactNode {
   const { change } = useFavourites();
   const [name, setName] = useState(search.name);
   const [error, setError] = useState<string | null>(null);
+  const field = useRef<HTMLInputElement | null>(null);
+  useLayoutEffect(() => field.current?.select(), []);
   return (
     <Dialog
-      open
+      open={open}
       onClose={onClose}
       title="Rename the saved search"
       titleId={useId()}
@@ -52,6 +62,7 @@ export function RenameSearchDialog({
         <DialogBody>
           <TextField
             id="rename-search-name"
+            inputRef={field}
             label="Name"
             value={name}
             error={error ?? undefined}

@@ -32,7 +32,6 @@ import { useSpellCheck } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
 import { useViewSwitch } from '../../app/use-view-switch.ts';
 import { namesNote } from '../../lib/note-link.ts';
-import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
 import { focusMode } from '../../lib/view-switch.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteSession } from './note-session.ts';
@@ -218,20 +217,4 @@ export function useEditorView({
     codeLanguage,
     closeCodeLanguage: useCallback(() => setCodeLanguage(null), []),
   };
-}
-
-/** Moves the caret into the text of a new note, on a device with a keyboard. */
-export function useFocusNewNote(
-  viewRef: RefObject<EditorView | null>,
-  focusText: boolean,
-): void {
-  useEffect(() => {
-    if (
-      focusText &&
-      shouldFocusNewNoteOnOpen(
-        window.matchMedia('(hover: none) and (pointer: coarse)').matches,
-      )
-    )
-      viewRef.current?.focus();
-  }, [viewRef, focusText]);
 }
