@@ -213,10 +213,10 @@ const smallHeadings = [
  *
  * They come from {@link formatToolbar}, so a block tool that joins the row
  * joins the menu in the same change. `hint` writes the key of a tool as this
- * device shows it.
+ * device shows it, or null on a device that shows no keys.
  */
 export function slashMenuCommands(
-  hint: (keys: string) => string,
+  hint: (keys: string) => string | null,
 ): readonly SlashCommand[] {
   const command = (id: FormatActionId, quiet: boolean): SlashCommand => {
     const action = formatActionOf(id);

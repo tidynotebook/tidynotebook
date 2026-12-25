@@ -761,6 +761,7 @@ export function AnchoredMenu({
   anchor,
   align = 'start',
   keyboard = false,
+  fitViewportHeight,
   onClose,
 }: {
   readonly label: string;
@@ -774,6 +775,8 @@ export function AnchoredMenu({
   readonly pinned?: readonly MenuItem[] | undefined;
   readonly anchor: MenuAnchor;
   readonly keyboard?: boolean;
+  /** Lets the list use all the height beside its anchor. */
+  readonly fitViewportHeight?: boolean;
   readonly align?: MenuAlign | undefined;
   readonly onClose: (restoreFocus: boolean) => void;
 }): ReactNode {
@@ -801,6 +804,7 @@ export function AnchoredMenu({
       matchWidth={false}
       initialIndex={0}
       keyboard={keyboard}
+      fitViewportHeight={fitViewportHeight}
       onClose={onClose}
     />
   );
