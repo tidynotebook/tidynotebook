@@ -11,6 +11,19 @@ export type WorkspaceRecoveryNotice = {
   readonly note?: { readonly workspaceId: string; readonly fileId: string };
 };
 
+/**
+ * The words of a workspace that this device keeps outside the store. `drop`
+ * removes them after they are in another place.
+ */
+export type TypedWords = (
+  accountId: string,
+  workspaceId: string,
+  removed: boolean,
+) => Promise<{
+  readonly copies: readonly AccessRecoveryCopy[];
+  readonly drop: () => void;
+}>;
+
 const pending = new Map<string, Promise<WorkspaceRecoveryNotice | null>>();
 /** When the person left each workspace in this tab. */
 const left = new Map<string, number>();
@@ -125,6 +138,7 @@ export function recoverWorkspaceAccess(
   removed: boolean,
   /** The text of a copy for a person. */
   textOf: (copy: AccessRecoveryCopy) => Promise<string>,
+  typedIn: TypedWords,
   writeCopy = persistRecoveredNote,
 ): Promise<WorkspaceRecoveryNotice | null> {
   const scope = `${accountId}:${old.workspaceId}`;
@@ -144,13 +158,7 @@ export function recoverWorkspaceAccess(
       : null;
     let notice: WorkspaceRecoveryNotice | null =
       accessNotice === null ? null : { message: accessNotice };
-    const { wordsOfLostWorkspace } =
-      await import('../features/tasks/lost-task-words.ts');
-    const typed = await wordsOfLostWorkspace(
-      accountId,
-      old.workspaceId,
-      removed,
-    );
+    const typed = await typedIn(accountId, old.workspaceId, removed);
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const stored = await store.workspaceAccessCopies(
         accountId,

@@ -1,17 +1,28 @@
 /** The kept words of tasks that no editor and no list shows again. */
 import type { Workspace } from '@tidynotebook/api-client';
-import type { AccessRecoveryCopy, LocalStore } from '@tidynotebook/sync';
+import type {
+  AccessRecoveryCopy,
+  LocalStore,
+  TaskQueueEntry,
+} from '@tidynotebook/sync';
 import {
   dropFreeWords,
   findClosedTabs,
   freeWords,
 } from '../../lib/task-words.ts';
-import type { WorkspaceRecoveryNotice } from '../../lib/workspace-recovery.ts';
+import type {
+  TypedWords,
+  WorkspaceRecoveryNotice,
+} from '../../lib/workspace-recovery.ts';
 import { readNew } from './kept-row-draft.ts';
 import { readTypedSteps } from './kept-steps.ts';
 import { linesSlot, readTasks } from './kept-tasks.ts';
 import { dropStrandedTasks, strandedTasks } from './unsaved-tasks.ts';
 
+type TaskView = Pick<
+  Awaited<ReturnType<LocalStore['tasks']['readView']>>,
+  'tasks' | 'source'
+> & { readonly queue: readonly Pick<TaskQueueEntry, 'command'>[] };
 type KeptWords = ReturnType<typeof freeWords>[number];
 type Typed = {
   /** The name of the task, as far as the record has it. */
@@ -81,14 +92,11 @@ async function copiesOf(
  * device, when they are in another place. A viewer still sees the lines of the
  * workspace in a message.
  */
-export async function wordsOfLostWorkspace(
-  accountId: string,
-  workspaceId: string,
-  removed: boolean,
-): Promise<{
-  readonly copies: readonly AccessRecoveryCopy[];
-  readonly drop: () => void;
-}> {
+export const wordsOfLostWorkspace: TypedWords = async (
+  accountId,
+  workspaceId,
+  removed,
+) => {
   await findClosedTabs();
   const kept = freeWords(accountId, workspaceId).filter(
     ({ kind }) => removed || kind !== linesSlot,
@@ -104,7 +112,7 @@ export async function wordsOfLostWorkspace(
       kept.forEach(dropFreeWords);
     },
   };
-}
+};
 
 /**
  * Moves the words of deleted tasks to notes, as the app does with the text of
@@ -118,7 +126,12 @@ export async function keepDeletedWords(
     workspaces,
   }: {
     readonly store: {
-      readonly tasks: Pick<LocalStore['tasks'], 'readView'>;
+      readonly tasks: {
+        readonly readView: (
+          accountId: string,
+          workspaceId: string,
+        ) => Promise<TaskView>;
+      };
       readonly listHeldPaths: LocalStore['listHeldPaths'];
     };
     readonly accountId: string;

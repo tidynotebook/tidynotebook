@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { configureClient, type Workspace } from '@tidynotebook/api-client';
-import { recoveryText } from '../app/recovery-text.ts';
+import { recoveryText, recoveryWords } from '../app/recovery-text.ts';
 import { showAccount } from '../app/shown-account.ts';
 import { noteLeaving, recoverWorkspaceAccess } from './workspace-recovery.ts';
 
@@ -18,8 +18,17 @@ const club: Workspace = {
 };
 
 const messageAfterLoss = async (): Promise<string | undefined> =>
-  (await recoverWorkspaceAccess(store, 'account', club, [], true, recoveryText))
-    ?.message;
+  (
+    await recoverWorkspaceAccess(
+      store,
+      'account',
+      club,
+      [],
+      true,
+      recoveryText,
+      recoveryWords,
+    )
+  )?.message;
 
 await test('a person who leaves a workspace reads that they left', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
@@ -62,6 +71,7 @@ await test('no workspace is made for text of an account that left the page', asy
       [],
       true,
       recoveryText,
+      recoveryWords,
     ),
     /The account left this page/,
   );
@@ -102,6 +112,7 @@ await test('a waiting task change becomes a note that a person can read', async 
     [home],
     true,
     recoveryText,
+    recoveryWords,
     (draft) => {
       written.push(draft.text);
       return Promise.resolve(draft.path);

@@ -6,7 +6,7 @@ import type { Task } from '@tidynotebook/core';
 import { hasTaskWords, recordKey, writeWords } from '../../lib/task-words.ts';
 import * as recovery from '../../lib/workspace-recovery.ts';
 import { syncTabKey } from '../../pwa/sync-tab.ts';
-import { keepDeletedWords } from './lost-task-words.ts';
+import { keepDeletedWords, wordsOfLostWorkspace } from './lost-task-words.ts';
 import { untouchedDraft } from './row-draft.ts';
 
 const page = new Window({ url: 'https://notes.example/w/team/tasks/inbox' });
@@ -51,21 +51,24 @@ const water: Task = {
 };
 const trashed = { ...water, trashedAt: '2026-12-26T00:00:00Z' };
 
-type View = { tasks?: Task[]; queue?: object[]; source?: string };
+type View = Awaited<
+  ReturnType<
+    Parameters<typeof keepDeletedWords>[0]['store']['tasks']['readView']
+  >
+>;
 
 /** Looks for the words, and answers the message and the text of each note. */
-async function look(view: View, fails = false) {
+async function look(view: Partial<View>, fails = false) {
   const notes: string[] = [];
   const store = {
     tasks: {
       readView: () =>
         Promise.resolve({
           tasks: [],
-          completions: [],
           queue: [],
-          source: 'synced',
+          source: 'synced' as const,
           ...view,
-        }) as never,
+        }),
     },
     listHeldPaths: () => Promise.resolve([]),
   };
@@ -145,11 +148,26 @@ await test('typed steps of a deleted task are in the note', async () => {
 });
 
 await test('the words stay with a task that is there or can still come', async () => {
-  for (const view of [
+  const views: readonly Partial<View>[] = [
     { tasks: [water] },
     { source: 'open' },
-    { queue: [{ command: { operation: 'updateTask', taskId: 'water' } }] },
-  ]) {
+    {
+      queue: [
+        {
+          command: {
+            operation: 'restoreTask',
+            taskId: 'water',
+            body: {
+              mutationId: 'restore',
+              deviceId: 'device',
+              seenRevision: 1,
+            },
+          },
+        },
+      ],
+    },
+  ];
+  for (const view of views) {
     assert.deepEqual(await look(view), { message: undefined, notes: [] });
     assert.equal(hasTaskWords('me'), true);
   }
@@ -169,6 +187,7 @@ async function lose(removed: boolean, fails = false) {
     [home],
     removed,
     ({ text }) => Promise.resolve(text),
+    wordsOfLostWorkspace,
     (draft) => {
       if (fails) return Promise.reject(new Error('No connection.'));
       notes.push(`${draft.path}\n${draft.text}`);

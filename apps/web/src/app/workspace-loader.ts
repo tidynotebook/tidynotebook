@@ -1,5 +1,5 @@
 import type { WorkspaceRecoveryNotice } from '../lib/workspace-recovery.ts';
-import { recoveryText } from './recovery-text.ts';
+import { recoveryText, recoveryWords } from './recovery-text.ts';
 import {
   useCallback,
   useEffect,
@@ -182,6 +182,7 @@ function recoverAccess(
       available,
       !isMemberOf(available, old.workspaceId),
       recoveryText,
+      recoveryWords,
     ),
   );
 }
