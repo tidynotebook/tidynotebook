@@ -72,13 +72,25 @@ function markOf(answer: unknown): unknown {
  * The commit is what the caller waits for, and a failure of it throws as
  * before. The send runs after it, and its failure is swallowed: the save is
  * durable, and the reconcile and the poll read the feed without the hint.
+ *
+ * `held` commits a change with no hint. A workspace in `sent` gets its hint
+ * also when this transaction did not change it.
  */
-export async function commitWithHints(client: pg.PoolClient): Promise<void> {
+export async function commitWithHints(
+  client: pg.PoolClient,
+  {
+    held = false,
+    sent = null,
+  }: { readonly held?: boolean; readonly sent?: string | null } = {},
+): Promise<void> {
   const answer = await queryBatch(client, [
     `select current_setting('${syncHintsSetting}', true) as mark`,
     'commit',
   ]);
-  const workspaceIds = markedWorkspaces(markOf(answer));
+  if (held) return;
+  const marked = markedWorkspaces(markOf(answer));
+  const workspaceIds =
+    sent === null || marked.includes(sent) ? marked : [...marked, sent];
   if (workspaceIds.length === 0) return;
   try {
     await client.query(hintStatement(workspaceIds));

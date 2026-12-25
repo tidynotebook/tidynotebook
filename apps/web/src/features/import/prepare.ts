@@ -20,6 +20,7 @@ import {
   type WikiResolver,
 } from '@tidynotebook/markdown';
 import { decodeText } from '../../lib/decode-text.ts';
+import { partsOf } from './markdown-parts.ts';
 import { maxPicturePixels, pictureFacts } from './picture-facts.ts';
 import {
   namesFrom,
@@ -126,9 +127,10 @@ function parses(text: string): boolean {
   }
 }
 
-/** The parts of a note that stand alone. Most notes have only one. */
-function partsOf(text: string, breaks: readonly number[] = []): string[] {
-  return [0, ...breaks].map((from, index) => text.slice(from, breaks[index]));
+/** The parts of a note that its source divided. */
+function* partsAt(text: string, breaks: readonly number[]) {
+  for (const [index, from] of [0, ...breaks].entries())
+    yield { text: text.slice(from, breaks[index]), isRead: false };
 }
 
 /** The names of the pictures whose ending changes. */
@@ -260,14 +262,16 @@ export async function prepareImport(
     if (text.includes('\0')) return 'damaged';
     const { entry, origin, breaks } = file.source;
     const parts: string[] = [];
-    for (const part of partsOf(text, breaks)) {
+    for await (const { text: part, isRead } of breaks === undefined
+      ? partsOf(text, breathe)
+      : partsAt(text, breaks)) {
       const linked = linkedText(
         part,
         file,
         links.get(origin) ?? new Map(),
         resolvers.get(origin) ?? (() => null),
       );
-      if (!parses(linked)) return 'limits';
+      if (!(isRead && linked === part) && !parses(linked)) return 'limits';
       parts.push(linked);
       await breathe();
     }

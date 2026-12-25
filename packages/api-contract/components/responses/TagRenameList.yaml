@@ -1,0 +1,5 @@
+description: The renames of a tag in this workspace.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TagRenameList.yaml'

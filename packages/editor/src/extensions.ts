@@ -55,6 +55,7 @@ import { codeControls } from './code-controls.ts';
 import { slashMenuCompletion } from './slash-menu.ts';
 import { choicesAsOwnSteps } from './completion-step.ts';
 import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
+import { breakAfterSelection } from './break-after-selection.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
 import { foldControl } from './fold-control.ts';
@@ -130,6 +131,7 @@ export function editorCommands(): Extension {
     // The fence openers that the person typed, so Enter closes a fence typed
     // above text and leaves a fence of code alone.
     typedFenceOpeners,
+    breakAfterSelection,
     // A marker that Enter wrote takes the same marker typed by hand.
     typedMarkers(),
     // A closing brace goes back to the indentation of its block.

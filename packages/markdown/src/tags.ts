@@ -444,18 +444,29 @@ export type TagRename = {
   readonly text: string;
   /** The number of places that changed. */
   readonly count: number;
+  /** The places that changed, as ranges of the source in their order. */
+  readonly edits: readonly {
+    readonly offset: number;
+    readonly length: number;
+    readonly text: string;
+  }[];
   /**
    * Why the note stays as it is: a tag below the renamed one gets too long, or
    * the new text would not read as the new tags or an address would change. A
-   * note over the limits of the parser, before or after, is `unclear` too.
+   * note over the limits of the parser, before or after, is `unclear` too. A
+   * tag of one character in the front matter is `front-matter`: an edit cannot
+   * keep it apart from text that another device adds beside it, and the same
+   * is true for a new name of one character and its undo.
    */
-  readonly problem: 'too-long' | 'unclear' | null;
+  readonly problem: 'too-long' | 'unclear' | 'front-matter' | null;
   /**
    * The front matter values that can name the tag in a form that this module
    * does not read. They stay as they are.
    */
   readonly unread: readonly SourceRange[];
 };
+
+const isOneCharacter = (text: string): boolean => /^.$/u.test(text);
 
 /**
  * The note with the tag `from` renamed to `to`, and with each tag below it
@@ -465,7 +476,13 @@ export type TagRename = {
 export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const read = readInLimits(source);
   if (read === null)
-    return { text: source, count: 0, problem: 'unclear', unread: [] };
+    return {
+      text: source,
+      count: 0,
+      edits: [],
+      problem: 'unclear',
+      unread: [],
+    };
   const { tags, unread: values, addresses } = read;
   // An escape or an alias can name each tag.
   const unread = values.filter((range) => {
@@ -475,6 +492,7 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const stays = (problem: TagRename['problem']): TagRename => ({
     text: source,
     count: 0,
+    edits: [],
     problem,
     unread,
   });
@@ -482,7 +500,7 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
   const keys: string[] = [];
   let text = '';
   let at = 0;
-  let count = 0;
+  const edits: { offset: number; length: number; text: string }[] = [];
   for (const tag of tags) {
     const { range } = tag;
     const name = tagWithin(tag.key, from.key)
@@ -491,17 +509,30 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
     keys.push(tagKey(name));
     if (name === tag.name) continue;
     if (name.normalize('NFC').length > tagMaxLength) return stays('too-long');
+    if (
+      tag.place === 'front-matter' &&
+      (isOneCharacter(source.slice(range.from, range.to)) ||
+        isOneCharacter(name))
+    )
+      return stays('front-matter');
     text += source.slice(at, range.from) + name;
     at = range.to;
-    count += 1;
+    // With the `#`, the range of the shortest tag has two characters, and an
+    // edit needs a place inside its range to stay apart from other work.
+    const mark = tag.place === 'text' ? '#' : '';
+    edits.push({
+      offset: range.from - mark.length,
+      length: range.to - range.from + mark.length,
+      text: mark + name,
+    });
   }
-  if (count === 0) return stays(null);
+  if (edits.length === 0) return stays(null);
   text += source.slice(at);
   const now = readInLimits(text);
   return now?.tags.length === keys.length &&
     now.tags.every((tag, index) => tag.key === keys[index]) &&
     now.addresses.length === addresses.length &&
     now.addresses.every((address, index) => address === addresses[index])
-    ? { text, count, problem: null, unread }
+    ? { text, count: edits.length, edits, problem: null, unread }
     : stays('unclear');
 }

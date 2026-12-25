@@ -96,6 +96,9 @@ function fakeStore(
     archiveImports: () => {
       throw new Error('No archive import is expected.');
     },
+    tagRenames: () => {
+      throw new Error('No archive import is expected.');
+    },
     receipt: () => Promise.resolve(null),
     heads: () => Promise.resolve(new Map()),
     headStates: () => Promise.resolve(new Map()),

@@ -19,6 +19,7 @@ BEGIN
     'notification_attempts', 'notification_deliveries', 'reminder_schedule',
     'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
     'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links', 'note_tags',
+    'tag_rename_notes', 'tag_renames',
     'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',

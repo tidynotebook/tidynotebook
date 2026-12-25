@@ -1,0 +1,42 @@
+post:
+  operationId: stepTagRename
+  summary: Do the next step of a rename or of its undo.
+  description: >-
+    Changes some notes and gives the state after them. Send it again until the
+    state is renamed or undone. Each note is one save with its own version in
+    the history. A step that does not fit the state changes nothing. After a
+    failure, such as a full storage, the notes before it stay changed, and the
+    next step goes on after them. In a full storage, an undo can use as many
+    bytes as its rename used. When the notes are much larger now, the answer has
+    the code tag_rename_storage. Free some storage, and send the step again.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/RenameId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/TagRenameStep.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/TagRename.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '409':
+      $ref: '../components/responses/Conflict.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '422':
+      $ref: '../components/responses/UnprocessableContent.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

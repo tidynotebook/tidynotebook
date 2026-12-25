@@ -1,0 +1,5 @@
+description: The rename after the request.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TagRename.yaml'

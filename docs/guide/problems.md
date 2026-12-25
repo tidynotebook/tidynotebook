@@ -316,6 +316,40 @@ The account keeps as many API keys as it may.
 
 Revoke a key that you do not use.
 
+### `tag_rename_open`
+
+Another rename of a tag is not complete in this workspace.
+
+Go on with that rename or undo it. Then start the new one.
+
+### `tag_rename_limit`
+
+This workspace has as many renames of tags to undo as it may.
+
+A rename leaves this list seven days after it ended. Undo one that you do not
+need, or start the new one later.
+
+### `tag_rename_newer`
+
+A newer rename changed the same tag in the same notes.
+
+Undo the newer rename first. Then undo this one.
+
+### `tag_rename_storage`
+
+The storage is full, and this undo needs more than its rename used.
+
+The notes are much larger now than at the time of the rename. Free some storage,
+or get more. Then go on with the undo. The notes that have the old tag again
+keep it.
+
+### `tags_unread`
+
+The server did not read the tags of each note yet.
+
+This is normal after an update of the server. Wait some seconds, and send the
+request again.
+
 ### `theme_limit`
 
 The account keeps as many imported themes as it may.

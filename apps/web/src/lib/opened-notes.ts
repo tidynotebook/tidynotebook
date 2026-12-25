@@ -4,6 +4,7 @@
  * The search ranks these notes a little higher, and a list can offer them for
  * a quick return. The record stays in the browser: no server reads it.
  */
+import { forgetRecords, type RecordStorage } from './account-records.ts';
 import { memberSettingsKey } from './member-settings.ts';
 import { readStored, writeStored } from '../app/stored-value.ts';
 
@@ -17,7 +18,7 @@ export type OpenedNote = {
 /** The opened notes by file, the last opened first. */
 export type OpenedNotes = ReadonlyMap<string, OpenedNote>;
 
-const prefix = 'notesapp.opened-notes:';
+const name = 'opened-notes';
 
 const mostNotes = 200;
 
@@ -25,7 +26,7 @@ const mostNotes = 200;
 const sameOpenMs = 60_000;
 
 const keyOf = (accountId: string, workspaceId: string): string =>
-  memberSettingsKey('opened-notes', accountId, workspaceId);
+  memberSettingsKey(name, accountId, workspaceId);
 
 /** Reads a stored record. A record of another shape is no record. */
 export function parseOpenedNotes(stored: string | null): OpenedNotes {
@@ -97,28 +98,12 @@ export function recordOpenedNote(
   );
 }
 
-type RecordStorage = Pick<Storage, 'length' | 'key' | 'removeItem'>;
-
-function forget(
-  storage: RecordStorage,
-  goes: (accountId: string) => boolean,
-): void {
-  const keys = Array.from({ length: storage.length }, (_, at) =>
-    storage.key(at),
-  );
-  for (const key of keys) {
-    if (key === null || !key.startsWith(prefix)) continue;
-    if (goes(key.slice(prefix.length).split(':')[0] ?? ''))
-      storage.removeItem(key);
-  }
-}
-
 /** Forgets the opened notes of one account. */
 export function forgetOpenedNotes(
   accountId: string,
   storage: RecordStorage = window.localStorage,
 ): void {
-  forget(storage, (owner) => owner === accountId);
+  forgetRecords(name, storage, (owner) => owner === accountId);
 }
 
 /** Forgets the opened notes of each account but the signed in one, `null` for none. */
@@ -126,5 +111,5 @@ export function forgetIdleOpenedNotes(
   signedIn: string | null,
   storage: RecordStorage = window.localStorage,
 ): void {
-  forget(storage, (owner) => owner !== signedIn);
+  forgetRecords(name, storage, (owner) => owner !== signedIn);
 }
