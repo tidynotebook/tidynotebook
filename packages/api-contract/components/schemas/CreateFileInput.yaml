@@ -1,5 +1,7 @@
 type: object
-description: The identifiers, the path, and the first content of a new file.
+description: >-
+  The identifiers, the path, and the first content of a new file. Give
+  either `text` or `document`.
 additionalProperties: false
 required:
   - fileId
@@ -7,7 +9,6 @@ required:
   - mutationId
   - deviceId
   - path
-  - document
 properties:
   fileId:
     allOf:
@@ -33,6 +34,12 @@ properties:
     allOf:
       - $ref: './FilePath.yaml'
     description: Path of the new note, which must end in .md.
+  text:
+    allOf:
+      - $ref: './MarkdownText.yaml'
+    description: >-
+      The Markdown of the note, for a program that keeps no document of its
+      own.
   document:
     allOf:
       - $ref: './DocumentSave.yaml'
