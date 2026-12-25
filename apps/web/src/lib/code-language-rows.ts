@@ -10,11 +10,18 @@ export function codeLanguageRows(chosen: {
   readonly plain: boolean;
 }) {
   return [
-    { id: 'plain', label: 'Plain text', name: null, selected: chosen.plain },
-    ...byLabel.map(({ name, label }) => ({
+    {
+      id: 'plain',
+      label: 'Plain text',
+      name: null,
+      keywords: ['text', 'txt'],
+      selected: chosen.plain,
+    },
+    ...byLabel.map(({ name, label, aliases, extensions }) => ({
       id: name,
       label,
       name,
+      keywords: [name, ...aliases, ...extensions],
       selected: name === chosen.current,
     })),
   ];
