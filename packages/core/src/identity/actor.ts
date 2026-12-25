@@ -56,6 +56,13 @@ export const verifiedActorMark: unique symbol = Symbol(
 );
 
 /**
+ * A writer that is no app: a person with a session of the application, or the
+ * server for its own work. Only they can change a folder that apps can only
+ * read.
+ */
+export type DirectWriter = 'person' | 'server';
+
+/**
  * An authenticated account and its verified grants.
  *
  * The grants are the scope that the transport proved. The current role comes
@@ -67,6 +74,8 @@ export type Actor = {
   readonly grants: readonly Grant[];
   /** The consent of the connected app that acts for the account. */
   readonly appGrantId?: string;
+  /** Who acts. An actor that states nobody counts as an app. */
+  readonly actsAs?: DirectWriter;
   readonly [verifiedActorMark]: true;
 };
 
@@ -114,7 +123,7 @@ const knownActions: readonly Action[] = roleActions.owner;
 export function verifyActor(
   accountId: string,
   grants: readonly StoredGrant[],
-  appGrantId?: string,
+  writer: Pick<Actor, 'appGrantId' | 'actsAs'> = {},
 ): Result<Actor> {
   if (accountId.length === 0) return fail('forbidden');
   const copied: Grant[] = [];
@@ -131,9 +140,20 @@ export function verifyActor(
   return ok({
     accountId,
     grants: copied,
-    ...(appGrantId === undefined ? {} : { appGrantId }),
+    ...(writer.appGrantId === undefined
+      ? {}
+      : { appGrantId: writer.appGrantId }),
+    ...(writer.actsAs === undefined ? {} : { actsAs: writer.actsAs }),
     [verifiedActorMark]: true,
   });
+}
+
+/**
+ * Whether an app acts: a connected app, an API key, or any other way in that
+ * did not state a person or the server.
+ */
+export function actsAsApp(actor: Actor): boolean {
+  return actor.actsAs === undefined || actor.appGrantId !== undefined;
 }
 
 /**

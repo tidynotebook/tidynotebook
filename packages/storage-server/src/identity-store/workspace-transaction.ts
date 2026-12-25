@@ -56,6 +56,14 @@ export function workspaceTransaction(
       );
     },
 
+    async hasReadOnlyFolder(): Promise<boolean> {
+      const { rowCount } = await client.query(
+        'select 1 as one from read_only_folders where workspace_id = $1 limit 1',
+        [workspaceId],
+      );
+      return rowCount === 1;
+    },
+
     async destroy(): Promise<void> {
       // The delete removes every row of the workspace in one statement, so
       // it needs more than the limit of a standard request.

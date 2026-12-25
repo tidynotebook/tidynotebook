@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as pause } from 'node:timers/promises';
 import {
   actionsForRole,
+  addReadOnlyFolder,
   listHistory,
   verifyActor,
   type Actor,
@@ -233,6 +234,29 @@ void test('two servers read a note one time and change its links one time', asyn
   );
 });
 
+void test('the server changes the old links in a folder that apps can only read', async () => {
+  const { account, workspaceId, actor, notes } = await openWorkspace([
+    'Target',
+  ]);
+  const target = notes[0];
+  assert.ok(target);
+  const source = await writeNote(
+    store,
+    actor,
+    workspaceId,
+    'folder/source.md',
+    `[target](/notes/${target.fileId})`,
+  );
+  valueOf(await addReadOnlyFolder(store, actor, workspaceId, 'folder'));
+  const appGrantId = await connectApp(database, account, 'Assistant');
+  const app: Actor = { ...actor, appGrantId };
+  await openServer().refreshNotes(app, workspaceId);
+  assert.deepEqual(
+    (await versionsOf(workspaceId, source)).map(({ markdown }) => markdown),
+    [`[target](/notes/${target.fileId})`, '[target](../0.md)'],
+  );
+});
+
 void test('a server leaves a workspace that another server reads, and looks again soon', async () => {
   const { workspaceId, actor } = await openWorkspace(['One']);
   await setRule(workspaceId, 3, 'old');
@@ -350,7 +374,7 @@ void test('a restored old backup gets its rows and its links', async () => {
     verifyActor(
       actor.accountId,
       [{ workspaceId, actions: ['read', 'write'] }],
-      grantId,
+      { appGrantId: grantId },
     ),
   );
   await openServer().refreshNotes(app, workspaceId);

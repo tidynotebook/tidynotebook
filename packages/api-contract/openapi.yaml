@@ -318,6 +318,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_template-settings.yaml'
   /api/workspaces/{workspaceId}/favorites:
     $ref: './paths/api_workspaces_workspaceId_favorites.yaml'
+  /api/workspaces/{workspaceId}/read-only-folders:
+    $ref: './paths/api_workspaces_workspaceId_read-only-folders.yaml'
   /legal/{document}:
     $ref: './paths/legal_document.yaml'
   /published/{token}:
@@ -486,6 +488,8 @@ components:
       $ref: './components/requestBodies/TemplateSettingsUpdate.yaml'
     FavoriteChanges:
       $ref: './components/requestBodies/FavoriteChanges.yaml'
+    ReadOnlyFolderInput:
+      $ref: './components/requestBodies/ReadOnlyFolderInput.yaml'
     WorkspaceName:
       $ref: './components/requestBodies/WorkspaceName.yaml'
     NewWorkspace:
@@ -607,6 +611,10 @@ components:
       $ref: './components/responses/TemplateSettings.yaml'
     Favorites:
       $ref: './components/responses/Favorites.yaml'
+    ReadOnlyFolders:
+      $ref: './components/responses/ReadOnlyFolders.yaml'
+    ReadOnlyFolderLimit:
+      $ref: './components/responses/ReadOnlyFolderLimit.yaml'
     Workspace:
       $ref: './components/responses/Workspace.yaml'
     WorkspaceList:
@@ -946,6 +954,12 @@ components:
       $ref: './components/schemas/FavoriteChange.yaml'
     FavoriteChanges:
       $ref: './components/schemas/FavoriteChanges.yaml'
+    ReadOnlyFolder:
+      $ref: './components/schemas/ReadOnlyFolder.yaml'
+    ReadOnlyFolderInput:
+      $ref: './components/schemas/ReadOnlyFolderInput.yaml'
+    ReadOnlyFolders:
+      $ref: './components/schemas/ReadOnlyFolders.yaml'
     Account:
       $ref: './components/schemas/Account.yaml'
     LiveNoteJoin:

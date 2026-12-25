@@ -582,16 +582,14 @@ export {
 export * from './templates/settings.ts';
 export * from './favorites/model.ts';
 export * from './favorites/service.ts';
-export type {
-  DailyNoteLayout,
-  DailyNoteLayoutProblem,
-} from './daily-notes/path.ts';
+export * from './read-only-folders/service.ts';
 export {
-  dailyNoteDate,
-  dailyNoteLayoutProblem,
-  dailyNotePath,
-  defaultDailyNoteLayout,
-} from './daily-notes/path.ts';
+  readOnlyFolderIn,
+  readOnlyFor,
+  type ReadOnlyFolder,
+  type ReadOnlyFolderRepository,
+} from './files/read-only.ts';
+export * from './daily-notes/path.ts';
 export {
   isTemplateNote,
   readDailyNoteSettings,
