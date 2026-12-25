@@ -49,6 +49,7 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 import { takeParked } from './parked-retry.ts';
+import { renameUnsentNote } from './unsent-name.ts';
 
 export type QueueSlice = Pick<
   LocalStore,
@@ -60,6 +61,7 @@ export type QueueSlice = Pick<
   | 'discardQueueEntry'
   | 'takeParked'
   | 'reparentQueueEntry'
+  | 'renameUnsentNote'
   | 'acknowledge'
   | 'listLocalConflicts'
 >;
@@ -560,6 +562,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
 
     takeParked: (...args) => takeParked(ctx, ...args),
 
+    renameUnsentNote: (...args) => renameUnsentNote(ctx, ...args),
+
     async reparentQueueEntry(
       accountId: string,
       mutationId: string,
@@ -583,12 +587,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             },
           };
           await tables.queue.put(next);
-          changes.push({
-            accountId,
-            workspaceId: entry.workspaceId,
-            fileId: entry.input.revisions[0]?.fileId ?? null,
-            kind: 'queue',
-          });
+          changes.push(queueChange(entry));
           return entryOf(next);
         }),
       );

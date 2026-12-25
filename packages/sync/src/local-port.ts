@@ -1132,6 +1132,24 @@ export type LocalStore = {
   ): Promise<QueueEntry | null>;
 
   /**
+   * Gives a note that the server never took another path, in place.
+   *
+   * Each save of the note that waits takes the path, with its version, the
+   * file and each working copy that had a path of those saves. No version is
+   * written, so words that no version holds stay unsaved work. The saves lose
+   * their frozen digests. The caller knows that the server refused them.
+   *
+   * Answers `false` and changes nothing when the server holds the note or no
+   * save of it waits.
+   */
+  renameUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    fileId: string,
+    toPath: string,
+  ): Promise<boolean>;
+
+  /**
    * Applies one server answer to every mutation that it accepted.
    *
    * `results` holds one result for each mutation of the sent request, in queue

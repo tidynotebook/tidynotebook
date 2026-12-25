@@ -44,6 +44,7 @@ import {
   settleByReceipt,
   settleSentBatches,
 } from './held-saves.ts';
+import { giveFreeNames } from './name-in-use.ts';
 import { sendUntilAnswer, sendWithRetry } from './send.ts';
 import {
   afterFailure,
@@ -195,6 +196,11 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
+  /**
+   * Whether the name of a note says what the note is, as the date of a daily
+   * note does. Such a note never takes another name by itself.
+   */
+  readonly keepsName?: ((path: string) => boolean) | undefined;
 };
 
 /**
@@ -204,6 +210,9 @@ export type SyncContext = {
  */
 export type PushOutcome =
   'done' | 'held' | 'deferred' | 'paused' | 'access-lost';
+
+/** `renamed` means that refused notes have a free name now and can go again. */
+type Submitted = PushOutcome | 'renamed';
 
 /**
  * Brings the local accepted state up to date.
@@ -430,7 +439,7 @@ async function recoverStaleHead(
   entry: QueueEntry,
   problem: Problem,
   failures: PassFailures,
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
   const files = refusedFiles(entry, problem);
@@ -637,6 +646,10 @@ export async function pushQueue(
             failures,
           );
     if (sent === 'done') break;
+    if (sent === 'renamed') {
+      if (failures.tried.size > 0) pushed = 'held';
+      continue;
+    }
     if (sent !== 'held') return sent;
     pushed = 'held';
   }
@@ -656,7 +669,7 @@ export async function pushQueue(
       failures,
     );
     if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done') return sent;
+    else if (sent !== 'done' && sent !== 'renamed') return sent;
   }
 }
 
@@ -723,7 +736,7 @@ async function submitBatch(
   pull: PullChanges,
   batch: readonly QueueEntry[],
   failures: PassFailures,
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const first = batch[0];
   if (first === undefined) return 'done';
   const body = batchBody(workspaceId, first, batch);
@@ -753,6 +766,9 @@ async function submitBatch(
     if (isLockedRefusal(outcome.problem))
       ctx.announce({ kind: 'account-locked' });
     if (action === 'leave') return 'done';
+    const queue = { local, accountId, workspaceId, ctx, failures, pull };
+    const named = await giveFreeNames(queue, batch, outcome.problem);
+    if (named !== 'refused') return named;
   }
   let pushed: PushOutcome = 'done';
   for (const { input } of batch) {
@@ -804,7 +820,7 @@ async function submitSingle(
   options: {
     readonly recoverStale: boolean;
   } = { recoverStale: true },
-): Promise<PushOutcome> {
+): Promise<Submitted> {
   const input = entry.input;
   const queue = { local, accountId, workspaceId, net, ctx, failures };
   const before = await settleSentBatches(queue, entry);
@@ -887,6 +903,12 @@ async function submitSingle(
       outcome.problem,
       failures,
     );
+  const named = await giveFreeNames(
+    { ...queue, pull },
+    [entry],
+    outcome.problem,
+  );
+  if (named !== 'refused') return named;
   await parkRefusedSave(
     local,
     accountId,

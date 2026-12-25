@@ -33,6 +33,8 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
+import { isDailyNotePath } from '../lib/daily-note.ts';
+import { readKeptSetting } from '../lib/member-settings.ts';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;
@@ -203,6 +205,19 @@ function tableChanged(
     : table.note(message, now);
 }
 
+/** Creates an engine that knows the daily notes of the member. */
+const createTabEngine: typeof createSyncEngine = (
+  store,
+  accountId,
+  workspaceId,
+  options,
+) =>
+  createSyncEngine(store, accountId, workspaceId, {
+    ...options,
+    keepsName: (path) =>
+      isDailyNotePath(path, accountId, workspaceId, readKeptSetting),
+  });
+
 /** Starts the notices of one tab. */
 export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   const wakes = new Map<string, Set<() => void>>();
@@ -361,7 +376,7 @@ export function startTabNotices(deps: TabNoticeDependencies): TabNotices {
   beat();
 
   return {
-    createEngine: createSyncEngine,
+    createEngine: createTabEngine,
     gate: keeper.gate,
     sendLive: (message) => {
       if (stopped) return;

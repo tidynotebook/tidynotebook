@@ -112,6 +112,9 @@ function queueOnDemand(ctx: LocalStoreContext): QueueSlice {
     async reparentQueueEntry(...args) {
       return (await load()).reparentQueueEntry(...args);
     },
+    async renameUnsentNote(...args) {
+      return (await load()).renameUnsentNote(...args);
+    },
     async acknowledge(...args) {
       return (await load()).acknowledge(...args);
     },

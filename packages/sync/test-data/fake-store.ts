@@ -370,6 +370,37 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(moved);
   }
 
+  renameUnsentNote(
+    _account: string,
+    _workspace: string,
+    fileId: string,
+    toPath: string,
+  ): Promise<boolean> {
+    let isRenamed = false;
+    for (const [mutationId, entry] of this.entries) {
+      if (
+        entry.state === 'conflict' ||
+        !entry.input.revisions.some((revision) => revision.fileId === fileId)
+      )
+        continue;
+      isRenamed = true;
+      this.entries.set(mutationId, {
+        ...entry,
+        state: 'pending',
+        digest: null,
+        input: {
+          ...entry.input,
+          revisions: entry.input.revisions.map((revision) =>
+            revision.fileId === fileId
+              ? { ...revision, path: toPath }
+              : revision,
+          ),
+        },
+      });
+    }
+    return Promise.resolve(isRenamed);
+  }
+
   /** Moved saves of release 0.4, and how placement answers. */
   legacy: LegacySave[] = [];
   settled: { readonly mutationId: string; readonly receipt: LegacyReceipt }[] =

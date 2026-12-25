@@ -537,3 +537,30 @@ await test('a deletion during a second version of the same words gets a version'
   assert.ok(id);
   assert.equal(await store.readRevisionText(...place, id), 'Te');
 });
+
+for (const fileId of ['note', 'fresh'])
+  await test(`a move of the ${fileId} note leaves its unsaved words to the next version`, async (t) => {
+    const { store, draft } = await openNote(t);
+    const words = {
+      ...draft('Other words'),
+      fileId,
+      workingCopyId: 'tab',
+      ...(fileId === 'fresh' && { baseRevisionId: null }),
+    };
+    await store.saveDraft(words);
+    await store.moveFiles(...place, [{ fileId, toPath: 'New.md' }]);
+    const held = await store.readFileSaveSnapshot(...place, fileId);
+    assert.equal(held.hasUncheckpointedDraft, true);
+    assert.equal(
+      (await store.readCachedNote(...place, fileId))?.text,
+      'Other words',
+    );
+    const saved = await store.checkpoint(
+      { ...words, path: 'New.md', sequence: words.sequence + 1 },
+      null,
+      'text',
+    );
+    const content = saved?.input.revisions[0]?.content;
+    assert.ok(content?.kind === 'markdown');
+    assert.notEqual(content.document.work.kind, 'none');
+  });

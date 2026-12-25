@@ -15,6 +15,7 @@ import {
   dailyNoteDate,
   dailyNoteLayoutProblem,
   dailyNotePath,
+  defaultDailyNoteLayout,
   type CalendarDate,
   type DailyNoteLayout,
   type DailyNoteLayoutProblem,
@@ -22,7 +23,7 @@ import {
   type StartView,
 } from '@tidynotebook/core';
 import type { CalendarMonth } from './calendar-month.ts';
-import { cachedObject } from './member-settings.ts';
+import { cachedObject, memberSettingsKey } from './member-settings.ts';
 import { baseNameOf, displayNoteName, folderOf } from './note-name.ts';
 
 /** The date of an instant in the calendar of this device. */
@@ -240,6 +241,21 @@ export function parseCachedSettings(
   // server would not store is no copy of an answer.
   if (typeof folder !== 'string' || typeof format !== 'string') return null;
   return { templateFileId, openOnStart, folder, format };
+}
+
+/**
+ * Whether a path is the path of a daily note, by the settings that this device
+ * keeps. The default layout answers while it keeps none.
+ */
+export function isDailyNotePath(
+  path: string,
+  accountId: string,
+  workspaceId: string,
+  readSetting: (key: string) => string | null,
+): boolean {
+  const key = memberSettingsKey(dailyNoteSettingsName, accountId, workspaceId);
+  const layout = parseCachedSettings(readSetting(key));
+  return dailyNoteDate(path, layout ?? defaultDailyNoteLayout) !== null;
 }
 
 /**
