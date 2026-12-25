@@ -6,16 +6,10 @@ import {
   Inline,
   Inset,
   Button,
-  buttonClassName,
   CloseIcon,
-  CopyIcon,
   Dialog,
-  DownloadIcon,
-  ArrowRightIcon,
   ZoomInIcon,
   ZoomOutIcon,
-  Menu,
-  MoreIcon,
   usePhonePicker,
 } from '@tidynotebook/ui';
 
@@ -49,12 +43,9 @@ import {
 import type { ImageOpenRequest } from '@tidynotebook/editor';
 
 import {
-  actionNeedsPicture,
   closesOnRelease,
   fitZoom,
-  imageActionLabels,
   imageActionMessages,
-  imageActions,
   imageDownloadName,
   imageTitle,
   lowestZoom,
@@ -69,6 +60,7 @@ import {
   type ImageAction,
   type ImageSize,
 } from '../../lib/image-viewer.ts';
+import { ImageViewerActions } from './image-viewer-actions.tsx';
 import { canCopyImage, copyPngImage, copyText } from '../../platform.ts';
 
 /** The viewer of one picture, or nothing while no picture is open. */
@@ -196,13 +188,6 @@ function saveAs(url: string, name: string): void {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-}
-
-/** The icon of one action. */
-function actionIcon(action: ImageAction): ReactNode {
-  if (action === 'download') return <DownloadIcon />;
-  if (action === 'open') return <ArrowRightIcon />;
-  return <CopyIcon />;
 }
 
 /** The room inside the padding of one element. */
@@ -556,12 +541,16 @@ function ImageViewerBody({
   // The zoom means nothing until the picture states its size, so the tools
   // wait for it and no percentage shows that the picture does not have.
   const idle = failed || natural === null;
-  const remove = () => {
-    if (image?.remove?.() === true) {
-      onRemoved?.();
-      onClose();
-    } else setMessage('This image changed. Open it again.');
+  const closeAfter = (written: boolean | undefined): boolean => {
+    if (written === true) onClose();
+    else setMessage('This image changed. Open it again.');
+    return written === true;
   };
+  const remove = () => {
+    if (closeAfter(image?.remove?.())) onRemoved?.();
+  };
+  const resize = (width: number | null) =>
+    void closeAfter(image?.resize?.(width));
 
   return (
     <div
@@ -680,74 +669,15 @@ function ImageViewerBody({
           >
             Fit
           </Button>
-          {image !== null && phone ? (
-            <Menu
-              phoneSheet
-              label="Image actions"
-              icon={<MoreIcon />}
-              items={[
-                ...imageActions(image.external).map((action) => ({
-                  id: action,
-                  label: imageActionLabels[action],
-                  icon: actionIcon(action),
-                  disabled: actionNeedsPicture(action) && idle,
-                  onSelect: () => {
-                    if (action === 'open')
-                      window.open(image.url, '_blank', 'noopener,noreferrer');
-                    else run(action);
-                  },
-                })),
-                ...(image.remove === undefined
-                  ? []
-                  : [
-                      {
-                        id: 'remove',
-                        label: 'Remove image',
-                        danger: true,
-                        group: 'remove',
-                        onSelect: remove,
-                      },
-                    ]),
-              ]}
+          {image === null ? null : (
+            <ImageViewerActions
+              image={image}
+              phone={phone}
+              idle={idle}
+              run={run}
+              onRemove={remove}
+              onResize={resize}
             />
-          ) : image === null ? null : (
-            imageActions(image.external).map((action) =>
-              action === 'open' ? (
-                <a
-                  key={action}
-                  className={buttonClassName({
-                    variant: 'ghost',
-                    size: 'compact',
-                    iconOnly: true,
-                  })}
-                  href={image.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  referrerPolicy="no-referrer"
-                  aria-label={imageActionLabels[action]}
-                  data-tooltip={imageActionLabels[action]}
-                >
-                  {actionIcon(action)}
-                </a>
-              ) : (
-                <IconButton
-                  key={action}
-                  variant="ghost"
-                  label={imageActionLabels[action]}
-                  tooltip={imageActionLabels[action]}
-                  glyph={actionIcon(action)}
-                  disabled={actionNeedsPicture(action) && idle}
-                  onClick={() => {
-                    run(action);
-                  }}
-                />
-              ),
-            )
-          )}
-          {phone || image?.remove === undefined ? null : (
-            <Button variant="ghost" size="compact" onClick={remove}>
-              Remove
-            </Button>
           )}
         </Toolbar>
       </div>
