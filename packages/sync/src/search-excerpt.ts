@@ -17,6 +17,8 @@ import { typingErrors } from './typing-errors.ts';
 /** How much text an excerpt shows, and how much of it sits before the match. */
 const excerptLength = 240;
 const excerptLead = 60;
+/** An excerpt in a list of many places of one note is shorter. */
+const listExcerptLength = 160;
 
 /** The most places that one excerpt compares. */
 const mostPlaces = 400;
@@ -150,21 +152,23 @@ function placesInText(
   return found;
 }
 
-/** An excerpt around the best place of a note, with every match marked. */
-export function excerptOf(
+/** Where the excerpt of a place starts, with some text before the place. */
+function startBefore(folded: string, place: number): number {
+  const from = Math.max(0, place - excerptLead);
+  if (from === 0) return 0;
+  // The excerpt starts with a whole word when one starts before the match.
+  const space = folded.indexOf(' ', from);
+  return space >= 0 && space < place ? space + 1 : from;
+}
+
+/** The text between two places of the folded text, with every match marked. */
+function excerptBetween(
   text: string,
   folded: string,
-  parts: readonly QueryPart[],
+  places: readonly Place[],
+  from: number,
+  to: number,
 ): readonly ExcerptPart[] {
-  const places = placesOf(folded, parts);
-  const best = bestPlace(places);
-  let from = best === undefined ? 0 : Math.max(0, best - excerptLead);
-  if (from > 0) {
-    // The excerpt starts with a whole word when one starts before the match.
-    const space = folded.indexOf(' ', from);
-    if (best !== undefined && space >= 0 && space < best) from = space + 1;
-  }
-  const to = Math.min(folded.length, from + excerptLength);
   const marks: [number, number][] = [];
   for (const place of places) {
     if (place.from < from || place.from >= to) continue;
@@ -199,4 +203,44 @@ export function excerptOf(
   if (at < end) shown.push({ text: text.slice(at, end), marked: false });
   if (end < text.length) shown.push({ text: '...', marked: false });
   return shown;
+}
+
+/** An excerpt around the best place of a note, with every match marked. */
+export function excerptOf(
+  text: string,
+  folded: string,
+  parts: readonly QueryPart[],
+): readonly ExcerptPart[] {
+  const places = placesOf(folded, parts);
+  const best = bestPlace(places);
+  const from = best === undefined ? 0 : startBefore(folded, best);
+  const to = Math.min(folded.length, from + excerptLength);
+  return excerptBetween(text, folded, places, from, to);
+}
+
+/** The places of one note, as a list of excerpts in the order of the note. */
+export type NoteExcerpts = {
+  readonly excerpts: readonly (readonly ExcerptPart[])[];
+  /** True when the note has more places than these excerpts show. */
+  readonly more: boolean;
+};
+
+/** Every place of a note, up to `most` excerpts. No place shows two times. */
+export function excerptsOf(
+  text: string,
+  folded: string,
+  parts: readonly QueryPart[],
+  most: number,
+): NoteExcerpts {
+  const places = placesOf(folded, parts);
+  const excerpts: (readonly ExcerptPart[])[] = [];
+  let end = 0;
+  for (const place of places) {
+    if (excerpts.length > 0 && place.from < end) continue;
+    if (excerpts.length === most) return { excerpts, more: true };
+    const from = Math.max(end, startBefore(folded, place.from));
+    end = Math.min(folded.length, from + listExcerptLength);
+    excerpts.push(excerptBetween(text, folded, places, from, end));
+  }
+  return { excerpts, more: false };
 }

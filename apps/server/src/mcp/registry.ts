@@ -10,6 +10,7 @@ import { taskTools } from './task-tools.ts';
 import { listChanges } from './change-tools.ts';
 import { withNoteBatch } from './note-batches.ts';
 import { publicationTools } from './publication-tools.ts';
+import { readNotes } from './read-notes.ts';
 import { readTools } from './read-tools.ts';
 import { record } from './read-support.ts';
 import { incrementalTools } from './incremental-tools.ts';
@@ -34,6 +35,8 @@ export type ContractCall = (
 export type ToolContext = {
   readonly call: ContractCall;
   readonly grantId?: string | undefined;
+  /** Whether nobody waits for the answer any more. */
+  readonly clientLeft?: (() => boolean) | undefined;
 };
 export type McpTool = {
   readonly definition: Tool;
@@ -88,6 +91,7 @@ export const retiredTools: ReadonlyMap<string, string> = new Map([
 export function createMcpTools(): readonly McpTool[] {
   return [
     ...readTools,
+    readNotes,
     ...noteWrites,
     ...incrementalTools,
     ...taskTools,
@@ -146,6 +150,7 @@ export function runTool(
   input: unknown,
   call: ContractCall,
   grantId?: string,
+  clientLeft?: () => boolean,
 ): Promise<CallToolResult> {
-  return tool.run(input, Object.freeze({ call, grantId }));
+  return tool.run(input, Object.freeze({ call, grantId, clientLeft }));
 }

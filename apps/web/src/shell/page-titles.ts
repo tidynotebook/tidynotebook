@@ -4,6 +4,7 @@ import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
 import { shareTitle } from '../pwa/app-entries.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
+import { searchTitle } from '../lib/search-address.ts';
 import { tagsTitle } from '../lib/tags-title.ts';
 import { notFoundTitle } from './not-found-title.ts';
 
@@ -20,6 +21,7 @@ export const pageTitles: PageTitles = {
   tasks: 'Tasks',
   notes: allNotesTitle,
   tags: tagsTitle,
+  search: searchTitle,
   trash: 'Trash',
   published: publishedLinksTitle,
   accounts: accountsTitle,

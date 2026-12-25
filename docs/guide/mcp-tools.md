@@ -24,6 +24,7 @@ with **Read and write** also has all the tools of **Read**.
 - `search_notes`: find notes by name or by text.
 - `list_backlinks`: list the notes that link to a note.
 - `list_note_history`: list the older versions of a note.
+- `read_notes`: read many notes or sections at one time, or only the headings.
 - `list_published_links`: list your published links.
 
 ### With read and write access to notes
