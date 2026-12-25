@@ -177,6 +177,36 @@ await test('an accepted save that the feed never brings gives one snapshot', asy
   assert.equal(store.snapshotFacts.length, 1);
 });
 
+/** A page with one change, as other devices send their work back too. */
+const pageAfter = (cursor: string): Changes => ({
+  ok: true,
+  value: {
+    changes: [{ file: null, purgedFileId: `file-${cursor}` }],
+    nextCursor: String(Number(cursor) + 1),
+    nextMark: `1-${String(Number(cursor) + 1)}`,
+  },
+});
+
+await test('one restore gives one snapshot, also when the feed goes on', async () => {
+  for (const lostSave of [false, true]) {
+    const store = storeAt('9');
+    store.marks.set(key, '1-old');
+    store.lostSave = lostSave;
+    const { network } = serverAt('12', (cursor, mark) => {
+      if (mark === '1-old' && !lostSave)
+        return refused(410, 'history_replaced');
+      return Number(cursor) >= 12 && Number(cursor) < 15
+        ? pageAfter(cursor)
+        : emptyPage(cursor, mark);
+    });
+    const { ctx } = contextOf({ checksReceipts: true });
+    const read = await pullPages(store, ...place, network, ctx);
+    assert.deepEqual(read, { outcome: 'done', more: false });
+    assert.equal(store.cursors.get(key), '15');
+    assert.equal(store.snapshotFacts.length, 1);
+  }
+});
+
 const waitingSave = (): ChangesetInput => ({
   workspaceId: place[1],
   mutationId: 'save',

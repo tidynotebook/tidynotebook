@@ -247,9 +247,9 @@ export async function pullPages(
     );
     if (read.outcome !== 'done') return { outcome: read.outcome, more: false };
     if (!read.more) {
-      if (feed.isRestored === true || !(await hasLostSave()))
+      if (feed.restore !== undefined || !(await hasLostSave()))
         return { outcome: 'done', more: false };
-      feed.isRestored = true;
+      feed.restore = 'waits';
     }
     // A save that waits goes first: the turn ends between two pages, and
     // the next pass pushes before it reads on.
@@ -302,8 +302,8 @@ type FeedReads = {
   limit: number;
   /** Whether the server refused the mark, as an older one does. */
   refusesMarks?: boolean;
-  /** Whether the server went back to an earlier state. */
-  isRestored?: boolean;
+  /** Present when the server went back to an earlier state: its snapshot. */
+  restore?: 'waits' | 'read';
 };
 
 /** One page of the feed, and whether it held changes. */
@@ -337,7 +337,7 @@ async function pullPage(
       states,
     );
   let base = await readCursor();
-  let cursor = feed.isRestored === true ? null : base;
+  let cursor = feed.restore === 'waits' ? null : base;
   let hasGap = false;
   for (let round = 0; round < 2; round += 1) {
     try {
@@ -352,7 +352,7 @@ async function pullPage(
           saveWaits,
           keepHeld,
           base,
-          feed.isRestored === true,
+          feed.restore === 'waits',
         );
         // A save that waits goes first, and a later pass stages a new plan
         // that keeps every revision this one read.
@@ -360,6 +360,7 @@ async function pullPage(
         if (fresh.status !== 'ready')
           return { outcome: fresh.status, more: false };
         cursor = fresh.cursor;
+        if (feed.restore === 'waits') feed.restore = 'read';
       }
       return await readFeed(cursor, 'compare');
     } catch (error: unknown) {
@@ -372,7 +373,7 @@ async function pullPage(
       ctx.announce({ kind: 'snapshot-restart', reason: error.reason });
       cursor = null;
       if (error.reason === replacedHistory) {
-        feed.isRestored = true;
+        feed.restore = 'waits';
         // Every device of the server finds the restore at the same time.
         await ctx.sleep(ctx.random() * restoreSpreadMs, ctx.signal);
       }
