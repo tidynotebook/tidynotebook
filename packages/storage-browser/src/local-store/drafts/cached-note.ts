@@ -254,6 +254,34 @@ function startedDocument(draft: DraftRow, document: NoteDocument): boolean {
   );
 }
 
+/** Whether `text` has each word of `held`, in the same order. */
+function hasWordsOf(text: string, held: string): boolean {
+  const words = text.split(/\s+/);
+  let next = 0;
+  for (const word of held.split(/\s+/)) {
+    if (word === '') continue;
+    next = words.indexOf(word, next) + 1;
+    if (next === 0) return false;
+  }
+  return true;
+}
+
+/**
+ * Whether the text of a draft would remove words of the document. The draft
+ * names no document state and builds on a new name or a restore of this device,
+ * so nothing tells whether the person removed the words or another device
+ * added them.
+ */
+const removesWords = (
+  draft: DraftRow,
+  { revisionId }: AcceptedHead,
+  document: NoteDocument | null,
+): boolean =>
+  document !== null &&
+  draft.documentVector == null &&
+  draftBase(draft) === revisionId &&
+  !hasWordsOf(draft.text, readDocumentText(document.bytes));
+
 /** How a draft stands against the document and the accepted head. */
 function standingOf(
   draft: DraftRow,
@@ -286,11 +314,12 @@ function standingOf(
   const stale =
     !merged &&
     live &&
-    !accepted.isLocal &&
-    base !== null &&
-    accepted.revisionId !== null &&
-    accepted.text !== null &&
-    base !== accepted.revisionId;
+    (accepted.isLocal
+      ? covered === null && removesWords(draft, accepted, document)
+      : base !== null &&
+        accepted.revisionId !== null &&
+        accepted.text !== null &&
+        base !== accepted.revisionId);
   return { covered, merged, stale };
 }
 
@@ -374,7 +403,11 @@ export async function readCachedNote(
     baseRevisionId: draftBase(draft),
     stale,
     ...(stale ? { draftText: draft.text } : {}),
-    acceptedText: stale ? accepted.text : null,
+    acceptedText: !stale
+      ? null
+      : accepted.isLocal && document !== null
+        ? readDocumentText(document.bytes)
+        : accepted.text,
     acceptedPath: accepted.path,
     acceptedRevisionId: accepted.revisionId,
   });
