@@ -4,9 +4,11 @@ import type { TaskRepeat } from '@tidynotebook/api-client';
 import type { StepChange } from '../../lib/task-steps.ts';
 import type { LineRanges } from './use-line-ranges.ts';
 
-/** The unsaved state of a row editor. */
+/** The unsaved state of a task editor. */
 export type RowDraft = {
-  original: Task;
+  /** The task at the start of the edit, or nothing for a new task. */
+  original?: Task | undefined;
+  workspaceId: string;
   line: string;
   description: string;
   date: string | null;
@@ -16,6 +18,23 @@ export type RowDraft = {
   ranges: LineRanges;
   repeat: TaskRepeat | null | undefined;
 };
+
+/** The draft of a task that the person did not change. */
+export const untouchedDraft = (
+  task: Pick<Task, 'workspaceId'> & Partial<Task>,
+  original?: Task,
+): RowDraft => ({
+  original,
+  workspaceId: task.workspaceId,
+  line: task.title ?? '',
+  description: task.description ?? '',
+  date: null,
+  time: null,
+  assignee: null,
+  priority: null,
+  ranges: { assigneeChoices: [], plain: [] },
+  repeat: undefined,
+});
 
 type ChangeSteps = (description: string) => StepChange;
 
@@ -40,7 +59,7 @@ export type KeptRowDraft = {
 
 /** The description of a draft, which takes the changes of the side panel. */
 export function draftDescription(
-  { original, description }: Pick<RowDraft, 'original' | 'description'>,
+  { original, description }: { original: Task; description: string },
   change: (original: Task, description: string) => void,
 ): DraftDescription {
   const refuses = (changed: StepChange) =>
@@ -79,7 +98,9 @@ export function useRowDraft(
   useEffect(() => {
     if (!kept || !draft) return;
     const target = kept.description;
-    target.current = draftDescription(draft, change);
+    const { original, description } = draft;
+    if (!original) return;
+    target.current = draftDescription({ original, description }, change);
     return () => {
       target.current = null;
     };
