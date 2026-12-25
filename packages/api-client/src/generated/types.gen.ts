@@ -16875,13 +16875,17 @@ export type ReturnTasksData = {
             reminders: Array<TaskReminder>;
             createdAt?: string;
             /**
-             * Completions of this task that the server does not have. The newest ones go first.
+             * All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.
              */
             completions: Array<{
                 id: Uuid;
                 occurrenceId: Uuid;
                 due: TaskDue | null;
                 completedAt: string;
+                /**
+                 * The numbers of the steps that the completion unchecked.
+                 */
+                checkedSteps?: Array<number>;
             }>;
             /**
              * Completions that the server has, and that somebody took back before the server lost its newer state.
@@ -16962,6 +16966,10 @@ export type ReturnTasksResponses = {
              */
             result: 'returned' | 'unchanged' | 'purged' | 'expired' | 'refused';
             task?: WorkspaceTask;
+            /**
+             * The sent texts that the task did not get, because somebody wrote a later text on the server.
+             */
+            conflicts?: Array<'title' | 'description'>;
             /**
              * The sent completions that the server has now.
              */

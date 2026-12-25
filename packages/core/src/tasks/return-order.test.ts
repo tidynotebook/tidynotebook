@@ -137,7 +137,8 @@ function changed(
         )
       : { task, completions, events };
   }
-  const due = { date: dayOf(below(8)), time: '10:00' };
+  const date = dayOf(below(8));
+  const due = below(3) === 0 ? { date } : { date, time: '10:00' };
   const reminder = task.reminders[0];
   const commands: [TaskCommand, ...TaskCommand[]] = [
     { kind: 'edit', fields: { title: pick(['One', 'Two', 'Three']) } },
@@ -240,7 +241,7 @@ function givenBack(
   };
 }
 
-/** What a device sends after it read `state` at the time `at`. */
+/** What a device with this state sends after it read the server. */
 function sentBy(
   { task, completions }: Server,
   served: Server | null,
@@ -254,13 +255,12 @@ function sentBy(
     trashToken: _token,
     ...fields
   } = task;
-  const known = new Set(served?.completions.map(({ id }) => id));
   return {
     ...fields,
     knownFor,
-    completions: completions.filter(({ id }) => !known.has(id)),
-    reopened: [...known].filter(
-      (id) => !completions.some((row) => row.id === id),
+    completions,
+    reopened: (served?.completions ?? []).flatMap(({ id }) =>
+      completions.some((row) => row.id === id) ? [] : [id],
     ),
   };
 }
@@ -360,8 +360,8 @@ await test('three devices give one result in each order', () => {
     const devices = known.map((step) => {
       const read = states[step];
       assert.ok(read);
-      return (time: number) =>
-        sentBy(read, served, time - (start + (step + 0.5) * hour));
+      return (time: number, server: Server | null) =>
+        sentBy(read, server, time - (start + (step + 0.5) * hour));
     });
     // The other person can have left since, also with the restore.
     const isMember = served?.task.assigneeId === mia || below(2) === 0;
@@ -377,12 +377,32 @@ await test('three devices give one result in each order', () => {
         assert.ok(device);
         time += 1000;
         const isAgain = time > now + 3000;
-        const given = givenBack(server, device(time), time, member);
+        const given = givenBack(server, device(time, server), time, member);
         assert.ok(!isAgain || !given.isRecorded, `${name}: again`);
         server = given.server;
       }
       assert.ok(server);
       const { task } = server;
+      const priority = task.priority === 4 ? 1 : 4;
+      const edit = applyTaskCommand(
+        task,
+        { kind: 'edit', fields: { priority } },
+        {
+          role: 'owner',
+          member,
+          automaticId: null,
+          at: new Date(time).toISOString(),
+          fieldRevisions: {},
+        },
+      );
+      assert.equal(edit.kind, 'applied', name);
+      assert.ok(
+        task.state === 'open' ||
+          server.completions.some(
+            ({ occurrenceId }) => occurrenceId === task.occurrenceId,
+          ),
+        name,
+      );
       const expected: Record<string, unknown> = Object.fromEntries(
         groups.flatMap((fields) =>
           Object.entries(
@@ -391,6 +411,19 @@ await test('three devices give one result in each order', () => {
         ),
       );
       if (expected.assigneeId === mia && !isMember) expected.assigneeId = null;
+      const reminders = newestOf(['reminders'], newest, served, backup);
+      const fitting = reminders.task.reminders.filter(
+        () => task.due?.time !== undefined,
+      );
+      // A date with no time ends the reminders of the server for good.
+      const mayMiss =
+        reminders === served &&
+        known.some((step) => states[step]?.task.due?.time === undefined);
+      expected.reminders = fitting
+        .filter(
+          ({ id }) => !mayMiss || task.reminders.some((row) => row.id === id),
+        )
+        .toSorted((a, b) => (a.id < b.id ? -1 : 1));
       assert.deepEqual(valuesOf(task, groups.flat()), expected, name);
       const dates = datesOf(server);
       const { due, state: progress } = task;

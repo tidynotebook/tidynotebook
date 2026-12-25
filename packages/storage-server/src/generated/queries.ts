@@ -144,6 +144,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: {  };
   };
+  "delete from task_reminders where workspace_id = $1 and task_id = $2\n          and id = any($3::uuid[])": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
+    row: {  };
+  };
   "delete from task_reminders where workspace_id=$1 and task_id=$2 and id=any($3::uuid[])": {
     values: readonly [string | null, string | null, readonly (string | null)[] | null];
     row: {  };
@@ -1392,7 +1396,7 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: { closed: boolean | null; };
   };
-  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command='complete' and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command='edit' and revision > completed": {
+  "with history as (\n       select revision, command, changed_fields,\n         sum(case command when 'complete' then 1 when 'reopen' then -1 when 'return'\n             then jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].completionIds'))\n                - jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].removedIds')) else 0 end)\n           over (order by revision desc) as remaining\n       from task_events where workspace_id=$1 and task_id=$2\n         and (command in ('complete','reopen','return') or (command='edit' and changed_fields ?| array['due','description']))\n     ), latest as (\n       select coalesce(max(revision) filter (where command in ('complete','return') and remaining>0),0) as completed from history\n     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,\n              coalesce(bool_or(changed_fields ? 'description'),false) as description\n       from history, latest where command in ('edit','return') and revision > completed": {
     values: readonly [string | null, string | null];
     row: { due: boolean | null; description: boolean | null; };
   };

@@ -28407,7 +28407,7 @@ export const operations: readonly OperationEntry[] = [
                 "revision": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 1000000000
+                  "maximum": 2147483647
                 },
                 "state": {
                   "type": "string",
@@ -28487,7 +28487,7 @@ export const operations: readonly OperationEntry[] = [
                 },
                 "completions": {
                   "type": "array",
-                  "description": "Completions of this task that the server does not have. The newest ones go first.",
+                  "description": "All completions of this task that the device had, also the ones that the server has. When there are more than 100, the ones that the server does not have go first.",
                   "maxItems": 100,
                   "items": {
                     "type": "object",
@@ -28508,6 +28508,17 @@ export const operations: readonly OperationEntry[] = [
                         "minLength": 20,
                         "maxLength": 64,
                         "format": "date-time"
+                      },
+                      "checkedSteps": {
+                        "description": "The numbers of the steps that the completion unchecked.",
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 10000,
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9999
+                        }
                       }
                     },
                     "required": [
@@ -28592,6 +28603,17 @@ export const operations: readonly OperationEntry[] = [
                   },
                   "task": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
+                  },
+                  "conflicts": {
+                    "type": "array",
+                    "description": "The sent texts that the task did not get, because somebody wrote a later text on the server.",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "title",
+                        "description"
+                      ]
+                    }
                   },
                   "completionIds": {
                     "type": "array",
