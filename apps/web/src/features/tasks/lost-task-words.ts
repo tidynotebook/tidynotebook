@@ -180,16 +180,23 @@ export async function keepDeletedWords(
   });
   if (!deleted.length) return null;
   const copies = await copiesOf(deleted, (id) => tasks.get(id)?.title);
-  const { homeFor, keepAsNotes } = await load();
-  const notice = copies.length
-    ? await keepAsNotes(
-        store,
-        accountId,
-        workspace,
-        await homeFor(accountId, workspaces),
-        copies,
-      )
-    : null;
-  deleted.forEach(dropFreeWords);
-  return notice;
+  try {
+    const { homeFor, keepAsNotes } = await load();
+    const notice = copies.length
+      ? await keepAsNotes(
+          store,
+          accountId,
+          workspace,
+          await homeFor(accountId, workspaces),
+          copies,
+        )
+      : null;
+    deleted.forEach(dropFreeWords);
+    return notice;
+  } catch {
+    return {
+      message:
+        'Your unsent text is safe on this device. Recovery will try again after sync.',
+    };
+  }
 }

@@ -1,10 +1,15 @@
-import { createWorkspace, type Workspace } from '@tidynotebook/api-client';
+import {
+  createWorkspace,
+  listWorkspaceMembers,
+  type Workspace,
+} from '@tidynotebook/api-client';
 import { contentDigest } from '@tidynotebook/core';
 import type { AccessRecoveryCopy, LocalStore } from '@tidynotebook/sync';
 import { mustShow } from '../app/shown-account.ts';
 import { newNoteDraft } from './new-note-draft.ts';
 import { persistRecoveredNote } from './persist-recovered-note.ts';
 import { baseNameOf, cleanNoteBaseName } from './note-name.ts';
+import { readAllWorkspaces } from './workspace-pages.ts';
 
 export type WorkspaceRecoveryNotice = {
   readonly message: string;
@@ -58,20 +63,50 @@ async function recoveryId(value: string): Promise<string> {
   return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-a${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
 }
 
-/** The workspace that takes kept text: the personal one, if there is one. */
+/** The list of workspaces states the number of members when it is above one. */
+const isOwn = ({ role, memberCount = 1 }: Workspace): boolean =>
+  role === 'owner' && memberCount === 1;
+
+/** Whether the server says that no other person is in the workspace. */
+async function isAlone(workspaceId: string): Promise<boolean> {
+  const members = await listWorkspaceMembers({ path: { workspaceId } }).catch(
+    () => null,
+  );
+  return members?.data?.memberCount === 1;
+}
+
+async function findOrMakeHome(accountId: string): Promise<Workspace> {
+  mustShow(accountId);
+  // Another tab or device can have made the workspace a moment ago.
+  const { data } = await readAllWorkspaces();
+  for (const space of data?.workspaces.filter(isOwn) ?? []) {
+    mustShow(accountId);
+    if (await isAlone(space.workspaceId)) return space;
+  }
+  mustShow(accountId);
+  const created =
+    data && (await createWorkspace({ body: { name: 'Personal' } }));
+  if (created?.data === undefined)
+    throw new Error('No workspace can hold the recovered text.');
+  return created.data;
+}
+
+/**
+ * The workspace that takes kept text. No other person can see it: it is the
+ * personal one, or one with no other member, or a new one. A workspace whose
+ * members are not known counts as shared.
+ */
 export async function homeFor(
   accountId: string,
   workspaces: readonly Workspace[],
 ): Promise<Workspace> {
-  const home =
-    workspaces.find((space) => space.personal && space.role !== 'viewer') ??
-    workspaces.find((space) => space.role !== 'viewer');
-  if (home !== undefined) return home;
-  mustShow(accountId);
-  const created = await createWorkspace({ body: { name: 'Personal' } });
-  if (created.data === undefined)
-    throw new Error('No workspace can hold the recovered text.');
-  return created.data;
+  const personal = workspaces.find((space) => space.personal && isOwn(space));
+  if (personal !== undefined) return personal;
+  const find = () => findOrMakeHome(accountId);
+  const { locks } = navigator;
+  return locks == null
+    ? find()
+    : locks.request(`notesapp:recovery-home:${accountId}`, find);
 }
 
 const keptText = ({ text }: AccessRecoveryCopy): Promise<string> =>

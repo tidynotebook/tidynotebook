@@ -27,6 +27,7 @@ const home: Workspace = {
   ...team,
   workspaceId: 'home',
   name: 'Personal',
+  role: 'owner',
   personal: true,
 };
 const water: Task = {
@@ -58,7 +59,11 @@ type View = Awaited<
 >;
 
 /** Looks for the words, and answers the message and the text of each note. */
-async function look(view: Partial<View>, fails = false) {
+async function look(
+  view: Partial<View>,
+  fails = false,
+  homeFor = recovery.homeFor,
+) {
   const notes: string[] = [];
   const store = {
     tasks: {
@@ -77,6 +82,7 @@ async function look(view: Partial<View>, fails = false) {
     () =>
       Promise.resolve({
         ...recovery,
+        homeFor,
         keepAsNotes: (from, accountId, old, to, copies) =>
           recovery.keepAsNotes(
             from,
@@ -239,7 +245,15 @@ await test('the words of a lost workspace stay when no note can be made', async 
 });
 
 await test('the words stay on the device when no note can be made', async () => {
-  await assert.rejects(look({ tasks: [trashed] }, true), /No connection/);
+  const safe = {
+    message:
+      'Your unsent text is safe on this device. Recovery will try again after sync.',
+    notes: [],
+  };
+  assert.deepEqual(await look({ tasks: [trashed] }, true), safe);
+  const noHome = () => Promise.reject(new Error('No workspace.'));
+  for (const task of [trashed, { ...water, state: 'completed' as const }])
+    assert.deepEqual(await look({ tasks: [task] }, false, noHome), safe);
   assert.equal(hasTaskWords('me'), true);
 });
 

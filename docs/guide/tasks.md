@@ -28,7 +28,8 @@ device for your next sign-in, or to remove them.
 
 If the task was deleted or completed before you saved your change, or you lost the
 access to its workspace, the app puts your words in a note of your personal
-workspace. A message shows the folder and opens the note.
+workspace, or of a different workspace that only you can see. A message shows the
+folder and opens the note.
 
 ## Plan your week
 
