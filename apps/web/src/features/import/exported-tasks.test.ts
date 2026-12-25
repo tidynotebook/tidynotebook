@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
 import { importedTaskId } from '@tidynotebook/core';
+import { showAccount } from '../../app/shown-account.ts';
 import {
   newTaskId,
   readExportedTasks,
@@ -16,6 +17,10 @@ const from = id(900);
 const to = id(901);
 const [me, other] = [id(800), id(801)];
 const occurrenceId = id(700);
+
+const showConfirmed = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+showConfirmed(me);
 
 const task = (last: number, fields: object = {}) => ({
   id: id(last),
@@ -266,4 +271,34 @@ await test('a stop ends after the group that runs now', async (t) => {
     tasksSentence(sender.report(), sender.total),
     'Added 20 tasks. 30 tasks did not come in.',
   );
+});
+
+await test('an import stops before its next request when the account leaves the page', async (t) => {
+  configureClient('https://notes.invalid', undefined);
+  t.after(() => showConfirmed(me));
+  let groups = 0;
+  t.mock.method(globalThis, 'fetch', (request: Request) => {
+    if (request.method === 'GET')
+      return Promise.resolve(
+        Response.json({
+          members: [{ accountId: me }],
+          nextAfterAccountId: null,
+        }),
+      );
+    groups += 1;
+    showConfirmed(other);
+    return Promise.reject(new TypeError('offline'));
+  });
+  const sender = taskSender({
+    tasks: read(...Array.from({ length: 50 }, (_, at) => task(at))).open,
+    held: new Set(),
+    workspaceId: to,
+    accountId: me,
+    deviceId: 'device',
+    pause: () => Promise.resolve(),
+  });
+  await assert.rejects(
+    sender.send(() => undefined, new AbortController().signal),
+  );
+  assert.equal(groups, 1);
 });

@@ -1,7 +1,8 @@
 /** Holds and finds whether the open workspace has tags. */
 import { useEffect, useSyncExternalStore } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { readStored, writeStored } from '../app/stored-value.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 import { memberSettingsKey } from '../lib/member-settings.ts';
 import {
   decodeTagKnowledge,
@@ -21,10 +22,10 @@ const knownOf = (key: string): TagKnowledge =>
   decodeTagKnowledge(readStored(key), Date.now());
 
 /** Keeps the answer for the sidebar of this tab and of the other tabs. */
-function keep(key: string, knowledge: TagKnowledge): void {
+function keep(accountId: string, key: string, knowledge: TagKnowledge): void {
   const next = encodeTagKnowledge(knowledge, Date.now());
   if (readStored(key) === next) return;
-  writeStored(key, next);
+  writeRecord(accountId, key, next);
   for (const listener of [...listeners]) listener();
 }
 
@@ -33,7 +34,7 @@ export function tellHasTags(
   workspaceId: string,
   hasTags: boolean,
 ): void {
-  keep(keyOf(accountId, workspaceId), hasTags ? 'yes' : 'no');
+  keep(accountId, keyOf(accountId, workspaceId), hasTags ? 'yes' : 'no');
 }
 
 function subscribe(listener: () => void): () => void {
@@ -82,7 +83,7 @@ export function useTagLook(
     const key = keyOf(accountId, workspaceId);
     const look = createTagLook({
       known: () => knownOf(key),
-      keep: (knowledge) => keep(key, knowledge),
+      keep: (knowledge) => keep(accountId, key, knowledge),
       holdsTag: async (fileIds, ended) => {
         const { holdsTag } = await import('./find-tags.ts');
         const files = await store.listSearchFiles(

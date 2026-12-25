@@ -85,7 +85,6 @@ export class FakeStore implements LocalStore {
   rebased: string[] = [];
   recovery: RecoveryRecord[] = [];
   recoverySeq = 1;
-  markers = new Set<string>();
   applied: {
     readonly changes: readonly RemoteChange[];
     readonly nextCursor: string;
@@ -617,20 +616,6 @@ export class FakeStore implements LocalStore {
 
   hasContent(): Promise<boolean> {
     return Promise.resolve(false);
-  }
-
-  setSignOutMarker(account: string): Promise<void> {
-    this.markers.add(account);
-    return Promise.resolve();
-  }
-
-  hasSignOutMarker(account: string): Promise<boolean> {
-    return Promise.resolve(this.markers.has(account));
-  }
-
-  clearSignOutMarker(account: string): Promise<void> {
-    this.markers.delete(account);
-    return Promise.resolve();
   }
 
   clearIdleAccounts(): Promise<readonly string[]> {

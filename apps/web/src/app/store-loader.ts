@@ -82,26 +82,11 @@ export function useIdleAccountReset(
     // shows.
     return whenIdle(() => {
       void clearOtherAccounts(store, confirmedAccountId);
-      void Promise.all([
-        import('../lib/forget-favourites.ts'),
-        import('../lib/opened-notes.ts'),
-        import('../lib/folder-lists.ts'),
-        import('../lib/kept-note-keys.ts'),
-      ])
-        .then(
-          ([
-            { forgetIdleFavourites },
-            { forgetIdleOpenedNotes },
-            { forgetIdleFolderLists },
-            { forgetIdleKeptNoteKeys },
-          ]) => {
-            if (!isStillOpen(confirmedAccountId)) return;
-            forgetIdleFavourites(confirmedAccountId);
-            forgetIdleOpenedNotes(confirmedAccountId);
-            forgetIdleFolderLists(confirmedAccountId);
-            forgetIdleKeptNoteKeys(confirmedAccountId);
-          },
-        )
+      void import('../lib/account-records.ts')
+        .then(({ forgetIdleRecords }) => {
+          if (isStillOpen(confirmedAccountId))
+            forgetIdleRecords(confirmedAccountId);
+        })
         .catch(() => {});
     });
   }, [store, confirmedAccountId]);

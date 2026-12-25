@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
+import { showAccount } from '../app/shown-account.ts';
 import { newNoteDraft } from './new-note-draft.ts';
 import { persistRecoveredNote } from './persist-recovered-note.ts';
 
 const fileId = '20000000-0000-4000-8000-000000000000';
+const accountId = '30000000-0000-4000-8000-000000000000';
+const show = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+show(accountId);
 const draft = newNoteDraft({
-  accountId: '30000000-0000-4000-8000-000000000000',
+  accountId,
   workspaceId: '10000000-0000-4000-8000-000000000000',
   path: 'From Team/Plan.md',
   text: 'Text.',
@@ -60,5 +65,16 @@ await test('a refused create is not sent again', async (t) => {
   const refused = () => Response.json({ code: 'quota' }, { status: 403 });
   const { path, creates } = await save(t, [refused]);
   await assert.rejects(path, /could not be saved/);
+  assert.equal(creates.length, 1);
+});
+
+await test('a create is not sent again after its account left the page', async (t) => {
+  t.after(() => show(accountId));
+  const leaves = () => {
+    show('other');
+    return unavailable();
+  };
+  const { path, creates } = await save(t, [leaves, created]);
+  await assert.rejects(path, /The account left this page/);
   assert.equal(creates.length, 1);
 });

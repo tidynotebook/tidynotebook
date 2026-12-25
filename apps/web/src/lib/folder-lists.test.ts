@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  forgetFolderLists,
-  forgetIdleFolderLists,
-  readFolderList,
-} from './folder-lists.ts';
+import { readFolderList } from './folder-lists.ts';
 
 function browser(entries: Readonly<Record<string, string>>) {
   const kept = new Map(Object.entries(entries));
@@ -26,14 +22,6 @@ const old = {
   'notesapp.open-folders:one': '["Work"]',
   'notesapp.empty-folders:one': '["Ideas"]',
   'notesapp.empty-folders:two': '["Plans"]',
-  'notesapp.theme': 'dark',
-};
-
-const ofTwoAccounts = {
-  'notesapp.open-folders:a:one': '["Work"]',
-  'notesapp.recent-folders:a:one': '["Work"]',
-  'notesapp.empty-folders:a:one': '["Ideas"]',
-  'notesapp.empty-folders:ab:one': '["Plans"]',
   'notesapp.theme': 'dark',
 };
 
@@ -88,32 +76,4 @@ await test('a damaged list is no list', () => {
   assert.deepEqual(readFolderList('empty-folders', 'a', 'three', storage), [
     'Work',
   ]);
-});
-
-await test('a sign-in keeps the lists of its account alone', () => {
-  const { kept, storage } = browser({
-    ...ofTwoAccounts,
-    'notesapp.empty-folders:two': '["Later"]',
-  });
-  forgetIdleFolderLists('ab', storage);
-  assert.deepEqual(Object.fromEntries(kept), {
-    'notesapp.empty-folders:ab:one': '["Plans"]',
-    'notesapp.empty-folders:ab:two': '["Later"]',
-    'notesapp.theme': 'dark',
-  });
-});
-
-await test('a sign-out keeps no list', () => {
-  const { kept, storage } = browser({ ...ofTwoAccounts, ...old });
-  forgetIdleFolderLists(null, storage);
-  assert.deepEqual([...kept.keys()], ['notesapp.theme']);
-});
-
-await test('the removal of an account forgets its lists alone', () => {
-  const { kept, storage } = browser(ofTwoAccounts);
-  forgetFolderLists('a', storage);
-  assert.deepEqual(
-    [...kept.keys()],
-    ['notesapp.empty-folders:ab:one', 'notesapp.theme'],
-  );
 });

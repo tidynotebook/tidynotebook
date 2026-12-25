@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { useLocation } from 'react-router';
 import type { EditorView } from '@tidynotebook/editor';
-import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
+import { takesFocusOnOpen } from '../../lib/note-name-input.ts';
 
 /**
  * Gives the focus to the text of a note that opens to write in it, on a device
@@ -19,11 +19,8 @@ export function useFocusOnOpen(
   const { key } = useLocation();
   const waiting = useRef<{ readonly from: Element | null } | null>(null);
   useEffect(() => {
-    const touch = window.matchMedia('(hover: none) and (pointer: coarse)');
     waiting.current =
-      focusText && shouldFocusNewNoteOnOpen(touch.matches)
-        ? { from: document.activeElement }
-        : null;
+      focusText && takesFocusOnOpen() ? { from: document.activeElement } : null;
   }, [focusText, key]);
   useEffect(() => {
     if (inputBlocked || waiting.current === null) return;

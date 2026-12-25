@@ -4,7 +4,7 @@ import { guard } from '../database.ts';
 import { validateLease } from '../migrations.ts';
 import type { LocalStoreContext } from './shared.ts';
 
-export type LeaseSlice = Pick<
+type LeaseSlice = Pick<
   LocalStore,
   'acquireLease' | 'releaseLease' | 'readLeaseState'
 >;

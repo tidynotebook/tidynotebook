@@ -56,7 +56,11 @@ async function foundAtLimit(
 let device = 0;
 
 /** A device whose page ended after the last key in each of `notes`. */
-async function afterCrash(t: TestContext, notes: readonly string[]) {
+async function afterCrash(
+  t: TestContext,
+  notes: readonly string[],
+  words = 'Text words',
+) {
   device += 1;
   const prefix = `${String(device)}-`;
   const store = await openLocalStore('https://notes.example.test', {
@@ -66,7 +70,7 @@ async function afterCrash(t: TestContext, notes: readonly string[]) {
   });
   t.after(() => store.close());
   const served = startDocument('Text');
-  const editor = openBoundNote(served, 'Text words');
+  const editor = openBoundNote(served, words);
   editor.release();
   const typed = editor.startWork;
   assert.ok(typed);
@@ -126,6 +130,26 @@ await test('a start saves the words of a closed note one time', async (t) => {
     [opened?.text, opened?.stale, opened?.unversioned],
     ['Text words', false, false],
   );
+});
+
+await test('a start gives the name of the heading only to a new note', async (t) => {
+  const words = '# Milk\n\nText';
+  const notes = ['New note', 'New note 9', 'My list', 'Milk 2'];
+  const { run, saves } = await afterCrash(t, notes, words);
+  await run();
+  const saved = await saves();
+  assert.deepEqual(saved.map(([path]) => path).sort(), [
+    'Milk 2.md',
+    'Milk 3.md',
+    'Milk.md',
+    'My list.md',
+  ]);
+});
+
+await test('a new note with no heading keeps its name at a start', async (t) => {
+  const { run, saves } = await afterCrash(t, ['New note 9']);
+  await run();
+  assert.deepEqual(await saves(), [['New note 9.md', 'Text words']]);
 });
 
 await test('two jobs at the same time write one save', async (t) => {

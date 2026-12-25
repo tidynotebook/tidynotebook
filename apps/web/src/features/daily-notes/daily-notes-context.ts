@@ -5,7 +5,11 @@ import { createContext, useContext } from 'react';
 /** Where the settings of the member stand. */
 export type DailyNoteSettingsState = MemberSettingsState<DailyNoteSettings>;
 
-export type DailyNoteListener = (fileId: string, path: string) => void;
+/** Hears which note opens. An answer of false stops the opening. */
+export type DailyNoteListener = (
+  fileId: string,
+  path: string,
+) => boolean | void;
 
 /** What the frame and the Daily notes page read. */
 export type DailyNotesValue = {

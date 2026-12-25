@@ -3162,6 +3162,10 @@ export type PublishedLink = {
      * Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days.
      */
     readonly takenDown: boolean;
+    /**
+     * Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days.
+     */
+    readonly folderLeftAt: string | null;
 };
 
 /**

@@ -53,6 +53,7 @@ import {
   parseCachedSettings,
   settingsProblem,
 } from '../../lib/daily-note.ts';
+import { opensNote } from '../../lib/note-typing.ts';
 import { openedDaily, track } from '../../lib/product-analytics.ts';
 import {
   settingsAnswer,
@@ -65,6 +66,7 @@ import {
   DailyNotesContext,
 } from './daily-notes-context.ts';
 import type { localDailyNote } from './make-daily-note.ts';
+import { createOneOpening, unlessLaterCommand } from './one-opening.ts';
 import { usePendingOpen } from './pending-open.ts';
 
 /** The settings that one answer of the server states. */
@@ -112,6 +114,8 @@ const loadedDailyNote = (...place: Parameters<typeof localDailyNote>) =>
     () => ({ problem: dailyNoteProblems.write }),
   );
 
+const isFree = (): boolean => !opensNote();
+
 /** Holds the daily notes of the open workspace for every screen of the frame. */
 export function DailyNotesProvider({
   workspaceId,
@@ -135,7 +139,7 @@ export function DailyNotesProvider({
     workspaceId,
   );
   const [openProblem, setOpenProblem] = useState<string | null>(null);
-  const opening = useRef(false);
+  const [opening] = useState(createOneOpening);
   // An open that came while the settings or the notes were loading runs as
   // soon as they arrive.
   const { hold, take, cancel } = usePendingOpen();
@@ -150,9 +154,10 @@ export function DailyNotesProvider({
     async (
       date: CalendarDate,
       replace: boolean,
-      heard?: DailyNoteListener,
+      heard: DailyNoteListener,
     ): Promise<boolean> => {
-      if (opening.current) return false;
+      const joined = opening.join(date, heard);
+      if (joined !== null) return joined;
       const { store, accountId, workspaceId, readOnly, settings, files } =
         live.current;
       if (store === null || accountId === null) {
@@ -182,9 +187,8 @@ export function DailyNotesProvider({
       const path = dailyNotePath(date, layout);
       const templateId = effectiveTemplateId(layout, files.notes);
       const state = { noteMadeAt: Date.now() };
-      opening.current = true;
       setOpenProblem(null);
-      try {
+      return opening.run(date, heard, async (tell) => {
         const note =
           listed === null
             ? await loadedDailyNote(
@@ -200,20 +204,18 @@ export function DailyNotesProvider({
           return false;
         }
         const { fileId, made } = note;
+        if (tell(fileId, path) === false) return false;
         if (made && templateId !== null && !replace)
           track('template.applied', {});
         openedDaily(fileId, replace);
-        heard?.(fileId, path);
         await navigate(
           `/w/${workspaceId}/notes/${fileId}`,
           made ? { replace, state } : { replace },
         );
         return true;
-      } finally {
-        opening.current = false;
-      }
+      });
     },
-    [navigate, hold],
+    [navigate, hold, opening],
   );
 
   useEffect(() => {
@@ -226,7 +228,7 @@ export function DailyNotesProvider({
   }, [settings.status, files.complete, openDate, take]);
 
   const open = useCallback<DailyNotesValue['open']>(
-    (date, heard) => openDate(date, false, heard),
+    (date, heard) => openDate(date, false, unlessLaterCommand(heard)),
     [openDate],
   );
 
@@ -267,7 +269,7 @@ export function DailyNotesProvider({
         stillOnStart,
       })
     )
-      void openDate(today(zone), true);
+      void openDate(today(zone), true, unlessLaterCommand(isFree));
   }, [location.key, waiting, settings, openDate, startView, zone]);
 
   const value = useMemo<DailyNotesValue>(
