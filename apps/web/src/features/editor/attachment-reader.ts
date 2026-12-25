@@ -68,6 +68,24 @@ export function referenceLines(text: string): string | null {
   return linesWith(text, [attachmentWord, '```', '~~~']).join('\n');
 }
 
+/** The revision of the picture at a path, or `null` while no file is there. */
+export function pictureRevision(
+  path: string,
+  files: readonly LocalFileSummary[],
+  recent: ReadonlyMap<string, string>,
+): string | null {
+  const file = files.find(
+    (entry) =>
+      entry.kind === 'attachment' && !entry.deleted && entry.path === path,
+  );
+  return (
+    recent.get(path) ??
+    file?.localHeadRevisionId ??
+    file?.acceptedHeadRevisionId ??
+    null
+  );
+}
+
 /** The reader of the pictures of one open note. */
 export type AttachmentReader = {
   /** Reads the references of `text`. One read runs at a time. */
@@ -130,18 +148,12 @@ export function createAttachmentReader(
             { key: reference.revisionId, revisionId: reference.revisionId },
           ];
         if (reference.targetPath === null) return [];
-        const recentRevisionId = ports.recent.get(reference.targetPath);
-        if (recentRevisionId !== undefined)
-          return [{ key: reference.targetPath, revisionId: recentRevisionId }];
-        const file = files.find(
-          (entry) =>
-            entry.kind === 'attachment' &&
-            !entry.deleted &&
-            entry.path === reference.targetPath,
+        const revisionId = pictureRevision(
+          reference.targetPath,
+          files,
+          ports.recent,
         );
-        const revisionId =
-          file?.localHeadRevisionId ?? file?.acceptedHeadRevisionId;
-        if (revisionId === null || revisionId === undefined) {
+        if (revisionId === null) {
           // The file can still arrive with the next feed page.
           complete = false;
           return [];

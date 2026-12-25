@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { notePage } from './note-page.ts';
 import { pictureData } from './picture-data.ts';
-import { reaches, withoutUnusedValues } from './used-styles.ts';
+import { isOwnSheet, reaches, withoutUnusedValues } from './used-styles.ts';
 
 const page = (name: string, body: string) =>
   notePage({
@@ -66,6 +66,15 @@ await test('styles keep only the values that a rule reads', () => {
     ),
     ':root{--a:calc(1 * var(--b));--b:url("a;b") x;}p{color:var(--a)}',
   );
+});
+
+await test('the styles of a browser extension stay out', () => {
+  const isOwn = (href: string | null) =>
+    isOwnSheet({ href }, 'https://app.example');
+  assert.equal(isOwn('https://app.example/assets/index.css'), true);
+  assert.equal(isOwn('https://cdn.example/a.css'), false);
+  assert.equal(isOwn('chrome-extension://abc/a.css'), false);
+  assert.equal(isOwn(null), false);
 });
 
 await test('a rule for a part of an element asks for the element', () => {

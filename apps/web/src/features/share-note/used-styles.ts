@@ -58,14 +58,22 @@ export function withoutUnusedValues(css: string): string {
   }
 }
 
-export function usedStyles(page: ParentNode, sheets: StyleSheetList): string {
-  const css = Array.from(sheets, (sheet) => {
-    try {
-      return rulesFor(page, sheet.cssRules);
-    } catch {
-      // A sheet of a browser extension gives no rules.
-      return '';
-    }
-  }).join('\n');
-  return withoutUnusedValues(css);
+/**
+ * Whether a sheet is a file of the application. A browser extension adds its
+ * own sheets to the page, as a file of its own or with no file.
+ */
+export function isOwnSheet(
+  { href }: Pick<CSSStyleSheet, 'href'>,
+  origin: string,
+): boolean {
+  return href?.startsWith(`${origin}/`) === true;
+}
+
+export function usedStyles(
+  page: ParentNode,
+  sheets: readonly CSSStyleSheet[],
+): string {
+  return withoutUnusedValues(
+    sheets.map((sheet) => rulesFor(page, sheet.cssRules)).join('\n'),
+  );
 }

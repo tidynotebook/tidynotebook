@@ -6,11 +6,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { Toast } from '@tidynotebook/ui';
 import { canShare } from '../../platform.ts';
 import type { NoteScreenActions } from '../editor/note-actions-context.ts';
 import { usePrintNote } from '../editor/use-print-note.ts';
 import type { NoteCopyInput } from './note-copies.ts';
 import { ShareNoteDialog } from './share-note-dialog-entry.tsx';
+
+/** A long note keeps the page busy, so the message must show before the work. */
+const afterPaint = (): Promise<void> =>
+  new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+  });
 
 /** What gives the open note to another person: a share, a file, a print. */
 export function useNoteCopies(
@@ -26,6 +33,7 @@ export function useNoteCopies(
   readonly dialog: ReactNode;
 } {
   const [open, setOpen] = useState(false);
+  const [isExporting, setExporting] = useState(false);
   const current = useRef(source);
   current.current = source;
   const pending = useRef<AbortController | null>(null);
@@ -33,6 +41,7 @@ export function useNoteCopies(
     () => () => {
       pending.current?.abort();
       pending.current = null;
+      setExporting(false);
     },
     [source.fileId],
   );
@@ -48,9 +57,11 @@ export function useNoteCopies(
     if (pending.current !== null) return;
     const request = new AbortController();
     pending.current = request;
+    setExporting(true);
     void Promise.all([
       import('./note-copies.ts'),
       import('../export/export.ts'),
+      afterPaint(),
     ])
       .then(async ([{ noteHtmlFile }, { save }]) => {
         const { file, left } = await noteHtmlFile(readNote(), request.signal);
@@ -62,7 +73,9 @@ export function useNoteCopies(
           notify('Could not make the HTML file. Try again.');
       })
       .finally(() => {
-        if (pending.current === request) pending.current = null;
+        if (pending.current !== request) return;
+        pending.current = null;
+        setExporting(false);
       });
   }, [notify, readNote]);
   const canOpen = useMemo(() => canShare({ text: 'note' }), []);
@@ -77,12 +90,17 @@ export function useNoteCopies(
   );
   return {
     actions,
-    dialog: canOpen ? (
-      <ShareNoteDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        readNote={readNote}
-      />
-    ) : null,
+    dialog: (
+      <>
+        {canOpen ? (
+          <ShareNoteDialog
+            open={open}
+            onClose={() => setOpen(false)}
+            readNote={readNote}
+          />
+        ) : null}
+        {isExporting ? <Toast message="Preparing the HTML file…" /> : null}
+      </>
+    ),
   };
 }

@@ -10,7 +10,7 @@ const options = {
     'other.md',
     'attachments/map.png',
   ]),
-  privateAddress: 'https://app.example/w/',
+  application: { origin: 'https://app.example', publicPath: '/published/' },
 };
 const id = '0198c1a2-7f00-7000-8000-000000000001';
 
@@ -36,6 +36,45 @@ await test('a file holds no properties, comments, scripts or addresses of the wo
   assert.match(body, /Other note<\/span> and <span>the next/);
   assert.match(body, /<a href="https:\/\/b\.example\/a"/);
   assert.match(body, /<a href="#user-content-part"/);
+});
+
+for (const [form, address] of Object.entries({
+  'of a note': `https://app.example/w/${id}/notes/${id}`,
+  'of the interface': `https://app.example/api/workspaces/${id}/attachments/${id}`,
+  'of the start page': 'https://app.example',
+  'with a port': `https://app.example:443/w/${id}`,
+  'without encryption': `http://app.example/w/${id}`,
+  'with a name before the host': `https://x@app.example/w/${id}`,
+  'with a dot in the path': `https://app.example/./w/${id}`,
+  'that leaves the public path': `https://app.example/published/../w/${id}`,
+  'with a dot after the host': `https://app.example./w/${id}`,
+  'in capital letters': `HTTPS://APP.EXAMPLE/w/${id}`,
+  'with one slash': `https:/app.example/w/${id}`,
+}))
+  await test(`an address of the application ${form} stays inside`, async () => {
+    const source = `![Plan](${address}) ![](${address}) [Next](${address}) [![In](${address})](https://b.example)\n\n[ref]\n\n[ref]: ${address}\n`;
+    const body = await bodyOf(source);
+    assert.doesNotMatch(body, /app\.example|0198c1a2|<img/i);
+    assert.match(
+      body,
+      /Plan.*Next.*<a href="https:\/\/b\.example"[^>]*>(?:<span>)?In</s,
+    );
+    const message = await noteMessage(source, options);
+    assert.doesNotMatch(message, /app\.example|0198c1a2/i);
+    assert.match(message, /^Plan +Next In \(https:\/\/b\.example\)/);
+  });
+
+await test('a link to a published page and to a host with a similar name stays', async () => {
+  for (const address of [
+    'https://app.example/published/token',
+    'https://app.example.org/w/a',
+    'https://my.app.example/w/a',
+    'mailto:a@app.example',
+  ])
+    assert.match(
+      await bodyOf(`[a](${address})\n`),
+      new RegExp(`<a href="${address.replaceAll('.', '\\.')}"`),
+    );
 });
 
 await test('a picture is data, and one of another server is a link', async () => {

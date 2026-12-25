@@ -29,14 +29,40 @@ export type NoteFileOptions = {
   readonly path: string;
   /** Finds the file of a link in double brackets. */
   readonly resolve: WikiResolver;
-  /** The start of each address of the application, such as `https://a.example/w/`. */
-  readonly privateAddress: string;
+  readonly application: {
+    /** Where the application is, such as `https://a.example`. */
+    readonly origin: string;
+    /** The start of the paths that each person can open, such as `/published/`. */
+    readonly publicPath: string;
+  };
 };
+
+const hostOf = ({ host }: URL): string => host.replace(/\.(?=:|$)/, '');
+
+/**
+ * Whether an address can leave the application. An address of the application
+ * holds the names of the server, the workspace and the note, so only a
+ * published page can.
+ */
+function canLeave(
+  address: string,
+  { origin, publicPath }: NoteFileOptions['application'],
+): boolean {
+  if (/^#|^(?:mailto|tel):/i.test(address)) return true;
+  if (!/^https?:/i.test(address) || !URL.canParse(address)) return false;
+  const url = new URL(address);
+  return (
+    hostOf(url) !== hostOf(new URL(origin)) ||
+    url.pathname.startsWith(publicPath)
+  );
+}
+
+const words = (value: string): ElementContent => ({ type: 'text', value });
 
 /** A page of the renderer that names no file and no note of the workspace. */
 async function pageOf(
   source: string,
-  { path, resolve, privateAddress }: NoteFileOptions,
+  { path, resolve, application }: NoteFileOptions,
   math: 'mathml' | 'source',
 ): Promise<{
   readonly page: Root;
@@ -65,23 +91,27 @@ async function pageOf(
       return [SKIP, index];
     }
     delete node.properties['dataBlocked'];
-    const { href } = node.properties;
+    const { href, src, alt } = node.properties;
     if (
       node.tagName === 'a' &&
-      (typeof href !== 'string' ||
-        !/^(?:https?:|mailto:|tel:|#)/i.test(href) ||
-        href.toLowerCase().startsWith(privateAddress.toLowerCase()))
+      (typeof href !== 'string' || !canLeave(href, application))
     ) {
       node.tagName = 'span';
       node.properties = {};
+    }
+    if (
+      node.tagName === 'img' &&
+      !pictures.has(String(src)) &&
+      !canLeave(String(src), application)
+    ) {
+      parent.children[index] = words(String(alt ?? ''));
+      return SKIP;
     }
   });
   return { page, pictures };
 }
 
 const stringifier = unified().use(rehypeStringify).freeze();
-
-const words = (value: string): ElementContent => ({ type: 'text', value });
 
 /** A link that opens on a click, because a picture asks its server at once. */
 function linkedPicture(

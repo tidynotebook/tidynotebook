@@ -14,9 +14,11 @@ import {
 } from '@tidynotebook/ui';
 import type { LocalStore } from '@tidynotebook/sync';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
+import { readerPathPrefix } from '../../lib/reader-path.ts';
+import { pictureRevision } from '../editor/attachment-reader.ts';
 import { notePage } from './note-page.ts';
 import { pictureData } from './picture-data.ts';
-import { usedStyles } from './used-styles.ts';
+import { isOwnSheet, usedStyles } from './used-styles.ts';
 
 const pictureWaitMs = 30_000;
 
@@ -47,7 +49,10 @@ async function optionsFor(input: NoteCopyInput): Promise<NoteFileOptions> {
     resolve: wikiLinkResolver(
       files.filter(({ deleted }) => !deleted).map(({ path }) => path),
     ),
-    privateAddress: `${window.location.origin}/w/`,
+    application: {
+      origin: window.location.origin,
+      publicPath: readerPathPrefix,
+    },
   };
 }
 
@@ -67,18 +72,11 @@ async function picturesOf(
 ): Promise<ReadonlyMap<string, string>> {
   const shown = new Map<string, string>();
   if (keys.length === 0) return shown;
-  const files = new Map(
-    (await store.listLocalFiles(accountId, workspaceId))
-      .filter(({ kind, deleted }) => kind === 'attachment' && !deleted)
-      .map((file) => [
-        file.path,
-        file.localHeadRevisionId ?? file.acceptedHeadRevisionId,
-      ]),
-  );
+  const files = await store.listLocalFiles(accountId, workspaceId);
   for (const key of keys) {
     const revisionId = isIdentifier(key)
       ? key
-      : (recentAttachments.get(key) ?? files.get(key) ?? null);
+      : pictureRevision(key, files, recentAttachments);
     if (revisionId === null) continue;
     try {
       shown.set(key, await read(revisionId));
@@ -129,7 +127,9 @@ export async function noteHtmlFile(
   const page = withStyles(
     usedStyles(
       new DOMParser().parseFromString(withStyles(''), 'text/html'),
-      document.styleSheets,
+      Array.from(document.styleSheets).filter((sheet) =>
+        isOwnSheet(sheet, window.location.origin),
+      ),
     ),
   );
   return {

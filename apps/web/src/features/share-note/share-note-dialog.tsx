@@ -27,6 +27,13 @@ const about: Readonly<Record<Kind, string>> = {
   file: 'One HTML file with the look and the pictures of the note. It opens in each browser.',
 };
 
+const lookEveryMs = 1000;
+
+const isSameNote = (
+  held: Pick<NoteCopyInput, 'text' | 'path'> | null,
+  now: Pick<NoteCopyInput, 'text' | 'path'>,
+): boolean => held?.text === now.text && held.path === now.path;
+
 const takesFiles = (): boolean =>
   canShare({ files: [new File([''], 'note.html', { type: 'text/html' })] });
 
@@ -58,13 +65,33 @@ export function ShareNoteDialog({
   const [ready, setReady] = useState<Ready | null>(null);
   const [problem, setProblem] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [isSharing, setSharing] = useState(false);
+  const [note, setNote] = useState<NoteCopyInput | null>(null);
 
+  // Another person can change the note while the dialog is open. The copy
+  // follows when the text is the same for one interval.
   useEffect(() => {
     if (!open) return;
+    let seen = readNote();
+    setNote(seen);
+    const timer = window.setInterval(() => {
+      const now = readNote();
+      if (isSameNote(now, seen))
+        setNote((held) => (isSameNote(held, now) ? held : now));
+      seen = now;
+    }, lookEveryMs);
+    return () => {
+      window.clearInterval(timer);
+      setNote(null);
+    };
+  }, [open, readNote]);
+
+  useEffect(() => {
+    if (note === null) return;
     const request = new AbortController();
     setReady(null);
     setProblem('');
-    prepared(kind, readNote(), request.signal).then(
+    prepared(kind, note, request.signal).then(
       (content) => {
         if (!request.signal.aborted) setReady(content);
       },
@@ -74,16 +101,24 @@ export function ShareNoteDialog({
       },
     );
     return () => request.abort();
-  }, [open, kind, readNote, attempt]);
+  }, [kind, note, attempt]);
 
+  const isPreparing = ready === null && problem === '';
   const isEmpty = ready?.data.text === '';
   const share = (): void => {
     if (ready === null) {
       setAttempt(attempt + 1);
       return;
     }
+    const now = readNote();
+    if (!isSameNote(note, now)) {
+      setNote(now);
+      return;
+    }
     setProblem('');
+    setSharing(true);
     void shareContent(ready.data).then((result) => {
+      setSharing(false);
       if (result === 'shared') onClose();
       if (result === 'failed')
         setProblem('This device did not share the note. Try again.');
@@ -104,6 +139,9 @@ export function ShareNoteDialog({
           </SegmentedControl>
         ) : null}
         <p className="text-body text-strong">{about[kind]}</p>
+        <span role="status" className="sr-only">
+          {isPreparing ? 'Preparing…' : ''}
+        </span>
         {ready === null || ready.left === '' ? null : (
           <Notice message={ready.left} />
         )}
@@ -111,11 +149,8 @@ export function ShareNoteDialog({
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
       <DialogFooter>
-        <Button
-          onClick={share}
-          disabled={isEmpty || (ready === null && problem === '')}
-        >
-          {ready === null && problem === '' ? 'Preparing…' : 'Share'}
+        <Button onClick={share} disabled={isEmpty || isPreparing || isSharing}>
+          {isPreparing ? 'Preparing…' : 'Share'}
         </Button>
       </DialogFooter>
     </Dialog>

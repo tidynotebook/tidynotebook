@@ -169,6 +169,9 @@ and the comments of the note, or the address of another note. A picture of
 another website is a link. A diagram shows its source. The file takes 15 MB of
 pictures, and a message tells you when a picture is not in the file.
 
+A picture keeps the data that the camera wrote in it, which can include the
+place where you took it. This is true for each export, and for a shared file.
+
 ## Share a note with another app
 
 Open the note, select **Note actions**, and then select **Share…**. Select
