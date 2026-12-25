@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { renderMath } from '@tidynotebook/markdown';
 import katex from 'katex';
 import { latexOf } from './word-math.ts';
 import { signOf } from './word-symbols.ts';
@@ -9,6 +10,19 @@ const r = (text: string, look = '') =>
   `<m:r><m:rPr>${look}</m:rPr><m:t>${text}</m:t></m:r>`;
 const part = (name: string, inner: string) => `<m:${name}>${inner}</m:${name}>`;
 const has = (name: string, value: string) => `<m:${name} m:val="${value}"/>`;
+
+const fraction = (type: string, above: string, below: string) =>
+  part(
+    'f',
+    part('fPr', has('type', type)) +
+      part('num', r(above)) +
+      part('den', r(below)),
+  );
+const root = part('rad', part('deg', '') + part('e', r('x')));
+const sine = part(
+  'func',
+  part('fName', r('sin', has('sty', 'p'))) + part('e', r('x')),
+);
 
 const cases: readonly (readonly [string, string | null])[] = [
   // xy² = 1/2 √3
@@ -102,15 +116,34 @@ const cases: readonly (readonly [string, string | null])[] = [
   [r('{a}_b#$\\ '), '\\{a\\}\\_b\\#\\$\\backslash'],
   [part('phant', part('e', r('x'))), null],
   [part('nary', part('naryPr', has('chr', 'Q')) + part('e', r('x'))), null],
-  [r('x'.repeat(5000)), null],
+  // 2 ½, which is not 21/2
+  [r('2') + fraction('skw', '1', '2'), '2\\frac{1}{2}'],
+  [fraction('lin', 'a+b', 'c+d'), '\\frac{a+b}{c+d}'],
+  [fraction('noBar', 'n', 'k'), '\\genfrac{}{}{0pt}{}{n}{k}'],
+  [
+    part('sSup', part('e', r('y')) + part('sup', r('2'))) +
+      r('′') +
+      r('+f') +
+      r('′'),
+    "y^2{}'+f'",
+  ],
+  [r('x'.repeat(2001)), null],
+  [root.repeat(101), null],
+  [sine.repeat(34), null],
 ];
 
 await test('an equation has a LaTeX form that the app can show', async () => {
   for (const [xml, latex] of cases) {
     const formula = latexOf(await readXml(part('oMath', xml)));
     assert.equal(formula, latex);
-    if (formula !== null)
-      katex.renderToString(formula, { throwOnError: true, strict: 'error' });
+    if (formula === null) continue;
+    katex.renderToString(formula, { throwOnError: true, strict: 'error' });
+    renderMath(formula, false);
+  }
+  for (const most of ['x'.repeat(2000), root.repeat(100), sine.repeat(33)]) {
+    const xml = most.startsWith('<') ? most : r(most);
+    const formula = latexOf(await readXml(part('oMath', xml)));
+    renderMath(formula ?? assert.fail(), true);
   }
 });
 

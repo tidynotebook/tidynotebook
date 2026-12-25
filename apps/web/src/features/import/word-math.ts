@@ -1,10 +1,14 @@
 /** The LaTeX of the equations of Word, which a note writes between dollars. */
+import { mathLimits } from '@tidynotebook/markdown';
 import { childOf, elementsIn, textOf, type XmlElement } from './xml.ts';
 
 /** A part of an equation that has no sure form in LaTeX. */
 class NoFormError extends Error {}
 
-const maxFormula = 4000;
+/** The commands, where an operator counts for each of its three steps. */
+const commandsIn = (latex: string) =>
+  (latex.match(/\\[a-zA-Z]+/g)?.length ?? 0) +
+  2 * (latex.match(/\\operatorname/g)?.length ?? 0);
 
 /** Signs that LaTeX reads as an instruction, or that a note reads. */
 const inMath: Readonly<Record<string, string>> = {
@@ -82,6 +86,7 @@ function run(element: XmlElement): string {
     if (part.name === 'm:t') text += textOf(part);
     else if (!/^(?:[mw]:rPr|w:lastRenderedPageBreak)$/.test(part.name))
       throw new NoFormError();
+  if (text.length > mathLimits.maxSourceChars) throw new NoFormError();
   const look = childOf(element, 'm:rPr');
   const value = (name: string) => childOf(look, name)?.attributes.get('m:val');
   const words = childOf(look, 'm:nor');
@@ -167,12 +172,11 @@ const part = (element: XmlElement, name: string) => row(childOf(element, name));
 const script = (sign: string, latex: string) =>
   latex === '' ? '' : `${sign}${braced(latex)}`;
 
+/** On one line, 2 before 1/2 looks like 21/2, so each fraction has a bar. */
 function fraction(element: XmlElement): string {
-  const [above, below] = [part(element, 'm:num'), part(element, 'm:den')];
-  const type = property(element, 'm:type') ?? 'bar';
-  if (type === 'bar') return `\\frac{${above}}{${below}}`;
-  if (type === 'noBar') return `\\genfrac{}{}{0pt}{}{${above}}{${below}}`;
-  return `{${above}}/{${below}}`;
+  const sign =
+    property(element, 'm:type') === 'noBar' ? 'genfrac{}{}{0pt}{}' : 'frac';
+  return `\\${sign}{${part(element, 'm:num')}}{${part(element, 'm:den')}}`;
 }
 
 function root(element: XmlElement): string {
@@ -274,14 +278,18 @@ const unseen =
 
 function row(element: XmlElement | undefined): string {
   let latex = '';
+  let before = 'm:r';
   for (const child of elementsIn(element)) {
     if (unseen.test(child.name)) continue;
     const form = Object.hasOwn(forms, child.name)
       ? forms[child.name]
       : undefined;
     if (form === undefined) throw new NoFormError();
-    latex += form(child);
-    if (latex.length > maxFormula) throw new NoFormError();
+    const next = form(child);
+    // A prime is a power, and LaTeX refuses a power after a power.
+    latex += next.startsWith("'") && before !== 'm:r' ? `{}${next}` : next;
+    before = child.name;
+    if (latex.length > mathLimits.maxSourceChars) throw new NoFormError();
   }
   return latex;
 }
@@ -289,7 +297,8 @@ function row(element: XmlElement | undefined): string {
 /** The LaTeX of an equation, or `null` for one that a note cannot write. */
 export function latexOf(element: XmlElement): string | null {
   try {
-    return row(element).replace(/^(?:\\ |\s)+|(?:\\ |\s)+$/g, '');
+    const latex = row(element).replace(/^(?:\\ |\s)+|(?:\\ |\s)+$/g, '');
+    return commandsIn(latex) > mathLimits.maxMacros ? null : latex;
   } catch (error) {
     if (error instanceof NoFormError) return null;
     throw error;
