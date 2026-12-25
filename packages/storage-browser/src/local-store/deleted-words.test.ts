@@ -1163,3 +1163,53 @@ for (const [origin, work] of [
     assert.deepEqual(await d.store.clearIdleAccounts(null), ['me']);
   });
 }
+
+await test('the copies of a lost workspace name each task and have no empty note', async (t) => {
+  const d = await device(t);
+  const written = (
+    text: string,
+    sequence: number,
+    baseRevisionId: string | null,
+  ): Draft => ({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'new',
+    fileId: 'new',
+    baseRevisionId,
+    text,
+    path: 'New note.md',
+    deleted: false,
+    sequence,
+  });
+  const empty = await d.store.checkpoint(written('', 1, null), null, 'text');
+  const base = empty?.input.revisions[0]?.id;
+  assert.ok(base);
+  await d.store.checkpoint(written('My words', 2, base), null, 'text');
+  const ids = { deviceId: 'device', seenRevision: 1, trashToken: 'token' };
+  await d.store.tasks.enqueue(...place, {
+    operation: 'createTask',
+    body: {
+      mutationId: 'create',
+      deviceId: 'device',
+      id: 'task',
+      occurrenceId: 'occurrence',
+      position: 'a',
+      title: 'Call the bank',
+    },
+  });
+  await d.store.tasks.enqueue(...place, {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: { ...ids, mutationId: 'trash' },
+  });
+  const copies = await d.store.workspaceAccessCopies(...place);
+  assert.deepEqual(
+    copies.map(({ path, text, task }) => [path, task?.operation ?? text]),
+    [
+      ['New note.md', 'My words'],
+      ['Call the bank', 'createTask'],
+      ['Call the bank', 'trashTask'],
+    ],
+  );
+  assert.ok(await d.store.clearWorkspaceAccess(...place, copies, true));
+});

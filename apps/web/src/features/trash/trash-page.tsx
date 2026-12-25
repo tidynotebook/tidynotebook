@@ -258,6 +258,8 @@ function TrashList({
     () => mergeTrash(remote, localFiles.value, removedFileIds),
     [remote, localFiles.value, removedFileIds],
   );
+  const isEmpty =
+    !loading && failure === null && deletedTasks.length + items.length === 0;
   const now = useNow();
   const unsent = useUnsentText(store, accountId, workspaceId, items);
 
@@ -335,7 +337,7 @@ function TrashList({
   return (
     <Page
       emptyState={
-        !loading && deletedTasks.length === 0 && items.length === 0 ? (
+        isEmpty ? (
           <EmptyState
             icon={actionIcon(trashPageGlyph, 20)}
             title="The trash is empty"
@@ -445,14 +447,7 @@ function TrashList({
       <Stack
         gap={4}
         as="div"
-        hidden={
-          !loading &&
-          deletedTasks.length === 0 &&
-          items.length === 0 &&
-          failure === null &&
-          taskView.refused === 0 &&
-          outcome === null
-        }
+        hidden={isEmpty && taskView.refused === 0 && outcome === null}
       >
         {outcome === null ? null : (
           <p className="sr-only" role="status" aria-live="polite">

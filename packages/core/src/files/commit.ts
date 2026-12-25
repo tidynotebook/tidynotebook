@@ -40,7 +40,7 @@
 import { authorize, type Actor } from '../identity/actor.ts';
 import { contentDigest } from './digest.ts';
 import { acceptDocumentWork, separateTrashRestores } from './documents.ts';
-import { guardReadOnlyFolders } from './read-only.ts';
+import { guardReadOnlyFolders, joinedAppAccess } from './read-only.ts';
 import { replayedOutcome } from './replay.ts';
 import { validateGraph } from './graph.ts';
 import { heldOutcome, separateHeldSaves } from './held-saves.ts';
@@ -567,6 +567,7 @@ export async function commitChangeset(
           revisions: documents.value.revisions,
           documents: documents.value.documents,
           held,
+          appAccess: joinedAppAccess(held?.appAccess, folders.value.appAccess),
         },
         digest,
         rebased.value.superseded,

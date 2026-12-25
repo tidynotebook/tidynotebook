@@ -196,15 +196,9 @@ export function AppProviders({
 
   const sessionValue = useMemo<SessionValue>(
     () => ({
-      status: session.status,
-      account: session.account,
-      error: session.error,
-      confirmed: session.confirmed,
+      ...session,
       refresh,
-      recheck: session.recheck,
       signOut: doSignOut,
-      adoptPreferences: session.adoptPreferences,
-      adoptProfileName: session.adoptProfileName,
     }),
     [session, refresh, doSignOut],
   );

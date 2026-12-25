@@ -325,7 +325,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1317
+      "size": 1307
     },
     {
       "rule": "max-lines-per-function",
@@ -343,19 +343,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SettingsModal`",
-      "size": 751
+      "size": 744
     },
     {
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 39
+      "size": 38
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/accounts.tsx",
       "match": "function `LoginPage`",
-      "size": 292
+      "size": 290
     },
     {
       "rule": "complexity",
@@ -602,7 +602,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/publishing/publish-dialog.tsx",
       "match": "function `PublishDialog`",
-      "size": 207
+      "size": 201
     },
     {
       "rule": "max-lines-per-function",
@@ -691,13 +691,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 30
+      "size": 27
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",
-      "size": 418
+      "size": 413
     },
     {
       "rule": "complexity",
@@ -985,7 +985,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 317
+      "size": 284
     },
     {
       "rule": "max-lines-per-function",
@@ -1009,7 +1009,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 353
+      "size": 345
     },
     {
       "rule": "max-lines-per-function",

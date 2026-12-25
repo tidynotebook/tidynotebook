@@ -53,3 +53,5 @@ properties:
     maxItems: 4000
     items:
       $ref: './SupersededHead.yaml'
+  appAccess:
+    $ref: './AppAccessChange.yaml'

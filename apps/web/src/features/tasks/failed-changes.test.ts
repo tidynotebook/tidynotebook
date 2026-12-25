@@ -697,6 +697,8 @@ type Known = {
   /** The revisions of changes that the server took only in part. */
   readonly partial: Set<number>;
   writes: Partial<Record<TaskEditField, number>>;
+  /** The task on the server. */
+  held: Task;
 };
 
 /** A repeating task with steps, which a completion moves and unchecks. */
@@ -735,6 +737,7 @@ async function randomDay(
         answered: new Set(),
         partial: new Set(),
         writes: {},
+        held: first,
       },
     ]),
   );
@@ -806,10 +809,12 @@ async function randomDay(
     (command, answer) => {
       assert.ok('taskId' in command);
       const task = of(command.taskId);
-      const { foreign, partial, writes: before } = task;
-      const { answers, fieldRevisions } = app.serverFor(command.taskId);
+      const { foreign, partial, writes: before, held } = task;
+      const server = app.serverFor(command.taskId);
+      const { answers, fieldRevisions } = server;
       const writes = { ...fieldRevisions };
       task.writes = writes;
+      task.held = server.task;
       const own = typed.get(command.body.mutationId);
       assert.ok(own);
       if (answer === null || !('kind' in answer)) return;
@@ -872,10 +877,10 @@ async function randomDay(
         for (const field of fields) {
           const hidden = task.own.get(before[field] ?? 0);
           // A failed change can be on the server, and then the editor showed
-          // the value of it with no waiting change.
+          // the value of it with no waiting change. A completion also writes
+          // values that are not its fields.
           const isValueShown: boolean =
-            JSON.stringify(own.before[field]) ===
-            JSON.stringify(hidden?.fields[field]);
+            JSON.stringify(own.before[field]) === JSON.stringify(held[field]);
           // The person knew the hidden words, and typed over them the words that
           // the editor showed. "Apply again" keeps the older words behind those,
           // and the screen continues to show the later ones.
@@ -1121,6 +1126,7 @@ async function randomDay(
         assert.equal(server.task.revision, revision + 1);
         of(id).foreign.set(server.task.revision, fields);
         of(id).writes = { ...server.fieldRevisions };
+        of(id).held = server.task;
       },
       async () => {
         await read();
@@ -1218,7 +1224,10 @@ await test('random work with failures loses and replaces no words', async (t) =>
     await t.test(`seed ${String(seed)} with all fields`, (day) =>
       randomDay(day, seed, true),
     );
-  for (let seed = 1; seed <= seeds; seed += 1)
+  for (const seed of [
+    ...Array.from({ length: seeds }, (_, day) => day + 1),
+    228675,
+  ])
     await t.test(`seed ${String(seed)} with completions`, (day) =>
       randomDay(day, seed, true, true),
     );

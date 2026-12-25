@@ -7,7 +7,6 @@
  * that the person moved.
  */
 import type { ReadOnlyFolder } from '@tidynotebook/api-client';
-import type { PathMove } from './folder-moves.ts';
 import { isInsideFolder } from './folder-selection.ts';
 import { folderOf } from './note-name.ts';
 
@@ -37,44 +36,19 @@ export const isReadOnly = (
   folder: string,
 ): boolean => folderAppAccess(marks, folder).kind !== 'write';
 
+/** What a person reads before the mark of a folder goes. */
+export function removeMarkText(
+  marks: readonly ReadOnlyFolder[],
+  folder: string,
+): string {
+  const access = folderAppAccess(marks, folder);
+  return access.kind === 'marked-above'
+    ? `AI apps and API keys can still only read the notes in ${folder}, because ${access.folder} is read-only too.`
+    : `AI apps and API keys can then change, move and delete the notes in ${folder}.`;
+}
+
 /** The new path of one folder. */
 export type FolderMove = { readonly from: string; readonly to: string };
-
-/** A folder with each folder above it. */
-function withFoldersAbove(folder: string): readonly string[] {
-  const parts = folder === '' ? [] : folder.split('/');
-  return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
-}
-
-/** The folders that hold a note for the first time after some moves. */
-export function newFoldersOf(
-  paths: readonly string[],
-  moves: readonly PathMove[],
-): readonly string[] {
-  const held = new Set(
-    paths.flatMap((path) => withFoldersAbove(folderOf(path))),
-  );
-  const entered = moves.flatMap(({ toPath }) =>
-    withFoldersAbove(folderOf(toPath)),
-  );
-  return [...new Set(entered)].filter((folder) => !held.has(folder));
-}
-
-/** Whether the server has each moved note at its new path. */
-export function movesAccepted(
-  notes: readonly {
-    readonly fileId: string;
-    readonly path: string;
-    readonly unsent: boolean;
-  }[],
-  moves: readonly PathMove[],
-): boolean {
-  const byId = new Map(notes.map((note) => [note.fileId, note]));
-  return moves.every(({ fileId, toPath }) => {
-    const note = byId.get(fileId);
-    return note?.path === toPath && !note.unsent;
-  });
-}
 
 /** Whether the server has the notes of the moved folders, as the list shows. */
 export function notesUploaded(
@@ -152,20 +126,4 @@ export function newNamesToMark(
   return [...names].filter(
     (name) => pathAfter(moves, name) === name && !isReadOnly(marks, name),
   );
-}
-
-/**
- * The new folder that took the mark of a folder that is still marked. The person
- * possibly wanted to take the note out of the read-only folder.
- */
-export function folderWithCopiedMark(
-  marks: readonly ReadOnlyFolder[],
-  newFolders: readonly string[],
-): string | null {
-  const marked = new Set(marks.map(({ path }) => path));
-  const copy = marks.find(
-    ({ path, movedFrom }) =>
-      newFolders.includes(path) && movedFrom !== null && marked.has(movedFrom),
-  );
-  return copy?.path ?? null;
 }

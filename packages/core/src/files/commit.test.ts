@@ -12,6 +12,7 @@ import { verifyActor, type Actor, type Role } from '../identity/actor.ts';
 import { commitChangeset, maxFilesPerChangeset } from './commit.ts';
 import { contentDigest } from './digest.ts';
 import { answeredRevisions } from './held-saves.ts';
+import type { ReadOnlyFolder } from './read-only.ts';
 import { isReplayedOutcome } from './replay.ts';
 import type {
   AcceptedChangeset,
@@ -61,6 +62,8 @@ class FakeWorkspace {
   readonly purged = new Set<string>();
   /** Every call of `onFilesDeleted`, so a test can prove that it ran. */
   readonly deletions: string[][] = [];
+  /** The folders that apps can only read. */
+  readonly marks: ReadOnlyFolder[] = [];
   /** Every changeset that reached `accept`. */
   readonly accepted: AcceptedInput[] = [];
   /** The document of each note, as the fake service encodes it. */
@@ -73,7 +76,7 @@ class FakeWorkspace {
 /** Builds the store port over one fake workspace. */
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const transaction = (actor: Actor): WorkspaceTransaction => ({
-    readOnlyFolders: () => Promise.resolve([]),
+    readOnlyFolders: () => Promise.resolve(state.marks),
     addReadOnlyFolders: () => Promise.resolve(),
     removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
@@ -293,7 +296,11 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
       }));
       const cursor = String(state.cursor);
       for (const save of written)
-        state.saves.set(save.revisionId, { ...save, cursor });
+        state.saves.set(save.revisionId, {
+          ...save,
+          cursor,
+          appAccess: input.appAccess,
+        });
       const revisions = answeredRevisions(input.held, written);
       const outcome: AcceptedChangeset = {
         mutationId: input.mutationId,
@@ -301,6 +308,9 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
         cursor,
         revisions,
         superseded: superseded.map((entry) => ({ ...entry })),
+        ...(input.appAccess === undefined
+          ? {}
+          : { appAccess: input.appAccess }),
       };
       state.receipts.set(`${writer.accountId}:${input.mutationId}`, {
         digest,
@@ -2116,4 +2126,57 @@ await test('a saved attachment is held only with the same deletion state', async
     rejected(await resend({ ...saved, deleted: true })).code,
     'invalid_graph',
   );
+});
+
+await test('each answer of a move names the files that apps can change now', async () => {
+  const state = workspaceWith('owner');
+  const store = fakeStore(state);
+  const person = verifyActor(
+    accountId,
+    [{ workspaceId, actions: ['read', 'write'] }],
+    { actsAs: 'person' },
+  );
+  assert.ok(person.ok);
+  const actor = person.value;
+  const [one, two] = [id('1'), id('2')];
+  const written = [
+    await revision({ fileId: one, path: 'Work/one.md' }),
+    await revision({ fileId: two, path: 'Work/two.md' }),
+  ];
+  const made = accepted(
+    await commitChangeset(store, actor, changeset(written), 'made'),
+  );
+  assert.equal(made.appAccess, undefined);
+
+  state.marks.push({ path: 'Work', movedFrom: null });
+  const moved = await Promise.all(
+    written.map(({ fileId, id: parent, path }) =>
+      revision({ fileId, path: path.slice(5), parents: [parent] }),
+    ),
+  );
+  const heads = Object.fromEntries(
+    written.map((entry) => [entry.fileId, entry.id]),
+  );
+  const move = changeset(moved, { expectedHeads: heads });
+  const first = accepted(await commitChangeset(store, actor, move, 'move'));
+  const opened = { openedFileIds: [one, two], markedFolders: [] };
+  assert.deepEqual(first.appAccess, opened);
+  // The answer was lost, and the same request goes again.
+  const again = accepted(await commitChangeset(store, actor, move, 'move'));
+  assert.deepEqual(again.appAccess, opened);
+  // One save of the lost request goes again alone.
+  const [, second] = moved;
+  assert.ok(second);
+  const alone = accepted(
+    await commitChangeset(
+      store,
+      actor,
+      changeset([second], { expectedHeads: { [two]: heads[two] ?? null } }),
+      'alone',
+    ),
+  );
+  assert.deepEqual(alone.appAccess, {
+    openedFileIds: [two],
+    markedFolders: [],
+  });
 });
