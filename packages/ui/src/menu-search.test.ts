@@ -45,4 +45,16 @@ await test('the filter finds the start of another name of a row', () => {
   assert.deepEqual(ids('JS'), ['javascript']);
   assert.deepEqual(ids('cp'), ['cpp']);
   assert.deepEqual(ids('pp'), []);
+  assert.deepEqual(ids('cc'), ['cpp']);
+});
+
+await test('a row with exactly the other name is first', () => {
+  const languages = [
+    { id: 'sql', label: 'SQL', keywords: ['tsql'] },
+    { id: 'typescript', label: 'TypeScript', keywords: ['ts', 'tsx'] },
+  ];
+  assert.deepEqual(
+    filterMenuItems(languages, 'ts').map((row) => row.id),
+    ['typescript', 'sql'],
+  );
 });

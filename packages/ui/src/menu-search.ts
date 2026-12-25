@@ -44,7 +44,7 @@ function folded(text: string): string {
 
 /**
  * The rows whose label holds the query, or with another name that starts with
- * it, ignoring case and accents.
+ * it, ignoring case and accents. A row with exactly that other name is first.
  */
 export function filterMenuItems(
   items: readonly MenuItem[],
@@ -52,9 +52,16 @@ export function filterMenuItems(
 ): readonly MenuItem[] {
   const wanted = folded(query.trim());
   if (wanted === '') return items;
-  return items.filter(
-    ({ label, keywords = [] }) =>
-      folded(label).includes(wanted) ||
-      keywords.some((name) => folded(name).startsWith(wanted)),
-  );
+  const exact: MenuItem[] = [];
+  const others: MenuItem[] = [];
+  for (const item of items) {
+    const names = (item.keywords ?? []).map(folded);
+    if (names.includes(wanted)) exact.push(item);
+    else if (
+      folded(item.label).includes(wanted) ||
+      names.some((name) => name.startsWith(wanted))
+    )
+      others.push(item);
+  }
+  return [...exact, ...others];
 }
