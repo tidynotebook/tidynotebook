@@ -2692,6 +2692,60 @@ await test('one wake drains a backlog of several pages with no later notice', as
   await running;
 });
 
+await test('a new note finds a free name behind several pages of changes', async () => {
+  const store = new FakeStore();
+  const area = `${accountId}/${workspaceId}`;
+  store.cursors.set(area, '0');
+  store.enqueue(queuedEntry('mine', 'first', 'Text', null, 'save'));
+  // Each page brings one more note: `mine.md`, `mine 2.md` to `mine 7.md`.
+  const names = Array.from(
+    { length: 7 },
+    (_, index) => `notes/mine${index === 0 ? '' : ` ${String(index + 1)}`}.md`,
+  );
+  store.listHeldPaths = () =>
+    Promise.resolve(
+      names
+        .slice(0, Number(store.cursors.get(area)))
+        .map((path) => ({ fileId: `other ${path}`, path })),
+    );
+  const sent: string[] = [];
+  const engine = createSyncEngine(store, accountId, workspaceId, {
+    ownerId: 'owner-names',
+    operations: stubOperations({
+      changes: membershipFeed(names.length, []),
+      commit: ({ mutationId, revisions }) => {
+        const path = revisions[0]?.path ?? '';
+        sent.push(path);
+        return Promise.resolve(
+          names.includes(path)
+            ? {
+                ok: false,
+                problem: {
+                  status: 409,
+                  code: 'path_conflict',
+                  fileIds: ['mine'],
+                },
+              }
+            : { ok: true, value: accepted(mutationId, ['first'], '8') },
+        );
+      },
+    }),
+    pollIntervalMs: 60_000,
+    leaseTtlMs: 120_000,
+    sleep: endlessSleep,
+  });
+  const controller = new AbortController();
+  const running = engine.run(controller.signal);
+  try {
+    await waitFor(() => store.acks.length + store.recovery.length === 1);
+    assert.deepEqual(sent, ['notes/mine.md', 'notes/mine 8.md']);
+  } finally {
+    controller.abort();
+    engine.stop();
+    await running;
+  }
+});
+
 await test('a long backlog drains in bounded turns without a request', async () => {
   const store = new FakeStore();
   store.cursors.set(`${accountId}/${workspaceId}`, '0');

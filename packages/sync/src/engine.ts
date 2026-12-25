@@ -79,7 +79,7 @@ import {
 } from './session-check.ts';
 import {
   pagesPerTurn,
-  pullNew,
+  pullAll,
   pullPages,
   type SnapshotNetwork,
 } from './snapshot.ts';
@@ -555,7 +555,7 @@ export function createSyncEngine(
               : undefined,
           };
           const pull = (): Promise<PushOutcome> =>
-            pullNew(local, accountId, workspaceId, network, ctx);
+            pullAll(local, accountId, workspaceId, network, ctx);
           const pushed = await pushChanges(
             local,
             accountId,

@@ -238,6 +238,22 @@ export async function pullPages(
   return { outcome: 'done', more: true };
 }
 
+/**
+ * Reads the feed to its end, for a queue that must decide what to do with a
+ * refused change. What it decides from an old state can be wrong, so one page
+ * is not sufficient.
+ */
+export async function pullAll(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  net: SnapshotNetwork,
+  ctx: SyncContext,
+): Promise<PullOutcome> {
+  return (await pullPages(local, accountId, workspaceId, net, ctx, Infinity))
+    .outcome;
+}
+
 /** The size of the next feed page, which each page measures again. */
 type FeedReads = { limit: number };
 
