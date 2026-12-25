@@ -27,16 +27,16 @@ import {
 import { findTag } from '../../lib/find-tag.ts';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
-import { noteGroupSections } from '../../lib/page-sections.ts';
+import { noteGroupSections } from '../../lib/note-group-sections.ts';
 import {
   missingNotesText,
   noteCount,
   tagAbove,
   tagAddress,
   tagTextOfHash,
-  tagsAddress,
   tagsBelow,
 } from '../../lib/tags.ts';
+import { tagsAddress } from '../../lib/tags-title.ts';
 import { tagsTitle } from '../../lib/tags-title.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useFiles } from '../../shell/files-context.ts';

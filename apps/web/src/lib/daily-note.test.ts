@@ -7,28 +7,28 @@ import { defaultDailyNoteLayout } from '@tidynotebook/core';
 import {
   applicationLaunch,
   isApplicationLaunch,
-  opensStartView,
   dailyNoteOf,
-  dailyNotePreview,
   dailyNoteProblems,
   dailyNoteSettingsName,
   daysWithNotes,
   effectiveTemplateId,
   formatCachedSettings,
-  isDailyNotePath,
-  layoutProblemSentences,
-  layoutToStore,
   noTemplateValue,
   opensTodayAtStart,
   startOpensDailyNote,
-  startPath,
   parseCachedSettings,
   settingsProblem,
   templateChoices,
   templateOfChoice,
-  effectiveStartView,
   launchedOnNoteList,
 } from './daily-note.ts';
+import {
+  dailyNotePreview,
+  isDailyNotePath,
+  layoutProblemSentences,
+  layoutToStore,
+} from './daily-note-settings.ts';
+import { opensStartView, startPath, effectiveStartView } from './daily-note.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
 const notes = [

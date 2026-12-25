@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTrialRecheck, trialOffer, trialStatus } from './trial.ts';
+import { trialOffer, trialStatus } from './trial.ts';
+import { createTrialRecheck } from './trial-recheck.ts';
 
 await test('only an opted-in installation offers a trial for new accounts', () => {
   assert.equal(trialOffer(null), null);

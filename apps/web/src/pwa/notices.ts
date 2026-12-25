@@ -33,7 +33,7 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
-import { isDailyNotePath } from '../lib/daily-note.ts';
+import { isDailyNotePath } from '../lib/daily-note-settings.ts';
 import { readKeptSetting } from '../lib/member-settings.ts';
 
 type CreateTabNoticeStream =

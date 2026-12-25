@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { HashIcon, IconSlot, Inline, ListRow } from '@tidynotebook/ui';
 import { useSession } from '../app/session.ts';
 import { tagsTitle } from '../lib/tags-title.ts';
-import { tagsAddress } from '../lib/tags.ts';
+import { tagsAddress } from '../lib/tags-title.ts';
 import {
   rowSpacerClassName,
   treeDisclosureSlotClassName,

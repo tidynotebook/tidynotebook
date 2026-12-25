@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shortcuts } from '@tidynotebook/editor';
-import { treeShortcuts } from '../lib/tree-keys.ts';
+import { treeShortcuts } from '../lib/tree-shortcuts.ts';
 import { filterShortcuts, queryKeys } from './shortcut-search.ts';
 
 const rows = [

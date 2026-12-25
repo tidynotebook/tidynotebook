@@ -50,7 +50,7 @@ import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import { useCreateNote } from './new-note.tsx';
 import { groupNotesByRecency } from '../../lib/note-groups.ts';
-import { noteGroupSections } from '../../lib/page-sections.ts';
+import { noteGroupSections } from '../../lib/note-group-sections.ts';
 import { showNewNoteInHeader } from '../../lib/notes-home-action.ts';
 import { NoteGroups } from './note-groups.tsx';
 import { useKeptOffset } from './kept-offset.ts';

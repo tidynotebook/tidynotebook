@@ -18,7 +18,7 @@ import {
   buttonClassName,
 } from '@tidynotebook/ui';
 import { useSyncState } from '../../app/sync.ts';
-import { saveProblem } from '../../lib/save-status-words.ts';
+import { saveProblem } from '../../lib/save-problem.ts';
 import { useFlushNoteDraft, useNoteSaveFact } from './note-save-context.ts';
 
 /** The problem-only save control of the open note. */

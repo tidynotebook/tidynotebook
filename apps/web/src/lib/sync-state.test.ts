@@ -11,12 +11,8 @@ import {
   noticeRechecksAccount,
   noticeStartsOver,
   startingSyncState,
-  syncDot,
   syncDotClassName,
-  syncFooter,
-  syncNeedsAttention,
   syncQueueOf,
-  syncStateMessage,
   syncStateOfNotice,
   syncStateOfQueue,
   syncStateOnline,
@@ -25,6 +21,12 @@ import {
   type SyncQueue,
   type SyncState,
 } from './sync-state.ts';
+import { syncFooter } from './sync-state-words.ts';
+import {
+  syncDot,
+  syncNeedsAttention,
+  syncStateMessage,
+} from './sync-state-words.ts';
 
 /** A queue of one workspace with the counts a test names. */
 function queueOf(unsent: number, parked: number): SyncQueue {

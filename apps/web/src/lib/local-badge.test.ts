@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { syncWaitCapMs, syncWaitGraceMs } from './calm-sync-status.ts';
+import { syncWaitCapMs, syncWaitGraceMs } from './sync-wait.ts';
 import {
   followLocalWaits,
   nextLocalDue,
