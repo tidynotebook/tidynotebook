@@ -391,6 +391,12 @@ export type LocalAcceptedFile = {
    * later work moves the row.
    */
   readonly acceptedAt?: string | null | undefined;
+  /**
+   * Whether a full download left the note out while a save of it waited. A save
+   * that the server accepted before that download then says that the note is in
+   * Trash or deleted for good.
+   */
+  readonly isLeftOut?: boolean | undefined;
 };
 
 /**

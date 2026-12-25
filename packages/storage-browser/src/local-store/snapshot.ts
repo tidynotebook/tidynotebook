@@ -390,6 +390,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 acceptedHeadDigest: file.digest,
                 // A free name avoids this path while the local work waits.
                 acceptedPath: file.deleted ? null : file.path,
+                isLeftOut: undefined,
                 updatedAt: nowIso(),
               };
               if (current === null || !dirty) {

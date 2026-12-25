@@ -334,6 +334,7 @@ export function createSnapshotDownload(
                   // The server holds this path while the local work waits,
                   // so a free name avoids it.
                   acceptedPath: item.deleted ? null : item.path,
+                  isLeftOut: undefined,
                   updatedAt: nowIso(),
                 });
               }
@@ -403,12 +404,12 @@ export function createSnapshotDownload(
                 retained.add(copy.fileId);
             }
             for (const file of knownFiles.values()) {
-              if (
-                byFile.has(file.fileId) ||
-                keptFiles.has(file.fileId) ||
-                queuedFiles.has(file.fileId)
-              )
+              if (byFile.has(file.fileId) || keptFiles.has(file.fileId))
                 continue;
+              if (queuedFiles.has(file.fileId)) {
+                await tables.acceptedFiles.put({ ...file, isLeftOut: true });
+                continue;
+              }
               if (upgrade && retained.has(file.fileId)) {
                 await tables.acceptedFiles.delete([
                   serverOrigin,

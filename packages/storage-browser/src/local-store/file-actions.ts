@@ -303,6 +303,7 @@ function rowsOfAction(
       acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
       // Local work never moves the path that the server holds.
       acceptedPath: file?.acceptedPath ?? null,
+      isLeftOut: file?.isLeftOut,
       localHeadRevisionId: revisionId,
       updatedAt: clientTime,
     },

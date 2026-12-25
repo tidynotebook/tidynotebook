@@ -8,7 +8,7 @@
  * carried, and writes the receipt. Parking a save moves its unsent children to its
  * parent (`parked.ts`).
  */
-import type { AcceptedChangeset } from '@tidynotebook/core';
+import type { AcceptedChangeset, AcceptedRevision } from '@tidynotebook/core';
 import type {
   LocalChange,
   LocalConflict,
@@ -28,6 +28,7 @@ import {
   validateCheckpoint,
   validateQueueRow,
 } from '../migrations.ts';
+import { deletedFileTables, forgetUnlisted } from './deleted-words.ts';
 import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
@@ -62,6 +63,12 @@ export type QueueSlice = Pick<
   | 'listLocalConflicts'
 >;
 
+const revisionOf = (
+  { revisions }: AcceptedChangeset,
+  { revisionId }: CheckpointRow,
+): AcceptedRevision | undefined =>
+  revisions.find((revision) => revision.revisionId === revisionId);
+
 /**
  * The live path that the server holds after it accepted one checkpoint.
  *
@@ -72,9 +79,7 @@ function acceptedPathOf(
   result: AcceptedChangeset,
   checkpoint: CheckpointRow,
 ): string | null {
-  const revision = result.revisions.find(
-    (candidate) => candidate.revisionId === checkpoint.revisionId,
-  );
+  const revision = revisionOf(result, checkpoint);
   if (revision?.deleted ?? checkpoint.deleted) return null;
   return revision?.path ?? checkpoint.path;
 }
@@ -94,14 +99,13 @@ function acceptedPathOf(
 function advanceFollowers(
   entry: QueueRow,
   checkpoint: CheckpointRow,
-  acceptedPath: string | null,
+  placedPath: string,
   previousAcceptedHead: string | null,
   laterQueue: readonly QueueRow[],
 ): readonly QueueRow[] {
   const { fileId, revisionId } = checkpoint;
   const named = entry.input.expectedHeads[fileId] ?? null;
-  const isPlaced =
-    acceptedPath !== null && acceptedPath !== checkpoint.path.normalize('NFC');
+  const isPlaced = placedPath !== checkpoint.path.normalize('NFC');
   const head = isPlaced && named !== null ? named : revisionId;
   const chain = new Set([revisionId]);
   const advanced: QueueRow[] = [];
@@ -186,6 +190,7 @@ function fileAfterAnswer(
         ? (file?.acceptedHeadDigest ?? checkpoint.digest)
         : checkpoint.digest,
     acceptedPath,
+    ...(isRead && file?.isLeftOut === true && { isLeftOut: true }),
     localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
     updatedAt: ctx.nowIso(),
   };
@@ -405,11 +410,32 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const row of advanceFollowers(
         entry,
         checkpoint,
-        acceptedPath,
+        // A restore can follow a deletion, so its name counts too.
+        revisionOf(result, checkpoint)?.path ?? checkpoint.path,
         previousAcceptedHead,
         laterQueue.map((later) => rebasedQueue.get(later.mutationId) ?? later),
       ))
         rebasedQueue.set(row.mutationId, row);
+    }
+    // The feed passed the save, and the note is still where it was before a full
+    // download that left it out, so nothing else would take it off the list.
+    for (const [fileId] of newest) {
+      const stored: unknown = await tables.acceptedFiles.get([
+        serverOrigin,
+        accountId,
+        workspaceId,
+        fileId,
+      ]);
+      const waits = [...(await readQueue(workspaceId)).waiting.values()].some(
+        ({ input }) =>
+          input.revisions.some((revision) => revision.fileId === fileId),
+      );
+      if (
+        !waits &&
+        stored !== undefined &&
+        validateAcceptedFile(stored).isLeftOut
+      )
+        await forgetUnlisted(ctx, accountId, workspaceId, fileId);
     }
     // A receipt confirms this write. Only applying feed records can
     // advance the read cursor, or this device can miss intervening edits.
@@ -634,18 +660,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       await guard('acknowledging a request', () =>
         db.transaction(
           'rw',
-          [
-            tables.cursors,
-            tables.queue,
-            tables.checkpoints,
-            tables.acceptedFiles,
-            tables.receipts,
-            tables.drafts,
-            tables.reviews,
-            tables.recovery,
-            tables.documents,
-            tables.documentUpdates,
-          ],
+          [...deletedFileTables(tables), tables.cursors, tables.receipts],
           async () => {
             const rebasedQueue = new Map<string, QueueRow>();
             const readQueue = queueReader(ctx, accountId);

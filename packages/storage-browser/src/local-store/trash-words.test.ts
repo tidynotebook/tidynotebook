@@ -115,6 +115,22 @@ async function device(t: TestContext) {
     const next = String((read += steps.length));
     assert.ok(await store.applyRemoteChanges(...place, changes, next, cursor));
   };
+  /** A full download that names no note, because the note is in Trash. */
+  const leaveOut = async (cursor: string): Promise<void> => {
+    read = Number(cursor);
+    const base = await store.readCursor(...place);
+    await store.stageSnapshot(
+      ...place,
+      'token',
+      [],
+      cursor,
+      base,
+      'tab',
+      [],
+      2,
+    );
+    await store.activateSnapshot('token');
+  };
   /** Another device moves the note to Trash, or restores it. */
   const feed = (
     revisionId: string,
@@ -130,6 +146,7 @@ async function device(t: TestContext) {
     save,
     feed,
     feedAll,
+    leaveOut,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -333,6 +350,7 @@ const answer = (
   { input }: QueueEntry,
   cursor: string,
   deleted: boolean,
+  servedPath?: string,
 ): AcceptedChangeset => ({
   mutationId: input.mutationId,
   revisionIds: input.revisions.map(({ id }) => id),
@@ -341,7 +359,7 @@ const answer = (
     revisionId: id,
     fileId,
     parents,
-    path,
+    path: servedPath ?? path,
     deleted,
     digest: '',
     size: 0,
@@ -439,6 +457,59 @@ await test('a name that another device gave a note stays when the server refuses
   await d.assertWaits('Text mine');
   await d.store.restoreFile(...note);
   assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+await test('a deletion and a restore of this device keep the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.restoreFile(...note);
+  const [deletion] = await d.store.pending(...place);
+  assert.ok(deletion);
+  await d.store.acknowledge('me', [answer(deletion, '9', true, 'Other.md')]);
+  // The server finds the older name at the head that the restore names, so it
+  // reads no new name in it.
+  const [restore] = await d.store.pending(...place);
+  assert.deepEqual(names(restore ? [restore] : []), ['Plan.md']);
+  assert.deepEqual(restore?.input.expectedHeads, { note: 'head' });
+});
+
+for (const isDeletion of [true, false])
+  await test(`a full download with no note takes it off the list when the answer to ${isDeletion ? 'its deletion' : 'a save'} comes late`, async (t) => {
+    const d = await device(t);
+    if (isDeletion) await d.store.trashFiles(...place, ['note']);
+    else await d.save('Text mine');
+    const [entry] = await d.store.pending(...place);
+    assert.ok(entry);
+    await d.store.markSending('me', entry.input.mutationId, 'digest');
+    await d.leaveOut('9');
+    assert.equal((await d.store.listAcceptedFiles(...place)).length, 1);
+    await d.store.acknowledge('me', [answer(entry, '7', isDeletion)]);
+    assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
+    assert.deepEqual(await d.store.waitingWords(...place), []);
+    await d.feed('restored', false);
+    assert.equal((await d.store.readCachedNote(...note))?.deleted, false);
+  });
+
+await test('a full download with no note takes a new note off the list when the answer to its first save comes late', async (t) => {
+  const d = await device(t);
+  const checkpoint = await d.store.checkpoint(
+    d.draft('New text', {
+      fileId: 'new',
+      workingCopyId: 'new copy',
+      baseRevisionId: null,
+      path: 'New.md',
+    }),
+    null,
+    'text',
+  );
+  assert.ok(checkpoint);
+  await d.store.markSending('me', checkpoint.input.mutationId, 'digest');
+  await d.leaveOut('9');
+  const listed = async () =>
+    (await d.store.listAcceptedFiles(...place)).map(({ fileId }) => fileId);
+  assert.deepEqual(await listed(), ['new']);
+  await d.store.acknowledge('me', [answer(checkpoint, '7', false)]);
+  assert.deepEqual(await listed(), []);
 });
 
 await test('a note leaves the list when this device cannot know the deletion that a restore meets', async (t) => {
