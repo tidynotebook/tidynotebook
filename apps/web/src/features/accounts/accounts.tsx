@@ -295,6 +295,28 @@ function SignInFooter({
   );
 }
 
+/** Why the person must sign in, or why the last try failed. */
+function SignInNotices({
+  providerFailure,
+}: {
+  readonly providerFailure: string | null;
+}): ReactNode {
+  const { ended } = useSession();
+  return (
+    <>
+      {providerFailure !== null && (
+        <Notice tone="problem" message={providerFailure} />
+      )}
+      {ended && (
+        <Notice
+          tone="info"
+          message="You were signed out. Changes that wait on this device go up after you sign in."
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * First-run setup and email and password sign in.
  *
@@ -490,9 +512,7 @@ export function LoginPage({
         </Stack>
       ) : (
         <>
-          {providerFailure === null ? null : (
-            <Notice tone="problem" message={providerFailure} />
-          )}
+          <SignInNotices providerFailure={providerFailure} />
           <Form
             gap={{ fine: 6, coarse: 4 }}
             noValidate

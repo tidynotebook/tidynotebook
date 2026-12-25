@@ -20,7 +20,6 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 - **Appearance and editor:** choose light or dark, a theme, and the spelling check.
 - **Tasks:** show to-dos from all workspaces, and set the automatic reminder.
 - **Notifications:** choose where reminders arrive.
-- **Offline:** choose if this device keeps pictures and older versions.
 
 ## Workspace
 

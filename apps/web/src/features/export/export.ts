@@ -54,6 +54,9 @@ function problemDetail(error: unknown): string {
   return typeof detail === 'string' ? detail : '';
 }
 
+const unreachable =
+  'The server could not be reached. Connect to the network and try again.';
+
 /** The message of a refused download. */
 export function downloadRefusalMessage(error: unknown): string {
   const code = problemCode(error);
@@ -223,6 +226,7 @@ export async function downloadNote(
   fileId: string,
 ): Promise<void> {
   const answer = await exportNote({ path: { workspaceId, fileId } });
+  if (answer.response === undefined) throw new Error(unreachable);
   if (answer.error !== undefined || answer.data === undefined)
     throw refuse(answer.error);
   save(
@@ -249,8 +253,7 @@ export function exportCheckMessage(status: number): string {
     return downloadRefusalMessage({ code: 'export_too_large' });
   if (status === 429)
     return downloadRefusalMessage({ code: 'archive_job_running' });
-  if (status === 0)
-    return 'The server could not be reached. Connect to the network and try again.';
+  if (status === 0) return unreachable;
   return 'The download did not start. Try again.';
 }
 
