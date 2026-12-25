@@ -24,7 +24,11 @@ import {
 } from '../jobs/object-cleanup.ts';
 import { readParameter, readString, unwrap } from './accounts.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
-import { NotFoundError, RequestContractError } from '../plugins/problem.ts';
+import {
+  NotFoundError,
+  RequestContractError,
+  unwrapDomain,
+} from '../plugins/problem.ts';
 import { readProperty } from '../values.ts';
 import { createNewWorkspaceHandlers, workspaceBody } from './new-workspaces.ts';
 import type { ArchiveJobs } from './archive-jobs.ts';
@@ -157,7 +161,7 @@ export function createWorkspaceHandlers(
     deleteWorkspace: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);
       const workspaceId = readParameter(request, 'workspaceId');
-      unwrap(
+      unwrapDomain(
         await inWorkspace(() =>
           deleteWorkspace(store, resolved.actor, workspaceId),
         ),

@@ -302,7 +302,7 @@ void test('an account always keeps one workspace', async () => {
   const actor = actorOf(owner, owner.workspaceId, 'owner');
   assert.equal(
     refusalOf(await deleteWorkspace(identities, actor, owner.workspaceId)),
-    'forbidden',
+    'last_workspace',
   );
   await assert.rejects(
     identities.workspace(actor, owner.workspaceId, (tx) => tx.destroy()),
