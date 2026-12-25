@@ -187,6 +187,22 @@ export async function returnLostTasks(
   if ((ctx.clock ?? Date.now)() < (history.returnsAt ?? 0))
     return { outcome: 'held', held };
 
+  /** The to-dos of a group with completions that did not fit in the request. */
+  const unfinished = async (
+    group: readonly LostTask[],
+  ): Promise<ReadonlySet<string>> => {
+    const long = new Set(
+      group.flatMap(({ task, completions }) =>
+        completions.length > completionLimit ? [task.id] : [],
+      ),
+    );
+    if (long.size === 0) return long;
+    const left = await local.tasks.lost(accountId, workspaceId);
+    return new Set(
+      left.flatMap(({ task }) => (long.has(task.id) ? [task.id] : [])),
+    );
+  };
+  const more = new Set<string>();
   const submit = async (group: readonly LostTask[]): Promise<Sent> => {
     const tasks = group.map((item) => ({
       ...item,
@@ -217,10 +233,16 @@ export async function returnLostTasks(
         return { kind: 'ended', outcome: 'held' };
       }
       await local.tasks.settleLost(accountId, workspaceId, tasks, results);
-      for (const { taskId } of results) held.delete(taskId);
+      const rest = await unfinished(group);
+      for (const { taskId } of results)
+        if (rest.has(taskId)) more.add(taskId);
+        else held.delete(taskId);
       return {
         kind: 'settled',
-        returned: results.filter(({ result }) => result === 'returned').length,
+        // A to-do that goes in more requests counts with its last one.
+        returned: results.filter(
+          ({ taskId, result }) => result === 'returned' && !rest.has(taskId),
+        ).length,
         kept: results.filter(
           ({ result }) => result === 'expired' || result === 'refused',
         ).length,
@@ -277,19 +299,13 @@ export async function returnLostTasks(
       else if (group.length > 1) groups.unshift(...group.map((one) => [one]));
       else if ((failures += 1) >= failureLimit) return finish('held');
     }
-    const more = new Set(
-      waiting.flatMap(({ task, completions }) =>
-        completions.length > completionLimit && !held.has(task.id)
-          ? [task.id]
-          : [],
-      ),
-    );
     waiting =
       more.size === 0
         ? []
         : (await local.tasks.lost(accountId, workspaceId)).filter(({ task }) =>
             more.has(task.id),
           );
+    more.clear();
   }
   return finish(held.size > 0 ? 'held' : 'done');
 }

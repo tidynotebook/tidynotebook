@@ -17,7 +17,7 @@ import {
   knownFields,
   waitingBehind,
 } from './task-seen.ts';
-import type { TaskPartition } from './task-mirror.ts';
+import { putServedTask, type TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
 const openList = 'open';
@@ -286,14 +286,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                   'corrupt',
                   'A task belongs to another workspace.',
                 );
-              const row = await tables.tasks.get([
-                serverOrigin,
-                accountId,
-                workspaceId,
-                task.id,
-              ]);
-              if (!row || task.revision > row.task.revision)
-                await tables.tasks.put({ ...row, ...place, task });
+              await putServedTask(tables, place, task);
             }
             await tables.taskLists.put({
               ...place,

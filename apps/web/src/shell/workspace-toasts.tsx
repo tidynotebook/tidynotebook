@@ -6,13 +6,23 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from 'react-router';
+import { useSession } from '../app/session.ts';
 import { useWorkspace } from '../app/workspace.ts';
 import { leaveComingTask } from '../features/tasks/coming-task.ts';
 import {
   onStrandedTasks,
   strandedTasks,
+  wordsOfTasks,
+  type UnsavedTask,
 } from '../features/tasks/unsaved-tasks.ts';
-import { useSession } from '../app/session.ts';
+import {
+  keepLostWordsOf,
+  leaveNoteTyping,
+  onNoteTyping,
+  stopNoteTyping,
+  lostWords,
+  type LostWords,
+} from '../lib/note-typing.ts';
 import { hasReturnedWork } from '../lib/returned-notes.ts';
 import {
   onSecondDayNotes,
@@ -21,8 +31,34 @@ import {
 import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
+type ToastsProps = {
+  readonly workspaceId: string;
+  readonly lost: LostWords | null;
+  readonly tasks: readonly UnsavedTask[];
+  readonly dayNotes: string;
+  readonly dismissRoleChange: (() => void) | undefined;
+  readonly returned: ReturnType<typeof useReturnedNotes>;
+};
+
+/** The words of a person must show when the code of the messages is missing. */
+function PlainWords({ lost, tasks }: ToastsProps): ReactNode {
+  return (
+    <>
+      {lost === null ? null : (
+        <p role="alert">{`${lost.problem} ${lost.words}`}</p>
+      )}
+      {tasks.length === 0 ? null : (
+        <p role="alert">{`Not saved: ${wordsOfTasks(tasks)}`}</p>
+      )}
+    </>
+  );
+}
+
 const Toasts = lazy(async () => ({
-  default: (await import('./workspace-toasts-view.tsx')).WorkspaceToastsView,
+  default: await import('./workspace-toasts-view.tsx').then(
+    (view) => view.WorkspaceToastsView,
+    () => PlainWords,
+  ),
 }));
 
 export function WorkspaceToasts({
@@ -32,6 +68,7 @@ export function WorkspaceToasts({
 }): ReactNode {
   const { recoveryNotice } = useWorkspace();
   const location = useLocation();
+  const accountId = useSession().account?.accountId ?? null;
   const { pathname } = location;
   const state: unknown = location.state;
   useEffect(() => leaveComingTask(pathname), [pathname]);
@@ -39,13 +76,18 @@ export function WorkspaceToasts({
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
+  const lost = useSyncExternalStore(onNoteTyping, () =>
+    lostWords({ accountId, workspaceId }),
+  );
+  useEffect(() => keepLostWordsOf(accountId), [accountId]);
+  useEffect(leaveNoteTyping, [location.key]);
+  useEffect(() => stopNoteTyping, []);
   const returned = useReturnedNotes(workspaceId);
-  const accountId = useSession().account?.accountId ?? '';
   const tasks = unsaved.filter(
     (task) => task.accountId === accountId && task.workspaceId === workspaceId,
   );
   const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
-    storedSecondDayNotes(accountId, workspaceId),
+    storedSecondDayNotes(accountId ?? '', workspaceId),
   );
   if (
     !joined &&
@@ -53,6 +95,7 @@ export function WorkspaceToasts({
     tasks.length === 0 &&
     recoveryNotice == null &&
     !hasReturnedWork(returned.work) &&
+    lost === null &&
     dayNotes === ''
   )
     return null;
@@ -60,6 +103,7 @@ export function WorkspaceToasts({
     <Suspense>
       <Toasts
         workspaceId={workspaceId}
+        lost={lost}
         tasks={tasks}
         dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}

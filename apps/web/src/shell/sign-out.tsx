@@ -16,6 +16,7 @@ import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
 import { taskWordsWait } from '../features/tasks/coming-task.ts';
+import { noteWordsWait } from '../lib/note-typing.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
 import {
   findWaitingWork,
@@ -63,7 +64,8 @@ export function useSignOut(workspaceId: string): {
         mayWrite && navigator.onLine,
         {
           save: saveOpenNotes,
-          unwritten: () => hasUnwrittenWords() || taskWordsWait(),
+          unwritten: () =>
+            hasUnwrittenWords() || taskWordsWait() || noteWordsWait(),
           images: imageQueue,
         },
       );

@@ -1,5 +1,5 @@
 import { LocalStorageError } from '@tidynotebook/sync';
-import type { FrozenTaskItem, TaskFeedRecord } from '@tidynotebook/core';
+import type { FrozenTaskItem, Task, TaskFeedRecord } from '@tidynotebook/core';
 import type { SnapshotRow, Tables } from '../database.ts';
 
 export type TaskPartition = {
@@ -70,6 +70,23 @@ export function stageTaskItems(
   );
 }
 
+/** Stores a to-do as the server has it, and keeps what the server lost. */
+export async function putServedTask(
+  tables: Pick<Tables, 'tasks'>,
+  partition: TaskPartition,
+  task: Task,
+): Promise<void> {
+  const previous = await tables.tasks.get(keyInPartition(partition, task.id));
+  const isNewer = !previous || task.revision >= previous.task.revision;
+  if (isNewer || previous.lost)
+    await tables.tasks.put({
+      ...previous,
+      ...partition,
+      task: isNewer || previous.lost?.hidden ? task : previous.task,
+      ...(previous?.lost && { lost: { ...previous.lost, served: task } }),
+    });
+}
+
 export async function applyTaskRecord(
   tables: Tables,
   partition: TaskPartition,
@@ -87,23 +104,7 @@ export async function applyTaskRecord(
           'corrupt',
           'A task belongs to another workspace.',
         );
-      const previous = await tables.tasks.get([
-        partition.serverOrigin,
-        partition.accountId,
-        partition.workspaceId,
-        record.task.id,
-      ]);
-      const isNewer =
-        !previous || record.task.revision >= previous.task.revision;
-      if (isNewer || previous.lost)
-        await tables.tasks.put({
-          ...previous,
-          ...partition,
-          task: isNewer || previous.lost?.hidden ? record.task : previous.task,
-          ...(previous?.lost && {
-            lost: { ...previous.lost, served: record.task },
-          }),
-        });
+      await putServedTask(tables, partition, record.task);
       break;
     }
     case 'task_completion':

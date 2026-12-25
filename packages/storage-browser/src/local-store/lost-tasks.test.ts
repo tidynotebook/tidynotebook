@@ -326,6 +326,36 @@ await test('an own change that the backup holds without an answer gives no confl
   assert.deepEqual(await fieldsOf(store), [{ title: 7 }, { title: 7 }]);
 });
 
+await test('an own change without an answer still gives a conflict to an editor that did not show it', async (t) => {
+  const { store } = await openDevice(t);
+  const known = taskOf('plan', { title: 'First', revision: 6 });
+  await takeSnapshot(store, '9', [itemOf(known)]);
+  const save = (title: string) =>
+    store.tasks.enqueue(
+      ...place,
+      edit(title, 'plan', 6, { title }),
+      undefined,
+      [],
+    );
+  await save('Second');
+  await save('Third');
+  await takeSnapshot(store, '3', [itemOf(taskOf('plan', { revision: 5 }))], {
+    isRestored: true,
+  });
+  // The server stored "Second", and this device got no answer.
+  await settle(store, {
+    taskId: 'plan',
+    result: 'returned',
+    task: { ...known, title: 'Second', revision: 7 },
+  });
+  await save('Fourth');
+  assert.deepEqual(await fieldsOf(store), [
+    { title: 7 },
+    { title: 1 },
+    { title: 1 },
+  ]);
+});
+
 await test('a waiting change of two parts keeps what the person saw of each', async (t) => {
   const { store } = await openDevice(t);
   const known = taskOf('plan', { title: 'Mine', revision: 6 });
@@ -615,6 +645,31 @@ await test('a to-do that the server cannot take goes to Needs attention', async 
   assert.deepEqual(await store.tasks.lost(...place), []);
 });
 
+await test('Discard of a to-do that only this device has also removes its waiting changes', async (t) => {
+  const { store } = await openDevice(t);
+  await takeSnapshot(store, '9', [
+    itemOf(taskOf('old', { revision: 4 })),
+    itemOf(taskOf('other', { revision: 4 })),
+  ]);
+  for (const [id, task, title] of [
+    ['one', 'old', 'N'],
+    ['two', 'old', 'M'],
+    ['three', 'other', 'O'],
+  ] as const)
+    await store.tasks.enqueue(...place, edit(id, task, 4, { title }));
+  await takeSnapshot(store, '3', [itemOf(taskOf('other'))], {
+    isRestored: true,
+  });
+  await settle(store, { taskId: 'old', result: 'expired' });
+  const [creation] = await store.tasks.list(...place);
+  assert.equal(creation?.refusal, lostTaskRefusal);
+  await store.tasks.resolve(...place, creation.mutationId, null);
+  assert.deepEqual(
+    (await store.tasks.list(...place)).map(({ mutationId }) => mutationId),
+    ['three'],
+  );
+});
+
 await test('completions over the limit of one request go with the next one', async (t) => {
   const { store } = await openDevice(t);
   const ids = ['one', 'two', 'three'];
@@ -801,6 +856,12 @@ await test('a person who can only read sees the state of the server', async (t) 
     { kind: 'task', task: { ...older, title: 'Theirs', revision: 3 } },
   ]);
   assert.deepEqual((await shownOf(store)).titles, ['Theirs']);
+
+  // Another device gave "made" back, and a list comes before the feed.
+  const made = taskOf('made', { title: 'Made' });
+  await store.tasks.cacheList(...place, 'today', [made], '5');
+  assert.deepEqual(await store.tasks.readList(...place, 'today'), [made]);
+  assert.deepEqual((await shownOf(store)).titles, ['Made', 'Theirs']);
 
   // The device keeps what it had, for a person who can write later.
   const lost = await store.tasks.lost(...place);
