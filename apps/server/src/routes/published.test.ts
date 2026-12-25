@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fastify from 'fastify';
-import type { PublishedLink, ReaderRefusalCause } from '@tidynotebook/core';
+import {
+  openUsage,
+  type PublishedLink,
+  type ReaderRefusalCause,
+} from '@tidynotebook/core';
 import { PublishedLinkUnavailableError } from '../plugins/problem.ts';
 import { createPublishedHandlers } from './published.ts';
 import {
@@ -117,4 +121,154 @@ await test('a link with a password shows no name and no text before the password
   assert.equal(answers.picture, 'refused');
   assert.ok(answers.reportPage.includes(`>${reportHeading}</h1>`));
   assert.deepEqual(reports, ['spam']);
+});
+
+/** A folder link whose password is right, and the notes that it opens. */
+function openedFolder(texts: Readonly<Record<string, string>>) {
+  const link: PublishedLink = {
+    publicationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    workspaceId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    scope: { kind: 'folder', path: 'Work/Trip' },
+    createdAt: '2026-09-16T07:00:00.000Z',
+    expiresAt: null,
+    revokedAt: null,
+    passwordProtected: true,
+  };
+  const notes = Object.entries(texts).map(([path, text]) => ({
+    fileId: path,
+    path,
+    deleted: false,
+    headRevisionId: `${path} head`,
+    updatedAt: '2026-09-16T07:00:00.000Z',
+    text,
+  }));
+  const unused = () => assert.fail('A page needs no such part.');
+  const ticket = {
+    publicationId: link.publicationId,
+    issuedAt: '2026-09-16T07:30:00.000Z',
+    expiresAt: '2026-09-16T09:00:00.000Z',
+  };
+  const handlers = createPublishedHandlers({
+    store: {
+      read: (run) =>
+        run({
+          linkByTokenDigest: () => Promise.resolve(link),
+          ticketOfLink: () => Promise.resolve(ticket),
+          noteOfLink: (_link, id) =>
+            Promise.resolve(notes.find(({ fileId }) => fileId === id) ?? null),
+          notesOfLink: () => Promise.resolve(notes),
+          attachmentsOfNote: () => Promise.resolve([]),
+        }),
+    },
+    unlock: () => Promise.resolve({ ok: true, ticket }),
+    report: unused,
+    sealLink: unused,
+    attachments: { readPublishedAttachmentRevision: unused },
+    secrets: { digest: (secret) => secret },
+    hasher: { hash: unused, verify: unused },
+    stylesheets: () => [],
+    pageScript: () => null,
+    clock: () => Date.parse('2026-09-16T08:00:00.000Z'),
+    recordRefusal: unused,
+    recordPictureFault: unused,
+    usage: {
+      state: () =>
+        Promise.resolve({
+          accountId: null,
+          state: openUsage,
+        }),
+      charge: () => undefined,
+    },
+  });
+  return async (
+    name: 'getPublishedPage' | 'openPublishedPage' | 'getReportPage',
+    query: Readonly<Record<string, string>>,
+  ) => {
+    const app = fastify();
+    app.post('/:token', async (request, reply) =>
+      handlers[name]?.(request, reply),
+    );
+    const answer = await app.inject({
+      method: 'POST',
+      url: '/token',
+      query,
+      payload: { password: 'the right password' },
+    });
+    await app.close();
+    const result: {
+      status: number;
+      body?: string;
+      headers: [string, string][];
+    } = answer.json();
+    return { ...result, body: result.body ?? '' };
+  };
+}
+
+await test('the right password leads to the address of the page', async () => {
+  const ask = openedFolder({ 'Work/Trip/a.md': '# A' });
+  const { status, body, headers } = await ask('openPublishedPage', {
+    note: 'Work/Trip/a.md',
+  });
+  assert.equal(status, 303);
+  assert.equal(body, '');
+  const all = new Map(headers);
+  assert.match(
+    all.get('location') ?? '',
+    /^\/published\/token\?note=Work%2FTrip%2Fa\.md&ticket=[\w-]+$/,
+  );
+  assert.equal(all.get('cache-control'), 'private, no-store');
+  assert.equal(all.get('referrer-policy'), 'no-referrer');
+});
+
+await test('the report page of an opened link leads back to the same page', async () => {
+  const ask = openedFolder({ 'Work/Trip/a.md': '# A' });
+  const query = { note: 'Work/Trip/a.md', ticket: 'reading' };
+  const state = 'note=Work%2FTrip%2Fa.md&amp;ticket=reading';
+  assert.ok(
+    (await ask('getPublishedPage', query)).body.includes(
+      `href="/published/token/report?${state}"`,
+    ),
+  );
+  const { body } = await ask('getReportPage', query);
+  assert.ok(body.includes(`href="/published/token?${state}"`));
+  assert.ok(body.includes('action="/published/token/report"'));
+});
+
+await test('a published note shows its name when it has no heading, and no properties', async () => {
+  const ask = openedFolder({
+    'Work/Trip/Packing.md': '---\nsource: private\n---\n- socks\n',
+    'Work/Trip/Plan.md': '---\nsource: private\n---\n## Monday\n',
+  });
+  const query = { ticket: 'reading' };
+  const list = await ask('getPublishedPage', {
+    ...query,
+    note: 'Work/Trip/Packing.md',
+  });
+  assert.match(list.body, /<h1 [^>]*>Packing<\/h1>/);
+  assert.match(list.body, /socks/);
+  assert.doesNotMatch(list.body, /private</);
+  const plan = await ask('getPublishedPage', {
+    ...query,
+    note: 'Work/Trip/Plan.md',
+  });
+  assert.doesNotMatch(plan.body, /<h1|>Plan<|private</);
+});
+
+await test('the list of a folder link has the folders and the order of the sidebar', async () => {
+  const ask = openedFolder({
+    'Work/Trip/Zoo.md': '',
+    'Work/Trip/apple.md': '',
+    'Work/Trip/Food/Soups/Day 1.md': '',
+    'Work/Trip/Food/Day 1.md': '',
+  });
+  const { body } = await ask('getPublishedPage', { ticket: 'reading' });
+  const shown = [...body.matchAll(/<li>(.*)<\/li>/g)].map(([, row = '']) =>
+    row.replaceAll(/<[^>]*>/g, ''),
+  );
+  assert.deepEqual(shown, [
+    'Day 1 · Food/Soups',
+    'Day 1 · Food',
+    'apple',
+    'Zoo',
+  ]);
 });

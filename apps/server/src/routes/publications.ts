@@ -20,11 +20,13 @@
  * runs inside the workspace transaction, so the count and the insert of the
  * limit rule of `packages/core` are one transaction.
  */
-import type {
-  Action,
-  Actor,
-  PasswordHasher,
-  SecretDigest,
+import {
+  passwordBounds,
+  passwordProblem,
+  type Action,
+  type Actor,
+  type PasswordHasher,
+  type SecretDigest,
 } from '@tidynotebook/core';
 import type {
   OwnedPublishedLink,
@@ -32,7 +34,11 @@ import type {
   PublishedLinkStore,
 } from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
-import { ForbiddenError, unwrapDomain } from '../plugins/problem.ts';
+import {
+  ForbiddenError,
+  RequestContractError,
+  unwrapDomain,
+} from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { readOptionalText, readText } from './files.ts';
 import { newPublishedSecret } from '../auth/publication-secrets.ts';
@@ -105,6 +111,13 @@ export function createPublicationHandlers(
       const workspaceId = readText(request.params, 'workspaceId');
       permit(actor, workspaceId, 'publish');
       const password = readText(request.body, 'password');
+      if (passwordProblem(password) !== null)
+        throw new RequestContractError('body', [
+          {
+            path: '/password',
+            message: `must have at least ${String(passwordBounds.minLength)} characters without the spaces at its ends`,
+          },
+        ]);
       // The token exists in this process and in the address that the owner
       // copies. The store receives its digest and never the value.
       const token = newPublishedSecret();
