@@ -61,7 +61,9 @@ import {
   SettingsActionContext,
   type SettingsActionRegistration,
 } from './settings-action-context.ts';
+import { LoadProblem } from './load-problem.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
+import { useSessions } from './use-sessions.ts';
 import { ImportSettings } from './settings-import.tsx';
 import { appAccessSections } from './app-access-sections.tsx';
 import { UsageAnalyticsSettings } from './usage-analytics-settings.tsx';
@@ -99,11 +101,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  listSessions,
   revokeOtherSessions,
   revokeSession,
   updateProfile,
-  type AccountSession,
 } from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
@@ -188,12 +188,6 @@ const pageIcons: Readonly<Record<SettingsPagePath, ReactNode>> = {
   reports: <FlagIcon />,
 };
 
-/** How far the list of sessions got. */
-type SessionsState =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'failed'; readonly message: string }
-  | { readonly kind: 'ready'; readonly sessions: readonly AccountSession[] };
-
 /**
  * The devices that are signed in to this account.
  *
@@ -207,28 +201,12 @@ function SessionsSettings(): ReactNode {
   const now = useNow();
   const phone = usePhoneSettings();
   const [endingOthers, setEndingOthers] = useState(false);
-  const [state, setState] = useState<SessionsState>({ kind: 'loading' });
+  const { state, load, refresh, readAgain } = useSessions();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'info' | 'problem';
     readonly message: string;
   } | null>(null);
-  const [generation, setGeneration] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    void listSessions().then((result) => {
-      if (cancelled) return;
-      if (result.error !== undefined || result.data === undefined) {
-        setState({ kind: 'failed', message: problemMessage(result.error) });
-        return;
-      }
-      setState({ kind: 'ready', sessions: result.data.sessions });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
 
   /** Runs one change, states its result, and reads the list again. */
   function change(
@@ -246,7 +224,7 @@ function SessionsSettings(): ReactNode {
       })
       .finally(() => {
         setBusy(false);
-        setGeneration((value) => value + 1);
+        refresh();
       });
   }
 
@@ -268,9 +246,8 @@ function SessionsSettings(): ReactNode {
       {notice === null ? null : (
         <Notice tone={notice.tone} message={notice.message} />
       )}
-      {state.kind === 'failed' ? (
-        <Notice tone="problem" message={state.message} />
-      ) : state.kind === 'loading' ? (
+      <LoadProblem {...load} onRetry={readAgain} />
+      {state.kind === 'failed' ? null : state.kind === 'loading' ? (
         <LoadingState shape="list" rows={2} label="Loading signed in devices" />
       ) : (
         <Stack gap={{ fine: 6, coarse: 4 }}>

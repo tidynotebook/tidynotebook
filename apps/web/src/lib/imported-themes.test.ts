@@ -6,6 +6,7 @@ import {
   readThemeFile,
   themeFamilies,
   themeFileText,
+  themeNameMaximumLength,
   type ThemeFileData,
 } from '@tidynotebook/ui';
 import {
@@ -16,6 +17,7 @@ import {
 import {
   chooseableFamilies,
   familyAmong,
+  freeThemeName,
   importedFamilies,
   importedFamilyId,
   isImportedFamilyId,
@@ -121,4 +123,25 @@ await test('the kept entry gives the chosen family back before the account answe
     null,
   );
   assert.equal(keptImportedFamily('not json', family.id), null);
+});
+
+await test('a new theme gets a number when a theme has its name', () => {
+  const named = (...names: string[]) =>
+    chooseableFamilies(
+      importedFamilies(
+        names.map((name, index) =>
+          stored(themeId.replace(/.$/, String(index)), dataOf('nord', name)),
+        ),
+      ),
+    );
+  assert.equal(freeThemeName('Harbour', named()), 'Harbour');
+  assert.equal(freeThemeName('nord', named()), 'nord 2');
+  assert.equal(freeThemeName('Nord', named('Nord 2')), 'Nord 3');
+  assert.equal(freeThemeName('Nord 2', named('Nord 2')), 'Nord 3');
+  assert.equal(freeThemeName('Area 51', named('Area 51')), 'Area 51 2');
+  const long = 'x'.repeat(themeNameMaximumLength);
+  assert.equal(
+    freeThemeName(long, named(long)),
+    `${'x'.repeat(themeNameMaximumLength - 2)} 2`,
+  );
 });
