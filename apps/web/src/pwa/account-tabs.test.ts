@@ -2,16 +2,23 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import type { Account } from '@tidynotebook/api-client';
-import { isAccountLeft, openAccount } from '../app/kept-account.ts';
+import {
+  isAccountLeft,
+  openAccount,
+  sessionEnded,
+} from '../app/kept-account.ts';
 import { readCachedAccount } from '../lib/cached-account.ts';
-import { closeAccountInTabs, watchOpenAccount } from './account-tabs.ts';
+import { closeAccount, watchOpenAccount } from './account-tabs.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
 for (const [name, value] of Object.entries({
   window: page,
   document: page.document,
+  Event: page.Event,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
+
+const { imageQueue } = await import('../features/editor/image-queue.ts');
 
 const keptKey = 'notesapp.cached-account';
 
@@ -45,6 +52,28 @@ function openTab(t: TestContext, accountId: string) {
   return tab;
 }
 
+/** An image whose upload ends only when the queue stops it. */
+function startImage(accountId: string) {
+  const { promise: stopped, resolve } = Promise.withResolvers<void>();
+  const note = { accountId, workspaceId: 'one', fileId: 'note', name: 'Plan' };
+  imageQueue.add(
+    {
+      upload: (_note, _file, signal) =>
+        new Promise((_, reject) => {
+          signal.addEventListener('abort', () => {
+            resolve();
+            reject(signal.reason);
+          });
+        }),
+      write: () => Promise.reject(new Error('Nothing went up.')),
+    },
+    note,
+    [new File(['image'], 'photo.png')],
+    { place: null, replaces: 0 },
+  );
+  return { stopped };
+}
+
 /** A storage that takes no new value. */
 function fillStorage(t: TestContext) {
   const storage = page.localStorage;
@@ -67,7 +96,7 @@ for (const event of ['storage', 'focus', 'pageshow'] as const)
     page.localStorage.clear();
     signIn('a');
     const tab = openTab(t, 'a');
-    closeAccountInTabs();
+    closeAccount();
     assert.equal(page.localStorage.getItem(keptKey), null);
     hear(event);
     hear(event);
@@ -99,7 +128,8 @@ await test('another account closes a tab that slept through its whole visit', (t
 await test('the same account can sign in again', (t) => {
   page.localStorage.clear();
   signIn('a');
-  closeAccountInTabs();
+  closeAccount();
+  sessionEnded();
   signIn('a');
   const tab = openTab(t, 'a');
   hear('storage');
@@ -116,9 +146,34 @@ await test('an account that the server did not name yet does not count as open',
   assert.equal(other.left, 0);
 });
 
+await test('the images of a tab stop when its account closes in another tab', async (t) => {
+  page.localStorage.clear();
+  signIn('a');
+  openTab(t, 'a');
+  const upload = startImage('a');
+  page.localStorage.removeItem(keptKey);
+  page.localStorage.setItem('notesapp.open-account', 'none');
+  hear('storage');
+  await upload.stopped;
+  assert.equal(imageQueue.running(), false);
+});
+
+await test('a tab forgets the last pages of the account that left', (t) => {
+  page.localStorage.clear();
+  signIn('a');
+  openTab(t, 'a');
+  page.sessionStorage.setItem('notesapp.last-route.one', '/w/one');
+  page.sessionStorage.setItem('notesapp:open-address', '/w/one');
+  page.localStorage.removeItem(keptKey);
+  page.localStorage.setItem('notesapp.open-account', 'none');
+  hear('storage');
+  assert.equal(page.sessionStorage.getItem('notesapp.last-route.one'), null);
+  assert.equal(page.sessionStorage.getItem('notesapp:open-address'), '/w/one');
+});
+
 await test('a sign-in that a full storage refused stays open until a sign-out', (t) => {
   page.localStorage.clear();
-  closeAccountInTabs();
+  sessionEnded();
   const makeSpace = fillStorage(t);
   signIn('a');
   assert.equal(page.localStorage.getItem('notesapp.open-account'), 'none');
@@ -128,7 +183,7 @@ await test('a sign-in that a full storage refused stays open until a sign-out', 
   hear('focus');
   assert.equal(tab.left, 0);
   makeSpace();
-  closeAccountInTabs();
+  closeAccount();
   hear('storage');
   assert.equal(tab.left, 1);
 });

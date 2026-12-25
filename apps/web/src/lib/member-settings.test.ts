@@ -58,7 +58,7 @@ await test('a result with data is stored, and every other result is refused', ()
 
 await test('a change that reached no server has the one sentence of every setting', () => {
   const source: MemberSettingsSource<string> = {
-    name: 'test',
+    name: 'templates',
     read: () => Promise.resolve({ kind: 'stored', settings: '' }),
     write: () => Promise.resolve({ kind: 'stored', settings: '' }),
     encode: (settings) => settings,
