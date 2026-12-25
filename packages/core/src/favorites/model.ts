@@ -9,10 +9,18 @@
  * a device can send a batch again when its answer was lost.
  */
 
-/** One note, by its identifier, or one folder, by its stored path. */
+/**
+ * One note, by its identifier, one folder, by its stored path, or one search, by
+ * its query. The name of a search is only for the person.
+ */
 export type Favorite =
   | { readonly kind: 'note'; readonly fileId: string }
-  | { readonly kind: 'folder'; readonly path: string };
+  | { readonly kind: 'folder'; readonly path: string }
+  | {
+      readonly kind: 'search';
+      readonly query: string;
+      readonly name: string;
+    };
 
 export type FavoriteChange =
   /** Puts the item at the end, or changes nothing when it is in the list. */
@@ -24,7 +32,10 @@ export type FavoriteChange =
       readonly item: Favorite;
       readonly before: Favorite | null;
     }
-  /** Puts another item in the place of the item, after a folder moved. */
+  /**
+   * Puts another item in the place of the item, after a folder moved or a
+   * search got another name.
+   */
   | {
       readonly type: 'replace';
       readonly item: Favorite;
@@ -43,7 +54,10 @@ export const maxFavorites = 200;
 
 /** The text that names one favourite among the others. */
 export function favoriteKey(item: Favorite): string {
-  return item.kind === 'note' ? `note:${item.fileId}` : `folder:${item.path}`;
+  if (item.kind === 'note') return `note:${item.fileId}`;
+  return item.kind === 'folder'
+    ? `folder:${item.path}`
+    : `search:${item.query}`;
 }
 
 function changed(

@@ -8,7 +8,12 @@
  */
 import type pg from 'pg';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { Actor, DocumentService, Role } from '@tidynotebook/core';
+import type {
+  Actor,
+  DocumentService,
+  ReadOnlyFolder,
+  Role,
+} from '@tidynotebook/core';
 import type { OpeningValue } from '../pool.ts';
 import type { PreparedNotes } from './prepared-notes.ts';
 
@@ -24,11 +29,9 @@ export type RepositoryContext = {
    * document of the note through this port.
    */
   readonly documents: DocumentService;
-  /** The role of the actor that the opening of the transaction read. */
-  readonly openingRole?: OpeningRole;
   /** The notes of a move that were parsed before the transaction. */
   readonly prepared?: PreparedNotes | null;
-};
+} & Partial<OpeningReads>;
 
 /**
  * The role of the actor, read by the last statement of the message that opened
@@ -36,3 +39,11 @@ export type RepositoryContext = {
  * the transaction discards it, and the check then reads the role again.
  */
 export type OpeningRole = OpeningValue<Role | null>;
+
+/** What the opening of a transaction read for its repositories. */
+export type OpeningReads = {
+  /** The role of the actor. */
+  readonly openingRole: OpeningRole;
+  /** The marked folders, in a writing transaction only. */
+  readonly openingFolders: readonly ReadOnlyFolder[] | undefined;
+};

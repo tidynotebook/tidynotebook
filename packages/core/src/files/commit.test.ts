@@ -73,6 +73,10 @@ class FakeWorkspace {
 /** Builds the store port over one fake workspace. */
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },

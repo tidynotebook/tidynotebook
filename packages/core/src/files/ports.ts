@@ -36,6 +36,7 @@ import type {
   TaggedNoteBoundary,
   UnreadNote,
 } from './tags.ts';
+import type { ReadOnlyFolderRepository } from './read-only.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -298,7 +299,7 @@ export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
 };
 
 /** Reads and the one write of an open workspace transaction. */
-export type WorkspaceTransaction = {
+export type WorkspaceTransaction = ReadOnlyFolderRepository & {
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
   /** The actor's current role in this workspace, or `null` for a stranger. */

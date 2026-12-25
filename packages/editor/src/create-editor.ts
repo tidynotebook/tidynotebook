@@ -44,6 +44,11 @@ type BoundEditorDocument = { readonly extension: Extension };
 import { editorCommands } from './extensions.ts';
 import { editorTheme } from './editor-theme.ts';
 import { focusMode, inFocusMode } from './focus-mode.ts';
+import {
+  closeSectionsSpec,
+  foldMemory,
+  type FoldMemory,
+} from './fold-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
@@ -151,6 +156,11 @@ export type CreateEditorOptions = {
    * look and no action.
    */
   readonly tags?: NoteTagSource | undefined;
+  /**
+   * The sections that were closed the last time. The editor starts with them
+   * closed. When absent, a note opens with all its sections open.
+   */
+  readonly folds?: FoldMemory | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -266,7 +276,7 @@ export function createEditor(
 
   const bound = options.document;
   let sentContext = plainTextContext;
-  const state = EditorState.create({
+  const opened = EditorState.create({
     doc: initialText,
     extensions: [
       imageRemovalTarget,
@@ -284,6 +294,7 @@ export function createEditor(
       saveKeymap,
       noteTags(options.tags),
       editorCommands(),
+      ...(options.folds === undefined ? [] : [foldMemory(options.folds)]),
       ...(options.slashMenu === undefined
         ? []
         : [slashMenu(options.slashMenu)]),
@@ -364,6 +375,8 @@ export function createEditor(
     ],
   });
 
+  const closing = closeSectionsSpec(opened, options.folds?.read() ?? []);
+  const state = closing === null ? opened : opened.update(closing).state;
   const view = new EditorView({ state, parent });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);

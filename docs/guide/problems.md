@@ -121,6 +121,23 @@ Use the public address of the server.
 
 ## Notes and files
 
+### `read_only_folder`
+
+An app can only read this folder.
+
+A person marked the folder. Connected apps and API keys, also in your own
+script, cannot change, move, delete, restore or publish its files. Nothing of
+the request was saved. A person can remove the mark in the application.
+
+### `read_only_folder_limit`
+
+The workspace has too many marked folders.
+
+A workspace can have 100 marks that people set. A mark that followed a note to
+a new folder does not count, but it counts after you remove the mark that it
+followed. Remove the marks that you do not need, until fewer than 100 are left.
+Then mark the folder again.
+
 ### `stale_head`
 
 The accepted head of a file has moved on.
