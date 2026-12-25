@@ -599,12 +599,6 @@
       "size": 201
     },
     {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/publishing/published-links.tsx",
-      "match": "function `PublishedLinksList`",
-      "size": 190
-    },
-    {
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/deadline.tsx",
       "match": "function `DeadlineForm`",

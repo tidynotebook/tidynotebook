@@ -4,6 +4,7 @@ import type { Workspace } from '@tidynotebook/api-client';
 import { usePhonePicker } from '@tidynotebook/ui';
 import { useSession } from '../app/session.ts';
 import { useTheme } from '../app/theme.ts';
+import { useMayPublish } from '../app/workspace.ts';
 import { useDailyNeighbours } from '../features/daily-notes/use-daily-neighbours.ts';
 import { useNoteActions } from '../features/editor/note-actions-context.ts';
 import { useTemplates } from '../features/templates/templates-context.ts';
@@ -40,6 +41,7 @@ export function usePaletteFrame(
   const { previous, next } = useDailyNeighbours(note?.fileId ?? null);
   const phone = usePhonePicker();
   const administrator = account?.installationRole === 'administrator';
+  const mayPublish = useMayPublish(workspaceId);
   const commands = useRef(newest);
   useLayoutEffect(() => {
     commands.current = newest;
@@ -50,6 +52,7 @@ export function usePaletteFrame(
       taskList,
       readOnly,
       administrator,
+      mayPublish,
       folder,
       phone,
       sidePanel,
@@ -69,6 +72,7 @@ export function usePaletteFrame(
       taskList,
       readOnly,
       administrator,
+      mayPublish,
       folder,
       phone,
       sidePanel,
