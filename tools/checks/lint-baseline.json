@@ -805,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 839
+      "size": 826
     },
     {
       "rule": "complexity",
