@@ -1,5 +1,6 @@
 import { Decoration, WidgetType } from '@codemirror/view';
 import type { SyntaxNodeRef } from '@lezer/common';
+import { frontMatterFences } from '../front-matter.ts';
 import { contentText, headingLevel } from '../heading-text.ts';
 import type { NodeDrawers, PreviewCanvas } from './canvas.ts';
 
@@ -90,11 +91,14 @@ function drawHeaderMark(
 /** The constructs that divide a note: front matter, headings and breaks. */
 export const headingNodes = (draw: PreviewCanvas): NodeDrawers => ({
   Frontmatter: (node) => {
-    draw.lineClass(
-      node.from,
-      Math.max(node.from, node.to - 1),
-      'cm-np-front-matter',
-    );
+    const last = Math.max(node.from, node.to - 1);
+    draw.lineClass(node.from, last, 'cm-np-front-matter');
+    draw.lineClass(node.from, node.from, 'cm-np-front-matter-open');
+    draw.lineClass(last, last, 'cm-np-front-matter-close');
+    const fences = frontMatterFences(node.node);
+    for (const fence of fences === null ? [] : [fences.open, fences.close])
+      if (!draw.touchesLines(fence.from, fence.from))
+        draw.lineClass(fence.from, fence.from, 'cm-np-code-fence');
     // The YAML language owns the nested highlighting. Front matter is one
     // metadata block and never a set of Markdown headings.
     draw.report({ kind: 'front-matter' });

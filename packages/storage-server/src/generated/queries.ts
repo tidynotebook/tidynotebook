@@ -92,6 +92,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { finalized_at: Date | null; };
   };
+  "WITH RECURSIVE wanted AS MATERIALIZED (\n    SELECT $1::uuid AS workspace_id, unnest($2::uuid[]) AS id\n  ), line AS (\n    SELECT wanted.id AS start, r.workspace_id, r.id, r.path, r.deleted, 0 AS step\n    FROM wanted\n    CROSS JOIN LATERAL (\n      SELECT r.workspace_id, r.id, r.path, r.deleted FROM revisions r\n      WHERE r.workspace_id = wanted.workspace_id AND r.id = wanted.id\n      LIMIT 1\n    ) r\n    UNION ALL\n    SELECT l.start, p.workspace_id, p.id, p.path, p.deleted, l.step + 1\n    FROM line l\n    CROSS JOIN LATERAL (\n      SELECT e.workspace_id, e.parent_id FROM revision_parents e\n      WHERE e.workspace_id = l.workspace_id AND e.child_id = l.id\n        AND e.ordinal = 0\n      LIMIT 1\n    ) e\n    CROSS JOIN LATERAL (\n      SELECT p.workspace_id, p.id, p.path, p.deleted FROM revisions p\n      WHERE p.workspace_id = e.workspace_id AND p.id = e.parent_id\n      LIMIT 1\n    ) p\n    WHERE l.deleted AND l.step < 10\n  )\n  SELECT start AS id, path FROM line WHERE NOT deleted /* not null: id, path */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { id: string; path: string; };
+  };
   "delete from account_themes where id = $1 and account_id = $2": {
     values: readonly [string | null, string | null];
     row: {  };
@@ -184,6 +188,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: {  };
   };
+  "insert into note_tags (workspace_id, file_id, revision_id, keys, names)\n       select $1, note.file_id, note.revision_id, note.keys, note.names\n       from json_to_recordset($2)\n         as note(file_id uuid, revision_id uuid, keys text[], names text[])\n       on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id,\n           keys = excluded.keys, names = excluded.names": {
+    values: readonly [string | null, unknown];
+    row: {  };
+  };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
@@ -267,6 +275,10 @@ export type Queries = {
   "select * from notesapp_api_key_identity($1) /* not null: account_id, auth_user_id, standing, email, name */": {
     values: readonly [string | null];
     row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; email: string; name: string; };
+  };
+  "select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, before_same_app, link_update, head_revision_id, head_path, head_deleted */": {
+    values: readonly [string | null, string | number | bigint | null, string | null, string | null, number | null];
+    row: { micros: string; at: Date; workspace_id: string; changeset_id: string; revision_id: string; file_id: string; kind: string; path: string; deleted: boolean; before_revision_id: string | null; before_path: string | null; before_deleted: boolean | null; before_same_app: boolean; link_update: boolean; head_revision_id: string; head_path: string; head_deleted: boolean; head_restored_from: string | null; };
   };
   "select * from notesapp_cleanup_sync($1, $2)": {
     values: readonly [Date | string | null, Date | string | null];
@@ -516,6 +528,14 @@ export type Queries = {
     values: readonly [];
     row: { feature: string; reason: string; at: Date; };
   };
+  "select file_id as \"fileId\", path, revision_id as \"revisionId\"\n         from public.notesapp_tagged_notes($1, $2, $3, $4, $5)\n         /* not null: fileId, path, revisionId */": {
+    values: readonly [string | null, string | null, string | null, string | null, number | null];
+    row: { fileId: string; path: string; revisionId: string; };
+  };
+  "select file_id as \"fileId\", revision_id as \"revisionId\", markdown as text\n         from public.notesapp_unread_notes($1, $2, $3, $4)\n         /* not null: fileId, revisionId, text */": {
+    values: readonly [string | null, string | null, number | null, number | null];
+    row: { fileId: string; revisionId: string; text: string; };
+  };
   "select file_id, path, revision_id, excerpt from public.notesapp_search($1, $2, $3) /* not null: file_id, path, revision_id, excerpt */": {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
@@ -547,6 +567,10 @@ export type Queries = {
   "select installation_role, state from notesapp_account_standing($1) /* not null: installation_role, state */": {
     values: readonly [string | null];
     row: { installation_role: string; state: string; };
+  };
+  "select key, name, notes from public.notesapp_tags($1, $2, $3) /* not null: key, name, notes */": {
+    values: readonly [string | null, string | null, number | null];
+    row: { key: string; name: string; notes: number; };
   };
   "select last_cursor as high, transaction_timestamp() as now,\n      (select min(cursor) from sync_changes where workspace_id=$1) as oldest\n      from workspace_cursors where workspace_id=$1 /* not null: now */": {
     values: readonly [string | null];
@@ -1036,6 +1060,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, Date | string | null, Date | string | null, readonly (string | null)[] | null];
     row: { kept: boolean | null; };
   };
+  "select public.notesapp_notes_to_read($1) as notes /* not null: notes */": {
+    values: readonly [string | null];
+    row: { notes: number; };
+  };
   "select public.notesapp_queue_expired_archive_intakes($1, $2, $3, $4, $5) as key /* not null: key */": {
     values: readonly [unknown, Date | string | null, Date | string | null, readonly (string | null)[] | null, boolean | null];
     row: { key: string; };
@@ -1243,6 +1271,10 @@ export type Queries = {
   "update workspaces set name = $2 where id = $1": {
     values: readonly [string | null, string | null];
     row: {  };
+  };
+  "with actor as materialized (\n           select set_config('notesapp.account_id', $1, true) as account\n         )\n         select public.notesapp_fill_note_tags($2, $3)\n         from actor where actor.account <> ''": {
+    values: readonly [string | null, string | null, unknown];
+    row: { notesapp_fill_note_tags: string | null; };
   };
   "with closed as (\n         update public.archive_import_uploads set closed = true, parts = null, previous_parts = '[]', generation = null\n           where workspace_id = $1 and account_id = $2 and import_id = $3\n             and (not $5 or committed_files = 0) returning session_id\n       ), queued as (\n         insert into public.archive_import_deletes (workspace_id, account_id, object_key, action, session_id, due_at)\n         select $1, $2, $4, action, case when action = 'session' then session_id end,\n           clock_timestamp() + interval '1 hour' from closed, unnest(array['session','marker','object']) as action\n         on conflict do nothing\n       )\n       select exists (select 1 from closed) as closed": {
     values: readonly [string | null, string | null, string | null, string | null, boolean | null];

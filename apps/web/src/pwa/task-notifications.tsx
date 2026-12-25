@@ -1,11 +1,9 @@
-import {
-  listNotificationChannels,
-  updatePreferences,
-} from '@tidynotebook/api-client';
+import { listNotificationChannels } from '@tidynotebook/api-client';
 import { floatingTimeAt } from '@tidynotebook/core';
 import { useEffect, useEffectEvent, useLayoutEffect } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
+import { changePreferences } from '../app/shown-account.ts';
 import { useWorkspace } from '../app/workspace.ts';
 import { taskBadgeCount } from './task-badge.ts';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
@@ -57,10 +55,8 @@ export default function TaskNotifications() {
           deviceTimeZone,
         )
       ) {
-        const answer = await updatePreferences({
-          body: {
-            tasks: { deviceTimeZone, version: preferences?.version ?? 0 },
-          },
+        const answer = await changePreferences({
+          tasks: { deviceTimeZone, version: preferences?.version ?? 0 },
         });
         if (current && answer.data) adoptPreferences(answer.data);
       }

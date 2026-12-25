@@ -82,7 +82,7 @@ await test('a used write grant shows relative use and only the metadata host', (
 await test('revoke says what stops and how to connect again', () => {
   assert.equal(
     connectedAppRevokeText('My app'),
-    'The app that claims the name My app loses access at once. You can connect it again later.',
+    'The app that claims the name My app loses access at once, and its list of changes goes away. Version history keeps the changes. You can connect the app again later.',
   );
 });
 

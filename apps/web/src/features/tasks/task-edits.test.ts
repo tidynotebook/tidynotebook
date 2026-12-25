@@ -10,6 +10,7 @@ import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { QueuedTaskCommand, TaskAnswer } from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { currentTasks } from './current-tasks.ts';
+import type { ShownTask } from './pending.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { dueToday, editsToToday, saveEdits, undoEdits } from './task-edits.ts';
 
@@ -111,8 +112,7 @@ async function setUp(first: Task = task) {
   const commands = createTaskCommands({
     deviceId: 'device',
     roles: new Map([['workspace', 'owner']]),
-    enqueue: (workspaceId, command, follows) =>
-      store.tasks.enqueue('me', workspaceId, command, follows),
+    enqueue: (...queued) => store.tasks.enqueue('me', ...queued),
   });
   const sent: number[] = [];
   const list = () => store.tasks.list('me', 'workspace');
@@ -136,7 +136,12 @@ async function setUp(first: Task = task) {
     sent,
     list,
     read,
-    seen: async () => (await read()).get('workspacetask'),
+    seen: async () => {
+      const shown: ShownTask | undefined = (await read()).get('workspacetask');
+      if (shown === undefined) return undefined;
+      const { counted: _counted, ...seen } = shown;
+      return seen;
+    },
     /** Sends the queue. With `limit`, the connection then stops. */
     push: async (limit = Infinity) => {
       for (const listed of await list()) {

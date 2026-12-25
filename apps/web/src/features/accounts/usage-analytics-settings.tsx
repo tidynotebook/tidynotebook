@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Notice, Switch } from '@tidynotebook/ui';
-import { getSetupStatus, updatePreferences } from '@tidynotebook/api-client';
+import { getSetupStatus } from '@tidynotebook/api-client';
+import { changePreferences } from '../../app/shown-account.ts';
 
 import { useSession } from '../../app/session.ts';
 import {
@@ -51,9 +52,7 @@ export function UsageAnalyticsSettings(): ReactNode {
     setProblem('');
     async function write(): Promise<void> {
       try {
-        const result = await updatePreferences({
-          body: { usageAnalytics: next },
-        });
+        const result = await changePreferences({ usageAnalytics: next });
         if (current !== lastChange.current) return;
         if (result.data === undefined) setProblem(changeProblem);
         else session.adoptPreferences(result.data);

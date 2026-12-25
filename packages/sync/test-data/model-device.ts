@@ -161,13 +161,18 @@ export class ModelDevice extends FakeStore {
     const entry = this.entries.get(result.mutationId);
     if (entry === undefined) return;
     super.applyResult(result);
+    const readTo = this.cursors.get(`${this.accountId}/${this.workspaceId}`);
+    const isRead = Number(readTo ?? -1) >= Number(result.cursor);
     for (const revision of entry.input.revisions) {
-      this.mirror.set(revision.fileId, {
-        head: revision.id,
-        path: revision.path,
-        deleted: revision.deleted,
-      });
-      this.acceptedHeads.set(revision.fileId, revision.id);
+      // The feed already brought this save and what came after it.
+      if (!isRead || !this.mirror.has(revision.fileId)) {
+        this.mirror.set(revision.fileId, {
+          head: revision.id,
+          path: revision.path,
+          deleted: revision.deleted,
+        });
+        this.acceptedHeads.set(revision.fileId, revision.id);
+      }
       this.#settleLocalHead(revision.fileId);
       this.#editFirstChild(revision.id, (input) => ({
         ...input,

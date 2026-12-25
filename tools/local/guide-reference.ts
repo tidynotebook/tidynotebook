@@ -31,7 +31,8 @@ export const settingsPageContents: Readonly<Record<string, string>> = {
     'change your name, see your storage, choose usage analytics, or delete your account.',
   billing: 'see your plan, change it, or find your invoices.',
   devices: 'see where you are signed in, and sign out a device.',
-  'api-keys-apps': 'make an API key, or disconnect an AI agent.',
+  'api-keys-apps':
+    'make an API key, see and undo what an AI agent changed, or disconnect it.',
   general: 'choose what opens first, and set your time zone.',
   appearance: 'choose light or dark, a theme, and the spelling check.',
   tasks: 'show to-dos from all workspaces, and set the automatic reminder.',

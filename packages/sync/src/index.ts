@@ -45,6 +45,8 @@ export type {
   ReviewCause,
   ReviewRecord,
   NoteDocument,
+  ParkedSaveKey,
+  ParkedWork,
   ServerNote,
   HeldFile,
   SnapshotFile,
@@ -75,17 +77,19 @@ export type {
   SyncNotice,
 } from './queue.ts';
 export {
+  parkRefusedSave,
+  pushQueue,
+  SnapshotRestartNeeded,
+  SyncFailedError,
+} from './queue.ts';
+export {
   backoffBaseMs,
   backoffCapMs,
   backoffDelay,
   isRetryableStatus,
   maxAttempts,
-  parkRefusedSave,
-  pushQueue,
   sendWithRetry,
-  SnapshotRestartNeeded,
-  SyncFailedError,
-} from './queue.ts';
+} from './send.ts';
 export { downloadLimitCode, transportFailedCode } from './failure-codes.ts';
 export type {
   ChangeRecord,
@@ -162,6 +166,7 @@ export type {
   NoteSort,
   NoteUse,
 } from './note-index.ts';
+export type { RelatedNote } from './note-related.ts';
 export { createNoteIndex } from './note-index.ts';
 export { typingErrors } from './typing-errors.ts';
 export type { TagNotes } from './tag-list.ts';
@@ -177,4 +182,6 @@ export type {
   TaskDirectoryMember,
   TaskAnswer,
 } from './task-queue.ts';
+export type { FailedTries } from './failed-tries.ts';
 export type { SessionNetwork } from './session-check.ts';
+export { pushTaskQueue } from './task-queue.ts';

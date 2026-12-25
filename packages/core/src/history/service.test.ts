@@ -113,6 +113,10 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     foldersWithoutNote: () => Promise.resolve([]),
     saveTemplateSettings: () => Promise.resolve(),
     backlinks: () => Promise.resolve([]),
+    tags: () => Promise.resolve([]),
+    taggedNotes: () => Promise.resolve([]),
+    notesToRead: () => Promise.resolve(0),
+    unreadNotes: () => Promise.resolve([]),
     isAcceptedRevision: () => Promise.resolve(false),
     documents: (fileIds: readonly string[]) =>
       Promise.resolve(

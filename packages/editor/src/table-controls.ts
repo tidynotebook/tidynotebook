@@ -26,7 +26,7 @@
  * of the menu, moves included, from the command palette, and Tab and Enter add
  * a row.
  */
-import { Facet, type Extension } from '@codemirror/state';
+import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { tableContextAt } from './table-context.ts';
 import { editingTransaction } from './commands.ts';
@@ -37,7 +37,7 @@ import {
   plusParts,
 } from '@tidynotebook/ui';
 import { dragStep, followPointer, type DragInput } from './pointer-drag.ts';
-import { cellFormatContext, type FormatContext } from './format-context.ts';
+import { cellFormatContext } from './format-context.ts';
 import {
   appendColumnEdit,
   appendRowEdit,
@@ -47,6 +47,7 @@ import {
   tableEditSpec,
   type TableEdit,
 } from './table-grid.ts';
+import { cellAfter, tableMenuOpener } from './table-menu-request.ts';
 
 /** The names of the controls, which a person hears and reads. */
 export const tableControlLabels = {
@@ -55,39 +56,6 @@ export const tableControlLabels = {
   addRow: 'Add a row',
   addColumn: 'Add a column',
 } as const;
-
-/** A place on the screen, in the coordinates of the viewport. */
-export type ScreenRect = {
-  readonly top: number;
-  readonly left: number;
-  readonly width: number;
-  readonly height: number;
-};
-
-/** What a grip asks for: the menu of its row or its column. */
-export type TableMenuRequest = {
-  readonly kind: 'row' | 'column';
-  /** A position in the cell of the grip, which the actions act on. */
-  readonly pos: number;
-  /** The grip, where the menu opens. */
-  readonly anchor: ScreenRect;
-  /** What the cell allows: a header row, one column, its alignment. */
-  readonly context: FormatContext;
-  /**
-   * Tells the editor that the menu closed, so the row or the column that it
-   * marked for the menu goes back to rest.
-   */
-  readonly onClose: () => void;
-};
-
-/** Opens the menu of one row or one column. The application renders it. */
-export type TableMenuOpener = (request: TableMenuRequest) => void;
-
-/** The opener of the menu of a table, which the application states. */
-export const tableMenuOpener = Facet.define<
-  TableMenuOpener,
-  TableMenuOpener | null
->({ combine: (values) => values.at(-1) ?? null });
 
 /** The width of the line that shows where a row or a column lands. */
 const dropLineWidth = 2;
@@ -381,6 +349,8 @@ type Drag = {
 type OpenMenu = {
   readonly kind: 'row' | 'column';
   ref: GridRef;
+  /** A position in the cell of the grip, or null when the cell is gone. */
+  pos: number | null;
 };
 
 /** Builds the layer of the controls and keeps it on the active table. */
@@ -513,7 +483,10 @@ class TableControls {
       });
       if (this.hoverRef !== null) this.hoverRef = map(this.hoverRef);
       if (this.activeRef !== null) this.activeRef = map(this.activeRef);
-      if (this.menu !== null) this.menu.ref = map(this.menu.ref);
+      if (this.menu !== null) {
+        this.menu.ref = map(this.menu.ref);
+        this.menu.pos = cellAfter(this.menu.pos, update.changes);
+      }
       if (this.drag !== null) {
         this.drag.ref = map(this.drag.ref);
         this.drag.pos = update.changes.mapPos(this.drag.pos);
@@ -706,11 +679,11 @@ class TableControls {
     if (open === null || cell === null || this.view.state.readOnly) return;
     const pos = this.view.posAtDOM(cell, 0);
     const box = button.getBoundingClientRect();
-    const menu: OpenMenu = { kind, ref };
+    const menu: OpenMenu = { kind, ref, pos };
     this.menu = menu;
     open({
       kind,
-      pos,
+      pos: () => menu.pos,
       anchor: {
         top: box.top,
         left: box.left,

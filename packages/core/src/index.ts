@@ -42,11 +42,7 @@ export {
 } from './identity/actor.ts';
 export { generateUUID } from './identity/uuid.ts';
 export type { ApiKeyRecord, NewApiKey } from './identity/api-keys.ts';
-export type { ConnectedAppRecord } from './identity/connected-apps.ts';
-export {
-  listConnectedApps,
-  revokeConnectedApp,
-} from './identity/connected-apps.ts';
+export * from './identity/connected-apps.ts';
 export {
   apiKeyDaysHold,
   apiKeyNameProblem,
@@ -320,13 +316,8 @@ export {
 export { acceptDocumentWork, acceptWithDocuments } from './files/documents.ts';
 export type { TextSlot } from './files/task-boxes.ts';
 export { doubledTaskBoxes } from './files/task-boxes.ts';
-export {
-  listBacklinks,
-  listBacklinksPage,
-  maxBacklinkPageSize,
-  type Backlink,
-  type BacklinkBoundary,
-} from './files/backlinks.ts';
+export * from './files/backlinks.ts';
+export * from './files/tags.ts';
 export type {
   CreateFileInput,
   FolderMember,

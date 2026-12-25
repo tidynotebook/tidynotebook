@@ -171,6 +171,22 @@ export function validateChangesetInput(value: unknown): ChangesetInput {
   };
 }
 
+/** The failed tries of a queue entry, which most entries omit. */
+function failedTries(value: unknown): Pick<QueueRow, 'failed'> {
+  if (value === undefined) return {};
+  const row = object(value, 'failed tries');
+  return {
+    failed: {
+      count: count(row, 'count', 'failed tries'),
+      at: text(row, 'at', 'failed tries'),
+      ...(row['proved'] !== undefined && {
+        proved: count(row, 'proved', 'failed tries'),
+      }),
+      ...(row['unproved'] === true && { unproved: true as const }),
+    },
+  };
+}
+
 /** Narrows one stored queue entry. */
 export function validateQueueRow(value: unknown): QueueRow {
   const row = object(value, 'queue entry');
@@ -184,6 +200,7 @@ export function validateQueueRow(value: unknown): QueueRow {
     digest: optionalText(row, 'digest', 'queue entry'),
     errorCode: optionalText(row, 'errorCode', 'queue entry'),
     createdAt: text(row, 'createdAt', 'queue entry'),
+    ...failedTries(row['failed']),
   };
 }
 

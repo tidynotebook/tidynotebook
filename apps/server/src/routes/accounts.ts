@@ -25,8 +25,6 @@ import {
   createApiKey,
   defaultApiKeyDays,
   listApiKeys,
-  listConnectedApps,
-  revokeConnectedApp,
   revokeApiKey,
   updateProfile,
   consentRequired,
@@ -46,6 +44,7 @@ import {
   secretDigest,
 } from '../auth/publication-secrets.ts';
 import { accountMonthBody, controlsBody } from './account-controls.ts';
+import { createConnectedAppHandlers } from './connected-apps.ts';
 import { administratorPlan, hostedAccountBody } from './hosted-plan-label.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
@@ -123,6 +122,26 @@ function preferencesBody(
   };
 }
 
+async function storePreferences(
+  store: WorkspaceAdminStore,
+  request: FastifyRequest,
+): Promise<HandlerResult> {
+  const { actor } = requireActor(request);
+  const { body, query } = request;
+  if (!isPreferencesChange(body))
+    throw new ForbiddenError('The account settings are invalid.');
+  const shown = readProperty(query, 'accountId');
+  const shownAccountId = typeof shown === 'string' ? shown : actor.accountId;
+  const stored = unwrap(
+    await updatePreferences(store, actor, body, shownAccountId),
+  );
+  return {
+    status: 200,
+    mediaType: jsonMediaType,
+    body: preferencesBody(stored),
+  };
+}
+
 /** Reads one colour group of a validated palette of a request body. */
 function colourGroup(value: unknown): Readonly<Record<string, string>> {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -167,34 +186,7 @@ export function createAccountHandlers(
   hostedPlans?: HostedPlanStore,
 ): HandlerMap {
   return {
-    listConnectedApps: async (request): Promise<HandlerResult> => {
-      if (!mcpAuthorization) throw new NotFoundError();
-      const apps = unwrapDomain(
-        await listConnectedApps(store, requireActor(request).actor),
-      );
-      return {
-        status: 200,
-        mediaType: jsonMediaType,
-        headers: [['cache-control', 'no-store']],
-        body: { apps },
-      };
-    },
-    revokeConnectedApp: async (request): Promise<HandlerResult> => {
-      if (!mcpAuthorization) throw new NotFoundError();
-      unwrapDomain(
-        await revokeConnectedApp(
-          store,
-          requireActor(request).actor,
-          readParameter(request, 'grantId'),
-        ),
-      );
-      return {
-        status: 200,
-        mediaType: jsonMediaType,
-        headers: [['cache-control', 'no-store']],
-        body: { removed: true },
-      };
-    },
+    ...createConnectedAppHandlers(store, mcpAuthorization),
     listApiKeys: async (request): Promise<HandlerResult> => ({
       status: 200,
       mediaType: jsonMediaType,
@@ -390,20 +382,7 @@ export function createAccountHandlers(
       return { status: 200, mediaType: jsonMediaType, body: { revoked } };
     },
 
-    updatePreferences: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
-      const body = request.body;
-      if (!isPreferencesChange(body))
-        throw new ForbiddenError('The account settings are invalid.');
-      const stored = unwrap(
-        await updatePreferences(store, resolved.actor, body),
-      );
-      return {
-        status: 200,
-        mediaType: jsonMediaType,
-        body: preferencesBody(stored),
-      };
-    },
+    updatePreferences: (request) => storePreferences(store, request),
 
     importTheme: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);

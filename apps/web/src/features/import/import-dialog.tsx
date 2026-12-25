@@ -309,8 +309,9 @@ function ChooseStep({
       <DialogBody>
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong">
-          Choose Markdown files, text files and images, or a ZIP file of them. A
-          folder of Obsidian and the exports of Notion and Google Keep work too.
+          Choose Markdown, text, HTML and image files, or a ZIP file of them. A
+          folder of Obsidian and the exports of Notion, Evernote and Google Keep
+          work too.
         </p>
         <p className="text-secondary text-muted">
           You see what comes in before anything changes.

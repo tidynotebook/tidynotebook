@@ -51,7 +51,7 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
             }
           : undefined
       }
-      write={(command, revision) => page.update(selected, command, revision)}
+      write={(command) => page.update(selected, command)}
     />
   );
 }

@@ -1,0 +1,5 @@
+description: The tags of the live notes of a workspace.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/TagList.yaml'

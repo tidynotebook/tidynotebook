@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {
+  base64Loop,
+  bytesOfBase64,
+  picturesIn,
+  textOfPage,
+  withPictures,
+} from './html.ts';
 import { fromKeep } from './keep.ts';
 import { localDay } from './note-properties.ts';
+import { md5 } from './md5.ts';
 import { csvRows, withQuotes } from './notion.ts';
 import { planImport } from './plan.ts';
 import { prepareImport } from './prepare.ts';
@@ -186,7 +194,6 @@ await test('the notes of Google Keep come in with labels, lists and images', asy
   assert.deepEqual(
     left.map(({ path, reason }) => [path, reason]),
     [
-      ['Takeout/archive_browser.html', 'kind'],
       ['Takeout/Keep/old.json', 'trash'],
       ['Takeout/Keep/old.png', 'trash'],
     ],
@@ -301,6 +308,292 @@ await test('a row finds its page beside the CSV file, and a table too large stay
     left.map(({ reason }) => reason),
     ['limits'],
   );
+});
+
+const base64 = btoa(String.fromCharCode(...png));
+
+await test('an export of Evernote comes in with its text, files and tasks', async () => {
+  const hash = md5(png);
+  const note = (content: string, rest: string) =>
+    `<note><title>Trip &amp; plan</title><created>20230102T101112Z</created><content><![CDATA[<?xml version="1.0"?><!DOCTYPE en-note SYSTEM "x"><en-note>${content}</en-note>]]></content>${rest}</note>`;
+  const { texts, left } = await imported(
+    await zipOf({
+      'Travel.enex': `<?xml version="1.0"?><en-export>${note(
+        `<div>See <a href="evernote:///view/1">Packing</a> &amp; <b>go</b></div><div><en-todo checked="true"/>book</div><div><en-todo checked="false"/>pay</div><en-media type="image/png" hash="${hash}"/><div><en-media type="application/pdf" hash="${md5(new TextEncoder().encode('pdf'))}"/></div>`,
+        `<tag>Big trip</tag><resource><data encoding="base64">\n${base64}\n</data><mime>image/png</mime><resource-attributes><file-name>map.png</file-name></resource-attributes></resource><resource><data encoding="base64">${btoa('pdf')}</data><mime>application/pdf</mime><resource-attributes><file-name>visa.pdf</file-name></resource-attributes></resource><task><title>Call</title><taskStatus>completed</taskStatus></task>`,
+      )}${note('<ul style="--en-todo:true;"><li style="--en-checked:true;"><div>a</div></li><li style="--en-checked:false;"><div>b</div></li></ul>', '')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'Travel/Trip & plan.md':
+      '---\ntags:\n  - Big-trip\ncreated: 2023-01-02\n---\n\nSee Packing & **go**\n\n- [x] book\n- [ ] pay\n\n![](../attachments/Travel/map.png)\n\nvisa.pdf\n\n- [x] Call\n',
+    'Travel/Trip & plan 2.md':
+      '---\ncreated: 2023-01-02\n---\n\n- [x] a\n- [ ] b\n',
+    'attachments/Travel/map.png': '',
+  });
+  assert.deepEqual(
+    left.map(({ path, reason }) => [path, reason]),
+    [['Travel/1/2/visa.pdf', 'kind']],
+  );
+});
+
+await test('a note of Evernote keeps its links, its page and the place of its tasks', async () => {
+  const task = (group: string, title: string, weight: string) =>
+    `<task><title>${title}</title><taskStatus>open</taskStatus><taskGroupNoteLevelID>${group}</taskGroupNoteLevelID><sortWeight>${weight}</sortWeight></task>`;
+  const note = (title: string, content: string, rest = '') =>
+    `<note><title>${title}</title><content><![CDATA[<en-note>${content}</en-note>]]></content>${rest}</note>`;
+  const { texts } = await imported(
+    await zipOf({
+      'Work.enex': `<en-export>${note(
+        'Plan',
+        `<div>a</div><div style="--en-task-group:true; --en-id:g1;"><div>x</div></div><div>See <a href="evernote:///view/1">Home list</a> and <a href="evernote:///view/2">Twin</a></div><img src="data:image/png;base64,${base64}"/>`,
+        `<note-attributes><source-url>https://a.example/?q=1&amp;r=2</source-url></note-attributes>${task('g1', 'second', 'B')}${task('g1', 'first', 'A')}${task('g2', 'last', 'A')}`,
+      )}${note('Twin', '1')}${note('Twin', '2')}</en-export>`,
+      'Home.enex': `<en-export>${note('Home list', 'b')}</en-export>`,
+    }),
+  );
+  assert.equal(
+    texts['Work/Plan.md'],
+    '---\nsource: "https://a.example/?q=1&r=2"\n---\n\na\n\n- [ ] first\n- [ ] second\n\nSee [Home list](../Home/Home%20list.md) and Twin\n\n![](../attachments/Work/Plan/image%201.png)\n\n- [ ] last\n',
+  );
+});
+
+await test('a page in HTML becomes a note, with the images in its text', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'site/a.html': `<html><head><title>T</title></head><body><h1>A</h1><p><a href="b.htm">b</a> <img src="data:image/png;base64,${base64}" alt="x"></p></body></html>`,
+      'site/b.htm': '<p>b</p>',
+      'site/deep.html': '<div>'.repeat(50_000),
+    }),
+  );
+  assert.deepEqual(texts, {
+    'site/a.md': '# A\n\n[b](b.md) ![x](../attachments/site/a/image%201.png)\n',
+    'site/b.md': 'b\n',
+    'attachments/site/a/image 1.png': '',
+  });
+  assert.deepEqual(left, [{ path: 'site/deep.html', reason: 'limits' }]);
+});
+
+const enexNote = (title: string, content: string, rest = '') =>
+  `<note><title>${title}</title><content><![CDATA[<en-note>${content}</en-note>]]></content>${rest}</note>`;
+const enexFile = (type: string, name: string, data: string) =>
+  `<resource><data encoding="base64">${data}</data><mime>${type}</mime><resource-attributes><file-name>${name}</file-name></resource-attributes></resource>`;
+
+await test('a page that does not go through stays out alone', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'ok.md': 'ok',
+      'base.html': '<base href="/"><p>x</p>',
+      'deep.html': '<div>'.repeat(50_000),
+      'Big.enex': `<en-export>${enexNote('Big', `<div><en-todo/>${'word '.repeat(2_000_000)}</div>`)}${enexNote('Small', 's')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'ok.md': 'ok',
+    'base.md': 'x\n',
+    'Big/Small.md': 's\n',
+  });
+  assert.deepEqual(
+    new Map(left.map(({ path, reason }) => [path, reason])),
+    new Map([
+      ['Big/1/Big.md', 'size'],
+      ['deep.html', 'limits'],
+    ]),
+  );
+});
+
+await test('a notebook that stops inside a note is named as damaged', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      'Cut.enex': `<en-export>${enexNote('One', '1')}${enexNote('Two', '2').slice(0, -20)}`,
+      'Between.enex': `<en-export>${enexNote('Three', '3')}`,
+    }),
+  );
+  assert.deepEqual(texts, { 'Cut/One.md': '1\n', 'Between/Three.md': '3\n' });
+  assert.deepEqual(left, [
+    { path: 'Cut.enex', reason: 'damaged' },
+    { path: 'Between.enex', reason: 'damaged' },
+  ]);
+});
+
+await test('the checkboxes of Evernote make to-dos in each form', async () => {
+  const { texts } = await imported(
+    await zipOf({
+      'A.enex': `<en-export>${enexNote(
+        'Shop',
+        '<en-todo/>milk<br/><en-todo checked="true"/>eggs<div><b><en-todo/>tea</b><en-todo></en-todo>jam</div>',
+        '<task><title>Pay</title><created>20200101T101112Z</created></task>',
+      )}${enexNote('', 'x', '<task><title>Pay</title></task>')}</en-export>`,
+    }),
+  );
+  assert.deepEqual(texts, {
+    'A/Shop.md':
+      '- [ ] milk\n- [x] eggs\n- [ ] **tea**\n- [ ] jam\n\n* [ ] Pay\n',
+    'A/Untitled.md': 'x\n\n- [ ] Pay\n',
+  });
+});
+
+await test('a place of Evernote with no file shows no other file', async () => {
+  const media = (hash: string) =>
+    `<div>Contract: <en-media type="image/png" hash="${hash}"/></div>`;
+  const large = enexFile('application/pdf', 'big.pdf', 'A'.repeat(31_000_000));
+  const picture = enexFile('image/png', 'selfie.png', base64);
+  const { texts, left } = await imported(
+    await zipOf({
+      'A.enex': `<en-export>${enexNote('One', media(id('0')), picture + enexFile('image/heic', 'IMG.HEIC', btoa('heic')) + large)}${enexNote('Two', media(md5(png)), picture + large)}</en-export>`,
+    }),
+  );
+  assert.equal(
+    texts['A/One.md'],
+    'Contract: (a file of this note that did not match)\n\n[selfie.png](../attachments/A/selfie.png)\n\nIMG.HEIC\n\nbig.pdf\n',
+  );
+  assert.equal(
+    texts['A/Two.md'],
+    'Contract: ![](../attachments/A/selfie%202.png)\n\nbig.pdf\n',
+  );
+  assert.deepEqual(
+    left.map(({ path }) => path),
+    ['A/1/2/IMG.HEIC', 'A/1/3/big.pdf', 'A/2/2/big.pdf'],
+  );
+});
+
+await test('a page keeps the letters of its encoding', () => {
+  const page = (head: string, ...bytes: readonly number[]) =>
+    textOfPage(
+      new Uint8Array([...new TextEncoder().encode(head), ...bytes]),
+    ).slice(head.length);
+  assert.equal(page('<meta charset="windows-1251">', 0xcf, 0xf0, 0xe8), 'При');
+  assert.equal(
+    page(
+      '<meta http-equiv=Content-Type content="text/html; charset=shift_jis">',
+      0x93,
+      0xfa,
+    ),
+    '日',
+  );
+  assert.equal(page('<meta charset="windows-1251">', 0xc3, 0xa9), 'é');
+  assert.equal(page('<meta charset="no-such-name">', 0xe9), 'é');
+  const marked = new TextEncoder().encode(
+    '\uFEFF<meta charset="windows-1252">Café',
+  );
+  assert.equal(textOfPage(marked), '<meta charset="windows-1252">Café');
+});
+
+await test('base64 gives the same bytes with and without the browser', () => {
+  const bytes = Uint8Array.from({ length: 1000 }, (_, at) => (at * 7) % 256);
+  for (const length of [0, 1, 2, 3, 4, 999]) {
+    const part = bytes.slice(0, length);
+    const text = btoa(String.fromCharCode(...part)).replace(
+      /(.{76})/g,
+      '$1\r\n',
+    );
+    assert.deepEqual(base64Loop(text), part);
+    assert.deepEqual(bytesOfBase64(text.replaceAll('\r', '&#xD;')), part);
+  }
+  assert.equal(base64Loop('QUJ%').length, 0);
+});
+
+await test('images with no quotes come in, and the ones of a style do not', () => {
+  const html = `<style>a{background:url("data:image/png;base64,QUJD")}</style><pre>&lt;img src="data:image/png;base64,QUJD"&gt;</pre><img src=data:image/png;base64,QUJD alt=a>`;
+  const note = { path: 'a.html', name: 'a.md', origin: 0 };
+  assert.equal(picturesIn(html, note).length, 1);
+  assert.ok(
+    withPictures(html, note).endsWith('<img src=a.html/image%201.png alt=a>'),
+  );
+});
+
+await test('an export of Notion with files in HTML is still known', async () => {
+  const { texts, left } = await imported(
+    await zipOf({
+      [`Home ${id('a')}.md`]: '# Home',
+      [`Home ${id('a')}/r.html`]: '<p>r</p>',
+      [`Home ${id('a')}/s.html`]: '<p>s</p>',
+    }),
+    await zipOf({
+      'index.html': '<p>i</p>',
+      [`Data ${id('b')}.html`]: '<p>d</p>',
+      [`Data ${id('b')}.csv`]: 'a,b\n1,2\n',
+    }),
+    await zipOf({
+      [`Page ${id('c')}.html`]: '<p>p</p>',
+      [`Page ${id('c')}/notes.md`]: 'n',
+    }),
+  );
+  assert.deepEqual(Object.keys(texts).sort(), [
+    'Data.md',
+    'Home.md',
+    'Home/r.md',
+    'Home/s.md',
+    'Page.md',
+    'Page/notes.md',
+    'index.md',
+  ]);
+  assert.deepEqual(left, [{ path: `Data ${id('b')}.csv`, reason: 'kind' }]);
+});
+
+await test('text that opens many elements goes through in a short time', async () => {
+  const started = performance.now();
+  await imported(
+    await zipOf({
+      'A.enex': `<en-export>${[
+        '<div ',
+        '<div style="--en-task-group:true"',
+        '<en-crypt>',
+        '<a href="evernote:x">',
+        '<en-todo ',
+        '<li --en-checked:true ',
+      ]
+        .map((text) => enexNote('One', text.repeat(60_000)))
+        .join('')}</en-export>`,
+    }),
+  );
+  assert.ok(performance.now() - started < 20_000);
+});
+
+await test('the reading of the files stops when the person leaves', async () => {
+  const stopper = new AbortController();
+  const reading = readSource(
+    { files: [await zipOf({ 'a.html': 'a' })] },
+    stopper.signal,
+  );
+  stopper.abort();
+  await assert.rejects(reading, { name: 'AbortError' });
+});
+
+await test('an export of Notion in HTML loses the codes and keeps its links', async () => {
+  const { texts } = await imported(
+    await zipOf({
+      [`Home ${id('a')}.html`]: `<html><body><h1>Home</h1><p><a href="Home%20${id('a')}/Plan%20${id('b')}.html">Plan</a></p></body></html>`,
+      [`Home ${id('a')}/Plan ${id('b')}.html`]: '<h1>Plan</h1><p>x</p>',
+    }),
+  );
+  assert.deepEqual(texts, {
+    'Home.md': '# Home\n\n[Plan](Home/Plan.md)\n',
+    'Home/Plan.md': '# Plan\n\nx\n',
+  });
+});
+
+await test('a large image in the text of a page comes in', () => {
+  const html = `<img src="data:image/png;base64,${'QUJD'.repeat(3_000_000)}" alt="a">`;
+  const note = { path: 'a.html', name: 'a.md', origin: 0 };
+  assert.deepEqual(
+    picturesIn(html, note).map(({ path, size }) => [path, size]),
+    [['a.html/image 1.png', 9_000_000]],
+  );
+  assert.equal(
+    withPictures(html, note),
+    '<img src="a.html/image%201.png" alt="a">',
+  );
+});
+
+await test('MD5 gives the values of its standard', () => {
+  const values = {
+    '': 'd41d8cd98f00b204e9800998ecf8427e',
+    abc: '900150983cd24fb0d6963f7d28e17f72',
+    ['1234567890'.repeat(8)]: '57edf4a22be3c955ac49da2e2107b67a',
+  };
+  for (const [text, value] of Object.entries(values))
+    assert.equal(md5(new TextEncoder().encode(text)), value);
 });
 
 await test('a JSON file that is no note of Keep stays as it is', async () => {

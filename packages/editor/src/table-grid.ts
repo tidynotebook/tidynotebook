@@ -51,6 +51,7 @@ import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
+import { parsePastEnd, tableTree } from './table-parse.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
 import { pageFonts, textMoved } from './text-metrics.ts';
@@ -207,46 +208,14 @@ export function tableAt(state: EditorState, pos: number): TableBox | null {
   return null;
 }
 
-/** Finish a table that crosses the current parser boundary. */
-function tableTree(state: EditorState, from: number, to: number): Tree {
-  let tree = ensureSyntaxTree(state, to, 250) ?? syntaxTree(state);
-  for (;;) {
-    let end = to;
-    let found = false;
-    tree.iterate({
-      from,
-      to,
-      enter(node) {
-        if (node.name !== 'Table') return true;
-        found = true;
-        end = Math.max(end, node.to);
-        return false;
-      },
-    });
-    if (!found || end >= state.doc.length) return tree;
-    // Parsing a little beyond the table proves its end. A partial table
-    // grows until the parser reaches its last row. No source scan is used.
-    const next = ensureSyntaxTree(
-      state,
-      Math.min(state.doc.length, end + 4096),
-      // A table can have up to 10,000 cells. Finish this bounded block
-      // before sizing it, including when other tests or views use the CPU.
-      250,
-    );
-    if (next === null || next === tree) return tree;
-    let nextEnd = to;
-    next.iterate({
-      from,
-      to,
-      enter(node) {
-        if (node.name !== 'Table') return true;
-        nextEnd = Math.max(nextEnd, node.to);
-        return false;
-      },
-    });
-    tree = next;
-    if (nextEnd <= end) return tree;
-  }
+/**
+ * The table that holds `pos` with all its rows, or null when the parser does
+ * not reach its end in time. A command that writes a table takes this one,
+ * because it would else change only the rows that are parsed.
+ */
+export function wholeTableAt(state: EditorState, pos: number): TableBox | null {
+  const end = (): number | null => tableAt(state, pos)?.to ?? null;
+  return parsePastEnd(state, pos, end) ? tableAt(state, pos) : null;
 }
 
 /** Every table that meets the range from `from` to `to`, without a draft. */
@@ -448,6 +417,38 @@ type TableTextRow = TableTextPart & {
   readonly cells: readonly TableTextPart[];
 };
 
+/**
+ * Gives each row the key that pairs it with its new row. The delimiter cells
+ * take the keys of their header cells, so both rows pair the same columns: a
+ * diff of the dashes can add one cell and remove one, and after two people do
+ * this the table is plain text. The end of the delimiter row pairs too. When one
+ * person removes the last column, the dashes that another person adds to it join
+ * the cell before it, and make no new cell.
+ */
+function keyedRows(
+  rows: readonly Omit<TableTextRow, 'key'>[],
+): readonly TableTextRow[] {
+  const header = rows[0]?.cells ?? [];
+  const columns = Math.max(0, ...rows.map((row) => row.cells.length));
+  return rows.map((row, index) => {
+    if (index === 0) return { ...row, key: 'header' };
+    if (index > 1) {
+      const texts = Array.from(
+        { length: columns },
+        (_, column) => row.cells[column]?.key ?? '',
+      );
+      return { ...row, key: JSON.stringify(texts) };
+    }
+    const end = row.cells.at(-1)?.to ?? row.to;
+    const cells = row.cells.map((cell, column) => ({
+      ...cell,
+      key: header[column]?.key ?? '',
+    }));
+    cells.push({ from: end, to: end, key: '\n' });
+    return { ...row, key: 'delimiter', cells };
+  });
+}
+
 /** One table written as text, and where each cell lands in it. */
 export type WrittenTable = {
   readonly text: string;
@@ -489,7 +490,7 @@ export function writeTable(data: TableData): WrittenTable {
   const lines = [line(data.header), delimiter, ...data.body.map(line)];
   const separator = `\n${data.lead}`;
   let offset = 0;
-  const writtenRows = lines.map((text, index): TableTextRow => {
+  const writtenRows = lines.map((text, index) => {
     const values =
       index === 1 ? delimiterCells : (rows[index === 0 ? 0 : index - 1] ?? []);
     const from = offset;
@@ -501,23 +502,13 @@ export function writeTable(data: TableData): WrittenTable {
       return part;
     });
     offset += text.length + separator.length;
-    return {
-      from,
-      to: from + text.length,
-      key:
-        index === 0
-          ? 'header'
-          : index === 1
-            ? 'delimiter'
-            : JSON.stringify(cells.map((cell) => cell.key)),
-      cells,
-    };
+    return { from, to: from + text.length, cells };
   });
   const lineStart = (index: number): number =>
     writtenRows[index]?.from ?? offset;
   return {
     text: lines.join(separator),
-    rows: writtenRows,
+    rows: keyedRows(writtenRows),
     cell: ({ row, column }): Span => {
       const from =
         lineStart(row === 0 ? 0 : row + 1) +
@@ -651,30 +642,16 @@ function tableChanges(
 ): readonly ChangeSpec[] {
   const before = state.doc.sliceString(table.from, table.to),
     after = written.text;
-  const columns = Math.max(0, ...table.rows.map((row) => row.cells.length));
-  const oldRows = table.rows.map((row): TableTextRow => {
-    const cells = row.cells.map((cell): TableTextPart => ({
-      from: cell.textFrom - table.from,
-      to: cell.textTo - table.from,
-      key: state.doc.sliceString(cell.textFrom, cell.textTo),
-    }));
-    return {
-      from: row.from - table.from,
-      to: row.to - table.from,
-      cells,
-      key:
-        row.kind === 'header'
-          ? 'header'
-          : row.kind === 'delimiter'
-            ? 'delimiter'
-            : JSON.stringify(
-                Array.from(
-                  { length: columns },
-                  (_, column) => cells[column]?.key ?? '',
-                ),
-              ),
-    };
-  });
+  const oldRows = keyedRows(
+    table.rows.map((row) => {
+      const cells = row.cells.map((cell): TableTextPart => ({
+        from: cell.textFrom - table.from,
+        to: cell.textTo - table.from,
+        key: state.doc.sliceString(cell.textFrom, cell.textTo),
+      }));
+      return { from: row.from - table.from, to: row.to - table.from, cells };
+    }),
+  );
   const changes: ChangeSpec[] = [];
   const gap = (fromA: number, toA: number, fromB: number, toB: number): void =>
     tablePartChanges(
@@ -730,11 +707,11 @@ function tableCommandSpec(
   state: EditorState,
   edit: TableEdit,
   pos: number = state.selection.main.head,
+  table: TableBox | null = tableAt(state, pos),
+  whole = false,
 ): TransactionSpec | null {
-  const table = tableAt(state, pos);
   if (table === null) return null;
   const at = cellAt(table, pos) ?? { row: 0, column: 0 };
-  if (at === null) return null;
   const data = tableData(state, table);
   const result = edit(data, at);
   if (result === null) return null;
@@ -754,6 +731,8 @@ function tableCommandSpec(
         filter: false,
       };
   }
+  if (!whole)
+    return tableCommandSpec(state, edit, pos, wholeTableAt(state, pos), true);
   const written = writeTable(result.data);
   const cell = written.cell(result.target);
   const from = table.from + cell.from;
@@ -1013,7 +992,7 @@ export function deleteTableSpec(
   state: EditorState,
   pos: number = state.selection.main.head,
 ): TransactionSpec | null {
-  const table = tableAt(state, pos);
+  const table = wholeTableAt(state, pos);
   if (table === null) return null;
   const doc = state.doc;
   const first = doc.lineAt(table.from);

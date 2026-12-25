@@ -57,7 +57,7 @@ const filler = 'Plain words of a note. '.repeat(
 
 function textOf(index: number): string {
   const next = (index + 1) % count;
-  return `[Next](Note%20${String(next)}.md#part) [Site](https://example.com)\n${filler}`;
+  return `[Next](Note%20${String(next)}.md#part) [Site](https://example.com) #Area/n${String(next)}\n${filler}`;
 }
 
 type Place = {
@@ -130,7 +130,12 @@ async function stateOf({ workspaceId }: Place): Promise<unknown> {
                 and k.revision_id = f.head_revision_id) as contributors,
             array(select l.source_path || ' ' || l.target_path from note_links l
                    where l.workspace_id = f.workspace_id and l.source_file_id = f.id
-                   order by 1) as links
+                   order by 1) as links,
+            array(select tag.key || ' ' || tag.name
+                    from note_tags t, unnest(t.keys, t.names) as tag(key, name)
+                   where t.workspace_id = f.workspace_id and t.file_id = f.id
+                     and t.revision_id = f.head_revision_id
+                   order by 1) as tags
        from files f
        join revisions r on r.workspace_id = f.workspace_id and r.id = f.head_revision_id
        left join contents c on c.workspace_id = f.workspace_id and c.digest = r.content_digest
@@ -198,6 +203,7 @@ void test('a prepared move writes the same rows as a move that was not prepared'
   const state = await stateOf(prepared);
   assert.deepEqual(state, await stateOf(plain));
   assert.match(JSON.stringify(state), /New\/Note%201\.md/);
+  assert.match(JSON.stringify(state), /"area Area","area\/n1 Area\/n1"/);
 });
 
 const changes: Record<string, { readonly run: Meanwhile }> = {

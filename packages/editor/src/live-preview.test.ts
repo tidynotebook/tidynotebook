@@ -305,12 +305,20 @@ await test('leading YAML front matter stays editable and is not a heading', () =
   const doc = '---\ntitle: Example\ntags: [one, two]\n---\n\n# Body\n';
   const found = describe(doc);
   const metadataLines = found.filter(
-    (item) => item.kind === 'line' && item.value.includes('cm-np-front-matter'),
+    (item) => item.kind === 'line' && item.value === 'cm-np-front-matter',
   );
   assert.deepEqual(
     metadataLines.map((item) => item.from),
     [0, 4, 19, 36],
   );
+  for (const [edge, from] of [
+    ['cm-np-front-matter-open', 0],
+    ['cm-np-front-matter-close', 36],
+  ])
+    assert.deepEqual(
+      found.filter(({ value }) => value === edge).map((item) => item.from),
+      [from],
+    );
   assert.ok(!has(found, 'line', 'cm-np-h2'));
   assert.ok(!has(found, 'widget', 'RuleWidget'));
   assert.deepEqual(structureOf(doc), [

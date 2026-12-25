@@ -44,6 +44,9 @@ the changes that are not on the server yet.
 This means that the server did not accept a change. Your text is still on your
 device.
 
+A change also comes here when the server fails on it again and again for more
+than an hour. Your other changes continue to go to the server in that time.
+
 1. Select the message at the bottom of the sidebar, then **Needs attention**.
 2. Read the reason that the app gives.
 3. Choose what to do:
@@ -54,6 +57,9 @@ device.
    - **Copy text** or **Download text** gives you a copy.
    - **Discard** removes the refused save. You cannot undo this. The note keeps
      its text, and the app sends that text again when you next open the note.
+
+For a change to a task, the list shows the name of the task and what you changed.
+Select **Apply again** or **Discard**.
 
 If the note is too large, make it into two notes and save again.
 

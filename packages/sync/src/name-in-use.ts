@@ -1,0 +1,144 @@
+/** What the queue does with a new note whose name another note already has. */
+import { maxSegmentBytes } from '@tidynotebook/core';
+import type { PassFailures } from './failed-tries.ts';
+import type { LocalStore, QueueEntry } from './local-port.ts';
+import type {
+  Problem,
+  PullChanges,
+  PushOutcome,
+  SyncContext,
+} from './queue.ts';
+
+/** How many names one pass tries for one note. */
+const mostNames = 5;
+
+const sizeOf = (text: string): number => new TextEncoder().encode(text).length;
+
+/** The start of a name that leaves room for `end` in one segment of a path. */
+function shortened(name: string, end: string): string {
+  let start = name;
+  while (sizeOf(start + end) > maxSegmentBytes)
+    start = start.replace(/.$/su, '').trimEnd();
+  return start;
+}
+
+/**
+ * The first free path of the form `Plan 2.md`. `taken` holds every path that
+ * the server holds or may hold. Two paths that differ only in case are one
+ * name. The name `Plan 2` counts on from its number when `Plan` is in use too.
+ */
+export function numberedPath(path: string, taken: readonly string[]): string {
+  const held = new Set(taken.map((candidate) => candidate.toLowerCase()));
+  const suffix = path.endsWith('.md') ? '.md' : '';
+  const nameStart = path.lastIndexOf('/') + 1;
+  const folder = path.slice(0, nameStart);
+  const name = path.slice(nameStart, path.length - suffix.length);
+  const [, base, digits] = /^(.*\S) (\d{1,2})$/u.exec(name) ?? [];
+  const isCounted =
+    base !== undefined &&
+    Number(digits) > 1 &&
+    held.has(`${folder}${base}${suffix}`.toLowerCase());
+  const stem = isCounted ? base : name;
+  for (let number = isCounted ? Number(digits) + 1 : 2; ; number += 1) {
+    const end = ` ${String(number)}${suffix}`;
+    const candidate = `${folder}${shortened(stem, end)}${end}`;
+    if (!held.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+/** The queue of one workspace, with what a change of a name needs. */
+export type NamingQueue = {
+  readonly local: LocalStore;
+  readonly accountId: string;
+  readonly workspaceId: string;
+  readonly ctx: SyncContext;
+  readonly failures: Pick<PassFailures, 'names'>;
+  readonly pull: PullChanges;
+};
+
+/** The new notes of a refused request that can take another name. */
+function renamable(
+  { ctx, failures }: NamingQueue,
+  saves: readonly QueueEntry[],
+  problem: Problem,
+): ReadonlyMap<string, string> {
+  const paths = new Map<string, string>();
+  for (const { input } of saves)
+    for (const { fileId, content, path } of input.revisions)
+      if (
+        content.kind === 'markdown' &&
+        problem.fileIds.includes(fileId) &&
+        (paths.has(fileId) || (input.expectedHeads[fileId] ?? null) === null)
+      )
+        paths.set(fileId, path);
+  for (const [fileId, path] of paths)
+    if (
+      ctx.keepsName?.(path) === true ||
+      (failures.names.get(fileId)?.length ?? 0) >= mostNames
+    )
+      paths.delete(fileId);
+  return paths;
+}
+
+/**
+ * Gives each new note that the server refused for its name a free name.
+ *
+ * A device chooses the name of a new note from the notes that it knows, so a
+ * device that did not sync yet, or two devices with no connection, can choose
+ * the same name. The person did nothing wrong and must do nothing. The server
+ * refused the request as a whole and holds nothing of the note, so its saves
+ * take the name in place, and no version of a rename follows them.
+ *
+ * `renamed` means that the saves can go again. `refused` means that the person
+ * must choose a name.
+ */
+export async function giveFreeNames(
+  queue: NamingQueue,
+  saves: readonly QueueEntry[],
+  problem: Problem,
+): Promise<Exclude<PushOutcome, 'done' | 'held'> | 'renamed' | 'refused'> {
+  const { local, accountId, workspaceId, failures, pull } = queue;
+  if (problem.code !== 'path_conflict') return 'refused';
+  const refused = renamable(queue, saves, problem);
+  const [first] = saves;
+  if (refused.size === 0 || first === undefined) return 'refused';
+  const pulled = await pull();
+  if (pulled !== 'done' && pulled !== 'held') return pulled;
+  const files = new Set(
+    saves.flatMap(({ input }) => input.revisions.map(({ fileId }) => fileId)),
+  );
+  const held = await local.listHeldPaths(accountId, workspaceId);
+  const waiting = (await local.pending(accountId, workspaceId))
+    .filter(({ state }) => state !== 'conflict')
+    .flatMap(({ input }) => input.revisions);
+  const given: string[] = [];
+  let isRenamed = false;
+  for (const [fileId, path] of refused) {
+    // The server names every note of the request and not the one that it
+    // refused, so the names that this device knows now must show it.
+    const isInUse = held.some(
+      (other) => other.path === path && !files.has(other.fileId),
+    );
+    if (files.size > 1 && !isInUse) continue;
+    const last = waiting.findLast((revision) => revision.fileId === fileId);
+    if (last === undefined) continue;
+    const tried = [...(failures.names.get(fileId) ?? []), path];
+    failures.names.set(fileId, tried);
+    // The person can have chosen another name since the refused save.
+    const toPath = tried.includes(last.path)
+      ? numberedPath(last.path, [
+          ...held.map((other) => other.path),
+          ...tried,
+          ...given,
+        ])
+      : last.path;
+    if (await local.renameUnsentNote(accountId, workspaceId, fileId, toPath)) {
+      given.push(toPath);
+      isRenamed = true;
+    }
+  }
+  if (!isRenamed) return 'refused';
+  // The refused request is not stored, so its first save is free again.
+  await local.reparentQueueEntry(accountId, first.input.mutationId, {});
+  return 'renamed';
+}

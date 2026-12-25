@@ -31,7 +31,7 @@ function buttonsOf(reason: RecoveryRecord['reason']): string[] {
     createElement(ParkedSaveRow, {
       save,
       now,
-      onRetry: () => {},
+      onRetry: () => Promise.resolve(),
       onSaveAsNew: () => {},
       onDiscard: () => {},
       stays: () => Promise.resolve(false),

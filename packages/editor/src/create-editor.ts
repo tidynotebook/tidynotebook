@@ -54,7 +54,7 @@ import {
 } from './format-context.ts';
 import { tableGridView } from './table-grid.ts';
 import { textMetrics } from './text-metrics.ts';
-import { tableMenuOpener, type TableMenuOpener } from './table-controls.ts';
+import { tableMenuOpener, type TableMenuOpener } from './table-menu-request.ts';
 import { richWidgets, type RichWidgetResolvers } from './widgets.ts';
 import { linkPreview, type LinkPreviewOpener } from './link-preview.ts';
 import { spellCheck } from './spell-check.ts';
