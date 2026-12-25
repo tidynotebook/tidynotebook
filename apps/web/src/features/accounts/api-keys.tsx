@@ -31,11 +31,17 @@ import {
 import { apiKeyNameProblem, maxApiKeys } from '@tidynotebook/core';
 
 import { problemMessage } from '../../app/problem-message.ts';
-import { apiKeyExpiryChoices, apiKeyRevokeText } from '../../lib/api-keys.ts';
+import {
+  apiKeyAccessChoices,
+  apiKeyAccessHints,
+  apiKeyExpiryChoices,
+  apiKeyRevokeText,
+  apiKeyRowFacts,
+  type ApiKeyAccess,
+} from '../../lib/api-keys.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { sectionOf, settingsSections } from '../../lib/page-sections.ts';
 import { useNow } from '../../shell/now.ts';
-import { relativeTime } from '../../lib/relative-time.ts';
 import {
   SettingMessage,
   SettingRow,
@@ -80,7 +86,7 @@ export function ApiKeySettings(): ReactNode {
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
-      description="Let a program read and change your account and notes. Each key has your current access, but cannot change a read-only folder. Keep it as safe as your password."
+      description="Let a program use your account and notes. Each key has your current access, or can only read. No key can change a read-only folder. Keep it as safe as your password."
       action={
         phone || keys === null ? undefined : (
           <Inline className="grow" justify="end">
@@ -128,15 +134,7 @@ export function ApiKeySettings(): ReactNode {
                   key={key.keyId}
                   label={key.name}
                   help={
-                    <MetaFacts
-                      as="span"
-                      facts={[
-                        `Created ${relativeTime(key.createdAt, now)}`,
-                        key.lastUsedAt === null
-                          ? 'Not used yet'
-                          : `Last used ${relativeTime(key.lastUsedAt, now)}`,
-                      ]}
-                    />
+                    <MetaFacts as="span" facts={apiKeyRowFacts(key, now)} />
                   }
                   control={
                     <Button
@@ -216,6 +214,7 @@ function CreateKeyDialog({
 }): ReactNode {
   const [name, setName] = useState('');
   const [days, setDays] = useState('90');
+  const [access, setAccess] = useState<ApiKeyAccess>('change');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -235,7 +234,11 @@ function CreateKeyDialog({
     setError('');
     try {
       const result = await createApiKey({
-        body: { name, expiresInDays: Number(days) },
+        body: {
+          name,
+          expiresInDays: Number(days),
+          readOnly: access === 'read',
+        },
       });
       if (result.data === undefined) {
         setError(problemMessage(result.error));
@@ -272,8 +275,7 @@ function CreateKeyDialog({
       >
         <DialogBody>
           <Inset as="p" className="text-secondary text-muted">
-            This key can read, change, and delete your notes. Use a separate key
-            for each program.
+            Use a separate key for each program.
           </Inset>
           <TextField
             id="api-key-name"
@@ -286,6 +288,16 @@ function CreateKeyDialog({
             required
             autoFocus
             error={error}
+          />
+          <SelectField
+            id="api-key-access"
+            label="Access"
+            value={access}
+            options={apiKeyAccessChoices}
+            onChange={(value) =>
+              setAccess(value === 'read' ? 'read' : 'change')
+            }
+            hint={apiKeyAccessHints[access]}
           />
           <SelectField
             id="api-key-expiry"

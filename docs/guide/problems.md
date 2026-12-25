@@ -119,6 +119,14 @@ This deployment answers only through its configured edge.
 
 Use the public address of the server.
 
+### `read_only_key`
+
+This API key can only read.
+
+The key can read notes and to-dos, and export them. It cannot change anything,
+and it cannot read your keys, sessions or connected apps. To change notes,
+[make a key](api.md#make-a-key) with **Read and change**.
+
 ## Notes and files
 
 ### `read_only_folder`

@@ -871,6 +871,11 @@ export type TransactOptions = {
    * goes costs time and no data. With no value, each change sends its hint.
    */
   readonly hint?: 'held' | 'sent';
+  /**
+   * True when the callback stores the read point of a sync and nothing else.
+   * It is the one write of a read-only actor.
+   */
+  readonly readPoint?: true;
 } &
   /**
    * True when the callback cannot change workspace state.

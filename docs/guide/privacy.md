@@ -11,7 +11,8 @@ safe.
 - **People who have a published link and its password.** They see only that note
   or folder.
 - **AI agents and programs that you connect.** An agent gets the access that you
-  give it. An API key gets all the access of your account.
+  give it. An API key gets all the access of your account, and a
+  read-only key can read all your notes.
 - **The people who run the server.** On Tidy Notebook cloud, that is us. On your
   own server, that is you or your administrator.
 

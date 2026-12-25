@@ -194,7 +194,7 @@ export async function startSnapshot(
       });
       return ok({ ...started, cursorMark: markOf(started.cursorMark) });
     },
-    { isolation: 'repeatable-read', workload: 'bulkRead' },
+    { isolation: 'repeatable-read', workload: 'bulkRead', readPoint: true },
   );
 }
 

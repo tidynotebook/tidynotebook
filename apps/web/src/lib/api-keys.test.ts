@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { apiKeyFacts, apiKeyRevokeText } from './api-keys.ts';
+import {
+  apiKeyAccessHints,
+  apiKeyFacts,
+  apiKeyRevokeText,
+  apiKeyRowFacts,
+} from './api-keys.ts';
 
 const now = Date.parse('2026-10-07T12:00:00.000Z');
 const key = {
@@ -9,6 +14,7 @@ const key = {
   createdAt: '2026-10-07T11:00:00.000Z',
   expiresAt: '2026-10-08T12:00:00.000Z',
   lastUsedAt: null,
+  readOnly: false,
 };
 await test('a new key shows its expiry and no use, with no storage detail', () => {
   assert.equal(apiKeyFacts(key, now), 'Expires tomorrow. Not used yet.');
@@ -28,9 +34,23 @@ await test('an expired key says so at its expiry and shows the last use', () => 
     'Expired. Last used 1 hour ago.',
   );
 });
+await test('the choice of a read-only key says that it still reads every note', () => {
+  assert.match(
+    apiKeyAccessHints.read,
+    /read all notes of all your workspaces\. It cannot change anything\./,
+  );
+});
 await test('revoke names the program and says how access changes', () => {
   assert.equal(
     apiKeyRevokeText('My program'),
     'The program that uses My program loses access at once. You can create a new key later.',
   );
+});
+await test('the list marks a read-only key and no other key', () => {
+  const facts = ['Created 1 hour ago', 'Not used yet'];
+  assert.deepEqual(apiKeyRowFacts(key, now), facts);
+  assert.deepEqual(apiKeyRowFacts({ ...key, readOnly: true }, now), [
+    'Read only',
+    ...facts,
+  ]);
 });

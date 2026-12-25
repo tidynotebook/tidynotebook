@@ -15,6 +15,7 @@ export type ApiKeyRecord = {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly lastUsedAt: string | null;
+  readonly readOnly: boolean;
 };
 
 /** The secret is hashed before the storage port receives it. */
@@ -23,6 +24,7 @@ export type NewApiKey = {
   readonly name: string;
   readonly tokenDigest: string;
   readonly expiresInDays: number;
+  readonly readOnly: boolean;
 };
 
 export function apiKeyNameProblem(name: string): string | null {

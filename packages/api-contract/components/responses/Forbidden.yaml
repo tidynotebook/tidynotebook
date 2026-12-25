@@ -1,7 +1,8 @@
 description: >-
   The actor may not perform this operation. The code read_only_folder means
   that a file is in a folder that apps can only read, and then nothing of the
-  request was saved.
+  request was saved. The code read_only_key means that the API key can only
+  read, and that this operation is not one that such a key can use.
 content:
   application/problem+json:
     schema:

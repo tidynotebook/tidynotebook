@@ -167,3 +167,20 @@ await test('a verified actor keeps only the actions it was given', () => {
     [['read', 'history']],
   );
 });
+
+await test('a read-only actor keeps the reads of each role and no other action', () => {
+  for (const role of roles) {
+    const verified = verifyActor(
+      'account',
+      [{ workspaceId: workspace, actions: actionsForRole(role) }],
+      { readOnly: true },
+    );
+    assert.ok(verified.ok);
+    for (const action of actions)
+      assert.equal(
+        authorize(verified.value, workspace, role, action).ok,
+        action === 'read' || action === 'history',
+        `${role} ${action}`,
+      );
+  }
+});

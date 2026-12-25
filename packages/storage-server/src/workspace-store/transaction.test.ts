@@ -10,6 +10,7 @@ import {
 } from '@tidynotebook/core';
 import { membershipRepository } from './membership-repository.ts';
 import { collaborationTransaction } from '../collaboration-store.ts';
+import { accessOf } from '../identity-store/transactions.ts';
 import { untilNextStatement } from '../pool.ts';
 import {
   runTransaction,
@@ -20,8 +21,12 @@ import {
 const accountId = '0b6f9c9e-3f43-4d1a-9f0c-2f6f1f0a7b11';
 const workspaceId = '5d2f7a34-8f0e-4a52-8c39-6f3d1a1f9e02';
 
-function actor() {
-  const verified = verifyActor(accountId, [{ workspaceId, actions: ['read'] }]);
+function actor(readOnly = false) {
+  const verified = verifyActor(
+    accountId,
+    [{ workspaceId, actions: ['read'] }],
+    readOnly ? { readOnly: true } : {},
+  );
   assert.ok(verified.ok);
   return verified.value;
 }
@@ -57,11 +62,12 @@ function open(
   role: string | null | undefined,
   options: TransactOptions,
   reads = 1,
+  who = actor(),
 ) {
   const { messages, pooled } = connection(role);
   const answer = runTransaction(
     pooled,
-    actor(),
+    who,
     workspaceId,
     async (repository: Pick<WorkspaceTransaction, 'role'>) => {
       const roles = [];
@@ -101,6 +107,24 @@ await test('a read-only transaction takes no workspace lock', async () => {
   assert.deepEqual(await answer, ['viewer']);
   assert.match(messages[0] ?? '', /^begin read only; /);
   assert.ok(messages.every((text) => !text.includes('advisory')));
+});
+
+await test('PostgreSQL refuses each write of a read-only actor, whatever the use case asks', async () => {
+  const begin = async (options: TransactOptions) => {
+    const { messages, answer } = open('owner', options, 1, actor(true));
+    await answer;
+    return (messages[0] ?? '').split('; ')[0];
+  };
+  assert.equal(await begin({}), 'begin read only');
+  assert.match((await begin({ workload: 'changeset' })) ?? '', /read only$/);
+  assert.equal(
+    await begin({ isolation: 'repeatable-read' }),
+    'begin isolation level repeatable read read only',
+  );
+  assert.equal(await begin({ readPoint: true }), 'begin');
+  assert.equal(accessOf(actor(true)), 'read');
+  assert.equal(accessOf(actor()), 'write');
+  assert.equal(accessOf(null), 'write');
 });
 
 await test('the opening answers the role once, and a later check reads again', async () => {

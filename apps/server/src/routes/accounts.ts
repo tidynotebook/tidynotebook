@@ -14,6 +14,7 @@ import type {
   PreferencesChange,
   ImportedPalette,
   LegalDocuments,
+  NewApiKey,
   StoredInstallationSettings,
   Result,
   UsageMeter,
@@ -166,6 +167,18 @@ function paletteOf(body: unknown, key: string): ImportedPalette | null {
   };
 }
 
+/** The key that a person asks for. The store keeps the digest alone. */
+function newApiKey(body: unknown, token: string): NewApiKey {
+  const days = readProperty(body, 'expiresInDays');
+  return {
+    keyId: randomUUID(),
+    name: readString(body, 'name'),
+    tokenDigest: secretDigest.digest(token),
+    expiresInDays: typeof days === 'number' ? days : defaultApiKeyDays,
+    readOnly: readProperty(body, 'readOnly') === true,
+  };
+}
+
 /** Builds the account and settings handlers. */
 export function createAccountHandlers(
   store: WorkspaceAdminStore,
@@ -200,14 +213,9 @@ export function createAccountHandlers(
     }),
     createApiKey: async (request): Promise<HandlerResult> => {
       const token = newApiKeySecret();
-      const days = readProperty(request.body, 'expiresInDays');
+      const { actor } = requireSessionActor(request);
       const key = unwrapDomain(
-        await createApiKey(store, requireSessionActor(request).actor, {
-          keyId: randomUUID(),
-          name: readString(request.body, 'name'),
-          tokenDigest: secretDigest.digest(token),
-          expiresInDays: typeof days === 'number' ? days : defaultApiKeyDays,
-        }),
+        await createApiKey(store, actor, newApiKey(request.body, token)),
       );
       return {
         status: 201,

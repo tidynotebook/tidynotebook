@@ -85,6 +85,7 @@ void test('a disabled account loses each way to sign in', async () => {
       name: 'Script',
       tokenDigest: digestOf('dana'),
       expiresInDays: 1,
+      readOnly: false,
     }),
   );
   assert.equal(await identities.sessionAccount('dana'), accountId);
@@ -168,6 +169,7 @@ void test('an API key signs in its own account until it is revoked', async () =>
     name: 'Script',
     tokenDigest,
     expiresInDays: 1,
+    readOnly: false,
   });
   const made = await identities.account(own(account), (tx) =>
     tx.createApiKey(key(keyId, digestOf('kim'))),
@@ -179,6 +181,7 @@ void test('an API key signs in its own account until it is revoked', async () =>
     standing: 'active',
     email: account.email,
     name: 'kim',
+    readOnly: false,
   });
   assert.equal(await identities.apiKeyIdentity(digestOf('unknown')), null);
 

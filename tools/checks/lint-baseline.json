@@ -17,7 +17,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/auth/actor.ts",
       "match": "function `createIdentityAdapter`",
-      "size": 179
+      "size": 178
     },
     {
       "rule": "max-lines",
@@ -149,7 +149,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 229
+      "size": 224
     },
     {
       "rule": "max-lines-per-function",
@@ -385,7 +385,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/api-keys.tsx",
       "match": "function `ApiKeySettings`",
-      "size": 161
+      "size": 153
     },
     {
       "rule": "exhaustive-deps",
@@ -805,7 +805,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 839
+      "size": 837
     },
     {
       "rule": "complexity",
@@ -985,7 +985,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1896
+      "size": 1865
     },
     {
       "rule": "max-lines-per-function",
