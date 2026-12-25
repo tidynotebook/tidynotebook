@@ -18,6 +18,7 @@ import {
  */
 import { type ReactNode } from 'react';
 
+import { useMayPublish } from '../app/workspace.ts';
 import { TaskRailCount } from '../features/tasks/rail-count.tsx';
 import { taskRailCountId } from '../features/tasks/rail-count-id.ts';
 import { Link, useLocation } from 'react-router';
@@ -50,6 +51,7 @@ export function SidebarViewBar({
   readonly onChoose: (view: SidebarView) => void;
 }): ReactNode {
   const location = useLocation();
+  const mayPublish = useMayPublish(workspaceId);
   return (
     <Rail
       aria-label="Sidebar views"
@@ -100,7 +102,15 @@ export function SidebarViewBar({
       <div aria-hidden="true" />
       <Stack gap={0.5} align="center" className="ui-sidebar-rail-group">
         {[
-          { name: 'Published links', path: 'published', icon: <LinkIcon /> },
+          ...(mayPublish
+            ? [
+                {
+                  name: 'Published links',
+                  path: 'published',
+                  icon: <LinkIcon />,
+                },
+              ]
+            : []),
           { name: 'Trash', path: 'trash', icon: actionIcon(trashPageGlyph) },
         ].map((item) => {
           const to = `/w/${workspaceId}/${item.path}`,

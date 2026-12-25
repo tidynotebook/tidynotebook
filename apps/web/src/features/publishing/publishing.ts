@@ -177,6 +177,13 @@ export function linkTitle(
     : displayNoteName(note.path);
 }
 
+/** Whether the link opens nothing now and can never open again. */
+export function isClosedLink(
+  link: Pick<OwnedLink, 'folderLeftAt' | 'passwordProtected'>,
+): boolean {
+  return link.folderLeftAt !== null || !link.passwordProtected;
+}
+
 export function openableLinkScope(
   link: OwnedLink,
   notes: readonly { readonly fileId: string; readonly path: string }[],
@@ -204,9 +211,11 @@ export function openableLinkScope(
 /**
  * The facts about one link, in the order the row states them.
  *
- * It carries what the link opens, whether a password guards it, when it
- * stops, and when the owner made it. No instant reaches the person as it is
- * stored: every one of them is how long ago, or how long from now.
+ * It carries what the link opens, when it stops, whether a password guards it,
+ * and when the owner made it. A link that never stops, or that is closed now,
+ * says so after the password, because only an end is news. No instant reaches
+ * the person as it is stored: every one of them is how long ago, or how long
+ * from now.
  *
  * They are separate facts and not one joined sentence, because a row shows
  * one name and a small number of facts, and a screen that reads four of them
@@ -235,8 +244,11 @@ export function linkFacts(
           : `Folder with ${noteCountPhrase(noteCount)}`
         : 'One note',
     );
+  const end = expiryPhrase(link.expiresAt, now);
+  const hasEnd = link.expiresAt !== null && link.folderLeftAt === null;
+  if (hasEnd) parts.push(end);
   if (link.passwordProtected) parts.push('Password');
-  parts.push(expiryPhrase(link.expiresAt, now));
+  if (!hasEnd) parts.push(end);
   const made = relativeTime(link.createdAt, now);
   if (made !== '') parts.push(`published ${made}`);
   return parts;
