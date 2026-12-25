@@ -9,7 +9,7 @@ import {
 import type { NoteGroup } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
-import { noteGroupHeadingId } from '../../lib/page-sections.ts';
+import { noteGroupHeadingId } from '../../lib/note-group-sections.ts';
 import {
   preloadNoteOnFocus,
   preloadNoteOnPointer,

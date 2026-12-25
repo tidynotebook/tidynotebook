@@ -22,14 +22,13 @@ import {
 import { useLayoutEffect, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useSession } from '../../app/session.ts';
-import { formatBytes } from '../../lib/accounts.ts';
+import { formatBytes } from '../../lib/byte-words.ts';
+import { planNames, planStorageAnchor } from '../../lib/hosted-plan.ts';
 import {
   billingDate,
-  planNames,
-  planStorageAnchor,
   priceUsd,
   proPlanAction,
-} from '../../lib/hosted-plan.ts';
+} from '../../lib/plan-billing.ts';
 import { monthEndText, monthNotices } from '../../lib/monthly-limits.ts';
 import { HostedPlanActionButton } from './hosted-plan-action.tsx';
 import { useHostedPlan } from './use-hosted-plan.ts';

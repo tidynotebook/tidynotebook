@@ -343,7 +343,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `ProfileSettings`",
-      "size": 196
+      "size": 195
     },
     {
       "rule": "max-lines-per-function",

@@ -39,11 +39,8 @@ import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteRowMeta } from '../../lib/note-row.ts';
 import { filterChoices, openFilterHint } from '../../lib/palette-filters.ts';
 import { placeOfExcerpt } from '../../lib/place-in-note.ts';
-import {
-  searchAddress,
-  searchOfHash,
-  searchTitle,
-} from '../../lib/search-address.ts';
+import { searchAddress, searchOfHash } from '../../lib/search-address.ts';
+import { searchTitle } from '../../lib/search-title.ts';
 import { morePlaces, searchNotice } from '../../lib/search-words.ts';
 import { noteCount } from '../../lib/tags.ts';
 import {

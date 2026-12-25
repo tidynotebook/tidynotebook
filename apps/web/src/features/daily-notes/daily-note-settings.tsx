@@ -33,7 +33,7 @@ import {
   dailyNotePreview,
   layoutProblemSentences,
   layoutToStore,
-} from '../../lib/daily-note.ts';
+} from '../../lib/daily-note-settings.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { today, useAccountZone } from './account-day.ts';
 import { useDailyNotes } from './daily-notes-context.ts';

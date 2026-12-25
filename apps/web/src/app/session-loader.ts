@@ -15,10 +15,10 @@ import {
   type Account,
   type Preferences,
 } from '@tidynotebook/api-client';
-import { waitsForConsent } from '../lib/legal.ts';
+import { waitsForConsent } from '../lib/legal-wait.ts';
 import { createAccountRecheck } from '../lib/locked.ts';
 import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
-import { createTrialRecheck } from '../lib/trial.ts';
+import { createTrialRecheck } from '../lib/trial-recheck.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
 import { cachedAccount, rememberAccount } from './kept-account.ts';

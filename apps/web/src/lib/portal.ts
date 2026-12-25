@@ -15,9 +15,7 @@
 import type { Account } from '@tidynotebook/api-client';
 import { queryAddress, queryValue } from './address-query.ts';
 import { signInAddress } from './sign-in-return.ts';
-
-/** The route of the application that opens the portal. */
-export const portalRoute = '/portal';
+import { portalRoute } from './portal-route.ts';
 
 /** The query member of the route that names the portal path. */
 export const portalPathParameter = 'path';

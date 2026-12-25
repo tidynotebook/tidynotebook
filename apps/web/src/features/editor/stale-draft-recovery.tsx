@@ -15,7 +15,7 @@ import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import { generateUUID } from '@tidynotebook/core';
 
 import { noteSaveReport } from '../../lib/save-state.ts';
-import { useNoteSavePublisher } from './note-save-context.ts';
+import { useNoteSavePublisher } from './note-save-hooks.ts';
 
 /** Keeps an older draft out of the editor until its owner selects a version. */
 export function StaleDraftRecovery({
