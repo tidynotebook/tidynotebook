@@ -80,7 +80,7 @@ export function ApiKeySettings(): ReactNode {
   return (
     <SettingsSection
       section={sectionOf(settingsSections, 'api-keys')}
-      description="Let a program read and change your account and notes. Each key has all your current access. Keep it as safe as your password."
+      description="Let a program read and change your account and notes. Each key has your current access, but cannot change a read-only folder. Keep it as safe as your password."
       action={
         phone || keys === null ? undefined : (
           <Inline className="grow" justify="end">

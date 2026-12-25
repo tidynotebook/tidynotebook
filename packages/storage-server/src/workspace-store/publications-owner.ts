@@ -27,6 +27,8 @@ import type pg from 'pg';
 import {
   OperationalError,
   authorize,
+  readOnlyFolderIn,
+  readOnlyFor,
   fail,
   ok,
   planPublishedLink,
@@ -37,7 +39,12 @@ import {
   type Role,
 } from '@tidynotebook/core';
 import { files, memberships, publications } from '../schema.ts';
+import type { OpeningReads } from './context.ts';
 import { isUuid } from './errors.ts';
+import {
+  readOnlyFoldersRepository,
+  type ReadOnlyFolderContext,
+} from './read-only-folders-repository.ts';
 import { isSecretDigest, storedScope } from './publication-row.ts';
 
 /**
@@ -135,13 +142,53 @@ function expiryInstant(value: string | null): Date | null {
   return instant;
 }
 
+/** The refusal of a link to this note or folder, or `null`. */
+async function scopeRefusal(
+  context: ReadOnlyFolderContext,
+  actor: Actor,
+  scope: PublicationScope,
+): Promise<Result<never> | null> {
+  const folders = readOnlyFoldersRepository(context);
+  if (scope.kind === 'folder')
+    return readOnlyFolderIn(actor, await folders.readOnlyFolders(), scope.path)
+      ? fail('read_only_folder')
+      : null;
+  const { fileId } = scope;
+  const { db, workspaceId } = context;
+  const rows = isUuid(fileId)
+    ? await db
+        .select({ path: files.path })
+        .from(files)
+        .where(
+          and(
+            eq(files.workspaceId, workspaceId),
+            eq(files.id, fileId),
+            eq(files.kind, 'note'),
+            eq(files.deleted, false),
+            isNotNull(files.headRevisionId),
+          ),
+        )
+        .limit(1)
+    : [];
+  // A link over a note that the workspace does not hold would open nothing, so
+  // the owner learns now rather than after a reader fails.
+  const note = rows[0];
+  if (note === undefined) return fail('not_found', [fileId]);
+  const refused = readOnlyFor(actor, await folders.readOnlyFolders(), [
+    { fileId, paths: [note.path] },
+  ]);
+  return refused.length > 0 ? fail('read_only_folder', refused) : null;
+}
+
 /** Builds the owner side of published links over one open transaction. */
 export function publicationsOwnerRepository(
-  _client: pg.PoolClient,
+  client: pg.PoolClient,
   db: NodePgDatabase,
   actor: Actor,
   workspaceId: string,
+  { openingFolders }: OpeningReads,
 ): PublicationOwner {
+  const context = { client, db, workspaceId, openingFolders };
   async function mayPublish(): Promise<boolean> {
     const found = await db
       .select({
@@ -159,25 +206,6 @@ export function publicationsOwnerRepository(
       role !== undefined && authorize(actor, workspaceId, role, 'publish').ok
     );
   }
-
-  /** Whether this workspace holds one live note of this identifier. */
-  const holdsNote = async (fileId: string): Promise<boolean> => {
-    if (!isUuid(fileId)) return false;
-    const rows = await db
-      .select({ id: files.id })
-      .from(files)
-      .where(
-        and(
-          eq(files.workspaceId, workspaceId),
-          eq(files.id, fileId),
-          eq(files.kind, 'note'),
-          eq(files.deleted, false),
-          isNotNull(files.headRevisionId),
-        ),
-      )
-      .limit(1);
-    return rows.length === 1;
-  };
 
   /** One link of this workspace by its identifier. */
   const linkById = async (
@@ -224,10 +252,8 @@ export function publicationsOwnerRepository(
       });
       if (!plan.ok) return plan;
       const scope = plan.value;
-      // A link over a note that the workspace does not hold would open
-      // nothing, so the owner learns now rather than after a reader fails.
-      if (scope.kind === 'note' && !(await holdsNote(scope.fileId)))
-        return fail('not_found', [scope.fileId]);
+      const refused = await scopeRefusal(context, actor, scope);
+      if (refused !== null) return refused;
       const owners = await db
         .select({ accountId: memberships.accountId })
         .from(memberships)

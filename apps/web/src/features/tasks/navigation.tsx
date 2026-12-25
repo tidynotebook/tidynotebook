@@ -14,7 +14,8 @@ import {
 import { DueCount } from './rail-count.tsx';
 import { useTaskScope } from './scope.ts';
 import { useNow } from '../../shell/now.ts';
-import { taskLists, rowsForList } from './lists.ts';
+import { taskLists } from './lists.ts';
+import { useTaskCount } from './use-task-rows.ts';
 import { useTasks } from './use-tasks.ts';
 
 const icons = [
@@ -80,17 +81,14 @@ function TaskNavigationRow({
   const Icon = icons[index] ?? BulletListIcon,
     to = '/w/' + workspaceId + '/tasks/' + id;
   const selected = pathname === to;
-  const count =
-    id === 'completed' || view.loading
-      ? null
-      : rowsForList(
-          id,
-          scope.tasks,
-          view.completions,
-          view.account?.accountId ?? '',
-          now,
-          view.zoneOf,
-        ).length;
+  const count = useTaskCount({
+    list: id,
+    loading: view.loading,
+    tasks: scope.tasks,
+    account: view.account?.accountId ?? '',
+    now,
+    zoneOf: view.zoneOf,
+  });
   return (
     <Link
       className={rowClassName({

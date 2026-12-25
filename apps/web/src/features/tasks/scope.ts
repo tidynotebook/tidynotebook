@@ -53,11 +53,13 @@ export function useTaskScope(
     );
     return () => controller.abort();
   }, [store, accountId, workspaceId, request, key, spaces, zoneOf]);
+  const others = request && page?.key === key ? page.tasks : undefined;
+  const tasks = useMemo(
+    () => (others ? [...local.tasks, ...others] : local.tasks),
+    [local.tasks, others],
+  );
   return {
-    tasks: [
-      ...local.tasks,
-      ...(request && page?.key === key ? page.tasks : []),
-    ],
+    tasks,
     names: new Map(spaces.map((s) => [s.workspaceId, s.name])),
     roles: new Map(spaces.map((s) => [s.workspaceId, s.role])),
     refusals: [

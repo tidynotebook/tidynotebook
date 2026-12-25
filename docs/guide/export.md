@@ -177,7 +177,8 @@ The zip file has:
 - your to-dos, with reminders and finished ones, in the file
   `.tidynotebook/tasks.json`
 
-It does not have notes that are in Trash, or older versions of notes.
+It does not have notes that are in Trash, older versions of notes, or the list of
+folders that are read-only for AI apps.
 
 An export works on every plan. It needs a connection, and it has only the text
 that is already on the server. If something is waiting at the bottom of the

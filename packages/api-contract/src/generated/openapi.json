@@ -8290,6 +8290,162 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/read-only-folders": {
+      "get": {
+        "operationId": "listReadOnlyFolders",
+        "summary": "List the folders that apps can only read.",
+        "description": "Gives each marked folder of the workspace, sorted by path. A mark holds for each file in the folder and in the folders below it. A connected app and a request with an API key cannot change, move, delete, restore or publish these files, and get the code read_only_folder.",
+        "tags": [
+          "workspaces"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "addReadOnlyFolder",
+        "summary": "Mark a folder that apps can only read.",
+        "description": "Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. With `movedFrom`, the mark of a renamed folder goes to its new path when the old folder has no file, also in Trash. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/ReadOnlyFolderInput"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/ReadOnlyFolderLimit"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeReadOnlyFolder",
+        "summary": "Remove the mark of a folder.",
+        "description": "Lets apps change the files of the folder again, and gives all marks after the change. A folder without a mark changes nothing. Each member who can write notes may do this, but only in the application.",
+        "tags": [
+          "workspaces"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ReadOnlyFolderPath"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/ReadOnlyFolders"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/revisions/{revisionId}": {
       "get": {
         "operationId": "getRevision",
@@ -8620,6 +8776,229 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/tag-renames": {
+      "get": {
+        "operationId": "listTagRenames",
+        "summary": "List the renames of a tag.",
+        "description": "Lists the renames of a tag that can go on or be undone, the newest first. A rename leaves the list seven days after it ended.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagRenameList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "startTagRename",
+        "summary": "Start the rename of a tag in all notes.",
+        "description": "Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 10 renames that can be undone. The start needs room for the bytes that the preview gives. An app gets the code read_only_folder, and no note changes, when it can only read one of the notes.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/TagRenameStart"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagRename"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tag-renames/{renameId}/notes": {
+      "get": {
+        "operationId": "listTagRenameNotes",
+        "summary": "List the notes that a rename did not change completely.",
+        "description": "Lists the notes that the rename or its undo did not change in all their places, each with its reason, in the order of their identifiers.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/RenameId"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagRenameNoteList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tag-renames/{renameId}/steps": {
+      "post": {
+        "operationId": "stepTagRename",
+        "summary": "Do the next step of a rename or of its undo.",
+        "description": "Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them. In a full storage, an undo can use as many bytes as its rename used. When the notes are much larger now, the answer has the code tag_rename_storage. Free some storage, and send the step again.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/RenameId"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/TagRenameStep"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagRename"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableContent"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/tags": {
       "get": {
         "operationId": "listTags",
@@ -8749,6 +9128,85 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/TaggedNoteList"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/StorageUnavailable"
+          }
+        }
+      }
+    },
+    "/api/workspaces/{workspaceId}/tags/rename-preview": {
+      "get": {
+        "operationId": "previewTagRename",
+        "summary": "Show what the rename of a tag would change.",
+        "description": "Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null. A rename can start before that: it follows the same rules, and lists each note that it does not change.",
+        "tags": [
+          "files"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "description": "The tag to rename.",
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameName"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "description": "The new name of the tag.",
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameName"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "description": "The opaque cursor from the previous page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/TagRenamePreview"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -11479,6 +11937,17 @@
           "pattern": "^[A-Za-z0-9_-]+(\\.[a-f0-9]{64})?$"
         }
       },
+      "RenameId": {
+        "name": "renameId",
+        "in": "path",
+        "required": true,
+        "style": "simple",
+        "explode": false,
+        "description": "Identifier of the rename that the operation acts on.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
       "FavoritesAccount": {
         "name": "accountId",
         "in": "query",
@@ -11488,6 +11957,19 @@
         "description": "The account whose favorites the device means. The request is refused when the session belongs to another account.",
         "schema": {
           "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "ReadOnlyFolderPath": {
+        "name": "path",
+        "in": "query",
+        "required": true,
+        "style": "form",
+        "explode": true,
+        "description": "The stored path of the marked folder.",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
         }
       },
       "PublishedNote": {
@@ -11642,6 +12124,17 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/FavoriteChanges"
+            }
+          }
+        }
+      },
+      "ReadOnlyFolderInput": {
+        "description": "The folder to mark.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReadOnlyFolderInput"
             }
           }
         }
@@ -12042,6 +12535,28 @@
           }
         }
       },
+      "TagRenameStart": {
+        "description": "The rename to start.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameStart"
+            }
+          }
+        }
+      },
+      "TagRenameStep": {
+        "description": "The next step of the rename.",
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameStep"
+            }
+          }
+        }
+      },
       "PublishedPasswordForm": {
         "description": "The password of the published link, as its page form sends it.",
         "required": true,
@@ -12197,7 +12712,7 @@
         }
       },
       "Forbidden": {
-        "description": "The actor may not perform this operation.",
+        "description": "The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -12408,6 +12923,26 @@
           }
         }
       },
+      "ReadOnlyFolders": {
+        "description": "The folders of the workspace that apps can only read.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReadOnlyFolders"
+            }
+          }
+        }
+      },
+      "ReadOnlyFolderLimit": {
+        "description": "People marked 100 or more folders in the workspace. The code is read_only_folder_limit.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "Workspace": {
         "description": "One workspace of the signed in account.",
         "content": {
@@ -12439,7 +12974,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.",
+        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13419,6 +13954,46 @@
           "application/json": {
             "schema": {
               "$ref": "#/components/schemas/HostedPlanView"
+            }
+          }
+        }
+      },
+      "TagRenamePreview": {
+        "description": "A part of the preview of a rename.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRenamePreview"
+            }
+          }
+        }
+      },
+      "TagRenameList": {
+        "description": "The renames of a tag in this workspace.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameList"
+            }
+          }
+        }
+      },
+      "TagRename": {
+        "description": "The rename after the request.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRename"
+            }
+          }
+        }
+      },
+      "TagRenameNoteList": {
+        "description": "Notes that a rename or its undo did not change completely.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/TagRenameNoteList"
             }
           }
         }
@@ -20789,6 +21364,69 @@
           "publicKey"
         ]
       },
+      "ReadOnlyFolder": {
+        "type": "object",
+        "description": "One folder that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "movedFrom"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The stored path of the folder."
+          },
+          "movedFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1024,
+            "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
+          }
+        }
+      },
+      "ReadOnlyFolderInput": {
+        "type": "object",
+        "description": "One folder that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The path of the folder, without a slash at the start or the end. The folder can be empty."
+          },
+          "movedFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
+          }
+        }
+      },
+      "ReadOnlyFolders": {
+        "type": "object",
+        "description": "The folders of one workspace that apps can only read.",
+        "additionalProperties": false,
+        "required": [
+          "folders"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadOnlyFolder"
+            }
+          }
+        }
+      },
       "ReadinessCheck": {
         "type": "object",
         "description": "State of one startup requirement.",
@@ -22760,6 +23398,402 @@
             "readOnly": true,
             "minimum": 0,
             "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
+          }
+        }
+      },
+      "TagRename": {
+        "type": "object",
+        "description": "One rename of a tag in all notes. Each note counts in one of the five numbers.",
+        "additionalProperties": false,
+        "required": [
+          "renameId",
+          "from",
+          "to",
+          "state",
+          "startedAt",
+          "undoUntil",
+          "waiting",
+          "renamed",
+          "kept",
+          "undone",
+          "notUndone"
+        ],
+        "properties": {
+          "renameId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          },
+          "from": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The old name, with no number sign."
+          },
+          "to": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The new name, with no number sign."
+          },
+          "state": {
+            "type": "string",
+            "readOnly": true,
+            "enum": [
+              "renaming",
+              "renamed",
+              "undoing",
+              "undone"
+            ],
+            "description": "renaming and undoing have notes left, so send the next step. renamed and undone are complete."
+          },
+          "startedAt": {
+            "type": "string",
+            "readOnly": true,
+            "format": "date-time",
+            "description": "Instant at which the rename started."
+          },
+          "undoUntil": {
+            "type": "string",
+            "readOnly": true,
+            "format": "date-time",
+            "description": "Instant after which the rename and its undo are deleted."
+          },
+          "waiting": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that the rename did not read yet."
+          },
+          "renamed": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that have the new name."
+          },
+          "kept": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that the rename did not change."
+          },
+          "undone": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that have the old name again."
+          },
+          "notUndone": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that keep the new name after the undo."
+          }
+        }
+      },
+      "TagRenameExample": {
+        "type": "object",
+        "description": "One line of a note before and after the rename.",
+        "additionalProperties": false,
+        "required": [
+          "fileId",
+          "path",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "fileId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          },
+          "path": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilePath"
+              }
+            ],
+            "readOnly": true
+          },
+          "before": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The line as it is now."
+          },
+          "after": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The line after the rename."
+          }
+        }
+      },
+      "TagRenameList": {
+        "type": "object",
+        "description": "The renames of a workspace that can be undone, the newest first.",
+        "additionalProperties": false,
+        "required": [
+          "renames"
+        ],
+        "properties": {
+          "renames": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/TagRename"
+            }
+          }
+        }
+      },
+      "TagRenameName": {
+        "description": "The name of a tag, with or without its number sign.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "^[^\\u0000]+$"
+      },
+      "TagRenameNote": {
+        "type": "object",
+        "description": "One note that is not changed in all its places.",
+        "additionalProperties": false,
+        "required": [
+          "fileId",
+          "path",
+          "state",
+          "reason"
+        ],
+        "properties": {
+          "fileId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "readOnly": true
+          },
+          "path": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FilePath"
+              }
+            ],
+            "readOnly": true
+          },
+          "state": {
+            "type": "string",
+            "readOnly": true,
+            "enum": [
+              "renamed",
+              "kept",
+              "left"
+            ],
+            "description": "renamed: the note changed in a part of its places. kept: the rename did not change the note. left: the undo did not change the note back."
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TagRenameReason"
+              }
+            ],
+            "readOnly": true
+          }
+        }
+      },
+      "TagRenameNoteList": {
+        "type": "object",
+        "description": "The notes of a rename that are not changed in all their places.",
+        "additionalProperties": false,
+        "required": [
+          "notes",
+          "nextCursor"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TagRenameNote"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
+          }
+        }
+      },
+      "TagRenamePreview": {
+        "type": "object",
+        "description": "What the rename would do with the notes of this page. Read each page, and add the numbers of notes and places.",
+        "additionalProperties": false,
+        "required": [
+          "notesToRead",
+          "exists",
+          "notes",
+          "places",
+          "read",
+          "left",
+          "examples",
+          "exceptions",
+          "storageBytes",
+          "enoughStorage",
+          "nextCursor"
+        ],
+        "properties": {
+          "notesToRead": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "How many live notes of the workspace have tags that the server did not read yet. A rename starts only at 0. Send the request again later."
+          },
+          "exists": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether a note has the new tag already. The two tags then become one."
+          },
+          "notes": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes of this page that would change."
+          },
+          "places": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Places that would change in these notes."
+          },
+          "read": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that this page read. With left of the first page, this is the number of notes that the rename reads."
+          },
+          "left": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that later pages read."
+          },
+          "examples": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/TagRenameExample"
+            }
+          },
+          "exceptions": {
+            "type": "array",
+            "readOnly": true,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/TagRenameNote"
+            }
+          },
+          "storageBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "readOnly": true,
+            "minimum": 0,
+            "description": "The bytes that the rename and its undo store. Only the first page has this number."
+          },
+          "enoughStorage": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "readOnly": true,
+            "description": "Whether the owner of the workspace has room for these bytes. A rename starts only with room, and its undo is possible without it. Only the first page has this value."
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "readOnly": true,
+            "maxLength": 4096,
+            "description": "The position for the next page, or null at the end of the list."
+          }
+        }
+      },
+      "TagRenameReason": {
+        "type": "string",
+        "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. read-only: an app sent the step, and apps can only read the folder of the note. refused: the workspace does not accept the new text.",
+        "enum": [
+          "too-long",
+          "unclear",
+          "front-matter",
+          "too-many",
+          "in-trash",
+          "changed",
+          "busy",
+          "read-only",
+          "refused"
+        ]
+      },
+      "TagRenameStart": {
+        "type": "object",
+        "description": "The rename to start.",
+        "additionalProperties": false,
+        "required": [
+          "renameId",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "renameId": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              }
+            ],
+            "description": "A new identifier from the client. The same request with the same identifier starts no second rename."
+          },
+          "from": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TagRenameName"
+              }
+            ],
+            "description": "The tag to rename. Each tag below it moves along."
+          },
+          "to": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TagRenameName"
+              }
+            ],
+            "description": "The new name of the tag."
+          }
+        }
+      },
+      "TagRenameStep": {
+        "type": "object",
+        "description": "The next step of a rename.",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "rename",
+              "undo"
+            ],
+            "description": "rename goes on with the rename. undo puts the old name back, and the rename then cannot go on."
           }
         }
       },

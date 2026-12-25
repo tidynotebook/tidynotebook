@@ -367,6 +367,7 @@ export function noteSignals(
  * this module is pure and holds no JSX.
  */
 export const actionIconNames = [
+  'app-access',
   'align-center',
   'align-left',
   'align-right',

@@ -13,6 +13,7 @@ AS $function$
 		DELETE FROM public.snapshots WHERE workspace_id = p_workspace_id;
 		DELETE FROM public.sync_changes WHERE workspace_id = p_workspace_id;
 		DELETE FROM public.live_paths WHERE workspace_id = p_workspace_id;
+		DELETE FROM public.read_only_folders WHERE workspace_id = p_workspace_id;
 		UPDATE public.files SET head_revision_id = NULL
 			WHERE workspace_id = p_workspace_id;
 		DELETE FROM public.revision_parents WHERE workspace_id = p_workspace_id;

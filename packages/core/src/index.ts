@@ -314,10 +314,10 @@ export {
   type SubscriptionRefusal,
 } from './files/notices.ts';
 export { acceptDocumentWork, acceptWithDocuments } from './files/documents.ts';
-export type { TextSlot } from './files/task-boxes.ts';
-export { doubledTaskBoxes } from './files/task-boxes.ts';
+export { doubledTaskBoxes, type TextSlot } from './files/task-boxes.ts';
 export * from './files/backlinks.ts';
 export * from './files/tags.ts';
+export * from './files/tag-rename.ts';
 export type {
   CreateFileInput,
   FolderMember,
@@ -582,16 +582,14 @@ export {
 export * from './templates/settings.ts';
 export * from './favorites/model.ts';
 export * from './favorites/service.ts';
-export type {
-  DailyNoteLayout,
-  DailyNoteLayoutProblem,
-} from './daily-notes/path.ts';
+export * from './read-only-folders/service.ts';
 export {
-  dailyNoteDate,
-  dailyNoteLayoutProblem,
-  dailyNotePath,
-  defaultDailyNoteLayout,
-} from './daily-notes/path.ts';
+  readOnlyFolderIn,
+  readOnlyFor,
+  type ReadOnlyFolder,
+  type ReadOnlyFolderRepository,
+} from './files/read-only.ts';
+export * from './daily-notes/path.ts';
 export {
   isTemplateNote,
   readDailyNoteSettings,

@@ -18,6 +18,7 @@ import {
   takeMarginTaps,
   taskBoxClassName,
   type EditorView,
+  type FoldMemory,
   type FormatContext,
   type LinkPreviewRequest,
   type LinkTarget,
@@ -49,6 +50,7 @@ export type EditorViewInput = {
   readonly slashMenu: SlashMenu;
   readonly onOpenLink: (target: LinkTarget) => void;
   readonly tags: NoteTagSource;
+  readonly folds: FoldMemory;
   /** Hears that the document changed, by this person or another device. */
   readonly changed: () => void;
   readonly watchHistory: (view: EditorView) => () => void;
@@ -72,6 +74,7 @@ export function useEditorView({
   slashMenu,
   onOpenLink,
   tags,
+  folds,
   changed,
   watchHistory,
 }: EditorViewInput) {
@@ -118,6 +121,7 @@ export function useEditorView({
       {
         navigation: { onOpenLink },
         tags,
+        folds,
         onLinkPreview: (request) => {
           const hasCard = namesNote(request.target, session.name.path.current);
           if (hasCard) setLinkPreview(request);

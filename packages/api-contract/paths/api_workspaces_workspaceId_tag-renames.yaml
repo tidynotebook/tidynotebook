@@ -1,0 +1,69 @@
+get:
+  operationId: listTagRenames
+  summary: List the renames of a tag.
+  description: >-
+    Lists the renames of a tag that can go on or be undone, the newest first. A
+    rename leaves the list seven days after it ended.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/TagRenameList.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'
+post:
+  operationId: startTagRename
+  summary: Start the rename of a tag in all notes.
+  description: >-
+    Makes the list of the notes that have the tag, and changes no note yet.
+    Then send the steps. A note changes in all its places or not at all, and
+    code, links and addresses stay as they are. Notes in Trash do not change. A
+    workspace has one open rename at a time. The answer has the code
+    tag_rename_open while another one is not complete, tags_unread while the
+    server did not read the tags of each note yet, and tag_rename_limit while
+    the workspace has 10 renames that can be undone. The start needs room for
+    the bytes that the preview gives. An app gets the code read_only_folder,
+    and no note changes, when it can only read one of the notes.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/TagRenameStart.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/TagRename.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '409':
+      $ref: '../components/responses/Conflict.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '422':
+      $ref: '../components/responses/UnprocessableContent.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

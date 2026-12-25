@@ -5,13 +5,19 @@ export type TaskDue = { readonly date: string; readonly time?: string };
 // The formatter costs far more to build than to use, and a task list reads the
 // clock for each task. The bound holds the memory of a server, which reads the
 // zone names of many accounts.
-const clocks = new Map<string, Intl.DateTimeFormat>();
+type ZoneClock = {
+  readonly format: Intl.DateTimeFormat;
+  /** The last answer, because a list asks for one instant for all its tasks. */
+  last?: { readonly instant: number; readonly time: FloatingTime };
+};
+type FloatingTime = { readonly date: string; readonly time: string };
+const clocks = new Map<string, ZoneClock>();
 const maxClocks = 64;
 
-function zoneClock(zone: string): Intl.DateTimeFormat {
+function zoneClock(zone: string): ZoneClock {
   const known = clocks.get(zone);
   if (known !== undefined) return known;
-  const clock = new Intl.DateTimeFormat('en-GB', {
+  const format = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone,
     calendar: 'iso8601',
     numberingSystem: 'latn',
@@ -22,14 +28,15 @@ function zoneClock(zone: string): Intl.DateTimeFormat {
     minute: '2-digit',
     hourCycle: 'h23',
   });
+  const clock = { format };
   if (clocks.size >= maxClocks) clocks.clear();
   clocks.set(zone, clock);
   return clock;
 }
 
-function readClock(clock: Intl.DateTimeFormat, instant: number) {
+function readClock({ format }: ZoneClock, instant: number): FloatingTime {
   const parts = Object.fromEntries(
-    clock.formatToParts(instant).map((part) => [part.type, part.value]),
+    format.formatToParts(instant).map((part) => [part.type, part.value]),
   );
   return {
     date: [parts.year?.padStart(4, '0'), parts.month, parts.day].join('-'),
@@ -37,8 +44,11 @@ function readClock(clock: Intl.DateTimeFormat, instant: number) {
   };
 }
 
-export function floatingTimeAt(instant: number, zone: string) {
-  return readClock(zoneClock(zone), instant);
+export function floatingTimeAt(instant: number, zone: string): FloatingTime {
+  const clock = zoneClock(zone);
+  if (clock.last?.instant !== instant)
+    clock.last = { instant, time: readClock(clock, instant) };
+  return clock.last.time;
 }
 
 export function isTaskDue(due: TaskDue): boolean {
