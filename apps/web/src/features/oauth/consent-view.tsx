@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { AuthFrame } from '../accounts/accounts.tsx';
 import {
   oauthAccessChoices,
+  oauthAccessTexts,
   type OAuthAccess,
   type OAuthConsentFacts,
 } from '../../lib/oauth-consent.ts';
@@ -106,9 +107,7 @@ export function OAuthConsentView({
                 label={area === 'notes' ? 'Notes' : 'Tasks'}
               />
               <p className="text-body text-muted">
-                {area === 'notes'
-                  ? 'Read, create, change and move notes to Trash.'
-                  : 'Read, create, change and complete tasks, and set reminders.'}
+                {oauthAccessTexts[area][access[area]]}
               </p>
               <Grid
                 role="group"
