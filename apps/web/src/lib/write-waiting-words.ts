@@ -54,9 +54,9 @@ async function writeVersion(
     note.text !== readDocumentText(note.document.bytes)
   )
     return false;
-  // Another tab can have saved the words, or Trash can have arrived. A Trash
-  // that arrives after this read is undone, as by each save on its way.
-  const [words] = await store.waitingWords(accountId, workspaceId, fileId);
+  // Another tab can have saved the words, or Trash can have arrived. The server
+  // refuses the save when Trash arrives after this read, and the words wait.
+  const [words] = await store.waitingWords(accountId, workspaceId, [fileId]);
   if (words?.sendsAtStart !== true) return false;
   const names = await store.listHeldPaths(accountId, workspaceId);
   if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
@@ -81,14 +81,19 @@ async function writeVersion(
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note.
+ * other, or those of `fileIds` alone. `mayWrite` is asked before each note.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
+  fileIds?: readonly string[],
 ): Promise<void> {
-  const notes = await store.waitingWords(place.accountId, place.workspaceId);
+  const notes = await store.waitingWords(
+    place.accountId,
+    place.workspaceId,
+    fileIds,
+  );
   let versions = 0;
   for (const { fileId, sendsAtStart } of notes) {
     if (!sendsAtStart) continue;

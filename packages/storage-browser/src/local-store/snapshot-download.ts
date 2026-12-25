@@ -33,6 +33,7 @@ import { storeSnapshotRevisions } from './snapshot-content.ts';
 import { refuseOlderPlan, stillHeldFiles } from './snapshot-held.ts';
 import { clearSpentStaging, stageSnapshot } from './snapshot-stage.ts';
 import { replaceTaskMirror } from './task-mirror.ts';
+import { keepWordsInTrash } from './trash-words.ts';
 import { confirmTaskAnswers } from './tasks.ts';
 
 /** Content bodies to check in one read during activation. */
@@ -193,12 +194,16 @@ export function createSnapshotDownload(
                 filesWithDrafts.add(key[3]);
             }
             const acceptedRows: FileRow[] = [];
+            const trashed: string[] = [];
+            const restored: string[] = [];
             const hasLocalHead = (file: FileRow): boolean =>
               file.localHeadRevisionId !== null &&
               file.localHeadRevisionId !== file.acceptedHeadRevisionId;
             for (const item of byFile.values()) {
               const file = knownFiles.get(item.fileId) ?? null;
               const hasDrafts = filesWithDrafts.has(item.fileId);
+              if (file?.deleted === true && !item.deleted)
+                restored.push(item.fileId);
               const heads: HeadState[] = [];
               if (hasDrafts) {
                 const knownHead = await acceptedHeadState(
@@ -266,6 +271,7 @@ export function createSnapshotDownload(
                   acceptedPath: item.deleted ? null : item.path,
                   updatedAt: nowIso(),
                 });
+                if (item.deleted) trashed.push(item.fileId);
               }
             }
             // A held file can get work of this device after the staging, and
@@ -301,6 +307,8 @@ export function createSnapshotDownload(
             }
             if (acceptedRows.length > 0)
               await tables.acceptedFiles.bulkPut(acceptedRows);
+            for (const fileId of trashed)
+              await keepWordsInTrash(ctx, { ...partition, fileId });
             // A full snapshot is the whole server state at its cursor. Any
             // file this device still holds that the snapshot leaves out was
             // removed on the server, so it is forgotten. A file with queued
@@ -387,6 +395,7 @@ export function createSnapshotDownload(
               accountId,
               workspaceId,
               fileIds: [...byFile.keys(), ...forgotten],
+              restored,
               tasks: plan.syncVersion === 2,
               taskAnswersRemoved,
             };
@@ -418,6 +427,14 @@ export function createSnapshotDownload(
         fileId: workspaceChangeFile(activated.fileIds),
         kind: 'file',
       });
+      for (const fileId of activated.restored)
+        publish({
+          accountId: activated.accountId,
+          workspaceId: activated.workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
       publish({
         accountId: activated.accountId,
         workspaceId: activated.workspaceId,

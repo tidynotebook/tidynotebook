@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
+import type { LocalChange, LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
 import { useWaitingWords } from './waiting-words.ts';
@@ -36,7 +36,9 @@ async function openTab(
   let { holds } = first;
   let asked = 0;
   let announced = 0;
+  let full = 0;
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
+  const listeners = new Set<(change: LocalChange) => void>();
   // The lock of an open note is not free, so the job stops at each note.
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
@@ -47,9 +49,18 @@ async function openTab(
     },
   });
   const fake: unknown = {
-    waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
+    subscribe: (listener: (change: LocalChange) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    waitingWords: async (
+      _account: string,
+      _workspace: string,
+      fileIds: readonly string[] = ['note'],
+    ) => fileIds.map((fileId) => ({ fileId, sendsAtStart: true })),
     // The last step of the job.
     unlistedNotes: async () => {
+      full += 1;
       endJob();
       return [];
     },
@@ -108,6 +119,7 @@ async function openTab(
     );
   };
   await show(first.role);
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 20));
   return {
     show,
     engine,
@@ -118,6 +130,23 @@ async function openTab(
       announce({ kind: 'current' });
       await jobEnded;
     },
+    /** Tells the engine and waits until the job, if there is one, ends. */
+    tell: async (notice: SyncNotice) => {
+      announce(notice);
+      await settled();
+    },
+    restore: (fileId: string, workspaceId = 'area') => {
+      for (const listener of listeners)
+        listener({
+          accountId: 'me',
+          workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
+    },
+    listeners,
+    fullJobs: () => full,
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
       whileHeld = event;
@@ -163,4 +192,29 @@ await test('a role that changes after the job was made counts', async (t) => {
   await tab.show('viewer');
   await tab.current();
   assert.deepEqual(tab.counts(), [1, 0]);
+});
+
+await test('the words of a note that came back from Trash go after the next read of the feed', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.restore('one');
+  tab.restore('two');
+  tab.restore('other', 'other area');
+  assert.deepEqual(tab.counts(), [1, 1]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 3]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 3]);
+  assert.equal(tab.fullJobs(), 1);
+  tab.engine.abort();
+  assert.equal(tab.listeners.size, 0);
+});
+
+await test('a full download starts the job again', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  await tab.tell({ kind: 'snapshot-activated', count: 1 });
+  assert.equal(tab.fullJobs(), 1);
+  await tab.tell({ kind: 'current' });
+  assert.equal(tab.fullJobs(), 2);
 });

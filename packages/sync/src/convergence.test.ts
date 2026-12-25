@@ -208,6 +208,7 @@ class Run {
       closed.promise,
     ]);
     await Promise.allSettled(travelling);
+    device.saveWaitingWords();
     person.wake = () => {};
     person.syncing = false;
   }
@@ -240,6 +241,19 @@ class Run {
       for (const person of this.people) await this.sync(person);
     assert.equal(await waits(), false, 'a queued save never left the device');
     for (const person of this.people) await this.sync(person);
+  }
+
+  /** Each person restores the notes whose words wait on the device. */
+  async restoreWaiting(): Promise<void> {
+    for (const { device } of this.people) {
+      for (const fileId of device.waitingNotes()) {
+        assert.equal(this.server.files.get(fileId)?.deleted, true);
+        device.restore(fileId);
+      }
+      await this.settle();
+    }
+    for (const { device } of this.people)
+      assert.deepEqual(device.waitingNotes(), [], 'words still wait');
   }
 
   check(): void {
@@ -300,6 +314,7 @@ async function failureOf(work: Work, steps: readonly Step[]): Promise<unknown> {
   try {
     for (const step of steps) await run.step(step);
     await run.settle();
+    await run.restoreWaiting();
     run.check();
     if (!work.repeats)
       assert.deepEqual(run.repeated, [], 'a saved revision was sent again');
@@ -347,6 +362,6 @@ await test('two devices agree when notes come back from Trash', () =>
   agreeAfterAnyOrder({
     actions: [...actions, 'trash', 'restore', 'restore'],
     meanwhile: [...meanwhile, 'restore'],
-    cases: 1000,
+    cases: 1500,
     repeats: true,
   }));

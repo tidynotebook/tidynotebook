@@ -13,15 +13,16 @@ export const settleLimitMs = 2000;
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note.
+ * other, or those of `fileIds` alone. `mayWrite` is asked before each note.
  */
 export async function saveWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
+  fileIds?: readonly string[],
 ): Promise<void> {
   const writer = await import('./write-waiting-words.ts');
-  await writer.writeWaitingWords(store, place, mayWrite);
+  await writer.writeWaitingWords(store, place, mayWrite, fileIds);
 }
 
 /** Whether a save goes out, or a note holds words that can still go. */

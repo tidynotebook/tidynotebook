@@ -512,6 +512,18 @@ export function NoteEditorLoader({
     if (store === null) return;
     const stopReset = store.subscribe((change) => {
       deviceOpens.invalidatePreview(store, change);
+      // The deletion ended the live link of the open editor, and the restore
+      // can arrive before this screen shows the deletion.
+      if (
+        change.restored === true &&
+        change.accountId === accountId &&
+        change.workspaceId === workspaceId &&
+        change.fileId === fileId &&
+        statusKind.current === 'ready'
+      ) {
+        reopen();
+        return;
+      }
       const left = change.kind === 'reset' && change.accessReset !== 'removed';
       const here = change.workspaceId === workspaceId;
       if (!left || !here || change.accountId !== accountId) return;
@@ -563,6 +575,7 @@ export function NoteEditorLoader({
     fileId,
     setStatus,
     readAgain,
+    reopen,
     status.kind,
   ]);
 

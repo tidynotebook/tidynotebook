@@ -657,37 +657,37 @@ for (const [name, order] of [
     assert.doesNotMatch(await d.onDevice(), /mine|deleted-for-good/);
   });
 
-for (const hearsOfTrash of [true, false])
-  await test(`a note that this device holds as live, or that has a save that waits, takes no choice, with Trash news: ${hearsOfTrash}`, async (t) => {
+for (const isInTrash of [true, false])
+  await test(`a note takes the choice only when it is in Trash here, with a save that waited, in Trash: ${isInTrash}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.save('Text mine');
-    if (hearsOfTrash) await d.feed('trash', '', null);
+    if (isInTrash) await d.feed('trash', '', null);
     assert.deepEqual(
       await d.store.setDeletedHere(...place, ['note'], true),
-      [],
+      isInTrash ? ['note'] : [],
     );
     await d.deleted();
-    assert.deepEqual(await d.kept(), keptAs('Text mine'));
+    assert.deepEqual(await d.kept(), isInTrash ? [] : keptAs('Text mine'));
   });
 
-for (const isDeletedHere of [true, false])
-  await test(`a note with a refused save is deleted for good only when it is in Trash here: ${isDeletedHere}`, async (t) => {
+for (const mover of ['this device', 'another device', null])
+  await test(`a note with a refused save is deleted for good only when it is in Trash, moved by ${mover ?? 'nobody'}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.refuse(await d.save('Text mine'));
-    if (isDeletedHere) {
+    if (mover === 'this device') {
       await d.store.trashFiles(...place, ['note']);
       await d.acceptDeletions();
-    } else await d.feed('trash', '', null);
+    } else if (mover !== null) await d.feed('trash', '', null);
     assert.deepEqual(
       await d.store.setDeletedHere(...place, ['note'], true),
-      isDeletedHere ? ['note'] : [],
+      mover === null ? [] : ['note'],
     );
     await d.deleted();
     assert.deepEqual(
       (await d.kept()).map(({ text }) => text),
-      isDeletedHere ? [] : ['Text mine'],
+      mover === null ? ['Text mine'] : [],
     );
   });
 

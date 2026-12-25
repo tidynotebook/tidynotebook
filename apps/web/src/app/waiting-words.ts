@@ -15,9 +15,10 @@ export function useMayWrite(workspaceId: string | null): boolean {
 
 /**
  * Saves the words that an earlier page left with no version, and forgets the
- * notes that were deleted for good, one time for each engine. The engine tells
- * when: it reads the whole feed first, and only the tab that holds the lease
- * runs a pass.
+ * notes that were deleted for good, one time for each engine and after each
+ * full download. The words of a note that came back from Trash go after the
+ * restore. The engine tells when: it reads the whole feed first, and only the
+ * tab that holds the lease runs a pass.
  */
 export function useWaitingWords(
   store: LocalStore | null,
@@ -29,13 +30,29 @@ export function useWaitingWords(
   mayWrite.current = useMayWrite(workspaceId);
   return useCallback(
     (announce, signal) => {
-      let saved = false;
+      let isAllDue = true;
+      const restored = new Set<string>();
+      const stop = store?.subscribe((change) => {
+        if (
+          change.restored === true &&
+          change.accountId === accountId &&
+          change.workspaceId === workspaceId &&
+          change.fileId !== null
+        )
+          restored.add(change.fileId);
+      });
+      signal.addEventListener('abort', () => stop?.(), { once: true });
       return (notice) => {
         announce(notice);
-        if (notice.kind !== 'current' || saved) return;
+        if (notice.kind === 'snapshot-activated') isAllDue = true;
+        if (notice.kind !== 'current' || (!isAllDue && restored.size === 0))
+          return;
         if (store === null || accountId === null || workspaceId === null)
           return;
-        saved = true;
+        const isAll = isAllDue;
+        const fileIds = isAll ? undefined : [...restored];
+        isAllDue = false;
+        restored.clear();
         const place = { accountId, workspaceId };
         const mayRun = async (): Promise<boolean> =>
           !signal.aborted &&
@@ -48,7 +65,9 @@ export function useWaitingWords(
             place,
             async () =>
               mayWrite.current && (await mayRun()) && mayWrite.current,
+            fileIds,
           ).catch(() => {});
+          if (!isAll) return;
           await forgetDeletedNotes(
             store,
             place,

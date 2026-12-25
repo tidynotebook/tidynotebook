@@ -887,6 +887,36 @@ async function submitSingle(
     );
     return 'done';
   }
+  // Only a restore brings a note back from Trash, so its words wait on this
+  // device. The deletion can be news here, and so can a restore after it.
+  if (outcome.problem.code === 'in_trash') {
+    if (options.recoverStale) {
+      const pulled = await pull();
+      if (pulled !== 'done') return pulled;
+    }
+    const isKept = await local.keepInTrash(
+      accountId,
+      workspaceId,
+      refusedFiles(entry, outcome.problem),
+      !options.recoverStale,
+    );
+    const waits = (await local.pending(accountId, workspaceId)).some(
+      (waiting) => waiting.input.mutationId === input.mutationId,
+    );
+    if (!waits) return 'done';
+    if (!isKept)
+      return submitSingle(
+        local,
+        accountId,
+        workspaceId,
+        net,
+        ctx,
+        pull,
+        entry,
+        failures,
+        { recoverStale: false },
+      );
+  }
   // A refused precondition is not a permanent failure. The workspace refuses
   // it only where a rebase would remove content, so the client reads the
   // accepted state and decides per case. One recovery per entry per run: a

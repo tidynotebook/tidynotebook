@@ -269,10 +269,10 @@ await test('a note that got its version in the meantime gets no other', async (t
   assert.ok(entry);
   const late: WordsStore = {
     ...store,
-    waitingWords: (accountId, workspaceId, fileId) =>
-      fileId === undefined
+    waitingWords: (accountId, workspaceId, fileIds) =>
+      fileIds === undefined
         ? Promise.resolve(notes)
-        : store.waitingWords(accountId, workspaceId, fileId),
+        : store.waitingWords(accountId, workspaceId, fileIds),
     checkpoint: () => assert.fail('The note has its version.'),
   };
   await saveWaitingWords(late, place, always);
@@ -651,11 +651,8 @@ await test('the right to send that moves during a job leaves one save for each n
   ]);
 });
 
-for (const [arrives, result] of [
-  ['before', 'stays'],
-  ['after', 'gets the save that was on its way'],
-] as const)
-  await test(`Trash of another device that arrives ${arrives} the last read ${result}`, async (t) => {
+for (const arrives of ['before', 'after'] as const)
+  await test(`a note that another device moves to Trash ${arrives} the last read stays there with its words`, async (t) => {
     const { store, id, run, saves } = await afterCrash(t, ['Plan']);
     // A save that the server refused keeps the row of the note live.
     await run();
@@ -692,25 +689,21 @@ for (const [arrives, result] of [
     };
     const late: WordsStore = {
       ...store,
-      waitingWords: async (accountId, workspaceId, fileId) => {
-        if (fileId === undefined)
+      waitingWords: async (accountId, workspaceId, fileIds) => {
+        if (fileIds === undefined)
           return store.waitingWords(accountId, workspaceId);
         if (arrives === 'before') await trash();
-        const words = await store.waitingWords(accountId, workspaceId, fileId);
+        const words = await store.waitingWords(accountId, workspaceId, fileIds);
         if (arrives === 'after') await trash();
         return words;
       },
     };
     await saveWaitingWords(late, place, always);
-    const sent = (await store.pending(...area)).slice(1);
-    for (const { input } of sent) {
-      assert.deepEqual(
-        input.revisions.map(({ parents }) => parents),
-        [['head-Plan']],
-      );
-      assert.ok(!JSON.stringify(input).includes('trash'));
-    }
-    assert.equal((await saves()).length, arrives === 'before' ? 1 : 2);
+    // Only the save that the server refused before is left.
+    assert.equal((await saves()).length, 1);
+    assert.deepEqual(await store.waitingWords(...area), [
+      { fileId: id('Plan'), sendsAtStart: false },
+    ]);
     const kept = await store.readNoteDocument(...area, id('Plan'));
     assert.ok(kept);
     const opened = openBoundNote(kept.bytes, 'Text words more');

@@ -426,8 +426,11 @@ await test('a save after a refused one keeps the head that the refused one named
 });
 
 await test('a late answer does not move a note back behind the feed', async (t) => {
-  const { store, save, accept } = await savedNote(t);
+  const { store, save } = await savedNote(t);
   const mine = await save('mine.md');
+  const [entry] = await store.pending(accountId, workspaceId);
+  assert.ok(entry);
+  await store.markSending(accountId, entry.input.mutationId, 'digest');
   const fed = (revisionId: string, path: string, deleted: boolean) => ({
     file: {
       fileId,
@@ -450,7 +453,7 @@ await test('a late answer does not move a note back behind the feed', async (t) 
     '8',
     null,
   );
-  await accept();
+  await store.acknowledge(accountId, [resultOf(entry)]);
   const [file] = await store.listAcceptedFiles(accountId, workspaceId);
   assert.equal(file?.acceptedHeadRevisionId, 'theirs');
   assert.equal(file.localHeadRevisionId, 'theirs');

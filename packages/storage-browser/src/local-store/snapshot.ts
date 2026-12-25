@@ -42,6 +42,7 @@ export type SnapshotSlice = Pick<
   | 'applyRemoteChanges'
   | 'readCurrentAt'
   | 'forgetPurgedFiles'
+  | 'keepInTrash'
   | 'cacheServerNote'
 >;
 
@@ -58,6 +59,10 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     guard('loading the snapshot code', async () =>
       (await import('./snapshot-download.ts')).createSnapshotDownload(ctx),
     );
+
+  // Few pages have a deletion that meets unsent words of this device.
+  const trash = () =>
+    guard('loading the code of Trash', () => import('./trash-words.ts'));
 
   return {
     async stageSnapshot(...args) {
@@ -207,6 +212,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
+      const trashWords = changes.some((change) => change.file?.deleted)
+        ? await trash()
+        : null;
+      const trashed: string[] = [];
+      const restored: string[] = [];
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
           'rw',
@@ -247,6 +257,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
               // result. A device that cannot apply the work keeps what it has;
               // the next snapshot repairs it.
               let acceptedText = file.text;
+              let hasWords = false;
               if (file.document !== null) {
                 const applied = await applyServerWork(
                   tables,
@@ -254,7 +265,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.document.epoch,
                   feedWork(file.document, file.deleted),
                 );
-                await writeDocumentRow(tables, applied.row);
+                const { unversioned, discarded } = await writeDocumentRow(
+                  tables,
+                  applied.row,
+                );
+                hasWords = unversioned === true && discarded !== true;
                 acceptedText = applied.text;
               }
               if (acceptedText !== null)
@@ -307,6 +322,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                     file.fileId,
                     heads,
                   )));
+              if (!file.deleted && (current?.deleted ?? hasWords))
+                restored.push(file.fileId);
               if (current === null || !dirty) {
                 await tables.acceptedFiles.put({
                   serverOrigin,
@@ -342,6 +359,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   acceptedPath: file.deleted ? null : file.path,
                   updatedAt: nowIso(),
                 });
+                const key = { ...partition, fileId: file.fileId };
+                if (await trashWords?.keepWordsInTrash(ctx, key))
+                  trashed.push(file.fileId);
               }
             }
             await deleted.finish();
@@ -390,6 +410,21 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           fileId: workspaceChangeFile(written),
           kind: 'file',
         });
+      for (const fileId of trashed)
+        for (const change of trashWords?.trashChanges(
+          accountId,
+          workspaceId,
+          fileId,
+        ) ?? [])
+          publish(change);
+      for (const fileId of restored)
+        publish({
+          accountId,
+          workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
       if (
         changes.some(
           (change) => change.file === null && change.purgedFileId === null,
@@ -397,6 +432,10 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       )
         publish({ accountId, workspaceId, fileId: null, kind: 'cursor' });
       return true;
+    },
+
+    async keepInTrash(...args) {
+      return (await trash()).keepInTrash(ctx, ...args);
     },
 
     async forgetPurgedFiles(

@@ -796,6 +796,23 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(fileIds);
   }
 
+  keepInTrash(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+    _unknownDeletion: boolean,
+  ): Promise<boolean> {
+    for (const [id, entry] of this.entries)
+      if (
+        entry.state !== 'conflict' &&
+        entry.input.revisions.every(({ fileId }) => fileIds.includes(fileId))
+      ) {
+        this.entries.delete(id);
+        this.order = this.order.filter((queued) => queued !== id);
+      }
+    return Promise.resolve(true);
+  }
+
   forgetPurgedFiles(
     _account: string,
     _workspace: string,

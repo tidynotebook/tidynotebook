@@ -41,6 +41,8 @@ export class ModelDevice extends FakeStore {
   readonly documents = new Map<string, Words>();
   /** The part of each document that the feed brought. */
   readonly #fed = new Map<string, Words>();
+  /** The notes in Trash with words that no save holds. */
+  readonly #waiting = new Set<string>();
   /** The newest revision of this device, which the next save follows. */
   readonly #localHeads = new Map<string, string>();
   readonly #parents = new Map<string, readonly string[]>();
@@ -90,8 +92,69 @@ export class ModelDevice extends FakeStore {
   override checkpoint(
     draft: Draft,
     message: string | null,
-  ): Promise<QueueEntry> {
-    return Promise.resolve(this.#save(draft, message, false));
+  ): Promise<QueueEntry | null> {
+    const { fileId, deleted, workingCopyId } = draft;
+    if (deleted || !this.trashedNotes().includes(fileId))
+      return Promise.resolve(this.#save(draft, message, false));
+    // The editor wrote each word to the document before the note went away.
+    this.drafts.delete(workingCopyId);
+    this.documents.set(
+      fileId,
+      union(this.documents.get(fileId) ?? new Set(), wordsOfText(draft.text)),
+    );
+    this.#waiting.add(fileId);
+    return Promise.resolve(null);
+  }
+
+  /** The notes in Trash whose words wait for a restore. */
+  waitingNotes(): readonly string[] {
+    const trashed = this.trashedNotes();
+    return [...this.#waiting].filter((fileId) => trashed.includes(fileId));
+  }
+
+  /** The app saves the words of each note that came back from Trash. */
+  saveWaitingWords(): void {
+    const trashed = this.trashedNotes();
+    for (const fileId of this.#waiting) {
+      if (trashed.includes(fileId)) continue;
+      const words = this.documents.get(fileId) ?? never();
+      const draft = this.draftWith(fileId, '');
+      this.#save(
+        {
+          ...draft,
+          workingCopyId: `waiting-${fileId}`,
+          text: [...words].join(' '),
+        },
+        null,
+        false,
+      );
+    }
+  }
+
+  override keepInTrash(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+    unknownDeletion: boolean,
+  ): Promise<boolean> {
+    const kept = fileIds.map((fileId) => {
+      const isKnown = this.mirror.get(fileId)?.deleted === true;
+      if (isKnown || unknownDeletion) this.#takeToTrash(fileId);
+      return isKnown || unknownDeletion;
+    });
+    return Promise.resolve(kept.every(Boolean));
+  }
+
+  /** The saves of a note in Trash leave the queue, and its words stay. */
+  #takeToTrash(fileId: string): void {
+    for (const [mutationId, { state, input }] of this.entries) {
+      const own = input.revisions.filter((one) => one.fileId === fileId);
+      if (state === 'conflict' || own.length === 0) continue;
+      this.entries.delete(mutationId);
+      this.order = this.order.filter((id) => id !== mutationId);
+      if (own.some(({ deleted }) => !deleted)) this.#waiting.add(fileId);
+    }
+    this.#localHeads.delete(fileId);
   }
 
   #save(draft: Draft, message: string | null, isRestore: boolean): QueueEntry {
@@ -101,6 +164,7 @@ export class ModelDevice extends FakeStore {
       ? (this.documents.get(fileId) ?? new Set())
       : union(this.documents.get(fileId) ?? new Set(), wordsOfText(draft.text));
     this.documents.set(fileId, document);
+    if (!draft.deleted) this.#waiting.delete(fileId);
     this.drafts.delete(draft.workingCopyId);
     const head = this.mirror.get(fileId)?.head ?? null;
     const parent = this.#localHeads.get(fileId) ?? head;
@@ -282,6 +346,22 @@ export class ModelDevice extends FakeStore {
       fileId,
       union(this.documents.get(fileId) ?? new Set(), words),
     );
+    const waits = [...this.entries.values()].filter(
+      ({ state, input }) =>
+        state !== 'conflict' &&
+        input.revisions.some((one) => one.fileId === fileId),
+    );
+    // A request can carry saves of other notes after its first save.
+    const isDecidedByServer =
+      [...this.entries.values()].some(({ state }) => state === 'sending') ||
+      waits.some(({ input }) =>
+        input.revisions.some(({ restoredFrom }) => restoredFrom !== null),
+      );
+    const isDeletion = waits.every(({ input }) =>
+      input.revisions.every(({ deleted }) => deleted),
+    );
+    if (file.deleted && !isDecidedByServer && !isDeletion)
+      this.#takeToTrash(fileId);
     this.#settleLocalHead(fileId);
   }
 

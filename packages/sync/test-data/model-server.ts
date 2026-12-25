@@ -136,13 +136,11 @@ export class ModelServer {
         fileId,
         head: revision.id,
         path: revision.path,
-        // Text work brings a note back from Trash, and a duplicate does not. A
-        // restore does it while the deletion that it names is the head.
+        // Only a restore brings a note back from Trash, while the deletion that
+        // it names is the head.
         deleted:
           revision.deleted ||
-          (before?.deleted === true &&
-            words.size === held.size &&
-            revision.restoredFrom !== before.head),
+          (before?.deleted === true && revision.restoredFrom !== before.head),
         words,
       };
       working.set(fileId, next);
@@ -243,6 +241,13 @@ export class ModelServer {
     if (!revision.parents.every(known)) return 'invalid_graph';
     if (revision.parents.length === 0 && before !== undefined)
       return 'invalid_graph';
+    if (
+      before?.deleted === true &&
+      !revision.deleted &&
+      revision.restoredFrom !== before.head &&
+      [...updateOf(revision)].some((word) => !before.words.has(word))
+    )
+      return 'in_trash';
     if (revision.content.kind !== 'markdown' || !revision.deleted) return null;
     const observed = wordsOfBytes(
       revision.content.document.observed ?? new Uint8Array(),

@@ -41,7 +41,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import {
   listDeletedFiles,
   purgeFiles,
@@ -258,6 +258,25 @@ function TrashList({
     [remote, localFiles.value, removedFileIds],
   );
   const now = useNow();
+  const [withUnsentText, setWithUnsentText] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  useEffect(() => {
+    if (store === null) return;
+    let cancelled = false;
+    const fileIds = items.map((item) => item.fileId);
+    void store
+      .waitingWords(accountId, workspaceId, fileIds)
+      .then((notes) => {
+        if (!cancelled)
+          setWithUnsentText(new Set(notes.map((note) => note.fileId)));
+      })
+      // The list stays correct without this detail.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [store, accountId, workspaceId, items]);
 
   /** Restore one note and report the result. */
   const restore = (item: TrashItem): void => {
@@ -485,11 +504,22 @@ function TrashList({
                 const parts = [where];
                 if (when !== '') parts.push(`deleted ${when}`);
                 if (item.pending) parts.push('waiting to go up');
+                const hasUnsentText = withUnsentText.has(item.fileId);
+                if (hasUnsentText)
+                  parts.push('this device has text that was not sent');
+                const title =
+                  folder === null ? name : name.slice(folder.length + 1);
                 return (
                   <ListRow contentEdge key={item.fileId} className="">
                     <div className="min-w-0 flex-1">
                       <p className="m-0 line-clamp-2 break-words text-body text-strong lg:line-clamp-1">
-                        {folder === null ? name : name.slice(folder.length + 1)}
+                        {hasUnsentText ? (
+                          <Link to={`/w/${workspaceId}/notes/${item.fileId}`}>
+                            {title}
+                          </Link>
+                        ) : (
+                          title
+                        )}
                       </p>
                       <p className="m-0 break-words text-secondary text-muted">
                         {parts.join(' \u00b7 ')}

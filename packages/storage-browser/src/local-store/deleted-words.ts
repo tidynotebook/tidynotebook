@@ -58,7 +58,7 @@ type Tables = LocalStoreContext['tables'];
 const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 
 /** Separates the texts of one record. */
-const textBreak = '\n\n---\n\n';
+export const textBreak = '\n\n---\n\n';
 
 /** The tables that a change of a file reads and writes. */
 const changedFileTables = (tables: Tables) => [
@@ -198,7 +198,7 @@ type DraftWords = {
 };
 
 /** Where the words of `drafts` are that the server can lack. */
-async function draftWords(
+export async function draftWords(
   ctx: LocalStoreContext,
   drafts: readonly DraftRow[],
   row: DocumentRow | null,
