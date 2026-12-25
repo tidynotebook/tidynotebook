@@ -41,6 +41,15 @@ export function blockRows(
   return rows;
 }
 
+/** The row for a table that shows as text, because its dash line is wrong. */
+export const repairTableRow = (run: () => void): PaletteAction => ({
+  id: 'repair-table',
+  label: 'Repair this table',
+  keywords: 'fix broken grid columns rows dashes pipes text markdown',
+  icon: 'table',
+  run,
+});
+
 const isMany = (noun: BlockNoun): boolean =>
   noun === 'items' || noun === 'blocks';
 

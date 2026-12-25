@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { favoriteKey } from '@tidynotebook/core';
+import { Link, useLocation } from 'react-router';
+import { favoriteKey, type Favorite } from '@tidynotebook/core';
 import {
   AnchoredMenu,
   FileTextIcon,
@@ -10,12 +10,14 @@ import {
   Inline,
   ListRow,
   MoreIcon,
+  SearchIcon,
   SectionHeading,
   Stack,
   type MenuItem,
 } from '@tidynotebook/ui';
 import type { FavouriteRow } from '../lib/favourites.ts';
 import { favouriteLabel } from '../lib/note-menu.ts';
+import { searchAddress, searchOfHash } from '../lib/search-address.ts';
 import {
   rowSpacerClassName,
   treeDisclosureSlotClassName,
@@ -39,7 +41,7 @@ const headingId = 'sidebar-favourites';
 /** The space that gives a name the height of a touch target. */
 const namePadding = { fine: 0, coarse: 3 } as const;
 
-/** The notes and folders that the person put above the tree. */
+/** The notes, folders and searches that the person put above the tree. */
 export function SidebarFavourites({
   frame,
   drag,
@@ -97,17 +99,34 @@ export function SidebarFavourites({
       <span className="sr-only" role="status">
         {list.status}
       </span>
-      <FavouriteMenu list={list} />
+      <FavouriteMenu list={list} openDialog={frame.openDialog} />
     </Stack>
   );
 }
 
 /** The one menu of the favourites, for the row that opened it. */
-function FavouriteMenu({ list }: { readonly list: FavouriteList }): ReactNode {
+function FavouriteMenu({
+  list,
+  openDialog,
+}: {
+  readonly list: FavouriteList;
+  readonly openDialog: ShellFrameModel['openDialog'];
+}): ReactNode {
   const { menu, menuPlace: at, rows } = list;
   const row = rows[at];
   if (menu === null || row === undefined) return null;
+  const { item } = row;
   const items: readonly MenuItem[] = [
+    ...(item.kind === 'search'
+      ? [
+          {
+            id: 'rename',
+            label: 'Rename',
+            icon: actionIcon('rename'),
+            onSelect: () => openDialog({ kind: 'rename-search', search: item }),
+          },
+        ]
+      : []),
     {
       id: 'move-up',
       label: 'Move up',
@@ -140,19 +159,45 @@ function FavouriteMenu({ list }: { readonly list: FavouriteList }): ReactNode {
   );
 }
 
-/** The link of a note, or the button that shows a folder in the tree. */
+const kindIcons = {
+  note: FileTextIcon,
+  folder: FolderIcon,
+  search: SearchIcon,
+} as const;
+
+/** Whether the page shows this note or this search now. */
+function useIsOpen(
+  item: Favorite,
+  { workspaceId, fileId }: ShellFrameModel,
+): boolean {
+  const { pathname, hash } = useLocation();
+  if (item.kind === 'note') return item.fileId === fileId;
+  return (
+    item.kind === 'search' &&
+    pathname === `/w/${workspaceId}/search` &&
+    searchOfHash(hash).query === item.query
+  );
+}
+
+/**
+ * The link of a note or of a search, or the button that shows a folder in the
+ * tree.
+ */
 function FavouriteName({
   list,
   row,
   at,
-  frame: { workspaceId, fileId, sidebar },
+  open,
+  frame: { workspaceId, sidebar },
 }: {
   readonly list: FavouriteList;
   readonly row: FavouriteRow;
   readonly at: number;
+  readonly open: boolean;
   readonly frame: ShellFrameModel;
 }): ReactNode {
   const { item, name, path } = row;
+  const Icon = kindIcons[item.kind];
   const shared = {
     ref: (element: HTMLElement | null) =>
       list.register(favoriteKey(item), element),
@@ -167,24 +212,28 @@ function FavouriteName({
   const content = (
     <>
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-        {item.kind === 'note' ? <FileTextIcon /> : <FolderIcon />}
+        <Icon />
       </span>
       <span className={treeNameTextClassName} data-tooltip={path}>
         {name}
       </span>
     </>
   );
-  return item.kind === 'note' ? (
+  return item.kind !== 'folder' ? (
     <Inline
       as={Link}
       gap={2}
       padY={namePadding}
       {...shared}
       draggable={false}
-      to={`/w/${workspaceId}/notes/${item.fileId}`}
-      aria-current={item.fileId === fileId ? 'page' : undefined}
-      onFocus={preloadNoteOnFocus}
-      onPointerEnter={preloadNoteOnPointer}
+      to={
+        item.kind === 'note'
+          ? `/w/${workspaceId}/notes/${item.fileId}`
+          : searchAddress(workspaceId, { query: item.query, sort: 'match' })
+      }
+      aria-current={open ? 'page' : undefined}
+      onFocus={item.kind === 'note' ? preloadNoteOnFocus : undefined}
+      onPointerEnter={item.kind === 'note' ? preloadNoteOnPointer : undefined}
       onClick={sidebar.closeDrawer}
     >
       {content}
@@ -216,6 +265,7 @@ function FavouriteItem({
 }): ReactNode {
   const { item, name } = row;
   const key = favoriteKey(item);
+  const open = useIsOpen(item, frame);
   return (
     <li>
       <ListRow
@@ -225,7 +275,7 @@ function FavouriteItem({
         className={treeRowClassName({
           wrapOnPhone: true,
           ownsTouchTarget: true,
-          open: item.kind === 'note' && item.fileId === frame.fileId,
+          open,
           selected: list.dragged === key,
         })}
         draggable
@@ -263,7 +313,13 @@ function FavouriteItem({
             className={`${rowSpacerClassName} ${treeDisclosureSlotClassName}`}
             aria-hidden="true"
           />
-          <FavouriteName list={list} row={row} at={at} frame={frame} />
+          <FavouriteName
+            list={list}
+            row={row}
+            at={at}
+            open={open}
+            frame={frame}
+          />
         </Inline>
         <IconButton
           size="row"

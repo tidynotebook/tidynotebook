@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import type { Actor } from '@tidynotebook/core';
+import { OperationalError, type Actor } from '@tidynotebook/core';
 import { actorOf, signUp } from '../testing/accounts.ts';
 import {
   changeNote,
@@ -261,4 +261,29 @@ void test('a slow removal of words in Trash does not stop the list', async () =>
   await assert.rejects(settled, { code: '57014' });
   assert.equal(await waiting(), 0);
   await pool.end();
+});
+
+void test('a database with no answer in time gets fewer words, and a stop ends the work', async () => {
+  const asked: number[] = [];
+  let stopped = false;
+  const client = {
+    query: (text: unknown, values?: readonly number[]) => {
+      if (String(text).includes('drop_deleted'))
+        return Promise.resolve({ rows: [{ more: false }] });
+      if (!String(text).includes('settle'))
+        return Promise.resolve({ rows: [{}] });
+      asked.push(values?.[0] ?? 0);
+      if (asked.length === 1)
+        return Promise.reject(
+          new OperationalError('unavailable', 'The database gave no answer.'),
+        );
+      stopped = asked.length === 3;
+      return Promise.resolve({ rows: [{ more: true }] });
+    },
+  };
+  await settleSearchWords(
+    (run) => Reflect.apply(run, null, [client]),
+    () => stopped,
+  );
+  assert.deepEqual(asked, [20_000, 2_500, 5_000]);
 });

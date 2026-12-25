@@ -33,6 +33,7 @@ await test('the menu groups its rows by what they act on', () => {
       ['copy-link', 'share'],
       ['copy-markdown', 'share'],
       ['export', 'share'],
+      ['export-html', 'share'],
       ['print', 'share'],
     ],
   );
@@ -54,8 +55,30 @@ await test('a row with no dialog behind it is absent', () => {
     'copy-link',
     'copy-markdown',
     'export',
+    'export-html',
     'print',
   ]);
+});
+
+await test('the menu of a daily note starts with the days around it', () => {
+  const ids = (surface: 'header' | 'tree', previous: boolean, next: boolean) =>
+    noteMenuRows({
+      canMove: true,
+      canPublish: true,
+      surface,
+      hasPreviousDay: previous,
+      hasNextDay: next,
+    }).map((row) => row.id);
+  assert.deepEqual(ids('header', true, true).slice(0, 3), [
+    'previous-day',
+    'next-day',
+    'history',
+  ]);
+  assert.deepEqual(ids('header', false, true).slice(0, 2), [
+    'next-day',
+    'history',
+  ]);
+  assert.equal(ids('tree', true, true).includes('next-day'), false);
 });
 
 await test('Move to Trash is not one of the rows above the separator', () => {

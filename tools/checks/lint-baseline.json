@@ -63,12 +63,6 @@
     },
     {
       "rule": "max-lines-per-function",
-      "file": "apps/server/src/mcp/incremental-tools.ts",
-      "match": "function `incrementalTool`",
-      "size": 185
-    },
-    {
-      "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "async function",
       "size": 195
@@ -125,7 +119,7 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/problem.ts",
       "match": "File",
-      "size": 847
+      "size": 838
     },
     {
       "rule": "max-lines-per-function",
@@ -203,7 +197,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/files.ts",
       "match": "function `createFileHandlers`",
-      "size": 373
+      "size": 343
     },
     {
       "rule": "complexity",
@@ -263,7 +257,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/app/workspace-sync.ts",
       "match": "function `useWorkspaceSync`",
-      "size": 174
+      "size": 171
     },
     {
       "rule": "max-lines-per-function",
@@ -638,13 +632,13 @@
       "rule": "complexity",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 29
+      "size": 28
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/details.tsx",
       "match": "function `TaskDetails`",
-      "size": 249
+      "size": 240
     },
     {
       "rule": "complexity",
@@ -661,19 +655,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "File",
-      "size": 852
+      "size": 844
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/editor.tsx",
       "match": "function `TaskEditor`",
-      "size": 626
-    },
-    {
-      "rule": "complexity",
-      "file": "apps/web/src/features/tasks/pending-commands.ts",
-      "match": "function `applyPendingTasks`",
-      "size": 30
+      "size": 611
     },
     {
       "rule": "complexity",
@@ -703,7 +691,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 152
+      "size": 151
     },
     {
       "rule": "complexity",
@@ -907,7 +895,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/queue.ts",
       "match": "function `createQueueSlice`",
-      "size": 377
+      "size": 374
     },
     {
       "rule": "complexity",
@@ -997,7 +985,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1924
+      "size": 1896
     },
     {
       "rule": "max-lines-per-function",
@@ -1051,13 +1039,13 @@
       "rule": "complexity",
       "file": "packages/storage-server/src/workspace-store/task-writes.ts",
       "match": "async function `nextChange`",
-      "size": 48
+      "size": 47
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/task-writes.ts",
       "match": "async function `nextChange`",
-      "size": 184
+      "size": 168
     },
     {
       "rule": "max-lines-per-function",

@@ -1,0 +1,41 @@
+post:
+  operationId: appendToNote
+  summary: Add lines to a note.
+  description: >-
+    Adds lines at the end of a note, or at the end of one of its sections. The
+    request names no version: the lines go after the text that the note holds
+    at that moment, and a change from another device stays. A heading that is
+    not in the note one time answers 422 with the code heading_not_found.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - $ref: '../components/parameters/FileId.yaml'
+  requestBody:
+    $ref: '../components/requestBodies/AppendToNote.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/FileChange.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '409':
+      $ref: '../components/responses/Conflict.yaml'
+    '410':
+      $ref: '../components/responses/Gone.yaml'
+    '413':
+      $ref: '../components/responses/PayloadTooLarge.yaml'
+    '415':
+      $ref: '../components/responses/UnsupportedMediaType.yaml'
+    '422':
+      $ref: '../components/responses/UnprocessableContent.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

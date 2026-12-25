@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
+import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { createCopyReturn } from '../lib/copy-return.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { watchPageAway } from '../lib/page-away.ts';
@@ -153,7 +154,7 @@ export function useWorkspaceSync(
       // A send, a refusal, a pull, and a session that serves the engine again
       // each change the queue or prove the connection, and nothing else may
       // announce for a while, so the queue states where the work stands.
-      if (noticeReadsQueue(notice)) readQueue();
+      if (noticeReadsQueue(notice)) queueRead.ask();
       if (notice.kind === 'current') check.read();
     };
     const engine = notices.createEngine(store, accountId, workspaceId, {
@@ -179,30 +180,29 @@ export function useWorkspaceSync(
      * quiet state honest: a queued save means a send is in progress, a
      * parked save waits for the person, and an empty queue means everything
      * reached the server.
+     *
+     * A move of a folder announces one change for each of its notes. A read
+     * for each of them took seconds and gigabytes in a large folder.
      */
-    const readQueue = (): void => {
+    const queueRead = createCoalescedRead(async () => {
       if (!isOnline()) {
         setState({ kind: 'waiting' });
         return;
       }
-      void Promise.all([
+      // A queue that cannot be read changes nothing the person needs to act
+      // on; the engine reports a real failure on its own.
+      const [entries, tasks] = await Promise.all([
         activeStore.pending(activeAccount, activeWorkspace),
         activeStore.tasks.list(activeAccount, activeWorkspace),
-      ])
-        .then(([entries, tasks]) => {
-          if (controller.signal.aborted) return;
-          queue = syncQueueOf(
-            entries,
-            tasks.filter((task) => !task.accepted),
-          );
-          const read = queue;
-          setState((current) => syncStateOfQueue(current, read));
-        })
-        .catch(() => {
-          // A queue that cannot be read changes nothing the person needs to
-          // act on; the engine reports a real failure on its own.
-        });
-    };
+      ]);
+      if (controller.signal.aborted) return;
+      const read = syncQueueOf(
+        entries,
+        tasks.filter((task) => !task.accepted),
+      );
+      queue = read;
+      setState((current) => syncStateOfQueue(current, read));
+    });
     const unsubscribe = store.subscribe((change) => {
       if (
         change.accountId === accountId &&
@@ -210,13 +210,13 @@ export function useWorkspaceSync(
         (change.kind === 'queue' || change.kind === 'reset')
       ) {
         if (change.accessReset === 'viewer') setState(syncStateOnline);
-        readQueue();
+        queueRead.ask();
         requestSync();
       }
     });
     const onOnline = (): void => {
       setState(syncStateOnline);
-      readQueue();
+      queueRead.ask();
       requestSync();
     };
     const onOffline = (): void => {
@@ -239,7 +239,7 @@ export function useWorkspaceSync(
     window.addEventListener('offline', onOffline);
     window.addEventListener('focus', back.focused);
     document.addEventListener('visibilitychange', onVisibility);
-    readQueue();
+    queueRead.ask();
     const running = engine.run(controller.signal);
     const unregister = syncSession.register({
       stop: () => {
@@ -256,6 +256,7 @@ export function useWorkspaceSync(
       notices.open(null);
       unregister();
       unsubscribe();
+      queueRead.stop();
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('focus', back.focused);

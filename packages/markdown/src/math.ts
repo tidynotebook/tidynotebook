@@ -367,15 +367,12 @@ function reserveMathOverhang(html: string, clean: string): string {
   return `<span class="notes-math-overhang" style="${styles.join(';')}">${clean}</span>`;
 }
 
-/**
- * Renders one math source into sanitized KaTeX markup.
- *
- * Throws `MathRenderError` with reason `limit` when the source exceeds
- * `mathLimits`, and with reason `syntax` when KaTeX refuses it. The caller
- * keeps the editable source in both cases. The returned string holds only
- * sanitized `span` elements and is safe to insert as HTML.
- */
-export function renderMath(source: string, display: boolean): string {
+/** Runs KaTeX inside `mathLimits`. */
+function katexOutput(
+  source: string,
+  displayMode: boolean,
+  output: 'htmlAndMathml' | 'mathml',
+): string {
   if (source.length > mathLimits.maxSourceChars)
     throw new MathRenderError(
       'limit',
@@ -386,14 +383,13 @@ export function renderMath(source: string, display: boolean): string {
       'limit',
       `math source holds more than ${String(mathLimits.maxMacros)} macros`,
     );
-  let html: string;
   try {
-    html = katex.renderToString(source, {
-      displayMode: display,
+    return katex.renderToString(source, {
+      displayMode,
       trust: false,
       strict: 'warn',
       throwOnError: true,
-      output: 'htmlAndMathml',
+      output,
       maxSize: mathLimits.maxSize,
       maxExpand: mathLimits.maxExpand,
     });
@@ -402,5 +398,85 @@ export function renderMath(source: string, display: boolean): string {
       error instanceof Error ? error.message : 'KaTeX refused the source';
     throw new MathRenderError('syntax', detail);
   }
+}
+
+/**
+ * Renders one math source into sanitized KaTeX markup.
+ *
+ * Throws `MathRenderError` with reason `limit` when the source exceeds
+ * `mathLimits`, and with reason `syntax` when KaTeX refuses it. The caller
+ * keeps the editable source in both cases. The returned string holds only
+ * sanitized `span` elements and is safe to insert as HTML.
+ */
+export function renderMath(source: string, display: boolean): string {
+  const html = katexOutput(source, display, 'htmlAndMathml');
   return reserveMathOverhang(html, sanitizeMathHtml(html));
+}
+
+/** The elements of MathML that KaTeX writes, besides its `annotation`. */
+const mathMlElement =
+  /^(?:math|semantics|m(?:row|i|o|n|s|text|space|frac|sqrt|root|sub|sup|subsup|under|over|underover|table|tr|td|style|padded|phantom|enclose|multiscripts|prescripts|labeledtr|error))$/;
+const mathMlAttribute =
+  /^(?:accent|accentunder|column(?:align|lines|spacing)|depth|display|displaystyle|fence|frame|height|linebreak|linethickness|lspace|mathcolor|mathbackground|mathsize|mathvariant|maxsize|minsize|movablelimits|notation|row(?:lines|spacing)|rspace|scriptlevel|separator|side|stretchy|symmetric|voffset|width)$/;
+const mathMlValue = /^[a-z0-9 .%#+-]*$/i;
+
+/** Where the letters A and a and the digit 0 of each look start in Unicode. */
+const letterStarts: Readonly<Record<string, readonly number[]>> = {
+  bold: [0x1d400, 0x1d41a, 0x1d7ce],
+  'bold-italic': [0x1d468, 0x1d482],
+  script: [0x1d49c, 0x1d4b6],
+  fraktur: [0x1d504, 0x1d51e],
+  'double-struck': [0x1d538, 0x1d552, 0x1d7d8],
+  'sans-serif': [0x1d5a0, 0x1d5ba, 0x1d7e2],
+  monospace: [0x1d670, 0x1d68a, 0x1d7f6],
+};
+
+/** The letters that Unicode had before the block of mathematical letters. */
+const olderLetters: Readonly<Record<string, string>> = {
+  script: 'BℬEℰFℱHℋIℐLℒMℳRℛeℯgℊoℴ',
+  fraktur: 'CℭHℌIℑRℜZℨ',
+  'double-struck': 'CℂHℍNℕPℙQℚRℝZℤ',
+};
+
+/** Browsers no longer read the look of a letter from an attribute. */
+function letterOf(letter: string, look: string): string {
+  const older = olderLetters[look] ?? '';
+  const at = older.indexOf(letter);
+  if (at !== -1 && at % 2 === 0) return older[at + 1] ?? letter;
+  const [upper, lower, digit] = letterStarts[look] ?? [];
+  const code = letter.charCodeAt(0);
+  const from = (start: number | undefined, first: number): string =>
+    start === undefined ? letter : String.fromCodePoint(start + code - first);
+  if (/[A-Z]/.test(letter)) return from(upper, 0x41);
+  if (/[a-z]/.test(letter)) return from(lower, 0x61);
+  return /[0-9]/.test(letter) ? from(digit, 0x30) : letter;
+}
+
+/**
+ * Renders one math source into MathML, which a browser draws with the fonts
+ * of the device. It throws as `renderMath` does.
+ */
+export function renderMathMl(source: string, display: boolean): string {
+  return katexOutput(source, display, 'mathml')
+    .replace(/<annotation\b[\s\S]*?<\/annotation>/g, '')
+    .replace(
+      /<(m[ino]|mtext) ([^<>]*)mathvariant="([a-z-]+)"([^<>]*)>([^<>&]*)</g,
+      (_, tag: string, before: string, look: string, after: string, text) =>
+        `<${tag} ${before}${look === 'normal' ? 'mathvariant="normal"' : ''}${after}>${String(text).replace(/[A-Za-z0-9]/g, (letter) => letterOf(letter, look))}<`,
+    )
+    .replace(
+      /<(\/?)([a-zA-Z][\w-]*)([^<>]*?)(\/?)>/g,
+      (_, end: string, name: string, attributes: string, closed: string) => {
+        if (!mathMlElement.test(name)) return '';
+        if (end === '/') return `</${name}>`;
+        const kept = parseAttributes(attributes)
+          .filter(
+            (attribute) =>
+              mathMlAttribute.test(attribute.name) &&
+              mathMlValue.test(attribute.value),
+          )
+          .map((attribute) => ` ${attribute.name}="${attribute.value}"`);
+        return `<${name}${kept.join('')}>${closed === '/' ? `</${name}>` : ''}`;
+      },
+    );
 }

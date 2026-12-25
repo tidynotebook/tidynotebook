@@ -14,12 +14,19 @@ in the folder **Daily notes**.
 To open another day, select the day in the calendar. If the day has no note,
 the app makes one. A dot marks each day that has a note.
 
+To read your daily notes one after the other, open the menu of the note and
+select **Previous daily note** or **Next daily note**. Days without a note are
+skipped. You can also select **Search** and type `previous` or `next`.
+
 To see today's note each time you open the app, open **Settings**, then
 **General**. Set **Open first** to **Today's daily note**.
 
 The panel on the right shows the to-dos that are due on the day of the note. In
 the note of today, it also shows the to-dos that are late. See
 [Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+
+To add a line to today's note from a script or a phone shortcut, see
+[Add a line to a note](api.md#add-a-line-to-a-note).
 
 ## Reuse text with a template
 

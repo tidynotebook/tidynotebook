@@ -97,35 +97,41 @@ export function knownFields(
 const lastKnown = (command: QueuedTaskCommand, known: KnownFields) =>
   Math.min(...comparedFields(command).map((field) => known[field] ?? Infinity));
 
-/** The commands of one task that have no answer, in order. */
-export async function waitingOf(
+/** The commands of one task that the server did not take, in order. */
+const commandsOf = (
   tables: Tables,
   { serverOrigin, accountId, workspaceId }: TaskPartition,
   taskId: string,
-): Promise<readonly TaskQueueRow[]> {
-  return tables.taskQueue
+): Promise<readonly TaskQueueRow[]> =>
+  tables.taskQueue
     .where('[serverOrigin+accountId+workspaceId]')
     .equals([serverOrigin, accountId, workspaceId])
-    .filter(
-      ({ refusal, accepted, command }) =>
-        refusal === null && !accepted && taskOf(command) === taskId,
-    )
+    .filter(({ accepted, command }) => !accepted && taskOf(command) === taskId)
     .sortBy('sequence');
-}
 
-/** The commands of the same task as this one that have no answer. */
-async function waitingOn(
+/** The commands of one task that have no answer, in order. */
+export const waitingOf = async (
+  tables: Tables,
+  partition: TaskPartition,
+  taskId: string,
+): Promise<readonly TaskQueueRow[]> =>
+  (await commandsOf(tables, partition, taskId)).filter(
+    ({ refusal }) => refusal === null,
+  );
+
+/** The commands of the same task as this one that the server did not take. */
+async function queuedOn(
   tables: Tables,
   row: TaskQueueRow,
 ): Promise<readonly TaskQueueRow[]> {
   const task = taskOf(row.command);
-  return task === null ? [] : waitingOf(tables, row, task);
+  return task === null ? [] : commandsOf(tables, row, task);
 }
 
 /** The commands of the same task that wait behind one, in order. */
 const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
-  (await waitingOn(tables, row)).filter(
-    ({ sequence }) => sequence > row.sequence,
+  (await queuedOn(tables, row)).filter(
+    ({ refusal, sequence }) => refusal === null && sequence > row.sequence,
   );
 
 async function nameRevision(
@@ -220,17 +226,17 @@ export async function countSeen(
   if (next !== seen) await nameRevision(tables, row, next);
 }
 
-/** The waiting changes of the same task that a new command does not count. */
+/**
+ * The changes of the same task that a new command does not count. A change in
+ * Needs attention is one of them, because it can go again before the command.
+ */
 export async function unseenBy(
   tables: Tables,
   row: TaskQueueRow,
   counted: readonly string[],
 ): Promise<readonly string[]> {
-  return (await waitingOn(tables, row))
-    .filter(
-      ({ mutationId, uncountedTo }) =>
-        uncountedTo !== pausedTo && !counted.includes(mutationId),
-    )
+  return (await queuedOn(tables, row))
+    .filter(({ mutationId }) => !counted.includes(mutationId))
     .map(({ mutationId }) => mutationId);
 }
 

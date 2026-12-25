@@ -406,6 +406,7 @@ export const actionIconNames = [
   'ordered-list',
   'publish',
   'published-links',
+  'share',
   'accounts',
   'quote',
   'rename',
@@ -426,6 +427,8 @@ export const actionIconNames = [
   'theme-light',
   'theme-system',
   'today',
+  'previous-day',
+  'next-day',
   'trash',
   'workspace',
 ] as const;

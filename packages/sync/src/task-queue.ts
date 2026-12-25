@@ -89,8 +89,8 @@ export type TaskQueueEntry = {
    */
   readonly uncountedTo?: number;
   /**
-   * The mutation IDs of the waiting changes of the task that the screen did
-   * not show at this change, because it was older than they are.
+   * The mutation IDs of the changes of the task that the screen did not show at
+   * this change: it was older than they are, or they were in Needs attention.
    */
   readonly unseen?: readonly string[];
   /**

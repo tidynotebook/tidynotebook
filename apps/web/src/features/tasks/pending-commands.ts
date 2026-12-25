@@ -35,6 +35,50 @@ const countOf = (
   counted: [...counted, mutationId],
 });
 
+/** What the waiting changes did before a reopen, by their sequence. */
+function createHistory(done: ReadonlyMap<string, TaskCompletion>) {
+  const completed = new Map<string, number>();
+  const dueEdits = new Map<string, number>();
+  const descriptionEdits = new Map<string, number>();
+  const sequenceOf = ({ id }: TaskCompletion) => completed.get(id) ?? 0;
+  return {
+    complete({ id }: TaskCompletion, sequence: number) {
+      completed.set(id, sequence);
+    },
+    edit(before: Task, after: Task, sequence: number) {
+      if (
+        before.due?.date !== after.due?.date ||
+        before.due?.time !== after.due?.time
+      )
+        dueEdits.set(after.id, sequence);
+      if (before.description !== after.description)
+        descriptionEdits.set(after.id, sequence);
+    },
+    /** The last completion of a task, and what an edit after it changed. */
+    latest(taskId: string) {
+      const [completion = null] = [...done.values()]
+        .filter((item) => item.taskId === taskId)
+        .sort(
+          (a, b) =>
+            sequenceOf(b) - sequenceOf(a) ||
+            b.completedAt.localeCompare(a.completedAt) ||
+            b.id.localeCompare(a.id),
+        );
+      const after = completion ? sequenceOf(completion) : 0;
+      return {
+        completion,
+        edited: {
+          due: (dueEdits.get(taskId) ?? 0) > after,
+          // The queue does not know the saved edits after a completion that is
+          // not in it. The numbers of the checks can then name other steps.
+          description:
+            after === 0 || (descriptionEdits.get(taskId) ?? 0) > after,
+        },
+      };
+    },
+  };
+}
+
 /** The description before the first waiting change of it. */
 function startOf({ startDescription }: ShownTask, command: QueuedTaskCommand) {
   const start =
@@ -57,8 +101,7 @@ export function applyPendingTasks(
 ) {
   const byId = new Map<string, ShownTask>(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
-  const pendingCompletions = new Map<string, number>();
-  const editedDeadlineOccurrences = new Map<string, string>();
+  const history = createHistory(done);
   const at = new Date(instant).toISOString();
   const member = () => true;
   const purge = (id: string) => {
@@ -71,10 +114,13 @@ export function applyPendingTasks(
     if (accepted) {
       if ('task' in accepted) {
         const task = accepted.task;
-        if ((byId.get(task.id)?.revision ?? 0) > task.revision) continue;
+        const before = byId.get(task.id);
+        if ((before?.revision ?? 0) > task.revision) continue;
         byId.set(task.id, task);
-        if (accepted.kind === 'completed')
+        if (accepted.kind === 'completed') {
           done.set(accepted.completion.id, accepted.completion);
+          history.complete(accepted.completion, sequence);
+        } else if (before) history.edit(before, task, sequence);
         if (accepted.kind === 'reopened') done.delete(accepted.completionId);
       } else if ('taskIds' in accepted) {
         for (const id of accepted.taskIds) purge(id);
@@ -122,21 +168,13 @@ export function applyPendingTasks(
             today: floatingTimeAt(instant, zoneOf(task)).date,
           });
         case 'reopenTask': {
-          const last = [...done.values()]
-            .filter((c) => c.taskId === task.id)
-            .sort(
-              (a, b) =>
-                (pendingCompletions.get(b.id) ?? 0) -
-                  (pendingCompletions.get(a.id) ?? 0) ||
-                b.completedAt.localeCompare(a.completedAt) ||
-                b.id.localeCompare(a.id),
-            )[0];
+          const { completion, edited } = history.latest(task.id);
           return reopenTask(
             task,
-            last ?? null,
+            completion,
             command.body.completionId,
             role,
-            editedDeadlineOccurrences.get(task.id) === task.occurrenceId,
+            edited,
           );
         }
         default: {
@@ -179,15 +217,10 @@ export function applyPendingTasks(
       ...countOf(task, mutationId),
       ...startOf(task, command),
     });
-    if (
-      result.kind === 'applied' &&
-      (task.due?.date !== result.task.due?.date ||
-        task.due?.time !== result.task.due?.time)
-    )
-      editedDeadlineOccurrences.set(task.id, result.task.occurrenceId);
+    if (result.kind === 'applied') history.edit(task, result.task, sequence);
     if (result.kind === 'completed') {
       done.set(result.completion.id, result.completion);
-      pendingCompletions.set(result.completion.id, sequence);
+      history.complete(result.completion, sequence);
     }
     if (result.kind === 'reopened') done.delete(result.completionId);
     if (result.kind === 'purged') purge(task.id);

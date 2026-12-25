@@ -23,13 +23,17 @@ import {
   noteSelections,
 } from './note-sections.ts';
 import { noteTextPageSchema, readNotePage } from './read-tools.ts';
-import { dailyNoteOperations, dailyTargetSchema } from './daily-note.ts';
+import {
+  dailyNoteTarget,
+  dailyNoteText,
+  dailyTargetSchema,
+  findDailyNote,
+} from './daily-note.ts';
 import { toolMutationId } from './mutation-id.ts';
 import {
   accepted,
   exactMatch,
   maxWriteTextUnits,
-  openDailyNote,
   writeContract,
   writeTool,
 } from './write-tools.ts';
@@ -83,12 +87,12 @@ export function incrementalProbe(
   return requestDigest(`mcp:${name}:receipt-probe`, {}, input);
 }
 async function contractBody(
-  id: 'getFile' | 'commitChangeset',
+  id: 'getFile' | 'commitChangeset' | 'appendToNote' | 'appendToDailyNote',
   answer: ContractAnswer,
 ) {
   if (
     [404, 410, 413].includes(answer.status) ||
-    (id === 'commitChangeset' && answer.status === 422)
+    (id !== 'getFile' && answer.status === 422)
   ) {
     try {
       await writeContract(async () => answer, id, {});
@@ -131,21 +135,6 @@ function exactOffset(source: string, anchor: string): number {
     if (error instanceof ToolFailure) throw new NoteStateFailure(error.message);
     throw error;
   }
-}
-function appendRanges(
-  input: Record<string, unknown>,
-  source: string,
-): DocumentRangeEdit[] {
-  const { heading, occurrence } = headingSelection(input);
-  const offset =
-    heading !== undefined
-      ? noteSection(source, heading, occurrence, true).end
-      : source.length;
-  let value = text(input, 'text');
-  if (offset > 0 && !/[\r\n]$/.test(source.slice(0, offset)))
-    value = `\n${value}`;
-  if (offset < source.length && !/[\r\n]$/.test(value)) value += '\n';
-  return [{ offset, length: 0, text: value }];
 }
 function patchRanges(
   input: Record<string, unknown>,
@@ -325,15 +314,162 @@ async function withSavedText(
   }
 }
 
+/** What one attempt sends, so that the server and a retry know it again. */
+type Attempt = {
+  readonly mutationId: string;
+  readonly revisionId: () => string;
+};
+
+/** Saves the change, or gives `null` when an earlier attempt saved it. */
+type Save = (
+  input: Record<string, unknown>,
+  call: ContractCall,
+  attempt: Attempt,
+) => Promise<SavedNote | null>;
+
+/** The text that an append to a daily note starts from. */
+async function dailySource(
+  workspaceId: string,
+  selector: unknown,
+  call: ContractCall,
+): Promise<string> {
+  const target = await dailyNoteTarget(call, workspaceId, selector);
+  const note = await findDailyNote(call, workspaceId, target.path);
+  return note === null
+    ? dailyNoteText(call, workspaceId, target)
+    : (await readHead({ workspaceId, fileId: note.fileId }, call)).source;
+}
+
+const saveAppend: Save = async (input, call, { mutationId, revisionId }) => {
+  const workspaceId = text(input, 'workspaceId');
+  const { daily } = input;
+  const { heading, occurrence } = headingSelection(input);
+  if (input.text === '')
+    throw new NoteStateFailure('Give the text to add. It is empty.');
+  const id = daily === undefined ? 'appendToNote' : 'appendToDailyNote';
+  const answer = await call(id, {
+    params: {
+      workspaceId,
+      ...(daily === undefined ? { fileId: text(input, 'fileId') } : {}),
+    },
+    body: {
+      ...(daily === undefined ? {} : record(daily)),
+      text: input.text,
+      ...(heading === undefined ? {} : { heading }),
+      ...(occurrence === undefined ? {} : { headingOccurrence: occurrence }),
+      mutationId,
+      revisionId: revisionId(),
+      deviceId: 'mcp',
+    },
+  });
+  const code = answer.status < 400 ? undefined : record(answer.body).code;
+  if (code === 'mutation_reused') return null;
+  // The answer of a write holds no text of the note, so the words that help
+  // with a heading, a date or a time zone come from a read.
+  if (code === 'heading_not_found' && heading !== undefined) {
+    const source =
+      daily === undefined
+        ? (await readHead(input, call)).source
+        : await dailySource(workspaceId, daily, call);
+    noteSection(source, heading, occurrence, true);
+    throw new NoteStateFailure(
+      'The headings of the note changed. Read the note and try again.',
+    );
+  }
+  if (answer.status === 400 && daily !== undefined)
+    await dailyNoteTarget(call, workspaceId, daily);
+  const saved = await contractBody(id, answer);
+  const { parents } = record(saved.revision);
+  return {
+    ...accepted(workspaceId, saved),
+    headMoved:
+      typeof input.version === 'string' &&
+      Array.isArray(parents) &&
+      !parents.includes(input.version),
+  };
+};
+
+const savePatch: Save = async (input, call, { mutationId, revisionId }) => {
+  const workspaceId = text(input, 'workspaceId');
+  const fileId = text(input, 'fileId');
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const head = await readHead(input, call);
+    const written = documents.editRanges(
+      head.bytes,
+      patchRanges(input, head.source),
+    );
+    if (!written.ok) {
+      if (written.error.code === 'invalid_content')
+        throw new NoteStateFailure(
+          'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
+        );
+      cannotSave();
+    }
+    const version = text(head.head, 'revisionId');
+    const answer = await call('commitChangeset', {
+      params: { workspaceId },
+      body: {
+        mutationId,
+        deviceId: 'mcp',
+        expectedHeads: { [fileId]: version },
+        revisions: [
+          {
+            revisionId: revisionId(),
+            fileId,
+            parents: [version],
+            path: text(head.file, 'path'),
+            deleted: false,
+            clientTime: new Date().toISOString(),
+            content: {
+              kind: 'markdown',
+              document: {
+                update: Buffer.from(
+                  documents.delta(
+                    written.value.bytes,
+                    documents.stateVector(head.bytes),
+                  ),
+                ).toString('base64'),
+                epoch: head.epoch,
+                observed: Buffer.from(documents.observe(head.bytes)).toString(
+                  'base64',
+                ),
+              },
+            },
+          },
+        ],
+      },
+    });
+    if (answer.status === 409) {
+      const code = record(answer.body).code;
+      if (code === 'mutation_reused') return null;
+      if (code === 'epoch_mismatch' && attempt === 0) continue;
+    }
+    const body = await contractBody('commitChangeset', answer);
+    const revisions = rows(body, 'revisions');
+    const revision = revisions[0];
+    if (
+      revision === undefined ||
+      revisions.length !== 1 ||
+      revision.fileId !== fileId ||
+      revision.deleted !== false
+    )
+      throw new Error('The accepted revision is missing.');
+    return {
+      ...accepted(workspaceId, { revision }),
+      headMoved:
+        (typeof input.version === 'string' && version !== input.version) ||
+        (Array.isArray(body.superseded) && body.superseded.length > 0),
+    };
+  }
+  throw new Error('The bounded edit did not end.');
+};
+
 function incrementalTool(
   name: string,
   description: string,
   properties: Record<string, unknown>,
   required: string[],
-  ranges: (
-    input: Record<string, unknown>,
-    source: string,
-  ) => DocumentRangeEdit[],
+  save: Save,
 ) {
   const replyOptions = {
     returnText: objectSchema({
@@ -377,126 +513,37 @@ function incrementalTool(
       outputSchema,
       annotations: { destructiveHint: true, openWorldHint: true },
     },
-    [
-      'getMutationReceipt',
-      'getFile',
-      'commitChangeset',
-      'getRevision',
-      ...(append
-        ? dailyNoteOperations.filter((operation) => operation !== 'getFile')
-        : []),
-    ],
+    append
+      ? [
+          'getMutationReceipt',
+          'getRevision',
+          'appendToNote',
+          'appendToDailyNote',
+          'getFile',
+          'getDailyNoteSettings',
+          'getAccount',
+          'listFiles',
+        ]
+      : ['getMutationReceipt', 'getFile', 'commitChangeset', 'getRevision'],
     async (input, call, grantId) => {
       if (grantId === undefined)
         throw new Error('The grant identity is missing.');
-      const workspaceId = text(input, 'workspaceId');
-      let fileId = typeof input.fileId === 'string' ? input.fileId : undefined;
       const { returnText, ...edit } = input;
       const mutationId = toolMutationId(grantId, name, callIdentity(edit));
       const change = await earlierChange(call, grantId, name, edit, mutationId);
       const earlier = {
-        workspaceId,
-        ...(fileId === undefined ? {} : { fileId }),
+        workspaceId: text(input, 'workspaceId'),
+        ...(typeof input.fileId === 'string' ? { fileId: input.fileId } : {}),
         changed: false,
         earlierAttempt: true,
         message: earlierMessage,
       };
       if (await change.isSaved()) return earlier;
       try {
-        if (input.daily !== undefined) {
-          const daily = await openDailyNote(call, workspaceId, input.daily, {
-            mutationId,
-            append: (source) => {
-              const edit = ranges(input, source)[0];
-              if (edit === undefined)
-                throw new Error('The append range is missing.');
-              return (
-                source.slice(0, edit.offset) +
-                edit.text +
-                source.slice(edit.offset)
-              );
-            },
-          });
-          if (daily.changed)
-            return withSavedText(
-              { ...daily, headMoved: false },
-              returnText,
-              call,
-            );
-          fileId = daily.fileId;
-        }
-        if (fileId === undefined)
-          throw new Error('The file identifier is missing.');
-        for (let attempt = 0; attempt < 2; attempt += 1) {
-          const head = await readHead({ ...input, fileId }, call);
-          const edits = ranges(input, head.source);
-          const written = documents.editRanges(head.bytes, edits);
-          if (!written.ok) {
-            if (written.error.code === 'invalid_content')
-              throw new NoteStateFailure(
-                'The changes overlap or split a character, or their text is not valid. Read the note again and use separate ranges and complete characters.',
-              );
-            cannotSave();
-          }
-          const version = text(head.head, 'revisionId');
-          const answer = await call('commitChangeset', {
-            params: { workspaceId },
-            body: {
-              mutationId,
-              deviceId: 'mcp',
-              expectedHeads: { [fileId]: version },
-              revisions: [
-                {
-                  revisionId: change.revisionId(),
-                  fileId,
-                  parents: [version],
-                  path: text(head.file, 'path'),
-                  deleted: false,
-                  clientTime: new Date().toISOString(),
-                  content: {
-                    kind: 'markdown',
-                    document: {
-                      update: Buffer.from(
-                        documents.delta(
-                          written.value.bytes,
-                          documents.stateVector(head.bytes),
-                        ),
-                      ).toString('base64'),
-                      epoch: head.epoch,
-                      observed: Buffer.from(
-                        documents.observe(head.bytes),
-                      ).toString('base64'),
-                    },
-                  },
-                },
-              ],
-            },
-          });
-          if (answer.status === 409) {
-            const code = record(answer.body).code;
-            if (code === 'mutation_reused') return earlier;
-            if (code === 'epoch_mismatch' && attempt === 0) continue;
-          }
-          const body = await contractBody('commitChangeset', answer);
-          const revisions = rows(body, 'revisions');
-          const revision = revisions[0];
-          if (
-            revision === undefined ||
-            revisions.length !== 1 ||
-            revision.fileId !== fileId ||
-            revision.deleted !== false
-          )
-            throw new Error('The accepted revision is missing.');
-          const saved = {
-            ...accepted(workspaceId, { revision }),
-            headMoved:
-              (typeof input.version === 'string' &&
-                version !== input.version) ||
-              (Array.isArray(body.superseded) && body.superseded.length > 0),
-          };
-          return withSavedText(saved, returnText, call);
-        }
-        throw new Error('The bounded edit did not end.');
+        const saved = await save(input, call, { mutationId, ...change });
+        return saved === null
+          ? earlier
+          : await withSavedText(saved, returnText, call);
       } catch (error) {
         if (error instanceof NoteStateFailure && (await change.isSaved()))
           return earlier;
@@ -519,7 +566,7 @@ const append = incrementalTool(
     headingOccurrence: headingOccurrenceSchema,
   },
   ['text'],
-  appendRanges,
+  saveAppend,
 );
 const patch = incrementalTool(
   'patch_note',
@@ -586,6 +633,6 @@ const patch = incrementalTool(
     },
   },
   ['changes'],
-  patchRanges,
+  savePatch,
 );
 export const incrementalTools = [append, patch];

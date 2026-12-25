@@ -13,6 +13,7 @@ import {
   calendarClockAt,
   dailyNoteDate,
   dailyNotePath,
+  formatCalendarDate,
   type CalendarDate,
   type DailyNoteLayout,
   type DailyNoteSettings,
@@ -56,6 +57,48 @@ export function daysWithNotes(
       days.add(date.day);
   }
   return days;
+}
+
+/** The daily notes around one daily note, by their identifiers. */
+export type DailyNeighbours = {
+  readonly previous: string | null;
+  readonly next: string | null;
+};
+
+export const noDailyNeighbours: DailyNeighbours = {
+  previous: null,
+  next: null,
+};
+
+/**
+ * The nearest daily notes before and after one daily note.
+ *
+ * A day with no note is skipped, so a step always opens a note that is there
+ * and never makes one. A note that is not a daily note has no neighbours.
+ */
+export function dailyNeighbours(
+  notes: readonly DailyNoteCandidate[],
+  fileId: string,
+  layout: DailyNoteLayout,
+): DailyNeighbours {
+  const dayOf = (path: string): string | null => {
+    const date = dailyNoteDate(path, layout);
+    return date === null ? null : formatCalendarDate(date);
+  };
+  const openPath = notes.find((note) => note.fileId === fileId)?.path;
+  const openDay = openPath === undefined ? null : dayOf(openPath);
+  if (openDay === null) return noDailyNeighbours;
+  let previous: { fileId: string; day: string } | null = null;
+  let next: { fileId: string; day: string } | null = null;
+  for (const note of notes) {
+    const day = dayOf(note.path);
+    if (day === null) continue;
+    if (day < openDay && (previous === null || day > previous.day))
+      previous = { fileId: note.fileId, day };
+    if (day > openDay && (next === null || day < next.day))
+      next = { fileId: note.fileId, day };
+  }
+  return { previous: previous?.fileId ?? null, next: next?.fileId ?? null };
 }
 
 /**
