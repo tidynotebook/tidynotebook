@@ -247,6 +247,24 @@ await test('a drag does not move the next occurrence', async () => {
   );
 });
 
+await test('a second move works before the list shows the first one', async () => {
+  const device = await setUp([daily]);
+  await device.changes.reschedule([daily], '2030-12-05');
+  await device.changes.reschedule([daily], '2030-12-06');
+  assert.equal(await device.shown[1]?.undo?.run(), true);
+  await device.changes.reschedule([daily], '2030-12-07');
+  await device.changes.complete([daily], kept);
+  const queue = await device.queue();
+  assert.deepEqual(
+    queue.map(({ command }) =>
+      command.operation === 'updateTask' && command.body.command.kind === 'edit'
+        ? command.body.command.fields.due?.date
+        : command.operation,
+    ),
+    ['2030-12-05', '2030-12-06', '2030-12-05', '2030-12-07', 'completeTask'],
+  );
+});
+
 await test('a second press of a day keeps the undo of the first', async () => {
   const device = await setUp([task, daily]);
   await device.changes.reschedule([task, daily], '2030-12-05');
