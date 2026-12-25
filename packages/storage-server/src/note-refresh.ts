@@ -92,10 +92,14 @@ type SearchRow = Partial<NoteTerms> & {
 };
 
 export type NoteRefresh = {
-  /** Starts the read of the stale notes, unless a check ran a short time ago. */
+  /**
+   * Starts the read of the stale notes, unless a check ran a short time ago.
+   * With `found`, a search met a stale note, so the check comes sooner.
+   */
   readonly refreshNotes: (
     actor: Actor,
     workspaceId: string,
+    found?: boolean,
   ) => Promise<void> | undefined;
 };
 
@@ -329,7 +333,10 @@ export function createNoteRefresh(
   given: Partial<NoteRefreshLimits> = {},
 ): NoteRefresh {
   const limits = { ...defaultLimits, ...given };
-  const nextCheck = new Map<string, number>();
+  const nextChecks = new Map<
+    string,
+    { readonly use: number; readonly found: number }
+  >();
   let nextReport = 0;
   const report = () => {
     const now = performance.now();
@@ -338,7 +345,7 @@ export function createNoteRefresh(
     reportFault();
   };
   return {
-    refreshNotes(actor, workspaceId) {
+    refreshNotes(actor, workspaceId, found = false) {
       const granted = actor.grants.flatMap((grant) =>
         grant.workspaceId === workspaceId ? grant.actions : [],
       );
@@ -347,10 +354,19 @@ export function createNoteRefresh(
       // can only read does not take the place of the other one.
       const kind = granted.includes('write') ? 'notes' : 'notes-read';
       const check = `${kind}:${workspaceId}`;
-      if ((nextCheck.get(check) ?? 0) > performance.now()) return undefined;
+      const next = nextChecks.get(check);
+      if (
+        next !== undefined &&
+        (found ? next.found : next.use) > performance.now()
+      )
+        return undefined;
       const checkIn = (ms: number) => {
-        if (nextCheck.size >= rememberedChecks) nextCheck.clear();
-        nextCheck.set(check, performance.now() + ms);
+        if (nextChecks.size >= rememberedChecks) nextChecks.clear();
+        const now = performance.now();
+        nextChecks.set(check, {
+          use: now + ms,
+          found: now + Math.min(ms, limits.retryMs),
+        });
       };
       const ended = turns.join(kind, workspaceId, limits.waiting, () => {
         let after = firstFile;
