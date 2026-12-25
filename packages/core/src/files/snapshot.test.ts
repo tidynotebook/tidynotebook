@@ -70,6 +70,10 @@ function fakeStore(
   seen: { token?: string },
 ): WorkspaceStore {
   const tx = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -90,6 +94,9 @@ function fakeStore(
     documents: () => Promise.resolve(new Map()),
     role: () => Promise.resolve(roles.get(actor.accountId) ?? null),
     archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
+    tagRenames: () => {
       throw new Error('No archive import is expected.');
     },
     receipt: () => Promise.resolve(null),

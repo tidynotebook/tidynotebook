@@ -74,6 +74,40 @@ after some seconds. Only `0` means that the answer covers all notes.
 The lists know at most 200 tags of one note, and `notesToRead` does not count a
 note with more. The note itself keeps all.
 
+To rename a tag in all notes, first look at the preview. Then start the rename
+with a new `renameId`, and send steps until the `state` is `renamed`:
+
+```bash
+curl --fail-with-body -H "$AUTH" --get \
+  --data-urlencode "from=recipe" --data-urlencode "to=food" \
+  "$WORKSPACE/tags/rename-preview"
+
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"renameId":"your-new-uuid","from":"recipe","to":"food"}' \
+  "$WORKSPACE/tag-renames"
+
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"action":"rename"}' "$WORKSPACE/tag-renames/your-new-uuid/steps"
+```
+
+To put the old name back, send `{"action":"undo"}` until the `state` is
+`undone`. You can do this for 7 days, see `undoUntil`. Later edits of the notes
+stay. A note where a person changed the tag after the rename keeps the new name.
+The same can happen after many renames where one name is a part of the other, for
+example from `area` to `area2`, and then to `area2/home`.
+`/tag-renames/your-new-uuid/notes` lists these notes.
+
+A note stays as it is when its property `tags` has the tag and the old or the
+new name has only one character. Change the tag in that note yourself.
+
+A workspace keeps at most 10 renames that can be undone. When a newer rename
+changed the same tag again, undo the newer one first. A rename starts only when
+the owner has room for `storageBytes` of the preview.
+
+In a full storage, an undo can use as many bytes as its rename used. When the
+notes are much larger now, the answer has the code `tag_rename_storage`. Free
+some storage, and send the step again.
+
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 

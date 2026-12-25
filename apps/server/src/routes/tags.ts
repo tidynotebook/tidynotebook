@@ -1,13 +1,20 @@
 /** HTTP adapter for the tags of the live notes of a workspace. */
 import type { FastifyRequest } from 'fastify';
-import { listTaggedNotes, listTags, type TagStore } from '@tidynotebook/core';
+import {
+  listTaggedNotes,
+  listTags,
+  type TagStore,
+  type WorkspaceStore,
+} from '@tidynotebook/core';
 import { tagKey } from '@tidynotebook/markdown';
+import { renameTagInText } from '@tidynotebook/storage-server';
 import { requireActor } from '../auth/actor.ts';
 import { RequestContractError, unwrapDomain } from '../plugins/problem.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import { readProperty } from '../values.ts';
 import { readOptionalText, readText } from './files.ts';
 import { readPathCursor, writePathCursor } from './path-cursor.ts';
+import { createTagRenameHandlers } from './tag-renames.ts';
 
 function limitOf(request: FastifyRequest): number | undefined {
   const limit = readProperty(request.query, 'limit');
@@ -38,8 +45,12 @@ export function readTagCursor(prefix: string, cursor: string): string {
   return key;
 }
 
-export function createTagHandlers(store: TagStore): HandlerMap {
+export function createTagHandlers(
+  store: TagStore & WorkspaceStore,
+): HandlerMap {
   return {
+    ...createTagRenameHandlers({ ...store, renameTag: renameTagInText }),
+
     listTags: async (request): Promise<HandlerResult> => {
       const { actor } = requireActor(request);
       const workspaceId = readText(request.params, 'workspaceId');

@@ -46,7 +46,10 @@ export {
 } from './code-language.ts';
 export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
+export type { BlockNoun } from './block-actions.ts';
+export { blockUnitAt, runBlockAction } from './block-actions.ts';
 export { showFoundPlace } from './found-place.ts';
+export type { FoldMemory } from './fold-memory.ts';
 export type { FoldAction } from './heading-fold.ts';
 export { runFoldAction, showHiddenText } from './heading-fold.ts';
 export type { NoteTagSource, TagChoice } from './note-tags.ts';
@@ -119,11 +122,11 @@ export type {
   RichWidgetResolvers,
   RichWidgetSet,
 } from './widgets.ts';
+export { isExternalImage } from './image-view.ts';
 export {
   attachmentIdOf,
   buildRichWidgets,
   findRichRegions,
-  isExternalImage,
   richLimits,
   richWidgets,
   shouldPreserveAsSource,

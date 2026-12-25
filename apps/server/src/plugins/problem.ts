@@ -7,7 +7,6 @@
  */
 import type { ValidationIssue } from '@tidynotebook/api-contract';
 import {
-  accountPlanMessages,
   isNoteRefusal,
   type DomainError,
   type DomainErrorCode,
@@ -26,10 +25,20 @@ import {
 } from '@tidynotebook/storage-server';
 import { readProperty } from '../values.ts';
 import {
+  problemTitles,
+  workspaceInvitationsOffTitle,
+  type ProblemCode,
+} from './problem-codes.ts';
+import {
   AccountPlanError,
   databaseAnswer,
   planAnswer,
 } from './database-refusal.ts';
+import { importNoteRefusals } from './import-note-refusals.ts';
+import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
+import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
+
+export { problemTitles, workspaceInvitationsOffTitle, type ProblemCode };
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
@@ -41,96 +50,6 @@ export const problemMediaType = 'application/problem+json';
  */
 export const problemTypeBase = 'https://docs.tidynotebook.com/problems/#';
 export const storageRetryAfterSeconds = '1';
-
-/** Stable application error codes. Add a code, never reuse one. */
-export type ProblemCode =
-  | keyof typeof accountPlanMessages
-  | 'last_workspace'
-  | 'api_key_limit'
-  | 'invalid_request'
-  | 'oauth_request_invalid'
-  | 'host_not_allowed'
-  | 'edge_proof_required'
-  | 'payload_too_large'
-  | 'unsupported_media_type'
-  | 'request_timeout'
-  | 'unauthenticated'
-  | 'forbidden'
-  | 'origin_required'
-  | 'not_found'
-  | 'published_link_unavailable'
-  | 'stale_head'
-  | 'path_conflict'
-  | 'mutation_reused'
-  | 'purged'
-  | 'snapshot_required'
-  | 'history_replaced'
-  | 'precondition_required'
-  | 'invalid_path'
-  | 'invalid_graph'
-  | 'invalid_content'
-  | 'archive_invalid'
-  | 'archive_too_many_files'
-  | 'archive_too_large'
-  | 'export_too_large'
-  | 'export_part_changed'
-  | 'archive_job_running'
-  | 'archive_jobs_busy'
-  | 'storage_full'
-  | 'import_incomplete'
-  | 'import_commit_unknown'
-  | 'too_many_files'
-  | 'unrenderable_note'
-  | 'epoch_mismatch'
-  | 'unseen_work'
-  | 'document_malformed'
-  | 'document_dependency_missing'
-  | 'document_unsupported'
-  | 'document_too_large'
-  | 'sync_protocol_unsupported'
-  | 'notices_unavailable'
-  | 'quota_exceeded'
-  | 'managed_quota_exceeded'
-  | 'rate_limited'
-  | 'route_not_found'
-  | 'not_ready'
-  | 'shutting_down'
-  | 'invalid_response'
-  | 'internal_error'
-  | 'last_administrator'
-  | 'member_limit'
-  | 'collaboration_off'
-  | 'invitation_invalid'
-  | 'account_exists'
-  | 'open_registration_unavailable'
-  | 'password_breached'
-  | 'registration_closed'
-  | 'verification_invalid'
-  | 'verification_password_required'
-  | 'proof_invalid'
-  | 'human_check_failed'
-  | 'sign_ups_paused'
-  | 'consent_required'
-  | 'address_unverified'
-  | 'account_unavailable'
-  | 'provider_address_unverified'
-  | 'provider_account_not_linked'
-  | 'mailbox_taken'
-  | 'theme_limit'
-  | 'setting_locked'
-  | 'setting_required'
-  | 'legal_document_unfinished'
-  | 'mail_password_required'
-  | 'mail_failed'
-  | 'account_locked'
-  | 'controls_changed'
-  | 'hosted_plan_writer_fenced'
-  | 'scheduled_removal_disabled'
-  | 'operator_off'
-  | 'setup_code_invalid'
-  | 'download_limit'
-  | 'storage_busy'
-  | 'storage_unavailable';
 
 /** Problem details body. Extra members are permitted by RFC 9457. */
 export type Problem = {
@@ -156,119 +75,6 @@ export type Problem = {
   readonly limit?: UsageLimit;
   readonly freePlaces?: number;
 };
-
-export const workspaceInvitationsOffTitle =
-  'The owner of this workspace cannot add members now.';
-
-const titles: Readonly<Record<ProblemCode, string>> = {
-  ...accountPlanMessages,
-  api_key_limit: 'The account keeps as many API keys as it may.',
-  invalid_request: 'The request did not match the contract.',
-  oauth_request_invalid:
-    'This access request is not valid. Go back to the client and connect again.',
-  host_not_allowed: 'The Host header is not served by this deployment.',
-  edge_proof_required:
-    'This deployment answers only through its configured edge.',
-  payload_too_large: 'The request body is larger than the configured limit.',
-  unsupported_media_type: 'The request media type is not supported.',
-  epoch_mismatch: 'The note holds another generation of its document.',
-  unseen_work: 'The deletion would hide text that this device has not seen.',
-  document_malformed: 'The document work of the save is not readable.',
-  document_dependency_missing:
-    'The document work names work that the document does not hold.',
-  document_unsupported:
-    'The document work writes something other than the text of the note.',
-  document_too_large: 'The document work passes a bound of the workspace.',
-  sync_protocol_unsupported:
-    'This deployment does not serve the sync protocol version of the caller.',
-  notices_unavailable: 'This deployment does not open the notice stream now.',
-  request_timeout: 'The request body stopped before it was complete.',
-  unauthenticated: 'The request carries no usable session or token.',
-  last_workspace: 'Keep at least one workspace.',
-  forbidden: 'The actor may not perform this operation.',
-  origin_required:
-    'A cookie authenticated write must name the configured origin.',
-  not_found: 'The requested resource does not exist.',
-  published_link_unavailable: 'This link is not available.',
-  stale_head: 'The accepted head of a file has moved on.',
-  path_conflict: 'Another live file already holds that path.',
-  mutation_reused:
-    'That mutation identity was already used for another operation.',
-  purged: 'The file was permanently deleted and cannot be written again.',
-  snapshot_required:
-    'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot.',
-  history_replaced: 'The server no longer has the history of this cursor.',
-  precondition_required: 'The operation needs a precondition.',
-  invalid_path: 'The path does not follow the workspace path rules.',
-  invalid_graph: 'The submitted revisions are not a valid change.',
-  invalid_content: 'The submitted content is not valid.',
-  archive_invalid: 'The file is not a zip archive that this server can read.',
-  archive_too_many_files:
-    'The archive holds more files than one import can take.',
-  archive_too_large:
-    'The files of the archive are larger than one import can take.',
-  export_part_changed: 'The export part changed. Download this part again.',
-  export_too_large: 'The workspace holds more than one zip archive can take.',
-  archive_job_running: 'An import or an export of this account runs now.',
-  archive_jobs_busy:
-    'The server runs as many imports and exports as it can now.',
-  storage_full: 'The server has no room for this file now.',
-  import_incomplete: 'The import stopped before every file came in.',
-  import_commit_unknown: 'The import result could not be confirmed.',
-  too_many_files: 'The change rewrites more files than one request may hold.',
-  unrenderable_note: 'The note cannot be read as Markdown.',
-  quota_exceeded: 'The account has no room left for new content.',
-  managed_quota_exceeded:
-    'The workspace is out of storage. Ask the owner to free space or change plans, then retry.',
-  last_administrator:
-    'The installation keeps at least one enabled administrator.',
-  member_limit: 'The workspace member limit would be exceeded.',
-  collaboration_off: workspaceInvitationsOffTitle,
-  invitation_invalid: 'This invitation is not valid.',
-  account_exists: 'An account already signs in with this address.',
-  open_registration_unavailable:
-    'The installation lacks a part that open registration needs.',
-  password_breached: 'This password is in a list of leaked passwords.',
-  registration_closed: 'This installation takes new accounts by invitation.',
-  verification_invalid: 'This verification link is not valid.',
-  verification_password_required: 'Choose a password to finish the account.',
-  proof_invalid: 'The proof of work of this sign-up does not count.',
-  human_check_failed: 'The Turnstile check of this sign-up did not pass.',
-  sign_ups_paused: 'The server cannot send sign-up messages now.',
-  consent_required: 'The current legal documents need consent.',
-  address_unverified: 'The address of this account is not proved yet.',
-  account_unavailable: 'This account cannot sign in.',
-  provider_address_unverified:
-    'The sign-in provider did not confirm this email address.',
-  provider_account_not_linked:
-    'An account uses this address, but the sign-in provider cannot sign in to it.',
-  mailbox_taken: 'An account already uses another address of the same inbox.',
-  theme_limit: 'The account keeps as many imported themes as it may.',
-  setting_locked: 'The server environment sets this setting.',
-  setting_required: 'Open registration needs this setting.',
-  legal_document_unfinished: 'The text still holds a blank of the template.',
-  mail_password_required: 'A user name of the mail server needs its password.',
-  mail_failed: 'The mail server did not take the message.',
-  rate_limited: 'Too many attempts were made in a short time.',
-  account_locked: 'The account is locked.',
-  controls_changed: 'The controls of the account changed.',
-  hosted_plan_writer_fenced: 'The hosted plan writer epoch is no longer valid.',
-  scheduled_removal_disabled:
-    'This installation has stopped scheduled account removal.',
-  operator_off: 'This installation serves no operator API.',
-  setup_code_invalid: 'The setup code is not correct.',
-  download_limit: 'A limit of this month stops this download.',
-  storage_busy: 'The object store takes no more writes this month.',
-  storage_unavailable: 'Storage is temporarily unavailable.',
-  route_not_found: 'No operation serves this method and path.',
-  not_ready: 'The service cannot accept traffic yet.',
-  shutting_down: 'The service is stopping and accepts no new traffic.',
-  invalid_response: 'The service produced a response outside the contract.',
-  internal_error: 'The service failed to complete the request.',
-};
-
-/** Every problem code, each with the title that the guide page repeats. */
-export const problemTitles: Readonly<Record<ProblemCode, string>> = titles;
 
 /** Request contract failure raised by the boundary validator. */
 export class RequestContractError extends Error {
@@ -353,7 +159,7 @@ export class PreconditionRequiredError extends Error {
  * A payload that exceeds the configured size or pixel limit.
  */
 export class PayloadTooLargeError extends Error {
-  constructor(detail = titles.payload_too_large) {
+  constructor(detail = problemTitles.payload_too_large) {
     super(detail);
     this.name = 'PayloadTooLargeError';
   }
@@ -367,7 +173,7 @@ export class PayloadTooLargeError extends Error {
  * link is not a fault. See `plugins/body-idle-timeout.ts`.
  */
 export class RequestTimeoutError extends Error {
-  constructor(detail = titles.request_timeout) {
+  constructor(detail = problemTitles.request_timeout) {
     super(detail);
     this.name = 'RequestTimeoutError';
   }
@@ -377,7 +183,7 @@ export class RequestTimeoutError extends Error {
  * A media type that the operation does not accept.
  */
 export class UnsupportedMediaTypeError extends Error {
-  constructor(detail = titles.unsupported_media_type) {
+  constructor(detail = problemTitles.unsupported_media_type) {
     super(detail);
     this.name = 'UnsupportedMediaTypeError';
   }
@@ -390,7 +196,7 @@ export class InvalidContentError extends Error {
   readonly fileIds: readonly string[];
 
   constructor(
-    detail = titles.invalid_content,
+    detail = problemTitles.invalid_content,
     fileIds: readonly string[] = [],
   ) {
     super(detail);
@@ -487,27 +293,6 @@ export class ImportStateError extends Error {
 }
 
 /**
- * What a person reads when the grammar refuses one note of an import.
- *
- * The import checks every note before its first commit, so no file has an
- * identifier yet. The sentence names the note by its place in the zip file,
- * without the `.md` suffix, so the person can find it, and states what to
- * change in it.
- */
-const importNoteRefusals: Readonly<
-  Record<NoteRefusal, (name: string) => string>
-> = {
-  note_too_large: (name) =>
-    `The note "${name}" in the zip file is too large. Move some of its text to another note, then import again.`,
-  note_too_deep: (name) =>
-    `The note "${name}" in the zip file has too many levels of lists, quotes or HTML. Remove some levels, then import again.`,
-  note_too_many_marks: (name) =>
-    `A paragraph of the note "${name}" in the zip file has too many formatting marks. Divide the paragraph, then import again.`,
-  note_too_many_cells: (name) =>
-    `The tables of the note "${name}" in the zip file have too many cells. Move some rows to another note, then import again.`,
-};
-
-/**
  * A note of an import that the Markdown package refuses.
  *
  * It answers with the problem code of every refused note, and its detail
@@ -540,7 +325,7 @@ export class ExportTooLargeError extends Error {
 
 export class ExportPartChangedError extends Error {
   constructor() {
-    super(titles.export_part_changed);
+    super(problemTitles.export_part_changed);
     this.name = 'ExportPartChangedError';
   }
 }
@@ -585,11 +370,14 @@ export function unwrapDomain<T>(result: Result<T>): T {
 const domainStatus: Readonly<
   Record<DomainErrorCode, { status: number; code: ProblemCode }>
 > = {
-  last_workspace: { status: 409, code: 'last_workspace' },
+  ...workspaceStatus,
+  ...tagRenameStatus,
   forbidden: { status: 403, code: 'forbidden' },
   not_found: { status: 404, code: 'not_found' },
   stale_head: { status: 412, code: 'stale_head' },
   path_conflict: { status: 409, code: 'path_conflict' },
+  read_only_folder: { status: 403, code: 'read_only_folder' },
+  read_only_folder_limit: { status: 409, code: 'read_only_folder_limit' },
   mutation_reused: { status: 409, code: 'mutation_reused' },
   purged: { status: 410, code: 'purged' },
   snapshot_required: { status: 410, code: 'snapshot_required' },
@@ -621,7 +409,6 @@ const domainStatus: Readonly<
   quota: { status: 413, code: 'quota_exceeded' },
   managed_quota: { status: 413, code: 'managed_quota_exceeded' },
   last_administrator: { status: 409, code: 'last_administrator' },
-  member_limit: { status: 403, code: 'member_limit' },
   collaboration_off: { status: 403, code: 'collaboration_off' },
   // An expired, used, revoked or unknown invitation returns the same code.
   invitation_invalid: { status: 403, code: 'invitation_invalid' },
@@ -678,12 +465,17 @@ const domainStatus: Readonly<
 const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   api_key_limit:
     'The account keeps 25 API keys. Revoke one before you create another.',
-  last_workspace: 'Keep at least one workspace.',
+  ...workspaceTitles,
+  ...tagRenameTitles,
   forbidden: 'The actor may not perform this operation.',
   not_found: 'The requested resource does not exist.',
   stale_head:
     'The accepted head of a file has moved on. Read it again and resolve the difference.',
   path_conflict: 'Another live file already holds one of the requested paths.',
+  read_only_folder:
+    'An app can only read the folder of this file. Nothing was changed. A person can change this for the folder in the application.',
+  read_only_folder_limit:
+    'The workspace has 100 or more folders that apps can only read. Remove the marks that you do not need, until fewer than 100 are left. Then mark this folder again.',
   mutation_reused:
     'That mutation identity was already used for another operation.',
   purged:
@@ -721,15 +513,14 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   note_too_many_cells:
     'The tables of this note have too many cells. Move some rows to another note.',
   // The one refusal of the reader path. The word is the word of
-  // `titles.published_link_unavailable` and of `PublishedRefusal` in the
+  // `problemTitles.published_link_unavailable` and of `PublishedRefusal` in the
   // contract, so a refusal that arrives as a domain failure and a refusal that
   // arrives as `PublishedLinkUnavailableError` read the same.
   published_link_unavailable: 'This link is not available.',
   quota: 'The account has no room left for new content.',
-  managed_quota: titles.managed_quota_exceeded,
+  managed_quota: problemTitles.managed_quota_exceeded,
   last_administrator:
     'The change would leave the installation with no enabled administrator.',
-  member_limit: 'The workspace member limit would be exceeded.',
   collaboration_off: workspaceInvitationsOffTitle,
   invitation_invalid: 'This invitation is not valid. Ask for a new one.',
   account_exists: 'An account already signs in with this address.',
@@ -761,7 +552,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'A user name of the mail server needs its password. Enter the password, or leave the user name empty.',
   account_locked:
     'The account is locked. It keeps only the operations that unlock it, export its notes or remove it.',
-  scheduled_removal_disabled: titles.scheduled_removal_disabled,
+  scheduled_removal_disabled: problemTitles.scheduled_removal_disabled,
   controls_changed:
     'The controls of the account changed after they were read. Read them again, then write the change.',
   hosted_plan_writer_fenced:
@@ -823,7 +614,7 @@ export class MailFailedError extends Error {
  */
 export class PublishedLinkUnavailableError extends Error {
   constructor() {
-    super(titles.published_link_unavailable);
+    super(problemTitles.published_link_unavailable);
     this.name = 'PublishedLinkUnavailableError';
   }
 }
@@ -916,7 +707,7 @@ export class AttemptsExceededError extends Error {
   readonly statusCode = 429;
 
   constructor() {
-    super(titles.rate_limited);
+    super(problemTitles.rate_limited);
     this.name = 'AttemptsExceededError';
   }
 }
@@ -969,7 +760,7 @@ export function createProblem(input: {
   const blanks = input.blanks ?? [];
   return {
     type: `${problemTypeBase}${input.code}`,
-    title: titles[input.code],
+    title: problemTitles[input.code],
     status: input.status,
     detail: input.detail,
     instance: input.instance,
@@ -1073,7 +864,7 @@ export function classifyError(error: unknown): {
     return {
       status: 404,
       code: 'not_found',
-      detail: titles.not_found,
+      detail: problemTitles.not_found,
       issues: [],
     };
   if (error instanceof ArchiveJobLeaseLostError)
@@ -1087,7 +878,7 @@ export function classifyError(error: unknown): {
     return {
       status: 503,
       code: 'storage_unavailable',
-      detail: titles.storage_unavailable,
+      detail: problemTitles.storage_unavailable,
       issues: [],
     };
   if (error instanceof RequestContractError)
@@ -1101,7 +892,7 @@ export function classifyError(error: unknown): {
     return {
       status: 500,
       code: 'invalid_response',
-      detail: titles.invalid_response,
+      detail: problemTitles.invalid_response,
       issues: [],
     };
   // The database refused a write to a workspace whose owner is locked, for
@@ -1287,14 +1078,14 @@ export function classifyError(error: unknown): {
     return {
       status: 429,
       code: 'rate_limited',
-      detail: titles.rate_limited,
+      detail: problemTitles.rate_limited,
       issues: [],
     };
   if (code === 'FST_ERR_CTP_BODY_TOO_LARGE')
     return {
       status: 413,
       code: 'payload_too_large',
-      detail: titles.payload_too_large,
+      detail: problemTitles.payload_too_large,
       issues: [],
     };
   // A request that declares a JSON body and sends none, which a client can do
@@ -1318,13 +1109,13 @@ export function classifyError(error: unknown): {
     return {
       status: 415,
       code: 'unsupported_media_type',
-      detail: titles.unsupported_media_type,
+      detail: problemTitles.unsupported_media_type,
       issues: [],
     };
   return {
     status: 500,
     code: 'internal_error',
-    detail: titles.internal_error,
+    detail: problemTitles.internal_error,
     issues: [],
   };
 }

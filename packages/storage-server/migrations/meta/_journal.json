@@ -698,8 +698,29 @@
     {
       "idx": 99,
       "version": "7",
-      "when": 1798185480025,
-      "tag": "0099_note_search",
+      "when": 1798185691717,
+      "tag": "0099_workspace_made_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798187071315,
+      "tag": "0100_read_only_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798189287102,
+      "tag": "0101_tag_renames",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798192521305,
+      "tag": "0102_note_search",
       "breakpoints": true
     }
   ]

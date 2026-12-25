@@ -2,7 +2,7 @@
 
 import { client } from './client.gen.ts';
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client/index.ts';
-import type { AbortWorkspaceImportData, AbortWorkspaceImportErrors, AbortWorkspaceImportResponses, AcceptLegalDocumentsData, AcceptLegalDocumentsErrors, AcceptLegalDocumentsResponses, AcceptWorkspaceInviteData, AcceptWorkspaceInviteErrors, AcceptWorkspaceInviteResponses, ChangeFavoritesData, ChangeFavoritesErrors, ChangeFavoritesResponses, ClaimOperatorHostedPlanWriterData, ClaimOperatorHostedPlanWriterErrors, ClaimOperatorHostedPlanWriterResponses, CommitChangesetData, CommitChangesetErrors, CommitChangesetResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CompleteWorkspaceImportData, CompleteWorkspaceImportErrors, CompleteWorkspaceImportResponses, ContinueOAuthAuthorizationData, ContinueOAuthAuthorizationErrors, ContinueOAuthAuthorizationResponses, CountTasksData, CountTasksErrors, CountTasksResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateFileData, CreateFileErrors, CreateFileResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateNotificationChannelData, CreateNotificationChannelErrors, CreateNotificationChannelResponses, CreateOwnerData, CreateOwnerErrors, CreateOwnerResponses, CreatePublishedLinkData, CreatePublishedLinkErrors, CreatePublishedLinkResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceInvitesData, CreateWorkspaceInvitesErrors, CreateWorkspaceInvitesResponses, CreateWorkspaceResponses, DeclineWorkspaceInviteData, DeclineWorkspaceInviteErrors, DeclineWorkspaceInviteResponses, DeleteFileData, DeleteFileErrors, DeleteFileResponses, DeleteNotificationChannelData, DeleteNotificationChannelErrors, DeleteNotificationChannelResponses, DeleteThemeData, DeleteThemeErrors, DeleteThemeResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DismissReportData, DismissReportErrors, DismissReportResponses, EmptyTaskTrashData, EmptyTaskTrashErrors, EmptyTaskTrashResponses, ExchangeOAuthTokenData, ExchangeOAuthTokenErrors, ExchangeOAuthTokenResponses, ExportNoteData, ExportNoteErrors, ExportNoteResponses, ExportWorkspaceData, ExportWorkspaceErrors, ExportWorkspaceResponses, FinalizeAttachmentData, FinalizeAttachmentErrors, FinalizeAttachmentResponses, FindOperatorAccountData, FindOperatorAccountErrors, FindOperatorAccountResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAttachmentRevisionData, GetAttachmentRevisionErrors, GetAttachmentRevisionResponses, GetAuthSessionData, GetAuthSessionErrors, GetAuthSessionResponses, GetChangesData, GetChangesErrors, GetChangesResponses, GetDailyNoteSettingsData, GetDailyNoteSettingsErrors, GetDailyNoteSettingsResponses, GetFileData, GetFileErrors, GetFileResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHostedPlanData, GetHostedPlanErrors, GetHostedPlanResponses, GetInstallationData, GetInstallationErrors, GetInstallationResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetLegalDocumentSettingsData, GetLegalDocumentSettingsErrors, GetLegalDocumentSettingsResponses, GetMcpMetadataData, GetMcpMetadataErrors, GetMcpMetadataResponses, GetMutationReceiptData, GetMutationReceiptErrors, GetMutationReceiptResponses, GetOAuthClientData, GetOAuthClientErrors, GetOAuthClientResponses, GetOAuthMetadataData, GetOAuthMetadataErrors, GetOAuthMetadataResponses, GetPublishedAttachmentData, GetPublishedAttachmentErrors, GetPublishedAttachmentResponses, GetPublishedPageData, GetPublishedPageErrors, GetPublishedPageResponses, GetPushKeyData, GetPushKeyErrors, GetPushKeyResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReportPageData, GetReportPageErrors, GetReportPageResponses, GetRevisionData, GetRevisionErrors, GetRevisionResponses, GetRootHealthData, GetRootHealthErrors, GetRootHealthResponses, GetRootMcpMetadataData, GetRootMcpMetadataErrors, GetRootMcpMetadataResponses, GetRootReadinessData, GetRootReadinessErrors, GetRootReadinessResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetSignUpChallengeData, GetSignUpChallengeErrors, GetSignUpChallengeResponses, GetSnapshotPageData, GetSnapshotPageErrors, GetSnapshotPageResponses, GetSnapshotRevisionsData, GetSnapshotRevisionsErrors, GetSnapshotRevisionsResponses, GetSyncProtocolData, GetSyncProtocolErrors, GetSyncProtocolResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTemplateSettingsData, GetTemplateSettingsErrors, GetTemplateSettingsResponses, GiveOAuthConsentData, GiveOAuthConsentErrors, GiveOAuthConsentResponses, ImportThemeData, ImportThemeErrors, ImportThemeResponses, IngestClientBatchData, IngestClientBatchErrors, IngestClientBatchResponses, InspectWorkspaceExportData, InspectWorkspaceExportErrors, InspectWorkspaceExportResponses, LeaveWorkspaceData, LeaveWorkspaceErrors, LeaveWorkspaceResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListBacklinksData, ListBacklinksErrors, ListBacklinksResponses, ListCompletionsData, ListCompletionsErrors, ListCompletionsResponses, ListConnectedAppChangesData, ListConnectedAppChangesErrors, ListConnectedAppChangesResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListDeletedFilesData, ListDeletedFilesErrors, ListDeletedFilesResponses, ListFavoritesData, ListFavoritesErrors, ListFavoritesResponses, ListFilesData, ListFilesErrors, ListFilesResponses, ListHistoryData, ListHistoryErrors, ListHistoryResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListMyWorkspaceInvitesData, ListMyWorkspaceInvitesErrors, ListMyWorkspaceInvitesResponses, ListNotificationChannelsData, ListNotificationChannelsErrors, ListNotificationChannelsResponses, ListOperatorAccountEventsData, ListOperatorAccountEventsErrors, ListOperatorAccountEventsResponses, ListPublishedLinksData, ListPublishedLinksErrors, ListPublishedLinksResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTaggedNotesData, ListTaggedNotesErrors, ListTaggedNotesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListWorkspaceChangesData, ListWorkspaceChangesErrors, ListWorkspaceChangesResponses, ListWorkspaceInvitesData, ListWorkspaceInvitesErrors, ListWorkspaceInvitesResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, MutateTasksData, MutateTasksErrors, MutateTasksResponses, OpenAccountPortalData, OpenAccountPortalErrors, OpenAccountPortalResponses, OpenMcpData, OpenMcpErrors, OpenMcpResponses, OpenPublishedPageData, OpenPublishedPageErrors, OpenPublishedPageResponses, OpenSyncNoticesData, OpenSyncNoticesErrors, PreviewPurgeData, PreviewPurgeErrors, PreviewPurgeResponses, PreviewWorkspaceInvitesData, PreviewWorkspaceInvitesErrors, PreviewWorkspaceInvitesResponses, PurgeFilesData, PurgeFilesErrors, PurgeFilesResponses, PurgeTaskData, PurgeTaskErrors, PurgeTaskResponses, ReadInvitationData, ReadInvitationErrors, ReadInvitationResponses, ReadOperatorAccountData, ReadOperatorAccountErrors, ReadOperatorAccountResponses, ReadOperatorAccountSeatsData, ReadOperatorAccountSeatsErrors, ReadOperatorAccountSeatsResponses, ReadOperatorHostedPlanWriterCapabilityData, ReadOperatorHostedPlanWriterCapabilityErrors, ReadOperatorHostedPlanWriterCapabilityResponses, ReadOperatorTotalsData, ReadOperatorTotalsErrors, ReadOperatorTotalsResponses, ReadVerificationData, ReadVerificationErrors, ReadVerificationResponses, ReadWorkspaceInviteData, ReadWorkspaceInviteErrors, ReadWorkspaceInviteLinkData, ReadWorkspaceInviteLinkErrors, ReadWorkspaceInviteLinkResponses, ReadWorkspaceInviteResponses, RecordNotificationReceiptData, RecordNotificationReceiptErrors, RecordNotificationReceiptResponses, RecordOperatorAnalyticsEventData, RecordOperatorAnalyticsEventErrors, RecordOperatorAnalyticsEventResponses, RedeemAccountHandoffData, RedeemAccountHandoffErrors, RedeemAccountHandoffResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RegisterOAuthClientData, RegisterOAuthClientErrors, RegisterOAuthClientResponses, RegisterPushChannelData, RegisterPushChannelErrors, RegisterPushChannelResponses, ReleaseOperatorHostedPlanWriterData, ReleaseOperatorHostedPlanWriterErrors, ReleaseOperatorHostedPlanWriterResponses, RemoveAccountData, RemoveAccountErrors, RemoveAccountResponses, RemoveLegalDocumentData, RemoveLegalDocumentErrors, RemoveLegalDocumentResponses, RemoveMailSettingsData, RemoveMailSettingsErrors, RemoveMailSettingsResponses, RemoveOperatorAccountData, RemoveOperatorAccountErrors, RemoveOperatorAccountResponses, RemoveOwnAccountData, RemoveOwnAccountErrors, RemoveOwnAccountResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, ReopenTaskData, ReopenTaskErrors, ReopenTaskResponses, ReportPublishedLinkData, ReportPublishedLinkErrors, ReportPublishedLinkResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RestoreFileData, RestoreFileErrors, RestoreFileResponses, RestoreRevisionData, RestoreRevisionErrors, RestoreRevisionResponses, RestoreTaskData, RestoreTaskErrors, RestoreTaskResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RevokeConnectedAppData, RevokeConnectedAppErrors, RevokeConnectedAppResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, RevokeOAuthTokenData, RevokeOAuthTokenErrors, RevokeOAuthTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePublishedLinkData, RevokePublishedLinkErrors, RevokePublishedLinkResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeWorkspaceInviteData, RevokeWorkspaceInviteErrors, RevokeWorkspaceInviteResponses, SearchFilesData, SearchFilesErrors, SearchFilesResponses, SendTestMessageData, SendTestMessageErrors, SendTestMessageResponses, SendWorkspaceImportPartData, SendWorkspaceImportPartErrors, SendWorkspaceImportPartResponses, ServeMcpData, ServeMcpErrors, ServeMcpResponses, SetOperatorAccountControlsData, SetOperatorAccountControlsErrors, SetOperatorAccountControlsResponses, SetOperatorHostedPlanData, SetOperatorHostedPlanErrors, SetOperatorHostedPlanResponses, SignInWithPasswordData, SignInWithPasswordErrors, SignInWithPasswordResponses, SignInWithProviderData, SignInWithProviderErrors, SignInWithProviderResponses, SignOutData, SignOutErrors, SignOutResponses, SignUpAccountData, SignUpAccountErrors, SignUpAccountResponses, StartSnapshotData, StartSnapshotErrors, StartSnapshotResponses, StartWorkspaceImportData, StartWorkspaceImportErrors, StartWorkspaceImportResponses, TakeDownReportedLinkData, TakeDownReportedLinkErrors, TakeDownReportedLinkResponses, TestNotificationChannelData, TestNotificationChannelErrors, TestNotificationChannelResponses, TrashTaskData, TrashTaskErrors, TrashTaskResponses, UnlockPublishedLinkData, UnlockPublishedLinkErrors, UnlockPublishedLinkResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateDailyNoteSettingsData, UpdateDailyNoteSettingsErrors, UpdateDailyNoteSettingsResponses, UpdateFileData, UpdateFileErrors, UpdateFileResponses, UpdateInstallationData, UpdateInstallationErrors, UpdateInstallationResponses, UpdateLegalDocumentData, UpdateLegalDocumentErrors, UpdateLegalDocumentResponses, UpdateMailSettingsData, UpdateMailSettingsErrors, UpdateMailSettingsResponses, UpdateNotificationChannelData, UpdateNotificationChannelErrors, UpdateNotificationChannelResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTemplateSettingsData, UpdateTemplateSettingsErrors, UpdateTemplateSettingsResponses, UpdateWorkspaceData, UpdateWorkspaceErrors, UpdateWorkspaceIconData, UpdateWorkspaceIconErrors, UpdateWorkspaceIconResponses, UpdateWorkspaceMemberRoleData, UpdateWorkspaceMemberRoleErrors, UpdateWorkspaceMemberRoleResponses, UpdateWorkspaceResponses, UploadAttachmentData, UploadAttachmentErrors, UploadAttachmentResponses, VerifyAddressData, VerifyAddressErrors, VerifyAddressResponses } from './types.gen.ts';
+import type { AbortWorkspaceImportData, AbortWorkspaceImportErrors, AbortWorkspaceImportResponses, AcceptLegalDocumentsData, AcceptLegalDocumentsErrors, AcceptLegalDocumentsResponses, AcceptWorkspaceInviteData, AcceptWorkspaceInviteErrors, AcceptWorkspaceInviteResponses, AddReadOnlyFolderData, AddReadOnlyFolderErrors, AddReadOnlyFolderResponses, ChangeFavoritesData, ChangeFavoritesErrors, ChangeFavoritesResponses, ClaimOperatorHostedPlanWriterData, ClaimOperatorHostedPlanWriterErrors, ClaimOperatorHostedPlanWriterResponses, CommitChangesetData, CommitChangesetErrors, CommitChangesetResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CompleteWorkspaceImportData, CompleteWorkspaceImportErrors, CompleteWorkspaceImportResponses, ContinueOAuthAuthorizationData, ContinueOAuthAuthorizationErrors, ContinueOAuthAuthorizationResponses, CountTasksData, CountTasksErrors, CountTasksResponses, CreateApiKeyData, CreateApiKeyErrors, CreateApiKeyResponses, CreateFileData, CreateFileErrors, CreateFileResponses, CreateInvitationData, CreateInvitationErrors, CreateInvitationResponses, CreateNotificationChannelData, CreateNotificationChannelErrors, CreateNotificationChannelResponses, CreateOwnerData, CreateOwnerErrors, CreateOwnerResponses, CreatePublishedLinkData, CreatePublishedLinkErrors, CreatePublishedLinkResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateWorkspaceData, CreateWorkspaceErrors, CreateWorkspaceInvitesData, CreateWorkspaceInvitesErrors, CreateWorkspaceInvitesResponses, CreateWorkspaceResponses, DeclineWorkspaceInviteData, DeclineWorkspaceInviteErrors, DeclineWorkspaceInviteResponses, DeleteFileData, DeleteFileErrors, DeleteFileResponses, DeleteNotificationChannelData, DeleteNotificationChannelErrors, DeleteNotificationChannelResponses, DeleteThemeData, DeleteThemeErrors, DeleteThemeResponses, DeleteWorkspaceData, DeleteWorkspaceErrors, DeleteWorkspaceResponses, DismissReportData, DismissReportErrors, DismissReportResponses, EmptyTaskTrashData, EmptyTaskTrashErrors, EmptyTaskTrashResponses, ExchangeOAuthTokenData, ExchangeOAuthTokenErrors, ExchangeOAuthTokenResponses, ExportNoteData, ExportNoteErrors, ExportNoteResponses, ExportWorkspaceData, ExportWorkspaceErrors, ExportWorkspaceResponses, FinalizeAttachmentData, FinalizeAttachmentErrors, FinalizeAttachmentResponses, FindOperatorAccountData, FindOperatorAccountErrors, FindOperatorAccountResponses, GetAccountData, GetAccountErrors, GetAccountResponses, GetAttachmentRevisionData, GetAttachmentRevisionErrors, GetAttachmentRevisionResponses, GetAuthSessionData, GetAuthSessionErrors, GetAuthSessionResponses, GetChangesData, GetChangesErrors, GetChangesResponses, GetDailyNoteSettingsData, GetDailyNoteSettingsErrors, GetDailyNoteSettingsResponses, GetFileData, GetFileErrors, GetFileResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHostedPlanData, GetHostedPlanErrors, GetHostedPlanResponses, GetInstallationData, GetInstallationErrors, GetInstallationResponses, GetLegalDocumentData, GetLegalDocumentErrors, GetLegalDocumentResponses, GetLegalDocumentSettingsData, GetLegalDocumentSettingsErrors, GetLegalDocumentSettingsResponses, GetMcpMetadataData, GetMcpMetadataErrors, GetMcpMetadataResponses, GetMutationReceiptData, GetMutationReceiptErrors, GetMutationReceiptResponses, GetOAuthClientData, GetOAuthClientErrors, GetOAuthClientResponses, GetOAuthMetadataData, GetOAuthMetadataErrors, GetOAuthMetadataResponses, GetPublishedAttachmentData, GetPublishedAttachmentErrors, GetPublishedAttachmentResponses, GetPublishedPageData, GetPublishedPageErrors, GetPublishedPageResponses, GetPushKeyData, GetPushKeyErrors, GetPushKeyResponses, GetReadinessData, GetReadinessErrors, GetReadinessResponses, GetReportPageData, GetReportPageErrors, GetReportPageResponses, GetRevisionData, GetRevisionErrors, GetRevisionResponses, GetRootHealthData, GetRootHealthErrors, GetRootHealthResponses, GetRootMcpMetadataData, GetRootMcpMetadataErrors, GetRootMcpMetadataResponses, GetRootReadinessData, GetRootReadinessErrors, GetRootReadinessResponses, GetSetupStatusData, GetSetupStatusErrors, GetSetupStatusResponses, GetSignUpChallengeData, GetSignUpChallengeErrors, GetSignUpChallengeResponses, GetSnapshotPageData, GetSnapshotPageErrors, GetSnapshotPageResponses, GetSnapshotRevisionsData, GetSnapshotRevisionsErrors, GetSnapshotRevisionsResponses, GetSyncProtocolData, GetSyncProtocolErrors, GetSyncProtocolResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTemplateSettingsData, GetTemplateSettingsErrors, GetTemplateSettingsResponses, GiveOAuthConsentData, GiveOAuthConsentErrors, GiveOAuthConsentResponses, ImportThemeData, ImportThemeErrors, ImportThemeResponses, IngestClientBatchData, IngestClientBatchErrors, IngestClientBatchResponses, InspectWorkspaceExportData, InspectWorkspaceExportErrors, InspectWorkspaceExportResponses, LeaveWorkspaceData, LeaveWorkspaceErrors, LeaveWorkspaceResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiKeysData, ListApiKeysErrors, ListApiKeysResponses, ListBacklinksData, ListBacklinksErrors, ListBacklinksResponses, ListCompletionsData, ListCompletionsErrors, ListCompletionsResponses, ListConnectedAppChangesData, ListConnectedAppChangesErrors, ListConnectedAppChangesResponses, ListConnectedAppsData, ListConnectedAppsErrors, ListConnectedAppsResponses, ListDeletedFilesData, ListDeletedFilesErrors, ListDeletedFilesResponses, ListFavoritesData, ListFavoritesErrors, ListFavoritesResponses, ListFilesData, ListFilesErrors, ListFilesResponses, ListHistoryData, ListHistoryErrors, ListHistoryResponses, ListInvitationsData, ListInvitationsErrors, ListInvitationsResponses, ListMyWorkspaceInvitesData, ListMyWorkspaceInvitesErrors, ListMyWorkspaceInvitesResponses, ListNotificationChannelsData, ListNotificationChannelsErrors, ListNotificationChannelsResponses, ListOperatorAccountEventsData, ListOperatorAccountEventsErrors, ListOperatorAccountEventsResponses, ListPublishedLinksData, ListPublishedLinksErrors, ListPublishedLinksResponses, ListReadOnlyFoldersData, ListReadOnlyFoldersErrors, ListReadOnlyFoldersResponses, ListReportsData, ListReportsErrors, ListReportsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTaggedNotesData, ListTaggedNotesErrors, ListTaggedNotesResponses, ListTagRenameNotesData, ListTagRenameNotesErrors, ListTagRenameNotesResponses, ListTagRenamesData, ListTagRenamesErrors, ListTagRenamesResponses, ListTagsData, ListTagsErrors, ListTagsResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListWorkspaceChangesData, ListWorkspaceChangesErrors, ListWorkspaceChangesResponses, ListWorkspaceInvitesData, ListWorkspaceInvitesErrors, ListWorkspaceInvitesResponses, ListWorkspaceMembersData, ListWorkspaceMembersErrors, ListWorkspaceMembersResponses, ListWorkspacesData, ListWorkspacesErrors, ListWorkspacesResponses, MutateTasksData, MutateTasksErrors, MutateTasksResponses, OpenAccountPortalData, OpenAccountPortalErrors, OpenAccountPortalResponses, OpenMcpData, OpenMcpErrors, OpenMcpResponses, OpenPublishedPageData, OpenPublishedPageErrors, OpenPublishedPageResponses, OpenSyncNoticesData, OpenSyncNoticesErrors, PreviewPurgeData, PreviewPurgeErrors, PreviewPurgeResponses, PreviewTagRenameData, PreviewTagRenameErrors, PreviewTagRenameResponses, PreviewWorkspaceInvitesData, PreviewWorkspaceInvitesErrors, PreviewWorkspaceInvitesResponses, PurgeFilesData, PurgeFilesErrors, PurgeFilesResponses, PurgeTaskData, PurgeTaskErrors, PurgeTaskResponses, ReadInvitationData, ReadInvitationErrors, ReadInvitationResponses, ReadOperatorAccountData, ReadOperatorAccountErrors, ReadOperatorAccountResponses, ReadOperatorAccountSeatsData, ReadOperatorAccountSeatsErrors, ReadOperatorAccountSeatsResponses, ReadOperatorHostedPlanWriterCapabilityData, ReadOperatorHostedPlanWriterCapabilityErrors, ReadOperatorHostedPlanWriterCapabilityResponses, ReadOperatorTotalsData, ReadOperatorTotalsErrors, ReadOperatorTotalsResponses, ReadVerificationData, ReadVerificationErrors, ReadVerificationResponses, ReadWorkspaceAccessData, ReadWorkspaceAccessErrors, ReadWorkspaceAccessResponses, ReadWorkspaceInviteData, ReadWorkspaceInviteErrors, ReadWorkspaceInviteLinkData, ReadWorkspaceInviteLinkErrors, ReadWorkspaceInviteLinkResponses, ReadWorkspaceInviteResponses, RecordNotificationReceiptData, RecordNotificationReceiptErrors, RecordNotificationReceiptResponses, RecordOperatorAnalyticsEventData, RecordOperatorAnalyticsEventErrors, RecordOperatorAnalyticsEventResponses, RedeemAccountHandoffData, RedeemAccountHandoffErrors, RedeemAccountHandoffResponses, RegisterAccountData, RegisterAccountErrors, RegisterAccountResponses, RegisterOAuthClientData, RegisterOAuthClientErrors, RegisterOAuthClientResponses, RegisterPushChannelData, RegisterPushChannelErrors, RegisterPushChannelResponses, ReleaseOperatorHostedPlanWriterData, ReleaseOperatorHostedPlanWriterErrors, ReleaseOperatorHostedPlanWriterResponses, RemoveAccountData, RemoveAccountErrors, RemoveAccountResponses, RemoveLegalDocumentData, RemoveLegalDocumentErrors, RemoveLegalDocumentResponses, RemoveMailSettingsData, RemoveMailSettingsErrors, RemoveMailSettingsResponses, RemoveOperatorAccountData, RemoveOperatorAccountErrors, RemoveOperatorAccountResponses, RemoveOwnAccountData, RemoveOwnAccountErrors, RemoveOwnAccountResponses, RemoveReadOnlyFolderData, RemoveReadOnlyFolderErrors, RemoveReadOnlyFolderResponses, RemoveWorkspaceMemberData, RemoveWorkspaceMemberErrors, RemoveWorkspaceMemberResponses, ReopenTaskData, ReopenTaskErrors, ReopenTaskResponses, ReportPublishedLinkData, ReportPublishedLinkErrors, ReportPublishedLinkResponses, RequestPasswordResetData, RequestPasswordResetErrors, RequestPasswordResetResponses, ResetPasswordData, ResetPasswordErrors, ResetPasswordResponses, RestoreFileData, RestoreFileErrors, RestoreFileResponses, RestoreRevisionData, RestoreRevisionErrors, RestoreRevisionResponses, RestoreTaskData, RestoreTaskErrors, RestoreTaskResponses, RevokeApiKeyData, RevokeApiKeyErrors, RevokeApiKeyResponses, RevokeConnectedAppData, RevokeConnectedAppErrors, RevokeConnectedAppResponses, RevokeInvitationData, RevokeInvitationErrors, RevokeInvitationResponses, RevokeOAuthTokenData, RevokeOAuthTokenErrors, RevokeOAuthTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokePublishedLinkData, RevokePublishedLinkErrors, RevokePublishedLinkResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, RevokeWorkspaceInviteData, RevokeWorkspaceInviteErrors, RevokeWorkspaceInviteResponses, SearchFilesData, SearchFilesErrors, SearchFilesResponses, SendTestMessageData, SendTestMessageErrors, SendTestMessageResponses, SendWorkspaceImportPartData, SendWorkspaceImportPartErrors, SendWorkspaceImportPartResponses, ServeMcpData, ServeMcpErrors, ServeMcpResponses, SetOperatorAccountControlsData, SetOperatorAccountControlsErrors, SetOperatorAccountControlsResponses, SetOperatorHostedPlanData, SetOperatorHostedPlanErrors, SetOperatorHostedPlanResponses, SignInWithPasswordData, SignInWithPasswordErrors, SignInWithPasswordResponses, SignInWithProviderData, SignInWithProviderErrors, SignInWithProviderResponses, SignOutData, SignOutErrors, SignOutResponses, SignUpAccountData, SignUpAccountErrors, SignUpAccountResponses, StartSnapshotData, StartSnapshotErrors, StartSnapshotResponses, StartTagRenameData, StartTagRenameErrors, StartTagRenameResponses, StartWorkspaceImportData, StartWorkspaceImportErrors, StartWorkspaceImportResponses, StepTagRenameData, StepTagRenameErrors, StepTagRenameResponses, TakeDownReportedLinkData, TakeDownReportedLinkErrors, TakeDownReportedLinkResponses, TestNotificationChannelData, TestNotificationChannelErrors, TestNotificationChannelResponses, TrashTaskData, TrashTaskErrors, TrashTaskResponses, UnlockPublishedLinkData, UnlockPublishedLinkErrors, UnlockPublishedLinkResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateDailyNoteSettingsData, UpdateDailyNoteSettingsErrors, UpdateDailyNoteSettingsResponses, UpdateFileData, UpdateFileErrors, UpdateFileResponses, UpdateInstallationData, UpdateInstallationErrors, UpdateInstallationResponses, UpdateLegalDocumentData, UpdateLegalDocumentErrors, UpdateLegalDocumentResponses, UpdateMailSettingsData, UpdateMailSettingsErrors, UpdateMailSettingsResponses, UpdateNotificationChannelData, UpdateNotificationChannelErrors, UpdateNotificationChannelResponses, UpdatePreferencesData, UpdatePreferencesErrors, UpdatePreferencesResponses, UpdateProfileData, UpdateProfileErrors, UpdateProfileResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTemplateSettingsData, UpdateTemplateSettingsErrors, UpdateTemplateSettingsResponses, UpdateWorkspaceData, UpdateWorkspaceErrors, UpdateWorkspaceIconData, UpdateWorkspaceIconErrors, UpdateWorkspaceIconResponses, UpdateWorkspaceMemberRoleData, UpdateWorkspaceMemberRoleErrors, UpdateWorkspaceMemberRoleResponses, UpdateWorkspaceResponses, UploadAttachmentData, UploadAttachmentErrors, UploadAttachmentResponses, VerifyAddressData, VerifyAddressErrors, VerifyAddressResponses } from './types.gen.ts';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1456,7 +1456,7 @@ export const listWorkspaces = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Create a workspace owned by the signed in account.
  *
- * Creates a workspace whose only member is the account that created it, as its owner.
+ * Creates a workspace whose only member is the account that created it, as its owner. After a server is restored from a backup, the app sends the identifier of a workspace that the server lost, and makes it again. Only a browser session can send an identifier.
  */
 export const createWorkspace = <ThrowOnError extends boolean = false>(options: Options<CreateWorkspaceData, ThrowOnError>): RequestResult<CreateWorkspaceResponses, CreateWorkspaceErrors, ThrowOnError> => (options.client ?? client).post<CreateWorkspaceResponses, CreateWorkspaceErrors, ThrowOnError>({
     security: [{
@@ -1516,6 +1516,21 @@ export const updateWorkspace = <ThrowOnError extends boolean = false>(options: O
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Read how an access to a workspace ended.
+ *
+ * A device asks before it clears its copy of a workspace that is no longer in the list of the account. The answer is unknown for a workspace that never had this account as a member.
+ */
+export const readWorkspaceAccess = <ThrowOnError extends boolean = false>(options: Options<ReadWorkspaceAccessData, ThrowOnError>): RequestResult<ReadWorkspaceAccessResponses, ReadWorkspaceAccessErrors, ThrowOnError> => (options.client ?? client).get<ReadWorkspaceAccessResponses, ReadWorkspaceAccessErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }],
+    url: '/api/workspaces/{workspaceId}/access',
+    ...options
 });
 
 /**
@@ -1709,7 +1724,7 @@ export const inspectWorkspaceExport = <ThrowOnError extends boolean = false>(opt
 /**
  * List the favorites of the signed in member.
  *
- * Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.
+ * Gives the notes, folders and searches that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.
  */
 export const listFavorites = <ThrowOnError extends boolean = false>(options: Options<ListFavoritesData, ThrowOnError>): RequestResult<ListFavoritesResponses, ListFavoritesErrors, ThrowOnError> => (options.client ?? client).get<ListFavoritesResponses, ListFavoritesErrors, ThrowOnError>({
     security: [{
@@ -1728,7 +1743,7 @@ export const listFavorites = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Change the favorites of the signed in member.
  *
- * Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.
+ * Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. Its query names a search, so a replacement with the same query gives the search another name. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.
  */
 export const changeFavorites = <ThrowOnError extends boolean = false>(options: Options<ChangeFavoritesData, ThrowOnError>): RequestResult<ChangeFavoritesResponses, ChangeFavoritesErrors, ThrowOnError> => (options.client ?? client).post<ChangeFavoritesResponses, ChangeFavoritesErrors, ThrowOnError>({
     security: [{
@@ -2317,6 +2332,59 @@ export const previewPurge = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * Remove the mark of a folder.
+ *
+ * Lets apps change the files of the folder again, and gives all marks after the change. A folder without a mark changes nothing. Each member who can write notes may do this, but only in the application.
+ */
+export const removeReadOnlyFolder = <ThrowOnError extends boolean = false>(options: Options<RemoveReadOnlyFolderData, ThrowOnError>): RequestResult<RemoveReadOnlyFolderResponses, RemoveReadOnlyFolderErrors, ThrowOnError> => (options.client ?? client).delete<RemoveReadOnlyFolderResponses, RemoveReadOnlyFolderErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }],
+    url: '/api/workspaces/{workspaceId}/read-only-folders',
+    ...options
+});
+
+/**
+ * List the folders that apps can only read.
+ *
+ * Gives each marked folder of the workspace, sorted by path. A mark holds for each file in the folder and in the folders below it. A connected app and a request with an API key cannot change, move, delete, restore or publish these files, and get the code read_only_folder.
+ */
+export const listReadOnlyFolders = <ThrowOnError extends boolean = false>(options: Options<ListReadOnlyFoldersData, ThrowOnError>): RequestResult<ListReadOnlyFoldersResponses, ListReadOnlyFoldersErrors, ThrowOnError> => (options.client ?? client).get<ListReadOnlyFoldersResponses, ListReadOnlyFoldersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/read-only-folders',
+    ...options
+});
+
+/**
+ * Mark a folder that apps can only read.
+ *
+ * Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.
+ */
+export const addReadOnlyFolder = <ThrowOnError extends boolean = false>(options: Options<AddReadOnlyFolderData, ThrowOnError>): RequestResult<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError> => (options.client ?? client).post<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }],
+    url: '/api/workspaces/{workspaceId}/read-only-folders',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Read one immutable revision.
  *
  * Reports one accepted revision of the workspace with its parents, its path at that time, and its content. A Markdown revision carries its text. Use `content=text` to omit the document. An attachment revision carries the identity of its immutable object; its bytes are transferred through the attachment operations.
@@ -2435,6 +2503,90 @@ export const getSnapshotPage = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
+ * List the renames of a tag.
+ *
+ * Lists the renames of a tag that can go on or be undone, the newest first. A rename leaves the list seven days after it ended.
+ */
+export const listTagRenames = <ThrowOnError extends boolean = false>(options: Options<ListTagRenamesData, ThrowOnError>): RequestResult<ListTagRenamesResponses, ListTagRenamesErrors, ThrowOnError> => (options.client ?? client).get<ListTagRenamesResponses, ListTagRenamesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tag-renames',
+    ...options
+});
+
+/**
+ * Start the rename of a tag in all notes.
+ *
+ * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 10 renames that can be undone. The start needs room for the bytes that the preview gives. An app gets the code read_only_folder, and no note changes, when it can only read one of the notes.
+ */
+export const startTagRename = <ThrowOnError extends boolean = false>(options: Options<StartTagRenameData, ThrowOnError>): RequestResult<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tag-renames',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the notes that a rename did not change completely.
+ *
+ * Lists the notes that the rename or its undo did not change in all their places, each with its reason, in the order of their identifiers.
+ */
+export const listTagRenameNotes = <ThrowOnError extends boolean = false>(options: Options<ListTagRenameNotesData, ThrowOnError>): RequestResult<ListTagRenameNotesResponses, ListTagRenameNotesErrors, ThrowOnError> => (options.client ?? client).get<ListTagRenameNotesResponses, ListTagRenameNotesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/notes',
+    ...options
+});
+
+/**
+ * Do the next step of a rename or of its undo.
+ *
+ * Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them. In a full storage, an undo can use as many bytes as its rename used. When the notes are much larger now, the answer has the code tag_rename_storage. Free some storage, and send the step again.
+ */
+export const stepTagRename = <ThrowOnError extends boolean = false>(options: Options<StepTagRenameData, ThrowOnError>): RequestResult<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/steps',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List the tags of the live notes in a workspace.
  *
  * Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. The index keeps at most 200 tags of one note, with the levels above them, and the list leaves out the others. To read more than one page, pass nextCursor as cursor.
@@ -2469,6 +2621,25 @@ export const listTaggedNotes = <ThrowOnError extends boolean = false>(options: O
             type: 'http'
         }],
     url: '/api/workspaces/{workspaceId}/tags/notes',
+    ...options
+});
+
+/**
+ * Show what the rename of a tag would change.
+ *
+ * Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null. A rename can start before that: it follows the same rules, and lists each note that it does not change.
+ */
+export const previewTagRename = <ThrowOnError extends boolean = false>(options: Options<PreviewTagRenameData, ThrowOnError>): RequestResult<PreviewTagRenameResponses, PreviewTagRenameErrors, ThrowOnError> => (options.client ?? client).get<PreviewTagRenameResponses, PreviewTagRenameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'notesapp_session',
+            type: 'apiKey'
+        }, {
+            key: 'personalApiKey',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/workspaces/{workspaceId}/tags/rename-preview',
     ...options
 });
 

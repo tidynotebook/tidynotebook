@@ -1,0 +1,83 @@
+type: object
+description: >-
+  What the rename would do with the notes of this page. Read each page, and
+  add the numbers of notes and places.
+additionalProperties: false
+required:
+  - notesToRead
+  - exists
+  - notes
+  - places
+  - read
+  - left
+  - examples
+  - exceptions
+  - storageBytes
+  - enoughStorage
+  - nextCursor
+properties:
+  notesToRead:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: >-
+      How many live notes of the workspace have tags that the server did not
+      read yet. A rename starts only at 0. Send the request again later.
+  exists:
+    type: boolean
+    readOnly: true
+    description: >-
+      Whether a note has the new tag already. The two tags then become one.
+  notes:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes of this page that would change.
+  places:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Places that would change in these notes.
+  read:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: >-
+      Notes that this page read. With left of the first page, this is the
+      number of notes that the rename reads.
+  left:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: Notes that later pages read.
+  examples:
+    type: array
+    readOnly: true
+    maxItems: 3
+    items:
+      $ref: './TagRenameExample.yaml'
+  exceptions:
+    type: array
+    readOnly: true
+    maxItems: 100
+    items:
+      $ref: './TagRenameNote.yaml'
+  storageBytes:
+    type: [integer, 'null']
+    readOnly: true
+    minimum: 0
+    description: >-
+      The bytes that the rename and its undo store. Only the first page has
+      this number.
+  enoughStorage:
+    type: [boolean, 'null']
+    readOnly: true
+    description: >-
+      Whether the owner of the workspace has room for these bytes. A rename
+      starts only with room, and its undo is possible without it. Only the
+      first page has this value.
+  nextCursor:
+    type: [string, 'null']
+    readOnly: true
+    maxLength: 4096
+    description: The position for the next page, or null at the end of the list.

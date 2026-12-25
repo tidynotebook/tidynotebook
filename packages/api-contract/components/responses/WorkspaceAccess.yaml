@@ -1,0 +1,5 @@
+description: The access of the signed in account to one workspace.
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/WorkspaceAccess.yaml'

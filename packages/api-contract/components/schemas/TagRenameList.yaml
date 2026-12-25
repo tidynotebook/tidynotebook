@@ -1,0 +1,12 @@
+type: object
+description: The renames of a workspace that can be undone, the newest first.
+additionalProperties: false
+required:
+  - renames
+properties:
+  renames:
+    type: array
+    readOnly: true
+    maxItems: 50
+    items:
+      $ref: './TagRename.yaml'

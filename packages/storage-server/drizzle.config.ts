@@ -13,7 +13,10 @@ export default defineConfig({
   schema: [
     './src/schema.ts',
     './src/favorites-schema.ts',
+    './src/read-only-folders-schema.ts',
+    './src/account-audit-schema.ts',
     './src/note-tags-schema.ts',
+    './src/tag-renames-schema.ts',
     './src/note-terms-schema.ts',
     './src/mail-schema.ts',
     './src/app-changes-schema.ts',

@@ -141,9 +141,13 @@ export async function runImport({
     }
     try {
       running('tasks', 0, sender.total);
-      await sender.send((done) => running('tasks', done, sender.total));
+      await sender.send((done) => running('tasks', done, sender.total), signal);
       end();
     } catch {
+      if (signal.aborted) {
+        end();
+        return;
+      }
       requestSync();
       show({
         step: 'failed',

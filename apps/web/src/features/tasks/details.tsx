@@ -297,11 +297,10 @@ export function TaskDetails({
                 <TaskReminders
                   task={task}
                   zone={zone}
+                  now={now}
                   automaticMinutes={automaticMinutes}
                   readOnly={readOnly}
-                  write={async (command) => {
-                    await write(command);
-                  }}
+                  write={write}
                 />
               </div>
             )}

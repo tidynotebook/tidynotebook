@@ -1,0 +1,22 @@
+type: object
+description: The rename to start.
+additionalProperties: false
+required:
+  - renameId
+  - from
+  - to
+properties:
+  renameId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    description: >-
+      A new identifier from the client. The same request with the same
+      identifier starts no second rename.
+  from:
+    allOf:
+      - $ref: './TagRenameName.yaml'
+    description: The tag to rename. Each tag below it moves along.
+  to:
+    allOf:
+      - $ref: './TagRenameName.yaml'
+    description: The new name of the tag.

@@ -59,6 +59,10 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
   const roles = new Map<string, Role>([[alice, 'owner']]);
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -96,6 +100,9 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
     backlinks: unused,
     tags: unused,
     taggedNotes: unused,
+    tagRenames: () => {
+      throw new Error('No rename of a tag is expected.');
+    },
     notesToRead: unused,
     unreadNotes: unused,
     isAcceptedRevision: unused,
