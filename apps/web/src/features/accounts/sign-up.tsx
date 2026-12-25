@@ -106,6 +106,8 @@ export function SignUpPage(): ReactNode {
   );
 }
 
+const sentTitle = 'Open the link in your email';
+
 /** The answer to every sign-up, which is the same for every address. */
 function SignUpSent({
   documents,
@@ -120,7 +122,8 @@ function SignUpSent({
   return (
     <AuthFrame
       documents={documents}
-      title="Open the link in your email"
+      followsForm
+      title={sentTitle}
       description={
         <>
           {' '}
@@ -168,6 +171,7 @@ function SignUpForm({
   const [mailPaused, setMailPaused] = useState(false);
   const [busy, setBusy] = useState<'checking' | 'sending' | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  useDocumentTitle(sentTo === null ? 'Create an account' : sentTitle);
   // The terms and the privacy notice, when the installation names them. The
   // frame links both. The person accepts them at the link, where the account is
   // made.

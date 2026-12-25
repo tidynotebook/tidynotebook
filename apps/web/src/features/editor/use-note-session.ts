@@ -113,7 +113,7 @@ export function useNoteSaving(
     return () => {
       window.clearInterval(polling);
       stopReads();
-      session.stopPanels();
+      session.stopWaiting();
     };
   }, [session, workingCopyId]);
 
