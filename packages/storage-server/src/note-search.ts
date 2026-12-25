@@ -510,10 +510,28 @@ async function findNotes(
 const searchTimeMs = 600;
 
 /**
+ * How long a workspace uses the text index alone after a search that took too
+ * long. A database with too much work must not do each search two times.
+ */
+const restMs = 10_000;
+
+/** The workspaces that rest, each with the end of its rest. */
+const resting = new Map<string, number>();
+
+function rests(workspaceId: string): boolean {
+  const end = resting.get(workspaceId);
+  if (end === undefined) return false;
+  if (performance.now() < end) return true;
+  resting.delete(workspaceId);
+  return false;
+}
+
+/**
  * The best notes for a query, with the rules of a device.
  *
  * It answers `null` when a live note has no words yet, and when the database
- * needs too much time. The caller then uses the text index. The savepoint
+ * needs too much time or needed it a moment ago. The caller then uses the text
+ * index. The savepoint
  * keeps the transaction open after a time limit, and brings the limit of the
  * transaction back.
  */
@@ -524,6 +542,7 @@ export async function searchNotes(
   limit: number,
   now = Date.now(),
 ): Promise<readonly SearchHit[] | null> {
+  if (rests(workspaceId)) return null;
   await queryBatch(client, [
     'savepoint note_search',
     localTimeoutStatement({ statementTimeoutMs: searchTimeMs }),
@@ -533,6 +552,7 @@ export async function searchNotes(
     found = await findNotes(client, workspaceId, query, limit, now);
   } catch (error: unknown) {
     if (postgresFailure(error)?.code !== '57014') throw error;
+    resting.set(workspaceId, performance.now() + restMs);
   }
   await client.query('rollback to savepoint note_search');
   return found;

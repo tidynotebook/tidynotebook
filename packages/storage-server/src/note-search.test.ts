@@ -198,7 +198,7 @@ void test('a search reads only the live notes of a workspace of the person', asy
   assert.notEqual(account.accountId, other.account.accountId);
 });
 
-void test('the text index answers while a note has no words, and after the time limit', async () => {
+void test('the text index answers after the time limit', async () => {
   const { actor, workspaceId, found } = await openWorkspace({
     'a.md': 'The harbour.',
     'b.md': 'The harbour too.',
@@ -209,6 +209,22 @@ void test('the text index answers while a note has no words, and after the time 
       : text,
   );
   assert.equal(stopped, null);
+  assert.deepEqual((await found('harbour')).toSorted(), ['a', 'b']);
+  // The workspace rests, so the database does not get the search again.
+  const statements: string[] = [];
+  const next = await searchWith(actor, workspaceId, 'harbour', (text) => {
+    statements.push(text);
+    return text;
+  });
+  assert.equal(next, null);
+  assert.deepEqual(statements, ['select 1']);
+});
+
+void test('the text index answers while a note has no words', async () => {
+  const { actor, workspaceId, found } = await openWorkspace({
+    'a.md': 'The harbour.',
+    'b.md': 'The harbour too.',
+  });
   assert.equal((await searchWith(actor, workspaceId, 'harbour'))?.length, 2);
   await database.admin.query(
     `delete from note_terms t using files f
