@@ -110,6 +110,7 @@ export {
 } from './control-classes.ts';
 export {
   taskRowEditClassNames,
+  taskStepClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
 export { controlStripClassName, tabClassName } from './strip-classes.ts';
@@ -347,7 +348,7 @@ export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
-export { isTouchInput } from './input-focus.ts';
+export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';
 
