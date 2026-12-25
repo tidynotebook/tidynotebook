@@ -414,7 +414,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/join-workspace.tsx",
       "match": "function `JoinWorkspacePage`",
-      "size": 205
+      "size": 198
     },
     {
       "rule": "complexity",
@@ -597,12 +597,6 @@
       "file": "apps/web/src/features/history/history.tsx",
       "match": "function `RevisionPanel`",
       "size": 154
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "apps/web/src/features/oauth/consent-view.tsx",
-      "match": "function `OAuthConsentView`",
-      "size": 152
     },
     {
       "rule": "max-lines-per-function",
@@ -919,7 +913,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/snapshot.ts",
       "match": "function `createSnapshotSlice`",
-      "size": 321
+      "size": 308
     },
     {
       "rule": "max-lines-per-function",
@@ -985,7 +979,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 317
+      "size": 284
     },
     {
       "rule": "max-lines-per-function",
@@ -1009,7 +1003,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 353
+      "size": 345
     },
     {
       "rule": "max-lines-per-function",
@@ -1057,7 +1051,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 300
+      "size": 299
     },
     {
       "rule": "max-lines-per-function",

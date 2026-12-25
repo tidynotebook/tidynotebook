@@ -14,7 +14,7 @@ import type {
   Invitation,
   SettingSource,
 } from '@tidynotebook/api-client';
-import type { OpenRegistrationPart } from '@tidynotebook/core';
+import { productName, type OpenRegistrationPart } from '@tidynotebook/core';
 import { relativeTime } from './relative-time.ts';
 import { signUpRoute } from './account-routes.ts';
 import { storageLine } from './byte-words.ts';
@@ -40,6 +40,27 @@ const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 export function invitationTokenOf(hash: string): string | null {
   const token = hash.startsWith('#') ? hash.slice(1) : hash;
   return tokenPattern.test(token) ? token : null;
+}
+
+/**
+ * The words and the way out for a link that opens no invitation. The server
+ * does not say why, so a signed-in person who used the link reads here where
+ * the workspace is.
+ */
+export function refusedInvitation(signedIn: boolean): {
+  readonly message: string;
+  readonly action: string;
+} {
+  const reason = 'It expired, was revoked or was used already.';
+  return signedIn
+    ? {
+        message: `${reason} If you accepted this invitation before, open ${productName}. The workspace is in your list. If not, ask for a new invitation.`,
+        action: `Open ${productName}`,
+      }
+    : {
+        message: `${reason} Ask for a new invitation.`,
+        action: 'Go to my notes',
+      };
 }
 
 /**

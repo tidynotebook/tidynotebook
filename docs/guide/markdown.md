@@ -106,6 +106,10 @@ section is open.
 Paste the picture, or drag it onto the note. You can also select **Attach an
 image** in **Note actions**. You need a connection for this.
 
+You can open another note while a picture uploads. The picture goes into its note,
+at the place where you put it. If that is not possible, a message names the file
+and the note.
+
 You can use PNG, JPEG, GIF and WebP pictures of up to 20 MiB. Select a picture
 to see it larger.
 

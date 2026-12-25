@@ -111,8 +111,8 @@ In a full storage, an undo can use as many bytes as its rename used. When the
 notes are much larger now, the answer has the code `tag_rename_storage`. Free
 some storage, and send the step again.
 
-If you get **401**, the key is wrong or too old. If you get **403**, your role in
-the workspace does not permit this.
+If you get **401**, the key is wrong or too old, or API keys cannot do this. If
+you get **403**, your role in the workspace does not permit this.
 
 ## Add a line to a note
 

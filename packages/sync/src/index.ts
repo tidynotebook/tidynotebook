@@ -59,6 +59,8 @@ export {
   isLocalStorageError,
   LocalStorageError,
 } from './local-port.ts';
+export type { AppAccessNews, OpenedFile } from './held-saves.ts';
+export { appAccessNews } from './held-saves.ts';
 export type { ObservedCovers, ObservedSave } from './parked.ts';
 export { observedOf, supersededSaves, supersedes } from './parked.ts';
 export type {
@@ -69,6 +71,7 @@ export type {
 } from './local-port.ts';
 export type {
   CommitResult,
+  DayNotes,
   Problem,
   PullChanges,
   PushOutcome,

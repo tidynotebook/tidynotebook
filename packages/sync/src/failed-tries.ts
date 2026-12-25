@@ -62,11 +62,16 @@ export function isDue(
   accepts = false,
 ): boolean {
   if (failed === undefined || (accepts && failed.unproved)) return true;
+  return msUntilDue(failed, now) === 0;
+}
+
+/** How long a command that failed still waits: 0 when it can go again. */
+export function msUntilDue(failed: FailedTries, now: number): number {
   const elapsed = now - Date.parse(failed.at);
   // A clock that moved back must not hold a command for a long time.
-  return !(
-    elapsed >= 0 && elapsed < (waitsMs[Math.max(failed.count, 1) - 1] ?? 0)
-  );
+  if (!(elapsed >= 0)) return 0;
+  const wait = waitsMs[Math.max(failed.count, 1) - 1] ?? 0;
+  return Math.max(wait - elapsed, 0);
 }
 
 /** Whether a command had all its tries, so the person must decide. */

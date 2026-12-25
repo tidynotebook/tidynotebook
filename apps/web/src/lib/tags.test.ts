@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  hasNoTags,
+  missingNotes,
   missingNotesText,
   noteCount,
   tagAbove,
@@ -40,4 +42,11 @@ await test('counts read as words', () => {
   assert.equal(missingNotesText(0), null);
   assert.match(missingNotesText(1) ?? '', /^1 note is /);
   assert.match(missingNotesText(2) ?? '', /^2 notes are /);
+});
+
+await test('a workspace has no tags only when no note is missing', () => {
+  const notes = [{ fileId: 'a' }, { fileId: 'b' }];
+  assert.equal(hasNoTags(0, missingNotes(notes, new Set(['a', 'b']))), true);
+  assert.equal(hasNoTags(0, missingNotes(notes, new Set(['a']))), false);
+  assert.equal(hasNoTags(1, missingNotes(notes, new Set(['a', 'b']))), false);
 });

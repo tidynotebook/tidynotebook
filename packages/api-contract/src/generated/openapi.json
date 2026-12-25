@@ -5770,7 +5770,7 @@
       "delete": {
         "operationId": "deleteWorkspace",
         "summary": "Delete a workspace and every record that belongs to it.",
-        "description": "Deletes a workspace and its complete content history. Only its owner may do this. The confirmation uses the member count from listWorkspaceMembers.",
+        "description": "Deletes a workspace and its complete content history. Only its owner may do this, and only while the account can write in another workspace. The confirmation uses the member count from listWorkspaceMembers.",
         "tags": [
           "workspaces"
         ],
@@ -5797,6 +5797,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceMembershipConflict"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"
@@ -14744,6 +14747,9 @@
             "items": {
               "$ref": "#/components/schemas/SupersededHead"
             }
+          },
+          "appAccess": {
+            "$ref": "#/components/schemas/AppAccessChange"
           }
         }
       },
@@ -16169,6 +16175,34 @@
             "maxItems": 25,
             "items": {
               "$ref": "#/components/schemas/ApiKey"
+            }
+          }
+        }
+      },
+      "AppAccessChange": {
+        "type": "object",
+        "readOnly": true,
+        "description": "What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.",
+        "additionalProperties": false,
+        "required": [
+          "openedFileIds",
+          "markedFolders"
+        ],
+        "properties": {
+          "openedFileIds": {
+            "type": "array",
+            "description": "The files that left the read-only folders. Apps could only read them before, and can change them now.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "markedFolders": {
+            "type": "array",
+            "description": "The new folders that became read-only, because a file came to them from a read-only folder.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/FilePath"
             }
           }
         }

@@ -12,6 +12,11 @@ import {
   onStrandedTask,
   strandedTask,
 } from '../features/tasks/coming-task.ts';
+import { useSession } from '../app/session.ts';
+import {
+  onSecondDayNotes,
+  storedSecondDayNotes,
+} from '../lib/second-day-record.ts';
 import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
@@ -34,12 +39,17 @@ export function WorkspaceToasts({
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
   const returned = useReturnedNotes(workspaceId);
+  const accountId = useSession().account?.accountId ?? '';
+  const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
+    storedSecondDayNotes(accountId, workspaceId),
+  );
   if (
     !joined &&
     !changed.visible &&
     !task &&
     recoveryNotice == null &&
-    returned.count === 0
+    returned.count === 0 &&
+    dayNotes === ''
   )
     return null;
   return (
@@ -47,6 +57,7 @@ export function WorkspaceToasts({
       <Toasts
         workspaceId={workspaceId}
         task={task}
+        dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
         returned={returned}
       />
