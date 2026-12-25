@@ -432,6 +432,10 @@ export type Queries = {
     values: readonly [Date | string | null];
     row: { client_id: string; };
   };
+  "select client_id from notesapp_account_connected_apps() /* not null: client_id */": {
+    values: readonly [];
+    row: { client_id: string; };
+  };
   "select client_id, account_id, can_write from note_client_bindings\n        where workspace_id = $1 and file_id = $2 and epoch = $3 and client_id = any($4::bigint[])": {
     values: readonly [string | null, string | null, number | null, readonly (string | number | bigint | null)[] | null];
     row: { client_id: string; account_id: string; can_write: boolean; };
@@ -1320,17 +1324,21 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | null];
     row: { generation: string | null; };
   };
-  "update task_reminders set kind = $4, minutes = $5, local_date = $6,\n              local_time = $7, occurrence_id = $8, spent = $9\n        where workspace_id = $1 and task_id = $2 and id = $3": {
-    values: readonly [string | null, string | null, string | null, string | null, number | null, Date | string | null, string | null, string | null, boolean | null];
+  "update task_reminders set occurrence_id = $4, spent = $5\n        where workspace_id = $1 and task_id = $2 and id = $3": {
+    values: readonly [string | null, string | null, string | null, string | null, boolean | null];
     row: {  };
   };
   "update task_reminders set occurrence_id=$3\n         where workspace_id=$1 and task_id=$2 and id=any($4::uuid[])": {
     values: readonly [string | null, string | null, string | null, readonly (string | null)[] | null];
     row: {  };
   };
-  "update task_reminders set spent = $4 where workspace_id = $1\n          and task_id = $2 and id = any($3::uuid[]) and spent <> $4\n        returning id /* not null: id */": {
-    values: readonly [string | null, string | null, readonly (string | null)[] | null, boolean | null];
-    row: { id: string; };
+  "update task_reminders set spent = false\n      where workspace_id = $1 and task_id = $2 and kind <> 'absolute' and spent": {
+    values: readonly [string | null, string | null];
+    row: {  };
+  };
+  "update task_reminders set spent = true where workspace_id = $1\n            and task_id = $2 and id = any($3::uuid[])": {
+    values: readonly [string | null, string | null, readonly (string | null)[] | null];
+    row: {  };
   };
   "update workspace_welcome_notes\n         set completed_at = case when $2::text is null then now() else null end,\n             failure_code = $2, attempted_at = now()\n         where workspace_id = $1 and completed_at is null": {
     values: readonly [string | null, string | null];
