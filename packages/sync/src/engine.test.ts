@@ -2906,7 +2906,7 @@ await test('a pass ends with its run', () => {
     hold: () => Promise.resolve(true),
     release: () => Promise.resolve(),
   };
-  const pass = startPass(run.signal, lease, stubOperations({}));
+  const pass = startPass(run.signal, lease, stubOperations({}), 0);
   assert.equal(pass.signal.aborted, false);
   run.abort();
   assert.equal(pass.signal.aborted, true);
@@ -3721,15 +3721,17 @@ await test('a save takes one pass though the queue reports its own writes', asyn
   await run.stop();
 });
 
-for (const [age, ms] of [
-  [20_000, 40_000],
-  [59_900, 1_000],
-  [60_000, 300_000],
+for (const [age, passMs, ms] of [
+  [20_000, 0, 40_000],
+  [20_000, 5_000, 35_000],
+  [59_900, 0, 1_000],
+  [58_000, 5_000, 1_000],
+  [60_000, 0, 300_000],
 ] as const)
-  await test(`a save that failed ${String(age)} ms ago gives a rest of ${String(ms)} ms`, async () => {
+  await test(`a save that failed ${String(age)} ms before a pass of ${String(passMs)} ms gives a rest of ${String(ms)} ms`, async () => {
     const store = new FakeStore();
     store.cursors.set(`${accountId}/${workspaceId}`, '5');
-    const now = Date.parse('2026-12-25T10:00:00.000Z');
+    let now = Date.parse('2026-12-25T10:00:00.000Z');
     const waits = (id: string, state: QueueEntry['state'], failedMs: number) =>
       store.enqueue({
         ...queuedEntry(id, `rev-${id}`, id, null, id),
@@ -3744,11 +3746,10 @@ for (const [age, ms] of [
       operations: stubOperations({
         commit: () =>
           Promise.resolve({ ok: true, value: accepted('failed', [], '5') }),
-        changes: (cursor) =>
-          Promise.resolve({
-            ok: true,
-            value: { changes: [], nextCursor: cursor },
-          }),
+        changes: async (cursor) => {
+          now += passMs;
+          return { ok: true, value: { changes: [], nextCursor: cursor } };
+        },
       }),
       clock: () => now,
       interval: () => 300_000,
