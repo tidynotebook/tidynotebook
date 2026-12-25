@@ -465,6 +465,26 @@ await test('a selection from the text above into a table keeps the table', () =>
   );
 });
 
+await test('new text over the text above and a cell has the caret after it', () => {
+  const doc = `Intro\n\n${aligned}`;
+  const to = doc.indexOf('a') + 1;
+  const rest = '\n|     | b   |\n| --- | --- |\n| 1   | 2   |';
+  const over = (from: number, insert: string, event: string): string =>
+    edited(`${doc}‸`, { from, to, insert }, event);
+  assert.equal(over(2, 'x', 'input.type'), `Inx‸${rest}`);
+  assert.equal(over(0, 'two words', 'input.paste'), `two words‸${rest}`);
+  const under = `${aligned}\n\n${doc}`;
+  const change = {
+    from: under.indexOf('\n\n') + 1,
+    to: under.lastIndexOf('a') + 1,
+    insert: 'xy',
+  };
+  assert.equal(
+    edited(`${under}‸`, change, 'input.type'),
+    `${aligned}\n\nxy‸${rest}`,
+  );
+});
+
 await test('a selection from a table into the text below keeps the table', () => {
   const doc = `${aligned}\n\nOutro`;
   assert.equal(
