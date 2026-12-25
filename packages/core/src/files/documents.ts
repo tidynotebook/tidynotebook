@@ -116,6 +116,63 @@ function updateStarts(
   return starts;
 }
 
+/** The restores of a changeset: each revision with the deletion that it ends. */
+export type TrashRestores = ReadonlyMap<string, string>;
+
+/**
+ * Separates the restores from Trash of one submission.
+ *
+ * A device that brings a note back from Trash names the deletion in
+ * `restoredFrom`, and it is also the parent. The deletion is no version that
+ * History can show, so the stored revision does not name it. The answer is
+ * read before a rebase, which replaces the parents.
+ */
+export function separateTrashRestores(revisions: readonly RevisionInput[]): {
+  readonly revisions: readonly RevisionInput[];
+  readonly restores: TrashRestores;
+} {
+  const restores = new Map<string, string>();
+  const separated = revisions.map((revision) => {
+    const { id, content, deleted, parents, restoredFrom } = revision;
+    if (
+      restoredFrom === null ||
+      deleted ||
+      content.kind !== 'markdown' ||
+      content.document.work.kind === 'text' ||
+      !parents.includes(restoredFrom)
+    )
+      return revision;
+    restores.set(id, restoredFrom);
+    return { ...revision, restoredFrom: null };
+  });
+  return { revisions: separated, restores };
+}
+
+/** The newest version of a note, and whether the note is in Trash with it. */
+type TrashState = { readonly revisionId: string; readonly inTrash: boolean };
+
+/**
+ * Whether one revision leaves its note in Trash.
+ *
+ * The text work of a device brings a note back, because the edit is the later
+ * write. A save with no work leaves it there, and so does work that the
+ * document already held: a duplicate never brings a note back. A restore
+ * brings it back only when the deletion that it names is still the newest
+ * version, so a late or repeated restore never undoes a later deletion. A
+ * restore from History and an import state what they want, and the workspace
+ * writes their text into the document rather than deciding from it.
+ */
+function staysInTrash(
+  { id, deleted }: RevisionInput,
+  before: TrashState | undefined,
+  isWorkspaceText: boolean,
+  newWork: boolean,
+  restores: TrashRestores,
+): boolean {
+  if (deleted || isWorkspaceText || before?.inTrash !== true) return deleted;
+  return !newWork && restores.get(id) !== before.revisionId;
+}
+
 /**
  * Applies the document work of every revision of one changeset.
  *
@@ -127,7 +184,14 @@ export async function acceptDocumentWork(
   stored: ReadonlyMap<string, StoredDocument>,
   heads: ReadonlyMap<string, HeadState>,
   revisions: readonly RevisionInput[],
+  restores: TrashRestores = new Map(),
 ): Promise<Result<AcceptedDocuments>> {
+  const trash = new Map<string, TrashState>(
+    [...heads].map(([fileId, { revisionId, deleted }]) => [
+      fileId,
+      { revisionId, inTrash: deleted },
+    ]),
+  );
   const working = new Map<string, StoredDocument>();
   /** The state vector of each note before this changeset touched it. */
   const vectorsBefore = new Map<string, Uint8Array>();
@@ -185,19 +249,19 @@ export async function acceptDocumentWork(
         ? settleTaskBoxes(service, before.bytes, applied.value)
         : applied;
     if (!result.ok) return result;
-    // Work that the document already held adds nothing. A save that repeats
-    // it is a duplicate, and a duplicate never brings a note back from Trash.
     const beforeObserved = service.observe(before.bytes);
     const newWork = !sameBytes(result.value.state, beforeObserved);
-    const head = heads.get(revision.fileId);
-    // The text work of a device brings a note back from Trash, and a save
-    // with no work leaves it there. A restore and an import state what they
-    // want, and the workspace writes their text into the document rather than
-    // deciding from it.
-    const deleted =
-      work.kind !== 'text' && head?.deleted === true && !revision.deleted
-        ? !newWork
-        : revision.deleted;
+    const deleted = staysInTrash(
+      revision,
+      trash.get(revision.fileId),
+      work.kind === 'text',
+      newWork,
+      restores,
+    );
+    trash.set(revision.fileId, {
+      revisionId: revision.id,
+      inTrash: deleted,
+    });
     const text = deleted ? '' : result.value.text;
     working.set(revision.fileId, {
       bytes: result.value.bytes,
@@ -207,9 +271,6 @@ export async function acceptDocumentWork(
     if (!covered.value) merged.add(revision.fileId);
     accepted.push({
       ...revision,
-      // Text work against a tombstone brings the note back: the edit is the
-      // later write, and the tombstone kept the document behind it. A
-      // duplicate update leaves the note in Trash.
       deleted,
       ...(work.kind === 'update' && newWork
         ? {

@@ -58,11 +58,16 @@ export function isShare(request: RoutedRequest, origin: string): boolean {
  * worker stands aside and the browser reports the lost connection itself.
  * The page of a legal document is a server document for the same reason, so the
  * worker stands aside for it too.
+ *
+ * A page can be of another build than the worker that takes it at the end of
+ * the first install. The worker stands aside for a part that its own build
+ * does not hold, so that page gets the part the way it did without a worker.
  */
 export function servedByWorker(
   request: RoutedRequest,
   origin: string,
   pinnedUrls: ReadonlySet<string>,
+  buildFiles: ReadonlySet<string>,
 ): boolean {
   const url = new URL(request.url);
   if (url.origin !== origin) return false;
@@ -74,7 +79,8 @@ export function servedByWorker(
     return false;
   if (request.mode === 'navigate') return true;
   if (request.method !== 'GET') return false;
-  if (isCacheableAsset(request, origin)) return true;
+  if (isCacheableAsset(request, origin))
+    return !url.pathname.startsWith('/assets/') || buildFiles.has(url.pathname);
   return pinnedUrls.has(url.href);
 }
 

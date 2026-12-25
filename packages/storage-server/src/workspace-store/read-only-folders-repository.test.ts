@@ -3,10 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import {
   addReadOnlyFolder,
+  commitChangeset,
   createWorkspace,
   deleteWorkspace,
   listReadOnlyFolders,
   removeReadOnlyFolder,
+  updateFileChangeset,
   type Actor,
 } from '@tidynotebook/core';
 import {
@@ -19,12 +21,15 @@ import {
   changeNote,
   changeNotes,
   movedNote,
+  newNote,
   refusalOf,
   restoreNote,
   rowsOf,
+  submission,
   textsOf,
   valueOf,
   writeNote,
+  type Note,
 } from '../../testing/content.ts';
 import { openTestDatabase, type TestDatabase } from '../../testing/database.ts';
 import { createDocumentService } from '../document-service.ts';
@@ -66,6 +71,11 @@ const marksOf = async (actor: Actor, workspaceId: string) =>
   valueOf(await listReadOnlyFolders(store, actor, workspaceId)).map(
     ({ path }) => path,
   );
+
+function writeNoteAs(writer: Actor, workspaceId: string, path: string) {
+  const input = newNote(workspaceId, path, 'Text');
+  return commitChangeset(store, writer, input, input.mutationId);
+}
 
 void test('a person who can write sets and removes a mark, and each member reads it', async () => {
   const { actor, app, workspaceId } = await owner();
@@ -128,6 +138,15 @@ void test('the limit counts only the marks of people, and each mark can go', asy
     await removeReadOnlyFolder(store, actor, workspaceId, 'n1'),
   );
   assert.equal(left.length, 1201);
+  const free = valueOf(
+    await removeReadOnlyFolder(store, actor, workspaceId, 'Work'),
+  );
+  assert.equal(free.length, 1200);
+  assert.ok(free.every(({ movedFrom }) => movedFrom === null));
+  assert.equal(
+    refusalOf(await addReadOnlyFolder(store, actor, workspaceId, 'Work')),
+    'read_only_folder_limit',
+  );
 });
 
 void test('a mark stays when a person removes the mark that it followed', async () => {
@@ -207,6 +226,77 @@ void test('a note that a person brings back below a mark has the mark at once', 
   );
 });
 
+/** Changes one note some times in one request, as a device without a connection does. */
+function changeInSteps(
+  writer: Actor,
+  workspaceId: string,
+  note: Note,
+  steps: readonly { readonly path: string; readonly deleted?: true }[],
+) {
+  const input = updateFileChangeset({
+    workspaceId,
+    fileId: note.fileId,
+    revisionId: randomUUID(),
+    expectedHead: note.head,
+    path: note.path,
+    content: {
+      kind: 'markdown',
+      document: { epoch: 1, observed: null, work: { kind: 'none' } },
+    },
+    deleted: false,
+    message: null,
+    ids: submission(),
+  });
+  const [base] = input.revisions;
+  if (base === undefined) throw new Error('The change has no revision.');
+  let parent = note.head;
+  const revisions = steps.map(({ path, deleted = false }, index) => {
+    const id = index === 0 ? base.id : randomUUID();
+    const restoredFrom = index === 0 ? note.head : null;
+    const one = { ...base, id, path, deleted, parents: [parent], restoredFrom };
+    parent = id;
+    return one;
+  });
+  const chain = { ...input, revisions };
+  return commitChangeset(store, writer, chain, chain.mutationId);
+}
+
+void test('an app cannot bring a note back from Trash through a marked folder', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const trash = async (path: string): Promise<Note> => {
+    const note = await writeNote(store, actor, workspaceId, path, 'Text');
+    const { revisions } = valueOf(
+      await changeNote(store, actor, workspaceId, note, 'delete'),
+    );
+    return movedNote(revisions, note);
+  };
+  const inside = await trash('Work/a.md');
+  const outside = await trash('b.md');
+  await mark(actor, workspaceId, 'Work');
+  const refused = async (
+    note: Note,
+    ...steps: Parameters<typeof changeInSteps>[3]
+  ) =>
+    assert.equal(
+      refusalOf(await changeInSteps(app, workspaceId, note, steps)),
+      'read_only_folder',
+    );
+  await refused(inside, { path: 'Work/a.md' });
+  await refused(inside, { path: 'Work/a.md' }, { path: 'a.md', deleted: true });
+  await refused(inside, { path: 'a.md' }, { path: 'a.md', deleted: true });
+  await refused(outside, { path: 'Work/b.md' }, { path: 'b.md' });
+  assert.deepEqual(await textsOf(database, workspaceId), {});
+
+  valueOf(await changeInSteps(app, workspaceId, outside, [{ path: 'b.md' }]));
+  const back = [{ path: 'Work/a.md' }, { path: 'Job/a.md' }];
+  valueOf(await changeInSteps(actor, workspaceId, inside, back));
+  assert.deepEqual(await textsOf(database, workspaceId), {
+    'b.md': 'Text',
+    'Job/a.md': 'Text',
+  });
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Work']);
+});
+
 void test('the mark follows a rename in parts, and no part is open to an app', async () => {
   const { actor, app, workspaceId } = await owner();
   const write = (path: string) =>
@@ -234,7 +324,42 @@ void test('the mark follows a rename in parts, and no part is open to an app', a
       path: 'Job/c.md',
     }),
   );
-  assert.deepEqual(await marksOf(actor, workspaceId), ['Job']);
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Work']);
+  assert.equal(
+    refusalOf(await writeNoteAs(app, workspaceId, 'Work/new.md')),
+    'read_only_folder',
+  );
+});
+
+void test('a mark that a person sets on a followed folder stays without a note', async () => {
+  const { actor, app, workspaceId } = await owner();
+  const one = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');
+  await writeNote(store, actor, workspaceId, 'Shared/b.md', 'Two');
+  await mark(actor, workspaceId, 'Work');
+  const moved = valueOf(
+    await changeNote(store, actor, workspaceId, one, {
+      text: 'One',
+      path: 'Job/a.md',
+    }),
+  );
+  assert.deepEqual(await mark(actor, workspaceId, 'Job'), [
+    { path: 'Job', movedFrom: null },
+    { path: 'Work', movedFrom: null },
+  ]);
+  valueOf(
+    await changeNote(
+      store,
+      actor,
+      workspaceId,
+      movedNote(moved.revisions, one),
+      { text: 'One', path: 'Shared/a.md' },
+    ),
+  );
+  assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'Work']);
+  assert.equal(
+    refusalOf(await writeNoteAs(app, workspaceId, 'Job/new.md')),
+    'read_only_folder',
+  );
 });
 
 void test('a refused save moves no mark', async () => {

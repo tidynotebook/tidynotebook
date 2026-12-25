@@ -5,7 +5,7 @@
  * lock, and each change of a mark takes that lock, so the marks stay true to
  * the end of the transaction and a save needs no statement for them.
  */
-import { and, asc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type {
   ReadOnlyFolder,
   ReadOnlyFolderRepository,
@@ -37,27 +37,32 @@ export function readOnlyFoldersRepository(
       return held;
     },
 
-    async addReadOnlyFolder({
-      path,
-      movedFrom,
-    }: ReadOnlyFolder): Promise<void> {
+    async addReadOnlyFolders(
+      folders: readonly ReadOnlyFolder[],
+    ): Promise<void> {
+      if (folders.length === 0) return;
       held = null;
-      await db
-        .insert(readOnlyFolders)
-        .values({ workspaceId, path, movedFrom })
-        .onConflictDoNothing();
+      await client.query(
+        `insert into read_only_folders (workspace_id, path, moved_from)
+         select $1, folder.path, folder.moved_from
+         from unnest($2::text[], $3::text[]) as folder(path, moved_from)
+         on conflict do nothing`,
+        [
+          workspaceId,
+          folders.map(({ path }) => path),
+          folders.map(({ movedFrom }) => movedFrom),
+        ],
+      );
     },
 
-    async removeReadOnlyFolder(path: string): Promise<void> {
+    async removeReadOnlyFolders(paths: readonly string[]): Promise<void> {
+      if (paths.length === 0) return;
       held = null;
-      await db
-        .delete(readOnlyFolders)
-        .where(
-          and(
-            eq(readOnlyFolders.workspaceId, workspaceId),
-            eq(readOnlyFolders.path, path),
-          ),
-        );
+      await client.query(
+        `delete from read_only_folders
+         where workspace_id = $1 and path = any($2::text[])`,
+        [workspaceId, paths],
+      );
     },
 
     async filesBelow(folders: readonly string[]) {

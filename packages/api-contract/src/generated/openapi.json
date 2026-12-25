@@ -8252,7 +8252,7 @@
       "post": {
         "operationId": "addReadOnlyFolder",
         "summary": "Mark a folder that apps can only read.",
-        "description": "Marks one folder and gives all marks after the change. A folder that has a mark keeps it. With `movedFrom`, the mark of a renamed empty folder goes to its new path. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
+        "description": "Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. With `movedFrom`, the mark of a renamed folder goes to its new path when the old folder has no file, also in Trash. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
         "tags": [
           "workspaces"
         ],
@@ -12504,7 +12504,7 @@
         }
       },
       "ReadOnlyFolderLimit": {
-        "description": "The workspace has 100 marked folders. The code is read_only_folder_limit.",
+        "description": "People marked 100 or more folders in the workspace. The code is read_only_folder_limit.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -20844,7 +20844,7 @@
               "null"
             ],
             "maxLength": 1024,
-            "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder."
+            "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
           }
         }
       },
@@ -20866,7 +20866,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "description": "The former path of a folder that has a mark and no note. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
+            "description": "The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
           }
         }
       },
@@ -21391,7 +21391,7 @@
                 "type": "null"
               }
             ],
-            "description": "The historic revision that this one restores, or null."
+            "description": "The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note."
           }
         }
       },

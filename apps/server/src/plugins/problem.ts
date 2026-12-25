@@ -492,7 +492,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   read_only_folder:
     'An app can only read the folder of this file. Nothing was changed. A person can change this for the folder in the application.',
   read_only_folder_limit:
-    'The workspace has 100 folders that apps can only read. Remove one before you add another.',
+    'The workspace has 100 or more folders that apps can only read. Remove the marks that you do not need, until fewer than 100 are left. Then mark this folder again.',
   mutation_reused:
     'That mutation identity was already used for another operation.',
   purged:

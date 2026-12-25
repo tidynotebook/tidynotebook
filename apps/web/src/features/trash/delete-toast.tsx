@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Toast } from '@tidynotebook/ui';
+import { useSession } from '../../app/session.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { restoreNote } from './restore-note.ts';
@@ -24,7 +25,8 @@ export function DeleteToast({
   readonly notice: DeleteNotice;
   readonly dismiss: () => void;
 }): ReactNode {
-  const store = useLocalStore();
+  const { store } = useLocalStore();
+  const accountId = useSession().account?.accountId ?? null;
   const navigate = useNavigate();
   const requestSync = useRequestSync();
   const [busy, setBusy] = useState(false);
@@ -106,9 +108,8 @@ export function DeleteToast({
       for (const item of notice.items) {
         if (current.restored.has(item.fileId)) continue;
         const outcome = await restoreNote(
-          notice.workspaceId,
+          { store, accountId, workspaceId: notice.workspaceId },
           item.fileId,
-          store.store?.deviceId ?? 'web-device',
         );
         if (!outcome.ok) {
           fail(outcome.message);

@@ -768,11 +768,7 @@ export {
   type TaskReminderSetting,
   type TaskOutcome,
 } from './tasks/commands.ts';
-export {
-  completionAdvancedDeadline,
-  reopenTask,
-  type CompletionChange,
-} from './tasks/lifecycle.ts';
+export * from './tasks/lifecycle.ts';
 export * from './tasks/complete.ts';
 export {
   taskDueState,
@@ -783,6 +779,7 @@ export {
   type TaskReminder,
 } from './tasks/model.ts';
 export { validTask } from './tasks/valid-task.ts';
+export { importedTaskId, isOccurrenceId } from './tasks/occurrence.ts';
 export {
   isRepeatRule,
   monthlyWeekdayOf,

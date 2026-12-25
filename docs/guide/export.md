@@ -140,8 +140,11 @@ sidebar, wait until the message goes away.
 
 ## Good to know
 
-- If you import an export again, you get your notes and pictures back. The
-  to-dos do not come back, because the app does not import them.
+- If you import an export again, you get your notes, pictures and open to-dos
+  back. Finished to-dos and to-dos from Trash stay out. A to-do that is in the
+  workspace already does not change, so you can import the same export two times.
+- A to-do of a person who is not in the workspace has no person after the import.
+  In a workspace with only you, it is yours.
 - One import can have up to 65,534 files and 4 GiB. If you have more, import one
   folder at a time.
 - A note can have up to 1 MB of text, and a picture up to 20 MB.

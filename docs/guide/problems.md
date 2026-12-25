@@ -131,7 +131,10 @@ the request was saved. A person can remove the mark in the application. See
 
 The workspace has too many marked folders.
 
-Remove the mark of a folder before you mark another one.
+A workspace can have 100 marks that people set. A mark that followed a note to
+a new folder does not count, but it counts after you remove the mark that it
+followed. Remove the marks that you do not need, until fewer than 100 are left.
+Then mark the folder again.
 
 ### `stale_head`
 

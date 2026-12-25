@@ -1,4 +1,4 @@
-/** What the queue does with a new note whose name another note already has. */
+/** What the queue does with a note whose name another note already has. */
 import { maxSegmentBytes } from '@tidynotebook/core';
 import type { PassFailures } from './failed-tries.ts';
 import type { LocalStore, QueueEntry } from './local-port.ts';
@@ -67,7 +67,10 @@ export type NamingQueue = {
   readonly pull: PullChanges;
 };
 
-/** The new notes of a refused request that can take another name. */
+/**
+ * The notes of a refused request that can take another name: a new note, and
+ * one that comes back from Trash. The server holds both at no path.
+ */
 function renamable(
   { ctx, failures }: NamingQueue,
   saves: readonly QueueEntry[],
@@ -75,11 +78,13 @@ function renamable(
 ): ReadonlyMap<string, string> {
   const paths = new Map<string, string>();
   for (const { input } of saves)
-    for (const { fileId, content, path } of input.revisions)
+    for (const { fileId, content, path, restoredFrom } of input.revisions)
       if (
         content.kind === 'markdown' &&
         problem.fileIds.includes(fileId) &&
-        (paths.has(fileId) || (input.expectedHeads[fileId] ?? null) === null)
+        (paths.has(fileId) ||
+          restoredFrom !== null ||
+          (input.expectedHeads[fileId] ?? null) === null)
       )
         paths.set(fileId, path);
   for (const [fileId, path] of paths)
@@ -92,7 +97,8 @@ function renamable(
 }
 
 /**
- * Gives each new note that the server refused for its name a free name.
+ * Gives each new or restored note that the server refused for its name a free
+ * name.
  *
  * A device chooses the name of a new note from the notes that it knows, so a
  * device that did not sync yet, or two devices with no connection, can choose

@@ -3574,7 +3574,7 @@ export const sharedDefinitions: JsonSchema = {
         "null"
       ],
       "maxLength": 1024,
-      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder."
+      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
     },
     "Shared230": {
       "type": "integer",
@@ -6188,7 +6188,7 @@ export const operations: readonly OperationEntry[] = [
             "type": "string",
             "minLength": 1,
             "maxLength": 1024,
-            "description": "The former path of a folder that has a mark and no note. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
+            "description": "The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request."
           }
         }
       },
@@ -6871,7 +6871,7 @@ export const operations: readonly OperationEntry[] = [
                       "type": "null"
                     }
                   ],
-                  "description": "The historic revision that this one restores, or null."
+                  "description": "The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note."
                 }
               }
             }

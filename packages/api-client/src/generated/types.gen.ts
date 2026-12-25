@@ -3216,7 +3216,7 @@ export type ReadOnlyFolder = {
      */
     path: string;
     /**
-     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder.
+     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed.
      */
     movedFrom: string | null;
 };
@@ -3230,7 +3230,7 @@ export type ReadOnlyFolderInput = {
      */
     path: string;
     /**
-     * The former path of a folder that has a mark and no note. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request.
+     * The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request.
      */
     movedFrom?: string;
 };
@@ -3463,7 +3463,7 @@ export type RevisionInput = {
      */
     message?: CheckpointMessage;
     /**
-     * The historic revision that this one restores, or null.
+     * The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note.
      */
     restoredFrom?: Uuid | null;
 };
@@ -14949,7 +14949,7 @@ export type AddReadOnlyFolderErrors = {
      */
     404: ProblemDetails;
     /**
-     * The workspace has 100 marked folders. The code is read_only_folder_limit.
+     * People marked 100 or more folders in the workspace. The code is read_only_folder_limit.
      */
     409: ProblemDetails;
     /**
