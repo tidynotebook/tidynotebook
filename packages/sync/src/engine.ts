@@ -59,7 +59,7 @@ import type { LocalStore } from './local-port.ts';
 import { startPass } from './engine-pass.ts';
 import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
-import { saveWaits, waitingWork } from './waiting-work.ts';
+import { msUntilNextSave, saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
 import { readServedProtocol } from './served-protocol.ts';
 import {
@@ -354,9 +354,7 @@ export function createSyncEngine(
     // every change of the queue, so a long writing session held one live
     // timer and one live listener for each early wake.
     const own = new AbortController();
-    const stopEarly = (): void => {
-      own.abort();
-    };
+    const stopEarly = (): void => own.abort();
     // A signal that already aborted fires no listener, so the run signal is
     // read as well as listened to. Without that read the sleep would wait on
     // a signal that never aborts and the run would never return.
@@ -384,6 +382,9 @@ export function createSyncEngine(
       signal.removeEventListener('abort', stopEarly);
     }
   }
+
+  const untilSave = (): Promise<number> =>
+    msUntilNextSave(local, accountId, workspaceId, clock());
 
   /** A failed pass uses the polling rest even with a live notice stream. */
   function retryRest(signal: AbortSignal): Promise<boolean> {
@@ -597,7 +598,7 @@ export function createSyncEngine(
           if (
             !(await (pulled === 'deferred' || pushed !== 'done' || stuck
               ? retryRest(signal)
-              : rest(interval(), signal)))
+              : rest(Math.min(interval(), await untilSave()), signal)))
           )
             return;
         } catch (error: unknown) {
