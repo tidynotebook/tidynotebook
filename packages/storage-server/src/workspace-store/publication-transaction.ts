@@ -20,6 +20,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
 import { OperationalError } from '@tidynotebook/core';
 import { isPoolQueryFailure } from '../pool.ts';
+import { nameTransaction } from '../transaction-identity.ts';
 import { assertUuid, operational, postgresFailure } from './errors.ts';
 
 /** The SQLSTATE that PostgreSQL answers for a write in a read-only transaction. */
@@ -31,14 +32,14 @@ export type PublicationSession = {
   readonly db: NodePgDatabase;
   /**
    * Sets the owner account of the opened link as the identity of this
-   * transaction.
+   * transaction, and names the workspace of the link.
    *
    * The setting is transaction local, so it disappears at commit or rollback
    * and cannot reach the next user of a pooled connection. One transaction
    * opens one link, so a second account is a defect of the caller and is
    * refused.
    */
-  adoptOwner(accountId: string): Promise<void>;
+  adoptOwner(accountId: string, workspaceId: string): Promise<void>;
 };
 
 /** Builds the repository of the reader path over one open transaction. */
@@ -50,7 +51,7 @@ function openSession(client: pg.PoolClient): PublicationSession {
   return {
     client,
     db: drizzle({ client }),
-    async adoptOwner(accountId: string): Promise<void> {
+    async adoptOwner(accountId: string, workspaceId: string): Promise<void> {
       assertUuid(accountId, 'the owner of a published link');
       if (owner === accountId) return;
       if (owner !== null) {
@@ -59,9 +60,7 @@ function openSession(client: pg.PoolClient): PublicationSession {
           'Tidy Notebook: one published read opens one link, so it adopts one owner.',
         );
       }
-      await client.query("select set_config('notesapp.account_id', $1, true)", [
-        accountId,
-      ]);
+      await client.query(nameTransaction, [accountId, workspaceId]);
       owner = accountId;
     },
   };

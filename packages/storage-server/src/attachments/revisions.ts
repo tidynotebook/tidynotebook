@@ -6,6 +6,7 @@ import {
   stagingKey,
   type ObjectStore,
 } from '../object-store/index.ts';
+import { nameTransaction } from '../transaction-identity.ts';
 import { operational } from '../workspace-store/errors.ts';
 import { WorkspaceUnavailableError } from '../workspace-store/index.ts';
 import { isDigest, isUuid } from './identifiers.ts';
@@ -199,12 +200,12 @@ export function attachmentRevisions(
         }
         // The row policies of the attachment tables read the identity of the
         // transaction, which is the owner of this one link from here on. The
-        // setting is transaction local, so it reaches no later user of the
+        // settings are transaction local, so they reach no later user of the
         // pooled connection.
-        await client.query(
-          "select set_config('notesapp.account_id', $1, true)",
-          [row.owner_account_id],
-        );
+        await client.query(nameTransaction, [
+          row.owner_account_id,
+          workspaceId,
+        ]);
         revision = await revisionMetadata(client, workspaceId, revisionId);
         await client.query('commit');
       } catch (error) {

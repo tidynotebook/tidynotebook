@@ -1021,7 +1021,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/task-archive.ts",
       "match": "async function `openTaskArchive`",
-      "size": 192
+      "size": 188
     },
     {
       "rule": "max-lines-per-function",

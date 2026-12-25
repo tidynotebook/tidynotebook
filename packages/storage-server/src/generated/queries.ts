@@ -1128,8 +1128,8 @@ export type Queries = {
     values: readonly [string | null];
     row: { scope: string; version: string; keyMarker: string | null; uploadIdMarker: string | null; clientOrder: boolean; };
   };
-  "select set_config('notesapp.account_id', $1, true)": {
-    values: readonly [string | null];
+  "select set_config('notesapp.account_id', $1, true), set_config('notesapp.workspace_id', $2, true)": {
+    values: readonly [string | null, string | null];
     row: { set_config: string | null; };
   };
   "select set_config('notesapp.operator', 'on', true)": {

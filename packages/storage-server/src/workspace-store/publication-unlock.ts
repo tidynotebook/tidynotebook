@@ -32,6 +32,7 @@ import {
 } from '@tidynotebook/core';
 import { isSecretDigest, parsePublicationRow } from './publication-row.ts';
 import { isPoolQueryFailure } from '../pool.ts';
+import { nameTransaction } from '../transaction-identity.ts';
 import { assertUuid, operational } from './errors.ts';
 
 /** What one unlock attempt carries. */
@@ -123,8 +124,9 @@ async function attemptUnlock(
   const stopped = linkRefusalCause(open.link, attempt.now.getTime());
   if (stopped !== null) return refuse(stopped);
   assertUuid(open.ownerAccountId, 'the owner of a published link');
-  await client.query("select set_config('notesapp.account_id', $1, true)", [
+  await client.query(nameTransaction, [
     open.ownerAccountId,
+    open.link.workspaceId,
   ]);
   const stored = await client.query(
     'select password_digest from public.publications where workspace_id = $1 and id = $2',

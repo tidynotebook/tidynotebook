@@ -11,6 +11,7 @@ import {
   type ArchiveBackend,
   type StartRecovery,
 } from '../task-archive.ts';
+import { nameTransaction } from '../transaction-identity.ts';
 import { operational } from '../workspace-store/errors.ts';
 import { WorkspaceUnavailableError } from '../workspace-store/index.ts';
 
@@ -80,9 +81,7 @@ export function workspaceClients(
           options.archiveFence,
         );
       signal?.throwIfAborted();
-      await client.query("select set_config('notesapp.account_id', $1, true)", [
-        actor.accountId,
-      ]);
+      await client.query(nameTransaction, [actor.accountId, workspaceId]);
       signal?.throwIfAborted();
       if (!options.readOnly)
         await withWorkspaceLockAllowance(client, () =>
