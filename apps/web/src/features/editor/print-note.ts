@@ -9,6 +9,7 @@ import {
   paletteNames,
 } from '../../diagram/frame.ts';
 import { createAttachmentLoader } from '../../lib/attachment-content.ts';
+import { cleanPictureBlob } from '../../lib/clean-picture.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   drawsDiagram,
@@ -109,7 +110,8 @@ export async function printNote(
 ): Promise<void> {
   input.signal.throwIfAborted();
   const owned = new Map<string, OwnedUrl>();
-  const loader = createAttachmentLoader(input.workspaceId);
+  // A PDF keeps the data of its pictures, and it often goes to other people.
+  const loader = createAttachmentLoader(input.workspaceId, cleanPictureBlob);
   const attachmentSignal = AbortSignal.any([
     input.signal,
     AbortSignal.timeout(imageWaitMs),
