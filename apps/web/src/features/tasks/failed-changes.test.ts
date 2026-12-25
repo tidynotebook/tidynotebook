@@ -368,6 +368,25 @@ async function setUp(
   };
 }
 
+for (const isRead of [true, false])
+  await test(`a save from a screen that ${isRead ? 'showed' : 'did not show'} the stored words of a failed change`, async (t) => {
+    const app = await setUp(t);
+    const older = await app.seen();
+    await app.edit('one', { title: 'one' });
+    await app.park('one', 'stores');
+    await app.feed();
+    const editor = isRead ? await app.seen() : older;
+    assert.equal(editor.title, isRead ? 'one' : 'Old title');
+    await app.applyAgain('one');
+    await app.edit('two', { title: 'two' }, undefined, editor);
+    for (let pass = 0; pass < 3; pass += 1) await app.push();
+    assert.equal(app.server.task.title, isRead ? 'two' : 'one');
+    assert.deepEqual(
+      await app.refusals(),
+      isRead ? [] : [['two', 'field_conflict']],
+    );
+  });
+
 await test('words that wait behind a parked change stay on the screen', async (t) => {
   const { edit, park, seen, server, discard, push, refusals } = await setUp(t);
   await edit('one', { title: 'one' });
@@ -829,10 +848,16 @@ async function randomDay(
       if (answer.kind === 'applied' && writes !== before)
         for (const field of fields) {
           const hidden = task.own.get(before[field] ?? 0);
+          // A failed change can be on the server, and then the editor showed
+          // the value of it with no waiting change.
+          const isValueShown =
+            JSON.stringify(own.before[field]) ===
+            JSON.stringify(hidden?.fields[field]);
           assert.ok(
             before[field] === writes[field] ||
               !hidden ||
-              !own.unseen?.has(hidden.id),
+              !own.unseen?.has(hidden.id) ||
+              isValueShown,
             'an older screen replaced own words that it did not show',
           );
         }
@@ -1144,7 +1169,10 @@ await test('random work with failures loses and replaces no words', async (t) =>
     ...[5208, 10484, 20495, 50300, 50417, 51703],
   ])
     await t.test(`seed ${String(seed)}`, (day) => randomDay(day, seed));
-  for (let seed = 1; seed <= seeds; seed += 1)
+  for (const seed of [
+    ...Array.from({ length: seeds }, (_, day) => day + 1),
+    202978,
+  ])
     await t.test(`seed ${String(seed)} with all fields`, (day) =>
       randomDay(day, seed, true),
     );
