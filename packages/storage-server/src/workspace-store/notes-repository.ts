@@ -94,7 +94,7 @@ export function notesRepository(
       const rows = await db
         .select({
           id: files.id,
-          head: files.headRevisionId,
+          revisionId: files.headRevisionId,
           kind: files.kind,
           path: files.path,
           deleted: files.deleted,
@@ -106,16 +106,10 @@ export function notesRepository(
             inArray(files.id, [...wanted]),
           ),
         );
-      for (const row of rows) {
+      for (const { id, revisionId, ...state } of rows) {
         // A file row without a head holds no accepted revision, so it has no
         // head state and stays absent from the answer.
-        if (row.head === null) continue;
-        result.set(row.id, {
-          revisionId: row.head,
-          kind: row.kind,
-          path: row.path,
-          deleted: row.deleted,
-        });
+        if (revisionId !== null) result.set(id, { revisionId, ...state });
       }
       return result;
     },

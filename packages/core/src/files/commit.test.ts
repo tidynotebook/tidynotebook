@@ -139,6 +139,7 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
                 fileId,
                 {
                   revisionId: file.headRevisionId,
+                  kind: file.kind,
                   path: file.path,
                   deleted: file.deleted,
                 },
