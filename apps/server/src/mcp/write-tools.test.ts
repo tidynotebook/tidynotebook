@@ -796,8 +796,10 @@ await test('identity and probe depend only on canonical input and grant, never o
   assert.deepEqual(query, { digest: probe });
 });
 /** One note that keeps its receipts and versions, as the server does. */
-function savingNote(sourceText: string) {
-  const receipts = new Set<unknown>();
+function savingNote(
+  sourceText: string,
+  receipts: Set<unknown> = new Set<unknown>(),
+) {
   const versions = new Map<unknown, string>();
   let clock = 0;
   let current = noteHead(sourceText);
@@ -823,7 +825,7 @@ function savingNote(sourceText: string) {
         : { status: 200, body: { serverTime } };
     }
     if (id === 'getFile') return { status: 200, body: current };
-    if (id === 'appendToNote') {
+    if (id === 'appendToNote' || id === 'appendToDailyNote') {
       const { mutationId, revisionId } = record(request?.body);
       assert.ok(typeof revisionId === 'string');
       assert.ok(!versions.has(revisionId), 'a revision ID is used only once');
@@ -866,10 +868,14 @@ function savingNote(sourceText: string) {
     },
     async send(name: string, input: Record<string, unknown>) {
       const answer = await tool(name).run(
-        { workspaceId, fileId, ...input },
+        {
+          workspaceId,
+          ...(input.daily === undefined ? { fileId } : {}),
+          ...input,
+        },
         { grantId, call },
       );
-      assert.equal(answer.isError, undefined, JSON.stringify(answer));
+      if (answer.isError === true) return JSON.stringify(answer.content);
       return record(answer.structuredContent).changed;
     },
   };
@@ -920,6 +926,63 @@ await test('the same change with a newer version and the same request ID is save
       assert.equal(await note.send(name, last), true);
       assert.equal(note.text(), 'List without it\n- milk\n- milk');
     }
+});
+await test('a used request ID refuses another input and saves nothing', async () => {
+  const patch = (text: string) => ({
+    changes: [{ operation: 'insert_at_end', text }],
+  });
+  for (const [name, first, second] of [
+    ['append_to_note', { text: 'one' }, { text: 'two' }],
+    ['append_to_note', { text: 'one' }, { text: 'one', heading: '# List' }],
+    ['patch_note', patch('one'), patch('two')],
+    ['append_to_note', { daily: {}, text: 'one' }, { daily: {}, text: 'two' }],
+    [
+      'append_to_note',
+      { daily: { date: '2030-01-01' }, text: 'one' },
+      { daily: { date: '2030-01-02' }, text: 'one' },
+    ],
+  ] as const) {
+    const requestId = randomUUID();
+    const note = savingNote('# List\n');
+    assert.equal(await note.send(name, { ...first, requestId }), true);
+    const saved = note.text();
+    assert.match(
+      String(await note.send(name, { ...second, requestId })),
+      /already used for different input.*nothing was saved.*new request ID/,
+    );
+    assert.equal(note.text(), saved);
+    assert.equal(
+      await note.send(name, { ...second, requestId: randomUUID() }),
+      true,
+    );
+  }
+});
+await test('a retry is known after the note changed and lost the added text', async () => {
+  for (const [name, change] of [
+    ...sameChange,
+    ['append_to_note', { daily: {}, text: '- milk' }],
+  ] as const) {
+    const requestId = randomUUID();
+    const note = savingNote('List');
+    assert.equal(await note.send(name, { ...change, requestId }), true);
+    note.write('Another text');
+    assert.equal(await note.send(name, { ...change, requestId }), false);
+    assert.equal(note.text(), 'Another text');
+  }
+});
+await test('a receipt of an earlier server still counts as a retry', async () => {
+  const requestId = randomUUID();
+  const receipts = new Set<unknown>([
+    toolMutationId(grantId, 'append_to_note', {
+      workspaceId,
+      daily: true,
+      requestId,
+    }),
+  ]);
+  const note = savingNote('List', receipts);
+  const change = { daily: {}, requestId, text: '- milk' };
+  assert.equal(await note.send('append_to_note', change), false);
+  assert.equal(note.text(), 'List');
 });
 await test('another change with the same request ID and a version is saved', async () => {
   const requestId = randomUUID();
@@ -1149,6 +1212,7 @@ await test('an append to a daily note sends its date and explains a refused one'
         call: async (id, request) => {
           if (id === 'getMutationReceipt')
             return { status: 200, body: { status: 'absent' } };
+          if (id === 'getRevision') return { status: 404, body: {} };
           if (id === 'getDailyNoteSettings')
             return { status: 200, body: settings };
           if (id === 'listFiles') return { status: 200, body: { files: [] } };
