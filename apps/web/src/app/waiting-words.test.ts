@@ -40,17 +40,24 @@ async function openTab(
   let announced = 0;
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
-  // The lock of an open note is not free, so the job stops at each note.
+  let editor: PromiseWithResolvers<void> | null = null;
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
     value: {
-      request: async () => {
-        asked += 1;
+      request: async (
+        _name: string,
+        { ifAvailable }: LockOptions,
+        run: (lock: object | null) => unknown,
+      ) => {
+        if (!ifAvailable) await editor?.promise;
+        else asked += 1;
+        await run(ifAvailable && editor ? null : {});
       },
     },
   });
   const fake: unknown = {
     waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
+    readCachedNote: async () => null,
     // The last step of the job.
     unlistedNotes: async () => {
       endJob();
@@ -147,6 +154,15 @@ async function openTab(
       await new Promise((resolve) => setTimeout(resolve, 100));
       return asked;
     },
+    /** Opens the note in an editor. The answer closes it. */
+    edit: () => {
+      const open = (editor = Promise.withResolvers<void>());
+      return async (): Promise<void> => {
+        editor = null;
+        open.resolve();
+        await settled();
+      };
+    },
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
       whileHeld = event;
@@ -183,6 +199,18 @@ await test('a workspace that is not open sends only the words that a server lost
   assert.equal(await tab.inBackground('current', 'current'), 0);
   assert.equal(await tab.inBackground('returns', 'current'), 1);
   assert.equal(await tab.inBackground('current'), 1);
+});
+
+await test('returned words of an open note go when it closes', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: true });
+  const place = { accountId: 'me', workspaceId: 'area' };
+  const close = tab.edit();
+  assert.equal(await tab.inBackground('returns', 'current'), 1);
+  assert.equal(await tab.inBackground('current'), 1);
+  assert.equal(returnedWordsWait(place), true);
+  await close();
+  assert.equal(await tab.inBackground('current'), 2);
+  assert.equal(returnedWordsWait(place), false);
 });
 
 await test('returned words wait for a tab that has the right to send', async (t) => {
