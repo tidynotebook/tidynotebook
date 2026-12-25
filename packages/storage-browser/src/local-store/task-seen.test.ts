@@ -206,7 +206,7 @@ await test('a number that an earlier version moved after an answer goes back bef
 await test('the undo of an earlier version saw what its change saw', async (t) => {
   const { old, answer, named } = await setUp(t);
   await old('one', 5, { title: 'one' });
-  await old('undo', 5, { title: 'Title' }, { follows: 'one' });
+  await old('undo', 5, { title: 'Title' }, { follows: 'one', unseen: ['one'] });
   await old('two', 7, { title: 'two' });
   await answer(6);
   await answer(7);
