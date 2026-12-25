@@ -12,14 +12,14 @@
     "read_notes": "59a96194cab9e133",
     "create_note": "8c5da08f2b1e2a53",
     "edit_note": "efa6e3f27ccc190d",
-    "move_note": "640913dbe5b7fa02",
+    "move_note": "9600974a909c7bd6",
     "move_note_to_trash": "acd5c7d2b880725a",
     "delete_note": "a6a09ce29350de1c",
     "append_to_note": "b6063d55ab0878bc",
     "patch_note": "82541e69748b6982",
     "list_tasks": "e62183c5ef74be2e",
-    "create_task": "047fc84410cbea9b",
-    "update_task": "ca8eb742a59f4b62",
+    "create_task": "8b6a4b70a35a76da",
+    "update_task": "00204f68b114a083",
     "complete_task": "2361b3968fd9bea3",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
@@ -153,7 +153,7 @@
     },
     "task-top-priority": {
       "digest": "e6c5cec53a77c28a",
-      "passed": 2
+      "passed": 3
     },
     "task-clear-deadline": {
       "digest": "e9b150abd23ece4d",
@@ -188,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "0b65664850447e47"
+  "seal": "208f58f02fad0bf1"
 }
