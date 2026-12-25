@@ -1,5 +1,5 @@
 {
-  "id": "04251d17-a8d3-49fc-8dc5-c3324becb6d5",
+  "id": "da59407c-075a-452d-a116-0270e206f52d",
   "prevId": "bac231f7-148a-42d2-81d4-0a8258e1455b",
   "version": "7",
   "dialect": "postgresql",
@@ -7732,6 +7732,16 @@
           "type": "tsvector",
           "primaryKey": false,
           "notNull": true
+        },
+        "names": {
+          "name": "names",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "ts_filter(terms, '{a,b}')",
+            "type": "stored"
+          }
         }
       },
       "indexes": {
@@ -7869,38 +7879,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "in_doubt": {
-          "name": "in_doubt",
-          "type": "boolean",
+        "notes": {
+          "name": "notes",
+          "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": true
         }
       },
-      "indexes": {
-        "search_words_in_doubt_idx": {
-          "name": "search_words_in_doubt_idx",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "word",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"search_words\".\"in_doubt\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "search_words_workspace_id_workspaces_id_fk": {
           "name": "search_words_workspace_id_workspaces_id_fk",
