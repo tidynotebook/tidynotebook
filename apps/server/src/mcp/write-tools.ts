@@ -569,7 +569,7 @@ const moveNote = writeTool(
   {
     name: 'move_note',
     description:
-      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. Reports an occupied path without overwriting a note.',
+      'Move or rename a note by workspaceId, fileId and current version. Give the destination path. This can add the note to or remove it from a published folder link. When the last notes leave a published folder, its link can go with them to the new folder. Reports an occupied path without overwriting a note.',
     inputSchema: objectSchema({ ...noteInput, path: pathSchema }, [
       ...noteKeys,
       'path',
