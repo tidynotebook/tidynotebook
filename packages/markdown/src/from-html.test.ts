@@ -123,7 +123,7 @@ const cases: readonly (readonly [string, string, string])[] = [
   [
     'an amount is no formula, and two equals signs are no mark',
     'Cost $5/day or US$10, A$B and a ==b== c',
-    'Cost \\$5/day or US\\$10, A\\$B and a \\==b\\== c\n',
+    'Cost $5/day or US$10, A\\$B and a ==b\\== c\n',
   ],
   [
     'a line at the start opens no properties, and a comment goes away',

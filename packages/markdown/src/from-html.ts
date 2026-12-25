@@ -67,10 +67,22 @@ function converted(html: string): string {
     extensions: [
       gfmToMarkdown({ tablePipeAlign: false }),
       {
-        // The parser of a note reads a formula and a highlight too.
+        // The parser of a note reads a formula and a highlight too. Only the
+        // signs that can end one need a backslash, so a price has none.
         unsafe: [
-          { character: '$', after: '\\S', inConstruct: 'phrasing' },
-          { character: '=', after: '=', inConstruct: 'phrasing' },
+          {
+            character: '$',
+            before: '[^\\s$]',
+            after: '\\D',
+            inConstruct: 'phrasing',
+          },
+          { character: '$', after: '\\$', inConstruct: 'phrasing' },
+          {
+            character: '=',
+            before: '[^\\s=]',
+            after: '=',
+            inConstruct: 'phrasing',
+          },
         ],
         handlers: {
           // Two spaces are not visible in the note, and a backslash is.
