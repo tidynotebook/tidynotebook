@@ -11,8 +11,7 @@ import { useSession } from '../app/session.ts';
 import { useTheme } from '../app/theme.ts';
 import { useWorkspace } from '../app/workspace.ts';
 import { useOpenPortal } from '../features/accounts/open-portal.ts';
-import { today } from '../features/daily-notes/account-day.ts';
-import { useDailyNotes } from '../features/daily-notes/daily-notes-context.ts';
+import { useOpenToday } from '../features/daily-notes/use-open-today.ts';
 import { useCreateNote } from '../features/notes/new-note.tsx';
 import { taskOfAddress } from '../features/tasks/task-path.ts';
 import { useCloseTask } from '../features/tasks/use-close-task.ts';
@@ -207,7 +206,6 @@ export function useShellFrame(workspaceId: string) {
   });
 
   const newNote = useCreateNote(store, accountId, workspaceId);
-  const daily = useDailyNotes();
   const theme = useTheme();
   const newFolder = (parent: string) =>
     openDialog({ kind: 'new-folder', parent });
@@ -215,8 +213,7 @@ export function useShellFrame(workspaceId: string) {
     go: (path) => void navigate(path),
     newNote: newNote.create,
     newFolder,
-    openToday: () =>
-      void daily.open(today(account?.preferences.tasks?.timeZone)),
+    openToday: useOpenToday(accountId, workspaceId),
     toggleFavourite: useToggleFavouriteNote(),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,
