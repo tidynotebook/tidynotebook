@@ -85,26 +85,47 @@ function openShared() {
   };
 }
 
-await test('a link to a workspace without access says so after the server answered', async () => {
-  const { list, text, link, close } = openShared();
-  list('own');
-  assert.doesNotMatch(text(), /You cannot open this workspace/);
-  list('own');
-  await act(async () => {
+/** Loads the page that the frame asks for when a list has no access. */
+const loadRefusal = () =>
+  act(async () => {
     await import('./no-workspace-access.tsx');
   });
+
+await test('a link to a workspace without access says so after the server answered', async () => {
+  page.sessionStorage.clear();
+  const { list, text, link, close } = openShared();
+  list('own');
+  await loadRefusal();
+  assert.doesNotMatch(text(), /You cannot open this workspace/);
+  list('own');
+  await loadRefusal();
   assert.match(text(), /You cannot open this workspace/);
   assert.match(document.title, /^You cannot open this workspace/);
   assert.equal(link(), '/w/own');
   close();
 });
 
-await test('a person who loses the open workspace goes to their own notes', () => {
+await test('a person who loses the open workspace goes to their own notes', async () => {
+  page.sessionStorage.clear();
   const { list, text, close } = openShared();
   list('own', 'shared');
   assert.equal(text(), 'Notes of shared');
   list('own');
   list('own');
+  await loadRefusal();
   assert.equal(text(), 'Notes of own');
   close();
+});
+
+await test('the next account of a tab does not get a refusal for the address of the last one', async () => {
+  page.sessionStorage.clear();
+  const last = openShared();
+  last.list('own', 'shared');
+  last.close();
+  const next = openShared();
+  next.list('own');
+  next.list('own');
+  await loadRefusal();
+  assert.equal(next.text(), 'Notes of own');
+  next.close();
 });

@@ -36,7 +36,7 @@ import {
  * state and the browser storage live in `app.tsx`. This module is the screen.
  */
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
 import { useSession } from '../app/session.ts';
@@ -48,6 +48,7 @@ import {
 } from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { actionIcon } from './action-icons.tsx';
+import { keepOpenAddress } from './open-address.ts';
 import { useOpenSettings } from './open-settings.ts';
 import { StartupScreen } from './startup-screen.ts';
 import { WorkspaceMark } from './workspace-mark.tsx';
@@ -153,8 +154,8 @@ function WorkspaceStatus({
  * `revision` is for.
  *
  * A workspace that is still unknown after the answer shows the page without
- * access. When this frame had that workspace open, the person left it or lost
- * it now, and goes to the workspace they chose.
+ * access. When this tab had the address open, the person left the workspace or
+ * another account signed in, and they go to the workspace they chose.
  */
 export function RequireCurrentWorkspace({
   workspaceId,
@@ -170,7 +171,7 @@ export function RequireCurrentWorkspace({
     readonly revision: number;
   } | null>(null);
 
-  const [opened, setOpened] = useState<string | null>(null);
+  const { pathname } = useLocation();
 
   const ready = state.status === 'ready';
   const member = ready && isMemberOf(state.workspaces, workspaceId);
@@ -180,7 +181,7 @@ export function RequireCurrentWorkspace({
     if (!ready || member) {
       if (member) {
         remember(workspaceId);
-        setOpened(workspaceId);
+        keepOpenAddress(pathname);
         if (asked !== null) setAsked(null);
       }
       return;
@@ -188,7 +189,7 @@ export function RequireCurrentWorkspace({
     if (asked?.workspaceId === workspaceId) return;
     setAsked({ workspaceId, revision });
     reload();
-  }, [ready, member, workspaceId, revision, asked, remember, reload]);
+  }, [ready, member, workspaceId, pathname, revision, asked, remember, reload]);
 
   if (member) return children;
   if (state.status === 'error')
@@ -197,9 +198,7 @@ export function RequireCurrentWorkspace({
     // Only a completed server list can exclude a workspace. A failed read
     // may still let a known workspace open from this device's cache.
     if (state.serverRevision > asked.revision)
-      return opened === workspaceId ? (
-        <Navigate to={`/w/${state.workspaceId}`} replace />
-      ) : (
+      return (
         <Suspense fallback={<StartupScreen />}>
           <NoWorkspaceAccess home={state.workspaceId} />
         </Suspense>
