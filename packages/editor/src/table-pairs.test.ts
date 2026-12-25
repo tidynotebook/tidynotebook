@@ -1,0 +1,104 @@
+/**
+ * Two people edit one table at the same time.
+ *
+ * Each case makes random tables, lets two sessions edit the same start text,
+ * and brings the second edit into the first session. The result must stay a
+ * table: with one cell too many in the dash line, all rows become plain text.
+ */
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { EditorState } from '@codemirror/state';
+import {
+  openDocumentSession,
+  startDocument,
+} from '@tidynotebook/note-document';
+import { editorBinding } from '@tidynotebook/note-document/editor-bridge';
+import { seededRandom } from '../../markdown/test-data/random.ts';
+import { noteMarkdown, parsedWhole } from './language.ts';
+import {
+  type TableEdit,
+  addColumnEdit,
+  addRowEdit,
+  removeColumnEdit,
+  tableAt,
+  tableEditSpec,
+  writeTable,
+} from './table-grid.ts';
+
+const words = ['', 'a', 'bcd', 'efgh ij', 'a much longer cell'] as const;
+
+const stateOf = (text: string): EditorState =>
+  parsedWhole(EditorState.create({ doc: text, extensions: [noteMarkdown()] }));
+
+function randomTable(
+  random: ReturnType<typeof seededRandom>,
+  padded: boolean,
+): string {
+  const columns = 2 + random.below(4);
+  const header = Array.from({ length: columns }, (_, index) => `H${index}`);
+  const body = Array.from({ length: 2 + random.below(6) }, () =>
+    header.map(() => random.pick(words)),
+  );
+  if (padded)
+    return writeTable({
+      alignments: header.map(() => null),
+      header,
+      body,
+      lead: '',
+    }).text;
+  return [header, header.map(() => '---'), ...body]
+    .map((cells) => `| ${cells.join(' | ')} |`)
+    .join('\n');
+}
+
+function edited(
+  start: Uint8Array,
+  state: EditorState,
+  edit: TableEdit,
+  pos: number,
+): Uint8Array {
+  const spec = tableEditSpec(state, edit, pos);
+  assert.ok(spec);
+  const session = openDocumentSession(start);
+  const { text } = editorBinding(session);
+  let moved = 0;
+  state.update(spec).changes.iterChanges((from, to, _fromB, _toB, insert) => {
+    if (to > from) text.delete(from + moved, to - from);
+    if (insert.length > 0) text.insert(from + moved, insert.toString());
+    moved += insert.length - (to - from);
+  });
+  const update = session.encode();
+  session.destroy();
+  return update;
+}
+
+const pairs: readonly (readonly [string, TableEdit, TableEdit])[] = [
+  ['add row and add row', addRowEdit, addRowEdit],
+  ['add column and add row', addColumnEdit, addRowEdit],
+  ['add column and add column', addColumnEdit, addColumnEdit],
+  ['delete column and add row', removeColumnEdit, addRowEdit],
+];
+
+for (const [name, first, second] of pairs)
+  for (const padded of [true, false])
+    test(`${name} of two people keep a table ${padded ? 'with' : 'without'} padding`, () => {
+      const random = seededRandom(5);
+      for (let round = 0; round < 60; round++) {
+        const source = `T\n\n${randomTable(random, padded)}\n\nEnd`;
+        const state = stateOf(source);
+        const spots = (tableAt(state, 3)?.rows ?? [])
+          .filter((row) => row.kind !== 'delimiter')
+          .flatMap((row) => row.cells.map((cell) => cell.textFrom));
+        const start = startDocument(source);
+        const session = openDocumentSession(
+          edited(start, state, first, random.pick(spots)),
+        );
+        session.applyRemote(edited(start, state, second, random.pick(spots)));
+        const merged = session.text();
+        session.destroy();
+        assert.ok(
+          tableAt(stateOf(merged), merged.indexOf('|')),
+          `round ${round}\n${source}\n=>\n${merged}`,
+        );
+      }
+    });

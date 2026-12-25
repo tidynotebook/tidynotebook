@@ -579,6 +579,34 @@ function pairedTableParts<T extends TableTextPart>(
   return pairs;
 }
 
+/**
+ * The cells of the delimiter row with their new cells: the same columns that
+ * pair in the header. A diff of dashes of different length can add one cell and
+ * remove one, and after two people do this the table is plain text. The ends of
+ * the last cells pair too: when one person removes the last column, the dashes
+ * that another person adds to it join the cell before it, not a new cell.
+ */
+function delimiterPairs(
+  [oldHeader, oldRow]: readonly TableTextRow[],
+  [newHeader, newRow]: readonly TableTextRow[],
+): readonly [TableTextPart, TableTextPart][] {
+  const before = oldHeader?.cells ?? [];
+  const after = newHeader?.cells ?? [];
+  const pairs = pairedTableParts(before, after).map(
+    ([left, right]) =>
+      [
+        oldRow?.cells[before.indexOf(left)],
+        newRow?.cells[after.indexOf(right)],
+      ] as const,
+  );
+  const end = (part: TableTextPart | undefined) =>
+    part && { from: part.to, to: part.to, key: '' };
+  return [
+    ...pairs,
+    [end(oldRow?.cells.at(-1)), end(newRow?.cells.at(-1))] as const,
+  ].flatMap(([old, next]) => (old && next ? [[old, next]] : []));
+}
+
 /** Exact changes within one gap or changed cell, never across kept cells. */
 function tablePartChanges(
   changes: ChangeSpec[],
@@ -689,10 +717,9 @@ function tableChanges(
     gap(oldAt, oldRow.from, newAt, newRow.from);
     let oldCellAt = oldRow.from,
       newCellAt = newRow.from;
-    for (const [oldCell, newCell] of pairedTableParts(
-      oldRow.cells,
-      newRow.cells,
-    )) {
+    for (const [oldCell, newCell] of oldRow.key === 'delimiter'
+      ? delimiterPairs(oldRows, written.rows)
+      : pairedTableParts(oldRow.cells, newRow.cells)) {
       gap(oldCellAt, oldCell.from, newCellAt, newCell.from);
       gap(oldCell.from, oldCell.to, newCell.from, newCell.to);
       oldCellAt = oldCell.to;
