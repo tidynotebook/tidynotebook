@@ -64,7 +64,7 @@ import {
 } from '../../lib/note-link.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AllNotesAction } from '../../shell/all-notes-action.tsx';
-import { displayNoteName } from '../../lib/note-name.ts';
+import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   openExternalLink,
   protocolSaveFailureNotice,
@@ -251,9 +251,9 @@ export function NoteEditorLoader({
   const status = noteLoadStatusFor(loadState, identity, opened);
   useDocumentTitle(
     status.kind === 'ready'
-      ? displayNoteName(currentPath ?? status.path)
+      ? displayNoteName(baseNameOf(currentPath ?? status.path))
       : status.kind === 'deleted'
-        ? `${displayNoteName(status.path)} is in Trash`
+        ? `${displayNoteName(baseNameOf(status.path))} is in Trash`
         : status.kind === 'unknown'
           ? 'Note not found'
           : status.kind === 'purged'
