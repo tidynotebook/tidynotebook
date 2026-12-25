@@ -29,6 +29,8 @@ import { groupNotesByRecency } from '../../lib/note-groups.ts';
 import type { NoteSummary } from '../../lib/note-list.ts';
 import { noteGroupSections } from '../../lib/note-group-sections.ts';
 import {
+  hasNoTags,
+  missingNotes,
   missingNotesText,
   noteCount,
   tagAbove,
@@ -122,9 +124,7 @@ function TagsStatus({
         </Button>
       </Notice>
     );
-  const missing = missingNotesText(
-    notes.filter((note) => !state.holds.has(note.fileId)).length,
-  );
+  const missing = missingNotesText(missingNotes(notes, state.holds));
   const text = state.complete ? missing : 'Reading your notes…';
   return text === null ? null : (
     <p className="text-secondary text-muted" role="status">
@@ -152,7 +152,7 @@ function AllTags({
         state.kind === 'ready' &&
         state.complete &&
         !loading &&
-        tags.length === 0 ? (
+        hasNoTags(tags.length, missingNotes(notes, state.holds)) ? (
           <EmptyState
             icon={<HashIcon size={20} />}
             title="No tags yet"

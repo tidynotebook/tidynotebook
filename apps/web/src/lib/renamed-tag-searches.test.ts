@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Favorite } from '@tidynotebook/core';
 import type { TagRename } from '@tidynotebook/api-client';
-import { searchChanges, tagStepOf } from './renamed-tag-searches.ts';
+import {
+  isSettledUndo,
+  searchChanges,
+  tagStepOf,
+} from './renamed-tag-searches.ts';
 
 const search = (query: string, name = query): Favorite => ({
   kind: 'search',
@@ -53,6 +57,22 @@ const rename = (over: Partial<TagRename>): TagRename => ({
   ...over,
 });
 const unknown = { mine: false, tags: null };
+
+await test('an old undo is settled when no note and no saved search is left', () => {
+  const settled = (
+    over: Partial<TagRename>,
+    favourites: readonly Favorite[] = [],
+  ) => {
+    const one = rename({ renamed: 0, undone: 3, state: 'undone', ...over });
+    return isSettledUndo(one, [one], ['area'], favourites);
+  };
+  assert.equal(settled({}), true);
+  assert.equal(settled({}, [search('tag:area')]), true);
+  assert.equal(settled({}, [search('tag:field')]), false);
+  assert.equal(settled({ notUndone: 1 }), false);
+  assert.equal(settled({ state: 'renamed' }), false);
+  assert.equal(settled({ state: 'undoing' }), false);
+});
 
 await test('a complete rename and its undo go in opposite directions', () => {
   const done = rename({});

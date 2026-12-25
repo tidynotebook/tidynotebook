@@ -33,6 +33,21 @@ export function searchChanges(
 }
 
 /**
+ * Whether the page of all tags has nothing to say about an old undo: each note
+ * has its old tag again, and no saved search waits for a change.
+ */
+export function isSettledUndo(
+  rename: TagRename,
+  renames: readonly TagRename[],
+  tags: readonly string[] | null,
+  favourites: readonly Favorite[],
+): boolean {
+  if (rename.state !== 'undone' || rename.notUndone > 0) return false;
+  const step = tagStepOf(rename, renames, { mine: false, tags });
+  return step === null || searchChanges(favourites, step).length === 0;
+}
+
+/**
  * What a complete rename, or its undo, changes for the saved searches.
  *
  * It is `null` when a newer rename gives the old name back. After an undo it

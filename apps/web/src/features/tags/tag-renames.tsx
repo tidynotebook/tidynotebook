@@ -18,7 +18,8 @@ import {
   undoUntilText,
   type RenameAction,
 } from '../../lib/tag-rename.ts';
-import { tagStepOf } from '../../lib/renamed-tag-searches.ts';
+import { isSettledUndo, tagStepOf } from '../../lib/renamed-tag-searches.ts';
+import { useFavourites } from '../../shell/favourites-context.ts';
 import { RenameExceptions } from './rename-exceptions.tsx';
 import { RenamedSearches } from './renamed-searches.tsx';
 import type { TagRenames } from './use-tag-renames.ts';
@@ -32,6 +33,7 @@ export function RenameStatus({
   workspaceId,
   tags,
   takesFocus = false,
+  onSearchesChanged,
 }: {
   readonly rename: TagRename;
   readonly renames: TagRenames;
@@ -40,6 +42,7 @@ export function RenameStatus({
   readonly tags: readonly string[] | null;
   /** The page shows the result of a start, so its message gets the focus. */
   readonly takesFocus?: boolean;
+  readonly onSearchesChanged?: () => void;
 }): ReactNode {
   const { mayRename, online, working, stopped, failure, run } = renames;
   const { started, settle } = renames;
@@ -124,7 +127,10 @@ export function RenameStatus({
         <RenamedSearches
           key={step.to}
           step={step}
-          onChanged={() => box.current?.focus()}
+          onChanged={() => {
+            onSearchesChanged?.();
+            box.current?.focus();
+          }}
         />
       )}
       {open ? null : (
@@ -149,7 +155,16 @@ export function RecentRenames({
   readonly tags: readonly string[] | null;
 }): ReactNode {
   const [all, setAll] = useState(false);
-  const list = renames.renames ?? [];
+  const { list: favourites } = useFavourites();
+  /** The renames whose message stays after a press of its button. */
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const known = renames.renames ?? [];
+  const list = known.filter(
+    (rename) =>
+      renames.mine.has(rename.renameId) ||
+      kept.includes(rename.renameId) ||
+      !isSettledUndo(rename, known, tags, favourites),
+  );
   if (list.length === 0) return null;
   return (
     <Stack
@@ -167,6 +182,7 @@ export function RecentRenames({
             renames={renames}
             workspaceId={workspaceId}
             tags={tags}
+            onSearchesChanged={() => setKept([...kept, rename.renameId])}
           />
         ))}
       </Stack>
