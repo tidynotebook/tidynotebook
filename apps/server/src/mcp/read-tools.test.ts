@@ -285,6 +285,16 @@ await test('each MCP read tool projects valid REST responses', async () => {
     getRevision: noteHead,
     searchFiles: { hits: [{ ...reference, excerpt }] },
     listBacklinks: { backlinks: [reference], nextCursor: null },
+    listTags: {
+      tags: [{ name: 'area', notes: 2 }],
+      nextCursor: null,
+      notesToRead: 0,
+    },
+    listTaggedNotes: {
+      notes: [reference],
+      nextCursor: 'next',
+      notesToRead: 3,
+    },
     listWorkspaceChanges: changes,
     listPublishedLinks: { links: [] },
     listHistory: {
@@ -327,6 +337,22 @@ await test('each MCP read tool projects valid REST responses', async () => {
       { workspaceId },
       ['listFiles'],
       { notes: [summary], nextCursor: null },
+    ],
+    [
+      'list_notes',
+      { workspaceId, tag: 'area' },
+      ['listTaggedNotes'],
+      { notes: [summary], nextCursor: 'next', notesToRead: 3 },
+    ],
+    [
+      'list_tags',
+      { workspaceId },
+      ['listTags'],
+      {
+        tags: [{ name: 'area', notes: 2 }],
+        nextCursor: null,
+        notesToRead: 0,
+      },
     ],
     ['read_note', note, ['getFile'], read],
     ['read_note', { ...note, version }, ['getRevision'], read],
@@ -650,6 +676,56 @@ await test('a large cursor page halves its contract limit and keeps that answer 
     accepted({ files: [{ kind: 'attachment' }], nextCursor: 'next' }),
   );
   assert.deepEqual(empty, { notes: [], nextCursor: 'next' });
+});
+await test('the tag lists pass their options on and refuse filters that the tag list cannot do', async () => {
+  const queries: unknown[] = [];
+  const call: ContractCall = (_id, input) => {
+    queries.push(input?.query);
+    return accepted({ tags: [], notes: [], nextCursor: null, notesToRead: 0 });
+  };
+  await invoke('list_tags', { workspaceId }, call);
+  await invoke('list_tags', { workspaceId, limit: 900, cursor: 'next' }, call);
+  const tagged = { workspaceId, tag: '#Area/Topic' };
+  await invoke('list_notes', { ...tagged, sort: 'path', trash: false }, call);
+  await invoke('list_notes', { ...tagged, limit: 90, cursor: 'next' }, call);
+  assert.deepEqual(queries, [
+    { limit: 200 },
+    { limit: 500, cursor: 'next' },
+    { tag: '#Area/Topic', limit: 20 },
+    { tag: '#Area/Topic', limit: 50, cursor: 'next' },
+  ]);
+  for (const filter of [
+    { folder: 'Work' },
+    { trash: true },
+    { sort: 'updated' },
+    { mode: 'templates' },
+  ])
+    assert.match(
+      await fails('list_notes', { ...tagged, ...filter }, call),
+      /Leave out folder, mode, trash and sort/,
+    );
+  assert.equal(queries.length, 4);
+});
+await test('a page of long tags that is too large is read again with a smaller limit', async () => {
+  const limits: number[] = [];
+  const body = await invoke(
+    'list_tags',
+    { workspaceId, limit: 500 },
+    (_id, input) => {
+      const limit = Number(input?.query?.limit);
+      limits.push(limit);
+      return accepted({
+        tags: Array.from({ length: limit }, () => ({
+          name: 't'.repeat(200),
+          notes: 1,
+        })),
+        nextCursor: `after-${String(limit)}`,
+        notesToRead: 0,
+      });
+    },
+  );
+  assert.deepEqual(limits, [500, 250, 125]);
+  assert.equal(body.nextCursor, 'after-125');
 });
 await test('search keeps only text and match marks from REST excerpts', async () => {
   const excerpt = [{ text: 'Here is a match.', marked: true }];
