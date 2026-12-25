@@ -26,9 +26,11 @@ post:
   operationId: createApiKey
   summary: Create an API key.
   description: >-
-    Makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
+    A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
   tags:
     - accounts
+  security:
+    - sessionCookie: []
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
   requestBody:

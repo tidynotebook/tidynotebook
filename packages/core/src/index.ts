@@ -782,6 +782,7 @@ export {
   type TaskReminder,
 } from './tasks/model.ts';
 export { validTask } from './tasks/valid-task.ts';
+export { importedTaskId, isOccurrenceId } from './tasks/occurrence.ts';
 export {
   isRepeatRule,
   monthlyWeekdayOf,

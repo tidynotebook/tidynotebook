@@ -1,8 +1,8 @@
 /**
  * Order tests of the sync engine.
  *
- * Each case gives two devices a random order of edits, saves, deletions, lost
- * connections, lost answers, closed tabs and passes of the real engine, against
+ * Each case gives two devices a random order of edits, saves, deletions,
+ * restores, lost connections, lost answers, closed tabs and passes of the real engine, against
  * a model of the server. The seeds are fixed, so each run reads the same cases. A
  * failure names its seed and the fewest steps that still fail.
  */
@@ -17,7 +17,6 @@ import type { Draft } from './local-port.ts';
 const accountId = 'account-1';
 const workspaceId = 'workspace-1';
 const pollIntervalMs = 15_000;
-const cases = 1500;
 
 /** The refusals that a correct client can get from the server. */
 const expectedRefusals = new Set([
@@ -41,9 +40,12 @@ const actions = [
   'sync',
 ] as const;
 
+type Action = (typeof actions)[number] | 'restore';
+type Choices = readonly [Action, ...Action[]];
+
 type Step = {
   readonly device: number;
-  readonly action: (typeof actions)[number];
+  readonly action: Action;
   readonly seed: number;
 };
 
@@ -58,6 +60,13 @@ type Person = {
 };
 
 class Run {
+  /** What the person can do while a request travels. */
+  readonly meanwhile: Choices;
+
+  constructor(meanwhile: Choices) {
+    this.meanwhile = meanwhile;
+  }
+
   readonly server = new ModelServer();
   readonly refusals: string[] = [];
   /** The requests that carried a saved revision under another identity. */
@@ -96,6 +105,12 @@ class Run {
       const fileId = device.newId('note');
       await this.type(person, fileId);
       await this.save(person, fileId);
+    } else if (action === 'restore') {
+      const trashed = device.trashedNotes();
+      const back = trashed[random.below(trashed.length)];
+      if (back === undefined) return;
+      device.restore(back);
+      person.wake();
     } else if (note === undefined) return;
     else if (action === 'type') await this.type(person, note);
     else if (action === 'save') await this.save(person, note);
@@ -204,8 +219,7 @@ class Run {
     const other = this.people.find((one) => one !== person);
     if (other !== undefined && !other.syncing && random.chance(0.4))
       await this.act(other, 'sync');
-    else
-      await this.act(person, random.pick(['type', 'save', 'create', 'trash']));
+    else await this.act(person, random.pick(this.meanwhile));
   }
 
   /** Both devices come online, save their work and read to the end. */
@@ -229,7 +243,6 @@ class Run {
   }
 
   check(): void {
-    assert.deepEqual(this.repeated, [], 'a saved revision was sent again');
     for (const code of this.refusals)
       assert.ok(expectedRefusals.has(code), `the server refused with ${code}`);
     const { files, accepted } = this.server;
@@ -269,12 +282,27 @@ class Run {
   }
 }
 
-async function failureOf(steps: readonly Step[]): Promise<unknown> {
-  const run = new Run();
+/** What the persons of a set of cases do. */
+type Work = {
+  readonly actions: Choices;
+  readonly meanwhile: Choices;
+  readonly cases: number;
+  /**
+   * Whether a saved revision can go again in another request. A save of a
+   * batch does that when the server fails after a lost answer, and the server
+   * then finds the save and writes nothing.
+   */
+  readonly repeats: boolean;
+};
+
+async function failureOf(work: Work, steps: readonly Step[]): Promise<unknown> {
+  const run = new Run(work.meanwhile);
   try {
     for (const step of steps) await run.step(step);
     await run.settle();
     run.check();
+    if (!work.repeats)
+      assert.deepEqual(run.repeated, [], 'a saved revision was sent again');
     return null;
   } catch (error: unknown) {
     return error;
@@ -282,27 +310,43 @@ async function failureOf(steps: readonly Step[]): Promise<unknown> {
 }
 
 /** Removes each step that the failure does not need. */
-async function shortest(steps: readonly Step[]): Promise<readonly Step[]> {
+async function shortest(
+  work: Work,
+  steps: readonly Step[],
+): Promise<readonly Step[]> {
   let kept = steps;
   for (let index = kept.length - 1; index >= 0; index -= 1) {
     const fewer = kept.filter((_step, at) => at !== index);
-    if ((await failureOf(fewer)) !== null) kept = fewer;
+    if ((await failureOf(work, fewer)) !== null) kept = fewer;
   }
   return kept;
 }
 
-await test('two devices agree after any order of work and lost connections', async () => {
-  for (let seed = 1; seed <= cases; seed += 1) {
+async function agreeAfterAnyOrder(work: Work): Promise<void> {
+  for (let seed = 1; seed <= work.cases; seed += 1) {
     const random = seededRandom(seed);
     const steps = Array.from({ length: 8 + random.below(24) }, () => ({
       device: random.below(2),
-      action: random.pick(actions),
+      action: random.pick(work.actions),
       seed: random.below(2 ** 31),
     }));
-    if ((await failureOf(steps)) === null) continue;
-    const fewest = await shortest(steps);
+    if ((await failureOf(work, steps)) === null) continue;
+    const fewest = await shortest(work, steps);
     assert.fail(
-      `Seed ${String(seed)} fails with ${JSON.stringify(fewest)}: ${String(await failureOf(fewest))}`,
+      `Seed ${String(seed)} fails with ${JSON.stringify(fewest)}: ${String(await failureOf(work, fewest))}`,
     );
   }
-});
+}
+
+const meanwhile = ['type', 'save', 'create', 'trash'] as const;
+
+await test('two devices agree after any order of work and lost connections', () =>
+  agreeAfterAnyOrder({ actions, meanwhile, cases: 1500, repeats: false }));
+
+await test('two devices agree when notes come back from Trash', () =>
+  agreeAfterAnyOrder({
+    actions: [...actions, 'trash', 'restore', 'restore'],
+    meanwhile: [...meanwhile, 'restore'],
+    cases: 1000,
+    repeats: true,
+  }));

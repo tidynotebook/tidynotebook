@@ -16,6 +16,7 @@ import {
   bundleFiles,
   derivePrecache,
   maximumPrecachedBytes,
+  olderFontSources,
   type BuiltFile,
 } from './precache.ts';
 
@@ -33,6 +34,8 @@ const mixedBuild: readonly BuiltFile[] = [
   file('/assets/main-AbCdEfGh.js'),
   file('/assets/main-AbCdEfGh.css'),
   file('/assets/font-AbCdEfGh.woff2'),
+  file('/assets/font-AbCdEfGh.woff'),
+  file('/assets/font-AbCdEfGh.ttf'),
   file('/assets/main-AbCdEfGh.js.map'),
   file('/assets/main-AbCdEfGh.js.br'),
   file('/service-worker.js'),
@@ -43,14 +46,26 @@ const mixedBuild: readonly BuiltFile[] = [
 await test('the precache keeps the shell and drops the rest', () => {
   const precache = derivePrecache(mixedBuild);
   assert.deepEqual(precache.urls, [
-    '/assets/apple-touch-icon-AbCdEfGh.png',
-    '/assets/font-AbCdEfGh.woff2',
     '/assets/main-AbCdEfGh.css',
     '/assets/main-AbCdEfGh.js',
+    '/assets/apple-touch-icon-AbCdEfGh.png',
+    '/assets/font-AbCdEfGh.woff2',
     '/icon.svg',
     '/index.html',
     '/manifest.webmanifest',
   ]);
+});
+
+await test('a typeface must name the format that the worker stores first', () => {
+  const good = [
+    'src:url(/m.woff2)format("woff2"),url(/m.woff)format("woff")',
+    "src: url('/m.woff2') format('woff2')",
+  ];
+  const bad = [
+    'src:url(/m.woff)format("woff"),url(/m.woff2)format("woff2")',
+    'src:url(/m.ttf)format("truetype")',
+  ];
+  assert.deepEqual(olderFontSources([...good, ...bad].join(';')), bad);
 });
 
 await test('the worker stays out of its own precache', () => {

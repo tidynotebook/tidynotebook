@@ -37,15 +37,17 @@ import {
   movedNoteSizes,
   portableLinkSources,
 } from '../key-lookup-queries.ts';
+import type { NoteTerms } from '../note-terms.ts';
 import { parseSearchableNote, readReferences } from '../note-parser.ts';
 import { files, noteDocuments, noteLinks } from '../schema.ts';
 import { WorkspaceUnavailableError } from './errors.ts';
 
-/** The rows that the search index, the links and the tags of one note need. */
+/** What the index rows of one note need. */
 export type IndexedNote = {
   readonly body: string;
   readonly targets: ReadonlySet<string>;
   readonly tags: readonly Tag[];
+  readonly terms: NoteTerms;
 };
 
 /** The results of a preparation, by the digest of a text and its path. */
@@ -414,9 +416,14 @@ async function prepareNote(
   const targets = targetsOf(indexed.links);
   results.notes.set(
     keyOf(moved.count === 0 ? digest : digestOf(moved.text), nextPath),
-    { body: indexed.body, targets, tags: indexed.tags },
+    {
+      body: indexed.body,
+      targets,
+      tags: indexed.tags,
+      terms: indexed.terms,
+    },
   );
-  results.bytes += memoryOf(indexed.body);
+  results.bytes += memoryOf(indexed.body) + memoryOf(indexed.terms.terms);
   for (const target of targets)
     results.bytes += referenceBytes + memoryOf(target);
   for (const { key, name } of indexed.tags)

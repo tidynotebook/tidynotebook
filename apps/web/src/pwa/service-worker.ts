@@ -23,11 +23,12 @@
  * waits to activate until the application asks for the update after local
  * persistence succeeds, so a reload never strands a running tab.
  *
- * This worker stays out of a load that started without it. It takes no client
- * of its own, so the document that installs it stays on the network for its
- * whole load and the worker controls the next navigation instead. Its precache
- * takes at most half of the connections that a browser opens to one host, so
- * the page keeps a share of them for its own modules.
+ * The first install takes the open pages when the device holds the whole
+ * build. A part of the application that a page did not load yet then opens
+ * offline too. Safari needs this: it does not give a page the files that the
+ * worker loaded. Before that moment the page is on the network, and the
+ * precache takes at most half of the connections that a browser opens to one
+ * host, so the page keeps a share of them for its own modules.
  */
 import {
   showPushMessage,
@@ -59,6 +60,7 @@ import {
 import { servePage } from './navigation.ts';
 import {
   type BuildPorts,
+  isFirstWholeBuild,
   keepBuild,
   pagePath,
   refusesUpdate,
@@ -81,7 +83,7 @@ type WorkerScope = {
   readonly indexedDB: IDBFactory;
   readonly caches: CacheStorage;
   readonly crypto: Crypto;
-  readonly clients: NotificationClients;
+  readonly clients: NotificationClients & { claim(): Promise<void> };
   readonly navigator: PushScope['navigator'];
   addEventListener(
     type: 'push',
@@ -140,6 +142,7 @@ const displayReminder = createReminderDisplays(self.indexedDB);
  */
 declare const __TIDYNOTEBOOK_PRECACHE__: readonly string[];
 const precacheUrls = __TIDYNOTEBOOK_PRECACHE__;
+const buildFiles: ReadonlySet<string> = new Set(precacheUrls);
 
 /**
  * The name of the asset cache of this build.
@@ -233,8 +236,8 @@ async function serveAsset(request: Request): Promise<Response> {
  * With preload the browser starts both at the same time and the navigate
  * branch of `handleFetch` takes the answer that is already on its way.
  *
- * The worker stays out of the first load, so this affects the second visit and
- * every visit after it.
+ * The first load starts without the worker, so this affects the second visit
+ * and every visit after it.
  */
 async function enableNavigationPreload(): Promise<void> {
   const preload = self.registration.navigationPreload;
@@ -392,6 +395,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async (): Promise<void> => {
+      const takesOpenPages = await isFirstWholeBuild(build);
       try {
         const names = await self.caches.keys();
         await Promise.all(
@@ -411,19 +415,18 @@ self.addEventListener('activate', (event) => {
       }
       await enableNavigationPreload();
       await readPinnedUrls();
-      // This worker claims no client. A document that loaded without it is
-      // already reading every module it needs straight from the network, so
-      // taking that document part way through its load adds one failure path
-      // and gives it nothing: a cache that misses ends the module in a worker
-      // error rather than the plain answer the page was about to receive. The
-      // next navigation is controlled from its first byte, which is where an
-      // offline launch starts anyway.
+      // An update takes no page here. Its pages reload when the person starts
+      // the new version.
+      if (takesOpenPages) await self.clients.claim();
     })(),
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  if (!servedByWorker(event.request, self.location.origin, pinnedUrls)) return;
+  if (
+    !servedByWorker(event.request, self.location.origin, pinnedUrls, buildFiles)
+  )
+    return;
   event.respondWith(handleFetch(event));
 });
 

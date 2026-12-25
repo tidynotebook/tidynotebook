@@ -18,7 +18,13 @@ const workspaceId = 'area';
 const save = (
   fileId: string,
   id: string,
-  options: { head?: string; parent?: string; path?: string } = {},
+  options: {
+    head?: string;
+    parent?: string;
+    path?: string;
+    deleted?: boolean;
+    restoredFrom?: string;
+  } = {},
 ): QueueEntry => ({
   accountId,
   state: 'pending',
@@ -35,7 +41,7 @@ const save = (
         fileId,
         parents: options.parent === undefined ? [] : [options.parent],
         path: options.path ?? 'New note.md',
-        deleted: false,
+        deleted: options.deleted ?? false,
         content: {
           kind: 'markdown',
           document: {
@@ -46,7 +52,7 @@ const save = (
         },
         clientTime: '2026-12-25T10:00:00.000Z',
         message: null,
-        restoredFrom: null,
+        restoredFrom: options.restoredFrom ?? null,
       },
     ],
   },
@@ -240,6 +246,22 @@ await test('a rename of a note that the server has waits for the person', async 
   await push(store, net, ['Taken.md']);
   assert.equal(sent.length, 1);
   assert.equal(store.recovery[0]?.code, 'path_conflict');
+});
+
+await test('a restored note whose name is in use now gets a free one', async () => {
+  const store = queued(
+    save('mine', 'gone', { head: 'head', path: 'Plan.md', deleted: true }),
+    save('mine', 'back', {
+      head: 'head',
+      parent: 'gone',
+      path: 'Plan.md',
+      restoredFrom: 'gone',
+    }),
+  );
+  const { net, sent } = server(['Plan.md']);
+  await push(store, net, ['Plan.md']);
+  assert.match(sent.at(-1)?.at(-1) ?? '', /^back: Plan 2\.md$/);
+  nothingWaits(store);
 });
 
 await test('a daily note keeps the name of its date and waits for the person', async () => {
