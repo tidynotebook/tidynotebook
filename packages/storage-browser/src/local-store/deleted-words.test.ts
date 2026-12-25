@@ -14,7 +14,7 @@ import type {
   LocalStore,
   ServerNote,
 } from '@tidynotebook/sync';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { openLocalStore } from './index.ts';
 
 const place = ['me', 'area'] as const;
@@ -218,6 +218,36 @@ async function device(t: TestContext) {
     save,
     refuse,
     feed,
+    /** The server takes each deletion that waits. */
+    acceptDeletions: async (): Promise<void> => {
+      for (const { state, input } of await store.pending(...place)) {
+        if (state === 'conflict') continue;
+        assert.ok(input.revisions.every((revision) => revision.deleted));
+        await store.acknowledge('me', [
+          {
+            mutationId: input.mutationId,
+            revisionIds: input.revisions.map(({ id }) => id),
+            cursor: '1',
+            superseded: [],
+            revisions: input.revisions.map((revision) => ({
+              revisionId: revision.id,
+              fileId: revision.fileId,
+              parents: revision.parents,
+              path: revision.path,
+              deleted: true,
+              digest: '',
+              size: 0,
+              actorAccountId: 'me',
+              serverTime: revision.clientTime,
+              message: null,
+              epoch: 1,
+              acceptedState: null,
+              merged: false,
+            })),
+          },
+        ]);
+      }
+    },
     /** Brings the permanent deletion through the feed. */
     deleted: async (from: LocalStore = store): Promise<void> => {
       assert.ok(
@@ -616,7 +646,6 @@ for (const [name, order] of [
   await test(`the person deletes the note for good here ${name}: nothing stays`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
-    await d.save('Text mine');
     await d.feed('trash', '', null);
     const tab = await d.open();
     await d.store.setDeletedHere(...place, ['note'], true);
@@ -629,16 +658,63 @@ for (const [name, order] of [
   });
 
 for (const hearsOfTrash of [true, false])
-  await test(`the person deletes a note for good that this device still holds as live, with Trash news: ${hearsOfTrash}`, async (t) => {
+  await test(`a note that this device holds as live, or that has a save that waits, takes no choice, with Trash news: ${hearsOfTrash}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.save('Text mine');
-    await d.store.setDeletedHere(...place, ['note'], true);
     if (hearsOfTrash) await d.feed('trash', '', null);
+    assert.deepEqual(
+      await d.store.setDeletedHere(...place, ['note'], true),
+      [],
+    );
     await d.deleted();
-    assert.deepEqual(await d.kept(), []);
-    assert.doesNotMatch(await d.onDevice(), /mine/);
+    assert.deepEqual(await d.kept(), keptAs('Text mine'));
   });
+
+for (const isDeletedHere of [true, false])
+  await test(`a note with a refused save is deleted for good only when it is in Trash here: ${isDeletedHere}`, async (t) => {
+    const d = await device(t);
+    await d.type('Text mine');
+    await d.refuse(await d.save('Text mine'));
+    if (isDeletedHere) {
+      await d.store.trashFiles(...place, ['note']);
+      await d.acceptDeletions();
+    } else await d.feed('trash', '', null);
+    assert.deepEqual(
+      await d.store.setDeletedHere(...place, ['note'], true),
+      isDeletedHere ? ['note'] : [],
+    );
+    await d.deleted();
+    assert.deepEqual(
+      (await d.kept()).map(({ text }) => text),
+      isDeletedHere ? [] : ['Text mine'],
+    );
+  });
+
+await test('a device that takes no write still names the notes that are not in use', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  const twin = { fileId: 'twin', path: 'Twin.md' };
+  await d.store.cacheServerNote(...place, { ...(await d.live()), ...twin });
+  await d.feed('trash', '', null);
+  const put = t.mock.method(IDBObjectStore.prototype, 'put', () => {
+    throw new DOMException('The device is full.', 'QuotaExceededError');
+  });
+  assert.deepEqual(
+    await d.store.setDeletedHere(...place, ['note', 'twin'], true),
+    ['note'],
+  );
+  assert.ok(put.mock.callCount() > 0);
+});
+
+await test('a device that cannot read its notes answers no list', async (t) => {
+  const d = await device(t);
+  await d.feed('trash', '', null);
+  t.mock.method(IDBObjectStore.prototype, 'get', () => {
+    throw new DOMException('No read.', 'UnknownError');
+  });
+  await assert.rejects(d.store.setDeletedHere(...place, ['note'], true));
+});
 
 for (const [name, undo] of [
   [
@@ -672,10 +748,15 @@ for (const [name, undo] of [
 await test('the answer of the server removes each text of the notes', async (t) => {
   const d = await device(t);
   await d.type('Text mine');
-  await d.save('Text mine');
   const twin = { fileId: 'twin', path: 'Twin.md' };
   await d.store.cacheServerNote(...place, { ...(await d.live()), ...twin });
-  await d.store.setDeletedHere(...place, ['note', 'twin'], true);
+  await d.store.trashFiles(...place, ['twin']);
+  await d.acceptDeletions();
+  await d.feed('trash', '', null);
+  assert.deepEqual(
+    await d.store.setDeletedHere(...place, ['note', 'twin'], true),
+    ['note', 'twin'],
+  );
   await d.store.forgetPurgedFiles(...place, ['note', 'twin']);
   assert.deepEqual(await d.kept(), []);
   assert.doesNotMatch(await d.onDevice(), /Text/);
@@ -684,6 +765,7 @@ await test('the answer of the server removes each text of the notes', async (t) 
 await test('a live version of another note ends no choice', async (t) => {
   const d = await device(t);
   await d.type('Text mine');
+  await d.feed('trash', '', null);
   await d.store.setDeletedHere(...place, ['note'], true);
   await d.store.cacheServerNote(...place, {
     ...(await d.live()),

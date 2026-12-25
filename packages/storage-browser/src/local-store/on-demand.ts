@@ -82,6 +82,9 @@ function fileActionsOnDemand(ctx: LocalStoreContext): FileActionsSlice {
     async trashFiles(...args) {
       return (await load()).trashFiles(...args);
     },
+    async restoreFile(...args) {
+      return (await load()).restoreFile(...args);
+    },
   };
 }
 

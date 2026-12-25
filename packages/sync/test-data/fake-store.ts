@@ -258,6 +258,10 @@ export class FakeStore implements LocalStore {
     throw new Error('the engine must not trash a file');
   }
 
+  restoreFile(): Promise<QueueEntry | null> {
+    throw new Error('the engine must not restore a file');
+  }
+
   rebaseDraft(
     _account: string,
     _workspace: string,
@@ -784,8 +788,12 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(true);
   }
 
-  setDeletedHere(): Promise<void> {
-    return Promise.resolve();
+  setDeletedHere(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+  ): Promise<readonly string[]> {
+    return Promise.resolve(fileIds);
   }
 
   forgetPurgedFiles(

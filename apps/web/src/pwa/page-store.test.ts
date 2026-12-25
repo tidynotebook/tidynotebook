@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keepBuild, refusesUpdate, type BuildPorts } from './page-store.ts';
+import {
+  isFirstWholeBuild,
+  keepBuild,
+  refusesUpdate,
+  type BuildPorts,
+} from './page-store.ts';
 
 const main = '/assets/main-1.js';
 const urls = [main, '/index.html', '/manifest.webmanifest'];
@@ -59,6 +64,7 @@ function deviceWith(held: Readonly<Record<string, readonly string[]>> = {}) {
       keepBuild(portsOf(name, server)),
     refuses: (name: string, server: Server = {}) =>
       refusesUpdate(portsOf(name, server)),
+    isFirst: (name: string) => isFirstWholeBuild(portsOf(name, {})),
   };
 }
 
@@ -122,4 +128,31 @@ await test('the build after three failed ones installs with a missing file', asy
   for (const name of ['one', 'one', 'two', 'two', 'three', 'three'])
     assert.equal(await device.refuses(`notesapp-app-${name}`, server), true);
   assert.equal(await device.refuses('notesapp-app-four', server), false);
+});
+
+await test('only the first whole build of a device takes the open pages', async () => {
+  const device = deviceWith();
+  assert.equal(await device.isFirst('notesapp-app-new'), false);
+  await device.keep('notesapp-app-new', { missing: [main] });
+  assert.equal(await device.isFirst('notesapp-app-new'), false);
+  await device.keep('notesapp-app-new');
+  assert.equal(await device.isFirst('notesapp-app-new'), true);
+
+  const updated = deviceWith(old);
+  await updated.keep('notesapp-app-new');
+  assert.equal(await updated.isFirst('notesapp-app-new'), false);
+});
+
+await test('an install that stopped continues at the next visit and is still the first', async () => {
+  const device = deviceWith({
+    'notesapp-app-part': ['/assets/part.js'],
+    'notesapp-app-new': [main],
+  });
+  assert.equal(await device.keep('notesapp-app-new'), 'kept');
+  assert.deepEqual(device.files('notesapp-app-new'), [
+    main,
+    '/manifest.webmanifest',
+    '/index.html',
+  ]);
+  assert.equal(await device.isFirst('notesapp-app-new'), true);
 });

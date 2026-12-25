@@ -133,6 +133,23 @@ async function otherBuilds({ caches, name }: BuildPorts): Promise<{
   return { whole, partial };
 }
 
+/**
+ * Whether this is the first build of the device, with all its files.
+ *
+ * Only then does the worker take the pages that are already open. A part of a
+ * build that an interrupted install left is no earlier build. The answer is
+ * valid until the caches of the other builds leave.
+ */
+export async function isFirstWholeBuild(ports: BuildPorts): Promise<boolean> {
+  try {
+    const cache = await ports.caches.open(ports.name);
+    if ((await cache.match(pagePath)) === undefined) return false;
+    return (await otherBuilds(ports)).whole.length === 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Notes that this build failed, and answers whether it must install now. */
 async function failedTooOften({ caches, name }: BuildPorts): Promise<boolean> {
   const failed = await caches.open(failedUpdatesName);

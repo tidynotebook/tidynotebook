@@ -40,23 +40,30 @@ function workOf(
   return isHeld ? { kind: 'document', epoch } : { kind: 'text' };
 }
 
-/** Whether this device or another one moved the note to Trash. */
-async function isInTrash(
+type TrashPlace = {
+  /** Whether the note is in Trash on this device, which can restore it there. */
+  readonly here: boolean;
+  /** Whether the newest version that the server gave is a deletion. */
+  readonly onServer: boolean;
+};
+
+async function trashPlaceOf(
   { serverOrigin, tables }: LocalStoreContext,
   { accountId, workspaceId, fileId }: NoteKey,
-): Promise<boolean> {
+): Promise<TrashPlace> {
   const stored: unknown = await tables.acceptedFiles.get([
     serverOrigin,
     accountId,
     workspaceId,
     fileId,
   ]);
-  if (stored === undefined) return false;
+  if (stored === undefined) return { here: false, onServer: false };
   const file = validateAcceptedFile(stored);
-  return (
-    file.deleted ||
-    (file.acceptedHeadRevisionId !== null && file.acceptedPath === null)
-  );
+  return {
+    here: file.deleted,
+    onServer:
+      file.acceptedHeadRevisionId !== null && file.acceptedPath === null,
+  };
 }
 
 /**
@@ -98,12 +105,28 @@ export async function takeParked(
         if (entry?.state !== 'conflict')
           return { kind: row === null ? 'text' : 'gone' };
         const taken = workOf(entry, row, fileId);
-        if (taken.kind !== 'deletion' && (await isInTrash(ctx, note)))
+        const isRestore = entry.input.revisions.some(
+          (revision) =>
+            revision.fileId === fileId && revision.restoredFrom !== null,
+        );
+        // A note that only another device deleted is live here, so Trash does
+        // not list it. Its words go to the server, which then brings it back.
+        if (
+          taken.kind !== 'deletion' &&
+          !isRestore &&
+          (await trashPlaceOf(ctx, note)).here
+        )
           return { kind: 'trashed' };
         changes.push(...(await discardSave(ctx, entry, 'keep')), {
           ...note,
           kind: 'queue',
         });
+        // Without its restore the note is in Trash again.
+        const { here, onServer } = await trashPlaceOf(ctx, note);
+        if (isRestore && (here || onServer)) {
+          changes.push(...(await forgetKeptText(ctx, { ...note, recoveryId })));
+          return { kind: 'restore' };
+        }
         if (taken.kind === 'text') return taken;
         // The words of the save are now in no save. The mark lets the next
         // start send them when the Retry stops here.
