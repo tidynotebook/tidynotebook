@@ -53,10 +53,10 @@ import {
 //
 // The installed worker is compiled by `precacheWorker` in
 // `src/pwa/precache.ts`, which writes the addresses of this build and the
-// name of their cache into it. Registration takes no clients and performs no
-// skip waiting on its own, so old assets stay installed while old clients
-// remain active and the update applies only after local persistence succeeds.
-// The worker itself claims no client either, and it registers after the
+// name of their cache into it. Registration performs no skip waiting on its
+// own, so old assets stay installed while old clients remain active and the
+// update applies only after local persistence succeeds. The worker takes the
+// open pages only at the end of the first install, and it registers after the
 // `load` event, so it never competes with the document that installs it.
 // Background Sync is never used; the foreground tab drives sync.
 //
