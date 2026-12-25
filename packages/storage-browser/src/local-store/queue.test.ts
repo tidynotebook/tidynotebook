@@ -25,11 +25,11 @@ const workspaceId = 'workspace-1';
 const fileId = 'note-1';
 
 /** The part of one accepted batch that belongs to one save of it. */
-function resultOf(entry: QueueEntry): AcceptedChangeset {
+function resultOf(entry: QueueEntry, cursor = '7'): AcceptedChangeset {
   return {
     mutationId: entry.input.mutationId,
     revisionIds: entry.input.revisions.map((revision) => revision.id),
-    cursor: '7',
+    cursor,
     superseded: [],
     revisions: entry.input.revisions.map((revision) => ({
       revisionId: revision.id,
@@ -72,7 +72,7 @@ await test('the answer to a batch applies to every save or to none', async (t) =
   }
   const pending = () => store.pending(accountId, workspaceId);
   const waiting = await pending();
-  const [first, second] = waiting.map(resultOf);
+  const [first, second] = waiting.map((entry) => resultOf(entry));
   assert.ok(first && second);
 
   await assert.rejects(
@@ -101,6 +101,49 @@ await test('the answer to a batch applies to every save or to none', async (t) =
     reviews.map((review) => review.cause),
     [{ kind: 'merge', revisionId: second.revisionIds[0] }],
   );
+});
+
+await test('a review compares the last text that did not know the other work', async (t) => {
+  let now = Date.UTC(2026, 9, 3, 12);
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+    now: () => (now += 1000),
+  });
+  t.after(() => store.close());
+  const save = async (text: string, sequence: number): Promise<void> => {
+    const draft: Draft = {
+      accountId,
+      workspaceId,
+      workingCopyId: 'copy-1',
+      fileId,
+      baseRevisionId: null,
+      text,
+      path: 'note.md',
+      deleted: false,
+      sequence,
+    };
+    await store.saveDraft(draft);
+    await store.checkpoint(draft, null, 'text');
+  };
+  const answer = async (cursor: string): Promise<void> => {
+    const [entry] = await store.pending(accountId, workspaceId);
+    assert.ok(entry);
+    await store.acknowledge(accountId, [resultOf(entry, cursor)]);
+  };
+  const texts = async () =>
+    (await store.listReviews(accountId, workspaceId, fileId)).map(
+      ({ text }) => text,
+    );
+  await save('one', 1);
+  await save('one two', 2);
+  await answer('7');
+  assert.deepEqual(await texts(), ['one']);
+  await answer('8');
+  assert.deepEqual(await texts(), ['one two']);
+  await save('one two three', 3);
+  await answer('9');
+  assert.deepEqual(await texts(), ['one two', 'one two three']);
 });
 
 /** A device that moved a folder of `count` notes, and the saves that wait. */
@@ -137,7 +180,10 @@ async function movedFolder(t: TestContext, count: number) {
 await test('the answer to a batch reads a long queue one time', async (t) => {
   const { store, saves } = await movedFolder(t, 30);
   const reads = t.mock.method(IDBIndex.prototype, 'getAll');
-  await store.acknowledge(accountId, saves.slice(0, 20).map(resultOf));
+  await store.acknowledge(
+    accountId,
+    saves.slice(0, 20).map((entry) => resultOf(entry)),
+  );
   const wholeQueueReads = reads.mock.calls.filter(
     ({ this: index }) =>
       index instanceof IDBIndex &&
@@ -156,7 +202,10 @@ await test('no answer of a batch brings back a save that another one removed', a
   const later = await store.moveFiles(accountId, workspaceId, [
     { fileId: 'n0', toPath: 'Other/n0.md' },
   ]);
-  await store.acknowledge(accountId, [...later, ...saves].map(resultOf));
+  await store.acknowledge(
+    accountId,
+    [...later, ...saves].map((entry) => resultOf(entry)),
+  );
   assert.deepEqual(await store.pending(accountId, workspaceId), []);
 });
 
@@ -224,13 +273,15 @@ async function savedNote(t: TestContext) {
       assert.equal(entries.length, count);
       await store.acknowledge(
         accountId,
-        entries.map(resultOf).map((result) => ({
-          ...result,
-          revisions: result.revisions.map((revision) => ({
-            ...revision,
-            path: path ?? revision.path,
+        entries
+          .map((entry) => resultOf(entry))
+          .map((result) => ({
+            ...result,
+            revisions: result.revisions.map((revision) => ({
+              ...revision,
+              path: path ?? revision.path,
+            })),
           })),
-        })),
       );
     },
     /** Refuses the first save that waits, for good. */

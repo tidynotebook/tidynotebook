@@ -298,6 +298,7 @@ export {
   HashIcon,
   HistoryIcon,
   InfoIcon,
+  KeyIcon,
   KeyboardIcon,
   LinkIcon,
   MenuIcon,
@@ -325,7 +326,6 @@ export {
   FlagIcon,
   MinusIcon,
   PaletteIcon,
-  KeyIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from './page-icons.tsx';
