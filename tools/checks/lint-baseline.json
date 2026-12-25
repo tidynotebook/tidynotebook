@@ -670,12 +670,6 @@
       "size": 151
     },
     {
-      "rule": "complexity",
-      "file": "apps/web/src/features/trash/trash-page.tsx",
-      "match": "function `TrashList`",
-      "size": 27
-    },
-    {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/trash/trash-page.tsx",
       "match": "function `TrashList`",

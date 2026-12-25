@@ -15,6 +15,7 @@ import { useRequestSync } from '../../app/sync.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useParkedSaves } from '../attention/use-parked-saves.ts';
 import { AllNotesAction } from '../../shell/all-notes-action.tsx';
+import { useDeleteNotice } from '../trash/delete-notice-context.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { WaitingText } from '../trash/waiting-text.tsx';
 import { displayNoteName } from '../../lib/note-name.ts';
@@ -75,6 +76,7 @@ export function DeletedNotePage({
   const accountId = useSession().account?.accountId ?? null;
   const requestSync = useRequestSync();
   const canRestore = useWorkspaceRole(workspaceId) !== 'viewer';
+  const { restored } = useDeleteNotice();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const active = useRef(false);
@@ -117,6 +119,7 @@ export function DeletedNotePage({
                     setProblem(result.message);
                     return;
                   }
+                  restored(fileId);
                   requestSync();
                   onRestored();
                 })
