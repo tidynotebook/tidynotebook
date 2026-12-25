@@ -92,7 +92,6 @@ export function useSignOut(workspaceId: string): {
     waiting === 'none' ? null : (
       <Suspense fallback={null}>
         <SignOutDialog
-          workspaceId={workspaceId}
           waiting={waiting}
           besides={besides}
           onClose={() => {
