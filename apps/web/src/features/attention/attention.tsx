@@ -129,6 +129,7 @@ function DiscardAction({ save, stays, onDiscard }: DiscardProps): ReactNode {
 export function ParkedSaveRow({
   save,
   now,
+  problem,
   onRetry,
   onSaveAsNew,
   onDiscard,
@@ -137,6 +138,8 @@ export function ParkedSaveRow({
   upgrade,
 }: {
   readonly now: Date;
+  /** Why the last action of this row did not work. */
+  readonly problem: string | null;
   readonly onRetry: (save: ParkedSave) => Promise<void>;
   readonly onSaveAsNew: (save: ParkedSave) => void;
   readonly localDownload: boolean;
@@ -164,6 +167,7 @@ export function ParkedSaveRow({
           {save.text}
         </PreviewBlock>
       </Stack>
+      {problem === null ? null : <Notice tone="problem" message={problem} />}
       <Inline gap={2} wrap align="center" as="div">
         {upgrade ? (
           <HostedPlanActionButton
@@ -236,6 +240,43 @@ export function ParkedSaveRow({
   );
 }
 
+/** An action that did not work. */
+type Failure = {
+  readonly message: string;
+  /** The row of the action, or `null` for a task change. */
+  readonly recoveryId: string | null;
+};
+
+/** What the last action of the screen did, or why it did not work. */
+function useActionReport(reload: () => void) {
+  const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const report = (done: string, problem: Failure | null = null): void => {
+    setFailure(problem);
+    setNotice(done);
+    reload();
+  };
+  /** Runs one action, then states what it did or why it failed. */
+  const act = (
+    run: () => Promise<string>,
+    action: string,
+    recoveryId: string | null = null,
+  ): void => {
+    void run().then(
+      (done) => {
+        report(done);
+      },
+      () => {
+        setFailure({
+          message: `${action} did not work. Try again. The text stays here.`,
+          recoveryId,
+        });
+      },
+    );
+  };
+  return { failure, notice, report, act };
+}
+
 /** The routed Needs attention screen of one workspace. */
 export function AttentionRoute(): ReactNode {
   const params = useParams();
@@ -255,8 +296,7 @@ export function AttentionRoute(): ReactNode {
     enabled: role === 'owner' && saves.some((save) => save.managedQuota),
   });
   const canUpgrade = view?.plan?.actions.includes('upgrade') === true;
-  const [notice, setNotice] = useState('');
-  const [failure, setFailure] = useState<string | null>(null);
+  const { failure, notice, report, act } = useActionReport(reload);
   const now = new Date(useNow());
 
   if (workspaceId === null || accountId === null || store === null)
@@ -273,42 +313,32 @@ export function AttentionRoute(): ReactNode {
 
   const place: ParkedPlace = { store, accountId, workspaceId };
 
-  /** Reports one local write failure without losing the kept text. */
-  const reportFailure = (action: string): void => {
-    setFailure(`${action} did not work. Try again. The text stays here.`);
-  };
-
-  /** Runs one action of a row, then states what it did or why it failed. */
-  const act = (run: () => Promise<string>, action: string): void => {
-    void (async (): Promise<void> => {
-      try {
-        const done = await run();
-        setFailure(null);
-        setNotice(done);
-        reload();
-      } catch {
-        reportFailure(action);
-      }
-    })();
-  };
-
   const onRetry = async (save: ParkedSave): Promise<void> => {
     const { problem, done } = await retryWords(place, save);
-    setFailure(problem);
-    setNotice(done);
-    reload();
+    const { recoveryId } = save;
+    report(done, problem === null ? null : { message: problem, recoveryId });
   };
 
   const onSaveAsNew = (save: ParkedSave): void => {
-    act(async () => {
-      const name = await keepParkedAsNote(place, save);
-      return `The text is kept as the note ${name}.`;
-    }, 'The new note');
+    act(
+      async () => {
+        const name = await keepParkedAsNote(place, save);
+        return `The text is kept as the note ${name}.`;
+      },
+      'The new note',
+      save.recoveryId,
+    );
   };
 
   const onDiscard = (save: ParkedSave): void => {
-    act(() => discardParked(place, save), 'The discard');
+    act(() => discardParked(place, save), 'The discard', save.recoveryId);
   };
+
+  // A row can be far below the top of the page, so its problem is beside its
+  // buttons. The top has the problem of a row that is gone.
+  const isInRow = saves.some(
+    ({ recoveryId }) => recoveryId === failure?.recoveryId,
+  );
 
   return (
     <Page
@@ -346,7 +376,9 @@ export function AttentionRoute(): ReactNode {
           />
         ))}
         {error === null ? null : <Notice tone="problem" message={error} />}
-        {failure === null ? null : <Notice tone="problem" message={failure} />}
+        {failure === null || isInRow ? null : (
+          <Notice tone="problem" message={failure.message} />
+        )}
         {notice === '' ? null : <StatusRegion message={notice} />}
         {saves.length === 0 ? null : ( // check and not the alert of a screen that reports a problem. // Nothing waits here, which is the good state, so the mark is the
           <section aria-labelledby="attention-heading">
@@ -359,6 +391,11 @@ export function AttentionRoute(): ReactNode {
                   key={save.recoveryId}
                   save={save}
                   now={now}
+                  problem={
+                    save.recoveryId === failure?.recoveryId
+                      ? failure.message
+                      : null
+                  }
                   onRetry={onRetry}
                   onSaveAsNew={onSaveAsNew}
                   onDiscard={onDiscard}
