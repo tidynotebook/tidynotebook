@@ -58,6 +58,7 @@ export type NoteTreeProps = {
   readonly onPublish: (scope: PublicationScope) => void;
   /** Opens the dialog that sets if apps can change the notes of a folder. */
   readonly onAppAccess: (folder: string) => void;
+  readonly onExportFolder: (folder: string) => void;
   /**
    * Opens the Move to folder dialog of the frame for some rows, with the way
    * the tree takes the focus back when the dialog closes.

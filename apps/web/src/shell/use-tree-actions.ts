@@ -49,6 +49,7 @@ export function useTreeActions({
   onNewFolderIn,
   onPublish,
   onAppAccess,
+  onExportFolder,
   onMove,
 }: NoteTreeProps & {
   readonly accountId: string | null;
@@ -158,6 +159,7 @@ export function useTreeActions({
       else if (action === 'publish')
         onPublish({ kind: 'folder', path: first.path });
       else if (action === 'app-access') onAppAccess(first.path);
+      else if (action === 'export-folder') onExportFolder(first.path);
       else if (action === 'new-note') onNewNoteIn(first.path);
       else if (action === 'new-folder') onNewFolderIn(first.path);
     },
