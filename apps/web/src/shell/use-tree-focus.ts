@@ -8,6 +8,7 @@ export function useTreeFocus({
   elements,
   reveal,
   focusKey,
+  keyAfter,
   place,
 }: {
   readonly order: readonly string[];
@@ -16,6 +17,8 @@ export function useTreeFocus({
   readonly reveal: (index: number) => void;
   /** The row that had the focus last. */
   readonly focusKey: string | null;
+  /** The key that a row gets from a rename of its folder. */
+  readonly keyAfter: (key: string) => string | undefined;
   readonly place: (key: string | null) => void;
 }) {
   const waiting = useRef<{
@@ -72,6 +75,15 @@ export function useTreeFocus({
       (active === null || active === document.body);
     if (previous === order && !focusFell) return;
     if (focusFell) focused.current = null;
+    const renamed =
+      focusKey === null || indexByKey.has(focusKey)
+        ? undefined
+        : keyAfter(focusKey);
+    if (renamed !== undefined && indexByKey.has(renamed)) {
+      if (focusFell) focusRow(renamed);
+      else place(renamed);
+      return;
+    }
     const next = placeAfterChange({
       previous,
       current: order,

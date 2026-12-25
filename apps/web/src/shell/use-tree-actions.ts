@@ -6,7 +6,6 @@ import { deleteNotes } from '../features/editor/note-delete.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 import { useDeleteNotice } from '../features/trash/delete-notice-context.ts';
 import { copyNoteLink, noteAddress } from '../lib/copy-link.ts';
-import type { PathMove } from '../lib/folder-moves.ts';
 import {
   dragItemOf,
   favouriteOf,
@@ -145,12 +144,7 @@ export function useTreeActions({
   }
 
   return {
-    renameFiles: async (moves: readonly PathMove[]): Promise<string | null> => {
-      writing.current = true;
-      const problem = await commands.rename(moves);
-      writing.current = false;
-      return problem;
-    },
+    renameFiles: commands.rename,
     /** Runs one action. The first target counts for an action of one row. */
     run(action: TreeAction, targets: readonly TreeTarget[]): void {
       const first = targets[0];

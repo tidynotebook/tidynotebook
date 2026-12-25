@@ -13,7 +13,9 @@ import {
   type RenameTarget,
 } from '../lib/tree-rename.ts';
 import { folderRowKey } from '../lib/tree-rows.ts';
+import { nameWriteOf } from '../lib/tree-name-writes.ts';
 import type { FilesValue } from './files-context.ts';
+import type { useNameWrites } from './use-name-writes.ts';
 
 /** The row that a rename in place edits, and its field. */
 type Renaming = {
@@ -25,6 +27,7 @@ type Renaming = {
 export function useTreeRename({
   files,
   knownFolders,
+  names,
   write,
   folderMoved,
   say,
@@ -34,6 +37,8 @@ export function useTreeRename({
   readonly files: FilesValue;
   /** Every folder the tree can show, which a rename must not take. */
   readonly knownFolders: readonly string[];
+  /** The names that the tree shows until the list has them. */
+  readonly names: Pick<ReturnType<typeof useNameWrites>, 'begin' | 'failed'>;
   /** Gives back why the write stopped, or `null`. */
   readonly write: (moves: readonly PathMove[]) => Promise<string | null>;
   readonly folderMoved: (from: string, to: string) => void;
@@ -86,15 +91,26 @@ export function useTreeRename({
       kept(field.key);
       return;
     }
+    say(null);
+    const name = nameWriteOf(
+      target,
+      plan.moves,
+      plan.folder?.to ?? null,
+      files.notes,
+    );
+    if (name !== null) {
+      names.begin(name);
+      kept(field.key);
+    }
     if (plan.moves.length > 0) {
       const problem = await write(plan.moves);
       if (problem !== null) {
+        if (name !== null) names.failed(name);
         refuse(problem);
         return;
       }
     }
     if (plan.folder) folderMoved(plan.folder.from, plan.folder.to);
-    say(null);
     kept(plan.folder ? folderRowKey(plan.folder.to) : field.key);
   }
 

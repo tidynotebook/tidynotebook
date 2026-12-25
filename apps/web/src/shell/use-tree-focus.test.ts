@@ -33,6 +33,7 @@ async function openTree(order: readonly string[]) {
       elements,
       reveal: (index) => revealed.push(index),
       focusKey: null,
+      keyAfter: () => undefined,
       place: () => {},
     });
     return shown.map((key) =>

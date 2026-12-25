@@ -29,25 +29,38 @@ export function moveFailureMessage(
     : `${subject} did not move. Try again.`;
 }
 
+/** The notes that a running move of this page writes. */
+const moving = new Set<string>();
+
+/** What a second move of the same notes says while the first one runs. */
+export const stillMoving =
+  'These notes are still moving. Try again in a moment.';
+
 /**
  * Gives each named note its new path.
  *
  * Either every note moves or none does, so a folder rename never leaves half
  * of its notes behind. Returns `null` when the set moved, and one sentence
- * when it did not.
+ * when it did not. A second move of a note that still moves is refused: its
+ * path was planned before the first one, so it would undo it.
  */
 export async function applyMoves(
-  store: LocalStore,
+  store: Pick<LocalStore, 'moveFiles'>,
   accountId: string,
   workspaceId: string,
   moves: readonly PathMove[],
 ): Promise<string | null> {
   if (moves.length === 0) return null;
+  const fileIds = moves.map((move) => move.fileId);
+  if (fileIds.some((fileId) => moving.has(fileId))) return stillMoving;
+  for (const fileId of fileIds) moving.add(fileId);
   tellMove({ kind: 'notes-start', workspaceId, moves });
   try {
     await store.moveFiles(accountId, workspaceId, moves);
     return null;
   } catch (failure: unknown) {
     return moveFailureMessage(moves, failure);
+  } finally {
+    for (const fileId of fileIds) moving.delete(fileId);
   }
 }
