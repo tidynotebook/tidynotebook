@@ -1,7 +1,9 @@
 description: >-
   The snapshot expired, is unknown, was invalidated by a purge, or the
   sync cursor predates the retained 90 day window. The code is
-  snapshot_required. The client starts a fresh snapshot and keeps its
+  snapshot_required. A read of the feed with a cursorMark can also answer
+  the code history_replaced: the server no longer has the history of that
+  cursor. In both cases the client starts a fresh snapshot and keeps its
   local work.
 content:
   application/problem+json:

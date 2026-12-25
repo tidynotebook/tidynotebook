@@ -3688,6 +3688,10 @@ export type SnapshotStarted = {
      */
     readonly cursor: string;
     /**
+     * The mark of the cursor. It is absent when the server no longer has the record of this position.
+     */
+    readonly cursorMark?: SyncCursorMark;
+    /**
      * How many items the snapshot captured.
      */
     readonly itemCount: number;
@@ -3768,7 +3772,16 @@ export type SyncChanges = {
      * The cursor the client sends to continue.
      */
     readonly nextCursor: SyncCursorValue;
+    /**
+     * The mark of nextCursor. It is present when the request had a cursorMark and the server still has the record of this position.
+     */
+    readonly nextCursorMark?: SyncCursorMark;
 };
+
+/**
+ * An opaque value that belongs to one position in the feed of a workspace. A client stores it with the position and sends both back. It has no other meaning.
+ */
+export type SyncCursorMark = string;
 
 /**
  * One commit ordered position in the feed of a workspace. It is the decimal text of the position, and a reader sends the last one it applied to continue.
@@ -3938,6 +3951,10 @@ export type SyncProtocolReport = {
      * Whether this server supports batch reads of snapshot revisions.
      */
     readonly snapshotRevisionBatches?: boolean;
+    /**
+     * Whether this server reads and answers the marks of feed cursors.
+     */
+    readonly cursorMarks?: boolean;
     /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
@@ -5983,6 +6000,11 @@ export type FolderFilter = string;
  * Select notes or attachments before pagination.
  */
 export type FileKindFilter = 'note' | 'attachment';
+
+/**
+ * The mark that came with the cursor, or none when the client has no mark of it. With this parameter, the answer carries the mark of the next cursor, and a cursor of a history that the server no longer has answers 410 with the code history_replaced. Send it only to a server that states cursorMarks in its sync protocol.
+ */
+export type SyncCursorMark2 = SyncCursorMark;
 
 /**
  * Start with start. For later parts, use the cursor in notesapp-next-export-part. After a HEAD check, use notesapp-export-part to download the checked part.
@@ -11988,7 +12010,7 @@ export type ListWorkspaceChangesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.
+     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.
      */
     410: ProblemDetails;
     /**
@@ -14872,6 +14894,10 @@ export type GetChangesData = {
          */
         cursor: string;
         /**
+         * The mark that came with the cursor, or none when the client has no mark of it. With this parameter, the answer carries the mark of the next cursor, and a cursor of a history that the server no longer has answers 410 with the code history_replaced. Send it only to a server that states cursorMarks in its sync protocol.
+         */
+        cursorMark?: SyncCursorMark;
+        /**
          * Largest number of change records in one answer. The server uses 100 when the parameter is absent and accepts at most 500. A page ends only at the end of a commit, so the server stops before a commit that does not fit. When the first commit is larger than the limit, the answer holds that one whole commit.
          */
         limit?: number;
@@ -14901,7 +14927,7 @@ export type GetChangesErrors = {
      */
     404: ProblemDetails;
     /**
-     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.
+     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.
      */
     410: ProblemDetails;
     /**
@@ -14974,7 +15000,7 @@ export type GetSnapshotRevisionsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.
+     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.
      */
     410: ProblemDetails;
     /**
@@ -15130,7 +15156,7 @@ export type GetSnapshotPageErrors = {
      */
     404: ProblemDetails;
     /**
-     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.
+     * The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.
      */
     410: ProblemDetails;
     /**

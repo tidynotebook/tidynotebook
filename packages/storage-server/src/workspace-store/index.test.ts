@@ -389,6 +389,97 @@ void test('a device catches up from its cursor and starts from a snapshot', asyn
   );
 });
 
+void test('a cursor mark stays equal until the history of the cursor is lost', async () => {
+  const { actor, workspaceId } = await owner();
+  const areas = { notes: true, tasks: true };
+  const changes = (cursor: string, cursorMark?: string, by = store) =>
+    getChanges(by, actor, workspaceId, {
+      version: 2,
+      areas,
+      cursor,
+      cursorMark,
+    });
+  await writeNote(store, actor, workspaceId, 'a.md', 'A');
+  const start = valueOf(
+    await startSnapshot(store, actor, workspaceId, { syncVersion: 2, areas }),
+  );
+  await writeNote(store, actor, workspaceId, 'b.md', 'B');
+  await writeNote(store, actor, workspaceId, 'c.md', 'C');
+  const { cursor, cursorMark } = start;
+  assert.ok(cursorMark);
+  assert.equal(valueOf(await changes(cursor)).nextCursorMark, null);
+  const first = valueOf(await changes(cursor, cursorMark));
+  const { nextCursor, nextCursorMark } = first;
+  assert.ok(nextCursorMark);
+  assert.notEqual(nextCursorMark, cursorMark);
+
+  // The empty read, the snapshot, and another process give the same mark.
+  const restarted = openWorkspaceStore(
+    database.appUrl,
+    createDocumentService(),
+  );
+  const same = valueOf(await changes(nextCursor, nextCursorMark, restarted));
+  await restarted.close();
+  const again = valueOf(
+    await startSnapshot(store, actor, workspaceId, { syncVersion: 2, areas }),
+  );
+  assert.deepEqual(
+    [same.changes, same.nextCursorMark, again.cursor, again.cursorMark],
+    [[], nextCursorMark, nextCursor, nextCursorMark],
+  );
+  for (const mark of ['none', '2-other', 'x'.repeat(64)])
+    assert.equal(
+      valueOf(await changes(nextCursor, mark)).nextCursorMark,
+      nextCursorMark,
+    );
+
+  // A dump writes each time as text, and a restore reads that text.
+  await database.admin.query(`set time zone 'Asia/Kolkata'`);
+  await database.admin.query(
+    `create temp table dumped as
+       select cursor, entity_id, committed_at::text as time from sync_changes
+         where workspace_id = $1`,
+    [workspaceId],
+  );
+  await database.admin.query(`set time zone 'America/New_York'`);
+  await database.admin.query(
+    `update sync_changes c set committed_at = d.time::timestamptz
+       from dumped d
+       where c.workspace_id = $1 and c.cursor = d.cursor
+         and c.entity_id = d.entity_id`,
+    [workspaceId],
+  );
+  assert.equal(
+    valueOf(await changes(nextCursor, nextCursorMark)).nextCursorMark,
+    nextCursorMark,
+  );
+
+  // After a backup, later commits take the cursors of the lost ones.
+  await database.admin.query(
+    `update sync_changes set committed_at = committed_at + interval '1 microsecond'
+       where workspace_id = $1 and cursor > $2`,
+    [workspaceId, cursor],
+  );
+  assert.equal(
+    refusalOf(await changes(nextCursor, nextCursorMark)),
+    'history_replaced',
+  );
+  const past = String(BigInt(nextCursor) + 1n);
+  assert.equal(refusalOf(await changes(past, 'none')), 'history_replaced');
+  assert.equal(valueOf(await changes(past)).nextCursor, past);
+  const last = valueOf(await changes(cursor, cursorMark));
+  assert.equal(last.changes.length, 2);
+  assert.ok(last.nextCursorMark);
+
+  const later = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000);
+  await store.cleanupSync(later);
+  assert.deepEqual(valueOf(await changes(last.nextCursor, '1-other')), {
+    changes: [],
+    nextCursor: last.nextCursor,
+    nextCursorMark: null,
+  });
+});
+
 void test('a search finds words, starts of words and letters with no accent', async () => {
   const { actor, workspaceId } = await owner();
   const other = await owner();

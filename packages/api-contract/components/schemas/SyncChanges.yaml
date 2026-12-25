@@ -20,3 +20,10 @@ properties:
       - $ref: './SyncCursorValue.yaml'
     readOnly: true
     description: The cursor the client sends to continue.
+  nextCursorMark:
+    allOf:
+      - $ref: './SyncCursorMark.yaml'
+    readOnly: true
+    description: >-
+      The mark of nextCursor. It is present when the request had a cursorMark
+      and the server still has the record of this position.

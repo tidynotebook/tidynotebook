@@ -4927,6 +4927,13 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
+    "SyncCursorMark": {
+      "type": "string",
+      "description": "An opaque value that belongs to one position in the feed of a workspace. A client stores it with the position and sends both back. It has no other meaning.",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
     "SyncCursorValue": {
       "type": "string",
       "description": "One commit ordered position in the feed of a workspace. It is the decimal text of the position, and a reader sends the last one it applied to continue.",
@@ -11490,6 +11497,13 @@ export const operations: readonly OperationEntry[] = [
         "explode": true
       },
       {
+        "name": "cursorMark",
+        "location": "query",
+        "required": false,
+        "style": "form",
+        "explode": true
+      },
+      {
         "name": "limit",
         "location": "query",
         "required": false,
@@ -11518,6 +11532,9 @@ export const operations: readonly OperationEntry[] = [
             "minLength": 1,
             "maxLength": 32,
             "pattern": "^[0-9]+$"
+          },
+          "cursorMark": {
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorMark"
           },
           "limit": {
             "type": "integer",
@@ -11954,6 +11971,15 @@ export const operations: readonly OperationEntry[] = [
               ],
               "readOnly": true,
               "description": "The cursor the client sends to continue."
+            },
+            "nextCursorMark": {
+              "allOf": [
+                {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorMark"
+                }
+              ],
+              "readOnly": true,
+              "description": "The mark of nextCursor. It is present when the request had a cursorMark and the server still has the record of this position."
             }
           }
         }
@@ -15426,6 +15452,11 @@ export const operations: readonly OperationEntry[] = [
               "type": "boolean",
               "readOnly": true,
               "description": "Whether this server supports batch reads of snapshot revisions."
+            },
+            "cursorMarks": {
+              "type": "boolean",
+              "readOnly": true,
+              "description": "Whether this server reads and answers the marks of feed cursors."
             },
             "liveNotificationProtocol": {
               "allOf": [
@@ -29514,6 +29545,15 @@ export const operations: readonly OperationEntry[] = [
               "minLength": 1,
               "maxLength": 32,
               "pattern": "^[0-9]+$"
+            },
+            "cursorMark": {
+              "allOf": [
+                {
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorMark"
+                }
+              ],
+              "readOnly": true,
+              "description": "The mark of the cursor. It is absent when the server no longer has the record of this position."
             },
             "itemCount": {
               "type": "integer",
