@@ -883,7 +883,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-controls.ts",
       "match": "File",
-      "size": 816
+      "size": 803
     },
     {
       "rule": "complexity",
