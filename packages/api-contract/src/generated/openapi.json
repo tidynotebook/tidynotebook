@@ -608,7 +608,7 @@
       "post": {
         "operationId": "createApiKey",
         "summary": "Create an API key.",
-        "description": "A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
+        "description": "A signed-in person makes one key with the current rights of the account, or a key that can only read. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.",
         "tags": [
           "accounts"
         ],
@@ -12712,7 +12712,7 @@
         }
       },
       "Forbidden": {
-        "description": "The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.",
+        "description": "The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved. The code read_only_key means that the API key can only read, and that this operation is not one that such a key can use.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -15384,7 +15384,8 @@
           "name",
           "createdAt",
           "expiresAt",
-          "lastUsedAt"
+          "lastUsedAt",
+          "readOnly"
         ],
         "properties": {
           "keyId": {
@@ -15426,12 +15427,17 @@
             "description": "Last use of the key, or null when it has not been used.",
             "format": "date-time",
             "maxLength": 64
+          },
+          "readOnly": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "True when the key can only read. It can read all notes and to-dos of all workspaces of the account. The access of a key never changes."
           }
         }
       },
       "ApiKeyCreateInput": {
         "type": "object",
-        "description": "The name and lifetime of a full account key.",
+        "description": "The name, lifetime and access of a key.",
         "additionalProperties": false,
         "required": [
           "name"
@@ -15452,6 +15458,12 @@
             "minimum": 1,
             "maximum": 365,
             "default": 90
+          },
+          "readOnly": {
+            "type": "boolean",
+            "writeOnly": true,
+            "description": "Set true for a key that can only read. It can read all notes and to-dos of all workspaces of the account, and export them. Each other operation answers 403 with the code read_only_key.",
+            "default": false
           }
         }
       },

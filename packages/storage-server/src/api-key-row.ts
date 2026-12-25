@@ -7,6 +7,7 @@ export type ApiKeyRow = {
   created_at: Date;
   expires_at: Date;
   last_used_at: Date | null;
+  read_only: boolean;
 };
 
 export function apiKeyOf(row: ApiKeyRow): ApiKeyRecord {
@@ -16,5 +17,6 @@ export function apiKeyOf(row: ApiKeyRow): ApiKeyRecord {
     createdAt: row.created_at.toISOString(),
     expiresAt: row.expires_at.toISOString(),
     lastUsedAt: row.last_used_at?.toISOString() ?? null,
+    readOnly: row.read_only,
   };
 }

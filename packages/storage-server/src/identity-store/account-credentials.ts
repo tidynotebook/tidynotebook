@@ -32,15 +32,21 @@ export function accountCredentials(
   return {
     async apiKeys() {
       const rows = await client.query(
-        'select * from notesapp_account_keys() /* not null: key_id, name, created_at, expires_at */',
+        'select * from notesapp_api_keys() /* not null: key_id, name, created_at, expires_at, read_only */',
       );
       return rows.rows.map(apiKeyOf);
     },
 
     async createApiKey(input) {
       const rows = await client.query(
-        'select * from notesapp_create_api_key($1, $2, $3, $4) /* not null: key_id, name, created_at, expires_at */',
-        [input.keyId, input.name, input.tokenDigest, input.expiresInDays],
+        'select * from notesapp_add_api_key($1, $2, $3, $4, $5) /* not null: key_id, name, created_at, expires_at, read_only */',
+        [
+          input.keyId,
+          input.name,
+          input.tokenDigest,
+          input.expiresInDays,
+          input.readOnly,
+        ],
       );
       const row = rows.rows[0];
       return row === undefined ? null : apiKeyOf(row);

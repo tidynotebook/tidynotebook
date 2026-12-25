@@ -1,5 +1,5 @@
 type: object
-description: The name and lifetime of a full account key.
+description: The name, lifetime and access of a key.
 additionalProperties: false
 required: [name]
 properties:
@@ -17,3 +17,11 @@ properties:
     minimum: 1
     maximum: 365
     default: 90
+  readOnly:
+    type: boolean
+    writeOnly: true
+    description: >-
+      Set true for a key that can only read. It can read all notes and to-dos of
+      all workspaces of the account, and export them. Each other operation
+      answers 403 with the code read_only_key.
+    default: false

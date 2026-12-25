@@ -12,6 +12,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: [
     './src/schema.ts',
+    './src/api-keys-schema.ts',
     './src/favorites-schema.ts',
     './src/read-only-folders-schema.ts',
     './src/account-audit-schema.ts',

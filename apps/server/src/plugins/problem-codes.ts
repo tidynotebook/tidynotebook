@@ -24,6 +24,7 @@ export type ProblemCode =
   | 'stale_head'
   | 'path_conflict'
   | 'read_only_folder'
+  | 'read_only_key'
   | 'read_only_folder_limit'
   | 'mutation_reused'
   | 'purged'
@@ -133,6 +134,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   stale_head: 'The accepted head of a file has moved on.',
   path_conflict: 'Another live file already holds that path.',
   read_only_folder: 'An app can only read this folder.',
+  read_only_key: 'This API key can only read.',
   read_only_folder_limit: 'The workspace has too many marked folders.',
   mutation_reused:
     'That mutation identity was already used for another operation.',

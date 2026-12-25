@@ -264,21 +264,25 @@ export type Queries = {
     values: readonly [];
     row: { grant_id: string; client_id: string; client_name: string | null; scopes: (string)[]; last_used_at: Date | null; };
   };
-  "select * from notesapp_account_keys() /* not null: key_id, name, created_at, expires_at */": {
-    values: readonly [];
-    row: { key_id: string; name: string; created_at: Date; expires_at: Date; last_used_at: Date | null; };
-  };
   "select * from notesapp_account_sessions() /* not null: session_id, created_at, last_active_at, expires_at */": {
     values: readonly [];
     row: { session_id: string; user_agent: string | null; created_at: Date; last_active_at: Date; expires_at: Date; };
+  };
+  "select * from notesapp_add_api_key($1, $2, $3, $4, $5) /* not null: key_id, name, created_at, expires_at, read_only */": {
+    values: readonly [string | null, string | null, string | null, number | null, boolean | null];
+    row: { key_id: string; name: string; created_at: Date; expires_at: Date; last_used_at: Date | null; read_only: boolean; };
   };
   "select * from notesapp_answer_workspace_invite($1, $2) /* not null: workspace_id, name, personal, role */": {
     values: readonly [string | null, boolean | null];
     row: { workspace_id: string; name: string; personal: boolean; role: string; };
   };
-  "select * from notesapp_api_key_identity($1) /* not null: account_id, auth_user_id, standing, email, name */": {
+  "select * from notesapp_api_key_access($1) /* not null: account_id, auth_user_id, standing, email, name */": {
     values: readonly [string | null];
-    row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; email: string; name: string; };
+    row: { account_id: string; auth_user_id: string; standing: "active" | "locked"; email: string; name: string; read_only: boolean | null; };
+  };
+  "select * from notesapp_api_keys() /* not null: key_id, name, created_at, expires_at, read_only */": {
+    values: readonly [];
+    row: { key_id: string; name: string; created_at: Date; expires_at: Date; last_used_at: Date | null; read_only: boolean; };
   };
   "select * from notesapp_app_changes($1, $2, $3, $4, $5) /* not null: micros, at, workspace_id, changeset_id, revision_id, file_id, kind, path, deleted, before_same_app, link_update, head_revision_id, head_path, head_deleted */": {
     values: readonly [string | null, string | number | bigint | null, string | null, string | null, number | null];
@@ -287,10 +291,6 @@ export type Queries = {
   "select * from notesapp_cleanup_sync($1, $2)": {
     values: readonly [Date | string | null, Date | string | null];
     row: { expired_snapshots: string | null; old_changes: string | null; };
-  };
-  "select * from notesapp_create_api_key($1, $2, $3, $4) /* not null: key_id, name, created_at, expires_at */": {
-    values: readonly [string | null, string | null, string | null, number | null];
-    row: { key_id: string; name: string; created_at: Date; expires_at: Date; last_used_at: Date | null; };
   };
   "select * from notesapp_create_workspace_invite($1, $2, $3, $4, $5, $6) /* not null: outcome */": {
     values: readonly [string | null, string | null, string | null, string | null, string | null, string | null];
