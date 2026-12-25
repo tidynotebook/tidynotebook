@@ -179,7 +179,14 @@ async function readGround(
   ]);
   const file: FileRow | null =
     stored === undefined ? null : validateAcceptedFile(stored);
-  if ((file?.acceptedHeadRevisionId ?? null) !== state.seenAcceptedHead)
+  const drafts = await draftsOfFile(ctx, accountId, workspaceId, state.fileId);
+  // A sign-out in another tab can remove a note that the server never had. The
+  // action must not write its text again.
+  const isGone = file === null && drafts.length === 0;
+  if (
+    isGone ||
+    (file?.acceptedHeadRevisionId ?? null) !== state.seenAcceptedHead
+  )
     throw new LocalStorageError(
       'stale',
       'a file of this action changed while it was read',
@@ -211,7 +218,7 @@ async function readGround(
       workspaceId,
       parentId,
     ),
-    drafts: await draftsOfFile(ctx, accountId, workspaceId, state.fileId),
+    drafts,
   };
 }
 

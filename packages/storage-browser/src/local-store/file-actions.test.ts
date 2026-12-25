@@ -114,3 +114,78 @@ for (const action of ['move', 'deletion'])
     for (const fileId of ids)
       assert.deepEqual(await store.listCheckpoints(...place, fileId), []);
   });
+
+/** How many rows each table of a device holds, without the empty tables. */
+async function rowsOf(indexedDB: IDBFactory): Promise<Record<string, number>> {
+  const [{ name } = {}] = await indexedDB.databases();
+  assert.ok(name);
+  const answer = <T>(request: IDBRequest<T>): Promise<T> =>
+    new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error(name));
+    });
+  const db = await answer(indexedDB.open(name));
+  const tables = [...db.objectStoreNames];
+  const read = db.transaction(tables);
+  const counts = await Promise.all(
+    tables.map((table) => answer(read.objectStore(table).count())),
+  );
+  db.close();
+  return Object.fromEntries(
+    tables.flatMap((table, index) => {
+      const count = counts[index] ?? 0;
+      return count === 0 ? [] : [[table, count]];
+    }),
+  );
+}
+
+for (const action of ['move', 'deletion'])
+  await test(`a ${action} writes no note that a sign-out in another tab removed`, async (t) => {
+    const indexedDB = new IDBFactory();
+    const open = async () => {
+      const store = await openLocalStore('https://notes.example.test', {
+        indexedDB,
+        IDBKeyRange,
+      });
+      t.after(() => store.close());
+      return store;
+    };
+    const store = await open();
+    const other = await open();
+    for (const fileId of ids)
+      await store.saveDraft({
+        accountId: 'me',
+        workspaceId: 'area',
+        workingCopyId: `copy-${fileId}`,
+        fileId,
+        baseRevisionId: null,
+        text: `Private text of ${fileId}`,
+        path: `Large/${fileId}.md`,
+        deleted: false,
+        sequence: 1,
+      });
+    // The action computes its digests between its read and its write.
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    let signedOut: Promise<void> | undefined;
+    t.mock.method(
+      crypto.subtle,
+      'digest',
+      async (...input: Parameters<typeof digest>) => {
+        await (signedOut ??= other.clearPrivateData('me'));
+        return digest(...input);
+      },
+    );
+    await assert.rejects(
+      action === 'move'
+        ? store.moveFiles(...place, moves)
+        : store.trashFiles(...place, ids),
+      (failure) => isLocalStorageError(failure) && failure.kind === 'stale',
+    );
+    assert.ok(signedOut);
+    const { contents, drafts, checkpoints, acceptedFiles, queue } =
+      await rowsOf(indexedDB);
+    assert.deepEqual(
+      [contents, drafts, checkpoints, acceptedFiles, queue],
+      Array(5).fill(undefined),
+    );
+  });
