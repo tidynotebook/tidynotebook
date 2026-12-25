@@ -11,7 +11,20 @@ export type WorkspaceRecoveryNotice = {
 };
 
 const pending = new Map<string, Promise<WorkspaceRecoveryNotice | null>>();
+/** When the person left each workspace in this tab. */
+const left = new Map<string, number>();
+/**
+ * How long a loss counts as the leave of the person. More than one list answer
+ * can report the same loss, and a later loss is the act of another person.
+ */
+const leaveMs = 60_000;
 const flushes = new Map<string, Set<() => Promise<void>>>();
+
+/** Notes that the person leaves a workspace. The result takes it back. */
+export function noteLeaving(workspaceId: string): () => void {
+  left.set(workspaceId, Date.now());
+  return () => left.delete(workspaceId);
+}
 
 export function registerAccessFlush(
   workspaceId: string,
@@ -32,7 +45,10 @@ async function recoveryId(value: string): Promise<string> {
 }
 
 export function recoverWorkspaceAccess(
-  store: LocalStore,
+  store: Pick<
+    LocalStore,
+    'workspaceAccessCopies' | 'clearWorkspaceAccess' | 'listHeldPaths'
+  >,
   accountId: string,
   old: Workspace,
   remaining: readonly Workspace[],
@@ -52,7 +68,9 @@ export function recoverWorkspaceAccess(
       remaining.find((space) => space.personal && space.role !== 'viewer') ??
       remaining.find((space) => space.role !== 'viewer');
     const accessNotice = removed
-      ? `You no longer have access to ${old.name}.`
+      ? Date.now() - (left.get(old.workspaceId) ?? 0) < leaveMs
+        ? `You left ${old.name}.`
+        : `You no longer have access to ${old.name}.`
       : null;
     let notice: WorkspaceRecoveryNotice | null =
       accessNotice === null ? null : { message: accessNotice };

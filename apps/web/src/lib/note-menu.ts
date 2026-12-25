@@ -21,7 +21,7 @@
  *
  * This module is pure, so a unit test holds the order and the rows.
  */
-import type { ActionIconName } from './palette-items.ts';
+import type { ActionIconName, FrameIconName } from './palette-items.ts';
 
 /**
  * What one row of the note menu can run.
@@ -57,6 +57,9 @@ export type NoteMenuRow = {
   readonly group?: 'view' | 'edit' | 'share' | undefined;
 };
 
+/** A row that the tree can show, so its glyph is in the start. */
+export type FrameMenuRow = NoteMenuRow & { readonly icon: FrameIconName };
+
 /**
  * Where a note menu stands.
  *
@@ -89,9 +92,10 @@ export const previousDayLabel = 'Previous daily note';
 export const nextDayLabel = 'Next daily note';
 
 /** Every row of the note menu, in order, with the menus that show it. */
-const allRows: readonly (NoteMenuRow & {
-  readonly surfaces: readonly NoteMenuSurface[];
-})[] = [
+const allRows: readonly (
+  | (NoteMenuRow & { readonly surfaces: readonly ['header'] })
+  | (FrameMenuRow & { readonly surfaces: readonly NoteMenuSurface[] })
+)[] = [
   {
     id: 'open',
     label: 'Open',
@@ -218,7 +222,7 @@ export const moveToTrashLabel = 'Move to Trash';
 export const moveNoteToTrashPaletteLabel = 'Move this note to Trash';
 
 /** The pinned row that moves the note to Trash. */
-export const noteTrashRow: NoteMenuRow = {
+export const noteTrashRow: FrameMenuRow = {
   id: 'move-to-trash',
   label: moveToTrashLabel,
   icon: 'move-to-trash',
@@ -230,12 +234,16 @@ export const noteTrashRow: NoteMenuRow = {
  * A row whose dialog the screen does not hold is absent, because a row that
  * does nothing is worse than no row at all.
  */
+export function noteMenuRows(
+  offer: NoteMenuOffer & { readonly surface: 'tree' },
+): readonly FrameMenuRow[];
+export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[];
 export function noteMenuRows(offer: NoteMenuOffer): readonly NoteMenuRow[] {
   const surface = offer.surface ?? 'header';
   return allRows
     .filter(
       (row) =>
-        row.surfaces.includes(surface) &&
+        row.surfaces.some((one) => one === surface) &&
         (row.id !== 'previous-day' || offer.hasPreviousDay === true) &&
         (row.id !== 'next-day' || offer.hasNextDay === true) &&
         (row.id !== 'move' || offer.canMove) &&
