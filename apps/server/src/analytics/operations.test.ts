@@ -137,5 +137,20 @@ await test('edited notes come from a changeset or a file update', () => {
     editedNotes('updateFile', facts({ params: { fileId: 'n1' } })),
     ['n1'],
   );
+  assert.deepEqual(
+    editedNotes('appendToNote', facts({ params: { fileId: 'n2' } })),
+    ['n2'],
+  );
   assert.deepEqual(editedNotes('getAccount', facts()), []);
+});
+
+await test('lines for a daily note count as a new note only when they make it', () => {
+  const daily = (parents: readonly string[]) =>
+    facts({ answer: { revision: { fileId: 'd1', parents } } });
+  const names = (input: OperationFacts) =>
+    operationEvents('appendToDailyNote', input).map(({ name }) => name);
+  assert.deepEqual(names(daily([])), ['note.created']);
+  assert.deepEqual(editedNotes('appendToDailyNote', daily([])), []);
+  assert.deepEqual(names(daily(['v1'])), []);
+  assert.deepEqual(editedNotes('appendToDailyNote', daily(['v1'])), ['d1']);
 });
