@@ -219,7 +219,21 @@ async function rebaseNote(
         continue;
       }
       const parents = head === null ? [] : [head];
-      revisions.push(rebased(revision, row, isFirst ? { parents } : null));
+      const { restoredFrom } = revision;
+      revisions.push(
+        rebased(
+          {
+            ...revision,
+            // The server does not know the deletion that this save ends.
+            restoredFrom:
+              restoredFrom !== null && lost.has(restoredFrom)
+                ? null
+                : restoredFrom,
+          },
+          row,
+          isFirst ? { parents } : null,
+        ),
+      );
       isFirst = false;
     }
     await tables.queue.put({

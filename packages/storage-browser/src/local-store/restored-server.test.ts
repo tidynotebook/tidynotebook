@@ -85,6 +85,8 @@ class Server {
       assert.equal(expected === null, note === undefined);
       for (const parent of revision.parents)
         assert.ok(this.state.known.has(parent), 'the server knows the parent');
+      const { restoredFrom } = revision;
+      assert.ok(restoredFrom === null || this.state.known.has(restoredFrom));
       assert.ok(revision.content.kind === 'markdown');
       const { work } = revision.content.document;
       const before = note?.document ?? startDocument('');
@@ -589,6 +591,19 @@ await test('a deletion that waits goes out on the state that the server went bac
   await push(store, server);
   assert.equal(server.state.notes.get('note')?.deleted, true);
   assert.equal(await sendWords(store, server), 0);
+});
+
+await test('a return from Trash that waits goes out with its words', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await store.trashFiles(...place, ['note']);
+  await push(store, server);
+  await store.restoreFile(...place, 'note');
+  await type(store, 'note', 'Old\nNew\n');
+
+  server.state = backup;
+  await takeSnapshot(store, server);
+  await push(store, server);
+  assert.equal(server.text('note'), 'Old\nNew\n');
 });
 
 await test('a server that went on after the restore gets the lost words', async (t) => {

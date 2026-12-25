@@ -59,9 +59,10 @@ async function writeVersion(
   // that arrives after this read is undone, as by each save on its way.
   const [words] = await store.waitingWords(accountId, workspaceId, fileId);
   if (words?.sendsAtStart !== true) return false;
-  // The server lost a note with no base. Another device can have sent it with
-  // this name, and the send then gives it a free one.
-  if (!isReturn || note.baseRevisionId !== null) {
+  // The words that the server lost go also when another note of this device has
+  // the name, because the server can hold them with the name that it knows. The
+  // person sees each name that the server refuses.
+  if (!isReturn) {
     const names = await store.listHeldPaths(accountId, workspaceId);
     if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
   }
@@ -84,33 +85,54 @@ async function writeVersion(
   return entry !== null;
 }
 
+/** What one run did. */
+export type WordsRun = {
+  /**
+   * `more` when the limit of one run left notes for the next one, and `stopped`
+   * when `mayWrite` refused.
+   */
+  readonly end: 'done' | 'more' | 'stopped';
+  /** The notes that the limit left. */
+  readonly left: readonly string[];
+  /** The notes that an editor has open, so this run passed over them. */
+  readonly open: readonly string[];
+};
+
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note. `isReturn` means that a server
- * lost the words. The answer is `more` when the limit of one run left notes for
- * the next one, and `stopped` when `mayWrite` refused.
+ * other. `mayWrite` is asked before each note. `returned` means that a server
+ * lost the words, and can name the notes that an earlier run left.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
-  isReturn = false,
-): Promise<'done' | 'more' | 'stopped'> {
-  const notes = await store.waitingWords(place.accountId, place.workspaceId);
+  returned?: { readonly fileIds?: readonly string[] | undefined },
+): Promise<WordsRun> {
+  const fileIds =
+    returned?.fileIds ??
+    (await store.waitingWords(place.accountId, place.workspaceId)).flatMap(
+      ({ fileId, sendsAtStart }) => (sendsAtStart ? [fileId] : []),
+    );
+  const open: string[] = [];
   let versions = 0;
-  for (const { fileId, sendsAtStart } of notes) {
-    if (!sendsAtStart) continue;
-    if (versions >= versionLimit) return 'more';
-    if (!(await mayWrite())) return 'stopped';
+  for (const [index, fileId] of fileIds.entries()) {
+    const left = fileIds.slice(index);
+    if (versions >= versionLimit) return { end: 'more', left, open };
+    if (!(await mayWrite())) return { end: 'stopped', left, open };
+    let isOpen = true;
     await whileNoteIsClosed(fileId, async () => {
+      isOpen = false;
       try {
-        if (await writeVersion(store, place, fileId, isReturn)) versions += 1;
+        if (await writeVersion(store, place, fileId, returned !== undefined))
+          versions += 1;
       } catch (failure: unknown) {
         // The note changed under the version. The other notes can still go.
         if (!isLocalStorageError(failure) || failure.kind !== 'stale')
           throw failure;
       }
     });
+    if (isOpen) open.push(fileId);
   }
-  return 'done';
+  return { end: 'done', left: [], open };
 }
