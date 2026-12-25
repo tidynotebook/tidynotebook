@@ -121,14 +121,20 @@ const writingLineInTheMiddle = EditorState.transactionExtender.of(
       : null,
 );
 
+const contentClass = 'cm-np-focus-mode';
+
 const focusTheme = EditorView.baseTheme({
   // Two classes of one name outrank the color of each part of a line.
   // The name beside the cursor of another person has a color of its own.
   '&.cm-focused .cm-np-quiet.cm-np-quiet, &.cm-focused .cm-np-quiet.cm-np-quiet :not(.cm-ySelectionInfo)':
     { color: 'var(--notes-text-muted)' },
   // The last line can also stand in the middle.
-  '.cm-content.cm-np-focus-mode': { paddingBlockEnd: '45vh' },
+  [`.cm-content.${contentClass}`]: { paddingBlockEnd: '45vh' },
 });
+
+export function inFocusMode(view: EditorView): boolean {
+  return view.contentDOM.classList.contains(contentClass);
+}
 
 export function focusMode(enabled: boolean): Extension {
   return enabled
@@ -136,7 +142,7 @@ export function focusMode(enabled: boolean): Extension {
         quietText,
         writingLineInTheMiddle,
         focusTheme,
-        EditorView.contentAttributes.of({ class: 'cm-np-focus-mode' }),
+        EditorView.contentAttributes.of({ class: contentClass }),
       ]
     : [];
 }

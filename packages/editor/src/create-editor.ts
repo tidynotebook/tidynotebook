@@ -43,7 +43,7 @@ import { isRemoteChange } from './document-binding.ts';
 type BoundEditorDocument = { readonly extension: Extension };
 import { editorCommands } from './extensions.ts';
 import { editorTheme } from './editor-theme.ts';
-import { focusMode } from './focus-mode.ts';
+import { focusMode, inFocusMode } from './focus-mode.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
 import { noteMarkdownExtensions } from './language.ts';
 import { livePreview } from './live-preview.ts';
@@ -397,11 +397,16 @@ export function setEditorSpellCheck(view: EditorView, enabled: boolean): void {
   });
 }
 
-/** Turns focus mode on or off without a rebuild of the editor. */
+/**
+ * Turns focus mode on or off without a rebuild of the editor. The note takes the
+ * focus when the mode starts, because the text is quiet only with the focus.
+ */
 export function setEditorFocusMode(view: EditorView, enabled: boolean): void {
+  const starts = enabled && !inFocusMode(view);
   view.dispatch({
     effects: focusModeCompartment.reconfigure(focusMode(enabled)),
   });
+  if (starts) view.focus();
 }
 
 /**
