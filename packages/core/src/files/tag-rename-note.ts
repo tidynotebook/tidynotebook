@@ -13,7 +13,6 @@ import type {
 import type {
   EarlierNote,
   EarlierUndo,
-  RenamedNote,
   TagRenameNoteChange,
   TagRenameNoteState,
   TagRenameReason,
@@ -119,6 +118,7 @@ export async function planRename(
         service.stateVector(after.value.bytes),
       ),
       undoEpoch: document.epoch,
+      places: renamed.edits.length,
     },
     save: service.delta(after.value.bytes, service.stateVector(document.bytes)),
     earlier: await refitEarlier(
@@ -133,22 +133,21 @@ export async function planRename(
 
 type ReadUndo = {
   readonly after: AppliedDocument;
-  readonly source: string;
-  /** The places in the text after the undo that the rename changed. */
+  /** The undo as edits of the text before it. */
   readonly edits: readonly DocumentRangeEdit[];
 };
+
+type UndoNote = Omit<EarlierNote, 'renameId' | 'waitsFor'>;
 
 /**
  * Applies the undo work of a rename to a copy, or gives `null` when it would
  * change something else than the names of tags. A rename of the copy must give
- * the text of now again.
+ * the text of now again, and the undo must change as many places as the rename.
  */
 async function readUndo(
   { documents: service, renameTag }: TagRenameStore,
   document: StoredDocument,
-  { undoWork, undoEpoch }: Pick<RenamedNote, 'undoWork' | 'undoEpoch'>,
-  from: string,
-  to: string,
+  { undoWork, undoEpoch, places, from, to }: UndoNote,
 ): Promise<ReadUndo | null> {
   if (undoWork === null || undoEpoch !== document.epoch) return null;
   const applied = service.apply(document.bytes, undoWork);
@@ -156,42 +155,43 @@ async function readUndo(
   const after = applied.value;
   const source = service.readText(document.bytes);
   if (after.text === source) return null;
-  const { problem, edits, text } = await renameTag(after.text, from, to);
+  const renamed = await renameTag(after.text, from, to);
+  const edits = undoEdits(source, after.text, renamed.edits);
   const exact =
-    problem === null &&
-    edits.length > 0 &&
-    (text === source || text === (await renameTag(source, from, to)).text);
-  return exact ? { after, source, edits } : null;
+    renamed.problem === null &&
+    edits.length === places &&
+    (renamed.text === source ||
+      renamed.text === (await renameTag(source, from, to)).text);
+  return exact ? { after, edits } : null;
 }
 
 /** The undo of one note, or the note as it is. */
 export async function planUndo(
   store: TagRenameStore,
   { document }: LiveNote,
-  note: RenamedNote,
-  from: string,
-  to: string,
+  note: UndoNote,
 ): Promise<NotePlan> {
-  const undo = await readUndo(store, document, note, from, to);
+  const undo = await readUndo(store, document, note);
   return undo === null
-    ? stays('left', 'edited')
+    ? stays('left', 'changed')
     : { change: { state: 'undone', reason: null }, save: note.undoWork };
 }
 
 /**
- * The edits of an undo as places of the text before it. A place that has the
- * old tag already is of a person, so the undo does not have it.
+ * The edits of an undo as places of the text `source` before it. `edits` rename
+ * the text `after` it. A place that has the old tag already is of a person, so
+ * the undo does not have it.
  */
-function undoEdits({
-  after,
-  source,
-  edits,
-}: ReadUndo): readonly DocumentRangeEdit[] {
+function undoEdits(
+  source: string,
+  after: string,
+  edits: readonly DocumentRangeEdit[],
+): readonly DocumentRangeEdit[] {
   const undone: DocumentRangeEdit[] = [];
   let moved = 0;
   for (const { offset, length, text } of edits) {
     const at = offset + moved;
-    const old = after.text.slice(offset, offset + length);
+    const old = after.slice(offset, offset + length);
     const [longer] = [old, text]
       .filter((name) => source.startsWith(name, at))
       .sort((one, other) => other.length - one.length);
@@ -201,6 +201,13 @@ function undoEdits({
   }
   return undone;
 }
+
+/** Two documents after the same undos, for the next rename of the chain. */
+type Undone = {
+  readonly ids: readonly string[];
+  readonly now: Uint8Array;
+  readonly base: Uint8Array;
+};
 
 /**
  * Makes the undo work of the earlier renames fit again after the undo of this
@@ -232,28 +239,27 @@ async function refitEarlier(
     const applied = service.apply(bytes, work);
     return applied.ok ? applied.value.bytes : bytes;
   };
-  for (const { from, to, waitsFor, ...note } of chain) {
+  let last: Undone = { ids: [], now: document.bytes, base: restored };
+  for (const { waitsFor, ...note } of chain) {
     const before = new Set(
       waitsFor.flatMap((id) => [id, ...(undos.get(id)?.before ?? [])]),
     );
-    let now = document.bytes;
-    let base = restored;
-    for (const [id, { work, fits }] of undos)
-      if (before.has(id)) {
-        now = apply(now, work);
-        base = apply(base, fits);
-      }
-    const undo = await readUndo(
-      store,
-      { ...document, bytes: now },
-      note,
-      from,
-      to,
-    );
+    const ids = [...undos.keys()].filter((id) => before.has(id));
+    if (!last.ids.every((id, at) => id === ids[at]))
+      last = { ids: [], now: document.bytes, base: restored };
+    let { now, base } = last;
+    for (const id of ids.slice(last.ids.length)) {
+      const undone = undos.get(id);
+      if (undone === undefined) continue;
+      now = apply(now, undone.work);
+      base = apply(base, undone.fits);
+    }
+    last = { ids, now, base };
+    const undo = await readUndo(store, { ...document, bytes: now }, note);
     if (undo === null || note.undoWork === null) continue;
     let fits = note.undoWork;
     if (before.has(renameId)) {
-      const next = editDocument(service, base, undoEdits(undo));
+      const next = editDocument(service, base, undo.edits);
       if (!next.ok || next.value.text !== undo.after.text) continue;
       fits = service.delta(next.value.bytes, service.stateVector(base));
       refitted.push({ renameId: note.renameId, undoWork: fits });

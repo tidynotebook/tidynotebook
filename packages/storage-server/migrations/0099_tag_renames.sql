@@ -6,6 +6,7 @@ CREATE TABLE "tag_rename_notes" (
 	"reason" text,
 	"undo_work" "bytea",
 	"undo_epoch" integer,
+	"places" integer,
 	CONSTRAINT "tag_rename_notes_workspace_id_rename_id_file_id_pk" PRIMARY KEY("workspace_id","rename_id","file_id"),
 	CONSTRAINT "tag_rename_notes_state_check" CHECK ("tag_rename_notes"."state" in ('waiting', 'same', 'renamed', 'kept', 'undone', 'left'))
 );
@@ -22,6 +23,7 @@ CREATE TABLE "tag_renames" (
 	"expires_at" timestamp with time zone NOT NULL,
 	"step_id" uuid,
 	"step_until" timestamp with time zone,
+	"undo_room" bigint DEFAULT 0 NOT NULL,
 	CONSTRAINT "tag_renames_workspace_id_id_pk" PRIMARY KEY("workspace_id","id"),
 	CONSTRAINT "tag_renames_state_check" CHECK ("tag_renames"."state" in ('renaming', 'renamed', 'undoing', 'undone'))
 );
@@ -89,7 +91,7 @@ CREATE POLICY workspace_change ON public.tag_rename_notes
 --> statement-breakpoint
 GRANT SELECT ON public.tag_rename_notes TO notesapp_app;
 --> statement-breakpoint
-GRANT UPDATE (state, reason, undo_work, undo_epoch) ON public.tag_rename_notes TO notesapp_app;
+GRANT UPDATE (state, reason, undo_work, undo_epoch, places) ON public.tag_rename_notes TO notesapp_app;
 --> statement-breakpoint
 CREATE TRIGGER tag_rename_notes_locked_guard
 	BEFORE INSERT OR UPDATE OR DELETE ON public.tag_rename_notes
@@ -114,6 +116,7 @@ BEGIN
     'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
     'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links', 'note_tags',
     'tag_rename_notes', 'tag_renames',
+    'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
     'workspace_welcome_notes', 'workspace_invitations',
@@ -176,7 +179,7 @@ END $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_erase_workspace_step(uuid, integer) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-CREATE OR REPLACE FUNCTION public.notesapp_add_undo_usage(p_workspace_id uuid, p_rename_id uuid, p_file_id uuid, p_text_delta bigint)
+CREATE OR REPLACE FUNCTION public.notesapp_add_undo_room(p_workspace_id uuid, p_rename_id uuid, p_text_delta bigint)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -184,27 +187,67 @@ CREATE OR REPLACE FUNCTION public.notesapp_add_undo_usage(p_workspace_id uuid, p
 AS $function$
 BEGIN
   IF public.notesapp_member_role(p_workspace_id) IS NULL
-    OR public.notesapp_member_role(p_workspace_id) NOT IN ('owner', 'admin', 'editor')
-    OR p_text_delta NOT BETWEEN 0 AND 2097152
-    OR NOT EXISTS (SELECT 1 FROM public.tag_rename_notes n
-        JOIN public.tag_renames r ON r.workspace_id = n.workspace_id AND r.id = n.rename_id
-       WHERE n.workspace_id = p_workspace_id AND n.rename_id = p_rename_id
-         AND n.file_id = p_file_id AND n.state = 'renamed' AND r.state = 'undoing') THEN
-    RAISE EXCEPTION 'notesapp: invalid undo of a rename' USING ERRCODE = '42501';
+    OR public.notesapp_member_role(p_workspace_id) NOT IN ('owner', 'admin', 'editor') THEN
+    RAISE EXCEPTION 'notesapp: the member cannot write'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.tag_renames r
+     SET undo_room = r.undo_room + p_text_delta
+   WHERE r.workspace_id = p_workspace_id AND r.id = p_rename_id
+     AND r.state = 'renaming' AND p_text_delta BETWEEN 0 AND 2097152;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'notesapp: invalid save of a rename' USING ERRCODE = '42501';
+  END IF;
+END
+$function$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.notesapp_add_undo_room(uuid, uuid, bigint) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notesapp_add_undo_room(uuid, uuid, bigint) TO notesapp_app;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.notesapp_use_undo_room(p_workspace_id uuid, p_rename_id uuid, p_text_delta bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+DECLARE
+  owned record;
+  above bigint;
+BEGIN
+  IF public.notesapp_member_role(p_workspace_id) IS NULL
+    OR public.notesapp_member_role(p_workspace_id) NOT IN ('owner', 'admin', 'editor') THEN
+    RAISE EXCEPTION 'notesapp: the member cannot write'
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.notesapp_require_writable(p_workspace_id);
+  IF p_text_delta NOT BETWEEN 0 AND 2097152 THEN
+    RAISE EXCEPTION 'notesapp: invalid undo of a rename' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO owned FROM public.notesapp_account_usage(p_workspace_id);
+  above := least(p_text_delta, greatest(0,
+    owned.used_bytes + p_text_delta - owned.limit_bytes,
+    owned.text_bytes + p_text_delta - owned.text_limit_bytes));
+  UPDATE public.tag_renames r
+     SET undo_room = r.undo_room - above
+   WHERE r.workspace_id = p_workspace_id AND r.id = p_rename_id
+     AND r.state = 'undoing' AND r.undo_room >= above;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
   UPDATE public.workspace_usage
      SET bytes_used = bytes_used + p_text_delta, text_bytes = text_bytes + p_text_delta
    WHERE workspace_id = p_workspace_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'notesapp: the workspace has no usage record' USING ERRCODE = '23503';
   END IF;
+  RETURN true;
 END
 $function$;
 --> statement-breakpoint
-REVOKE ALL ON FUNCTION public.notesapp_add_undo_usage(uuid, uuid, uuid, bigint) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
+REVOKE ALL ON FUNCTION public.notesapp_use_undo_room(uuid, uuid, bigint) FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.notesapp_add_undo_usage(uuid, uuid, uuid, bigint) TO notesapp_app;
+GRANT EXECUTE ON FUNCTION public.notesapp_use_undo_room(uuid, uuid, bigint) TO notesapp_app;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.notesapp_cleanup_tag_renames(p_batch integer)
  RETURNS integer
@@ -480,7 +523,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 99; $function$;
+AS $function$ SELECT 100; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

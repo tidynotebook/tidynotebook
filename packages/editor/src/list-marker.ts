@@ -26,6 +26,7 @@ import {
 } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap, type Command } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
+import { shownPosition } from './heading-fold.ts';
 
 /** The class of the shell of a task box, which owns its own events. */
 export const taskBoxClassName = 'cm-np-task-box';
@@ -219,7 +220,7 @@ function followTaps(
       return;
     const pos = place(event, touch);
     if (pos === null) return;
-    const marker = drawnPrefixAt(view.state, pos);
+    const marker = drawnPrefixAt(view.state, shownPosition(view.state, pos));
     if (marker === null) return;
     event.preventDefault();
     view.dispatch({

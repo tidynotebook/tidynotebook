@@ -757,6 +757,7 @@ export function AnchoredMenu({
   label,
   items,
   header,
+  search,
   pinned = [],
   anchor,
   align = 'start',
@@ -767,6 +768,8 @@ export function AnchoredMenu({
   readonly label: string;
 
   readonly header?: ReactNode;
+  /** A field that filters the rows, as `Menu` takes it. */
+  readonly search?: MenuSearch | undefined;
   readonly items: readonly MenuItem[];
   /**
    * Rows under the separator, as `Menu` takes them. The context menu of a
@@ -790,6 +793,7 @@ export function AnchoredMenu({
       items={items}
       pinned={pinned}
       header={header}
+      search={search}
       onClose={onClose}
     />
   ) : (
@@ -797,6 +801,7 @@ export function AnchoredMenu({
       id={menuIdOf(label)}
       label={label}
       header={header}
+      search={search}
       items={items}
       pinned={pinned}
       anchor={place}

@@ -44,6 +44,9 @@ The request carries no usable session or token.
 
 Send your [API key](api.md) again. If it is too old or revoked, make a new one.
 
+Some requests about accounts and the server need a signed-in person and take no key.
+Do these in **Settings**.
+
 ### `forbidden`
 
 The actor may not perform this operation.
@@ -301,6 +304,14 @@ need, or start the new one later.
 A newer rename changed the same tag in the same notes.
 
 Undo the newer rename first. Then undo this one.
+
+### `tag_rename_storage`
+
+The storage is full, and this undo needs more than its rename used.
+
+The notes are much larger now than at the time of the rename. Free some storage,
+or get more. Then go on with the undo. The notes that have the old tag again
+keep it.
 
 ### `tags_unread`
 

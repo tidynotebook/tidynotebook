@@ -14,6 +14,7 @@ import {
   portableRelativePath,
 } from '@tidynotebook/markdown';
 import { decodeText } from '../../lib/decode-text.ts';
+import { codeReader } from './code-reader.ts';
 import type { SourceFile } from './sources.ts';
 
 const codedNote = / [\da-f]{32}\.(?:md|html)$/;
@@ -156,21 +157,6 @@ function tableOf(
       ),
     ),
   ].join('');
-}
-
-/** Answers for each line, in order, whether it is in a block of code. */
-function codeReader(): (line: string) => boolean {
-  let open = '';
-  return (line) => {
-    const [, marks = '', rest = ''] =
-      /^[\s>]*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-    if (open === '') {
-      open = marks;
-      return marks !== '';
-    }
-    if (marks.startsWith(open) && rest.trim() === '') open = '';
-    return true;
-  };
 }
 
 type Callout = { readonly opening: string; readonly lines: string[] };

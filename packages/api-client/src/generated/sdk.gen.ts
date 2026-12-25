@@ -156,17 +156,13 @@ export const listApiKeys = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Create an API key.
  *
- * Makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
+ * A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
  */
 export const createApiKey = <ThrowOnError extends boolean = false>(options: Options<CreateApiKeyData, ThrowOnError>): RequestResult<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError> => (options.client ?? client).post<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/account/keys',
     ...options,
@@ -577,17 +573,13 @@ export const removeAccount = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Change the role, the state, the limit, or the controls of one account.
  *
- * Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.
+ * Only a signed-in administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.
  */
 export const updateAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateAccountData, ThrowOnError>): RequestResult<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/accounts/{accountId}',
     ...options,
@@ -908,17 +900,13 @@ export const updateLegalDocument = <ThrowOnError extends boolean = false>(option
 /**
  * Remove the mail transport of the installation.
  *
- * Only an administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.
+ * Only a signed-in administrator removes the mail transport. The server refuses while the server environment sets it, and while open registration needs it.
  */
 export const removeMailSettings = <ThrowOnError extends boolean = false>(options?: Options<RemoveMailSettingsData, ThrowOnError>): RequestResult<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError> => (options?.client ?? client).delete<RemoveMailSettingsResponses, RemoveMailSettingsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/installation/mail',
     ...options
@@ -927,17 +915,13 @@ export const removeMailSettings = <ThrowOnError extends boolean = false>(options
 /**
  * Set the mail transport of the installation.
  *
- * Only an administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
+ * Only a signed-in administrator sets the mail transport. A password that the body leaves out keeps the stored one, and no answer holds a password. The server refuses the change while the server environment sets the mail transport.
  */
 export const updateMailSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateMailSettingsData, ThrowOnError>): RequestResult<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateMailSettingsResponses, UpdateMailSettingsErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/installation/mail',
     ...options,
@@ -988,17 +972,13 @@ export const listInvitations = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Invite one address to make an account.
  *
- * Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.
+ * Only a signed-in administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.
  */
 export const createInvitation = <ThrowOnError extends boolean = false>(options: Options<CreateInvitationData, ThrowOnError>): RequestResult<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError> => (options.client ?? client).post<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/invitations',
     ...options,
@@ -2476,7 +2456,7 @@ export const listTagRenames = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Start the rename of a tag in all notes.
  *
- * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 20 renames that can be undone. The start needs room for the bytes that the preview gives.
+ * Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 10 renames that can be undone. The start needs room for the bytes that the preview gives.
  */
 export const startTagRename = <ThrowOnError extends boolean = false>(options: Options<StartTagRenameData, ThrowOnError>): RequestResult<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StartTagRenameResponses, StartTagRenameErrors, ThrowOnError>({
     security: [{
@@ -2518,7 +2498,7 @@ export const listTagRenameNotes = <ThrowOnError extends boolean = false>(options
 /**
  * Do the next step of a rename or of its undo.
  *
- * Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them.
+ * Changes some notes and gives the state after them. Send it again until the state is renamed or undone. Each note is one save with its own version in the history. A step that does not fit the state changes nothing. After a failure, such as a full storage, the notes before it stay changed, and the next step goes on after them. In a full storage, an undo can use as many bytes as its rename used. When the notes are much larger now, the answer has the code tag_rename_storage. Free some storage, and send the step again.
  */
 export const stepTagRename = <ThrowOnError extends boolean = false>(options: Options<StepTagRenameData, ThrowOnError>): RequestResult<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError> => (options.client ?? client).post<StepTagRenameResponses, StepTagRenameErrors, ThrowOnError>({
     security: [{

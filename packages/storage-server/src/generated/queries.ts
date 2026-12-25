@@ -184,6 +184,10 @@ export type Queries = {
     values: readonly [string | null, unknown];
     row: {  };
   };
+  "insert into note_terms (workspace_id, file_id, revision_id, length, holds, terms)\n       select $1, note.file_id, note.revision_id, note.length, note.holds, note.terms\n       from json_to_recordset($2)\n         as note(file_id uuid, revision_id uuid, length integer, holds text[], terms tsvector)\n       on conflict (workspace_id, file_id) do update\n       set revision_id = excluded.revision_id, length = excluded.length,\n           holds = excluded.holds, terms = excluded.terms": {
+    values: readonly [string | null, unknown];
+    row: {  };
+  };
   "insert into notification_channels\n        (account_id,id,kind,name,public_config,sealed_config,enabled,show_task_name,disabled_reason)\n        values ($1,$2,$3,$4,$5,$6,$7,$8,$9)": {
     values: readonly [string | null, string | null, string | null, string | null, unknown, string | null, boolean | null, boolean | null, string | null];
     row: {  };
@@ -620,9 +624,9 @@ export type Queries = {
     values: readonly [readonly (Date | string | null)[] | null, readonly (string | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null, readonly (string | number | bigint | null)[] | null];
     row: { notesapp_add_monthly_usage: string | null; };
   };
-  "select notesapp_add_undo_usage($1, $2, $3, $4::bigint)": {
-    values: readonly [string | null, string | null, string | null, string | number | bigint | null];
-    row: { notesapp_add_undo_usage: string | null; };
+  "select notesapp_add_undo_room($1, $2, $3::bigint)": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { notesapp_add_undo_room: string | null; };
   };
   "select notesapp_add_usage($1, $2::bigint, $3::bigint)": {
     values: readonly [string | null, string | number | bigint | null, string | number | bigint | null];
@@ -904,6 +908,10 @@ export type Queries = {
     values: readonly [string | null, Date | string | null];
     row: { first: boolean | null; };
   };
+  "select notesapp_use_undo_room($1, $2, $3::bigint) as used\n         /* not null: used */": {
+    values: readonly [string | null, string | null, string | number | bigint | null];
+    row: { used: boolean; };
+  };
   "select notesapp_workspace_invitation_enabled($1) as enabled": {
     values: readonly [string | null];
     row: { enabled: boolean | null; };
@@ -1040,6 +1048,10 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null];
     row: { notesapp_defer_archive_multipart: string | null; };
   };
+  "select public.notesapp_drop_deleted_terms() as more /* not null: more */": {
+    values: readonly [];
+    row: { more: boolean; };
+  };
   "select public.notesapp_finish_archive_multipart($1, $2, $3, $4, $5)": {
     values: readonly [string | null, string | null, string | null, string | null, string | null];
     row: { notesapp_finish_archive_multipart: string | null; };
@@ -1111,6 +1123,10 @@ export type Queries = {
   "select public.notesapp_schema_version() as version": {
     values: readonly [];
     row: { version: number | null; };
+  };
+  "select public.notesapp_settle_search_words($1) as more /* not null: more */": {
+    values: readonly [number | null];
+    row: { more: boolean; };
   };
   "select public.notesapp_start_tag_rename($1, $2, $3, $4, $5, $6, $7, $8, $9) as refusal": {
     values: readonly [string | null, string | null, string | null, string | null, string | null, string | null, number | null, number | null, number | null];

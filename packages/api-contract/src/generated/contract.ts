@@ -5131,14 +5131,14 @@ export const sharedDefinitions: JsonSchema = {
     },
     "TagRenameReason": {
       "type": "string",
-      "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. edited: a later edit changed a renamed tag. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
+      "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
       "enum": [
         "too-long",
         "unclear",
         "front-matter",
         "too-many",
         "in-trash",
-        "edited",
+        "changed",
         "busy",
         "refused"
       ]
@@ -7655,9 +7655,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -8050,9 +8047,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -25819,9 +25813,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -31568,9 +31559,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [
@@ -32471,9 +32459,6 @@ export const operations: readonly OperationEntry[] = [
     "security": [
       {
         "sessionCookie": []
-      },
-      {
-        "personalApiKey": []
       }
     ],
     "parameters": [

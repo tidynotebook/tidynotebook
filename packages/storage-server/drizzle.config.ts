@@ -15,6 +15,7 @@ export default defineConfig({
     './src/favorites-schema.ts',
     './src/note-tags-schema.ts',
     './src/tag-renames-schema.ts',
+    './src/note-terms-schema.ts',
     './src/mail-schema.ts',
     './src/app-changes-schema.ts',
   ],

@@ -40,7 +40,7 @@ import type { RepositoryContext } from './context.ts';
 const firstFile = '00000000-0000-0000-0000-000000000000';
 const mostRenames = 50;
 /** The renames that a workspace can still undo, and as many undone ones. */
-const mostStoredRenames = 20;
+const mostStoredRenames = 10;
 const cleanupBatch = 1000;
 
 const states: readonly TagRenameState[] = [
@@ -157,6 +157,7 @@ export function tagRenamesRepository(
           fileId: tagRenameNotes.fileId,
           undoWork: tagRenameNotes.undoWork,
           undoEpoch: tagRenameNotes.undoEpoch,
+          places: tagRenameNotes.places,
         })
         .from(tagRenameNotes)
         .where(
@@ -259,6 +260,7 @@ function earlierRenames({
           toKey: tagRenames.toKey,
           undoWork: tagRenameNotes.undoWork,
           undoEpoch: tagRenameNotes.undoEpoch,
+          places: tagRenameNotes.places,
         })
         .from(tagRenames)
         .innerJoin(
@@ -345,6 +347,7 @@ function tagRenameChanges({
             or(
               isNull(tagRenames.stepUntil),
               lte(tagRenames.stepUntil, sql`now()`),
+              eq(tagRenames.stepId, stepId),
             ),
           ),
         )
@@ -386,11 +389,17 @@ function tagRenameChanges({
     async setNote(
       renameId: string,
       fileId: string,
-      { state, reason, undoWork = null, undoEpoch = null }: TagRenameNoteChange,
+      {
+        state,
+        reason,
+        undoWork = null,
+        undoEpoch = null,
+        places = null,
+      }: TagRenameNoteChange,
     ): Promise<void> {
       await db
         .update(tagRenameNotes)
-        .set({ state, reason, undoWork, undoEpoch })
+        .set({ state, reason, undoWork, undoEpoch, places })
         .where(
           and(
             eq(tagRenameNotes.workspaceId, workspaceId),

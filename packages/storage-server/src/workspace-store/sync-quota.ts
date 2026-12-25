@@ -63,7 +63,7 @@ export type WriteCharge = {
 export async function chargeOwner(
   client: pg.PoolClient,
   workspaceId: string,
-  input: Pick<AcceptedInput, 'revisions' | 'undoOfRename'>,
+  input: Pick<AcceptedInput, 'revisions' | 'tagRename'>,
   { contentBytes, addedBytes, attachmentBytes, everyFileLives }: WriteCharge,
 ): Promise<Result<void>> {
   const textBytes = addedBytes - attachmentBytes;
@@ -100,19 +100,14 @@ export async function chargeOwner(
     (usage.text_limit_bytes !== null &&
       BigInt(usage.text_bytes) + textBytes >
         BigInt(usage.text_limit_bytes) - reserve);
-  const undone = input.revisions[0]?.fileId;
-  if (
-    aboveQuota &&
-    input.undoOfRename !== undefined &&
-    undone !== undefined &&
-    input.revisions.length === 1 &&
-    attachmentBytes === 0n
-  ) {
-    await client.query(
-      'select notesapp_add_undo_usage($1, $2, $3, $4::bigint)',
-      [workspaceId, input.undoOfRename, undone, textBytes.toString()],
+  const { tagRename } = input;
+  if (aboveQuota && tagRename?.action === 'undo') {
+    const { rows } = await client.query(
+      `select notesapp_use_undo_room($1, $2, $3::bigint) as used
+         /* not null: used */`,
+      [workspaceId, tagRename.renameId, textBytes.toString()],
     );
-    return ok(undefined);
+    return rows[0]?.used === true ? ok(undefined) : fail('tag_rename_storage');
   }
   let reclaiming = false;
   if (aboveQuota) {
@@ -140,5 +135,11 @@ export async function chargeOwner(
       : 'select notesapp_add_usage($1, $2::bigint, $3::bigint)',
     [workspaceId, textBytes.toString(), attachmentBytes.toString()],
   );
+  if (tagRename?.action === 'rename')
+    await client.query('select notesapp_add_undo_room($1, $2, $3::bigint)', [
+      workspaceId,
+      tagRename.renameId,
+      textBytes.toString(),
+    ]);
   return ok(undefined);
 }
