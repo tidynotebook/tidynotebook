@@ -39,6 +39,7 @@ import {
 import { createReminderDisplays } from './reminder-displays.ts';
 import {
   accountCacheName,
+  imageCacheName,
   sharedCacheName,
   sharedItemMember,
   sharePath,
@@ -404,6 +405,7 @@ self.addEventListener('activate', (event) => {
               name !== appCacheName &&
               name !== pinnedCacheName &&
               name !== sharedCacheName &&
+              name !== imageCacheName &&
               name !== accountCacheName
             )
               await self.caches.delete(name);
