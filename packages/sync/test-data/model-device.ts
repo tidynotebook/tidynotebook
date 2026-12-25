@@ -237,8 +237,8 @@ export class ModelDevice extends FakeStore {
     return true;
   }
 
-  override async activateSnapshot(token: string): Promise<void> {
-    await super.activateSnapshot(token);
+  override async activateSnapshot(token: string): Promise<number> {
+    const sentBack = await super.activateSnapshot(token);
     for (const item of this.staged.get(token)?.items.values() ?? [])
       this.#receive(
         item.fileId,
@@ -249,6 +249,7 @@ export class ModelDevice extends FakeStore {
         },
         wordsOfBytes(item.document ?? new Uint8Array()),
       );
+    return sentBack;
   }
 
   override async markConflict(

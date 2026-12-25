@@ -9,6 +9,7 @@ import {
   createDocumentService,
   decodeNoteSync,
   encodeNoteSync,
+  updateActors,
 } from '@tidynotebook/storage-server';
 import { createLiveRooms } from './live-rooms.ts';
 import { roomKey, type LiveConnection } from './live-rooms/state.ts';
@@ -29,10 +30,11 @@ function turn(): Promise<void> {
 
 const documents = createDocumentService();
 
-function openRooms() {
+function openRooms(options: { readonly liveLoad?: number } = {}) {
   let wait: Promise<void> = Promise.resolve();
   let answerWait: Promise<void> = Promise.resolve();
   let accessReads = 0;
+  let documentReads = 0;
   const readable = { ids: [workspaceId] };
   const saved = { head: 'head', bytes: documents.start('') };
   const binding = {
@@ -61,8 +63,10 @@ function openRooms() {
         seatPreview: unused,
         liveNoteAccess: () =>
           Promise.resolve(binding.member ? answers.access : null),
-        liveNote: () =>
-          Promise.resolve({ ...answers.access, bytes: answers.bytes }),
+        liveNote: () => {
+          documentReads += 1;
+          return Promise.resolve({ ...answers.access, bytes: answers.bytes });
+        },
         bindNoteClient: () => {
           binding.onBind();
           return Promise.resolve(binding.answer);
@@ -80,6 +84,7 @@ function openRooms() {
     },
   };
   const rooms = createLiveRooms({
+    ...options,
     store,
     noticeAccess: async () => {
       accessReads += 1;
@@ -97,7 +102,11 @@ function openRooms() {
       emit: ({ kind, reason, payload }) => {
         if (kind === 'noteSync' && typeof payload === 'string') {
           const frame = decodeNoteSync(Buffer.from(payload, 'base64'));
-          if (frame?.kind === 'state') text = documents.readText(frame.bytes);
+          if (frame?.kind === 'state') {
+            const read = documents.readText(frame.bytes);
+            assert.ok(read.ok);
+            text = read.value;
+          }
           return;
         }
         sent.push([kind, reason].filter(Boolean).join(' '));
@@ -111,6 +120,13 @@ function openRooms() {
           ...note,
           clientId,
           roomId: accountId,
+        }),
+      write: (update: Uint8Array) =>
+        rooms.handle(connection, 'sendNoteSync', {
+          roomId: accountId,
+          payload: Buffer.from(
+            encodeNoteSync({ kind: 'update', bytes: update }),
+          ).toString('base64'),
         }),
       /** The text that the room gives to a member that holds nothing. */
       roomText: async () => {
@@ -137,6 +153,7 @@ function openRooms() {
     connect,
     hasRoom: () => rooms.hasRoom?.(roomKey({ ...note, roomId: '' })),
     accessReads: () => accessReads,
+    documentReads: () => documentReads,
     readable,
     saved,
     binding,
@@ -342,4 +359,93 @@ await test('a refused binding tells what ended from a used client', async () => 
   const disabled = connect('disabled');
   await disabled.join();
   assert.deepEqual(disabled.sent, ['noteStopped collaboration_off']);
+});
+
+/** One note, and the updates of two writers who write at the same place. */
+function writersAtOnePlace() {
+  const start = documents.start('Text');
+  const write = (): Uint8Array => {
+    const edited = documents.editRanges(start, [
+      { offset: 1, length: 0, text: 'x' },
+    ]);
+    assert.ok(edited.ok);
+    return documents.delta(edited.value.bytes, documents.stateVector(start));
+  };
+  const [first, second] = [write(), write()];
+  const taken = documents.apply(start, first);
+  assert.ok(taken.ok);
+  const both = documents.apply(taken.value.bytes, second);
+  assert.ok(both.ok);
+  return { light: taken.value.bytes, second, heavy: both.value.bytes };
+}
+
+await test('a note that needs too much work stops the live state of its page', async () => {
+  const { connect, saved, hasRoom, documentReads } = openRooms({ liveLoad: 0 });
+  const { light, heavy } = writersAtOnePlace();
+  saved.bytes = heavy;
+  const tabs = ['one', 'two'].map((name) => connect(name));
+  for (const tab of tabs) {
+    await tab.join();
+    assert.deepEqual(tab.sent, ['noteStopped collaboration_off']);
+  }
+  assert.equal(hasRoom(), false);
+  assert.equal(documentReads(), 1);
+
+  saved.head = 'next';
+  saved.bytes = light;
+  const later = connect('later');
+  await later.join();
+  assert.deepEqual(later.sent, ['noteJoined']);
+});
+
+await test('a note that becomes too much work stops each of its pages', async () => {
+  const { rooms, connect, saved, hasRoom, documentReads } = openRooms({
+    liveLoad: 0,
+  });
+  const { light, second, heavy } = writersAtOnePlace();
+  saved.bytes = light;
+  const [clientId] = updateActors(second).clientIds;
+  assert.ok(clientId !== undefined);
+  const [writer, reader] = [connect('writer'), connect('reader')];
+  await writer.join(clientId);
+  await reader.join();
+  await writer.write(second);
+  // The note itself takes live letters, so the page can join again.
+  assert.deepEqual(writer.sent, ['noteJoined', 'noteStopped invalid_update']);
+  assert.deepEqual(reader.sent, ['noteJoined']);
+
+  saved.head = 'next';
+  saved.bytes = heavy;
+  await writer.join(clientId);
+  rooms.refreshWorkspace?.(workspaceId);
+  await turn();
+  await writer.write(second);
+  assert.equal(writer.sent.at(-1), 'noteStopped collaboration_off');
+  assert.equal(reader.sent.at(-1), 'noteStopped collaboration_off');
+  assert.equal(hasRoom(), false);
+
+  const reads = documentReads();
+  await reader.join();
+  assert.equal(reader.sent.at(-1), 'noteStopped collaboration_off');
+  assert.equal(documentReads(), reads);
+});
+
+await test('another request runs between two updates of a room', async () => {
+  const { connect, saved } = openRooms();
+  const { light, second } = writersAtOnePlace();
+  saved.bytes = light;
+  const [clientId] = updateActors(second).clientIds;
+  assert.ok(clientId !== undefined);
+  const writer = connect('writer');
+  await writer.join(clientId);
+  await turn();
+  const order: string[] = [];
+  setImmediate(() => order.push('other request'));
+  await Promise.all(
+    ['update 1', 'update 2'].map(async (name) => {
+      await writer.write(second);
+      order.push(name);
+    }),
+  );
+  assert.deepEqual(order, ['update 1', 'other request', 'update 2']);
 });

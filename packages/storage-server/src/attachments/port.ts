@@ -10,12 +10,13 @@ import type { ObjectStore } from '../object-store/index.ts';
 import type { TaskArchive } from '../task-archive.ts';
 
 export type AttachmentStore = {
+  /** Answers the name of the workspace to a person who can export it. */
   permitArchiveRead(
     actor: Actor,
     workspaceId: string,
     signal: AbortSignal,
     readFence?: ArchiveJobFence,
-  ): Promise<Result<void>>;
+  ): Promise<Result<string>>;
   taskArchive(
     actor: Actor,
     workspaceId: string,

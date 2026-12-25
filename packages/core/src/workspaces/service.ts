@@ -204,12 +204,11 @@ export function updateWorkspaceIcon(
 /**
  * Deletes a workspace and every record that belongs to it.
  *
- * Only the owner may do this, and an account never deletes its last workspace.
- * An account with no workspace has nowhere to read or write a note, and no
- * screen of the product can make one from that state, so the rule is a domain
- * refusal and not a hidden control. The database function refuses the same
- * call, so a caller that reaches the store without this use case is refused as
- * well.
+ * Only the owner may do this, and an account never deletes the last workspace
+ * in which it can write. Its notes and its to-dos need such a workspace, so a
+ * workspace that it can only read does not count. The rule is a domain refusal
+ * and not a hidden control. The database function also refuses the last
+ * workspace of an account, for a caller that does not use this use case.
  *
  * The storage call removes the membership rows, so every session loses its
  * access to the workspace. Attachment bytes on the private volume are
@@ -231,7 +230,8 @@ export function deleteWorkspace(
     // this transaction holds the workspace lock. Two tabs that each delete one
     // of the last two workspaces are therefore ordered, and the second one
     // reads the count that the first one left.
-    if ((await tx.accountWorkspaceCount()) <= 1) return fail<void>('forbidden');
+    if ((await tx.writableWorkspaceCount()) <= 1)
+      return fail<void>('last_workspace');
     // The record of the deletion goes to the account trail, because `destroy`
     // removes every row of this workspace and the actor may have had no other
     // workspace at all.

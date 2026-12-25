@@ -11,8 +11,8 @@ import {
   importAttemptKey,
   importKey,
 } from '@tidynotebook/storage-server';
+import { ArchiveJobLeaseLostError } from '../../plugins/busy.ts';
 import {
-  ArchiveJobLeaseLostError,
   classifyError,
   ImportStateError,
   NotFoundError,

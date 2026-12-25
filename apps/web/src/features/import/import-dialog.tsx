@@ -156,7 +156,13 @@ function FolderChoice({
           label="Name of the new folder"
           value={choices.name}
           onChange={(name) => onChoose({ ...choices, name })}
-          error={!isNamed ? 'Write a name for the new folder.' : undefined}
+          error={
+            isNamed
+              ? undefined
+              : choices.name.trim() === ''
+                ? 'Write a name for the new folder.'
+                : 'Use a different name.'
+          }
         />
       ) : null}
     </>
@@ -481,12 +487,19 @@ export function ImportDialog({
   );
   const [choices, setChoices] = useState<Choices>(noChoices);
   const [over, setOver] = useState(false);
+  const content = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open || folder === undefined) return;
     setChoices({ ...noChoices, target: folder });
     if (input !== undefined) read(input);
   }, [open, folder, input, read]);
+
+  // The control with the focus goes away with its step.
+  useEffect(() => {
+    if (open && document.activeElement === document.body)
+      content.current?.focus({ preventScroll: true });
+  }, [open, state.step]);
 
   if (!open) {
     const message =
@@ -524,7 +537,9 @@ export function ImportDialog({
       <Stack
         fill
         gap={4}
-        className={over ? 'bg-hover' : ''}
+        ref={content}
+        tabIndex={-1}
+        className={`outline-none ${over ? 'bg-hover' : ''}`}
         onDragOver={(event) => {
           if (!choosing || !bringsFiles(event)) return;
           event.preventDefault();

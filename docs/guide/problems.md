@@ -241,6 +241,10 @@ The document work passes a bound of the workspace.
 
 Make the note into smaller notes.
 
+### `document_too_complex`
+
+The note has too many changes to join in one save. Send the saves one at a time, or keep the text as a new note.
+
 ### `notices_unavailable`
 
 This deployment does not open the notice stream now.
@@ -263,9 +267,10 @@ Leave out the ID. The server then makes one.
 
 ### `last_workspace`
 
-Keep at least one workspace.
+Keep at least one workspace in which you can write.
 
-Make another workspace first. Then delete this one.
+Make another workspace first. Then delete or leave this one. A workspace in
+which you are a **Viewer** is not sufficient when you delete a workspace.
 
 ### `workspace_limit`
 
