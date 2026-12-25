@@ -242,3 +242,16 @@ await test('an item that arrives while the last one goes stays', async () => {
   ]);
   assert.equal((await readSharedItems(caches, 'ann')).item?.title, 'new');
 });
+
+await test('the typed words stay with their item until it goes', async () => {
+  const caches = memoryCaches();
+  const id = await keepSharedItem(caches, words('one'), 'ann', 1, 'a');
+  const edit = { saved: 0, name: 'Mine', text: 'typed' };
+  await updateSharedItem(caches, id, { edit });
+  const { item } = await readSharedItems(caches, 'ann');
+  assert.deepEqual(item?.edit, edit);
+  assert.equal(item.title, 'one');
+  await removeSharedItem(caches, id);
+  await updateSharedItem(caches, id, { edit });
+  assert.equal((await readSharedItems(caches, 'ann')).count, 0);
+});

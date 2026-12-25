@@ -2,6 +2,7 @@ import { restoreFile } from '@tidynotebook/api-client';
 import { generateUUID } from '@tidynotebook/core';
 import { isLocalStorageError, type LocalStore } from '@tidynotebook/sync';
 import { problemMessage } from '../../app/problem-message.ts';
+import { isShown } from '../../app/shown-account.ts';
 
 /** How long a restore waits for a queued deletion to reach the server. */
 const restoreWaitMs = 15_000;
@@ -59,6 +60,8 @@ const server: ServerRestore = {
     }),
 };
 
+const notBack = 'The note did not come back. Try again.';
+
 /** Restores a note on this device, or answers `absent` when it lacks the text. */
 async function restoreHere(
   { store, accountId, workspaceId }: RestorePlace,
@@ -76,7 +79,7 @@ async function restoreHere(
       message:
         isLocalStorageError(failure) && failure.kind === 'quota'
           ? 'The note did not come back. Free device space and try again.'
-          : 'The note did not come back. Try again.',
+          : notBack,
     };
   }
 }
@@ -98,6 +101,7 @@ export async function restoreNote(
   if (here !== 'absent') return here;
   const deadline = now() + restoreWaitMs;
   for (;;) {
+    if (!isShown(place.accountId)) return { ok: false, message: notBack };
     const answer = await send(
       place.workspaceId,
       fileId,

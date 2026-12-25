@@ -21790,7 +21790,8 @@
           "createdAt",
           "expiresAt",
           "passwordProtected",
-          "takenDown"
+          "takenDown",
+          "folderLeftAt"
         ],
         "properties": {
           "publicationId": {
@@ -21841,6 +21842,20 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
+          },
+          "folderLeftAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days."
           }
         }
       },

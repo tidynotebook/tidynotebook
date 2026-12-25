@@ -11,6 +11,7 @@ import {
   type TagRename,
 } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
+import { isShown } from '../../app/shown-account.ts';
 import { problemCode, problemStatus } from '../../lib/problem-text.ts';
 import {
   actionOf,
@@ -83,7 +84,7 @@ export async function sendStep(
 }
 
 /** The renames of one workspace, for one account. */
-export function createRenameRuns(workspaceId: string) {
+export function createRenameRuns(accountId: string, workspaceId: string) {
   let state = nothing;
   let wanted: RenameAction = 'rename';
   /** Ends the request or the rest of now, so the next step comes at once. */
@@ -127,6 +128,11 @@ export function createRenameRuns(workspaceId: string) {
     });
     const problem = await runSteps({
       step: async (next) => {
+        if (!isShown(accountId))
+          return {
+            kind: 'refused',
+            message: 'The rename stopped when you signed out. Select Continue.',
+          };
         const control = new AbortController();
         hurry = () => control.abort();
         const timer = setTimeout(hurry, stepMs);
@@ -153,7 +159,7 @@ export function createRenameRuns(workspaceId: string) {
       still: 0,
       failure: problem === null ? null : { renameId, message: problem },
     });
-    if (problem !== null) void read(true);
+    if (problem !== null && isShown(accountId)) void read(true);
     changed();
   }
 
@@ -236,7 +242,7 @@ export function renameRunsOf(
   const key = `${accountId}/${workspaceId}`;
   const known = runsByWorkspace.get(key);
   if (known !== undefined) return known;
-  const runs = createRenameRuns(workspaceId);
+  const runs = createRenameRuns(accountId, workspaceId);
   runsByWorkspace.set(key, runs);
   return runs;
 }

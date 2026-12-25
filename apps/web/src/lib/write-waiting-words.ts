@@ -12,6 +12,7 @@ import {
   type LocalStore,
 } from '@tidynotebook/sync';
 import { readDocumentText } from '@tidynotebook/storage-browser';
+import { automaticPath, headingNameOf } from './note-auto-name.ts';
 import { duplicateNameProblem } from './note-name.ts';
 import { whileNoteIsClosed } from './open-note-lock.ts';
 
@@ -62,9 +63,19 @@ async function writeVersion(
   // The words that the server lost go also when another note of this device has
   // the name, because the server can hold them with the name that it knows. The
   // person sees each name that the server refuses.
+  let { path } = note;
   if (!isReturn) {
     const names = await store.listHeldPaths(accountId, workspaceId);
-    if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
+    // Without an earlier heading, only the placeholder of a new note changes.
+    path =
+      automaticPath({
+        currentPath: path,
+        lastHeading: null,
+        heading: headingNameOf(note.text),
+        notes: names,
+        fileId,
+      }) ?? path;
+    if (duplicateNameProblem(path, names, fileId) !== null) return false;
   }
   const entry = await store.checkpoint(
     {
@@ -74,7 +85,7 @@ async function writeVersion(
       fileId,
       baseRevisionId: note.baseRevisionId,
       text: note.text,
-      path: note.path,
+      path,
       knownPath: note.path,
       deleted: false,
       sequence: note.sequence,

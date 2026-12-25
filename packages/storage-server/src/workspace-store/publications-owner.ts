@@ -38,7 +38,8 @@ import {
   type Result,
   type Role,
 } from '@tidynotebook/core';
-import { files, memberships, publications } from '../schema.ts';
+import { publications } from '../publications-schema.ts';
+import { files, memberships } from '../schema.ts';
 import type { OpeningReads } from './context.ts';
 import { isUuid } from './errors.ts';
 import {
@@ -53,6 +54,8 @@ import { isSecretDigest, storedScope } from './publication-row.ts';
  */
 export type OwnedPublishedLink = PublishedLink & {
   readonly takenDown: boolean;
+  /** When the link closed because its notes left the folder, or `null`. */
+  readonly folderLeftAt: string | null;
 };
 
 /** What the owner path stores for one new link. */
@@ -80,7 +83,7 @@ export type PublicationOwner = {
    * A link that reached its expiry stays, because the screen does say that one
    * stopped and the owner can revoke it. A link that an administrator took down
    * stays too, marked, until the retention run takes it away after 30 days, so
-   * the owner learns why it stopped.
+   * the owner learns why it stopped. So does a folder link whose notes left.
    */
   list(): Promise<readonly OwnedPublishedLink[]>;
   /** Stops one link at `at`. A link that is already revoked keeps its instant. */
@@ -101,6 +104,7 @@ const linkColumns = {
   expiresAt: publications.expiresAt,
   revokedAt: publications.revokedAt,
   takenDownAt: publications.takenDownAt,
+  folderLeftAt: publications.folderLeftAt,
   passwordDigest: publications.passwordDigest,
 };
 
@@ -115,6 +119,7 @@ function ownedLink(row: {
   expiresAt: Date | null;
   revokedAt: Date | null;
   takenDownAt: Date | null;
+  folderLeftAt: Date | null;
   passwordDigest: string | null;
 }): OwnedPublishedLink {
   return {
@@ -126,6 +131,7 @@ function ownedLink(row: {
     revokedAt: row.revokedAt?.toISOString() ?? null,
     passwordProtected: row.passwordDigest !== null,
     takenDown: row.takenDownAt !== null,
+    folderLeftAt: row.folderLeftAt?.toISOString() ?? null,
   };
 }
 
@@ -178,6 +184,31 @@ async function scopeRefusal(
     { fileId, paths: [note.path] },
   ]);
   return refused.length > 0 ? fail('read_only_folder', refused) : null;
+}
+
+/** From when a new link opens its folder, and whether the folder is empty. */
+async function folderStart(
+  { db, workspaceId }: ReadOnlyFolderContext,
+  scope: PublicationScope,
+) {
+  if (scope.kind !== 'folder') return {};
+  const rows = await db
+    .select({ id: files.id })
+    .from(files)
+    .where(
+      and(
+        eq(files.workspaceId, workspaceId),
+        eq(files.kind, 'note'),
+        eq(files.deleted, false),
+        isNotNull(files.headRevisionId),
+        sql`starts_with(${files.path}, ${scope.path + '/'})`,
+      ),
+    )
+    .limit(1);
+  return {
+    folderSince: sql`clock_timestamp()`,
+    folderEmpty: rows.length === 0,
+  };
 }
 
 /** Builds the owner side of published links over one open transaction. */
@@ -244,6 +275,7 @@ export function publicationsOwnerRepository(
           and(
             eq(publications.workspaceId, workspaceId),
             isNull(publications.revokedAt),
+            isNull(publications.folderLeftAt),
           ),
         );
       const plan = planPublishedLink({
@@ -277,6 +309,10 @@ export function publicationsOwnerRepository(
           scopePath: scope.kind === 'folder' ? scope.path : null,
           passwordDigest: draft.passwordDigest,
           expiresAt,
+          // The default is the start of the transaction, before it waited for
+          // the lock. A note could leave the folder in that time.
+          createdAt: sql`clock_timestamp()`,
+          ...(await folderStart(context, scope)),
         })
         .returning(linkColumns);
       const row = rows[0];

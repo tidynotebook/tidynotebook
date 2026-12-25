@@ -51,6 +51,7 @@ function edit(text: string): DocumentSave['work'] {
 function answer(place: 'live' | 'trash', saves: readonly RevisionInput[]) {
   const head: HeadState = {
     revisionId: '00000000-0000-4000-8000-0000000000a0',
+    kind: 'note',
     path: 'Plan.md',
     deleted: place === 'trash',
   };

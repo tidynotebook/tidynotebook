@@ -7,7 +7,7 @@
  * is proved here.
  *
  * The double below is the same compare-and-set that
- * `packages/storage-browser/src/local-store/preferences.ts` performs inside an
+ * `packages/storage-browser/src/local-store/lease.ts` performs inside an
  * IndexedDB transaction: a stored lease that another owner still holds refuses
  * the caller, and any other state takes or renews the lease.
  */

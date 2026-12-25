@@ -20,6 +20,7 @@ import {
 } from '../features/trash/trash.tsx';
 import { ApplicationNotices } from './application-notices.tsx';
 import { BackLink } from './back-link.tsx';
+import { ClosedLinks } from './closed-links.tsx';
 import { closeLoadedDeviceSearch } from './device-search-loader.ts';
 import { FavouritesProvider } from './favourites.tsx';
 import { FilesProvider } from './files.tsx';
@@ -185,6 +186,7 @@ function ShellFrame({
           <SidePanel frame={frame} />
           <DeleteNoticeBar />
           <ReadOnlyMoves workspaceId={workspaceId} />
+          <ClosedLinks key={workspaceId} workspaceId={workspaceId} />
           {palette.View && (
             <palette.View
               open={palette.open}

@@ -11,7 +11,12 @@ import { useNow } from './now.ts';
  * server. The header shows on every screen and at every width, so the words
  * reach a person whose sidebar is closed.
  */
-export function FreshnessBadge(): ReactNode {
+export function FreshnessBadge({
+  dotOnPhone,
+}: {
+  /** A phone shows the dot alone, because the row needs the space. */
+  readonly dotOnPhone: boolean;
+}): ReactNode {
   const freshness = useFreshness();
   const now = useNow();
   const at =
@@ -22,10 +27,12 @@ export function FreshnessBadge(): ReactNode {
     freshness,
     at === null ? '' : relativeTime(at, now),
   );
-  const phoneLine = freshnessPhoneLine(
-    freshness,
-    at === null ? '' : relativeTime(at, now, 'narrow'),
-  );
+  const phoneLine = dotOnPhone
+    ? ''
+    : freshnessPhoneLine(
+        freshness,
+        at === null ? '' : relativeTime(at, now, 'narrow'),
+      );
   return (
     <Inline
       as="span"
@@ -42,12 +49,14 @@ export function FreshnessBadge(): ReactNode {
           {phoneLine === line ? null : (
             <span className="sr-only md:hidden">{line}</span>
           )}
-          <span
-            className="whitespace-nowrap md:hidden"
-            aria-hidden={phoneLine === line ? undefined : 'true'}
-          >
-            {phoneLine}
-          </span>
+          {phoneLine === '' ? null : (
+            <span
+              className="whitespace-nowrap md:hidden"
+              aria-hidden={phoneLine === line ? undefined : 'true'}
+            >
+              {phoneLine}
+            </span>
+          )}
         </>
       )}
     </Inline>

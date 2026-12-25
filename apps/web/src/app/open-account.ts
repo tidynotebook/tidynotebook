@@ -49,10 +49,6 @@ export function useOpenAccount(
           () => {
             invalidate();
             refresh();
-            // The files wait on the device for their account.
-            import('../features/editor/image-queue.ts')
-              .then(({ imageQueue }) => imageQueue.stop())
-              .catch(() => {});
           },
           ended.signal,
         );
