@@ -8,7 +8,10 @@
  */
 import type pg from 'pg';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
-import { isDatabaseTimeout } from './workspace-store/errors.ts';
+import {
+  isDatabaseTimeout,
+  isDatabaseUnavailable,
+} from './workspace-store/errors.ts';
 
 /** The most words of one run. The database permits no more than this. */
 const wordsPerRun = 20_000;
@@ -52,17 +55,25 @@ const dropSome = (client: pg.PoolClient): Promise<boolean> =>
 
 /**
  * Settles the changes that wait. A run that takes too long changes nothing, so
- * the next one takes fewer words, down to one change.
+ * the next one takes fewer words, down to one change. A database that gives no
+ * answer in time looks like a lost connection, so this gets the same new try.
  */
-async function settleWaiting(withClient: WithClient): Promise<void> {
+async function settleWaiting(
+  withClient: WithClient,
+  stopped: () => boolean,
+): Promise<void> {
   let words = wordsPerRun;
-  for (;;) {
+  while (!stopped()) {
     const now = words;
     try {
       if (!(await withClient((client) => settleSome(client, now)))) return;
       words = Math.min(wordsPerRun, words * 2);
     } catch (error) {
-      if (!isDatabaseTimeout(error) || words === 1) throw error;
+      if (
+        words === 1 ||
+        !(isDatabaseTimeout(error) || isDatabaseUnavailable(error))
+      )
+        throw error;
       words = Math.max(1, Math.floor(words / 8));
     }
   }
@@ -70,12 +81,16 @@ async function settleWaiting(withClient: WithClient): Promise<void> {
 
 /**
  * Brings the words up to the notes. It ends at once while another server does
- * this work. No error of this work and no answer names a word.
+ * this work, and after the present run once `stopped` is true. No error of this
+ * work and no answer names a word.
  */
-export async function settleSearchWords(withClient: WithClient): Promise<void> {
+export async function settleSearchWords(
+  withClient: WithClient,
+  stopped: () => boolean = () => false,
+): Promise<void> {
   try {
-    while (await withClient(dropSome));
+    while (!stopped() && (await withClient(dropSome)));
   } finally {
-    await settleWaiting(withClient);
+    await settleWaiting(withClient, stopped);
   }
 }
