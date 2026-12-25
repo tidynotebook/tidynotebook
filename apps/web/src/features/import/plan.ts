@@ -36,7 +36,8 @@ export type LeftReason =
   | 'trash'
   | 'word'
   | 'password'
-  | 'large';
+  | 'large'
+  | 'no-text';
 
 export type LeftFile = { readonly path: string; readonly reason: LeftReason };
 
@@ -271,6 +272,8 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   password:
     'Word files with a password. Remove the password, then import each one',
   large: 'Word files that are too large to open',
+  'no-text':
+    'Word files with no text for a note, only parts such as text boxes or comments',
 };
 
 /** What stays out of the notes that come in, or an empty text. */

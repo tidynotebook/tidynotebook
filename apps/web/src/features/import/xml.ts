@@ -20,6 +20,7 @@ export class XmlSizeError extends Error {}
 const maxDepth = 256;
 const maxElements = 1_000_000;
 const maxTagLength = 256 * 1024;
+const maxNames = 64;
 const noAttributes: ReadonlyMap<string, string> = new Map();
 
 const entities: Readonly<Record<string, string>> = {
@@ -75,18 +76,72 @@ function after(xml: string, end: string, from: number): number {
   return at + end.length;
 }
 
-/** The root element. `breathe` lets the page answer during a long text. */
+/** The known start of a name, from the start that the file uses. */
+type Starts = ReadonlyMap<string, string>;
+const noStarts: Starts = new Map();
+
+/** The starts in an element, which can name them again. */
+function startsIn(
+  { attributes }: XmlElement,
+  outer: Starts,
+  known: Starts,
+): Starts {
+  let starts = outer;
+  for (const [key, address] of attributes) {
+    if (!key.startsWith('xmlns')) continue;
+    const own = key.slice(6);
+    const start = known.get(address);
+    const next = start === own ? undefined : start;
+    if (next === starts.get(own)) continue;
+    const changed = new Map(starts);
+    if (next === undefined) changed.delete(own);
+    else changed.set(own, next);
+    if (changed.size > maxNames) throw new XmlSizeError('Too many names.');
+    starts = changed;
+  }
+  return starts;
+}
+
+/** An element whose names have the known starts. */
+function renamed(element: XmlElement, starts: Starts): XmlElement {
+  const nameOf = (name: string, alone: boolean) => {
+    const colon = name.indexOf(':');
+    if (colon < 0 && !alone) return name;
+    const start = starts.get(name.slice(0, Math.max(colon, 0)));
+    return start === undefined ? name : `${start}:${name.slice(colon + 1)}`;
+  };
+  return {
+    name: nameOf(element.name, true),
+    attributes: new Map(
+      Array.from(element.attributes, ([key, value]) => [
+        nameOf(key, false),
+        value,
+      ]),
+    ),
+    children: element.children,
+  };
+}
+
+/**
+ * The root element. `breathe` lets the page answer during a long text. `known`
+ * has the start that a name gets for each address of a name space, because a
+ * file can choose other ones.
+ */
 export async function readXml(
   xml: string,
   breathe: () => Promise<void> = () => Promise.resolve(),
+  known: Starts = noStarts,
 ): Promise<XmlElement> {
   const top: XmlElement = { name: '', attributes: new Map(), children: [] };
-  const open = [top];
+  const open = [{ element: top, tag: '', starts: noStarts }];
   let at = 0;
   let elements = 0;
   for (let step = 1; at < xml.length; step += 1) {
     if (step % 4096 === 0) await breathe();
-    const parent = open.at(-1) ?? top;
+    const { element: parent, starts: outer } = open.at(-1) ?? {
+      element: top,
+      starts: noStarts,
+    };
     const start = xml.indexOf('<', at);
     const text = xml.slice(at, start < 0 ? xml.length : start);
     if (text !== '') parent.children.push(decodedXml(text));
@@ -103,18 +158,20 @@ export async function readXml(
       const closed = open.pop();
       if (
         open.length === 0 ||
-        closed?.name !== xml.slice(start + 2, at - 1).trim()
+        closed?.tag !== xml.slice(start + 2, at - 1).trim()
       )
         throw new XmlError('A tag closes in the wrong place.');
     } else {
       const end = endOfTag(xml, start);
       at = end + 1;
       const alone = xml[end - 1] === '/';
-      const element = elementOf(xml.slice(start + 1, alone ? end - 1 : end));
+      const read = elementOf(xml.slice(start + 1, alone ? end - 1 : end));
+      const starts = startsIn(read, outer, known);
+      const element = starts.size === 0 ? read : renamed(read, starts);
       parent.children.push(element);
       elements += 1;
       if (elements > maxElements) throw new XmlSizeError('Too many elements.');
-      if (!alone) open.push(element);
+      if (!alone) open.push({ element, tag: read.name, starts });
       if (open.length > maxDepth) throw new XmlError('Too many levels.');
     }
   }
@@ -135,6 +192,23 @@ export const childOf = (
   name: string,
 ): XmlElement | undefined =>
   elementsIn(element).find((child) => child.name === name);
+
+/**
+ * The elements in an element. Where a file has two forms of one part, this is
+ * the first one, and the picture of a drawing by hand.
+ */
+export const partsIn = (
+  element: XmlElement | undefined,
+): readonly XmlElement[] => {
+  const all = elementsIn(element);
+  if (!all.some(({ name }) => name === 'mc:AlternateContent')) return all;
+  return all.flatMap((child) => {
+    if (child.name !== 'mc:AlternateContent') return [child];
+    const forms = elementsIn(child);
+    const isInk = forms[0]?.attributes.get('Requires') === 'wpi';
+    return partsIn((isInk ? forms[1] : undefined) ?? forms[0]);
+  });
+};
 
 /** The first element with this name at any depth. */
 export function findIn(

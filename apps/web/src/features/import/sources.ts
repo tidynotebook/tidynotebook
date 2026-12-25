@@ -37,7 +37,8 @@ export type SourceFile = {
     | 'limits'
     | 'word'
     | 'password'
-    | 'large';
+    | 'large'
+    | 'no-text';
   /** The parts of the file that do not come into its note. */
   readonly extras?: readonly string[];
   /**
