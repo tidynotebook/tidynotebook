@@ -45,7 +45,7 @@ import {
  *
  * The label carries the focus outline because the radio is visually hidden.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteTheme, importTheme } from '@tidynotebook/api-client';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -56,6 +56,7 @@ import { useTheme } from '../../app/theme.ts';
 import {
   chooseableFamilies,
   familyAmong,
+  freeThemeName,
   importedFamilies,
   importedThemeIdOf,
   isImportedFamilyId,
@@ -111,6 +112,30 @@ type Outcome =
       readonly problems: readonly string[];
     };
 
+/** The result stands below the themes and scrolls into view. */
+function OutcomeMessage({ outcome }: { readonly outcome: Outcome }): ReactNode {
+  const message = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    message.current?.scrollIntoView({ block: 'nearest' });
+  }, [outcome]);
+  if (outcome.kind === 'none') return null;
+  return (
+    <Stack gap={2} as="div" ref={message}>
+      <Notice
+        tone={outcome.kind === 'done' ? 'success' : 'problem'}
+        message={outcome.message}
+      />
+      {outcome.kind === 'refused' && outcome.problems.length > 0 ? (
+        <Stack gap={1} padX={6} as="ul" className="text-body text-strong">
+          {outcome.problems.map((problem) => (
+            <li key={problem}>{problem}</li>
+          ))}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}
+
 /** The families that the account can choose, and the one in use. */
 function useFamilies(familyId: string): {
   readonly families: readonly ThemeFamily[];
@@ -128,6 +153,7 @@ export function ThemeSettings(): ReactNode {
   const phone = usePhoneSettings();
   const theme = useTheme();
   const session = useSession();
+  const { families, current } = useFamilies(theme.familyId);
   const { display } = useDisplaySettings([]);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,7 +178,10 @@ export function ThemeSettings(): ReactNode {
       });
       return;
     }
-    const result = await importTheme({ body: themeImportBody(read.theme) });
+    const name = freeThemeName(read.theme.name, families);
+    const result = await importTheme({
+      body: themeImportBody({ ...read.theme, name }),
+    });
     if (result.data === undefined) {
       setOutcome({
         kind: 'refused',
@@ -167,7 +196,7 @@ export function ThemeSettings(): ReactNode {
     session.adoptPreferences(result.data);
     setOutcome({
       kind: 'done',
-      message: `${read.theme.name} is imported. Choose it under Theme.`,
+      message: `${name} is imported. Select it above to use it.`,
     });
   }
 
@@ -206,7 +235,6 @@ export function ThemeSettings(): ReactNode {
       });
   }
 
-  const { families, current } = useFamilies(theme.familyId);
   const exportCurrent = (): void =>
     save(
       new Blob([themeFileText(current)], { type: 'application/json' }),
@@ -395,6 +423,7 @@ export function ThemeSettings(): ReactNode {
               />
             </Card>
           ) : null}
+          <OutcomeMessage outcome={outcome} />
         </Stack>
         <AccentSettings theme={themeOfFamily(current, theme.resolved)} />
       </Stack>
@@ -409,21 +438,6 @@ export function ThemeSettings(): ReactNode {
           if (file !== undefined) run(() => importFile(file));
         }}
       />
-      {outcome.kind === 'none' ? null : (
-        <Stack gap={2} as="div">
-          <Notice
-            tone={outcome.kind === 'done' ? 'success' : 'problem'}
-            message={outcome.message}
-          />
-          {outcome.kind === 'refused' && outcome.problems.length > 0 ? (
-            <Stack gap={1} padX={6} as="ul" className="text-body text-strong">
-              {outcome.problems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </Stack>
-          ) : null}
-        </Stack>
-      )}
       {theme.syncError === null ? null : (
         <Notice tone="problem" message={theme.syncError} />
       )}
