@@ -9,6 +9,7 @@ export {
 export type { NameWords, QueryPart, TextWord } from './words.ts';
 export {
   foldText,
+  holdsWords,
   indexTerms,
   isPreferred,
   maxQueryLength,
@@ -46,5 +47,5 @@ export {
   wordWeights,
 } from './meanings.ts';
 export type { RankedNote, WordLists } from './ranking.ts';
-export { rankMatches } from './ranking.ts';
+export { queryTerms, rankMatches } from './ranking.ts';
 export { typingErrors } from './typing-errors.ts';

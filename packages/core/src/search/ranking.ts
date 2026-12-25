@@ -95,7 +95,9 @@ function valuesOf(
 }
 
 /** Each term of a query, and true when only the whole word matches it. */
-function termsOf(parts: readonly QueryPart[]): ReadonlyMap<string, boolean> {
+export function queryTerms(
+  parts: readonly QueryPart[],
+): ReadonlyMap<string, boolean> {
   const terms = new Map<string, boolean>();
   for (const part of parts)
     for (const [at, term] of part.terms.entries())
@@ -111,7 +113,7 @@ function scoresOf(
   size: { readonly notes: number; readonly averageLength: number },
 ): ReadonlyMap<number, number> {
   let scores: Map<number, number> | null = null;
-  for (const [term, whole] of termsOf(parts)) {
+  for (const [term, whole] of queryTerms(parts)) {
     const values = valuesOf(
       lists.meanings(term, whole),
       notes,

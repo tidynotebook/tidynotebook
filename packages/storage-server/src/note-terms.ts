@@ -20,8 +20,8 @@ export type NoteTerms = {
  * The places that say what a term is. A place can hold one kind only, and
  * PostgreSQL has places up to 16,383, so the last two are for the name.
  */
-const titlePlace = 16_383;
-const folderPlace = 16_382;
+export const titlePlace = 16_383;
+export const folderPlace = 16_382;
 const mostCount = 16_381;
 
 /** The first places say how often a term is there up to this number. */
@@ -58,7 +58,9 @@ function shortened(term: string): string {
   return cut.isWellFormed() ? cut : cut.slice(0, -1);
 }
 
-const quoted = (term: string): string => `'${term.replace(/['\\]/g, '$&$&')}'`;
+/** A term as one word of a `tsvector` or of a `tsquery`. */
+export const quoted = (term: string): string =>
+  `'${term.replace(/['\\]/g, '$&$&')}'`;
 
 /**
  * The words of a note as a device counts them. The weight of a place is A for
@@ -121,3 +123,15 @@ export function holdsOf(
     tags.length > 0 ? ['tag'] : [],
   ].flat();
 }
+
+/** Each list that `holdsOf` can give. */
+export const holdsLists: readonly (readonly string[])[] = [
+  'open-task',
+  'done-task',
+  'link',
+  'image',
+  'tag',
+].reduce<readonly (readonly string[])[]>(
+  (lists, fact) => lists.flatMap((list) => [list, [...list, fact]]),
+  [[]],
+);
