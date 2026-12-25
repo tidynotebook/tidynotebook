@@ -61,3 +61,11 @@ export function msUntilRevalidate(
 export function fullListAgeMs(random: number): number {
   return (50 + 20 * random) * 60_000;
 }
+
+/**
+ * Whether a full list is too old. A clock that a person set back puts the end
+ * further away than any list lasts, so that list is too old as well.
+ */
+export function isListExpired(expiresAt: number, now: number): boolean {
+  return now >= expiresAt || expiresAt - now > fullListAgeMs(1);
+}

@@ -10,7 +10,11 @@ import {
   type BoundedFiles,
   type FilePageResult,
 } from '../lib/file-load.ts';
-import { fullListAgeMs, msUntilRevalidate } from '../lib/revalidate.ts';
+import {
+  fullListAgeMs,
+  isListExpired,
+  msUntilRevalidate,
+} from '../lib/revalidate.ts';
 import type { ListedArea } from './use-listed-notes.ts';
 
 type ServerList = BoundedFiles<WorkspaceFileSummary> &
@@ -24,6 +28,12 @@ type ServerList = BoundedFiles<WorkspaceFileSummary> &
 /** The server gives this workspace to the account no more. */
 class NoAccess extends Error {}
 
+/**
+ * How long one page of the list can take. A return to the page waits for the
+ * read that runs, so a request that a lost network left open must end.
+ */
+const pageWaitMs = 30_000;
+
 /** Reads one page of the live files of a workspace. */
 async function readPage(
   workspaceId: string,
@@ -33,7 +43,11 @@ async function readPage(
     readonly cursor?: string;
   },
 ): Promise<FilePageResult<WorkspaceFileSummary>> {
-  const result = await listFiles({ path: { workspaceId }, query });
+  const result = await listFiles({
+    path: { workspaceId },
+    query,
+    signal: AbortSignal.timeout(pageWaitMs),
+  });
   if (result.response?.status === 403 || result.response?.status === 404)
     throw new NoAccess(problemMessage(result.error));
   if (result.error !== undefined || result.data === undefined)
@@ -97,6 +111,9 @@ export function useServerList(
   const [answered, setAnswered] = useState(false);
   const [read, setRead] = useState<ListRead>({ since: null });
   const lastReadAt = useRef<number | null>(null);
+  const isReading = useRef(false);
+  // The last return to the page that no read answers yet, or `null`.
+  const returnedAt = useRef<number | null>(null);
   // The timer of a read that the quiet period holds, or `null` when none.
   const heldRead = useRef<number | null>(null);
   const latest = useRef({ store, accountId, notices, listed });
@@ -105,24 +122,29 @@ export function useServerList(
   const reload = useCallback(() => setRead({ since: null }), []);
 
   /**
-   * Refreshes the list, at most once per quiet period.
+   * Refreshes the list for the last return, at most once per quiet period.
    *
    * A window focus and a reconnect both arrive as often as a person switches
    * windows, so the rule in `lib/revalidate.ts` bounds them. A read that the
    * period holds is not lost: it runs when the period ends, because the
    * person switched to this window once and no second event is coming.
+   *
+   * A return never stops a read that runs. A slow list would otherwise start
+   * again at each return and never arrive.
    */
-  const revalidate = useCallback(() => {
-    const since = Date.now();
-    const wait = msUntilRevalidate(lastReadAt.current, since);
+  const answerReturn = useCallback(() => {
+    const since = returnedAt.current;
+    if (since === null || isReading.current || heldRead.current !== null)
+      return;
+    const wait = msUntilRevalidate(lastReadAt.current, Date.now());
     if (wait === 0) {
+      returnedAt.current = null;
       setRead({ since });
       return;
     }
-    if (heldRead.current !== null) return;
     heldRead.current = window.setTimeout(() => {
       heldRead.current = null;
-      setRead({ since });
+      answerReturn();
     }, wait);
   }, []);
 
@@ -141,9 +163,14 @@ export function useServerList(
     setAnswered(false);
     setListed(null);
     lastReadAt.current = null;
+    returnedAt.current = null;
   }, [workspaceId]);
 
   useEffect(() => {
+    const revalidate = (): void => {
+      returnedAt.current = Date.now();
+      answerReturn();
+    };
     // A tab that becomes visible again reads the list, because a browser
     // gives that tab the visibility event and not always a window focus.
     const onVisible = (): void => {
@@ -157,7 +184,7 @@ export function useServerList(
       window.removeEventListener('online', revalidate);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [revalidate]);
+  }, [answerReturn]);
 
   // The read itself. It never empties the list first and it never puts the
   // placeholder back, so a person who returns to the window keeps reading the
@@ -166,10 +193,15 @@ export function useServerList(
   // connection means.
   useEffect(() => {
     let cancelled = false;
-    lastReadAt.current = Date.now();
+    isReading.current = true;
     void refreshed(workspaceId, read, latest.current)
       .catch(() => null)
-      .then((list) => list ?? (cancelled ? null : loadFullList(workspaceId)))
+      .then((list) => {
+        if (list !== null || cancelled) return list;
+        // The full list answers each return before it.
+        returnedAt.current = null;
+        return loadFullList(workspaceId);
+      })
       .then((list) => {
         if (!cancelled && list !== null) setListed(list);
       })
@@ -181,13 +213,15 @@ export function useServerList(
       })
       .finally(() => {
         if (cancelled) return;
+        isReading.current = false;
         lastReadAt.current = Date.now();
         setAnswered(true);
+        answerReturn();
       });
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, read, reloadWorkspaces]);
+  }, [workspaceId, read, reloadWorkspaces, answerReturn]);
 
   return { listed, answered, reload };
 }
@@ -212,14 +246,15 @@ async function refreshed(
 ): Promise<ServerList | null> {
   if (since === null || store === null || accountId === null) return null;
   if (listed === null || listed.workspaceId !== workspaceId) return null;
-  if (listed.reachedLimit || Date.now() >= listed.expiresAt) return null;
+  if (listed.reachedLimit || isListExpired(listed.expiresAt, Date.now()))
+    return null;
   const { refreshList } = await import('../lib/list-refresh.ts');
   const list = await refreshList(listed, since, {
     readCurrentAt: () => store.readCurrentAt(accountId, workspaceId),
     readCursor: () => store.readCursor(accountId, workspaceId),
-    readDevice: async () =>
-      (await store.readWorkspaceFiles(accountId, workspaceId)).files,
+    readDevice: () => store.readWorkspaceFiles(accountId, workspaceId),
     readNewest: (limit) => readPage(workspaceId, { limit, sort: 'updated' }),
+    now: Date.now,
     requestPull: () => notices?.requestPull(workspaceId),
     wait: (ms) =>
       new Promise((resolve) => {
