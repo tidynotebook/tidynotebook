@@ -151,6 +151,22 @@ function ForgotPasswordForm({
   );
 }
 
+function ExpiredLink({ title }: { readonly title: string }): ReactNode {
+  return (
+    <AuthFrame followsForm title={title}>
+      <Stack gap={3} as="div">
+        <Notice tone="problem" message={invalidLink} />
+        <Link
+          className={buttonClassName({ variant: 'primary' })}
+          to={forgotPasswordRoute}
+        >
+          Ask for a new link
+        </Link>
+      </Stack>
+    </AuthFrame>
+  );
+}
+
 /** The page that a reset link opens. */
 export function ResetPasswordPage(): ReactNode {
   const location = useLocation();
@@ -246,20 +262,7 @@ export function ResetPasswordPage(): ReactNode {
       </AuthFrame>
     );
 
-  if (expired)
-    return (
-      <AuthFrame followsForm title={title}>
-        <Stack gap={3} as="div">
-          <Notice tone="problem" message={invalidLink} />
-          <Link
-            className={buttonClassName({ variant: 'primary' })}
-            to={forgotPasswordRoute}
-          >
-            Ask for a new link
-          </Link>
-        </Stack>
-      </AuthFrame>
-    );
+  if (expired) return <ExpiredLink title={title} />;
 
   return (
     <AuthFrame
