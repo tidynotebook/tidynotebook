@@ -211,13 +211,13 @@ function noteActions(
         ]),
     ...offered(note.exportMarkdown, {
       id: 'export-note',
-      label: 'Export this note as Markdown',
+      label: 'Export as Markdown',
       keywords: 'export download save file markdown',
       icon: 'export',
     }),
     ...offered(note.exportHtml, {
       id: 'export-note-html',
-      label: 'Export this note as HTML',
+      label: 'Export as HTML',
       keywords: 'export download save file html web page',
       icon: 'export',
     }),

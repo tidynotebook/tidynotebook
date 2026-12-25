@@ -83,7 +83,7 @@ function ForgotPasswordForm({
     return (
       <AuthFrame
         documents={documents}
-        title="Open the link in your mail"
+        title="Open the link in your email"
         description={
           <>
             {' '}

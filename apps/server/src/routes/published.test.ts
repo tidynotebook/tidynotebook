@@ -59,6 +59,7 @@ async function answersOf(passwordProtected: boolean) {
     pageScript: () => null,
     clock: () => Date.parse('2026-09-16T08:00:00.000Z'),
     recordRefusal: (cause) => causes.push(cause),
+    recordPictureFault: unused,
     usage: { state: unused, charge: unused },
   });
   const app = fastify();

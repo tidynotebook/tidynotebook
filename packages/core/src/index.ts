@@ -296,16 +296,9 @@ export * from './files/commit.ts';
 export { answeredRevisions } from './files/held-saves.ts';
 export { isReplayedOutcome, replayedOutcome } from './files/replay.ts';
 export * from './files/archive.ts';
-export {
-  importPartBytes,
-  importPartRanges,
-  importPartSize,
-  importPartsProblem,
-  maxImportParts,
-  type ImportPart,
-  type ImportPartRange,
-  type ImportPartsProblem,
-} from './files/import-parts.ts';
+export * from './files/crc32.ts';
+export * from './files/picture-cleaner.ts';
+export * from './files/import-parts.ts';
 export {
   emptySubscription,
   noticeBatch,

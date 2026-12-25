@@ -120,7 +120,7 @@ function SignUpSent({
   return (
     <AuthFrame
       documents={documents}
-      title="Open the link in your mail"
+      title="Open the link in your email"
       description={
         <>
           {' '}
@@ -443,7 +443,7 @@ export function VerifyPage(): ReactNode {
         state.kind === 'invalid'
           ? state.reason === 'registration_closed'
             ? 'Ask the owner of this server for an invitation.'
-            : 'Links work once and for a short time.'
+            : 'This link is too old or was used already. Get a new link.'
           : state.kind === 'verified'
             ? state.email
             : state.kind === 'password'

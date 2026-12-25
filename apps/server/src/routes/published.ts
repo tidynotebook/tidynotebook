@@ -88,6 +88,7 @@ import {
   readableNoteName,
   type PublishedPageView,
 } from './published-document.ts';
+import { cleanedPicture, type PictureFault } from './cleaned-picture.ts';
 import { readOptionalText, readText } from './files.ts';
 import {
   createRenderCache,
@@ -143,6 +144,8 @@ export type PublishedDependencies = {
   readonly clock: () => number;
   /** Where the cause of a refusal goes, for the operator only. */
   readonly recordRefusal: (cause: ReaderRefusalCause) => void;
+  /** Counts the pictures that the cleaner cannot read to their end. */
+  readonly recordPictureFault: (fault: PictureFault) => void;
   /** The limits of each month of the owner of a link. */
   readonly usage: {
     /** The owner of a workspace and what its limits close now. */
@@ -617,11 +620,12 @@ export function createPublishedHandlers(
       );
       if (bytes === null) throw new PublishedLinkUnavailableError();
       reply.header('content-length', String(bytes.size));
-      reply.header('etag', `"${bytes.revisionId}"`);
+      // The bytes differ from the stored ones, so the tag does too.
+      reply.header('etag', `"${bytes.revisionId}-clean"`);
       return {
         status: 200,
         mediaType: bytes.mediaType,
-        body: bytes.stream,
+        body: cleanedPicture(bytes.stream, parts.recordPictureFault),
         headers: [
           [
             'content-disposition',

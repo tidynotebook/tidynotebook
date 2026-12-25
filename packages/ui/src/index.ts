@@ -174,7 +174,12 @@ export {
 export { pageGutter } from './public-layout.ts';
 export { Page } from './page.tsx';
 export { installTooltips } from './tooltip.ts';
-export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
+export {
+  focusRingShows,
+  showFocusRing,
+  hasVisibleFocus,
+  trackFocusInput,
+} from './focus-input.ts';
 export { observeInlineMathScroll } from './inline-math-scroll.ts';
 export type { PageSection } from './layout-classes.ts';
 export {
@@ -349,6 +354,8 @@ export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
+export { holdTyping, type HeldTyping } from './held-typing.ts';
+export { useCloseOnBack } from './close-on-back.ts';
 export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';

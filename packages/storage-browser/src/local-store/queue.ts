@@ -485,12 +485,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             state: 'sending',
             digest: entry.digest ?? digest,
           });
-          changes.push({
-            accountId,
-            workspaceId: entry.workspaceId,
-            fileId: entry.input.revisions[0]?.fileId ?? null,
-            kind: 'queue',
-          });
+          changes.push({ ...queueChange(entry), sending: true });
         }),
       );
       for (const change of changes) publish(change);
