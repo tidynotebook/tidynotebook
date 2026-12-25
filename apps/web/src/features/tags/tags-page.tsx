@@ -49,6 +49,12 @@ import { RecentRenames, RenameStatus } from './tag-renames.tsx';
 import { useDeviceTags, type TagsState } from './use-device-tags.ts';
 import { useTagRenames, type TagRenames } from './use-tag-renames.ts';
 
+/** The key of each tag, or `null` while the device did not read all notes. */
+const allKeys = (state: TagsState): readonly string[] | null =>
+  state.kind === 'ready' && state.complete
+    ? state.tags.map(({ key }) => key)
+    : null;
+
 /** Tags with their counts. A tag below another shows the way to it quietly. */
 function TagRows({
   tags,
@@ -157,7 +163,11 @@ function AllTags({
     >
       <Stack gap={4} as="div" ref={keepOffset}>
         <PageHeader title={tagsTitle} />
-        <RecentRenames renames={renames} workspaceId={workspaceId} />
+        <RecentRenames
+          renames={renames}
+          workspaceId={workspaceId}
+          tags={allKeys(state)}
+        />
         <TagsStatus state={state} notes={notes} />
         {tags.length === 0 ? null : (
           <TagRows tags={tags} workspaceId={workspaceId} />
@@ -252,6 +262,7 @@ function OneTag({
               rename={rename}
               renames={renames}
               workspaceId={workspaceId}
+              tags={allKeys(state)}
               takesFocus={!renaming && tagKey(rename.to) === key}
             />
           )}

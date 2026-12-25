@@ -201,3 +201,7 @@ export {
 
 /** Loads the converter from HTML, whose libraries only an import needs. */
 export const loadHtmlConverter = () => import('./from-html.ts');
+
+export type { NoteFile, NoteFileOptions } from './note-file.ts';
+/** Loads the page and the message of one note, which only a share needs. */
+export const loadNoteFile = () => import('./note-file.ts');

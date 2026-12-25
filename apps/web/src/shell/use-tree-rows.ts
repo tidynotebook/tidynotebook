@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useViewSwitch } from '../app/use-view-switch.ts';
+import { folderCountsShown } from '../lib/folder-counts.ts';
 import type { TreeNode } from '../lib/note-list.ts';
 import {
   actionableKeys,
@@ -13,9 +15,10 @@ export function useTreeRows(
   openFolders: ReadonlySet<string>,
   focusKey: string | null,
 ) {
+  const withCounts = useViewSwitch(folderCountsShown);
   const rows = useMemo(
-    () => visibleTreeRows(nodes, openFolders),
-    [nodes, openFolders],
+    () => visibleTreeRows(nodes, openFolders, withCounts),
+    [nodes, openFolders, withCounts],
   );
   const order = useMemo(() => actionableKeys(rows), [rows]);
   const keys = useMemo(() => rows.map((row) => row.key), [rows]);
