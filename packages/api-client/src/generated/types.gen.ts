@@ -4158,6 +4158,182 @@ export type TagList = {
 };
 
 /**
+ * One rename of a tag in all notes. Each note counts in one of the five numbers.
+ */
+export type TagRename = {
+    readonly renameId: Uuid;
+    /**
+     * The old name, with no number sign.
+     */
+    readonly from: string;
+    /**
+     * The new name, with no number sign.
+     */
+    readonly to: string;
+    /**
+     * renaming and undoing have notes left, so send the next step. renamed and undone are complete.
+     */
+    readonly state: 'renaming' | 'renamed' | 'undoing' | 'undone';
+    /**
+     * Instant at which the rename started.
+     */
+    readonly startedAt: string;
+    /**
+     * Instant after which the rename and its undo are deleted.
+     */
+    readonly undoUntil: string;
+    /**
+     * Notes that the rename did not read yet.
+     */
+    readonly waiting: number;
+    /**
+     * Notes that have the new name.
+     */
+    readonly renamed: number;
+    /**
+     * Notes that the rename did not change.
+     */
+    readonly kept: number;
+    /**
+     * Notes that have the old name again.
+     */
+    readonly undone: number;
+    /**
+     * Notes that keep the new name after the undo.
+     */
+    readonly notUndone: number;
+};
+
+/**
+ * One line of a note before and after the rename.
+ */
+export type TagRenameExample = {
+    readonly fileId: Uuid;
+    readonly path: FilePath;
+    /**
+     * The line as it is now.
+     */
+    readonly before: string;
+    /**
+     * The line after the rename.
+     */
+    readonly after: string;
+};
+
+/**
+ * The renames of a workspace that can be undone, the newest first.
+ */
+export type TagRenameList = {
+    readonly renames: Array<TagRename>;
+};
+
+/**
+ * The name of a tag, with or without its number sign.
+ */
+export type TagRenameName = string;
+
+/**
+ * One note that is not changed in all its places.
+ */
+export type TagRenameNote = {
+    readonly fileId: Uuid;
+    readonly path: FilePath;
+    /**
+     * renamed: the note changed in a part of its places. kept: the rename did not change the note. left: the undo did not change the note back.
+     */
+    readonly state: 'renamed' | 'kept' | 'left';
+    readonly reason: TagRenameReason;
+};
+
+/**
+ * The notes of a rename that are not changed in all their places.
+ */
+export type TagRenameNoteList = {
+    readonly notes: Array<TagRenameNote>;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+};
+
+/**
+ * What the rename would do with the notes of this page. Read each page, and add the numbers of notes and places.
+ */
+export type TagRenamePreview = {
+    /**
+     * How many live notes of the workspace have tags that the server did not read yet. A rename starts only at 0. Send the request again later.
+     */
+    readonly notesToRead: number;
+    /**
+     * Whether a note has the new tag already. The two tags then become one.
+     */
+    readonly exists: boolean;
+    /**
+     * Notes of this page that would change.
+     */
+    readonly notes: number;
+    /**
+     * Places that would change in these notes.
+     */
+    readonly places: number;
+    /**
+     * Notes that this page read. With left of the first page, this is the number of notes that the rename reads.
+     */
+    readonly read: number;
+    /**
+     * Notes that later pages read.
+     */
+    readonly left: number;
+    readonly examples: Array<TagRenameExample>;
+    readonly exceptions: Array<TagRenameNote>;
+    /**
+     * The bytes that the rename and its undo store. Only the first page has this number.
+     */
+    readonly storageBytes: number | null;
+    /**
+     * Whether the owner of the workspace has room for these bytes. A rename starts only with room, and its undo is possible without it. Only the first page has this value.
+     */
+    readonly enoughStorage: boolean | null;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+};
+
+/**
+ * Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. read-only: an app sent the step, and apps can only read the folder of the note. refused: the workspace does not accept the new text.
+ */
+export type TagRenameReason = 'too-long' | 'unclear' | 'front-matter' | 'too-many' | 'in-trash' | 'changed' | 'busy' | 'read-only' | 'refused';
+
+/**
+ * The rename to start.
+ */
+export type TagRenameStart = {
+    /**
+     * A new identifier from the client. The same request with the same identifier starts no second rename.
+     */
+    renameId: Uuid;
+    /**
+     * The tag to rename. Each tag below it moves along.
+     */
+    from: TagRenameName;
+    /**
+     * The new name of the tag.
+     */
+    to: TagRenameName;
+};
+
+/**
+ * The next step of a rename.
+ */
+export type TagRenameStep = {
+    /**
+     * rename goes on with the rename. undo puts the old name back, and the rename then cannot go on.
+     */
+    action: 'rename' | 'undo';
+};
+
+/**
  * One live note that has the requested tag or a tag below it.
  */
 export type TaggedNote = {
@@ -6093,6 +6269,11 @@ export type SyncCursorMark2 = SyncCursorMark;
 export type ExportPart = string;
 
 /**
+ * Identifier of the rename that the operation acts on.
+ */
+export type RenameId = Uuid;
+
+/**
  * The account whose favorites the device means. The request is refused when the session belongs to another account.
  */
 export type FavoritesAccount = Uuid;
@@ -6356,6 +6537,16 @@ export type Consent = ConsentInput;
  * One revision-bound hosted plan update.
  */
 export type HostedPlanWrite2 = HostedPlanWriteWritable;
+
+/**
+ * The rename to start.
+ */
+export type TagRenameStart2 = TagRenameStart;
+
+/**
+ * The next step of the rename.
+ */
+export type TagRenameStep2 = TagRenameStep;
 
 /**
  * The password of the published link, as its page form sends it.
@@ -6791,7 +6982,7 @@ export type AcceptLegalDocumentsErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -6900,7 +7091,7 @@ export type CreateApiKeyErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -10806,7 +10997,7 @@ export type RegisterAccountErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -10955,7 +11146,7 @@ export type SignUpAccountErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -11997,7 +12188,7 @@ export type FinalizeAttachmentErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12260,7 +12451,7 @@ export type CommitChangesetErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12484,7 +12675,7 @@ export type ExportWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12557,7 +12748,7 @@ export type InspectWorkspaceExportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12856,7 +13047,7 @@ export type CreateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12951,7 +13142,7 @@ export type DeleteFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13127,7 +13318,7 @@ export type UpdateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13444,7 +13635,7 @@ export type RestoreRevisionErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13746,7 +13937,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -14785,7 +14976,7 @@ export type PurgeFilesErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15552,6 +15743,297 @@ export type GetSnapshotPageResponses = {
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
 
+export type ListTagRenamesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames';
+};
+
+export type ListTagRenamesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTagRenamesError = ListTagRenamesErrors[keyof ListTagRenamesErrors];
+
+export type ListTagRenamesResponses = {
+    /**
+     * The renames of a tag in this workspace.
+     */
+    200: TagRenameList;
+};
+
+export type ListTagRenamesResponse = ListTagRenamesResponses[keyof ListTagRenamesResponses];
+
+export type StartTagRenameData = {
+    /**
+     * The rename to start.
+     */
+    body: TagRenameStart2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames';
+};
+
+export type StartTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type StartTagRenameError = StartTagRenameErrors[keyof StartTagRenameErrors];
+
+export type StartTagRenameResponses = {
+    /**
+     * The rename after the request.
+     */
+    200: TagRename;
+};
+
+export type StartTagRenameResponse = StartTagRenameResponses[keyof StartTagRenameResponses];
+
+export type ListTagRenameNotesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the rename that the operation acts on.
+         */
+        renameId: Uuid;
+    };
+    query?: {
+        /**
+         * The opaque cursor from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/notes';
+};
+
+export type ListTagRenameNotesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTagRenameNotesError = ListTagRenameNotesErrors[keyof ListTagRenameNotesErrors];
+
+export type ListTagRenameNotesResponses = {
+    /**
+     * Notes that a rename or its undo did not change completely.
+     */
+    200: TagRenameNoteList;
+};
+
+export type ListTagRenameNotesResponse = ListTagRenameNotesResponses[keyof ListTagRenameNotesResponses];
+
+export type StepTagRenameData = {
+    /**
+     * The next step of the rename.
+     */
+    body: TagRenameStep2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the rename that the operation acts on.
+         */
+        renameId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/steps';
+};
+
+export type StepTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type StepTagRenameError = StepTagRenameErrors[keyof StepTagRenameErrors];
+
+export type StepTagRenameResponses = {
+    /**
+     * The rename after the request.
+     */
+    200: TagRename;
+};
+
+export type StepTagRenameResponse = StepTagRenameResponses[keyof StepTagRenameResponses];
+
 export type ListTagsData = {
     body?: never;
     headers?: {
@@ -15694,6 +16176,79 @@ export type ListTaggedNotesResponses = {
 
 export type ListTaggedNotesResponse = ListTaggedNotesResponses[keyof ListTaggedNotesResponses];
 
+export type PreviewTagRenameData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query: {
+        /**
+         * The tag to rename.
+         */
+        from: TagRenameName;
+        /**
+         * The new name of the tag.
+         */
+        to: TagRenameName;
+        /**
+         * The opaque cursor from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tags/rename-preview';
+};
+
+export type PreviewTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type PreviewTagRenameError = PreviewTagRenameErrors[keyof PreviewTagRenameErrors];
+
+export type PreviewTagRenameResponses = {
+    /**
+     * A part of the preview of a rename.
+     */
+    200: TagRenamePreview;
+};
+
+export type PreviewTagRenameResponse = PreviewTagRenameResponses[keyof PreviewTagRenameResponses];
+
 export type ListTasksData = {
     body?: never;
     headers?: {
@@ -15779,7 +16334,7 @@ export type ListTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15850,7 +16405,7 @@ export type CreateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16097,7 +16652,7 @@ export type ListCompletionsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16170,7 +16725,7 @@ export type CountTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16241,7 +16796,7 @@ export type EmptyTaskTrashErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16321,7 +16876,7 @@ export type GetTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16396,7 +16951,7 @@ export type UpdateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16479,7 +17034,7 @@ export type CompleteTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16562,7 +17117,7 @@ export type PurgeTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16645,7 +17200,7 @@ export type ReopenTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16728,7 +17283,7 @@ export type RestoreTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16811,7 +17366,7 @@ export type TrashTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -17110,7 +17665,7 @@ export type RestoreFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
