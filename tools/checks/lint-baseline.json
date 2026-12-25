@@ -823,7 +823,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 858
+      "size": 855
     },
     {
       "rule": "complexity",
