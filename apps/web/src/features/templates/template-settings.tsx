@@ -5,6 +5,7 @@ import { SettingsDialog } from '../accounts/settings-dialog.tsx';
  * The tree selects a folder. Done applies it; Back cancels the draft.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useParams } from 'react-router';
 import {
   cleanFolderPath,
   templateFolderProblem,
@@ -26,15 +27,21 @@ import {
   templateCountLine,
   templateFolderToStore,
 } from '../../lib/templates.ts';
-import { SettingChoiceRow } from '../accounts/settings-section.tsx';
+import {
+  SettingChoiceRow,
+  ViewerSettingsMessage,
+} from '../accounts/settings-section.tsx';
+import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useTemplates } from './templates-context.ts';
 
 /** The folder choice, applied with Done. */
 function FolderField({
   settings,
+  readOnly,
   onSave,
 }: {
   readonly settings: TemplateSettings;
+  readonly readOnly: boolean;
   readonly onSave: (next: TemplateSettings) => void;
 }): ReactNode {
   const files = useFiles();
@@ -64,10 +71,10 @@ function FolderField({
             ? 'Loading templates'
             : templateCountLine(count, files.limitNotice === null)
         }
-        onClick={() => setChanging(true)}
+        onClick={readOnly ? undefined : () => setChanging(true)}
       />
       <SettingsDialog
-        open={changing}
+        open={changing && !readOnly}
         onClose={() => {
           setFolder(settings.folder);
           setChanging(false);
@@ -127,6 +134,8 @@ function FolderField({
 
 /** The template folder of the member in the open workspace. */
 export function TemplateSettingsFields(): ReactNode {
+  const { workspaceId = '' } = useParams();
+  const readOnly = useWorkspaceRole(workspaceId) === 'viewer';
   const templates = useTemplates();
   const state = templates.settings;
 
@@ -143,7 +152,12 @@ export function TemplateSettingsFields(): ReactNode {
     );
   return (
     <>
-      <FolderField settings={state.settings} onSave={templates.save} />
+      {readOnly ? <ViewerSettingsMessage /> : null}
+      <FolderField
+        settings={state.settings}
+        readOnly={readOnly}
+        onSave={templates.save}
+      />
       {templates.saveProblem === null ? null : (
         <Notice tone="problem" message={templates.saveProblem} />
       )}
