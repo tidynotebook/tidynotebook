@@ -248,7 +248,6 @@ export function useWorkspaceLoader(
   const [retryGeneration, setRetryGeneration] = useState(0);
   const [recoveryNotice, setRecoveryNotice] =
     useState<WorkspaceRecoveryNotice | null>(null);
-  const dismissRecoveryNotice = useCallback(() => setRecoveryNotice(null), []);
   const recoveryAccount = useRef<string | null>(null);
   recoveryAccount.current = status === 'signed-in' ? accountId : null;
   const recoveryBaseline = useRef<{
@@ -499,7 +498,6 @@ export function useWorkspaceLoader(
     adopt,
     forget,
     recoveryNotice,
-    dismissRecoveryNotice,
     showRecoveryNotice: setRecoveryNotice,
   };
 }

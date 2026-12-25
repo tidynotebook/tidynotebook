@@ -35,10 +35,9 @@ export type WorkspaceState =
 export type WorkspaceValue = {
   readonly state: WorkspaceState;
   readonly recoveryNotice?: WorkspaceRecoveryNotice | null | undefined;
-  readonly dismissRecoveryNotice?: (() => void) | undefined;
-  /** Says where the app put text that has no place any more. */
+  /** Says where the app put text that has no place any more, or `null` to close. */
   readonly showRecoveryNotice?:
-    ((notice: WorkspaceRecoveryNotice) => void) | undefined;
+    ((notice: WorkspaceRecoveryNotice | null) => void) | undefined;
   /** Asks the server for the list again. */
   readonly reload: () => void;
   /**
