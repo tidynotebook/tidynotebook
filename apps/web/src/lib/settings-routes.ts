@@ -61,7 +61,7 @@ export const settingsPages = [
     group: 'Security',
     sections: ['api-keys', 'connected-apps', 'read-only-folders'],
     scope:
-      'Each key has your current access, but cannot change a read-only folder.',
+      'Each key has your current access, or can only read. No key can change a read-only folder.',
   },
   {
     path: 'general',
