@@ -135,9 +135,14 @@ note there. You can change everything as before.
 
 - The setting is for all agents and API keys of all members of the workspace.
   Your own script with an API key is refused too.
-- If you rename the folder, the setting stays with it. If you move one note from
-  the folder into a new folder, the new folder is read-only too, and a message
-  tells you. Select **Undo** if agents can change the new folder.
+- If you rename or move the folder in the app, the setting goes with it. The old
+  name stays read-only too while a note of the folder is in **Trash**.
+- If you move one note from the folder into a new folder, the new folder is
+  read-only too, and a message tells you. Select **Undo** if agents can change
+  the new folder.
+- The app moves the setting when it has a connection. If you close the app
+  before that, the old name can stay in the list in **Settings**. Remove it there
+  when you do not need it.
 - A picture that a note shows from another folder is not protected.
 - If another note moves, the app still corrects the links in your read-only
   notes.

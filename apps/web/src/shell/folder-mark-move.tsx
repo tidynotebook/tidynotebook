@@ -5,31 +5,41 @@ import {
   listReadOnlyFolders,
 } from '@tidynotebook/api-client';
 import { baseNameOf } from '../lib/note-name.ts';
-import type { FolderMove } from '../lib/read-only-folders.ts';
+import { marksToMove, type FolderMove } from '../lib/read-only-folders.ts';
 
 /** The time to the next try without a connection. */
 const retryMs = 30_000;
 
-/** Takes the marks of folders without a note to their new names. */
-export function EmptyFolderMove({
+/**
+ * Takes the marks of a moved folder from its old name to its new one.
+ *
+ * The server leaves the old mark when a file is still there, also in Trash.
+ */
+export function FolderMarkMove({
   workspaceId,
-  folders,
+  folder,
+  empty,
+  accepted,
   onDone,
 }: {
   readonly workspaceId: string;
-  readonly folders: readonly FolderMove[];
+  readonly folder: FolderMove;
+  readonly empty: readonly FolderMove[];
+  /** Whether the server has the notes of the folder at their new paths. */
+  readonly accepted: boolean;
   readonly onDone: () => void;
 }): ReactNode {
   const [failed, setFailed] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const done = useRef(onDone);
-  const wanted = useRef(folders);
+  const wanted = useRef({ folder, empty });
   useEffect(() => {
     done.current = onDone;
-    wanted.current = folders;
+    wanted.current = { folder, empty };
   });
 
   useEffect(() => {
+    if (!accepted) return;
     let cancelled = false;
     const path = { workspaceId };
     /** Gives the folder that failed, or `undefined` when no answer came. */
@@ -37,13 +47,13 @@ export function EmptyFolderMove({
       const { data } = await listReadOnlyFolders({ path });
       if (data === undefined) return undefined;
       const marked = new Set(data.folders.map((mark) => mark.path));
-      for (const { from, to } of wanted.current) {
-        if (!marked.has(from)) continue;
+      const { folder: moved, empty: free } = wanted.current;
+      for (const { from, to } of marksToMove(data.folders, moved, free)) {
         const answer = await addReadOnlyFolder({
           path,
           body: { path: to, movedFrom: from },
         }).catch(() => null);
-        if (answer?.data === undefined) return to;
+        if (answer?.data === undefined && !marked.has(to)) return to;
       }
       return null;
     }
@@ -61,7 +71,7 @@ export function EmptyFolderMove({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [workspaceId, tries]);
+  }, [workspaceId, accepted, tries]);
 
   if (failed === null) return null;
   return (

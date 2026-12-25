@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  folderAccepted,
   folderAppAccess,
   folderWithCopiedMark,
+  marksToMove,
   movedEmptyFolders,
   movesAccepted,
   newFoldersOf,
@@ -73,7 +75,7 @@ await test('only a copied mark of a folder that is still marked needs a message'
   const copied = [mark('Ideas', 'Journal'), mark('Journal')];
   assert.equal(folderWithCopiedMark(copied, ['Ideas']), 'Ideas');
   assert.equal(folderWithCopiedMark(copied, ['Other']), null);
-  // A renamed folder has the only mark.
+  // The person removed the mark of the old folder.
   assert.equal(
     folderWithCopiedMark([mark('Ideas', 'Journal')], ['Ideas']),
     null,
@@ -99,4 +101,39 @@ await test('only a folder without a note needs its mark moved by the app', () =>
   // The list can show the notes at the old or at the new place.
   assert.deepEqual(moved(['P/a'], ['P/One.md']), ['P/a > Q/a']);
   assert.deepEqual(moved(['P', 'P/a'], ['Q/One.md']), ['P/a > Q/a']);
+});
+
+await test('a moved folder is accepted when the server has all of its notes', () => {
+  const folder = { from: 'P', to: 'Q' };
+  const note = (path: string, unsent = false) => ({ path, unsent });
+  assert.equal(folderAccepted([], folder), true);
+  assert.equal(folderAccepted([note('Q/a.md'), note('b.md')], folder), true);
+  assert.equal(folderAccepted([note('b.md', true)], folder), true);
+  assert.equal(folderAccepted([note('Q/x/a.md', true)], folder), false);
+  assert.equal(folderAccepted([note('P/a.md')], folder), false);
+  // A folder can go into a folder of the same name.
+  assert.equal(
+    folderAccepted([note('P/P/a.md')], { from: 'P', to: 'P/P' }),
+    true,
+  );
+});
+
+await test('the marks of a moved folder go to its new name', () => {
+  const folder = { from: 'P', to: 'Q' };
+  const moved = (marks: ReturnType<typeof mark>[], empty: string[] = []) =>
+    marksToMove(
+      marks,
+      folder,
+      empty.map((path) => ({ from: `P${path}`, to: `Q${path}` })),
+    ).map(({ from, to }) => `${from} > ${to}`);
+  assert.deepEqual(moved([mark('P'), mark('Q', 'P'), mark('Pa')]), ['P > Q']);
+  assert.deepEqual(moved([mark('P/a'), mark('Q/a', 'P/a')]), ['P/a > Q/a']);
+  assert.deepEqual(moved([mark('P'), mark('P/a')], ['', '/a']), [
+    'P > Q',
+    'P/a > Q/a',
+  ]);
+  // The new name already held other notes, so the server copied no mark.
+  assert.deepEqual(moved([mark('P')]), []);
+  // The two folders have a mark of a person.
+  assert.deepEqual(moved([mark('P'), mark('Q')]), []);
 });

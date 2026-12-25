@@ -9,7 +9,12 @@ import type { FolderMove } from '../../lib/read-only-folders.ts';
 
 export type MoveSignal = { readonly workspaceId: string } & (
   | { readonly kind: 'notes-start'; readonly moves: readonly PathMove[] }
-  | { readonly kind: 'empty-folders'; readonly folders: readonly FolderMove[] }
+  | {
+      readonly kind: 'folder-moved';
+      readonly folder: FolderMove;
+      /** The folders without a note that moved with it, or that it is. */
+      readonly empty: readonly FolderMove[];
+    }
 );
 
 const listeners = new Set<(signal: MoveSignal) => void>();

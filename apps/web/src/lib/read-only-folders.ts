@@ -2,7 +2,9 @@
  * What the screens say about the folders that apps can only read.
  *
  * The server holds the marks and applies them. A mark holds for the folder and
- * for each folder below it, and it follows a rename.
+ * for each folder below it. The server copies the mark to a new folder that gets
+ * a note from a marked one, and the app takes it from the old name of a folder
+ * that the person moved.
  */
 import type { ReadOnlyFolder } from '@tidynotebook/api-client';
 import type { PathMove } from './folder-moves.ts';
@@ -53,8 +55,8 @@ export function newFoldersOf(
 }
 
 /**
- * The folders without a note that a rename took along. The server learns the
- * new name of every other folder from its notes.
+ * The folders without a note that a rename took along. The server copies the
+ * mark of every other folder with its notes.
  */
 export function movedEmptyFolders(
   emptyFolders: readonly string[],
@@ -90,12 +92,42 @@ export function movesAccepted(
   });
 }
 
+/** Whether the server has each note of a moved folder at its new path. */
+export function folderAccepted(
+  notes: readonly { readonly path: string; readonly unsent: boolean }[],
+  { from, to }: FolderMove,
+): boolean {
+  return notes.every(({ path, unsent }) =>
+    isInsideFolder(folderOf(path), to)
+      ? !unsent
+      : !isInsideFolder(folderOf(path), from),
+  );
+}
+
 /**
- * The new folder that took the mark of a folder that is still marked.
+ * The marks that go from the old to the new name of a moved folder.
  *
- * After a clear rename the old mark is gone and there is nothing to say. When
- * the old mark stays, the person possibly wanted to take the note out of the
- * read-only folder.
+ * A folder that already held other notes gets no mark, as when single notes
+ * move to it.
+ */
+export function marksToMove(
+  marks: readonly ReadOnlyFolder[],
+  { from, to }: FolderMove,
+  empty: readonly FolderMove[],
+): readonly FolderMove[] {
+  const copied = new Set(
+    marks.filter((mark) => mark.movedFrom !== null).map(({ path }) => path),
+  );
+  const free = new Set(empty.map((move) => move.to));
+  return marks
+    .filter(({ path }) => isInsideFolder(path, from))
+    .map(({ path }) => ({ from: path, to: to + path.slice(from.length) }))
+    .filter((move) => copied.has(move.to) || free.has(move.to));
+}
+
+/**
+ * The new folder that took the mark of a folder that is still marked. The person
+ * possibly wanted to take the note out of the read-only folder.
  */
 export function folderWithCopiedMark(
   marks: readonly ReadOnlyFolder[],

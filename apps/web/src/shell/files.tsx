@@ -237,12 +237,9 @@ function useEmptyFolders(
         return next;
       });
       followFolder(fromFolder, toFolder);
-      const folders = movedEmptyFolders(emptyFolders, notePaths, {
-        from: fromFolder,
-        to: toFolder,
-      });
-      if (folders.length > 0)
-        tellMove({ kind: 'empty-folders', workspaceId, folders });
+      const folder = { from: fromFolder, to: toFolder };
+      const empty = movedEmptyFolders(emptyFolders, notePaths, folder);
+      tellMove({ kind: 'folder-moved', workspaceId, folder, empty });
     },
     [remember, followFolder, emptyFolders, notePaths, workspaceId],
   );
