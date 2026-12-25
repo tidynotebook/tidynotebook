@@ -71,6 +71,7 @@ import { trashRepository } from './trash-repository.ts';
 import { searchRepository } from './search-repository.ts';
 import { purgeObservedTasks } from './task-trash.ts';
 import { taskReads } from './task-reads.ts';
+import { takeBackTasks } from './task-returns.ts';
 import { writeTask } from './task-writes.ts';
 import { syncRepository } from './sync-repository.ts';
 import { archiveImportRepository } from './archive-imports.ts';
@@ -309,6 +310,8 @@ function createTransaction(
       emptyTrash: (mutationId, digest, entries) =>
         purgeObservedTasks(context, mutationId, digest, entries),
       write: (request) => writeTask(context, request),
+      takeBack: (deviceId, returned) =>
+        takeBackTasks(context, deviceId, returned),
     }),
     ...membershipRepository(context),
     ...dailyNoteSettingsRepository(context),

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { createCoalescedRead } from '../lib/coalesced-read.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { noticeNeedsConsent } from '../lib/sync-state.ts';
 import type { SyncSession } from '../pwa/sync-session.ts';
 import type { TabNotices } from '../pwa/notices.ts';
+import { hearWithWords } from './hear-waiting-words.ts';
 
 /**
  * Drains every workspace of the account that still holds queued work.
@@ -22,6 +23,9 @@ import type { TabNotices } from '../pwa/notices.ts';
  * hook then serves every workspace, also the one that the person read last.
  * Such a tab can hold the lease while another tab waits for it.
  *
+ * The engine also sends the words that wait with no version, because the tab
+ * that shows the workspace can be another one that never holds the lease.
+ *
  * A background engine is quiet. It announces nothing to the person, because
  * the sidebar speaks about the workspace that is open.
  */
@@ -31,7 +35,10 @@ export function useBackgroundSync(
   syncSession: SyncSession,
   notices: TabNotices | null,
   recheckAccount: () => void,
+  mayWrite: (workspaceId: string) => boolean,
 ): void {
+  const mayWriteNow = useRef(mayWrite);
+  mayWriteNow.current = mayWrite;
   const [queued, setQueued] = useState<readonly string[]>([]);
   const [served, setServed] = useState<readonly string[]>([]);
   const [opened, setOpened] = useState<string | null>(null);
@@ -117,6 +124,16 @@ export function useBackgroundSync(
       return;
     const controller = new AbortController();
     const runs = backgroundKey.split(' ').map((workspaceId) => {
+      const hearWords = hearWithWords(
+        store,
+        { accountId, workspaceId },
+        {
+          gate: notices.gate,
+          mayWrite: () => mayWriteNow.current(workspaceId),
+          signal: controller.signal,
+          isOpen: false,
+        },
+      );
       const engine = notices.createEngine(store, accountId, workspaceId, {
         // A background engine says nothing. The person is reading another
         // workspace, and a sentence about this one would name a note they
@@ -128,6 +145,7 @@ export function useBackgroundSync(
           // for the lease. With a shell, its engine tells the person first.
           else if (notice.kind === 'paused' && notices.opened() === null)
             void notices.suspend();
+          hearWords(notice);
         },
         ownerId: syncSession.ownerId,
         lease: notices.gate,
