@@ -65,19 +65,19 @@
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "async function",
-      "size": 195
+      "size": 187
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/note-batches.ts",
       "match": "function `withNoteBatch`",
-      "size": 253
+      "size": 245
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/mcp/task-tools.ts",
       "match": "function `taskWriteTool`",
-      "size": 161
+      "size": 157
     },
     {
       "rule": "max-lines-per-function",
