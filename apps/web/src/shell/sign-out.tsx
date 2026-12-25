@@ -15,7 +15,6 @@ import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
-import { noteWordsWait } from '../lib/note-typing.ts';
 import type { SignOutCheck } from './sign-out-check.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
 
@@ -46,23 +45,17 @@ export function useSignOut(workspaceId: string): {
     if (checking.current) return;
     checking.current = true;
     setBusy(true);
-    const signOut = async (): Promise<void> => {
-      const found = await import('./sign-out-check.ts').then(
-        ({ checkSignOut }) =>
-          checkSignOut(
-            activeStore,
-            { accountId, workspaceId },
-            mayWrite && navigator.onLine,
-          ),
-        (): SignOutCheck => ({
-          waiting: noteWordsWait() ? 'unwritten' : 'unknown',
-          sharedToo: false,
-        }),
+    const mayEnd = async (): Promise<boolean> => {
+      const { checkSignOut } = await import('./sign-out-check.ts');
+      const found = await checkSignOut(
+        activeStore,
+        { accountId, workspaceId },
+        mayWrite && navigator.onLine,
       );
-      if (found.waiting === 'none') await session.signOut();
-      else setCheck(found);
+      setCheck(found);
+      return found.waiting === 'none';
     };
-    void signOut().finally(() => {
+    void session.signOut(mayEnd).finally(() => {
       checking.current = false;
       setBusy(false);
     });

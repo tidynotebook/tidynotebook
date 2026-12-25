@@ -18,6 +18,7 @@ export function useOpenToday(
       owner,
       isNew: false,
     });
+    if (typing === null) return;
     void typing
       .ready()
       .then(() => open(today(zone), typing.opens))

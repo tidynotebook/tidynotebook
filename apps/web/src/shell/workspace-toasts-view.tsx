@@ -17,7 +17,10 @@ export function WorkspaceToastsView({
   return (
     <ToastStack>
       {stranded === null ? null : (
-        <StrandedWordsToast workspaceId={workspaceId} {...stranded} />
+        <StrandedWordsToast
+          {...stranded}
+          isHere={stranded.workspaceId === workspaceId}
+        />
       )}
       <WorkspaceJoinedToast workspaceId={workspaceId} />
       {dismissRoleChange ? (

@@ -11,6 +11,7 @@
  */
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type DragEvent as ReactDragEvent,
@@ -23,8 +24,12 @@ import { applyMoves } from '../features/folders/apply-moves.ts';
 /** The media type of one dragged row. It stays inside this application. */
 const dragMediaType = 'application/x-tidynotebook-tree';
 
-/** The rules of a drop. They load when the first drag starts. */
+/** The rules of a drop. They load at the first press, before a drag. */
 let rules: typeof import('../lib/plan-move.ts') | null = null;
+
+async function loadRules(): Promise<void> {
+  rules = await import('../lib/plan-move.ts');
+}
 
 /** What every row of the tree needs to take part in a drag. */
 export type TreeDrag = {
@@ -80,6 +85,12 @@ export function useTreeDrag({
   // the pointer only moves over a target, so the highlight needs its own copy.
   const dragged = useRef<readonly DragItem[] | null>(null);
 
+  useEffect(() => {
+    const load = (): void => void loadRules().catch(() => {});
+    window.addEventListener('pointerdown', load, { once: true });
+    return () => window.removeEventListener('pointerdown', load);
+  }, []);
+
   const begin = useCallback(
     (event: ReactDragEvent, next: readonly DragItem[]): void => {
       dragged.current = next;
@@ -87,11 +98,8 @@ export function useTreeDrag({
       setProblem(null);
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData(dragMediaType, JSON.stringify(next));
-      void import('../lib/plan-move.ts').then(
-        (loaded) => {
-          rules = loaded;
-        },
-        () => setProblem('Rows cannot move now. Reload the page.'),
+      void loadRules().catch(() =>
+        setProblem('Rows cannot move now. Reload the page.'),
       );
     },
     [],

@@ -11,7 +11,8 @@ export function StrandedWordsToast({
   workspaceId,
   problem,
   words,
-}: StrandedWords & { readonly workspaceId: string }): ReactNode {
+  isHere,
+}: StrandedWords & { readonly isHere: boolean }): ReactNode {
   const accountId = useSession().account?.accountId ?? null;
   const [copied, setCopied] = useState('');
   const shown = words.trim();
@@ -22,7 +23,7 @@ export function StrandedWordsToast({
       message={
         shown === ''
           ? problem
-          : `${problem} Your next New note gets these words: “${start}”.`
+          : `${problem} Your next New note${isHere ? '' : ' in the other workspace'} gets these words: “${start}”.`
       }
       onDismiss={() => dropStrandedWords({ accountId, workspaceId })}
     >

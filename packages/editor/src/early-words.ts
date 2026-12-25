@@ -20,7 +20,7 @@ export function blockBreakAfter(text: string): string {
 
 /** The line that closes a block that runs to the end of the note. */
 function closingLine(state: EditorState): string {
-  const top = ensureSyntaxTree(state, state.doc.length, 200)?.topNode;
+  const top = ensureSyntaxTree(state, state.doc.length, 1000)?.topNode;
   // The text after the properties is a document of its own in the tree.
   const last = (top?.getChild('Document') ?? top)?.lastChild;
   const source =

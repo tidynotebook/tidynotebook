@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import {
   dropStrandedWords,
-  holdNoteTyping,
+  holdNoteTyping as startHold,
   keepNoteTypingOf,
   leaveNoteTyping,
   noteWordsFor,
@@ -47,12 +47,13 @@ class FakePage extends EventTarget {
 }
 
 let page = new FakePage();
-const address = { pathname: '' };
+const address = { pathname: '/w/home/notes/old' };
 const names = ['document', 'window', 'Element', 'HTMLElement'] as const;
 const before = names.map((name) =>
   Object.getOwnPropertyDescriptor(globalThis, name),
 );
 beforeEach(() => {
+  address.pathname = '/w/home/notes/old';
   page = new FakePage();
   const target = new EventTarget();
   const values = [
@@ -82,6 +83,12 @@ afterEach(() => {
 const home = { accountId: 'a', workspaceId: 'home' };
 const newNote = { ...home, owner: {}, isNew: true };
 const daily = { ...home, owner: {}, isNew: false };
+
+function holdNoteTyping(command: Parameters<typeof startHold>[0]) {
+  const typing = startHold(command);
+  assert.ok(typing);
+  return typing;
+}
 
 function type(words: string): void {
   const field = page.activeElement;
@@ -115,15 +122,43 @@ await test('another field and a dialog keep the focus that the person gave', () 
   assert.equal(noteWordsFor('note-1')?.hasFocus(), false);
 });
 
-await test('two presses of one command fail together', () => {
+await test('a second press of one command goes on with the first', () => {
   const first = holdNoteTyping(newNote);
   type('gar');
-  const second = holdNoteTyping(newNote);
+  page.activeElement = null;
+  assert.equal(startHold(newNote), null);
   type('den');
-  second.failed('No.');
-  assert.equal(strandedWords(home), null);
   first.failed('No.');
-  assert.deepEqual(strandedWords(home), { problem: 'No.', words: 'garden' });
+  assert.equal(strandedWords(home)?.words, 'garden');
+});
+
+await test('one command in two workspaces has the words of each', () => {
+  const first = holdNoteTyping(newNote);
+  type('garden');
+  address.pathname = '/w/shared/notes/old';
+  leaveNoteTyping();
+  const old = new FakeElement('old note');
+  old.focus();
+  assert.equal(page.activeElement, old);
+  const place = { ...home, workspaceId: 'shared' };
+  assert.equal(strandedWords(place)?.workspaceId, 'home');
+  const second = holdNoteTyping({ ...newNote, workspaceId: 'shared' });
+  type('plan');
+  first.failed('No.');
+  second.opens('note-2');
+  assert.equal(noteWordsFor('note-2')?.take(), 'plan');
+  assert.equal(strandedWords(home)?.words, 'garden');
+});
+
+await test('a click on plain text does not stop the words', () => {
+  holdNoteTyping(newNote).opens('note-1');
+  type('gar');
+  page.activeElement = null;
+  page.dispatchEvent(
+    Object.assign(new Event('focusout'), { relatedTarget: null }),
+  );
+  type('den');
+  assert.equal(noteWordsFor('note-1')?.take(), 'garden');
 });
 
 await test('each of two commands waits for the note before it', async () => {
@@ -148,10 +183,15 @@ await test('a note that does not open leaves its words for the next New note', (
   const old = new FakeElement('old note');
   old.focus();
   holdNoteTyping(newNote).failed('No room.');
-  assert.deepEqual(strandedWords(home), { problem: 'No room.', words: '' });
+  assert.deepEqual(strandedWords(home), {
+    workspaceId: 'home',
+    problem: 'No room.',
+    words: '',
+  });
   assert.notEqual(page.activeElement, old);
   type('garden');
   assert.deepEqual(strandedWords(home), {
+    workspaceId: 'home',
     problem: 'No room.',
     words: 'garden',
   });
@@ -170,7 +210,7 @@ await test('words stay in their workspace and in their account', () => {
   holdNoteTyping(newNote).failed('No.');
   type('garden');
   const shared = { ...newNote, workspaceId: 'shared' };
-  assert.equal(strandedWords(shared), null);
+  assert.equal(strandedWords(shared)?.workspaceId, 'home');
   holdNoteTyping(shared).opens('note-1');
   assert.equal(noteWordsFor('note-1')?.take(), '');
   assert.equal(strandedWords(home)?.words, 'garden');
@@ -228,5 +268,7 @@ await test('after ten seconds the person gets a message, and a late note its wor
   assert.equal(page.activeElement, old);
   typing.opens('note-1');
   assert.equal(strandedWords(home), null);
+  context.mock.timers.tick(10_000);
+  assert.equal(strandedWords(home)?.words, 'garden');
   assert.equal(noteWordsFor('note-1')?.take(), 'garden');
 });

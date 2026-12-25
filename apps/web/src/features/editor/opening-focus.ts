@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { useLocation } from 'react-router';
 import {
   opensAtTextStart,
   typeEarlyWords,
@@ -30,9 +31,12 @@ export function useOpeningFocus(
     readonly focusText: boolean;
   },
 ): void {
-  // The focus goes to the text together with the words.
-  const [hadWords] = useState(() => noteWordsFor(fileId) !== null);
-  useFocusOnOpen(viewRef, focusText && !hadWords, inputBlocked);
+  const { key } = useLocation();
+  // The focus of this opening goes to the text together with the words.
+  const [keyWithWords] = useState(() =>
+    noteWordsFor(fileId) === null ? null : key,
+  );
+  useFocusOnOpen(viewRef, focusText && key !== keyWithWords, inputBlocked);
   useEffect(() => {
     let isOpen = true;
     let later: ReturnType<typeof setTimeout> | undefined;
@@ -51,6 +55,7 @@ export function useOpeningFocus(
           later = setTimeout(take, wait);
           waiting.field.onkeydown = (event) => {
             if (!movesInText.test(event.key)) return;
+            event.preventDefault();
             waiting.take();
             view.focus();
             view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', event));

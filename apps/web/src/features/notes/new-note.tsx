@@ -49,15 +49,15 @@ export function useCreateNote(
       const scope = currentScope.current;
       if (scope === null || !scope.active || scope.workspaceId !== workspaceId)
         return;
-      if (creating.current?.scope === scope) return;
-      const attempt = { scope };
-      creating.current = attempt;
       const typing = holdNoteTyping({
         accountId,
         workspaceId,
         owner: creating,
         isNew: exactPath === undefined,
       });
+      if (typing === null) return;
+      const attempt = { scope };
+      creating.current = attempt;
       const isCurrent = (): boolean =>
         scope.active &&
         currentScope.current === scope &&
