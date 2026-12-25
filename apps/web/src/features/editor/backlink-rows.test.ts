@@ -92,7 +92,7 @@ await test('a note the server does not hold asks nothing and is empty', () => {
   strictEqual(state.partial, false);
   strictEqual(
     backlinksEmptyMessage(state.partial, true),
-    'No notes link here. Add a link to this note from another note.',
+    'No notes link here. To add a link, type [[ in another note and select this one.',
   );
 });
 

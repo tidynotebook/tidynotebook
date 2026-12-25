@@ -751,7 +751,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 240
+      "size": 239
     },
     {
       "rule": "max-lines-per-function",
