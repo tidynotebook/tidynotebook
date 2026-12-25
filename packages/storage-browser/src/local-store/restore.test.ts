@@ -265,6 +265,72 @@ await test('a second restore writes nothing', async (t) => {
   assert.deepEqual(await waiting(), []);
 });
 
+await test('two tabs that restore a note at the same time bring it back one time', async (t) => {
+  const { store, open, accept, trash, shown, waiting } = await heldNote(t);
+  await accept(await trash());
+  const tab = await open();
+  const answers = await Promise.all([
+    store.restoreFile(...note),
+    tab.restoreFile(...note),
+  ]);
+  assert.equal(answers.filter((entry) => entry !== null).length, 1);
+  assert.equal((await waiting()).length, 1);
+  assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+});
+
+await test('a restore follows a deletion that another tab made meanwhile', async (t) => {
+  const { store, open, accept, trash, shown, waiting } = await heldNote(t);
+  await accept(await trash());
+  const tab = await open();
+  const digest = crypto.subtle.digest.bind(crypto.subtle);
+  let isFirst = true;
+  t.mock.method(
+    crypto.subtle,
+    'digest',
+    async (...args: Parameters<typeof digest>) => {
+      if (isFirst) {
+        isFirst = false;
+        await tab.restoreFile(...note);
+        await tab.trashFiles(...place, ['note']);
+      }
+      return digest(...args);
+    },
+  );
+  const back = await store.restoreFile(...note);
+  assert.ok(back);
+  const [, second] = await waiting();
+  assert.equal(second?.deleted, true);
+  assert.deepEqual(back.input.revisions[0]?.parents, [second.id]);
+  assert.equal(back.input.revisions[0]?.restoredFrom, second.id);
+  assert.deepEqual(await shown(), ['Plan.md', false, 'Text']);
+});
+
+for (const isDeletedForGood of [true, false])
+  await test(`words stay when a Retry of a restore stops, and the note is deleted for good: ${isDeletedForGood}`, async (t) => {
+    const { store, accept, trash, restore, save, refuse, shown } =
+      await heldNote(t);
+    await accept(await trash());
+    const back = await restore();
+    await refuse(back);
+    const later = await save('Text and words', idOf(back));
+    await refuse(later);
+    await store.takeParked(...place, {
+      mutationId: later.input.mutationId,
+      fileId: 'note',
+      recoveryId: 'none',
+    });
+    if (isDeletedForGood) {
+      await store.forgetPurgedFiles(...place, ['note']);
+      assert.deepEqual(
+        (await store.recover(...place)).map(({ text }) => text),
+        ['Text and words'],
+      );
+    } else {
+      await restore();
+      assert.deepEqual(await shown(), ['Plan.md', false, 'Text and words']);
+    }
+  });
+
 await test('a restore takes a free name beside a note of this device', async (t) => {
   const { store, draft, trash, restore, shown } = await heldNote(t);
   await trash();

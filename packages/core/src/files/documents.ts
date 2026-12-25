@@ -250,7 +250,6 @@ export async function acceptDocumentWork(
     if (!result.ok) return result;
     const beforeObserved = service.observe(before.bytes);
     const newWork = !sameBytes(result.value.state, beforeObserved);
-    const inTrash = trash.get(revision.fileId)?.inTrash === true;
     const deleted = staysInTrash(
       revision,
       trash.get(revision.fileId),
@@ -260,7 +259,7 @@ export async function acceptDocumentWork(
     );
     trash.set(revision.fileId, {
       revisionId: revision.id,
-      inTrash: inTrash && deleted,
+      inTrash: deleted,
     });
     const text = deleted ? '' : result.value.text;
     working.set(revision.fileId, {

@@ -26,7 +26,7 @@ import {
   type FileRow,
 } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
-import { restoreFile, saveOfAction } from './restore.ts';
+import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -85,8 +85,8 @@ export type PlannedAction = {
   readonly digest: string;
   readonly revisionId: string;
   readonly mutationId: string;
-  /** The generation of the document that a restore brings back. */
-  readonly restoredEpoch?: number;
+  /** The deletion that a restore ends. */
+  readonly restored?: ReadDeletion;
 };
 
 /**

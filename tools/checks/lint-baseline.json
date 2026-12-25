@@ -809,12 +809,6 @@
     },
     {
       "rule": "complexity",
-      "file": "packages/core/src/files/documents.ts",
-      "match": "async function `acceptDocumentWork`",
-      "size": 26
-    },
-    {
-      "rule": "complexity",
       "file": "packages/core/src/identity/administration.ts",
       "match": "async function",
       "size": 44

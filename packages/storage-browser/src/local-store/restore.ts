@@ -11,7 +11,11 @@ import {
   type DocumentSave,
 } from '@tidynotebook/core';
 import { readDocumentText } from '@tidynotebook/note-document';
-import { LocalStorageError, type QueueEntry } from '@tidynotebook/sync';
+import {
+  isLocalStorageError,
+  LocalStorageError,
+  type QueueEntry,
+} from '@tidynotebook/sync';
 import { guard, type FileRow } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
 import { endChoicesOfLiveNotes } from './deleted-words.ts';
@@ -47,12 +51,18 @@ type FileActions = {
   ) => void;
 };
 
+/** The deletion that a restore read, which must still be the newest state. */
+export type ReadDeletion = {
+  /** The generation of the document. */
+  readonly epoch: number;
+  readonly localHead: string | null;
+};
+
 /** A deleted note whose text this device holds. */
 type TrashedNote = {
   readonly state: FileState;
   readonly text: string;
-  /** The generation of its document. */
-  readonly epoch: number;
+  readonly read: ReadDeletion;
 };
 
 function refuseAbsentNote(): never {
@@ -75,7 +85,7 @@ function refuseAbsentNote(): never {
 export async function saveOfAction(
   ctx: LocalStoreContext,
   key: DocumentKey,
-  { state, deleted, text, restoredEpoch }: PlannedAction,
+  { state, deleted, text, restored }: PlannedAction,
   file: FileRow | null,
   parentId: string | null,
 ): Promise<{
@@ -84,7 +94,7 @@ export async function saveOfAction(
 }> {
   const { tables } = ctx;
   const noteExists = (file?.acceptedHeadRevisionId ?? null) !== null;
-  if (restoredEpoch === undefined)
+  if (restored === undefined)
     return {
       save: await deletionSave(tables, key, noteExists),
       restoredFrom:
@@ -98,17 +108,14 @@ export async function saveOfAction(
               parentId,
             ),
     };
-  const frozen = await freezeDocument(
-    tables,
-    key,
-    text,
-    noteExists,
-    restoredEpoch,
-  );
+  const frozen =
+    file?.deleted === true && file.localHeadRevisionId === restored.localHead
+      ? await freezeDocument(tables, key, text, noteExists, restored.epoch)
+      : null;
   if (frozen === null)
     throw new LocalStorageError(
       'stale',
-      'the text of a restored note changed while it was read',
+      'a deleted note changed while it was read',
     );
   await writeVersionedRow(tables, frozen.row);
   // Words that the person types after a restore are not part of an earlier
@@ -188,7 +195,17 @@ async function readTrashed(
   if (row === null || state.parentId === null) refuseAbsentNote();
   const text = readDocumentText(row.bytes);
   if (text === '' && !(await madeVersion(ctx, key))) refuseAbsentNote();
-  return { state, text, epoch: row.epoch };
+  const stored: unknown = await ctx.tables.acceptedFiles.get([
+    key.serverOrigin,
+    key.accountId,
+    key.workspaceId,
+    key.fileId,
+  ]);
+  const localHead =
+    stored === undefined
+      ? null
+      : validateAcceptedFile(stored).localHeadRevisionId;
+  return { state, text, read: { epoch: row.epoch, localHead } };
 }
 
 /** The path of before the deletion, or a free one beside it. */
@@ -214,8 +231,8 @@ async function restoredPath(
   return free;
 }
 
-/** Brings one note back from Trash. `LocalStore.restoreFile` states the rules. */
-export async function restoreFile(
+/** One try to bring a note back from Trash. */
+async function restoreOnce(
   ctx: LocalStoreContext,
   { readState, commit, announce }: FileActions,
   accountId: string,
@@ -240,7 +257,7 @@ export async function restoreFile(
     ),
   );
   if (trashed === null) return null;
-  const { state, text, epoch } = trashed;
+  const { state, text, read } = trashed;
   const planned: PlannedAction[] = [
     {
       state,
@@ -250,7 +267,7 @@ export async function restoreFile(
       digest: await guard('restoring a note', () => contentDigest(text)),
       revisionId: newId(),
       mutationId: newId(),
-      restoredEpoch: epoch,
+      restored: read,
     },
   ];
   const [queued] = await commit(
@@ -261,4 +278,22 @@ export async function restoreFile(
   );
   announce(accountId, workspaceId, planned);
   return queued ?? null;
+}
+
+/**
+ * Brings one note back from Trash. `LocalStore.restoreFile` states the rules.
+ *
+ * Another tab can restore the note, or delete it again, while this one reads
+ * it. The restore then reads the note again.
+ */
+export async function restoreFile(
+  ...restore: Parameters<typeof restoreOnce>
+): Promise<QueueEntry | null> {
+  try {
+    return await restoreOnce(...restore);
+  } catch (failure: unknown) {
+    if (!isLocalStorageError(failure) || failure.kind !== 'stale')
+      throw failure;
+    return restoreOnce(...restore);
+  }
 }

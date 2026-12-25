@@ -899,6 +899,16 @@ await test('a restore never undoes a later deletion', async () => {
   assert.equal(head().deleted, true);
 });
 
+await test('a restore never undoes a later deletion of the same request', async () => {
+  const { tombstone, send, head, restore } = await trashedNote();
+  const deletion = id('r');
+  await send(tombstone, restore(tombstone), [
+    { id: deletion, deleted: true },
+    { parents: [deletion, tombstone.id], ...restore(tombstone) },
+  ]);
+  assert.equal(head().deleted, true);
+});
+
 await test('a restore of a note that is back changes no text', async () => {
   const { tombstone, send, head, live, restore } = await trashedNote();
   await send(tombstone, restore(tombstone));
