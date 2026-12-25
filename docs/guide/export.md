@@ -170,8 +170,9 @@ another website is a link. A diagram shows its source. The file takes 15 MB of
 pictures, and a message tells you when a picture is not in the file.
 
 A camera writes data in a picture, such as the place, the date and its own name.
-The HTML file, a shared file and a printed note do not have this data. The zip
-file of an export is your own copy, so its pictures keep it.
+The HTML file, a shared file and a note printed with **Print note** do not have
+this data. The print command of the browser can keep it. The zip file of an
+export is your own copy, so its pictures keep it.
 
 ## Share a note with another app
 

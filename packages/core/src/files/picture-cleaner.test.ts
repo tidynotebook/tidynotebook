@@ -261,20 +261,64 @@ await test('bytes that are no known picture do not go out', () => {
 });
 
 await test('a file of very many empty parts ends early', () => {
-  const parts = new Uint8Array(4_000_000);
-  for (let at = 0; at < parts.length; at += 4)
-    parts.set([0xff, 0xdb, 0, 2], at);
-  parts.set([0xff, 0xd8, 0xff, 0xff]);
-  const cleaner = createPictureCleaner();
-  assert.equal(cleaner.push(parts).length, parts.length);
-  assert.equal(cleaner.fault(), 'broken');
+  const faultOf = (count: number) => {
+    const parts = new Uint8Array(count * 4);
+    for (let at = 0; at < parts.length; at += 4)
+      parts.set([0xff, 0xdb, 0, 2], at);
+    parts.set([0xff, 0xd8, 0xff, 0xff]);
+    const cleaner = createPictureCleaner();
+    assert.equal(cleaner.push(parts).length, parts.length);
+    return cleaner.fault();
+  };
+  assert.equal(faultOf(90_000), null);
+  assert.equal(faultOf(110_000), 'broken');
+});
+
+await test('a rotation that a browser ignores does not turn the picture', () => {
+  const rotated = (type: number, count: number, end = 4) =>
+    join(
+      text('MM'),
+      number(42, 2),
+      number(8, 4),
+      number(1, 2),
+      number(0x0112, 2),
+      number(type, 2),
+      number(count, 4),
+      type === 4 ? number(6, 4) : [0, 6, 0, 0],
+      number(0, end),
+    );
+  const partOf = (block: Uint8Array) =>
+    clean(join([0xff, 0xd8], segment(0xe1, join(text('Exif\0\0'), block))));
+  const turned = stringOf(onlyRotation(6)).slice(0, 22);
+  const upright = stringOf(onlyRotation(1)).slice(0, 22);
+  assert.ok(partOf(rotated(3, 1)).includes(turned));
+  assert.ok(partOf(rotated(3, 1, 0)).endsWith(turned));
+  assert.ok(partOf(rotated(3, 2)).includes(upright));
+  assert.ok(partOf(rotated(4, 1)).includes(upright));
+});
+
+await test('a part that is too short to state its size does not end a JPEG', () => {
+  for (const size of [0, 1]) {
+    const { all, fault } = inParts(
+      join(
+        [0xff, 0xd8, 0xff, 0xfe, 0, size],
+        text(secret),
+        segment(0xdb, text('table')),
+        [0xff, 0xd9],
+      ),
+      randomFrom(5),
+    );
+    assert.equal(fault, null);
+    assert.ok(all.startsWith('\xff\xd8\xff\xfe\0\x02\0'));
+    assert.ok(all.includes('table') && !all.includes('SECRET'));
+  }
 });
 
 await test('a part that no browser reads ends the picture', () => {
   const broken = join(
     [0xff, 0xd8],
     segment(0xdb, text('table')),
-    [0xff, 0xe1, 0, 1],
+    [0xff, 0xdb, 0, 1],
     text(secret),
   );
   const { all, fault } = inParts(broken, randomFrom(5));

@@ -45,8 +45,13 @@ function writeText(bytes: Uint8Array, at: number, text: string): void {
 
 const exifStart = 'Exif\0\0';
 const rotationTag = 0x0112;
-/** The header of a TIFF, one entry and the end of its list. */
-const rotationBytes = 26;
+/** The type of a number of two bytes in a TIFF. */
+const shortType = 3;
+/**
+ * The header of a TIFF and one entry. The end of the list is zeros after it,
+ * and a browser reads the rotation also without it.
+ */
+const rotationBytes = 22;
 
 /** The rotation that an EXIF part states, from 1 to 8. The value 1 is none. */
 function rotationOf(tiff: Uint8Array): number {
@@ -61,6 +66,9 @@ function rotationOf(tiff: Uint8Array): number {
     const entry = start + 2 + index * 12;
     if (entry + 12 > tiff.length) return 1;
     if (view.getUint16(entry, isLittle) !== rotationTag) continue;
+    // A browser does not turn the picture for another type or count.
+    if (view.getUint16(entry + 2, isLittle) !== shortType) continue;
+    if (view.getUint32(entry + 4, isLittle) !== 1) continue;
     const value = view.getUint16(entry + 8, isLittle);
     return value >= 1 && value <= 8 ? value : 1;
   }
@@ -80,7 +88,7 @@ function keepRotation(part: Uint8Array): void {
   view.setUint32(4, 8);
   view.setUint16(8, 1);
   view.setUint16(10, rotationTag);
-  view.setUint16(12, 3);
+  view.setUint16(12, shortType);
   view.setUint32(14, 1);
   view.setUint16(18, rotation);
 }
@@ -98,8 +106,15 @@ function* jpeg(): Format {
     const marker = (yield read(2))[1] ?? 0;
     if (marker === 0xd9) return 'complete';
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
-    const length = viewOf(yield read(2)).getUint16(0) - 2;
-    if (length < 0 || marker === 0xd8) return 'broken';
+    const size = viewOf(yield read(2));
+    const length = size.getUint16(0) - 2;
+    if (marker === 0xd8 || (length < 0 && isFrameMarker(marker)))
+      return 'broken';
+    if (length < 0) {
+      // A browser reads such a part as an empty one.
+      size.setUint16(0, 2);
+      continue;
+    }
     if (isFrameMarker(marker)) {
       yield keep(length);
       if (marker === 0xda) yield { kind: 'scan', bytes: Infinity };
@@ -237,7 +252,7 @@ const signatureBytes = 12;
  * A picture of 20 MB needs fewer than 200,000 steps. A file of very many empty
  * parts would keep the processor busy.
  */
-const maxSteps = 2_000_000;
+const maxSteps = 400_000;
 
 /** Where the next marker of a JPEG starts, or the last byte that can be one. */
 function markerAt(bytes: Uint8Array, from: number): number {

@@ -50,10 +50,10 @@ and send the new link.
 - First they see a page that asks for the password of the shared page. It shows
   no name and no text of the note.
 - They see the last saved version of the note, with its pictures and diagrams.
+  When you change the note, they see the new text.
 - They do not get the data that a camera writes in a picture, such as the place
   and the date. The people in your workspace get the original picture with this
   data.
-  When you change the note, they see the new text.
 - A link to a folder shows the names of all its notes and opens each one. Notes
   that you add to the folder later also show.
 - Other notes stay private. A link inside your note opens only if the other
