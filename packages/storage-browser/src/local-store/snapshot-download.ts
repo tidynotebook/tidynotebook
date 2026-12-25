@@ -24,6 +24,7 @@ import {
 import { endChoicesOfLiveNotes, forgetUnlisted } from './deleted-words.ts';
 import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
+import { movedRow } from './restored-name.ts';
 import {
   dropLostReceipts,
   restoredServerChecks,
@@ -328,16 +329,16 @@ export function createSnapshotDownload(
                 // The accepted head follows the snapshot, but the path, the
                 // deletion state, and the local head keep whatever local
                 // work set. A remote head never replaces a dirty copy.
-                acceptedRows.push({
-                  ...file,
-                  acceptedHeadRevisionId: item.revisionId,
-                  acceptedHeadDigest: item.digest,
-                  // The server holds this path while the local work waits,
-                  // so a free name avoids it.
-                  acceptedPath: item.deleted ? null : item.path,
-                  isLeftOut: undefined,
-                  updatedAt: nowIso(),
-                });
+                acceptedRows.push(
+                  movedRow(file, {
+                    acceptedHeadRevisionId: item.revisionId,
+                    acceptedHeadDigest: item.digest,
+                    // The server holds this path while the local work waits,
+                    // so a free name avoids it.
+                    acceptedPath: item.deleted ? null : item.path,
+                    updatedAt: nowIso(),
+                  }),
+                );
               }
             }
             // A held file can get work of this device after the staging, and

@@ -1,5 +1,12 @@
+import type { FileRow } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
 import { localVersion, type LocalStoreContext } from './shared.ts';
+
+/** One row after its head moved, without the marks of the head before. */
+export const movedRow = (
+  { isLeftOut: _isLeftOut, trashPath: _trashPath, ...file }: FileRow,
+  head: Partial<FileRow>,
+): FileRow => ({ ...file, ...head });
 
 /**
  * Shows a note live again that the server restored while a rename of this

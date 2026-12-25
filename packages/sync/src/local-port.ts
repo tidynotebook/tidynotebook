@@ -396,7 +396,12 @@ export type LocalAcceptedFile = {
    * that the server accepted before that download then says that the note is in
    * Trash or deleted for good.
    */
-  readonly isLeftOut?: boolean | undefined;
+  readonly isLeftOut?: boolean;
+  /**
+   * The name that the server has for a note in Trash, while a new name of this
+   * device waits and `path` states that one.
+   */
+  readonly trashPath?: string;
 };
 
 /**

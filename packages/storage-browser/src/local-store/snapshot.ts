@@ -31,6 +31,7 @@ import {
   storeServedText,
   workspaceChangeFile,
 } from './remote-heads.ts';
+import { movedRow } from './restored-name.ts';
 import type { RestoredServerChecks } from './restored-server.ts';
 import {
   bodyOfDigest,
@@ -401,7 +402,6 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 acceptedHeadDigest: file.digest,
                 // A free name avoids this path while the local work waits.
                 acceptedPath: file.deleted ? null : file.path,
-                isLeftOut: undefined,
                 updatedAt: nowIso(),
               };
               if (current === null || !dirty) {
@@ -424,7 +424,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.fileId,
                   heads,
                 );
-              } else await tables.acceptedFiles.put({ ...current, ...head });
+              } else await tables.acceptedFiles.put(movedRow(current, head));
               await trash.follow(file, current, dirty, accepted.document);
             }
             await deleted.finish();

@@ -41,6 +41,7 @@ async function openTab(
   let asked = 0;
   let announced = 0;
   let full = 0;
+  let waiting: readonly string[] = ['note'];
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
   const listeners = new Set<(change: LocalChange) => void>();
   const settled = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -67,7 +68,7 @@ async function openTab(
     waitingWords: async (
       _account: string,
       _workspace: string,
-      fileIds: readonly string[] = ['note'],
+      fileIds: readonly string[] = waiting,
     ) => fileIds.map((fileId) => ({ fileId, sendsAtStart: true })),
     readCachedNote: async (
       _account: string,
@@ -204,6 +205,10 @@ async function openTab(
           restored: true,
         });
     },
+    /** The notes whose words the device finds. */
+    find: (fileIds: readonly string[]) => {
+      waiting = fileIds;
+    },
     listeners,
     fullJobs: () => full,
     /** Runs `event` while the job waits for the right to send. */
@@ -325,6 +330,29 @@ await test('restored notes above the limit of one run go in the next run', async
   assert.deepEqual(tab.counts(), [3, 22]);
   await tab.tell({ kind: 'current' });
   assert.deepEqual(tab.counts(), [4, 22]);
+});
+
+await test('words above the limit of one run go in the next run after a full download', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.find(Array.from({ length: 21 }, (_none, at) => `saved ${at}`));
+  await tab.tell({ kind: 'snapshot-activated', count: 21 });
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 21]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [4, 22]);
+});
+
+await test('a restored note waits until the tab has the right to send', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.hold(false);
+  tab.restore('one');
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 1]);
+  tab.hold(true);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 2]);
 });
 
 await test('a full download starts the job again', async (t) => {

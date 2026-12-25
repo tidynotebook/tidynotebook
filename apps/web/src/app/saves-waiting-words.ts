@@ -27,9 +27,8 @@ async function sendDayNotes(
  * one time for each engine and after each full download. The words of a note
  * that came back from Trash go after the restore, also from the open workspace
  * alone. The words that a server lost go from each workspace. Both go in groups,
- * and the next group
- * waits until the engine sent the one before it. The words of an open note go
- * with its next save, or when it closes.
+ * and the next group waits until the engine sent the one before it. The words of
+ * an open note go with its next save, or when it closes.
  */
 export function savesWaitingWords(
   store: LocalStore,
@@ -107,9 +106,9 @@ export function savesWaitingWords(
       canWrite,
       isAll ? {} : { fileIds: back },
     );
-    if (end !== 'more') return;
-    for (const fileId of left) if (back.includes(fileId)) restored.add(fileId);
-    if (restored.size > 0) wordsWait = true;
+    if (end === 'done') return;
+    for (const fileId of left) restored.add(fileId);
+    wordsWait = true;
   };
   const run = async (): Promise<void> => {
     runs = true;

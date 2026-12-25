@@ -473,6 +473,45 @@ await test('a deletion and a restore of this device keep the name that another d
   assert.deepEqual(restore?.input.expectedHeads, { note: 'head' });
 });
 
+await test('a restore after the answer to a deletion takes the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  assert.ok(deletion);
+  await d.store.acknowledge('me', [answer(deletion, '9', true, 'Other.md')]);
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+for (const isDeleted of [true, false])
+  await test(`a name that another device gave a note ${isDeleted ? 'before Trash ' : ''}stays when the answer to an earlier name comes late`, async (t) => {
+    const d = await device(t);
+    await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+    const [rename] = await d.store.pending(...place);
+    assert.ok(rename);
+    await d.store.markSending('me', rename.input.mutationId, 'digest');
+    await d.store.saveDraft(d.draft('Text mine', { path: 'New.md' }));
+    await d.feed('elsewhere', isDeleted, 'Other.md');
+    await d.store.acknowledge('me', [answer(rename, '1', false)]);
+    if (isDeleted) await d.store.restoreFile(...note);
+    assert.equal((await d.store.readCachedNote(...note))?.path, 'Other.md');
+  });
+
+await test('a restore with the newer name states no new name when the answer to its deletion comes late', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  const id = deletion?.input.revisions[0]?.id;
+  assert.ok(deletion && id);
+  await d.store.markSending('me', deletion.input.mutationId, 'digest');
+  await d.feed(id, true, 'Other.md');
+  await d.store.restoreFile(...note);
+  await d.store.acknowledge('me', [answer(deletion, '1', true, 'Other.md')]);
+  const [restore] = await d.store.pending(...place);
+  assert.deepEqual(names(restore ? [restore] : []), ['Other.md']);
+  assert.deepEqual(restore?.input.expectedHeads, { note: id });
+});
+
 for (const isDeletion of [true, false])
   await test(`a full download with no note takes it off the list when the answer to ${isDeletion ? 'its deletion' : 'a save'} comes late`, async (t) => {
     const d = await device(t);
@@ -554,6 +593,35 @@ for (const [name, isKnown] of [
     const document = await d.store.readNoteDocument(...note);
     assert.equal(document && readDocumentText(document.bytes), 'Text mine');
   });
+
+await test('a late answer that puts the note in Trash keeps the words that did not reach the document', async (t) => {
+  const d = await device(t);
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.markSending('me', rename.input.mutationId, 'digest');
+  await d.store.saveDraft(d.draft('Text mine', { path: 'New.md' }));
+  await d.feed('trash', true, 'New.md');
+  await d.store.acknowledge('me', [answer(rename, '1', false)]);
+  assert.deepEqual(
+    (await d.store.recover(...place)).map(({ text }) => text),
+    ['Text mine'],
+  );
+  assert.equal(await d.store.readDraft(...place, 'copy'), null);
+});
+
+await test('a new name keeps the words that did not reach the document after a change elsewhere', async (t) => {
+  const d = await device(t);
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.feed('renamed', false, 'Other.md');
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.acknowledge('me', [answer(rename, '9', false)]);
+  await d.feed(rename.input.revisions[0]?.id ?? '', false, 'New.md');
+  const kept = await d.store.readDraft(...place, 'copy');
+  assert.equal(kept?.text, 'Text mine');
+});
 
 await test('words that the person gave up stay when the note comes back from Trash', async (t) => {
   const d = await device(t);

@@ -209,9 +209,11 @@ export async function keepWordsInTrash(
   if (stored === null || stored.acceptedPath !== null) return false;
   const waiting = await savesOf(ctx, key);
   const before =
-    servedPath === undefined || namesNote(waiting, stored)
+    servedPath === undefined
       ? stored
-      : { ...stored, path: servedPath };
+      : namesNote(waiting, stored)
+        ? { ...stored, trashPath: servedPath }
+        : { ...stored, path: servedPath };
   if (before !== stored) await ctx.tables.acceptedFiles.put(before);
   if (!refused && isDecidedByServer(waiting)) return false;
   const renamed = await takeWork(ctx, key, before, waiting.saves);
@@ -222,6 +224,29 @@ export async function keepWordsInTrash(
     localHeadRevisionId: renamed ?? file.acceptedHeadRevisionId,
   });
   return true;
+}
+
+/**
+ * Keeps the words of each note that the answer to a save shows to be in Trash,
+ * and answers what the open screens read again. No later page of the feed names
+ * a deletion that this device read before the answer.
+ */
+export async function keepAnswered(
+  ctx: LocalStoreContext,
+  notes: readonly DocumentKey[],
+): Promise<readonly LocalChange[]> {
+  const { db, tables } = ctx;
+  return guard('keeping the words of a note in Trash', () =>
+    db.transaction('rw', deletedFileTables(tables), async () => {
+      const changes: LocalChange[] = [];
+      for (const key of notes)
+        if (await keepWordsInTrash(ctx, key))
+          changes.push(
+            ...trashChanges(key.accountId, key.workspaceId, key.fileId),
+          );
+      return changes;
+    }),
+  );
 }
 
 /**
