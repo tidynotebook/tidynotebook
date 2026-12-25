@@ -189,6 +189,39 @@ void test('the mark of an empty folder goes to its new name', async () => {
   assert.deepEqual(await marksOf(actor, workspaceId), ['Job', 'New', 'Old']);
 });
 
+void test('a new name that the limit refuses leaves each mark as it was', async () => {
+  const { actor, workspaceId } = await owner();
+  const list = async () =>
+    valueOf(await listReadOnlyFolders(store, actor, workspaceId));
+  await database.admin.query(
+    `insert into read_only_folders (workspace_id, path, moved_from)
+     select $1, 'n' || n, null from generate_series(1, 100) n
+     union all values ($1::uuid, 'Copy', 'n1'), ($1::uuid, 'Copy 2', 'n1')`,
+    [workspaceId],
+  );
+  const before = await list();
+  assert.equal(
+    refusalOf(
+      await addReadOnlyFolder(store, actor, workspaceId, 'New', 'Copy'),
+    ),
+    'read_only_folder_limit',
+  );
+  assert.deepEqual(await list(), before);
+
+  const after = valueOf(
+    await addReadOnlyFolder(store, actor, workspaceId, 'New', 'n1'),
+  );
+  assert.equal(after.length, before.length);
+  assert.deepEqual(
+    after.filter(({ path }) => !path.startsWith('n')),
+    [
+      { path: 'Copy', movedFrom: 'New' },
+      { path: 'Copy 2', movedFrom: 'New' },
+      { path: 'New', movedFrom: null },
+    ],
+  );
+});
+
 void test('an app keeps its access beside a marked folder, and a person inside it', async () => {
   const { actor, app, workspaceId } = await owner();
   const inside = await writeNote(store, actor, workspaceId, 'Work/a.md', 'One');

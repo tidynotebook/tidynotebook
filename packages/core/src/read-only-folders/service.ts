@@ -13,6 +13,7 @@ import { permitRead } from '../files/permit.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
   dropMark,
+  moveMark,
   readOnlyFor,
   setMark,
   type ReadOnlyFolder,
@@ -70,13 +71,9 @@ export function addReadOnlyFolder(
 ): Promise<Result<readonly ReadOnlyFolder[]>> {
   return changeMarks(store, actor, workspaceId, async (tx) => {
     if (!isStoredFolderPath(path)) return fail('invalid_path');
-    if (movedFrom !== null && movedFrom !== path) {
-      const marks = await tx.readOnlyFolders();
-      if (!marks.some((mark) => mark.path === movedFrom)) return ok(undefined);
-      const files = (await tx.filesBelow([movedFrom])).get(movedFrom);
-      if (files?.all === 0) await dropMark(tx, movedFrom);
-    }
-    return setMark(tx, path);
+    return movedFrom === null
+      ? setMark(tx, path)
+      : moveMark(tx, movedFrom, path);
   });
 }
 
