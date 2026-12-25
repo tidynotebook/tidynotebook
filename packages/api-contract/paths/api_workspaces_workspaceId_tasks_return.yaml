@@ -1,0 +1,209 @@
+post:
+  operationId: returnTasks
+  # The app alone uses this request, so the public reference leaves it out.
+  x-notesapp-internal: true
+  summary: Give back tasks that the server lost.
+  description: >-
+    The app sends the tasks that it kept when the server came back from a
+    backup. The server joins each one with its own state. A part of a task that
+    somebody changed after the device last read the task stays as it is. Repeat
+    a request to retry it. A repeated request changes nothing.
+  tags:
+    - tasks
+  security:
+    - sessionCookie: []
+  parameters:
+    - $ref: ../components/parameters/RequestId.yaml
+    - $ref: ../components/parameters/WorkspaceId.yaml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required: [deviceId, tasks]
+          properties:
+            deviceId:
+              $ref: ../components/schemas/DeviceId.yaml
+            tasks:
+              type: array
+              minItems: 1
+              maxItems: 20
+              items:
+                type: object
+                description: One task as the server gave it to the device.
+                additionalProperties: false
+                properties:
+                  id:
+                    $ref: ../components/schemas/Uuid.yaml
+                  title:
+                    type: string
+                    minLength: 1
+                    maxLength: 500
+                    pattern: ^[^\r\n]+$
+                  description:
+                    type: string
+                    minLength: 0
+                    maxLength: 10000
+                  due:
+                    oneOf:
+                      - $ref: ../components/schemas/TaskDue.yaml
+                      - type: 'null'
+                  priority:
+                    type: integer
+                    enum: [1, 2, 3, 4]
+                  assigneeId:
+                    oneOf:
+                      - $ref: ../components/schemas/Uuid.yaml
+                      - type: 'null'
+                  repeat:
+                    oneOf:
+                      - $ref: ../components/schemas/TaskRepeat.yaml
+                      - type: 'null'
+                  occurrenceId:
+                    $ref: ../components/schemas/Uuid.yaml
+                  position:
+                    type: string
+                    minLength: 1
+                    maxLength: 256
+                  revision:
+                    type: integer
+                    minimum: 1
+                    maximum: 1000000000
+                  state:
+                    type: string
+                    enum: [open, completed]
+                  source:
+                    oneOf:
+                      - type: object
+                        description: The source of the task.
+                        additionalProperties: false
+                        properties:
+                          url:
+                            oneOf:
+                              - type: string
+                                minLength: 1
+                                maxLength: 2048
+                                format: uri
+                              - type: 'null'
+                          key:
+                            oneOf:
+                              - type: string
+                                minLength: 1
+                                maxLength: 1024
+                              - type: 'null'
+                          clientId:
+                            oneOf:
+                              - type: string
+                                minLength: 1
+                                maxLength: 256
+                              - type: 'null'
+                        required: [url, key, clientId]
+                      - type: 'null'
+                  reminders:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: ../components/schemas/TaskReminder.yaml
+                  createdAt:
+                    type: string
+                    minLength: 20
+                    maxLength: 64
+                    format: date-time
+                  completions:
+                    type: array
+                    description: >-
+                      Completions of this task that the server does not have.
+                      The newest ones go first.
+                    maxItems: 100
+                    items:
+                      type: object
+                      description: One completed occurrence of this task.
+                      additionalProperties: false
+                      properties:
+                        id:
+                          $ref: ../components/schemas/Uuid.yaml
+                        occurrenceId:
+                          $ref: ../components/schemas/Uuid.yaml
+                        due:
+                          oneOf:
+                            - $ref: ../components/schemas/TaskDue.yaml
+                            - type: 'null'
+                        completedAt:
+                          type: string
+                          minLength: 20
+                          maxLength: 64
+                          format: date-time
+                      required: [id, occurrenceId, due, completedAt]
+                  knownFor:
+                    type: integer
+                    description: >-
+                      How many milliseconds ago the device last knew that this
+                      state was the newest one.
+                    minimum: 0
+                    maximum: 1000000000000
+                required:
+                  - id
+                  - title
+                  - description
+                  - due
+                  - priority
+                  - assigneeId
+                  - repeat
+                  - occurrenceId
+                  - position
+                  - revision
+                  - state
+                  - source
+                  - reminders
+                  - completions
+                  - knownFor
+  responses:
+    '200':
+      description: One result for each task.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [results]
+            properties:
+              results:
+                type: array
+                items:
+                  type: object
+                  description: What the server did with one task.
+                  additionalProperties: false
+                  properties:
+                    taskId:
+                      $ref: ../components/schemas/Uuid.yaml
+                    result:
+                      type: string
+                      description: >-
+                        `purged` means that somebody deleted the task for good.
+                      enum: [returned, unchanged, purged, refused]
+                    task:
+                      $ref: ../components/schemas/WorkspaceTask.yaml
+                    completionIds:
+                      type: array
+                      description: The sent completions that the server has now.
+                      items:
+                        $ref: ../components/schemas/Uuid.yaml
+                  required: [taskId, result]
+    '400':
+      $ref: ../components/responses/BadRequest.yaml
+    '401':
+      $ref: ../components/responses/Unauthorized.yaml
+    '403':
+      $ref: ../components/responses/Forbidden.yaml
+    '404':
+      $ref: ../components/responses/NotFound.yaml
+    '413':
+      $ref: ../components/responses/PayloadTooLarge.yaml
+    '415':
+      $ref: ../components/responses/UnsupportedMediaType.yaml
+    '423':
+      $ref: ../components/responses/AccountLocked.yaml
+    '500':
+      $ref: ../components/responses/ServerError.yaml

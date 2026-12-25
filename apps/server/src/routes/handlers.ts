@@ -61,6 +61,7 @@ import {
   createNotificationReceiptHandler,
   createNotificationReceipts,
 } from '../notifications/receipts.ts';
+import { createTaskReturnHandlers } from './task-returns.ts';
 import { createTaskHandlers } from './tasks.ts';
 import { createChangeSummaryHandlers } from './change-summaries.ts';
 import { createSyncHandlers } from './sync.ts';
@@ -379,6 +380,9 @@ export function createHandlers(
           )),
     ),
     ...createTaskHandlers(dependencies.content ?? missingWorkspaceStore()),
+    ...createTaskReturnHandlers(
+      dependencies.content ?? missingWorkspaceStore(),
+    ),
     ...createChangeSummaryHandlers(content),
     ...createSyncHandlers(content, dependencies.noticeProtocols ?? (() => [])),
     ...createSearchHandlers(content),

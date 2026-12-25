@@ -32,7 +32,7 @@ import type { RepositoryContext } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
 import { taskProjection, completionProjection } from './task-projections.ts';
 
-interface TaskRow {
+export interface TaskRow {
   task: Task;
   field_revisions: Partial<Record<TaskEditField, number>>;
 }
@@ -64,7 +64,7 @@ function taskReceipt(result: TaskWriteResult) {
   return { taskResult: result };
 }
 
-async function taskWithSourceKey(
+export async function taskWithSourceKey(
   ctx: RepositoryContext,
   clientId: string,
   key: string,
@@ -284,7 +284,7 @@ async function nextChange(
   }
 }
 
-async function persistTask(
+export async function persistTask(
   ctx: RepositoryContext,
   task: Task,
   changed: readonly string[],

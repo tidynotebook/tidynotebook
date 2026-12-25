@@ -8,15 +8,25 @@
  * no request digest is needed.
  */
 import type { FastifyRequest } from 'fastify';
-import type { SyncChange, WorkspaceStore } from '@tidynotebook/core';
+import { requestValidator } from '@tidynotebook/api-contract';
+import type {
+  FileVersion,
+  SyncChange,
+  WorkspaceStore,
+} from '@tidynotebook/core';
 import {
+  checkVersions,
   getChanges,
   getSnapshotPage,
   getSnapshotRevisions,
   startSnapshot,
   supportedSyncVersions,
 } from '@tidynotebook/core';
-import { readableAreas, requireActor } from '../auth/actor.ts';
+import {
+  readableAreas,
+  requireActor,
+  requireSessionActor,
+} from '../auth/actor.ts';
 import { readProperty } from '../values.ts';
 import type { HandlerMap, HandlerResult } from '../plugins/register.ts';
 import {
@@ -89,6 +99,11 @@ function recordBody(change: SyncChange) {
   };
 }
 
+const isVersionsBody = (
+  body: unknown,
+): body is { readonly versions: readonly FileVersion[] } =>
+  requestValidator('checkVersions', 'body')?.(body) === true;
+
 /** Builds the snapshot and incremental sync handlers. */
 export function createSyncHandlers(
   store: WorkspaceStore,
@@ -109,6 +124,8 @@ export function createSyncHandlers(
           snapshotRevisionBatches: true,
           cursorMarks: true,
           workspaceRecovery: true,
+          taskReturns: true,
+          versionChecks: true,
           notificationProtocols: [],
           ...(noticeProtocols().length > 0
             ? { liveNotificationProtocol: noticeProtocols()[0] }
@@ -207,6 +224,24 @@ export function createSyncHandlers(
           })),
         },
       };
+    },
+
+    checkVersions: async (request: FastifyRequest): Promise<HandlerResult> => {
+      const { actor } = requireSessionActor(request);
+      const body = request.body;
+      if (!isVersionsBody(body))
+        throw new RequestContractError('body', [
+          { path: '/versions', message: 'The versions are invalid.' },
+        ]);
+      const states = unwrapDomain(
+        await checkVersions(
+          store,
+          actor,
+          readText(request.params, 'workspaceId'),
+          body.versions,
+        ),
+      );
+      return { status: 200, mediaType: jsonMediaType, body: { states } };
     },
 
     getChanges: async (request: FastifyRequest): Promise<HandlerResult> => {
