@@ -111,7 +111,8 @@ import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspace } from '../../app/workspace.ts';
-import { profileNameProblem, storageLine } from '../../lib/accounts.ts';
+import { profileNameProblem } from '../../lib/accounts.ts';
+import { storageLine } from '../../lib/byte-words.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
 import { EndOtherSessionsDialog } from './end-other-sessions-dialog.tsx';
 import { LegalLinks } from './legal-links.tsx';
@@ -413,8 +414,7 @@ function ProfileSettings({
     setAttempted(true);
     setSaved(false);
     setProblem('');
-    const fieldProblem = profileNameProblem(draft);
-    if (fieldProblem !== null) return;
+    if (profileNameProblem(draft) !== null) return;
     const nextName = draft.trim();
     if (nextName === name) {
       setEditing(false);

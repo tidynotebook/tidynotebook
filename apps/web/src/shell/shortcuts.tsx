@@ -26,7 +26,7 @@ import { frameShortcuts } from './frame-keys.ts';
 import { KeyHint } from './key-hint.tsx';
 import { filterShortcuts } from './shortcut-search.ts';
 import { makeTaskShortcut } from '../lib/make-task-key.ts';
-import { treeShortcuts } from '../lib/tree-keys.ts';
+import { treeShortcuts } from '../lib/tree-shortcuts.ts';
 
 const dialogShortcuts = [
   ...frameShortcuts,

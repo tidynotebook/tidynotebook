@@ -59,7 +59,7 @@ import { useLocalStore } from '../../app/store.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { useSession } from '../../app/session.ts';
 import { useWorkspaceRole } from '../../app/workspace.ts';
-import { useLocalQuery } from '../../local-state.ts';
+import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { folderOf, relativeTime } from '../../lib/relative-time.ts';
 import {

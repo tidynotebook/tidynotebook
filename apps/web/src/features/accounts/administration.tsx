@@ -96,7 +96,6 @@ import {
   accountActions,
   accountName,
   roleWord,
-  storageLine,
   enabledAdministrators,
   invitationFacts,
   missingPartsOf,
@@ -105,6 +104,7 @@ import {
   registrationPolicyText,
   type AccountAction,
 } from '../../lib/accounts.ts';
+import { storageLine } from '../../lib/byte-words.ts';
 import {
   controlsChangeOf,
   controlsFormOf,

@@ -5,9 +5,9 @@ import {
   portalHome,
   portalPath,
   portalPathOf,
-  portalRoute,
   portalStep,
 } from './portal.ts';
+import { portalRoute } from './portal-route.ts';
 import { returnOf, signInRoute } from './sign-in-return.ts';
 
 await test('a portal path that the contract takes passes', () => {

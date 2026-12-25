@@ -33,7 +33,7 @@ import {
   openExternalLink,
   protocolSaveFailureNotice,
 } from '../../lib/open-external-link.ts';
-import { useFlushNoteDraftForHandoff } from '../editor/note-save-context.ts';
+import { useFlushNoteDraftForHandoff } from '../editor/note-save-hooks.ts';
 import { useTheme } from '../../app/theme.ts';
 import { useAttachmentUrls } from '../editor/note-editor-attachments.ts';
 import { useRichResolvers } from '../editor/use-rich-resolvers.ts';

@@ -10,7 +10,7 @@ import type { Workspace } from '@tidynotebook/api-client';
 import type { TemplateSettings } from '@tidynotebook/core';
 import type { NoteScreenActions } from '../features/editor/note-actions-context.ts';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
-import { accountsTitle } from '../lib/accounts.ts';
+import { accountsTitle } from '../lib/account-routes.ts';
 import { trashPageGlyph } from '../lib/delete-label.ts';
 import type { DragItem } from '../lib/folder-moves.ts';
 import type { MemberSettingsState } from '../lib/member-settings.ts';

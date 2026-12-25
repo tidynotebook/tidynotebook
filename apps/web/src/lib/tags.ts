@@ -6,10 +6,7 @@
  * server.
  */
 import type { TagNotes } from '@tidynotebook/sync';
-
-export function tagsAddress(workspaceId: string): string {
-  return `/w/${workspaceId}/tags`;
-}
+import { tagsAddress } from './tags-title.ts';
 
 /** The address of the notes with one tag, from the key of the tag. */
 export function tagAddress(workspaceId: string, key: string): string {
