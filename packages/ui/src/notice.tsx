@@ -12,7 +12,7 @@
  * fill of the product, and the notice carries no edge: the fill is the
  * boundary.
  */
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { AlertCircleIcon, CheckIcon, InfoIcon } from './icons.tsx';
 import { Button } from './controls.tsx';
 import { Inline } from './primitives.tsx';
@@ -59,6 +59,12 @@ export function Notice({
   readonly compact?: boolean;
 }): ReactNode {
   const chosen = tones[tone];
+  const dismiss =
+    onDismiss === undefined ? null : (
+      <Button onClick={onDismiss}>Dismiss</Button>
+    );
+  // The actions go below a message together when it has no room beside them.
+  const hasActions = Children.toArray(children).length > 0;
   return (
     <Inline
       wrap
@@ -75,10 +81,14 @@ export function Notice({
       >
         {chosen.mark}
       </span>
-      <span className="min-w-0 flex-1 text-strong">{message}</span>
-      {children}
-      {onDismiss === undefined ? null : (
-        <Button onClick={onDismiss}>Dismiss</Button>
+      <span className="min-w-0 grow basis-28 text-strong">{message}</span>
+      {hasActions ? (
+        <Inline wrap gap={compact ? 2 : 4} className="ms-auto min-w-0">
+          {children}
+          {dismiss}
+        </Inline>
+      ) : (
+        dismiss
       )}
     </Inline>
   );
