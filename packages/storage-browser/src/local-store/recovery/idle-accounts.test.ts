@@ -39,6 +39,14 @@ for (const signedIn of accounts)
     assert.deepEqual(await left(neighbour), accounts);
   });
 
+await test('a removal stops when another tab changed the account', async (t) => {
+  const { store, left } = await sharedDevice(t);
+  assert.deepEqual(await store.clearIdleAccounts('me', () => false), []);
+  assert.deepEqual(await left(), accounts);
+  await store.clearIdleAccounts('me', () => true);
+  assert.deepEqual(await left(), ['me']);
+});
+
 await test('a sign-out clears every account and keeps the words that wait', async (t) => {
   const { store, neighbour, left } = await sharedDevice(t);
   await store.addRecovery('z', 'area', {

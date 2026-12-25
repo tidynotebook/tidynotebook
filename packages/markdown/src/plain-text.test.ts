@@ -39,6 +39,9 @@ await test('word count reads content without generated separators or syntax', ()
     ['one**two**three', 1],
     ['# Title\n\nTitle', 2],
     ['[unfinished words', 2],
+    ['我们今天在花园里**种番茄**。', 7],
+    ['庭でトマトを植える。 Two words', 7],
+    ['เราปลูกมะเขือเทศ', 4],
   ];
   for (const [source, expected] of cases)
     assert.equal(markdownWordCount(source), expected, source);

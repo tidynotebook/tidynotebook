@@ -144,7 +144,7 @@ export type WorkspaceStoreOptions = {
   readonly recordRevisionContributors?: boolean;
   /** The limits of the parse of a large move before its transaction. */
   readonly preparation?: Partial<PreparationLimits>;
-  /** Learns that the read of the stale notes of a workspace failed. */
+  /** Learns that the read of the stale notes of a workspace, or of one, failed. */
   readonly reportNoteFault?: () => void;
 };
 
@@ -432,13 +432,14 @@ function noteWork<Content extends WorkspaceStore>(
     (client) =>
       workspaceTransactions(client, documents, recordRevisionContributors),
     turns,
+    () => reportNoteFault?.(),
   );
   return {
     served: {
       ...content,
       async transact(actor, workspaceId, run, options) {
         const value = await content.transact(actor, workspaceId, run, options);
-        refreshNotes(actor, workspaceId)?.catch(() => reportNoteFault?.());
+        void refreshNotes(actor, workspaceId);
         return value;
       },
       fillTags,

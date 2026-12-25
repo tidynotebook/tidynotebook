@@ -248,14 +248,14 @@ export function FilesProvider({
 
   const empty = useEmptyFolders(accountId, workspaceId, paths);
 
-  const loading = !answered;
   const shown = isListShown({
     answered,
     holdsWorkspace: local.synced,
     holdsDates,
     notes: notes.length,
   });
-  const complete = useAnsweredInTime(answered, workspaceId) && local.isRead;
+  const deviceIsRead = local.isRead || store.error !== null;
+  const complete = useAnsweredInTime(answered, workspaceId) && deviceIsRead;
   const listUnavailable = answered && serverFiles === null;
 
   const value = useMemo<FilesValue>(() => {
@@ -267,7 +267,7 @@ export function FilesProvider({
         return (names ??= namesInUse(notes, local.heldPaths));
       },
       paths,
-      loading,
+      loading: !answered,
       shown,
       complete,
       listUnavailable,
@@ -281,7 +281,7 @@ export function FilesProvider({
     local.heldPaths,
     paths,
     folders,
-    loading,
+    answered,
     shown,
     complete,
     listUnavailable,
