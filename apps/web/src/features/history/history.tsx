@@ -696,10 +696,10 @@ function HistoryDetail({
                               <Inline
                                 as="span"
                                 gap={1}
-                                wrap={phone || selected || item.app !== undefined}
-                                className="min-w-0 overflow-hidden text-secondary text-muted"
+                                wrap={selected || item.app !== undefined}
+                                className="min-w-0 overflow-hidden text-secondary text-muted max-md:flex-wrap"
                               >
-                                <span className="truncate">
+                                <span className="truncate max-md:whitespace-normal">
                                   {rowReading(change, item)}
                                 </span>
                                 <RevisionWriters
