@@ -18,6 +18,8 @@ export type SharedDraft = {
   readonly images: readonly File[];
   /** Files that a note cannot hold. */
   readonly refused: readonly string[];
+  /** Every file is refused and no words came, so there is nothing to save. */
+  readonly isEmpty: boolean;
 };
 
 export async function draftOf(item: SharedItem): Promise<SharedDraft> {
@@ -41,7 +43,10 @@ export async function draftOf(item: SharedItem): Promise<SharedDraft> {
   const onlyFiles =
     words.text === '' && images.length === 0 && texts.length > 0;
   const notes = onlyFiles ? texts : [words, ...texts];
-  const [first = words, ...others] = notes.slice(item.saved);
+  const [sent = words, ...others] = notes.slice(item.saved);
+  const { edit } = item;
+  const first =
+    edit?.saved === item.saved ? { name: edit.name, text: edit.text } : sent;
   // The images are in the first note.
   return {
     item,
@@ -49,5 +54,9 @@ export async function draftOf(item: SharedItem): Promise<SharedDraft> {
     others,
     images: item.saved === 0 ? images : [],
     refused,
+    isEmpty:
+      refused.length > 0 &&
+      images.length + texts.length === 0 &&
+      words.text === '',
   };
 }
