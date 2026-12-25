@@ -1123,7 +1123,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/ui/src/dialog.tsx",
       "match": "function `Dialog`",
-      "size": 324
+      "size": 321
     },
     {
       "rule": "max-lines-per-function",
