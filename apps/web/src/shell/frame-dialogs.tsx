@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { PublicationScope } from '@tidynotebook/core';
+import { ExportFolderDialog } from '../features/export/export-folder-dialog-entry.tsx';
 import {
   MoveItemsDialog,
   NewFolderDialog,
@@ -36,7 +37,10 @@ export type FrameDialog =
   /** `parent` is the folder that receives the new one. */
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
-  | { readonly kind: 'app-access'; readonly folder: string }
+  | {
+      readonly kind: 'app-access' | 'export-folder';
+      readonly folder: string;
+    }
   | {
       readonly kind: 'import';
       /** The folder that receives the files. */
@@ -137,6 +141,17 @@ export function FrameDialogs({
           onClose={() => closeDialog('app-access')}
           workspaceId={workspaceId}
           folder={dialog.folder}
+        />
+      )}
+      {dialog?.kind === 'export-folder' && (
+        <ExportFolderDialog
+          open
+          onClose={() => closeDialog('export-folder')}
+          store={frame.store}
+          accountId={frame.accountId}
+          workspaceId={workspaceId}
+          folder={dialog.folder}
+          notes={files.notes}
         />
       )}
       {dialog?.kind === 'move' && frame.accountId !== null && (

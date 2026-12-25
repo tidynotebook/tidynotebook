@@ -58,7 +58,12 @@ export function favouriteOf(target: TreeTarget): Favorite {
 
 /** What one row of a tree menu runs. */
 export type TreeAction =
-  NoteMenuAction | 'new-note' | 'new-folder' | 'app-access' | 'move-to-trash';
+  | NoteMenuAction
+  | 'new-note'
+  | 'new-folder'
+  | 'app-access'
+  | 'export-folder'
+  | 'move-to-trash';
 
 /** One row of a tree menu, before the screen gives it a glyph and a handler. */
 export type TreeActionRow = Omit<NoteMenuRow, 'id'> & {
@@ -89,6 +94,7 @@ const folderRows = (favourite: boolean): readonly TreeActionRow[] => [
   { id: 'move', label: 'Move to folder', icon: 'move' },
   { id: 'publish', label: 'Publish', icon: 'publish' },
   { id: 'app-access', label: 'Access for AI apps', icon: 'app-access' },
+  { id: 'export-folder', label: 'Export as ZIP', icon: 'export' },
 ];
 
 /** The rows of the menu of a selection of several rows. */
@@ -119,7 +125,12 @@ export function treeActionAllowed(
   { readOnly, canPublish }: TreeAccess,
 ): boolean {
   if (readOnly)
-    return action === 'open' || action === 'history' || action === 'favourite';
+    return (
+      action === 'open' ||
+      action === 'history' ||
+      action === 'favourite' ||
+      action === 'export-folder'
+    );
   return action !== 'publish' || canPublish;
 }
 
@@ -128,9 +139,9 @@ export const folderWaitsText =
   'The notes of this folder are still loading. Try again in a moment.';
 
 /**
- * Whether an action must wait for the complete list. A rename, a move and a
- * move to Trash of a folder act on each note that the list names in it, so a
- * note that the list does not have yet would stay behind.
+ * Whether an action must wait for the complete list. A rename, a move, a move
+ * to Trash and an export of a folder act on each note that the list names in
+ * it, so a note that the list does not have yet would stay behind.
  */
 export function waitsForList(
   action: TreeAction,
@@ -138,7 +149,12 @@ export function waitsForList(
   complete: boolean,
 ): boolean {
   if (complete) return false;
-  if (action !== 'rename' && action !== 'move' && action !== 'move-to-trash')
+  if (
+    action !== 'rename' &&
+    action !== 'move' &&
+    action !== 'move-to-trash' &&
+    action !== 'export-folder'
+  )
     return false;
   return targets.some((target) => target.kind === 'folder');
 }
