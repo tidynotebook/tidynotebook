@@ -58,6 +58,8 @@ with **Read and write** also has all the tools of **Read**.
 
 ## Good to know
 
+- An agent cannot change notes in a folder that you made
+  [read-only for agents](mcp.md#keep-a-folder-read-only-for-agents).
 - Your role in a workspace also counts. An agent cannot change notes in a
   workspace where you can only read.
 - To work with published links, you must be the owner or an admin of the

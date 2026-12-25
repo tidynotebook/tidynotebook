@@ -121,6 +121,47 @@ The access is for all your workspaces. An agent cannot delete anything
 permanently, invite people, or change your settings. See
 [what an agent can do](mcp-tools.md) for the full list.
 
+## Keep a folder read-only for agents
+
+You can choose folders that agents can read but not change:
+
+1. In the sidebar, point to the folder, select the button with three dots, and
+   then select **Access for AI apps**.
+2. Turn on **AI apps can only read**.
+
+An agent can still find and read the notes in the folder and in the folders below
+it. It cannot change, move, delete, restore or publish them, and it cannot add a
+note there. You can change everything as before.
+
+- The setting is for all agents and API keys of all members of the workspace.
+  Your own script with an API key is refused too.
+- If you rename or move the folder in the app, the setting goes with it. The old
+  name stays read-only too while a note of the folder is in **Trash**.
+- If you move one note from the folder into a new folder, the new folder is
+  read-only too, and a message tells you. Select **Undo** if agents can change
+  the new folder.
+- The app needs a connection to give the setting to the new name. Until then,
+  agents can change notes under the new name. If you close the app before that,
+  it continues the next time that you open the workspace on the same device. If
+  you sign out before that, the setting stays with the old name.
+- After a rename, the old name can be read-only again or stay in the list in
+  **Settings**, for example if you make a new folder with that name. Remove it
+  there when you do not need it.
+- If another device already uses the new name for a folder, that folder becomes
+  read-only with all its notes.
+- A picture that a note shows from another folder is not protected.
+- If another note moves, the app still corrects the links in your read-only
+  notes.
+- A device that was offline can still know the old name of a folder. A note from
+  that device then comes to a folder with the old name, and agents can change it.
+  Move the note, or make the old name read-only too.
+- An agent can read the folder, so it can copy a text or show a picture from it in
+  another note.
+
+To see all read-only folders of a workspace, open **Settings**, then **API keys
+and apps**, and look below **Read-only folders**. Select **Remove** to let agents
+change the notes of a folder again.
+
 ## See what an agent changed
 
 To see all the notes that one agent changed:

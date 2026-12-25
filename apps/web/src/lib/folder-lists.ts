@@ -2,14 +2,16 @@
  * The open folders and the empty folders of the sidebar, on this device.
  *
  * Each list belongs to one account in one workspace. No server has them, so
- * an empty folder lives only here.
+ * an empty folder lives only here. The folder moves that wait for the server
+ * (`shell/folder-moves-kept.ts`) have a key of the same form and go with them.
  */
 import { memberSettingsKey } from './member-settings.ts';
 
 type ListName = 'open-folders' | 'empty-folders';
 
 /** The older keys name the workspace alone: `notesapp.open-folders:<workspace>`. */
-const listKey = /^notesapp\.(open-folders|empty-folders):([^:]+)(:[^:]+)?$/;
+const listKey =
+  /^notesapp\.(open-folders|empty-folders|folder-moves):([^:]+)(:[^:]+)?$/;
 
 type ListStorage = Pick<
   Storage,

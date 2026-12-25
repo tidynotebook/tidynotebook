@@ -41,7 +41,21 @@ import { sendUntilAnswer } from './send.ts';
 export type QueuedTaskCommand =
   | { operation: 'createTask'; body: CreateTaskInput }
   | { operation: 'emptyTaskTrash'; body: EmptyTaskTrashInput }
-  | { operation: 'updateTask'; taskId: string; body: UpdateTaskInput }
+  | {
+      operation: 'updateTask';
+      taskId: string;
+      body: UpdateTaskInput;
+      /**
+       * The description that the person changed. It stays on this device, and
+       * says which lines a change that goes again must put in the newest one.
+       */
+      before?: string;
+      /**
+       * The description before the first change of it that waited at that time.
+       * So the lines of `before` that a discarded change wrote are known.
+       */
+      start?: string;
+    }
   | { operation: 'completeTask'; taskId: string; body: CompleteTaskInput }
   | { operation: 'reopenTask'; taskId: string; body: ReopenTaskInput }
   | { operation: 'restoreTask'; taskId: string; body: RestoreTaskInput }

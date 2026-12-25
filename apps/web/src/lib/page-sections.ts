@@ -42,6 +42,11 @@ export const settingsSections = [
     id: 'connected-apps-heading',
     title: 'Connected apps',
   },
+  {
+    key: 'read-only-folders',
+    id: 'read-only-folders-heading',
+    title: 'Read-only folders',
+  },
   { key: 'sessions', id: 'sessions-heading', title: 'Devices' },
   {
     key: 'usage-analytics',
@@ -85,6 +90,7 @@ export const settingsGroups: readonly {
       'billing',
       'api-keys',
       'connected-apps',
+      'read-only-folders',
       'sessions',
       'usage-analytics',
     ],

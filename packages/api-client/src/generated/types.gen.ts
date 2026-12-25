@@ -3253,6 +3253,10 @@ export type ReadOnlyFolderInput = {
      * The path of the folder, without a slash at the start or the end. The folder can be empty.
      */
     path: string;
+    /**
+     * The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request.
+     */
+    movedFrom?: string;
 };
 
 /**
