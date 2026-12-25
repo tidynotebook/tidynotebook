@@ -37,16 +37,3 @@ export function holdTyping(label: string, cancel: () => void): HeldTyping {
     },
   };
 }
-
-/** Types the text in the field that has the focus, as the person would. */
-export function typeInFocusedField(text: string): void {
-  const field = document.activeElement;
-  if (text === '' || !(field instanceof HTMLInputElement)) return;
-  field.setRangeText(
-    field.maxLength < 0 ? text : text.slice(0, field.maxLength),
-    field.selectionStart ?? 0,
-    field.selectionEnd ?? 0,
-    'end',
-  );
-  field.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
-}

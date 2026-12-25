@@ -4,13 +4,14 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type ReactNode,
 } from 'react';
 import { type DialogWidth } from './dialog.tsx';
 import { DeferredDialogOpener } from './dialog-layout-context.ts';
-import { DialogLoading } from './dialog-loading.tsx';
+import { DialogLoading, TypedText } from './dialog-loading.tsx';
 
 export function deferredDialog<
   Props extends { readonly open: boolean; readonly onClose: () => void },
@@ -49,6 +50,7 @@ export function deferredDialog<
           : null,
       [props.open],
     );
+    const typed = useRef('');
     if (!props.open && !used) return null;
     return (
       <DeferredDialogOpener.Provider value={opener}>
@@ -58,12 +60,19 @@ export function deferredDialog<
               <DialogLoading
                 title={title}
                 width={width}
-                onClose={props.onClose}
+                onClose={() => {
+                  typed.current = '';
+                  props.onClose();
+                }}
+                onTyped={(text) => {
+                  typed.current = text;
+                }}
               />
             ) : null
           }
         >
           <Content {...props} />
+          <TypedText text={typed} />
         </Suspense>
       </DeferredDialogOpener.Provider>
     );
