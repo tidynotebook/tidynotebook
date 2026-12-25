@@ -6,7 +6,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useWorkspaceRole } from '../app/workspace.ts';
 import { useFiles } from './files-context.ts';
 
 const ClosedLinksToast = lazy(() =>
@@ -26,7 +25,6 @@ export function ClosedLinks({
 }: {
   readonly workspaceId: string;
 }): ReactNode {
-  const role = useWorkspaceRole(workspaceId);
   const { folders, shown } = useFiles();
   const before = useRef<readonly string[]>([]);
   const [gone, setGone] = useState<readonly string[]>([]);
@@ -38,15 +36,12 @@ export function ClosedLinks({
     if (left.length > 0) setGone((now) => [...new Set([...now, ...left])]);
   }, [folders, shown]);
 
-  if (gone.length === 0 || (role !== 'owner' && role !== 'admin')) return null;
-  return (
+  return gone.length === 0 ? null : (
     <Suspense>
       <ClosedLinksToast
         workspaceId={workspaceId}
         folders={gone}
-        onDone={(told) =>
-          setGone((now) => now.filter((folder) => !told.includes(folder)))
-        }
+        setFolders={setGone}
       />
     </Suspense>
   );

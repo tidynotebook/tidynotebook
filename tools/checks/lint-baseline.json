@@ -1003,7 +1003,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/notes-repository.ts",
       "match": "function `notesRepository`",
-      "size": 183
+      "size": 179
     },
     {
       "rule": "complexity",

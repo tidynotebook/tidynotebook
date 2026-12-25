@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { listPublishedLinks } from '@tidynotebook/api-client';
 import { Button, Toast } from '@tidynotebook/ui';
 import { useSyncState } from '../app/sync.ts';
+import { useWorkspaceRole } from '../app/workspace.ts';
 import { useDeleteNotice } from '../features/trash/delete-notice-context.ts';
 import { closedFolderMessage } from '../features/publishing/publishing.ts';
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
@@ -20,12 +28,11 @@ const uploadStartMs = 1500;
 export function ClosedLinksToast({
   workspaceId,
   folders,
-  onDone,
+  setFolders,
 }: {
   readonly workspaceId: string;
   readonly folders: readonly string[];
-  /** The folders of the message, or the ones that need no message. */
-  readonly onDone: (told: readonly string[]) => void;
+  readonly setFolders: Dispatch<SetStateAction<readonly string[]>>;
 }): ReactNode {
   const navigate = useNavigate();
   const isInStep = useSyncState().state.kind === 'in-step';
@@ -35,14 +42,23 @@ export function ClosedLinksToast({
     readonly folders: readonly string[];
   } | null>(null);
   const [held, setHeld] = useState(false);
-  const done = useRef(onDone);
-  useEffect(() => {
-    done.current = onDone;
-  });
+  const role = useWorkspaceRole(workspaceId);
+  const mayPublish = role === 'owner' || role === 'admin';
+  const hide = useCallback(() => {
+    setTold(null);
+    setHeld(false);
+  }, []);
+  const settle = useCallback(
+    (settled: readonly string[]) => {
+      hide();
+      setFolders((now) => now.filter((folder) => !settled.includes(folder)));
+    },
+    [hide, setFolders],
+  );
 
   useEffect(() => {
-    if (inTrash) setTold(null);
-    if (!isInStep || inTrash) return;
+    if (inTrash) hide();
+    if (!isInStep || inTrash || !mayPublish) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void listPublishedLinks({ path: { workspaceId } })
@@ -52,7 +68,7 @@ export function ClosedLinksToast({
         .catch(() => null)
         .then((found) => {
           if (cancelled) return;
-          if (found === null) done.current(folders);
+          if (found === null) settle(folders);
           else setTold({ message: found, folders });
         });
     }, uploadStartMs);
@@ -60,16 +76,16 @@ export function ClosedLinksToast({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isInStep, inTrash, folders, workspaceId]);
+  }, [isInStep, inTrash, mayPublish, folders, workspaceId, hide, settle]);
 
   useEffect(() => {
     if (told === null || held) return;
-    const timer = window.setTimeout(() => done.current(told.folders), noticeMs);
+    const timer = window.setTimeout(() => settle(told.folders), noticeMs);
     return () => window.clearTimeout(timer);
-  }, [told, held]);
+  }, [told, held, settle]);
 
   if (told === null) return null;
-  const close = (): void => onDone(told.folders);
+  const close = (): void => settle(told.folders);
   return (
     <Toast
       message={told.message}
