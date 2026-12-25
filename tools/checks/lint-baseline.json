@@ -337,7 +337,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1366
+      "size": 1319
     },
     {
       "rule": "max-lines-per-function",
@@ -973,7 +973,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/tasks.ts",
       "match": "function `createTaskQueue`",
-      "size": 286
+      "size": 276
     },
     {
       "rule": "complexity",
@@ -1033,13 +1033,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/history-repository.ts",
       "match": "function `historyRepository`",
-      "size": 318
+      "size": 317
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 203
+      "size": 202
     },
     {
       "rule": "max-lines-per-function",

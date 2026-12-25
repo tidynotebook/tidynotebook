@@ -129,7 +129,8 @@ export const revisionByKey = `SELECT r.id, r.file_id AS "fileId", r.path, r.dele
 export const historyVersions = `SELECT r.id, r.file_id AS "fileId", r.path, r.deleted,
        r.content_digest AS "contentDigest", r.actor_account_id AS "actorAccountId",
        r.client_time AS "clientTime", r.server_time AS "serverTime", r.message,
-       r.restored_from AS "restoredFrom", r.merged, c.size, c.markdown,
+       r.restored_from AS "restoredFrom", r.merged,
+       r.link_update AS "linkUpdate", c.size, c.markdown,
        c.object_id AS "objectId"
   FROM revisions r
   CROSS JOIN LATERAL (

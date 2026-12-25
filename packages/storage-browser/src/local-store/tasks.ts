@@ -9,6 +9,7 @@ import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
+import { createTaskEnqueue } from './task-enqueue.ts';
 import { appliedRevision, releaseFollowing } from './task-follow.ts';
 import {
   closeGap,
@@ -282,7 +283,6 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
   const viewsInTurn = new Map<string, ReturnType<TaskQueueStore['readView']>>();
   const changed = (accountId: string, workspaceId: string) =>
     ctx.publish({ accountId, workspaceId, fileId: null, kind: 'queue' });
-  const insert = insertCommand.bind(null, ctx);
   async function readList(
     accountId: string,
     workspaceId: string,
@@ -492,16 +492,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       }
       return view;
     },
-    async enqueue(accountId, workspaceId, input, follows, counted) {
-      const command = structuredClone(input);
-      const digest = await taskCommandDigest(workspaceId, command);
-      await guard('storing task commands', () =>
-        db.transaction('rw', tables.taskQueue, tables.taskReceipts, async () =>
-          insert(accountId, workspaceId, command, digest, { follows, counted }),
-        ),
-      );
-      changed(accountId, workspaceId);
-    },
+    enqueue: createTaskEnqueue(ctx, insertCommand.bind(null, ctx), changed),
     async release(accountId, workspaceId, entry) {
       const released = await releaseFollowing(
         ctx,

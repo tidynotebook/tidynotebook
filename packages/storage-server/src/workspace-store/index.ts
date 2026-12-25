@@ -53,7 +53,9 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { createNoteRefresh } from '../note-refresh.ts';
 import { createTagFill } from '../tag-fill.ts';
+import { createWorkspaceTurns } from '../workspace-turns.ts';
 import { tagsRepository } from './tags-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
@@ -141,7 +143,12 @@ export type WorkspaceStoreOptions = {
   readonly recordRevisionContributors?: boolean;
   /** The limits of the parse of a large move before its transaction. */
   readonly preparation?: Partial<PreparationLimits>;
+  /** Learns that the read of the stale notes of a workspace, or of one, failed. */
+  readonly reportNoteFault?: () => void;
 };
+
+/** The rest between two batches of notes, for the other work of the server. */
+const noteWorkRestMs = 10;
 
 /** The pool bounds both checkout and connection startup. */
 export const defaultConnectionTimeoutMs = 1000;
@@ -403,6 +410,42 @@ function clientsOf(pool: pg.Pool) {
   };
 }
 
+/**
+ * The work on the notes that a workspace already had. Each use of a workspace
+ * through `transact` starts the read of its stale notes.
+ */
+function noteWork<Content extends WorkspaceStore>(
+  pool: pg.Pool,
+  documents: DocumentService,
+  content: Content,
+  { recordRevisionContributors, reportNoteFault }: WorkspaceStoreOptions,
+): {
+  readonly served: Content & TagFill;
+  readonly stop: () => Promise<void>;
+} {
+  const turns = createWorkspaceTurns(noteWorkRestMs);
+  const { fillTags } = createTagFill(content, clientsOf(pool), {}, turns);
+  const { refreshNotes } = createNoteRefresh(
+    () => pool.connect(),
+    (client) =>
+      workspaceTransactions(client, documents, recordRevisionContributors),
+    turns,
+    () => reportNoteFault?.(),
+  );
+  return {
+    served: {
+      ...content,
+      async transact(actor, workspaceId, run, options) {
+        const value = await content.transact(actor, workspaceId, run, options);
+        void refreshNotes(actor, workspaceId);
+        return value;
+      },
+      fillTags,
+    },
+    stop: turns.stop,
+  };
+}
+
 /** Opens a workspace store over one PostgreSQL connection pool. */
 export function openWorkspaceStore(
   databaseUrl: string,
@@ -439,11 +482,10 @@ export function openWorkspaceStore(
     recordRevisionContributors,
     options,
   );
-  const tagFill = createTagFill(content, withClient);
+  const { served, stop } = noteWork(pool, documents, content, options);
 
   return {
-    ...content,
-    fillTags: tagFill.fillTags,
+    ...served,
     async pendingWelcomeNote(actor, workspaceId) {
       try {
         return await runTransaction(
@@ -618,7 +660,7 @@ export function openWorkspaceStore(
     },
 
     async close(): Promise<void> {
-      await tagFill.stop();
+      await stop();
       await Promise.all([pool.end(), readinessPool.end()]);
     },
   };

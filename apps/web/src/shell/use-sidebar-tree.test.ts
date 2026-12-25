@@ -40,7 +40,11 @@ const file = (path: string, updatedAt: string): LocalFileSummary => ({
 });
 
 /** The tree over two notes that the server does not have, and a save. */
-async function openTree(t: TestContext, order: NoteOrder) {
+async function openTree(
+  t: TestContext,
+  order: NoteOrder,
+  storage: 'open' | 'opening' | 'failed' = 'open',
+) {
   t.mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError()));
   page.localStorage.setItem(noteOrderStorageKey, order);
   page.localStorage.setItem('notesapp.empty-folders:me:area', '["Empty"]');
@@ -62,7 +66,8 @@ async function openTree(t: TestContext, order: NoteOrder) {
     readListedDates: async () => null,
   };
   assert.ok(isStore(fake));
-  const store = fake;
+  const store = storage === 'open' ? fake : null;
+  const error = storage === 'failed' ? 'The storage did not open.' : null;
   const account = readCachedAccount(
     JSON.stringify({
       accountId: 'me',
@@ -72,8 +77,10 @@ async function openTree(t: TestContext, order: NoteOrder) {
   assert.ok(account);
   let tree: SidebarTree | null = null;
   let updatedAt: string | undefined;
+  let complete = false;
   function Tree(): ReactNode {
     const area = useFiles();
+    complete = area.complete;
     updatedAt = area.notes.find((note) => note.path === 'a.md')?.updatedAt;
     tree = useSidebarTree({
       workspaceId: 'area',
@@ -106,7 +113,7 @@ async function openTree(t: TestContext, order: NoteOrder) {
         { value: session },
         createElement(
           StoreContext.Provider,
-          { value: { origin: page.location.origin, store, error: null } },
+          { value: { origin: page.location.origin, store, error } },
           createElement(FilesProvider, {
             workspaceId: 'area',
             children: createElement(Tree),
@@ -121,6 +128,7 @@ async function openTree(t: TestContext, order: NoteOrder) {
   };
   return {
     nodes,
+    complete: () => complete,
     names: () =>
       nodes().map((node) =>
         node.kind === 'folder' ? node.fullPath : node.basename,
@@ -154,4 +162,12 @@ await test('a save moves the note in the order of the last change', async (t) =>
   assert.deepEqual(tree.names(), ['Empty', 'b.md', 'a.md']);
   await tree.save('a.md', '2026-01-03T00:00:00Z');
   assert.deepEqual(tree.names(), ['Empty', 'a.md', 'b.md']);
+});
+
+await test('a folder waits for a storage that opens, and not for one that failed', async (t) => {
+  const names = ['open', 'opening', 'failed'] as const;
+  const complete: boolean[] = [];
+  for (const storage of names)
+    complete.push((await openTree(t, 'name-ascending', storage)).complete());
+  assert.deepEqual(complete, [true, false, true]);
 });
