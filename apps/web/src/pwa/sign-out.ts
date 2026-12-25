@@ -16,6 +16,7 @@ import {
   forgetIdleOpenedNotes,
   forgetOpenedNotes,
 } from '../lib/opened-notes.ts';
+import { closeAccountInTabs } from './account-tabs.ts';
 import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
@@ -106,11 +107,13 @@ export async function signOut(
     );
   if (!online) {
     await forgetPushChannel().catch(() => undefined);
+    closeAccountInTabs();
     await clearAccount(store, accountId);
     await store.setSignOutMarker(accountId);
     return;
   }
   await revokeSession();
+  closeAccountInTabs();
   await clearAccount(store, accountId);
   await store.clearSignOutMarker(accountId);
 }
@@ -141,6 +144,7 @@ export async function signOutKeepingWork(
   stopImages: () => Promise<void> = stopPageImages,
 ): Promise<void> {
   await revokeSession();
+  closeAccountInTabs();
   await stopImages().catch(() => {});
   try {
     forgetIdleOpenedNotes(null);
