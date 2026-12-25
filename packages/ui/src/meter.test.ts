@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Meter } from './controls.tsx';
+import { Meter } from './meter.tsx';
 
 await test('a static meter states its role, range, value and accessible name', () => {
   const markup = renderToStaticMarkup(

@@ -1,7 +1,8 @@
 /** A number that a person changes one step at a time. */
 import type { ReactNode } from 'react';
 import { Button } from './controls.tsx';
-import { MinusIcon, PlusIcon } from './icons.tsx';
+import { PlusIcon } from './icons.tsx';
+import { MinusIcon } from './page-icons.tsx';
 
 /**
  * Two buttons around the value.
