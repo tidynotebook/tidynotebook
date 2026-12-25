@@ -23,7 +23,6 @@ const uploadStartMs = 1500;
  * Says that the link to one of these folders closed.
  *
  * It waits for the notice of Trash, which offers **Restore** at the same place.
- * A restore opens the link again, and then there is nothing to say.
  */
 export function ClosedLinksToast({
   workspaceId,

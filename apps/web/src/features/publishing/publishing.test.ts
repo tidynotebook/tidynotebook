@@ -381,6 +381,10 @@ await test('a folder link whose notes left says why it is closed', () => {
     'No expiry',
     'published 2 days ago',
   ]);
+  assert.equal(
+    linkFacts({ ...link, folderLeftAt: null }, 0, now)[0],
+    'Shows no notes now',
+  );
   const notes = [{ fileId: 'a', path: 'Work/Trip/new.md' }];
   assert.equal(openableLinkScope(link, notes, [], now), null);
   assert.equal(closedLinkSentence(link.scope, [link], now), null);
@@ -388,11 +392,11 @@ await test('a folder link whose notes left says why it is closed', () => {
   const gone = ['Work', 'Work/Trip'];
   assert.equal(
     closedFolderMessage([link, { ...link, folderLeftAt: null }], gone, now),
-    'The published link to Work/Trip closed, because the notes left this folder.',
+    'The published link to Work/Trip closed, because its notes left this folder and another note came in.',
   );
   assert.equal(
     closedFolderMessage([link, link], gone, now),
-    '2 published links closed, because the notes left their folders.',
+    '2 published links closed, because their notes left and other notes came in.',
   );
   assert.equal(closedFolderMessage([link], ['Work'], now), null);
   assert.equal(closedFolderMessage([link], gone, now + 600_000), null);

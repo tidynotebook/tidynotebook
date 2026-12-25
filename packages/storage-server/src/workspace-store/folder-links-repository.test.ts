@@ -5,7 +5,6 @@ import { after, before, test } from 'node:test';
 import {
   commitChangeset,
   createFileChangeset,
-  maxPublishedLinksPerWorkspace,
   purgeFiles,
   updateFileChangeset,
   workspaceText,
@@ -40,6 +39,16 @@ after(async () => {
   await store.close();
   await database[Symbol.asyncDispose]();
 });
+
+/** Runs an update without the triggers that keep the history as it is. */
+async function rewriteHistory(
+  statement: string,
+  values: readonly unknown[],
+): Promise<void> {
+  await database.admin.query('set session_replication_role = replica');
+  await database.admin.query(statement, [...values]);
+  await database.admin.query('set session_replication_role = origin');
+}
 
 type Device = { readonly actor: Actor; readonly deviceId: string };
 
@@ -168,20 +177,17 @@ class Workspace {
 
   /** Makes all that this workspace did until now older. */
   async wait(minutes: number): Promise<void> {
-    await database.admin.query('set session_replication_role = replica');
     for (const [table, columns] of [
       ['revisions', ['server_time']],
       ['changesets', ['server_time']],
       ['publications', ['created_at', 'folder_since', 'folder_left_at']],
-      ['purge_markers', ['purged_at']],
     ] as const)
-      await database.admin.query(
+      await rewriteHistory(
         `update ${table} set ${columns
           .map((name) => `${name} = ${name} - make_interval(mins => $2)`)
           .join(', ')} where workspace_id = $1`,
         [this.id, minutes],
       );
-    await database.admin.query('set session_replication_role = origin');
   }
 
   async join(role: 'editor' | 'viewer' | 'admin', deviceId = 'phone') {
@@ -244,13 +250,13 @@ void test('a rename in parts keeps the link at the old folder until its last par
   assert.deepEqual(await link.opens(), ['Tour/a.md', 'Tour/b.md', 'Tour/c.md']);
 });
 
-void test('a link closes when the parts of a rename are more than 15 minutes apart', async () => {
+void test('a link stays behind when the parts of a rename are more than 15 minutes apart', async () => {
   const space = await workspace('Trip/a.md', 'Trip/b.md');
   const link = await space.publish('Trip');
   await space.move({ 'Trip/a.md': 'Tour/a.md' });
   await space.wait(16);
   await space.move({ 'Trip/b.md': 'Tour/b.md' });
-  assert.equal(await link.opens(), 'closed');
+  assert.deepEqual(await link.opens(), []);
   await space.write('Trip/private.md');
   assert.equal(await link.opens(), 'closed');
 });
@@ -266,7 +272,7 @@ void test('a link does not follow into a folder with a note that was not on it',
     await space.move({ 'Trip/a.md': 'Tour/a.md' });
     if (!before) await space.write(there);
     await space.move({ 'Trip/b.md': 'Tour/b.md' });
-    assert.equal(await link.opens(), 'closed');
+    assert.deepEqual(await link.opens(), []);
   }
 });
 
@@ -275,7 +281,7 @@ void test('a link does not follow a note that left before the link opened the fo
   await space.move({ 'Trip/private.md': 'Tour/private.md' });
   const link = await space.publish('Trip');
   await space.move({ 'Trip/a.md': 'Tour/a.md' });
-  assert.equal(await link.opens(), 'closed');
+  assert.deepEqual(await link.opens(), []);
 
   const other = await workspace('Trip/a.md', 'Tour/private.md');
   const moved = await other.publish('Trip');
@@ -283,10 +289,10 @@ void test('a link does not follow a note that left before the link opened the fo
   await other.move({ 'Trip/a.md': 'Tour/a.md' });
   assert.deepEqual(await moved.opens(), ['Tour/a.md']);
   await other.move({ 'Trip/a.md': 'Archive/a.md' });
-  assert.equal(await moved.opens(), 'closed');
+  assert.deepEqual(await moved.opens(), []);
 });
 
-void test('a link closes when the notes go to more than one folder, or to no folder', async () => {
+void test('a link shows nothing when the notes go to more than one folder, or to no folder', async () => {
   for (const to of [
     { 'Trip/a.md': 'One/a.md', 'Trip/b.md': 'Two/b.md' },
     { 'Trip/a.md': 'a.md', 'Trip/b.md': 'b.md' },
@@ -295,7 +301,7 @@ void test('a link closes when the notes go to more than one folder, or to no fol
     const space = await workspace('Trip/a.md', 'Trip/b.md');
     const link = await space.publish('Trip');
     await space.move(to);
-    assert.equal(await link.opens(), 'closed');
+    assert.deepEqual(await link.opens(), []);
   }
 });
 
@@ -303,16 +309,16 @@ void test('a link does not go to the folder above, or to a folder with a note in
   const above = await workspace('Work/Trip/a.md');
   const first = await above.publish('Work/Trip');
   await above.move({ 'Work/Trip/a.md': 'Work/a.md' });
-  assert.equal(await first.opens(), 'closed');
+  assert.deepEqual(await first.opens(), []);
   await above.write('Work/private.md');
-  assert.equal(await first.opens(), 'closed');
+  assert.deepEqual(await first.opens(), []);
 
   const trash = await workspace('Trip/a.md', 'Tour/private.md');
   await trash.move({ 'Tour/private.md': null });
   const second = await trash.publish('Trip');
   await trash.move({ 'Trip/a.md': 'Tour/a.md' });
   await trash.move({ 'Tour/private.md': 'Tour/private.md' });
-  assert.equal(await second.opens(), 'closed');
+  assert.deepEqual(await second.opens(), []);
 });
 
 void test('a new note in the old name does not hold the link when the rename ends', async () => {
@@ -380,7 +386,7 @@ void test('a note that was in the folder only inside one change was never on the
     { 'private.md': 'Tour/private.md' },
   ]);
   await space.move({ 'Trip/a.md': 'Tour/a.md' });
-  assert.equal(await link.opens(), 'closed');
+  assert.deepEqual(await link.opens(), []);
 });
 
 void test('two devices that give a folder different names never add a note to its link', async () => {
@@ -402,7 +408,17 @@ void test('two devices that give a folder different names never add a note to it
     { 'Trip/b.md': 'Tour/b.md' },
     { ...same.own, deviceId: 'phone' },
   );
-  assert.equal(await other.opens(), 'closed');
+  assert.deepEqual(await other.opens(), []);
+
+  const edited = await workspace('Trip/a.md', 'Trip/b.md');
+  const third = await edited.publish('Trip');
+  await edited.move({ 'Trip/a.md': 'Trip/a.md' });
+  await edited.move(
+    { 'Trip/a.md': 'Tour/a.md' },
+    { ...edited.own, deviceId: 'phone' },
+  );
+  await edited.move({ 'Trip/b.md': 'Tour/b.md' });
+  assert.deepEqual(await third.opens(), []);
 });
 
 void test('a link follows the rename of an editor who has no right to publish', async () => {
@@ -422,7 +438,7 @@ void test('a link follows the rename of an editor who has no right to publish', 
   );
   assert.deepEqual(await link.opens(), ['Tour/b.md']);
   await space.move({ 'Trip/b.md': 'Way/b.md' });
-  assert.equal(await link.opens(), 'closed');
+  assert.deepEqual(await link.opens(), []);
 });
 
 void test('the database refuses the change of a link by a member who cannot write', async () => {
@@ -437,17 +453,20 @@ void test('the database refuses the change of a link by a member who cannot writ
     store.transact(viewer.actor, space.id, (tx) =>
       tx
         .folderLinks()
-        .follow({ publicationId, path: 'Trip', closed: false }, null, ''),
+        .follow(
+          { publicationId, path: 'Trip' },
+          { to: null, arrived: [], deviceId: '' },
+        ),
     ),
   );
   assert.deepEqual(await link.opens(), ['Trip/a.md']);
 });
 
-void test('Trash closes a link, and a restore of the same notes opens it again', async () => {
+void test('a link shows nothing while its notes are in Trash, and shows them after a restore', async () => {
   const space = await workspace('Trip/a.md', 'Trip/b.md');
   const link = await space.publish('Trip');
   await space.move({ 'Trip/a.md': null, 'Trip/b.md': null });
-  assert.equal(await link.opens(), 'closed');
+  assert.deepEqual(await link.opens(), []);
   await space.wait(60);
   await space.move({ 'Trip/b.md': 'Trip/b.md' });
   assert.deepEqual(await link.opens(), ['Trip/b.md']);
@@ -455,45 +474,85 @@ void test('Trash closes a link, and a restore of the same notes opens it again',
   assert.deepEqual(await link.opens(), ['Trip/a.md', 'Trip/b.md']);
 });
 
-void test('a link stays closed when its folder has a new note', async () => {
+void test('a link shows the notes again when a move to more folders is undone', async () => {
+  const space = await workspace('Trip/a.md', 'Trip/b.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': 'One/a.md', 'Trip/b.md': 'Two/b.md' });
+  await space.move({ 'Trip/a.md': 'Trip/a.md', 'Trip/b.md': 'Trip/b.md' });
+  assert.deepEqual(await link.opens(), ['Trip/a.md', 'Trip/b.md']);
+});
+
+void test('the first other note in an empty folder closes its link for good', async () => {
   const space = await workspace('Trip/a.md', 'Trip/old.md');
   await space.move({ 'Trip/old.md': 'Tour/old.md' });
   const link = await space.publish('Trip');
   await space.move({ 'Trip/a.md': null });
   await space.write('Trip/new.md');
   assert.equal(await link.opens(), 'closed');
+  await space.move({ 'Trip/new.md': null });
   await space.move({ 'Trip/a.md': 'Trip/a.md' });
   assert.equal(await link.opens(), 'closed');
-  await space.move({ 'Trip/new.md': 'new.md' });
-  assert.equal(await link.opens(), 'closed');
 
-  await space.move({ 'Trip/a.md': null });
-  await space.move({ 'Trip/old.md': 'Trip/old.md' });
+  const other = await workspace('Trip/a.md', 'Trip/old.md');
+  await other.move({ 'Trip/old.md': 'Tour/old.md' });
+  const second = await other.publish('Trip');
+  await other.move({ 'Trip/a.md': null });
+  await other.move({
+    'Trip/a.md': 'Trip/a.md',
+    'Trip/old.md': 'Trip/old.md',
+  });
+  assert.equal(await second.opens(), 'closed');
+});
+
+void test('a note that takes the place of the last one in the same change closes the link', async () => {
+  const space = await workspace('Trip/a.md', 'All/b.md', 'Private/x.md');
+  const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': 'All/a.md', 'Private/x.md': 'Trip/x.md' });
+  assert.equal(await link.opens(), 'closed');
+  await space.move({ 'Private/x.md': 'Tour/x.md' });
+  await space.move({ 'Private/x.md': 'Trip/x.md' });
+  assert.equal(await link.opens(), 'closed');
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
   assert.equal(await link.opens(), 'closed');
 });
 
-void test('a link that stopped for another reason never opens again', async () => {
-  for (const stop of [
-    'revoked_at = now()',
-    'expires_at = now()',
-    'revoked_at = now(), taken_down_at = now()',
-  ]) {
-    const space = await workspace('Trip/a.md');
-    const link = await space.publish('Trip');
-    await space.move({ 'Trip/a.md': null });
-    await database.admin.query(
-      `update publications set ${stop} where workspace_id = $1`,
-      [space.id],
-    );
-    await space.move({ 'Trip/a.md': 'Trip/a.md' });
-    const { rows } = await database.admin.query(
-      `select folder_left_at is null as opened from publications
-        where workspace_id = $1`,
-      [space.id],
-    );
-    assert.deepEqual(rows, [{ opened: false }], stop);
-    assert.equal(await link.opens(), 'closed');
-  }
+void test('a note that was there before the first one left holds the link', async () => {
+  const space = await workspace('Blog/a.md', 'Blog/b.md');
+  const link = await space.publish('Blog');
+  await space.move({ 'Blog/a.md': null });
+  await space.write('Blog/c.md');
+  await space.move({ 'Blog/b.md': 'Archive/b.md' });
+  assert.deepEqual(await link.opens(), ['Blog/c.md']);
+  await space.write('Archive/secret.md');
+  assert.deepEqual(await link.opens(), ['Blog/c.md']);
+
+  const same = await workspace('Blog/a.md', 'Blog/b.md', 'Blog/c.md');
+  const edited = await same.publish('Blog');
+  await same.move({ 'Blog/a.md': 'Archive/a.md', 'Blog/b.md': 'Blog/b.md' });
+  // The changeset and its revisions can have the same time.
+  await rewriteHistory(
+    `update revisions r set server_time = c.server_time from changesets c
+      where c.workspace_id = r.workspace_id and c.id = r.changeset_id
+        and r.workspace_id = $1`,
+    [same.id],
+  );
+  await same.move({ 'Blog/c.md': 'Archive/c.md' });
+  assert.deepEqual(await edited.opens(), ['Blog/b.md']);
+
+  const third = await workspace('Blog/a.md', 'Blog/b.md');
+  const other = await third.publish('Blog');
+  await third.move({ 'Blog/a.md': 'Drafts/a.md' });
+  await third.write('Blog/c.md');
+  await third.move({ 'Blog/b.md': 'Archive/b.md' });
+  assert.deepEqual(await other.opens(), ['Blog/c.md']);
+
+  const twice = await workspace('Blog/a.md', 'Blog/b.md');
+  const last = await twice.publish('Blog');
+  await twice.move({ 'Blog/b.md': 'Archive/b.md' });
+  await twice.move({ 'Blog/b.md': 'Blog/b.md' });
+  await twice.write('Blog/c.md');
+  await twice.move({ 'Blog/a.md': null, 'Blog/b.md': 'Archive/b.md' });
+  assert.deepEqual(await last.opens(), ['Blog/c.md']);
 });
 
 void test('a note that comes back from Trash to the old name is not on the link', async () => {
@@ -510,7 +569,7 @@ void test('a link to a folder that has its own link keeps to the rule of its not
   const from = await space.publish('Trip');
   const there = await space.publish('Tour');
   await space.move({ 'Trip/a.md': 'Tour/a.md' });
-  assert.equal(await from.opens(), 'closed');
+  assert.deepEqual(await from.opens(), []);
   assert.deepEqual(await there.opens(), ['Tour/a.md', 'Tour/b.md']);
 });
 
@@ -521,6 +580,9 @@ void test('a folder that was published while it was empty stays open for its fir
   assert.deepEqual(await link.opens(), []);
   await space.write('Trip/a.md');
   assert.deepEqual(await link.opens(), ['Trip/a.md']);
+  await space.move({ 'Trip/a.md': null });
+  await space.write('Trip/b.md');
+  assert.equal(await link.opens(), 'closed');
 });
 
 async function purge(space: Workspace, name: string): Promise<void> {
@@ -537,51 +599,72 @@ async function purge(space: Workspace, name: string): Promise<void> {
   );
 }
 
-void test('a permanent deletion of the last note closes the link', async () => {
-  const space = await workspace('Trip/a.md');
-  const link = await space.publish('Trip');
-  await purge(space, 'Trip/a.md');
-  assert.equal(await link.opens(), 'closed');
+void test('a permanent deletion of the last note leaves nothing that can come back', async () => {
+  for (const first of ['Trash', 'folder', 'empty folder']) {
+    const space = await workspace();
+    if (first !== 'empty folder') await space.write('Trip/a.md');
+    const link = await space.publish('Trip');
+    if (first === 'empty folder') await space.write('Trip/a.md');
+    if (first !== 'folder') await space.move({ 'Trip/a.md': null });
+    await purge(space, 'Trip/a.md');
+    assert.deepEqual(await link.opens(), []);
+    await space.write('Trip/new.md');
+    assert.equal(await link.opens(), 'closed', first);
+  }
 });
 
-/** Puts a link back to the state in which a server without the rule left it. */
-async function forget(space: Workspace, publicationId: string, folder: string) {
-  await database.admin.query(
-    `update publications
-        set folder_left_at = null, folder_since = null, scope_path = $3
-      where workspace_id = $1 and id = $2`,
-    [space.id, publicationId, folder],
-  );
+/** Runs changes on a server that does not have the rule. */
+async function onOlderServer(run: () => Promise<void>): Promise<void> {
+  const current = store;
+  store = {
+    ...current,
+    transact: (actor, workspaceId, work, options) =>
+      current.transact(
+        actor,
+        workspaceId,
+        (tx) =>
+          work({
+            ...tx,
+            folderLinks: () => ({
+              list: () => Promise.resolve([]),
+              follow: () => Promise.resolve(),
+            }),
+          }),
+        options,
+      ),
+  };
+  try {
+    await run();
+  } finally {
+    store = current;
+  }
 }
 
-void test('a link that an older server left behind closes with the first new note', async () => {
-  const space = await workspace('Trip/a.md', 'Trip/b.md', 'c.md');
+void test('a link that an older server left behind closes with the first other note', async () => {
+  const space = await workspace('Trip/a.md', 'Trip/b.md', 'Tour/c.md');
   const link = await space.publish('Trip');
-  await space.move({ 'Trip/a.md': 'Way/a.md', 'Trip/b.md': 'Way/b.md' });
-  await forget(space, link.publicationId, 'Trip');
-  assert.deepEqual(await link.opens(), []);
-  await space.write('Trip/new.md');
+  await database.admin.query(
+    'update publications set folder_since = null where workspace_id = $1',
+    [space.id],
+  );
+  await onOlderServer(() =>
+    space.move({ 'Trip/a.md': 'Way/a.md', 'Trip/b.md': 'Way/b.md' }),
+  );
+  await space.wait(60);
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
+  assert.deepEqual(await link.opens(), ['Trip/a.md']);
+  await space.move({ 'Trip/a.md': null });
+  await space.move({ 'Tour/c.md': 'Trip/c.md' });
   assert.equal(await link.opens(), 'closed');
 
-  await space.move({ 'Trip/new.md': null });
-  await forget(space, link.publicationId, 'Trip');
-  await space.move({ 'c.md': 'Trip/c.md' });
-  assert.equal(await link.opens(), 'closed');
-
-  const purged = await workspace('Trip/a.md');
-  const gone = await purged.publish('Trip');
-  await purge(purged, 'Trip/a.md');
-  await forget(purged, gone.publicationId, 'Trip');
-  await purged.write('Trip/new.md');
-  assert.equal(await gone.opens(), 'closed');
-
-  const other = await workspace('Trip/a.md');
-  const same = await other.publish('Trip');
-  await other.move({ 'Trip/a.md': null });
-  await forget(other, same.publicationId, 'Trip');
-  await other.wait(60);
-  await other.move({ 'Trip/a.md': 'Trip/a.md' });
-  assert.deepEqual(await same.opens(), ['Trip/a.md']);
+  const empty = await workspace();
+  const first = await empty.publish('Trip');
+  await onOlderServer(async () => {
+    await empty.write('Trip/a.md');
+    await empty.move({ 'Trip/a.md': null });
+  });
+  await empty.write('Trip/private.md');
+  assert.equal(await first.opens(), 'closed');
 });
 
 void test('a closed link stays in the list of the owner for 30 days and takes no place', async () => {
@@ -589,6 +672,7 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   await space.publish('Trip');
   await space.publish('Tour');
   await space.move({ 'Trip/a.md': null });
+  await space.write('Trip/new.md');
   const listed = async () => {
     await store.cleanupPublications(new Date());
     const links = await store.publishedLinks.list(space.own.actor, space.id);
@@ -609,6 +693,7 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   const ended = await workspace('Trip/a.md');
   await ended.publish('Trip');
   await ended.move({ 'Trip/a.md': null });
+  await ended.write('Trip/new.md');
   await database.admin.query(
     'update publications set expires_at = now() where workspace_id = $1',
     [ended.id],
@@ -627,6 +712,7 @@ void test('a closed link stays in the list of the owner for 30 days and takes no
   const kept = await workspace('Trip/a.md');
   await kept.publish('Trip');
   await kept.move({ 'Trip/a.md': null });
+  await kept.write('Trip/new.md');
   await kept.wait(31 * 24 * 60);
   await database.admin.query(
     `update publications set revoked_at = now(), taken_down_at = now()
@@ -678,12 +764,19 @@ void test('a link follows into a folder that has attachments, also in Trash', as
   assert.deepEqual(await link.opens(), ['Tour/a.md']);
 });
 
-void test('a link closes when only attachments stay in its folder', async () => {
+void test('an attachment is no note of a folder', async () => {
   const space = await workspace('Trip/a.md');
-  await space.attach('Trip/scan.md');
+  await space.attach('Trip/scan.md', 'Files/other.md');
   const link = await space.publish('Trip');
+  await space.move({ 'Trip/a.md': null, 'Trip/scan.md': null });
+  await space.move({
+    'Trip/scan.md': 'Trip/scan.md',
+    'Files/other.md': 'Trip/other.md',
+  });
+  assert.deepEqual(await link.opens(), []);
+  await space.move({ 'Trip/a.md': 'Trip/a.md' });
+  assert.deepEqual(await link.opens(), ['Trip/a.md']);
   await space.move({ 'Trip/a.md': null });
-  assert.equal(await link.opens(), 'closed');
   await space.write('Trip/new.md');
   assert.equal(await link.opens(), 'closed');
 });
@@ -714,41 +807,347 @@ void test('an attachment that leaves a folder does not start a rename', async ()
   assert.deepEqual(await link.opens(), ['Trip/b.md']);
 });
 
-void test('an attachment does not open a link again, and does not keep it closed', async () => {
-  const space = await workspace('Trip/a.md');
-  await space.attach('Trip/scan.md', 'new.md');
-  const link = await space.publish('Trip');
-  await space.move({ 'Trip/a.md': null, 'Trip/scan.md': null });
-  await space.move({ 'Trip/scan.md': 'Trip/scan.md' });
-  assert.equal(await link.opens(), 'closed');
-  await space.move({ 'new.md': 'Trip/new.md' });
-  assert.equal(await link.opens(), 'closed');
-  await space.move({ 'Trip/a.md': 'Trip/a.md' });
-  assert.deepEqual(await link.opens(), ['Trip/a.md']);
-});
+type Place = { readonly path: string; readonly deleted: boolean };
 
-void test('a link opens again only while the workspace is below its limit of links', async () => {
-  const space = await workspace('Trip/a.md');
-  const link = await space.publish('Trip');
-  await space.move({ 'Trip/a.md': null });
-  await database.admin.query(
-    `insert into publications
-     select (jsonb_populate_record(p, jsonb_build_object(
-       'id', gen_random_uuid(), 'folder_left_at', null, 'scope_path', 'Other',
-       'token_digest', encode(sha256((p.id::text || n)::bytea), 'hex')))).*
-     from publications p, generate_series(1, $2::integer) n
-     where p.workspace_id = $1`,
-    [space.id, maxPublishedLinksPerWorkspace],
-  );
-  await space.move({ 'Trip/a.md': 'Trip/a.md' });
-  assert.equal(await link.opens(), 'closed');
-  await space.move({ 'Trip/a.md': null });
-  await database.admin.query(
-    `update publications set revoked_at = now() where id = (
-       select id from publications
-       where workspace_id = $1 and scope_path = 'Other' limit 1)`,
-    [space.id],
-  );
-  await space.move({ 'Trip/a.md': 'Trip/a.md' });
-  assert.deepEqual(await link.opens(), ['Trip/a.md']);
+/** The places of all notes after one change, and who made the change when. */
+type Moment = {
+  readonly minute: number;
+  readonly deviceId: string;
+  readonly places: Map<string, Place>;
+};
+
+type ModelLink = {
+  path: string;
+  /** The moment in which the link came to its present folder. */
+  since: number;
+  closed: boolean;
+  isNew: boolean;
+};
+
+const isLiveIn = (folder: string, place: Place | undefined) =>
+  place !== undefined && !place.deleted && place.path.startsWith(folder + '/');
+
+/** The rule of the folder links, told over a full record of each moment. */
+class Model {
+  readonly moments: Moment[] = [{ minute: 0, deviceId: '', places: new Map() }];
+  readonly links: ModelLink[] = [];
+  minute = 0;
+
+  get now(): Map<string, Place> {
+    return this.moments.at(-1)?.places ?? new Map();
+  }
+
+  was(moment: number, folder: string, note: string): boolean {
+    return isLiveIn(folder, this.moments[moment]?.places.get(note));
+  }
+
+  liveIn(folder: string): string[] {
+    return [...this.now].flatMap(([note, place]) =>
+      isLiveIn(folder, place) ? [note] : [],
+    );
+  }
+
+  publish(folder: string): void {
+    this.links.push({
+      path: folder,
+      since: this.moments.length - 1,
+      closed: false,
+      isNew: this.liveIn(folder).length === 0,
+    });
+  }
+
+  change(
+    changes: ReadonlyMap<string, Place | null>,
+    deviceId: string,
+    hasRule: boolean,
+  ): void {
+    const places = new Map(this.now);
+    for (const [note, place] of changes)
+      if (place === null) places.delete(note);
+      else places.set(note, place);
+    this.moments.push({ minute: this.minute, deviceId, places });
+    if (hasRule)
+      for (const link of this.links) if (!link.closed) this.#follow(link);
+    for (const [note, place] of changes)
+      if (place === null)
+        for (const moment of this.moments) moment.places.delete(note);
+  }
+
+  #follow(link: ModelLink): void {
+    const last = this.moments.length - 1;
+    const here = this.liveIn(link.path);
+    const before = [...(this.moments[last - 1]?.places ?? [])];
+    const arrived = here.filter((note) => !this.was(last - 1, link.path, note));
+    const left = before.filter(
+      ([note, place]) => isLiveIn(link.path, place) && !here.includes(note),
+    );
+    if (arrived.length + left.length === 0) return;
+    const to = this.#target(link, left);
+    if (to !== null) {
+      Object.assign(link, { path: to, since: last, isNew: false });
+      return;
+    }
+    const during = this.moments.slice(link.since, last);
+    const wasOn = (note: string) =>
+      during.some(({ places }) => isLiveIn(link.path, places.get(note)));
+    const isFirst =
+      link.isNew &&
+      !during.some(({ places }) =>
+        [...places].some(
+          ([note, place]) =>
+            !arrived.includes(note) && isLiveIn(link.path, place),
+        ),
+      );
+    if (arrived.length === here.length && !isFirst)
+      link.closed = !arrived.every(wasOn);
+    link.isNew = false;
+  }
+
+  /** The folder that the link follows its notes to, or `null`. */
+  #target(link: ModelLink, left: readonly [string, Place][]): string | null {
+    const last = this.moments.length - 1;
+    const folders = new Set(
+      left.flatMap(([note, { path }]) => {
+        const next = this.now.get(note);
+        if (next === undefined || next.deleted) return [];
+        const rest = path.slice(link.path.length);
+        return [
+          next.path.endsWith(rest) ? next.path.slice(0, -rest.length) : '',
+        ];
+      }),
+    );
+    const [to = ''] = folders;
+    if (folders.size !== 1 || to === '' || link.path.startsWith(to + '/'))
+      return null;
+    const below = (place: Place) => place.path.startsWith(to + '/');
+    if ([...this.now.values()].some((place) => place.deleted && below(place)))
+      return null;
+    const leaves = this.liveIn(to).map((note) =>
+      this.moments.findLastIndex(
+        ({ minute, deviceId }, moment) =>
+          moment > link.since &&
+          this.minute - minute < 15 &&
+          deviceId === this.moments[last]?.deviceId &&
+          this.was(moment - 1, link.path, note) &&
+          !this.was(moment, link.path, note),
+      ),
+    );
+    if (leaves.includes(-1)) return null;
+    const first = Math.min(...leaves);
+    return this.liveIn(link.path).some((note) =>
+      this.was(first - 1, link.path, note),
+    )
+      ? null
+      : to;
+  }
+}
+
+/** Numbers from 0 to 1 that are the same for each run of one seed. */
+function randomNumbers(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state / 2_147_483_647;
+  };
+}
+
+const dayFolders = ['Trip', 'Tour', 'Work/Trip', 'Work', 'All', 'Trip/Day'];
+const dayDevices = ['laptop', 'laptop', 'laptop', 'phone'];
+
+/** A day of random changes, with the expected answer of each link after each. */
+class Day {
+  readonly model = new Model();
+  readonly links: Awaited<ReturnType<Workspace['publish']>>[] = [];
+  readonly space: Workspace;
+  /** What each link showed after the last change, and all that it showed. */
+  readonly #shown: {
+    path: string;
+    isNew: boolean;
+    notes: readonly string[];
+    readonly ever: Set<string>;
+  }[] = [];
+  readonly #random: () => number;
+  #hasRule = true;
+  #undo: (readonly [string, Place])[] = [];
+  readonly #told: string[] = [];
+
+  constructor(space: Workspace, seed: number) {
+    this.space = space;
+    this.#random = randomNumbers(seed);
+  }
+
+  #pick<T>(values: readonly T[]): T {
+    const value = values[Math.floor(this.#random() * values.length)];
+    if (value === undefined) throw new Error('There is nothing to pick from.');
+    return value;
+  }
+
+  async #run(work: () => Promise<void>): Promise<void> {
+    await (this.#hasRule ? work() : onOlderServer(work));
+  }
+
+  async write(folder = this.#pick(dayFolders)): Promise<void> {
+    const name = `${folder}/n${String(this.#told.length)}.md`;
+    this.#told.push(`write ${name}`);
+    await this.#run(() => this.space.write(name));
+    this.model.change(
+      new Map([[name, { path: name, deleted: false }]]),
+      'device',
+      this.#hasRule,
+    );
+    await this.#check();
+  }
+
+  async move(wanted: readonly (readonly [string, Place])[]): Promise<void> {
+    if (wanted.length === 0) return;
+    // A note keeps its present path when it goes to Trash.
+    const changes = wanted.map(([note, { path, deleted }]) => {
+      const now = this.model.now.get(note)?.path ?? path;
+      return [note, { path: deleted ? now : path, deleted }] as const;
+    });
+    const deviceId = this.#pick(dayDevices);
+    this.#told.push(`${deviceId} moves ${JSON.stringify(changes)}`);
+    this.#undo = changes.flatMap(([note]) => {
+      const place = this.model.now.get(note);
+      return place === undefined ? [] : [[note, place] as const];
+    });
+    const moves = Object.fromEntries(
+      changes.map(([note, { path, deleted }]) => [note, deleted ? null : path]),
+    );
+    await this.#run(() =>
+      this.space.move(moves, { ...this.space.own, deviceId }),
+    );
+    this.model.change(new Map(changes), deviceId, this.#hasRule);
+    await this.#check();
+  }
+
+  async #rename(): Promise<void> {
+    const from = this.#pick(dayFolders);
+    const to = this.#pick(dayFolders);
+    const changes = this.model.liveIn(from).flatMap((note) => {
+      const path = this.model.now.get(note)?.path.replace(from, to);
+      return path === undefined
+        ? []
+        : [[note, { path, deleted: false }] as const];
+    });
+    const part = this.#random() < 0.6 ? changes.length : 1;
+    await this.move(changes.slice(0, part));
+    if (this.#random() < 0.3) await this.step();
+    await this.move(
+      changes
+        .slice(part)
+        .filter(([note]) => this.model.now.get(note)?.deleted === false),
+    );
+  }
+
+  async step(): Promise<void> {
+    const all = [...this.model.now];
+    const kind = this.#random();
+    if (kind < 0.22) await this.write();
+    else if (kind < 0.47) await this.#rename();
+    else if (kind < 0.62) {
+      const some = all.filter(() => this.#random() < 0.3);
+      await this.move(
+        some.map(([note, { path }]) => {
+          const name = path.slice(path.lastIndexOf('/') + 1);
+          const chance = this.#random();
+          if (chance < 0.3) return [note, { path, deleted: true }];
+          const next = `${this.#pick(dayFolders)}/${name}`;
+          return [note, { path: chance < 0.8 ? next : path, deleted: false }];
+        }),
+      );
+    } else if (kind < 0.72) {
+      const folder = this.#pick(dayFolders);
+      const deleted = this.#random() < 0.5;
+      await this.move(
+        all.flatMap(([note, place]) =>
+          place.deleted !== deleted && place.path.startsWith(folder + '/')
+            ? [[note, { path: place.path, deleted }] as const]
+            : [],
+        ),
+      );
+    } else if (kind < 0.84)
+      await this.move(this.#undo.filter(([note]) => this.model.now.has(note)));
+    else if (kind < 0.88) await this.#purge();
+    else if (kind < 0.95) {
+      const minutes = Math.ceil(this.#random() * 20);
+      this.#told.push(`wait ${String(minutes)}`);
+      await this.space.wait(minutes);
+      this.model.minute += minutes;
+    } else if (this.links.length < 4) await this.publish();
+  }
+
+  async #purge(): Promise<void> {
+    const trash = [...this.model.now].filter(([, { deleted }]) => deleted);
+    if (trash.length === 0 || !this.#hasRule) return;
+    const [note] = this.#pick(trash);
+    this.#told.push(`purge ${note}`);
+    await purge(this.space, note);
+    this.model.change(new Map([[note, null]]), '', true);
+    await this.#check();
+  }
+
+  async publish(): Promise<void> {
+    const folder = this.#pick(dayFolders);
+    this.#told.push(`publish ${folder}`);
+    this.links.push(await this.space.publish(folder));
+    this.model.publish(folder);
+    await this.#check();
+  }
+
+  /** Puts another release on the server, with the links as that one has them. */
+  release(): void {
+    this.#hasRule = !this.#hasRule;
+    this.#told.push(this.#hasRule ? 'this release' : 'the release before');
+  }
+
+  /**
+   * Each link shows what the model says. A note that it never showed can only
+   * join notes that the link shows, or be a first note.
+   */
+  async #check(): Promise<void> {
+    const story = this.#told.join('\n');
+    for (const [index, link] of this.links.entries()) {
+      const model = this.model.links[index];
+      if (model === undefined) throw new Error('The model has no such link.');
+      const { path, isNew } = model;
+      const notes = model.closed ? [] : this.model.liveIn(path);
+      const paths = notes.map((note) => this.model.now.get(note)?.path ?? '');
+      const opened = await link.opens();
+      assert.deepEqual(
+        opened === 'closed' ? opened : opened.toSorted(),
+        model.closed ? 'closed' : paths.toSorted(),
+        story,
+      );
+      const last = this.#shown[index];
+      if (last === undefined) {
+        this.#shown.push({ path, isNew, notes, ever: new Set(notes) });
+        continue;
+      }
+      if (this.#hasRule)
+        assert.ok(
+          last.isNew ||
+            notes.every((note) => last.ever.has(note)) ||
+            (last.path === path &&
+              notes.some((note) => last.notes.includes(note))),
+          story,
+        );
+      for (const note of notes) last.ever.add(note);
+      Object.assign(last, { path, isNew, notes });
+    }
+  }
+}
+
+void test('on random days, a link shows only notes that were on it or that join them', async () => {
+  const days = 8;
+  for (let seed = 1; seed <= days; seed += 1) {
+    const day = new Day(await workspace(), seed);
+    for (const folder of ['Trip', 'Trip', 'Tour', 'All'])
+      await day.write(folder);
+    await day.publish();
+    for (let step = 0; step < 30; step += 1) {
+      if (step === 10 || step === 16) day.release();
+      await day.step();
+    }
+  }
 });

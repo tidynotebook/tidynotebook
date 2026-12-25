@@ -39,24 +39,24 @@ later, publish it again.
 
 ## When you rename or move a folder
 
-A link to a folder follows the folder to its new name or its new place. The
-link closes when it cannot follow:
+A link to a folder follows the folder to its new name or its new place. It does
+not follow in these cases:
 
 - the notes go to different folders, or out of all folders
 - the new folder has other notes, also in Trash
 - the notes go one level up, to the folder above
 - the notes move in parts, more than 15 minutes apart
-- all the notes go to Trash
 
-After that, a new folder with the old name is not on the link. If you bring the
-same notes back to the folder, the link opens again. It stays closed when the
-notes left the folder more than 15 minutes apart. Then publish the folder again.
+The link then stays at the old folder. It shows the notes that stay there, and
+each note that you put with them.
 
-A note that stays behind keeps the link at the old folder. The link then opens
-each note that you put in that folder.
+When no notes are left in the folder, for example because all of them went to
+Trash, the link shows no notes. If you bring the same notes back, the link shows
+them again. If you put another note in the empty folder, the link closes, and it
+does not open again. To share the notes, publish the folder where they are now.
 
-In **Published links**, a closed link shows **Closed: the notes left this
-folder** for 30 days. To share the notes, publish the folder where they are now.
+In **Published links**, a link to a folder without notes shows **Shows no notes
+now**. A closed link shows **Closed: the notes left this folder** for 30 days.
 
 ## Links without a password
 

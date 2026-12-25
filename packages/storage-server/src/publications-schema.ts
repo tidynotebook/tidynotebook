@@ -1,6 +1,7 @@
 /** The tables of the published links, their reading tickets and their reports. */
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -68,12 +69,14 @@ export const publications = pgTable(
      */
     takenDownAt: timestamp('taken_down_at', { withTimezone: true }),
     /**
-     * When the last note left the folder of the link and the link could not
-     * follow. The link then opens nothing, until the notes come back.
+     * When the link closed, because a note that was not on it came into its
+     * folder after the notes left. A closed link stays closed.
      */
     folderLeftAt: timestamp('folder_left_at', { withTimezone: true }),
     /** When the link came to its present folder. Null is since it was made. */
     folderSince: timestamp('folder_since', { withTimezone: true }),
+    /** Whether the folder of the link had no note yet. The first ones open. */
+    folderEmpty: boolean('folder_empty').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -2378,7 +2378,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "Instant at which a folder link closed because its last note left the folder and the link could not follow a rename, or null. A closed link opens nothing. It opens again when the same notes come back, and it stays in the list for 30 days."
+      "description": "Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days."
     },
     "Shared114": {
       "type": "array",
