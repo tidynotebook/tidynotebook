@@ -313,8 +313,8 @@ function characterBorder(
  * another device typed between them stays at its place.
  *
  * Text that was typed directly beside the range must keep its side, which
- * needs old text on that side of the new text. So a range that has too little
- * of it left takes one or two equal characters back.
+ * needs two old characters. So a range that starts or ends with the replaced
+ * text keeps two of them.
  */
 function withoutEqualEnds(old: string, text: string): DocumentRangeEdit {
   if (old === text) return { offset: 0, length: 0, text: '' };
@@ -338,15 +338,13 @@ function withoutEqualEnds(old: string, text: string): DocumentRangeEdit {
   end = characterBorder(end, (at) => [toEnd(old, at), toEnd(text, at)]);
 
   if (text.length > start + end) {
-    if (start === 0)
-      for (
-        let kept = 0, at = 0;
-        kept < 2 && at < old.length;
-        kept += 1, end = Math.min(end, old.length - at)
-      )
-        at = characterAt(old, at).end;
-    else if (end === 0 && start === old.length)
-      start = characterAt(old, start - 1).start;
+    if (start === 0) {
+      const second = characterAt(old, 0).end;
+      end = Math.min(end, old.length - characterAt(old, second).end);
+    } else if (end === 0) {
+      const second = characterAt(old, old.length - 1).start - 1;
+      start = Math.min(start, characterAt(old, Math.max(second, 0)).start);
+    }
   }
   return {
     offset: start,
@@ -361,9 +359,8 @@ function withoutEqualEnds(old: string, text: string): DocumentRangeEdit {
  * A merge gives two texts with the same neighbour a random order. So the new
  * text goes in after the first character of the old text, where only old text
  * is beside it. Text that another device typed directly before or after the
- * old text then stays on its side of the new text. One character has no such
- * place. There the new text goes before it, so only text that was typed after
- * it keeps its side.
+ * old text then stays on its side of the new text. One character has no text
+ * after that place, so there only text that was typed before it keeps its side.
  */
 function replaceRange(
   live: Y.Text,
@@ -374,9 +371,8 @@ function replaceRange(
   const edit = withoutEqualEnds(whole, range.text);
   const { length, text } = edit;
   const offset = range.offset + edit.offset;
-  const first =
-    text === '' ? 0 : characterAt(whole, edit.offset).end - edit.offset;
-  const head = first < length ? first : 0;
+  const old = whole.slice(edit.offset, edit.offset + length);
+  const head = text === '' ? 0 : characterAt(old, 0).end;
   const tail = length - head;
   if (text !== '') live.insert(offset + head, text);
   if (tail > 0) live.delete(offset + head + text.length, tail);
