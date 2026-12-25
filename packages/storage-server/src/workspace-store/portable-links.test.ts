@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import {
   acceptDocumentWork,
+  fail,
   type RevisionInput,
   type StoredDocument,
   type StoredRevisionInput,
@@ -14,6 +15,7 @@ import { portableLinkSources } from '../key-lookup-queries.ts';
 import {
   expandMovedReferences,
   updateAcceptedIndexes,
+  type LinkWork,
 } from './portable-links.ts';
 
 const workspaceId = '5d2f7a34-8f0e-4a52-8c39-6f3d1a1f9e02';
@@ -283,6 +285,14 @@ function workspaceOf(
   return Object.assign(new pg.Client(), { query, release: () => {} });
 }
 
+/** The work of a request that takes no more saves. */
+const noWorkLeft: LinkWork = {
+  spent: 0,
+  fileId: '',
+  start: () => Promise.resolve(),
+  open: (fileId) => Promise.resolve(fail('document_too_complex', [fileId])),
+};
+
 /**
  * The text of each note after `saves`, on the server and on a device that held
  * the stored notes and applies only what the feed sends.
@@ -292,6 +302,7 @@ async function textsAfter(
   savesOf: (
     documentOf: (fileId: string) => Uint8Array,
   ) => readonly RevisionInput[],
+  documents = service,
 ): Promise<Record<'server' | 'device', Record<string, string>>> {
   const stored = new Map(
     notes.map(({ id, text }) => [id, { bytes: service.start(text), epoch: 1 }]),
@@ -310,7 +321,7 @@ async function textsAfter(
   assert.ok(accepted.ok);
   const client = workspaceOf(notes, stored);
   const moved = await expandMovedReferences(
-    { db: drizzle({ client }), client, workspaceId, documents: service },
+    { db: drizzle({ client }), client, workspaceId, documents },
     {
       workspaceId,
       mutationId: 'move',
@@ -318,6 +329,7 @@ async function textsAfter(
       expectedHeads: {},
       ...accepted.value,
     },
+    noWorkLeft,
   );
   assert.ok(moved.ok);
   const server: Record<string, string> = {};
@@ -384,6 +396,24 @@ await test('a device gets the new words of two moved notes that link to each oth
     [other]: 'Other. OWN [x](../Deep/Plan.md)',
   });
   assert.deepEqual(texts.device, texts.server);
+});
+
+await test('a note that takes no more work keeps its text and never stops a move', async () => {
+  const texts = await textsAfter(
+    [
+      { id: plan, path: 'Plan.md', text: 'Plan. [x](Other.md)' },
+      { id: other, path: 'Other.md', text: 'Other. [x](Plan.md)' },
+    ],
+    (documentOf) => [save(plan, 'Deep/Plan.md', documentOf(plan)).revision],
+    {
+      ...service,
+      replaceText: (document, text) =>
+        text.startsWith('Other')
+          ? fail('document_too_complex')
+          : service.replaceText(document, text),
+    },
+  );
+  assert.deepEqual(texts.server, { [plan]: 'Plan. [x](../Other.md)' });
 });
 
 await test('a device gets the new link of a note that links to a moved note', async () => {

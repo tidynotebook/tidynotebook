@@ -3,7 +3,7 @@
  * Nothing here reads or writes a row.
  */
 import { fail, type RequestWork, type Result } from './model.ts';
-import { maxNoteWork, startWork } from './request-work.ts';
+import { startWork } from './request-work.ts';
 import type {
   AppliedDocument,
   DocumentRangeEdit,
@@ -107,7 +107,7 @@ export async function planRename(
   const problem = renameProblem(renamed);
   if (problem !== null) return stays('kept', problem);
   if (renamed.edits.length === 0) return stays('same', null);
-  const work = startWork(service, maxNoteWork);
+  const work = startWork(service);
   const after = await editDocument(
     service,
     document.bytes,

@@ -7,7 +7,7 @@
  */
 import * as Y from 'yjs';
 
-const movedPerUnit = 32;
+const movedPerUnit = 256;
 
 /** Thrown out of a call that reached its limit. */
 export class WorkLimitError extends Error {

@@ -70,27 +70,6 @@ function holds(
   return stored.get(fileId)?.bytes === bytes;
 }
 
-/**
- * Keeps one state in each task box that two editors wrote into.
- *
- * Two devices that toggle one box before either sees the other each write a
- * state, and the document keeps both, so the box is no task box any more.
- * The two can meet here or on a device before it saves, so every save of
- * text work asks. The save that the workspace accepts last sets the box. The
- * document service changes a box only when its states come from more than one
- * editor, so a text that one person wrote stays as they wrote it.
- */
-function settleTaskBoxes(
-  service: DocumentService,
-  before: Uint8Array,
-  applied: AppliedDocument,
-  tally: WorkTally,
-): Result<AppliedDocument> {
-  const slots = doubledTaskBoxes(applied.text);
-  if (slots.length === 0) return ok(applied);
-  return service.keepWrittenCharacter(before, applied.bytes, slots, tally);
-}
-
 /** The document of a note after the work of one save. */
 function documentAfter(
   service: DocumentService,
@@ -101,11 +80,13 @@ function documentAfter(
 ): Result<AppliedDocument> {
   if (work.kind === 'text')
     return service.replaceText(before, work.text, tally);
-  if (work.kind === 'update') {
-    const applied = service.apply(before, work.update, tally);
-    if (!applied.ok) return applied;
-    return settleTaskBoxes(service, before, applied.value, tally);
-  }
+  // Two devices that toggle one box before either sees the other each write a
+  // state, and the document keeps both, so the box is no task box any more.
+  // The two can meet here or on a device before it saves, so every save of
+  // text work asks. The save that the workspace accepts last sets the box, and
+  // a text that one person wrote stays as they wrote it.
+  if (work.kind === 'update')
+    return service.apply(before, work.update, tally, doubledTaskBoxes);
   // A save with no text work, which is how a deletion states what the device
   // had seen, leaves the document exactly as it is. A deletion stores no text,
   // so it does not read the document.

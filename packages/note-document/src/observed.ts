@@ -14,15 +14,27 @@ import * as Y from 'yjs';
 import { rangesCovered } from './deleted-ranges.ts';
 import type { DocumentResult } from './document.ts';
 
+/** One save asks for the snapshot of the same bytes several times. */
+const snapshots = new WeakMap<Uint8Array, Y.Snapshot>();
+
+/** Keeps the snapshot of a loaded document for its encoded bytes. */
+export function keepSnapshot(document: Uint8Array, loaded: Y.Doc): void {
+  snapshots.set(document, Y.snapshot(loaded));
+}
+
 /**
  * The snapshot of a document. The bytes name every insertion and deletion, so
  * the document does not load, and a large one costs no more than its size.
  */
 function snapshotOf(document: Uint8Array): Y.Snapshot {
-  return Y.createSnapshot(
+  const known = snapshots.get(document);
+  if (known !== undefined) return known;
+  const snapshot = Y.createSnapshot(
     Y.decodeUpdate(document).ds,
     Y.decodeStateVector(Y.encodeStateVectorFromUpdate(document)),
   );
+  snapshots.set(document, snapshot);
+  return snapshot;
 }
 
 /** The complete observed state of the document that a device holds. */

@@ -3,6 +3,7 @@ import * as decoding from 'lib0/decoding';
 import * as Y from 'yjs';
 import type { DocumentBounds } from './bounds.ts';
 import { rangesAreSeparate } from './deleted-ranges.ts';
+import { inLoadOrder } from './load-order.ts';
 import { noteTextRoot, type DocumentRefusal } from './refusal.ts';
 
 export type DecodedUpdate = ReturnType<typeof Y.decodeUpdate>;
@@ -61,22 +62,6 @@ export function readUpdate(
   return decoded;
 }
 
-/** The other writer that one item waits for, or `null`. */
-function waitsFor(
-  struct: Struct,
-  clockOf: (client: number) => number,
-): number | null {
-  if (!(struct instanceof Y.Item)) return null;
-  for (const id of [struct.origin, struct.rightOrigin])
-    if (
-      id !== null &&
-      id.client !== struct.id.client &&
-      id.clock >= clockOf(id.client)
-    )
-      return id.client;
-  return null;
-}
-
 /**
  * Whether an update names an insertion that it cannot reach. `held` gives the
  * clock that the document reached for a writer.
@@ -85,38 +70,11 @@ export function waitsForInsertions(
   { structs }: DecodedUpdate,
   held: (client: number) => number,
 ): boolean {
-  const queues = new Map<
-    number,
-    { next: number; readonly structs: Struct[] }
-  >();
+  const writers = new Map<number, Struct[]>();
   for (const struct of structs) {
-    const queue = queues.get(struct.id.client);
-    if (queue === undefined)
-      queues.set(struct.id.client, { next: 0, structs: [struct] });
-    else queue.structs.push(struct);
+    const list = writers.get(struct.id.client);
+    if (list === undefined) writers.set(struct.id.client, [struct]);
+    else list.push(struct);
   }
-  const reached = new Map<number, number>();
-  const clockOf = (client: number): number =>
-    reached.get(client) ?? held(client);
-  for (const queue of queues.values()) {
-    const waiting: Struct[] = [];
-    for (;;) {
-      const struct = waiting.pop() ?? queue.structs[queue.next++];
-      if (struct === undefined) break;
-      if (struct instanceof Y.Skip) continue;
-      const { client, clock } = struct.id;
-      if (clock > clockOf(client)) return true;
-      const needed = waitsFor(struct, clockOf);
-      if (needed === null) {
-        reached.set(client, Math.max(clockOf(client), clock + struct.length));
-        continue;
-      }
-      const other = queues.get(needed);
-      const following = other?.structs[other.next];
-      if (other === undefined || following === undefined) return true;
-      other.next += 1;
-      waiting.push(struct, following);
-    }
-  }
-  return false;
+  return !inLoadOrder(writers, held);
 }

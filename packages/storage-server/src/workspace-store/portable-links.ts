@@ -8,6 +8,7 @@ import type { RepositoryContext } from './context.ts';
 import {
   type AcceptedInput,
   type DocumentService,
+  type DocumentWrite,
   type WorkspaceTransaction,
   type StoredRevisionInput,
   fail,
@@ -373,16 +374,33 @@ async function linkingNotes(
 /** The work of the request that a changeset belongs to. */
 export type LinkWork = Parameters<WorkspaceTransaction['accept']>[4];
 
-/** Writes new links into documents, within the work of the request. */
+/**
+ * Writes new links into documents. Each note has a limit of its own. One that
+ * takes no more work gives `null` and keeps its text, and the move goes on.
+ */
 function linkWriter(service: DocumentService, work: LinkWork) {
   return async (
     fileId: string,
     { bytes }: { readonly bytes: Uint8Array },
     { text }: { readonly text: string },
-  ): Promise<ReturnType<DocumentService['replaceText']>> => {
-    const open = await work?.open(fileId);
-    return open?.ok === false ? open : service.replaceText(bytes, text, work);
+  ): Promise<ReturnType<DocumentService['replaceText']> | null> => {
+    await work?.start(fileId);
+    const edited = service.replaceText(bytes, text, work);
+    return !edited.ok && edited.error.code === 'document_too_complex'
+      ? null
+      : edited;
   };
+}
+
+/** The document of a note after its links changed. */
+function afterRewrite(
+  service: DocumentService,
+  before: Pick<DocumentWrite, 'fileId' | 'epoch' | 'merged' | 'vectorBefore'>,
+  { bytes, state }: Pick<DocumentWrite, 'bytes' | 'state'>,
+): DocumentWrite {
+  const update = service.delta(bytes, before.vectorBefore);
+  const vector = service.stateVector(bytes);
+  return { ...before, bytes, state, changed: true, update, vector };
 }
 
 /** Adds note revisions that keep portable links live after a path move. */
@@ -466,15 +484,15 @@ export async function expandMovedReferences(
       continue;
     }
     const edited = await rewrite(revision.fileId, current, changed);
+    if (edited === null) {
+      rewritten.push(revision);
+      continue;
+    }
     if (!edited.ok) return edited;
-    documents.set(revision.fileId, {
-      ...current,
-      bytes: edited.value.bytes,
-      changed: true,
-      state: edited.value.state,
-      update: service.delta(edited.value.bytes, current.vectorBefore),
-      vector: service.stateVector(edited.value.bytes),
-    });
+    documents.set(
+      revision.fileId,
+      afterRewrite(service, current, edited.value),
+    );
     rewritten.push({
       ...revision,
       content: {
@@ -502,20 +520,17 @@ export async function expandMovedReferences(
     const stored = await readDocument(db, workspaceId, source.fileId);
     if (stored === null) continue;
     const edited = await rewrite(source.fileId, stored, changed);
+    if (edited === null) continue;
     if (!edited.ok) return edited;
     expectedHeads[source.fileId] = source.headRevisionId;
     const vectorBefore = service.stateVector(stored.bytes);
-    documents.set(source.fileId, {
+    const before = {
       fileId: source.fileId,
-      bytes: edited.value.bytes,
-      changed: true,
       epoch: stored.epoch,
-      state: edited.value.state,
       merged: false,
-      update: service.delta(edited.value.bytes, vectorBefore),
       vectorBefore,
-      vector: service.stateVector(edited.value.bytes),
-    });
+    };
+    documents.set(source.fileId, afterRewrite(service, before, edited.value));
     rewritten.push({
       id: randomUUID(),
       fileId: source.fileId,

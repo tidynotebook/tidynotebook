@@ -3,7 +3,7 @@ import test from 'node:test';
 import { acceptDocumentWork } from './documents.ts';
 import { fail, ok, type RevisionInput } from './model.ts';
 import { type DocumentService, type StoredDocument } from './ports.ts';
-import { maxChangesetWork } from './request-work.ts';
+import { maxRequestWork } from './request-work.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 const fileId = 'f0000000-0000-4000-8000-000000000001';
@@ -25,16 +25,10 @@ let asked: (readonly TextSlot[])[] = [];
  */
 const service: DocumentService = {
   start: (text) => bytesOf(text),
-  apply: (_document, update) =>
-    ok({ bytes: update, text: textOf(update), state: update }),
-  editRanges: () => {
-    throw new Error('Range edits are not used here.');
-  },
-  replaceText: (_document, text) =>
-    ok({ bytes: bytesOf(text), text, state: bytesOf(text) }),
-  keepWrittenCharacter: (_before, after, slots) => {
-    asked.push(slots);
-    let text = textOf(after);
+  apply: (_document, update, _tally, slotsOf) => {
+    let text = textOf(update);
+    const slots = slotsOf?.(text) ?? [];
+    if (slots.length > 0) asked.push(slots);
     for (const slot of [...slots].reverse())
       text =
         text.slice(0, slot.from) +
@@ -42,6 +36,11 @@ const service: DocumentService = {
         text.slice(slot.to);
     return ok({ bytes: bytesOf(text), text, state: bytesOf(text) });
   },
+  editRanges: () => {
+    throw new Error('Range edits are not used here.');
+  },
+  replaceText: (_document, text) =>
+    ok({ bytes: bytesOf(text), text, state: bytesOf(text) }),
   observe: (document) => document,
   stateVector: (document) => document,
   delta: (document) => document,
@@ -142,7 +141,7 @@ await test('a changeset takes no further text work after its limit', async () =>
   const costly: DocumentService = {
     ...service,
     apply: (document, update, tally) => {
-      if (tally !== undefined) tally.spent += maxChangesetWork;
+      if (tally !== undefined) tally.spent += maxRequestWork;
       return service.apply(document, update);
     },
   };
@@ -186,7 +185,7 @@ await test('a changeset lets other requests run after much work', async () => {
   const busy: DocumentService = {
     ...service,
     apply: (document, update, tally) => {
-      if (tally !== undefined) tally.spent += maxChangesetWork / 4;
+      if (tally !== undefined) tally.spent += maxRequestWork / 4;
       return service.apply(document, update);
     },
     nextTurn: async () => {

@@ -236,7 +236,9 @@ export type RequestWork = {
   spent: number;
   /** The file of the operation, for the log of the server. */
   fileId: string;
-  /** Starts the work of the next file, or refuses it when no work is left. */
+  /** Starts the work of the next file. Other requests can run before it. */
+  readonly start: (fileId: string) => Promise<void>;
+  /** As `start`, but refuses the file when no work is left. */
   readonly open: (fileId: string) => Promise<Result<void>>;
 };
 

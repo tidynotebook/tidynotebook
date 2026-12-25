@@ -93,11 +93,17 @@ export type DocumentService = {
    * The update applies to a trial document, so a refusal leaves the bytes of
    * the caller exactly as they were, and refused work is never kept as work
    * that a later update could activate.
+   *
+   * `slotsOf` names the ranges of the new text that must hold one character.
+   * In a slot that the save wrote into and whose characters come from more
+   * than one editor, the last character that the save wrote stays and the
+   * others are deleted. Any other slot stays as it is.
    */
   apply(
     document: Uint8Array,
     update: Uint8Array,
     tally?: WorkTally,
+    slotsOf?: (text: string) => readonly TextSlot[],
   ): Result<AppliedDocument>;
   /**
    * Writes one text into a document and keeps its identities.
@@ -115,20 +121,6 @@ export type DocumentService = {
   editRanges(
     document: Uint8Array,
     edits: readonly DocumentRangeEdit[],
-    tally?: WorkTally,
-  ): Result<AppliedDocument>;
-  /**
-   * Leaves one character in each slot that two editors wrote into.
-   *
-   * `before` is the document before the save and `after` holds the save. In
-   * a slot that the save wrote into and whose characters come from more than
-   * one editor, the last character that the save wrote stays and the others
-   * are deleted. Any other slot stays as it is.
-   */
-  keepWrittenCharacter(
-    before: Uint8Array,
-    after: Uint8Array,
-    slots: readonly TextSlot[],
     tally?: WorkTally,
   ): Result<AppliedDocument>;
   /** The complete observed state of a document. */

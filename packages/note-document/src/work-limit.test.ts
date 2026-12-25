@@ -26,6 +26,7 @@ function write(doc: Y.Doc, count: number): Y.Doc {
 const noLimit = { own: Infinity, load: Infinity };
 const bytesOf = (doc: Y.Doc): Uint8Array => Y.encodeStateAsUpdate(doc);
 const lines = bytesOf(write(device(1), 64));
+const manyLines = bytesOf(write(device(1), 512));
 
 /** What a device adds to a document, as one update. */
 function change(
@@ -78,10 +79,10 @@ await test('a usual edit counts nothing', () => {
 });
 
 await test('an edit inside an item counts', () => {
-  const divided = change(lines, (text) => text.insert(127, 'word'));
-  assert.equal(workOf(lines, divided), 2);
-  const removed = change(lines, (text) => text.delete(127, 1));
-  assert.equal(workOf(lines, removed), 2);
+  const divided = change(manyLines, (text) => text.insert(1023, 'word'));
+  assert.equal(workOf(manyLines, divided), 2);
+  const removed = change(manyLines, (text) => text.delete(1023, 1));
+  assert.equal(workOf(manyLines, removed), 2);
 });
 
 await test('an edit that joins items counts', () => {
@@ -89,10 +90,10 @@ await test('an edit that joins items counts', () => {
   const text = doc.getText(noteTextRoot);
   text.insert(0, 'abc');
   text.delete(1, 1);
-  write(doc, 64);
+  write(doc, 512);
   const document = bytesOf(doc);
   const joined = change(document, (now) => {
-    now.delete(128, 2);
+    now.delete(1024, 2);
   });
   assert.equal(workOf(document, joined), 2);
 });
@@ -104,7 +105,7 @@ await test('an edit inside deleted text counts', () => {
   text.insert(0, 'abcd');
   const before = bytesOf(doc);
   text.delete(0, 4);
-  write(doc, 64);
+  write(doc, 512);
   const { own } = countWork(noLimit, () => {
     Y.applyUpdate(
       doc,
@@ -183,11 +184,13 @@ const refused = { ok: false, refusal: 'too-much-work' };
 
 function limitsOf(limits: Partial<WorkLimits>): WorkLimits {
   return {
+    total: 6000,
     update: 1000,
     large: 100,
     stored: 2000,
-    anyOrder: 2000,
     small: 700,
+    smallItems: 100,
+    items: 1000,
     ...limits,
   };
 }
@@ -211,6 +214,20 @@ function sharedNote() {
   return { document, letter, next: applied.value.document };
 }
 
+/** The loads that one save needs with these limits. */
+function loadsOf(
+  document: Uint8Array,
+  update: Uint8Array,
+  limits: WorkLimits,
+): number {
+  let loads = 0;
+  const onWork: WorkLimits['onWork'] = () => {
+    loads += 1;
+  };
+  assert.ok(saveUpdateWithin(document, update, { ...limits, onWork }).ok);
+  return loads;
+}
+
 await test('a note past the limit still takes a small edit', () => {
   const { document, letter, next } = sharedNote();
   const limits = limitsOf({ large: 500, small: 20 });
@@ -226,11 +243,45 @@ await test('a note past the limit still takes a small edit', () => {
 await test('the save that adds much is refused, not the letter after it', () => {
   const one = bytesOf(write(device(2), 30));
   const added = bytesOf(write(device(1), 30));
-  const limits = limitsOf({ small: 200, anyOrder: 800 });
-  assert.deepEqual(saveUpdateWithin(one, added, limits), refused);
-  assert.ok(saveUpdateWithin(one, added, { ...limits, anyOrder: 1000 }).ok);
+  const limits = limitsOf({ small: 20 });
+  assert.deepEqual(
+    saveUpdateWithin(one, added, { ...limits, large: 800 }),
+    refused,
+  );
+  assert.ok(saveUpdateWithin(one, added, { ...limits, large: 1000 }).ok);
   const { document, letter } = sharedNote();
   assert.ok(saveUpdateWithin(document, letter, limits).ok);
+});
+
+await test('a letter loads the note again only when it turns the order', () => {
+  const { document } = sharedNote();
+  const limits = limitsOf({ small: 20 });
+  const letterOf = (writer: number) =>
+    change(document, (text) => text.insert(0, 'x'), writer);
+  assert.equal(loadsOf(document, letterOf(0), limits), 1);
+  assert.equal(loadsOf(document, letterOf(1000), limits), 2);
+});
+
+await test('all loads of one save share a limit', () => {
+  const one = bytesOf(write(device(2), 30));
+  const added = bytesOf(write(device(1), 30));
+  const limits = limitsOf({ small: 20, large: 1000 });
+  assert.equal(loadsOf(one, added, limits), 3);
+  assert.deepEqual(
+    saveUpdateWithin(one, added, { ...limits, total: 800 }),
+    refused,
+  );
+});
+
+await test('a note with many items takes only small saves', () => {
+  const limits = limitsOf({ smallItems: 5, items: 60 });
+  const few = change(lines, (text) => text.insert(0, 'word'));
+  assert.ok(saveUpdateWithin(lines, few, limits).ok);
+  const many = change(lines, (text) => {
+    for (let line = 0; line < 6; line += 1) text.insert(0, 'a\n');
+  });
+  assert.deepEqual(saveUpdateWithin(lines, many, limits), refused);
+  assert.ok(saveUpdateWithin(lines, many, { ...limits, items: 80 }).ok);
 });
 
 await test('every step of a save tells its work', () => {

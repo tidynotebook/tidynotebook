@@ -11,21 +11,21 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   applyDocumentUpdate,
   countWork,
+  documentBounds,
   documentStateVector,
   encodeDocumentDelta,
   editDocumentRanges,
-  keepWrittenCharacter,
   observeDocument,
   observedCoverage,
   readDocumentText,
   replaceDocumentText,
   startDocument,
   writeWithin,
-  type AppliedDocument as WrittenDocument,
   type DocumentRefusal,
   type DocumentResult,
   type WorkCount,
   type WorkLimits,
+  type WrittenDocument,
 } from '@tidynotebook/note-document';
 import {
   fail,
@@ -52,11 +52,13 @@ function domainCode(refusal: DocumentRefusal): DomainErrorCode {
 
 /** The limits of work, in the unit of `countWork`. */
 export const documentWorkLimits: WorkLimits = {
-  update: 8_000_000,
+  total: 28_500_000,
+  update: 12_000_000,
   large: 8_000_000,
-  stored: 20_000_000,
-  anyOrder: 16_000_000,
+  stored: 14_000_000,
   small: 250_000,
+  smallItems: 1_000,
+  items: 500_000,
 };
 
 /** What each operation and each item of a document adds to a tally. */
@@ -91,21 +93,24 @@ function written(
   );
   if (!result.ok) return fail(domainCode(result.refusal));
   const { document, text } = result.value;
-  return ok({ bytes: document, text, state: observeDocument(document) });
+  const state = observeDocument(document);
+  if (state.byteLength > documentBounds.maxObservedBytes)
+    return fail('document_too_large');
+  return ok({ bytes: document, text, state });
 }
 
 /** Builds the document service of this deployment. */
 export function createDocumentService(): DocumentService {
   return {
     start: (text: string) => startDocument(text),
-    apply: (document, update, tally) =>
-      written(tally, () => applyDocumentUpdate(document, update)),
+    apply: (document, update, tally, slotsOf) =>
+      written(tally, () =>
+        applyDocumentUpdate(document, update, documentBounds, slotsOf),
+      ),
     replaceText: (document, text, tally) =>
       written(tally, () => replaceDocumentText(document, text)),
     editRanges: (document, edits, tally) =>
       written(tally, () => editDocumentRanges(document, edits)),
-    keepWrittenCharacter: (before, after, slots, tally) =>
-      written(tally, () => keepWrittenCharacter(before, after, slots)),
     observe: (document: Uint8Array) => observeDocument(document),
     stateVector: (document: Uint8Array) => documentStateVector(document),
     delta: (document: Uint8Array, stateVector: Uint8Array) =>
