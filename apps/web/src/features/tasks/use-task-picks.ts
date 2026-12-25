@@ -62,6 +62,14 @@ export function useTaskPicks(
         setKept(selectRange(selection, order, key, inOrder(from)));
     },
     all: () => setKept(selectAll(order)),
+    /**
+     * The tasks of a change that started from the selection and that are still
+     * in it. Another person can take one of them out of the list.
+     */
+    still: (started: readonly Task[]) =>
+      started.length > 1
+        ? started.filter((task) => selection.keys.has(taskKey(task)))
+        : started,
     /** Takes tasks out, also after the list drew again. */
     drop: (dropped: readonly Task[]) => {
       const gone = new Set(dropped.map(taskKey));

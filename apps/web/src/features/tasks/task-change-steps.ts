@@ -4,6 +4,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { currentTasks } from './current-tasks.ts';
+import { counted } from './lists.ts';
 import {
   focusOrHeading,
   pageHeading,
@@ -68,6 +69,23 @@ export async function openTasksNow(
   });
 }
 
+const occurrenceKey = (task: Task) => `${taskKey(task)} ${task.occurrenceId}`;
+
+/**
+ * The open tasks of these that are still on the same occurrence. A task that
+ * repeats is open again after its completion, so a press or a drag that
+ * started before it must not change the next occurrence.
+ */
+export async function openOccurrencesNow(
+  ports: TaskChangePorts,
+  tasks: readonly Task[],
+) {
+  const occurrences = new Set(tasks.map(occurrenceKey));
+  return (await openTasksNow(ports, tasks)).filter((task) =>
+    occurrences.has(occurrenceKey(task)),
+  );
+}
+
 /** Waits until the page shows the last write. */
 export async function shown(ports: TaskChangePorts) {
   await ports.lastRead.current;
@@ -126,9 +144,6 @@ export function focusKeeper(
     focusOrHeading(stays ?? next, heading);
   };
 }
-
-export const counted = (count: number) =>
-  count === 1 ? '1 task' : `${count} tasks`;
 
 /** Names the one task of a change, or counts the tasks of a larger one. */
 export const named = (

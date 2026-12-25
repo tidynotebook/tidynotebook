@@ -1,6 +1,7 @@
 import {
   memo,
   useRef,
+  type DragEvent,
   type MouseEvent,
   type PointerEvent,
   type RefObject,
@@ -53,6 +54,8 @@ export type RowActions = {
   /** Keeps the tab stop of the list on the row that last had the focus. */
   focused(key: string): void;
   copy(task: Task, opener: Element | null): Promise<void>;
+  /** Starts a drag of the task, or of the picked rows, to another day. */
+  drag(task: Task, transfer: DataTransfer): void;
   /** Asks for the new day of the task, beside its row. */
   reschedule(task: Task, opener: Element | null): void;
   prioritize(task: Task, priority: Task['priority']): Promise<void>;
@@ -89,11 +92,21 @@ function pickFromMenu(task: Task, run: RowActions) {
   requestAnimationFrame(() => row.focus({ preventScroll: true }));
 }
 
+/** The room for the header of a selection and the week, which stay on top. */
+function rowScrollMargin(list: string, picking: boolean) {
+  if (list === 'upcoming') return picking ? 'scroll-mt-48 ' : 'scroll-mt-32 ';
+  return picking ? 'scroll-mt-20 ' : '';
+}
+
 /** What a click and a tap on the row do, outside its own controls. */
 function useRowPresses(
   task: Task,
   actions: RefObject<RowActions>,
-  { editable, picking }: { editable: boolean; picking: boolean },
+  {
+    editable,
+    picking,
+    list,
+  }: { editable: boolean; picking: boolean; list: string },
 ) {
   const touch = useRef(false);
   const lastTap = useRef(-Infinity);
@@ -103,6 +116,7 @@ function useRowPresses(
       event.currentTarget,
     );
   return {
+    draggable: editable && list === 'upcoming',
     onPointerDown(event: PointerEvent<HTMLElement>) {
       touch.current = event.pointerType === 'touch';
     },
@@ -127,6 +141,12 @@ function useRowPresses(
       lastTap.current = touch.current && !edits ? event.timeStamp : -Infinity;
       if (edits) actions.current.edit(task, false);
       else actions.current.select(task, event.currentTarget);
+    },
+    onDragStart(event: DragEvent<HTMLElement>) {
+      if (event.target !== event.currentTarget) return;
+      // A finger swipes the row and scrolls the list.
+      if (touch.current) event.preventDefault();
+      else actions.current.drag(task, event.dataTransfer);
     },
     onDoubleClick(event: MouseEvent<HTMLElement>) {
       if (!opens(event) || rowClickPicks(event, picking, editable)) return;
@@ -182,7 +202,7 @@ export const TaskListRow = memo(function TaskListRow({
   const assigneeName = taskMemberName(assignee?.name ?? 'Assigned member');
   const editable = !readOnly && !completion && task.state === 'open';
   const key = task.workspaceId + task.id;
-  const presses = useRowPresses(task, actions, { editable, picking });
+  const presses = useRowPresses(task, actions, { editable, picking, list });
   function change(trigger: HTMLElement) {
     if (canComplete) void actions.current.complete(task, completion, trigger);
   }
@@ -197,8 +217,7 @@ export const TaskListRow = memo(function TaskListRow({
       tabIndex={tabStop ? 0 : -1}
       gap={3}
       className={
-        // The header stays over the rows while the person picks.
-        (picking ? 'scroll-mt-20 ' : '') +
+        rowScrollMargin(list, picking) +
         'group/item cursor-default touch-pan-y touch-pinch-zoom focus-visible:focus-outline-inset ' +
         rowClassName({
           density: 'task',

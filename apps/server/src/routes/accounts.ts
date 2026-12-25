@@ -123,6 +123,26 @@ function preferencesBody(
   };
 }
 
+async function storePreferences(
+  store: WorkspaceAdminStore,
+  request: FastifyRequest,
+): Promise<HandlerResult> {
+  const { actor } = requireActor(request);
+  const { body, query } = request;
+  if (!isPreferencesChange(body))
+    throw new ForbiddenError('The account settings are invalid.');
+  const shown = readProperty(query, 'accountId');
+  const shownAccountId = typeof shown === 'string' ? shown : actor.accountId;
+  const stored = unwrap(
+    await updatePreferences(store, actor, body, shownAccountId),
+  );
+  return {
+    status: 200,
+    mediaType: jsonMediaType,
+    body: preferencesBody(stored),
+  };
+}
+
 /** Reads one colour group of a validated palette of a request body. */
 function colourGroup(value: unknown): Readonly<Record<string, string>> {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
@@ -390,20 +410,7 @@ export function createAccountHandlers(
       return { status: 200, mediaType: jsonMediaType, body: { revoked } };
     },
 
-    updatePreferences: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
-      const body = request.body;
-      if (!isPreferencesChange(body))
-        throw new ForbiddenError('The account settings are invalid.');
-      const stored = unwrap(
-        await updatePreferences(store, resolved.actor, body),
-      );
-      return {
-        status: 200,
-        mediaType: jsonMediaType,
-        body: preferencesBody(stored),
-      };
-    },
+    updatePreferences: (request) => storePreferences(store, request),
 
     importTheme: async (request): Promise<HandlerResult> => {
       const resolved = requireActor(request);

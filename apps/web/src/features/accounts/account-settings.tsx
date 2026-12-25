@@ -103,7 +103,6 @@ import {
   listSessions,
   revokeOtherSessions,
   revokeSession,
-  updatePreferences,
   updateProfile,
   type AccountSession,
 } from '@tidynotebook/api-client';
@@ -111,6 +110,7 @@ import {
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
 import { useSession, useSpellCheck } from '../../app/session.ts';
+import { changePreferences } from '../../app/shown-account.ts';
 import { useWorkspace } from '../../app/workspace.ts';
 import { profileNameProblem, storageLine } from '../../lib/accounts.ts';
 import { monthNotices, transferUsage } from '../../lib/monthly-limits.ts';
@@ -218,7 +218,7 @@ function SpellCheckSettings(): ReactNode {
     /** Ignore stale replies so a slow write cannot undo a later selection. */
     async function write(): Promise<void> {
       try {
-        const result = await updatePreferences({ body: { spellCheck: next } });
+        const result = await changePreferences({ spellCheck: next });
         if (current !== lastChange.current) return;
         if (result.data === undefined)
           setProblem('The spell check did not change. Try again.');

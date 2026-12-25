@@ -20,6 +20,12 @@ export const returnParameter = 'next';
 /** Where sign-in goes when the return names no safe path. */
 const home = '/';
 
+/**
+ * The pages whose hash holds words of the person. A browser keeps a hash to
+ * itself, and a query goes to the server, so these words never go into one.
+ */
+const pageWithPrivateHash = /^\/w\/[^/]+\/(?:search|tags)\/?$/i;
+
 /** Whether one character is a control character of ASCII. */
 function isControlCharacter(character: string): boolean {
   const code = character.charCodeAt(0);
@@ -34,7 +40,8 @@ function isControlCharacter(character: string): boolean {
  * reads a backslash as a slash and drops a tab or a line break, so a value
  * with either could become `//host`, and such a value is refused whole. A
  * path to the sign-in screen itself goes to the root, so a return never
- * loops. Any other value, and no value, answers the root.
+ * loops. Any other value, and no value, answers the root. The hash of the
+ * search page and of the tags page goes, so sign-in opens the empty page.
  */
 export function returnAddress(raw: string | null): string {
   if (raw === null || !raw.startsWith('/')) return home;
@@ -42,6 +49,7 @@ export function returnAddress(raw: string | null): string {
   if (Array.from(raw).some(isControlCharacter)) return home;
   const path = raw.split(/[?#]/, 1)[0] ?? '';
   if (path === signInRoute || path.startsWith(`${signInRoute}/`)) return home;
+  if (pageWithPrivateHash.test(path)) return raw.split('#', 1)[0] ?? home;
   return raw;
 }
 

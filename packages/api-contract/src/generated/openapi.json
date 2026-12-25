@@ -1196,6 +1196,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/ShownAccount"
           }
         ],
         "requestBody": {
@@ -11235,6 +11238,17 @@
         "style": "form",
         "explode": true,
         "description": "Continue after the last account identifier of the previous page.",
+        "schema": {
+          "$ref": "#/components/schemas/Uuid"
+        }
+      },
+      "ShownAccount": {
+        "name": "accountId",
+        "in": "query",
+        "required": false,
+        "style": "form",
+        "explode": true,
+        "description": "The account whose settings the device shows. The request is refused when the session belongs to another account, for example because another tab signed in to it. A client that keeps no settings can leave it out.",
         "schema": {
           "$ref": "#/components/schemas/Uuid"
         }
