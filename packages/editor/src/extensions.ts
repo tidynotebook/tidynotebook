@@ -57,6 +57,7 @@ import { choicesAsOwnSteps } from './completion-step.ts';
 import { enterAfterFullTag, tagCompletion } from './note-tags.ts';
 import { caretInView } from './caret-in-view.ts';
 import { tableGridEditing } from './table-grid.ts';
+import { tableLineKeys } from './table-line-keys.ts';
 
 /** Opens the find panel with its replace field. */
 export const openFindAndReplace = openReplacePanel;
@@ -119,6 +120,7 @@ export function editorCommands(): Extension {
     // A table is a grid over its text: the caret stays in a cell, and the
     // edit of a person keeps the pipes of the table.
     tableGridEditing(),
+    tableLineKeys,
     // A caret never rests in a drawn bullet or task box. The filters run from
     // the last one registered, so this one runs before the table filter and a
     // caret it moves into a table still lands in a cell.
