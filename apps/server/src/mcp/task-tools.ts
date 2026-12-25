@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { compileSchema, type OperationId } from '@tidynotebook/api-contract';
 import type { Tool } from '@modelcontextprotocol/server';
 import { taskListSorts, workspaceRoles } from '@tidynotebook/core';
-import { toolMutationId } from './mutation-id.ts';
+import { reusedRequestMessage, toolMutationId } from './mutation-id.ts';
 import {
   alternativesOf,
   cursorSchema,
@@ -475,8 +475,7 @@ function taskWriteTool(
 }
 
 function taskError(code: unknown): string {
-  if (code === 'mutation_reused')
-    return 'This request ID was already used for different input. Use a new request ID for a different change.';
+  if (code === 'mutation_reused') return reusedRequestMessage;
   if (code === 'forbidden' || code === 'not_found')
     return 'The task or workspace is unavailable. Check your access.';
   return 'The task request is invalid. Check the field names, values and date formats.';

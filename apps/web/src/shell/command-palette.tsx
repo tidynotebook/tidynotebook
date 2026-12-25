@@ -81,6 +81,8 @@ type PaletteProps = {
   readonly store: LocalStore | null;
   readonly accountId: string | null;
   readonly frame: PaletteFrame;
+  /** The action whose step the palette opens with, or `null` for the list. */
+  readonly step: string | null;
 };
 
 /**
@@ -196,6 +198,7 @@ function PaletteDialog({
   store,
   accountId,
   frame,
+  step: firstStep,
   closeThen,
   onClose,
 }: PaletteProps & {
@@ -222,7 +225,7 @@ function PaletteDialog({
   // The action whose choices the palette lists, by its identifier, so the
   // step reads the newest choices of that action at every render: the list
   // can still be loading when the step opens.
-  const [stepId, setStepId] = useState<string | null>(null);
+  const [stepId, setStepId] = useState(firstStep);
   const stepAction = actions.find((action) => action.id === stepId) ?? null;
   const step = stepAction?.pick ?? null;
   // The choices are built once for each step that opens, and again only when
@@ -280,8 +283,7 @@ function PaletteDialog({
       return;
     }
     if (row.kind === 'note') {
-      const { fileId } = row.match;
-      closeThen(() => void navigate(`/w/${workspaceId}/notes/${fileId}`));
+      note.open(row.match);
       return;
     }
     if (row.kind === 'filter') {
@@ -313,13 +315,11 @@ function PaletteDialog({
     } else closeThen(action.run);
   };
   const more = (row: Row | undefined): boolean => {
-    if (row?.kind === 'filter') {
-      run(row);
-      return true;
-    }
-    if (row?.kind !== 'note') return false;
-    note.list(row.match);
-    inputRef.current?.focus();
+    if (row?.kind === 'filter') run(row);
+    else if (row?.kind === 'note') {
+      note.list(row.match);
+      inputRef.current?.focus();
+    } else return false;
     return true;
   };
   // The rows keep one handler for the whole open, so a row that did not

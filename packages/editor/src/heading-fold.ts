@@ -12,6 +12,7 @@ import {
   syntaxTreeAvailable,
 } from '@codemirror/language';
 import {
+  Annotation,
   EditorSelection,
   EditorState,
   StateEffect,
@@ -282,6 +283,9 @@ const endOfFoldedHeading = EditorState.transactionFilter.of((transaction) => {
     : transaction;
 });
 
+/** Marks a change that removes text which is safe in another note. */
+export const textIsKept = Annotation.define<true>();
+
 /**
  * A deletion or new words do not take a closed section that nobody sees, with a
  * selection or with a key such as "delete to the end of the line". The first try
@@ -296,6 +300,7 @@ const openBeforeDeletion = EditorState.transactionFilter.of((transaction) => {
   const { changes, docChanged, startState } = transaction;
   if (
     !docChanged ||
+    transaction.annotation(textIsKept) === true ||
     transaction.isUserEvent('input.type.compose') ||
     !(transaction.isUserEvent('delete') || transaction.isUserEvent('input'))
   )

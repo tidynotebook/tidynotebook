@@ -283,7 +283,9 @@ packageExtensionsChecksum: sha256-jJLGXPWd/BZN+myx9xILipK1xrrAGeXRn2paqQDDu5w=
 
 patchedDependencies:
   mermaid@12.4.1: 513693d6f689c6d89194faf7fb1d401a38276711747cf63cdfc073b96ec92276
+  micromark-util-edit-map@1.0.0: cab5c01bbdeeb1fa2497d532589622f0266c12d3830b29f993ea74092e171d49
   micromark@4.0.3: 6d5c0b5926a0654dd9f759d28c3e3deaf68f44132b970d5561c22385e2566d3c
+  unist-util-visit-parents@6.1.0: 0283373f722f2cccbb985d875b1e60b05c75f6a426a86bdd0a187bae159cbc62
   y-codemirror.next@0.3.6: 4b0ad3230282132be0a9578e5642d7aa57119418f40ec78eed5baa4d1d55c16b
 
 importers:
@@ -6861,7 +6863,7 @@ snapshots:
       '@types/mdast': 4.0.4
       escape-string-regexp: 5.0.0
       unist-util-is: 6.0.1
-      unist-util-visit-parents: 6.1.0
+      unist-util-visit-parents: 6.1.0(patch_hash=0283373f722f2cccbb985d875b1e60b05c75f6a426a86bdd0a187bae159cbc62)
 
   mdast-util-from-markdown@2.1.0:
     dependencies:
@@ -7030,7 +7032,7 @@ snapshots:
       micromark-util-character: 2.1.1
       micromark-util-chunked: 2.0.1
       micromark-util-classify-character: 2.0.1
-      micromark-util-edit-map: 1.0.0
+      micromark-util-edit-map: 1.0.0(patch_hash=cab5c01bbdeeb1fa2497d532589622f0266c12d3830b29f993ea74092e171d49)
       micromark-util-html-tag-name: 2.0.1
       micromark-util-normalize-identifier: 2.0.1
       micromark-util-resolve-all: 2.0.1
@@ -7181,7 +7183,7 @@ snapshots:
       micromark-util-decode-numeric-character-reference: 2.0.2
       micromark-util-symbol: 2.0.1
 
-  micromark-util-edit-map@1.0.0:
+  micromark-util-edit-map@1.0.0(patch_hash=cab5c01bbdeeb1fa2497d532589622f0266c12d3830b29f993ea74092e171d49):
     dependencies:
       micromark-util-types: 2.0.3
 
@@ -7226,7 +7228,7 @@ snapshots:
       micromark-util-chunked: 2.0.1
       micromark-util-combine-extensions: 2.0.1
       micromark-util-decode-numeric-character-reference: 2.0.2
-      micromark-util-edit-map: 1.0.0
+      micromark-util-edit-map: 1.0.0(patch_hash=cab5c01bbdeeb1fa2497d532589622f0266c12d3830b29f993ea74092e171d49)
       micromark-util-encode: 2.0.1
       micromark-util-normalize-identifier: 2.0.1
       micromark-util-resolve-all: 2.0.1
@@ -7793,7 +7795,7 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
-  unist-util-visit-parents@6.1.0:
+  unist-util-visit-parents@6.1.0(patch_hash=0283373f722f2cccbb985d875b1e60b05c75f6a426a86bdd0a187bae159cbc62):
     dependencies:
       '@types/unist': 3.0.3
       unist-util-is: 6.0.1
@@ -7802,7 +7804,7 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
       unist-util-is: 6.0.1
-      unist-util-visit-parents: 6.1.0
+      unist-util-visit-parents: 6.1.0(patch_hash=0283373f722f2cccbb985d875b1e60b05c75f6a426a86bdd0a187bae159cbc62)
 
   util-deprecate@1.0.2: {}
 

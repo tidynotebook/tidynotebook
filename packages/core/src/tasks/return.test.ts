@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { editedAfterCompletion } from './completion-events.ts';
 import { reopenTask } from './lifecycle.ts';
 import type { Task, TaskCompletion } from './model.ts';
 import { followingOccurrenceId } from './occurrence.ts';
@@ -588,4 +589,118 @@ await test('the server records a device that knew more, also when nothing change
     ctx,
   );
   assert.ok(again.kind === 'merged' && !again.isRecorded);
+});
+
+const plants = '- [ ] Fill the can\n- [ ] Water';
+const checked = '- [x] Fill the can\n- [ ] Water';
+const done = held({
+  repeat: weekly,
+  description: plants,
+  due: { date: '2026-12-08' },
+  occurrenceId: second,
+});
+const undo = (value: Task, row: TaskCompletion, edits: readonly string[]) =>
+  reopenTask(
+    value,
+    row,
+    row.id,
+    'owner',
+    editedAfterCompletion(
+      [
+        { command: 'return', edited: edits, added: [], kept: [], removed: [] },
+        { command: 'complete', edited: [], added: [], kept: [], removed: [] },
+      ],
+      row.id,
+    ),
+  );
+
+await test('an undo after a title came back puts the date and the checks back', () => {
+  const row = completion('c', first, { checkedSteps: [0] });
+  const title = returned(
+    { title: 'Water all plants', completions: [row] },
+    done,
+  );
+  const merged = merge(title, server(done, [], [row]));
+  assert.equal(merged.task.title, 'Water all plants');
+  assert.ok(merged.changed.includes('due'));
+  assert.deepEqual(merged.edited, []);
+  const open = undo(merged.task, row, merged.edited);
+  assert.ok(open.kind === 'reopened');
+  assert.deepEqual(open.task.due, { date: '2026-12-01' });
+  assert.equal(open.task.description, checked);
+  const later = merge(title, givenBack(done, 5, [row]));
+  assert.deepEqual(later.edited, []);
+});
+
+await test('a return names the date and the text that a person edited', () => {
+  const row = completion('c', first, { checkedSteps: [0] });
+  const names = (change: Partial<ReturnedTask>, rows = [row]) =>
+    merge(
+      returned({ completions: [row], ...change }, done),
+      server(done, [], rows),
+    ).edited;
+  assert.deepEqual(names({ due: { date: '2026-12-30' } }), ['due']);
+  assert.deepEqual(names({ description: checked }), ['description']);
+  assert.deepEqual(names({ description: 'Water' }), ['description']);
+  // A completion that comes with the return moved the date and the checks.
+  const before = held({ repeat: weekly, description: checked });
+  const moved = merge(returned({ completions: [row] }, done), server(before));
+  assert.deepEqual(moved.added.length, 1);
+  assert.deepEqual(moved.edited, []);
+  const back = merge(
+    returned({ reopened: [row.id], knownFor: 1 }, before),
+    server(done, [], [row]),
+  );
+  assert.deepEqual(back.removed, [row]);
+  assert.deepEqual(back.edited, []);
+});
+
+await test('the newest completion of a completed to-do wins in each order', () => {
+  const old = completion('c', first, {
+    completedAt: '2026-12-02T08:00:00.000Z',
+  });
+  const last = completion('d', first, {
+    completedAt: '2026-12-03T08:00:00.000Z',
+  });
+  const completed = held({ state: 'completed' });
+  const early = returned({ revision: 4, completions: [old] }, completed);
+  const late = returned(
+    { revision: 6, completions: [last], reopened: [old.id] },
+    completed,
+  );
+  const one = merge(early, server(held()));
+  const two = merge(late, givenBack(one.task, 4, one.added));
+  assert.deepEqual(two.removed, one.added);
+  assert.deepEqual(
+    two.added.map(({ id: row, completedAt }) => [row, completedAt]),
+    [[last.id, last.completedAt]],
+  );
+  const first2 = merge(late, server(held()));
+  const again = merge(early, givenBack(first2.task, 6, first2.added));
+  assert.deepEqual([again.added, again.removed], [[], []]);
+  // The backup can have the older completion too.
+  const kept = merge(late, server(completed, [], [old]));
+  assert.deepEqual(kept.removed, [old]);
+  assert.equal(kept.added[0]?.id, last.id);
+});
+
+await test('a completion gets the checks that an older app did not send', () => {
+  const bare = completion('c', first);
+  const row = { ...bare, checkedSteps: [0] };
+  const item = returned({ revision: 5, completions: [row] }, done);
+  const merged = merge(item, givenBack(done, 6, [bare]));
+  assert.deepEqual(merged.filled, [row]);
+  assert.deepEqual(merge(item, givenBack(done, 6, [row])).filled, []);
+  assert.deepEqual(merge(item, server(done, [], [bare])).filled, []);
+  const byMia = givenBack(done, 6, [{ ...bare, completedBy: mia }]);
+  assert.deepEqual(merge(item, byMia).filled, []);
+});
+
+await test('a completion that the device has stays, also when it is named as taken back', () => {
+  const row = completion('c', first, { completedBy: mia });
+  const merged = merge(
+    returned({ completions: [row], reopened: [row.id] }, done),
+    server(done, [], [row]),
+  );
+  assert.deepEqual([merged.added, merged.removed], [[], []]);
 });

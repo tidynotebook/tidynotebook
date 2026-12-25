@@ -92,6 +92,10 @@ export type TaskMerge =
       readonly added: readonly TaskCompletion[];
       /** The completions that the person took back before the loss. */
       readonly removed: readonly TaskCompletion[];
+      /** The completions of the server that get the checks of their steps. */
+      readonly filled: readonly TaskCompletion[];
+      /** The date and the text, when an edit of the person changed the value. */
+      readonly edited: readonly ('due' | 'description')[];
     };
 
 export type TaskReturnResult = {
@@ -350,7 +354,56 @@ export function mergeReturnedTask(
     isRecorded,
     added,
     removed,
+    filled: filledCompletions(returned, held, removed, ctx.accountId),
+    edited: editedFields(before, merged, added, removed),
   };
+}
+
+/**
+ * The fields that have another value because of an edit. A completion moves the
+ * date and removes the checks, and taking it back does the opposite.
+ */
+function editedFields(
+  before: Task,
+  after: Task,
+  added: readonly TaskCompletion[],
+  removed: readonly TaskCompletion[],
+): readonly ('due' | 'description')[] {
+  const wordsOf = ({ description }: Task) =>
+    uncheckSteps(description).description;
+  const isMoved =
+    added.length > 0 || removed.some(({ due }) => isSame(due, after.due));
+  const hasOtherChecksOnly =
+    added.length + removed.length > 0 && wordsOf(before) === wordsOf(after);
+  return [
+    ...(isMoved || isSame(before.due, after.due) ? [] : ['due' as const]),
+    ...(hasOtherChecksOnly || before.description === after.description
+      ? []
+      : ['description' as const]),
+  ];
+}
+
+/**
+ * An older app gives a completion back without the checks of its steps. A new
+ * row names its sender, so only the same person can fill them in later.
+ */
+function filledCompletions(
+  returned: ReturnedTask,
+  held: HeldTask | null,
+  removed: readonly TaskCompletion[],
+  accountId: string,
+): readonly TaskCompletion[] {
+  const sent = new Map(returned.completions.map((row) => [row.id, row]));
+  return (held?.completions ?? []).flatMap((row) => {
+    const checkedSteps = sent.get(row.id)?.checkedSteps;
+    return checkedSteps &&
+      !row.checkedSteps &&
+      row.completedBy === accountId &&
+      held?.returnedCompletions.has(row.id) &&
+      !removed.includes(row)
+      ? [{ ...row, checkedSteps }]
+      : [];
+  });
 }
 
 /**
@@ -359,8 +412,8 @@ export function mergeReturnedTask(
  * A to-do that stays open on the date of the server gets no completion of that
  * date or of a later one, or a date would be completed two times. A device that
  * knows more than the ones before it also takes back their completions that it
- * does not have. The completion of a completed to-do stays, because no list
- * shows such a to-do without it.
+ * does not have. The completion of a completed to-do stays when the device sends
+ * no other one for that date, because no list shows such a to-do without it.
  */
 function mergedCompletions(
   returned: ReturnedTask,
@@ -378,14 +431,24 @@ function mergedCompletions(
     due !== null &&
     due.date >= task.due.date;
   const sentIds = new Set(returned.completions.map(({ id }) => id));
-  const reopened = new Set(returned.reopened);
+  const sentOccurrences = new Set(
+    returned.completions.map(({ occurrenceId }) => occurrenceId),
+  );
+  const reopened = new Set(returned.reopened.filter((id) => !sentIds.has(id)));
   const knownAt = ctx.now.getTime() - returned.knownFor;
   const knowsMore = before !== null && returned.revision > before.knownRevision;
   const isTakenBack = ({ id, occurrenceId, completedAt }: TaskCompletion) => {
-    if (task.state === 'completed' && occurrenceId === task.occurrenceId)
+    const isReplaced = sentOccurrences.has(occurrenceId);
+    if (
+      task.state === 'completed' &&
+      occurrenceId === task.occurrenceId &&
+      !isReplaced
+    )
       return false;
     if (knowsMore && !sentIds.has(id) && before.returnedCompletions.has(id))
-      return returned.completions.length < returnedCompletionLimit;
+      return (
+        isReplaced || returned.completions.length < returnedCompletionLimit
+      );
     return (
       hasSchedule &&
       (isOfOpen(occurrenceId) ||

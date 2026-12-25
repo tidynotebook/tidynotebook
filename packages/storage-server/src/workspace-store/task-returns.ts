@@ -3,9 +3,10 @@
  *
  * `mergeReturnedTask` decides what each to-do becomes. The event of a return
  * has the time of the server. After the names of the changed fields it keeps an
- * object with the revision that the device knew and the completions that it
- * added and removed. Other readers look for names only, and pass over the object. So the
- * device that knew more wins over another one, whichever comes first.
+ * object with the revision that the device knew, the completions that it added
+ * and removed, and the fields that got another value. Other readers look for
+ * names only, and pass over the object. So the device that knew more wins over
+ * another one, whichever comes first.
  */
 import {
   authorize,
@@ -197,10 +198,11 @@ async function writeEvents(
     readonly knownRevision: number;
     readonly completionIds: readonly string[];
     readonly removedIds: readonly string[];
+    readonly edited: readonly string[];
   },
 ): Promise<void> {
   const { db, actor, workspaceId } = ctx;
-  const { knownRevision, completionIds, removedIds } = event;
+  const { knownRevision, completionIds, removedIds, edited } = event;
   const shared = {
     workspaceId,
     taskId: task.id,
@@ -220,7 +222,7 @@ async function writeEvents(
       ...shared,
       changedFields: [
         ...event.changed,
-        { knownRevision, completionIds, removedIds },
+        { knownRevision, completionIds, removedIds, edited },
       ],
       revision: task.revision,
       command: 'return',
@@ -344,7 +346,11 @@ async function takeBack(
     )
   )
     throw new RefusedReturn();
-  for (const completion of added)
+  // The database lets nobody change a completion, so a new row takes its place.
+  for (const completion of merge.filled)
+    await removeCompletion(ctx, completion);
+  const filled = await writeCompletions(ctx, taskId, merge.filled);
+  for (const completion of [...added, ...filled])
     records.push({ kind: 'task_completion', completion });
   if (isRecorded)
     await writeEvents(ctx, task, {
@@ -354,6 +360,7 @@ async function takeBack(
       knownRevision: returned.revision,
       completionIds: added.map(({ id }) => id),
       removedIds: removed.map(({ id }) => id),
+      edited: merge.edited,
     });
   const stored = await storedTask(ctx, taskId, task);
   if (isRecorded) records.push({ kind: 'task', task: stored });

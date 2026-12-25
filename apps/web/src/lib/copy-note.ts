@@ -24,6 +24,9 @@ export const copyNoteMessages = {
 /** How long the sentence of a copy stays on the screen. */
 export const copyNoticeMs = 4000;
 
+/** A message with a note to open stays longer. */
+export const movedNoticeMs = 8000;
+
 /**
  * Copies the whole text of one note and answers the sentence of the result.
  *

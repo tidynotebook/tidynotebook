@@ -17,3 +17,9 @@ export function retainInviteSeatQuote(
     ? null
     : quote;
 }
+
+export function invitations(count: number, state = ''): string {
+  return [count, state, count === 1 ? 'invitation' : 'invitations']
+    .filter((part) => part !== '')
+    .join(' ');
+}

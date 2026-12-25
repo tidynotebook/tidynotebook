@@ -6,7 +6,12 @@ import {
   blockRows,
 } from './block-rows.ts';
 
-const nothing = { copy: () => {}, duplicate: () => {}, delete: () => {} };
+const nothing = {
+  copy: () => {},
+  duplicate: () => {},
+  move: () => {},
+  delete: () => {},
+};
 const labels = (canDuplicate: boolean, readOnly: boolean): readonly string[] =>
   blockRows({ noun: 'section', canDuplicate }, readOnly, nothing).map(
     ({ label }) => label,
@@ -16,9 +21,14 @@ await test('the rows name what an action takes', () => {
   assert.deepEqual(labels(true, false), [
     'Copy section',
     'Duplicate section',
+    'Move section to a new note',
     'Delete section',
   ]);
-  assert.deepEqual(labels(false, false), ['Copy section', 'Delete section']);
+  assert.deepEqual(labels(false, false), [
+    'Copy section',
+    'Move section to a new note',
+    'Delete section',
+  ]);
 });
 
 await test('a person who only reads can copy and change nothing', () => {
@@ -26,11 +36,11 @@ await test('a person who only reads can copy and change nothing', () => {
 });
 
 await test('the palette does not propose the deletion by itself', () => {
-  const [, , last] = blockRows(
+  const last = blockRows(
     { noun: 'block', canDuplicate: true },
     false,
     nothing,
-  );
+  ).at(-1);
   assert.equal(last?.careful, true);
 });
 

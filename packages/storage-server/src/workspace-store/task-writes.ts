@@ -7,11 +7,13 @@ import {
   completionAdvancedDeadline,
   completionFields,
   createTask,
+  editedAfterCompletion,
   fail,
   floatingTimeAt,
   ok,
   reopenTask,
   replayedOutcome,
+  type CompletionEvent,
   type Role,
   type Task,
   type TaskCompletion,
@@ -77,32 +79,31 @@ export async function taskWithSourceKey(
   return result.rows[0]?.task;
 }
 
-async function editedAfterCompletion(ctx: RepositoryContext, taskId: string) {
-  // A reopen removes the latest completion. In reverse revision order, each
-  // reopen cancels a complete before the query reaches the remaining ones. A
-  // return with completions counts as their completes, and any other return as
-  // an edit.
-  const result = await ctx.client.query(
-    `with history as (
-       select revision, command, changed_fields,
-         sum(case command when 'complete' then 1 when 'reopen' then -1 when 'return'
-             then jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].completionIds'))
-                - jsonb_array_length(jsonb_path_query_first(changed_fields, '$[*].removedIds')) else 0 end)
-           over (order by revision desc) as remaining
-       from task_events where workspace_id=$1 and task_id=$2
-         and (command in ('complete','reopen','return') or (command='edit' and changed_fields ?| array['due','description']))
-     ), latest as (
-       select coalesce(max(revision) filter (where command in ('complete','return') and remaining>0),0) as completed from history
-     ) select coalesce(bool_or(changed_fields ? 'due'),false) as due,
-              coalesce(bool_or(changed_fields ? 'description'),false) as description
-       from history, latest where command in ('edit','return') and revision > completed`,
-    [ctx.workspaceId, taskId],
+/** Which fields a person edited after the latest completion of the to-do. */
+async function editsAfter(
+  { client, workspaceId }: RepositoryContext,
+  { id, taskId }: TaskCompletion,
+) {
+  const { rows } = await client.query<CompletionEvent>(
+    `select e.command,
+            coalesce(fact.value->'edited', (select coalesce(jsonb_agg(name), '[]')
+              from jsonb_array_elements_text(e.changed_fields) name
+             where e.command = 'edit' and name in ('due','description'))) as edited,
+            coalesce(fact.value->'completionIds', '[]') as added,
+            coalesce(fact.value->'removedIds', '[]') as removed,
+            (select coalesce(jsonb_agg(c.id), '[]') from task_completions c
+              where c.workspace_id = e.workspace_id and c.task_id = e.task_id
+                and fact.value->'completionIds' ? c.id::text) as kept
+       from task_events e
+       cross join lateral (select jsonb_path_query_first(
+         e.changed_fields, '$[*] ? (@.type() == "object")') as value) fact
+      where e.workspace_id = $1 and e.task_id = $2
+        and (e.command in ('complete','reopen','return')
+          or (e.command = 'edit' and e.changed_fields ?| array['due','description']))
+      order by e.revision desc`,
+    [workspaceId, taskId],
   );
-  const edited = result.rows[0];
-  return {
-    due: edited?.due === true,
-    description: edited?.description === true,
-  };
+  return editedAfterCompletion(rows, id);
 }
 
 async function nextChange(
@@ -213,7 +214,7 @@ async function nextChange(
     const edited =
       completion?.id === command.completionId &&
       (completion.checkedSteps || completionAdvancedDeadline(task, completion))
-        ? await editedAfterCompletion(ctx, taskId)
+        ? await editsAfter(ctx, completion)
         : {};
     outcome = reopenTask(task, completion, command.completionId, role, edited);
   } else {

@@ -11,8 +11,8 @@ import {
   archiveBytesAllowed,
   archiveEntriesAllowed,
   archiveExpansionAllowed,
+  crc32,
 } from '@tidynotebook/core';
-import { crc32 } from './crc32.ts';
 
 export type ZipEntry = {
   readonly path: string;
