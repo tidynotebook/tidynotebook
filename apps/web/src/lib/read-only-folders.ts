@@ -30,6 +30,12 @@ export function folderAppAccess(
     : { kind: 'write' };
 }
 
+/** What the switch of a folder shows: the new state while the server answers. */
+export const showsReadOnly = (
+  { kind }: FolderAppAccess,
+  busy: boolean,
+): boolean => (kind !== 'write') !== busy;
+
 /** Whether apps can only read a folder, by its own mark or one above it. */
 export const isReadOnly = (
   marks: readonly ReadOnlyFolder[],

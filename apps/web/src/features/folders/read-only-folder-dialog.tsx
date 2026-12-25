@@ -9,7 +9,7 @@ import {
   Switch,
 } from '@tidynotebook/ui';
 import { baseNameOf } from '../../lib/note-name.ts';
-import { folderAppAccess } from '../../lib/read-only-folders.ts';
+import { folderAppAccess, showsReadOnly } from '../../lib/read-only-folders.ts';
 import { useReadOnlyFolders } from './use-read-only-folders.ts';
 
 /** Sets if apps can change the notes of one folder. */
@@ -24,7 +24,7 @@ export function ReadOnlyFolderDialog({
   readonly workspaceId: string;
   readonly folder: string;
 }): ReactNode {
-  const { folders, problem, canReload, reload, add, remove } =
+  const { folders, problem, canReload, busy, reload, add, remove } =
     useReadOnlyFolders(workspaceId);
   const access = folders === null ? null : folderAppAccess(folders, folder);
   return (
@@ -46,7 +46,7 @@ export function ReadOnlyFolderDialog({
             contentEdge
             label="AI apps can only read"
             hint="Connected apps and API keys can still read these notes. They cannot change, move or delete them."
-            checked={access.kind !== 'write'}
+            checked={showsReadOnly(access, busy)}
             disabled={access.kind === 'marked-above'}
             onChange={(readOnly) =>
               void (readOnly ? add(folder) : remove(folder))
@@ -65,8 +65,8 @@ export function ReadOnlyFolderDialog({
             Try again
           </Button>
         ) : null}
-        <Button variant="primary" onClick={onClose}>
-          Done
+        <Button variant="primary" disabled={busy} onClick={onClose}>
+          {busy ? 'Saving' : 'Done'}
         </Button>
       </DialogFooter>
     </Dialog>
