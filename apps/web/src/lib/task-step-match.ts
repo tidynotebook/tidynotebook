@@ -3,7 +3,7 @@
  * check mark and typed words all use this one answer, so a change goes to the
  * step that the person sees.
  */
-import { stepLine } from './task-step-count.ts';
+import { stepLine } from '@tidynotebook/core';
 
 type Line = {
   /** The same for two lines that say the same, checked or not. */

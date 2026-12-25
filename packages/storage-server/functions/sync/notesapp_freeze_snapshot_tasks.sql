@@ -11,7 +11,8 @@ AS $function$
       'completions',coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id',c.id,'workspaceId',c.workspace_id,'taskId',c.task_id,'occurrenceId',c.occurrence_id,
         'due',CASE WHEN c.due_date IS NOT NULL THEN jsonb_strip_nulls(jsonb_build_object('date',c.due_date,'time',c.due_time)) END,
-        'completedAt',c.completed_at,'completedBy',c.completed_by) ORDER BY c.completed_at,c.id)
+        'completedAt',c.completed_at,'completedBy',c.completed_by)
+        || CASE WHEN c.checked_steps IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('checkedSteps',c.checked_steps) END ORDER BY c.completed_at,c.id)
         FROM public.task_completions c WHERE c.workspace_id=t.workspace_id AND c.task_id=t.id
         AND c.completed_at >= p_cutoff),'[]'::jsonb))
   FROM public.snapshots s CROSS JOIN LATERAL public.notesapp_snapshot_tasks(s.workspace_id,p_cutoff) t

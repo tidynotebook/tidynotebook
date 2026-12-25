@@ -3,6 +3,7 @@ import type { Task, TaskCompletion } from './model.ts';
 import { nextOccurrence } from './repeat.ts';
 import { followingOccurrenceId } from './occurrence.ts';
 import type { CompletionChange } from './lifecycle.ts';
+import { uncheckSteps } from './steps.ts';
 
 export function completeTask(
   task: Task,
@@ -33,17 +34,22 @@ export function completeTask(
     task.repeat &&
     task.due &&
     nextOccurrence(task.repeat, task.due.date, input.today);
-  if (next && task.due)
+  if (next && task.due) {
+    const { description, checked } = uncheckSteps(task.description);
     return {
       kind: 'completed',
-      completion,
+      completion: checked.length
+        ? { ...completion, checkedSteps: checked }
+        : completion,
       task: {
         ...task,
+        description,
         revision: task.revision + 1,
         due: { ...task.due, date: next },
         occurrenceId: followingOccurrenceId(task.occurrenceId, next),
       },
     };
+  }
   return {
     kind: 'completed',
     completion,
