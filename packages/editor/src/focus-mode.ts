@@ -21,6 +21,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
+import { isTaskToggle } from './commands.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
 
 /** The block of the note at a position, or null on an empty line. */
@@ -28,14 +29,17 @@ function blockAround(
   state: EditorState,
   position: number,
   side: -1 | 1,
-): SyntaxNode | null {
+): PreviewRange | null {
+  let block: SyntaxNode | null = null;
   let node: SyntaxNode = syntaxTree(state).resolve(position, side);
-  while (node.parent !== null) {
+  // The outermost one counts: the properties hold a document of their own.
+  for (; node.parent !== null; node = node.parent)
     if (node.parent.name === 'Document' && node.name !== 'Document')
-      return node;
-    node = node.parent;
-  }
-  return null;
+      block = node;
+  // The properties end after the line break of their last line.
+  return block?.name === 'Frontmatter'
+    ? { from: block.from, to: block.to - 1 }
+    : block;
 }
 
 /** The lines that stay in the usual color: the blocks of the selection. */
@@ -101,12 +105,21 @@ const quietText = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
-/** Whether a transaction is text that a person writes or removes. */
+/**
+ * Whether a transaction is text that a person writes or removes at the caret.
+ *
+ * A task box, the drag of an item and "Replace all" change text that can be far
+ * from the caret, and the person keeps the place that they look at.
+ */
 export function isWriting(transaction: Transaction): boolean {
-  return (
-    transaction.docChanged &&
-    (transaction.isUserEvent('input') || transaction.isUserEvent('delete'))
-  );
+  if (
+    !transaction.docChanged ||
+    isTaskToggle(transaction) ||
+    transaction.isUserEvent('input.replace.all') ||
+    (transaction.isUserEvent('input.format') && !transaction.scrollIntoView)
+  )
+    return false;
+  return transaction.isUserEvent('input') || transaction.isUserEvent('delete');
 }
 
 const writingLineInTheMiddle = EditorState.transactionExtender.of(
@@ -123,11 +136,21 @@ const writingLineInTheMiddle = EditorState.transactionExtender.of(
 
 const contentClass = 'cm-np-focus-mode';
 
+/** The parts of a quiet line that stand on a fill, which keep their color. */
+export const partsOnAFill = [
+  '.cm-ySelectionInfo',
+  '.cm-np-task-mark',
+  '.cm-np-task-mark *',
+  '.cm-np-html-mark',
+  '.cm-np-html-mark *',
+];
+
+// Two classes of one name outrank the color of each part of a line.
+const quiet = '&.cm-focused .cm-np-quiet.cm-np-quiet';
+const quietParts = partsOnAFill.map((part) => `:not(${part})`).join('');
+
 const focusTheme = EditorView.baseTheme({
-  // Two classes of one name outrank the color of each part of a line.
-  // The name beside the cursor of another person has a color of its own.
-  '&.cm-focused .cm-np-quiet.cm-np-quiet, &.cm-focused .cm-np-quiet.cm-np-quiet :not(.cm-ySelectionInfo)':
-    { color: 'var(--notes-text-muted)' },
+  [`${quiet}, ${quiet} ${quietParts}`]: { color: 'var(--notes-text-muted)' },
   // The last line can also stand in the middle.
   [`.cm-content.${contentClass}`]: { paddingBlockEnd: '45vh' },
 });

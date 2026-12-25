@@ -57,8 +57,8 @@ Press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>P</kbd> and choose **Turn on focu
 mode**. The panels at the sides hide, the text around your paragraph gets quiet,
 and the line that you write stays in the middle of the screen.
 
-To leave focus mode, choose **Turn off focus mode**, or show the sidebar.
-Focus mode also ends when you load the page again.
+To leave focus mode, choose **Turn off focus mode**. In a wide window, you can
+also show the sidebar. Focus mode ends when you load the page again.
 
 ## Add a picture
 
