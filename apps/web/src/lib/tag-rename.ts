@@ -5,7 +5,12 @@
  * asks for it. So an open page must send the steps, and a page that closes
  * leaves a rename that any page can complete or undo.
  */
-import { readTag, tagKey, tagWithin } from '@tidynotebook/markdown';
+import {
+  readTag,
+  tagKey,
+  tagMaxLength,
+  tagWithin,
+} from '@tidynotebook/markdown';
 import type {
   TagRename,
   TagRenameExample,
@@ -110,12 +115,14 @@ export function renameText(rename: TagRename, worker: RenameWorker): string {
 
 /** What is wrong with a new name, or `null` for a name that can be used. */
 export function newNameProblem(from: string, text: string): string | null {
-  const name = readTag(text);
-  if (name === null)
-    return /^#?[\p{L}\p{M}\p{N}_-]+$/u.test(text.trim())
-      ? 'A tag needs a letter, and it cannot be a colour code.'
-      : 'Use letters, digits, - and _. Put / between two levels.';
-  return name.name === from ? 'Write a different name.' : null;
+  const tag = readTag(text);
+  if (tag !== null) return tag.name === from ? 'Write a different name.' : null;
+  const name = text.trim().replace(/^#/, '').normalize('NFC');
+  if (name.length > tagMaxLength)
+    return `A tag can have ${tagMaxLength} characters at most.`;
+  return /^[\p{N}_/-]+$/u.test(name) || /^[\da-f]+$/i.test(name)
+    ? 'A tag needs a letter, and it cannot be a colour code.'
+    : 'Use letters, digits, - and _. Put / between two levels.';
 }
 
 export type PreviewSum = {
@@ -158,11 +165,20 @@ export function addPreview(
 }
 
 /**
- * Whether the notes of a rename get a tag that other notes have already. The
- * same tag in another spelling, or a tag below the old one, is no such tag.
+ * What a person must know when notes have the new tag already. The same tag in
+ * another spelling, or a tag below the old one, needs no sentence. A tag above
+ * the old one always exists, so the server cannot tell whether a note has it.
  */
-export const joinsTag = (sum: PreviewSum, from: string, to: string): boolean =>
-  sum.exists && !tagWithin(tagKey(to), tagKey(from));
+export function joinText(
+  sum: PreviewSum,
+  from: string,
+  to: string,
+): string | null {
+  if (!sum.exists || tagWithin(tagKey(to), tagKey(from))) return null;
+  return tagWithin(tagKey(from), tagKey(to))
+    ? `Some notes can have #${to} already. An undo changes only the tags of this rename.`
+    : `#${to} exists already. The two tags become one, and an undo separates them again.`;
+}
 
 const moreStorage =
   'The owner of this workspace can delete items from Trash permanently, or get more storage.';
@@ -232,15 +248,15 @@ export async function runSteps({
 }: StepPorts): Promise<string | null> {
   let failures = 0;
   let last = '';
+  let before = wanted();
   for (;;) {
     const action = wanted();
+    if (action !== before) failures = 0;
+    before = action;
     const answer = await step(action);
     const changed = wanted() !== action;
     if (answer.kind === 'rename') show(answer.rename);
-    if (changed) {
-      failures = 0;
-      continue;
-    }
+    if (changed) continue;
     if (answer.kind === 'refused') return answer.message;
     if (answer.kind === 'later') {
       failures += 1;

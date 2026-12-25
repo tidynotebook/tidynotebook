@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { TagRename } from '@tidynotebook/api-client';
 import {
   addPreview,
-  joinsTag,
+  joinText,
   newNameProblem,
   progressText,
   readAgainIn,
@@ -33,7 +33,7 @@ const rename = (over: Partial<TagRename>): TagRename => ({
 /** Runs the steps against a list of answers, and records what was asked. */
 async function runWith(
   answers: readonly StepAnswer[],
-  wanted: (asked: number) => RenameAction = () => 'rename',
+  wanted: (asked: number, waited: number) => RenameAction = () => 'rename',
 ) {
   const asked: RenameAction[] = [];
   const waits: number[] = [];
@@ -42,7 +42,7 @@ async function runWith(
       asked.push(action);
       return Promise.resolve(answers[asked.length - 1] ?? { kind: 'later' });
     },
-    wanted: () => wanted(asked.length),
+    wanted: () => wanted(asked.length, waits.length),
     show: () => {},
     wait: (ms) => {
       waits.push(ms);
@@ -95,6 +95,17 @@ void test('a step that changed no note is followed by a rest', async () => {
     answer({ state: 'renamed' }),
   ]);
   assert.deepEqual(waits, [1000]);
+});
+
+void test('an undo in the rest after a failure gets all its tries', async () => {
+  const { problem, asked } = await runWith([], (_, waited) =>
+    waited < 5 ? 'rename' : 'undo',
+  );
+  assert.match(problem ?? '', /connection stopped/);
+  assert.deepEqual(asked, [
+    ...Array<RenameAction>(5).fill('rename'),
+    ...Array<RenameAction>(6).fill('undo'),
+  ]);
 });
 
 void test('a refusal of the rename does not stop the undo that came meanwhile', async () => {
@@ -178,6 +189,13 @@ void test('a new name must be a tag and must differ', () => {
   assert.match(newNameProblem('area', 'two words') ?? '', /^Use letters/);
   for (const text of ['12', '#fff', ' fff '])
     assert.match(newNameProblem('area', text) ?? '', /letter.*colour/, text);
+  for (const text of ['new-', 'work_', 'work/', '-new', '#', ''])
+    assert.match(newNameProblem('area', text) ?? '', /^Use letters/, text);
+  assert.equal(newNameProblem('area', 'a'.repeat(100)), null);
+  assert.equal(
+    newNameProblem('area', `#${'a'.repeat(101)}`),
+    'A tag can have 100 characters at most.',
+  );
 });
 
 void test('the preview knows all notes after its first page', () => {
@@ -211,10 +229,11 @@ void test('the preview knows all notes after its first page', () => {
     [second.all, second.notes, second.places, second.exists, second.complete],
     [100, 18, 40, true, true],
   );
-  assert.equal(joinsTag(second, 'area', 'field'), true);
-  assert.equal(joinsTag(second, 'area', 'Area'), false);
-  assert.equal(joinsTag(second, 'area', 'area/plan'), false);
-  assert.equal(joinsTag(first, 'area', 'field'), false);
+  assert.match(joinText(second, 'area', 'field') ?? '', /^#field exists/);
+  assert.equal(joinText(second, 'area', 'Area'), null);
+  assert.equal(joinText(second, 'area', 'area/plan'), null);
+  assert.equal(joinText(first, 'area', 'field'), null);
+  assert.doesNotMatch(joinText(second, 'work/plan', 'work') ?? '', /exists/);
 });
 
 void test('a note with a tag of one character in its properties says what to do', () => {

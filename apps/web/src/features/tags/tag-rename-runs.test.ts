@@ -106,3 +106,31 @@ void test('the message of a lost connection does not speak of work on this devic
     'The server cannot do this yet. Try again later.',
   );
 });
+
+void test('a rename whose last step changed notes and then failed has stopped', async (t) => {
+  let renamed = 2;
+  let steps = 0;
+  const lists: (() => void)[] = [];
+  serve(t, (action) => {
+    if (action === '') {
+      setImmediate(() => lists.shift()?.());
+      return json({ renames: [rename({ waiting: 5 - renamed, renamed })] });
+    }
+    steps += 1;
+    if (steps === 1) return json(rename({ waiting: 3, renamed }));
+    renamed = 4;
+    return json({ code: 'tag_rename_storage', status: 413 }, 413);
+  });
+  const nextList = () => new Promise<void>((resolve) => lists.push(resolve));
+  const runs = createRenameRuns(workspaceId);
+  const first = nextList();
+  await runs.run(renameId, 'rename', () => {});
+  await first;
+  assert.deepEqual(
+    [runs.state().renames?.[0]?.renamed, runs.state().stopped],
+    [4, true],
+  );
+  renamed = 5;
+  await runs.read();
+  assert.equal(runs.state().stopped, false);
+});

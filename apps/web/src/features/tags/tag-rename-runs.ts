@@ -152,12 +152,16 @@ export function createRenameRuns(workspaceId: string) {
       still: 0,
       failure: problem === null ? null : { renameId, message: problem },
     });
-    if (problem !== null) void read();
+    if (problem !== null) void read(true);
     changed();
   }
 
-  /** Reads the list again. An open rename that did not move has stopped. */
-  async function read(): Promise<void> {
+  /**
+   * Reads the list again. An open rename that did not move has stopped. The
+   * last step of this page can fail after it changed some notes, so `ended`
+   * tells that its rename has stopped too.
+   */
+  async function read(ended = false): Promise<void> {
     if (state.working !== null) return;
     const before = state.renames?.find(isOpen);
     const { data } = await listTagRenames({ path: { workspaceId } }).catch(
@@ -166,7 +170,9 @@ export function createRenameRuns(workspaceId: string) {
     if (data === undefined || state.working !== null) return;
     const open = data.renames.find(isOpen);
     const stopped =
-      before !== undefined && JSON.stringify(before) === JSON.stringify(open);
+      before !== undefined &&
+      open !== undefined &&
+      (ended || JSON.stringify(before) === JSON.stringify(open));
     set({
       renames: data.renames,
       stopped,
@@ -203,7 +209,7 @@ export function createRenameRuns(workspaceId: string) {
         listeners.delete(listener);
       };
     },
-    read,
+    read: () => read(),
     start,
     run,
     /** The message of the started rename has the focus now. */

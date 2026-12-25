@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { readTag } from '@tidynotebook/markdown';
 import {
   Button,
@@ -15,7 +15,7 @@ import {
 import { displayNoteName } from '../../lib/note-name.ts';
 import { noteCount } from '../../lib/tags.ts';
 import {
-  joinsTag,
+  joinText,
   newNameProblem,
   noRoomText,
   type PreviewSum,
@@ -25,6 +25,8 @@ import { useRenamePreview } from './use-rename-preview.ts';
 import type { TagRenames } from './use-tag-renames.ts';
 
 const mostExceptions = 5;
+/** The rest after the last key press, before the name gets a problem. */
+const typingMs = 1000;
 
 function PreviewText({
   sum,
@@ -38,6 +40,7 @@ function PreviewText({
   readonly workspaceId: string;
 }): ReactNode {
   const { all, notes, places, complete, exceptions } = sum;
+  const joins = joinText(sum, from, to);
   if (sum.notesToRead > 0)
     return (
       <p className="m-0 text-body text-muted" role="status">
@@ -52,11 +55,9 @@ function PreviewText({
             ? `${noteCount(notes)} will change, in ${places === 1 ? '1 place' : `${places.toLocaleString('en')} places`}.`
             : `${noteCount(all)} to check. You can start now.`}
         </p>
-        {joinsTag(sum, from, to) ? (
-          <p className="m-0 text-secondary text-muted">
-            {`#${to} exists already. The two tags become one, and an undo separates them again.`}
-          </p>
-        ) : null}
+        {joins === null ? null : (
+          <p className="m-0 text-secondary text-muted">{joins}</p>
+        )}
       </div>
       {sum.examples.length === 0 ? null : (
         <Stack as="section" gap={2} aria-labelledby="rename-examples">
@@ -147,6 +148,7 @@ export function RenameTagDialog({
 }): ReactNode {
   const { online, open, start } = renames;
   const [text, setText] = useState(from);
+  const [checked, setChecked] = useState(from);
   const [failure, setFailure] = useState('');
   const [starting, setStarting] = useState(false);
   // The same request keeps its identifier, so a lost answer starts one rename.
@@ -154,11 +156,17 @@ export function RenameTagDialog({
   const problem = newNameProblem(from, text);
   const to = problem === null ? (readTag(text)?.name ?? null) : null;
   const preview = useRenamePreview(workspaceId, from, online ? to : null);
-  const touched = text !== from;
+  const showsProblem = text !== from && text === checked;
   const hasRoom = preview.sum?.enoughStorage ?? true;
   const nothing = preview.sum?.complete === true && preview.sum.notes === 0;
 
+  useEffect(() => {
+    const timer = setTimeout(() => setChecked(text), typingMs);
+    return () => clearTimeout(timer);
+  }, [text]);
+
   const submit = (): void => {
+    setChecked(text);
     if (starting || to === null) return;
     setStarting(true);
     setFailure('');
@@ -191,7 +199,7 @@ export function RenameTagDialog({
               label="New name"
               hint={`The tag changes in all notes of this workspace. Tags below #${from} move along.`}
               value={text}
-              error={touched ? (problem ?? undefined) : undefined}
+              error={showsProblem ? (problem ?? undefined) : undefined}
               autoComplete="off"
               autoFocus
               onChange={(value) => {
