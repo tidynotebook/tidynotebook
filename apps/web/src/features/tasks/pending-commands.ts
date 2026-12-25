@@ -35,6 +35,47 @@ const countOf = (
   counted: [...counted, mutationId],
 });
 
+/** What the waiting changes did before a reopen, by their sequence. */
+function createHistory(done: ReadonlyMap<string, TaskCompletion>) {
+  const completed = new Map<string, number>();
+  const dueEdits = new Map<string, number>();
+  const descriptionEdits = new Map<string, number>();
+  const sequenceOf = ({ id }: TaskCompletion) => completed.get(id) ?? 0;
+  return {
+    complete({ id }: TaskCompletion, sequence: number) {
+      completed.set(id, sequence);
+    },
+    edit(before: Task, after: Task, sequence: number) {
+      if (
+        before.due?.date !== after.due?.date ||
+        before.due?.time !== after.due?.time
+      )
+        dueEdits.set(after.id, sequence);
+      if (before.description !== after.description)
+        descriptionEdits.set(after.id, sequence);
+    },
+    /** The last completion of a task, and what an edit after it changed. */
+    latest(taskId: string) {
+      const [completion = null] = [...done.values()]
+        .filter((item) => item.taskId === taskId)
+        .sort(
+          (a, b) =>
+            sequenceOf(b) - sequenceOf(a) ||
+            b.completedAt.localeCompare(a.completedAt) ||
+            b.id.localeCompare(a.id),
+        );
+      const after = completion ? sequenceOf(completion) : 0;
+      return {
+        completion,
+        edited: {
+          due: (dueEdits.get(taskId) ?? 0) > after,
+          description: (descriptionEdits.get(taskId) ?? 0) > after,
+        },
+      };
+    },
+  };
+}
+
 export function applyPendingTasks(
   tasks: readonly Task[],
   completions: readonly TaskCompletion[],
@@ -47,10 +88,7 @@ export function applyPendingTasks(
 ) {
   const byId = new Map<string, ShownTask>(tasks.map((task) => [task.id, task]));
   const done = new Map(completions.map((item) => [item.id, item]));
-  const pendingCompletions = new Map<string, number>();
-  /** The number of the last waiting change of each value, by task. */
-  const dueEdits = new Map<string, number>();
-  const descriptionEdits = new Map<string, number>();
+  const history = createHistory(done);
   const at = new Date(instant).toISOString();
   const member = () => true;
   const purge = (id: string) => {
@@ -114,25 +152,13 @@ export function applyPendingTasks(
             today: floatingTimeAt(instant, zoneOf(task)).date,
           });
         case 'reopenTask': {
-          const last = [...done.values()]
-            .filter((c) => c.taskId === task.id)
-            .sort(
-              (a, b) =>
-                (pendingCompletions.get(b.id) ?? 0) -
-                  (pendingCompletions.get(a.id) ?? 0) ||
-                b.completedAt.localeCompare(a.completedAt) ||
-                b.id.localeCompare(a.id),
-            )[0];
-          const completed = pendingCompletions.get(last?.id ?? '') ?? 0;
+          const { completion, edited } = history.latest(task.id);
           return reopenTask(
             task,
-            last ?? null,
+            completion,
             command.body.completionId,
             role,
-            {
-              due: (dueEdits.get(task.id) ?? 0) > completed,
-              description: (descriptionEdits.get(task.id) ?? 0) > completed,
-            },
+            edited,
           );
         }
         default: {
@@ -174,20 +200,10 @@ export function applyPendingTasks(
       ...('task' in result ? result.task : task),
       ...countOf(task, mutationId),
     });
-    if (
-      result.kind === 'applied' &&
-      (task.due?.date !== result.task.due?.date ||
-        task.due?.time !== result.task.due?.time)
-    )
-      dueEdits.set(task.id, sequence);
-    if (
-      result.kind === 'applied' &&
-      task.description !== result.task.description
-    )
-      descriptionEdits.set(task.id, sequence);
+    if (result.kind === 'applied') history.edit(task, result.task, sequence);
     if (result.kind === 'completed') {
       done.set(result.completion.id, result.completion);
-      pendingCompletions.set(result.completion.id, sequence);
+      history.complete(result.completion, sequence);
     }
     if (result.kind === 'reopened') done.delete(result.completionId);
     if (result.kind === 'purged') purge(task.id);

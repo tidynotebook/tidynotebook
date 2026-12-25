@@ -23,10 +23,10 @@ import {
 import {
   mutationReceipts,
   taskEvents,
-  taskCompletions,
   taskReminders,
   tasks,
 } from '../schema.ts';
+import { taskCompletions } from '../task-completions-schema.ts';
 import { emitSyncRows } from '../snapshots.ts';
 import type { RepositoryContext } from './context.ts';
 import { membershipRepository } from './membership-repository.ts';
@@ -98,6 +98,22 @@ async function editedAfterCompletion(ctx: RepositoryContext, taskId: string) {
     due: edited?.due === true,
     description: edited?.description === true,
   };
+}
+
+/** The fields that a completion or a reopen changed. */
+function completionFields(before: Task, after: Task): readonly string[] {
+  const moved = after.reminders.some(
+    (reminder, index) => reminder !== before.reminders[index],
+  );
+  return [
+    'state',
+    'occurrenceId',
+    ...(moved ? ['reminders'] : []),
+    ...(JSON.stringify(before.due) === JSON.stringify(after.due)
+      ? []
+      : ['due']),
+    ...(before.description === after.description ? [] : ['description']),
+  ];
 }
 
 async function nextChange(
@@ -266,21 +282,7 @@ async function nextChange(
     default:
       return ok({
         result: outcome,
-        changed: [
-          'state',
-          'occurrenceId',
-          ...(outcome.task.reminders.some(
-            (reminder, index) => reminder !== task.reminders[index],
-          )
-            ? ['reminders']
-            : []),
-          ...(JSON.stringify(task.due) === JSON.stringify(outcome.task.due)
-            ? []
-            : ['due']),
-          ...(task.description === outcome.task.description
-            ? []
-            : ['description']),
-        ],
+        changed: completionFields(task, outcome.task),
       });
   }
 }
