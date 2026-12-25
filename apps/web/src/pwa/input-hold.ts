@@ -9,7 +9,7 @@
 
 /** The input of this page, as an update needs it. */
 export type PageInput = {
-  /** Whether a field has typed words that only a person can store. */
+  /** Whether the page has typed words that only a person can store. */
   readonly openWords: () => boolean;
   /** Stops the input. It ends when the words on the screen are in the page. */
   readonly hold: () => Promise<void>;
@@ -61,7 +61,7 @@ export function watchTypedFields(): () => void {
   };
 }
 
-function openWords(): boolean {
+function openFields(): boolean {
   return [...typed].some(
     (field) =>
       field.isConnected &&
@@ -111,11 +111,13 @@ function stopPage(): void {
 /**
  * The input of this page for one use. A tab can lead an update and close for
  * the update of another tab, and the page takes input when no use holds it.
+ *
+ * `wordsWait` answers for typed words that are in no field and in no store.
  */
-export function pageInput(): PageInput {
+export function pageInput(wordsWait: () => boolean): PageInput {
   let held = false;
   return {
-    openWords,
+    openWords: () => openFields() || wordsWait(),
     hold: () => {
       if (!held) {
         held = true;

@@ -22,6 +22,7 @@ import { storeAndHold, UpdateFailedError } from '../pwa/store-text.ts';
 import { usePersistentStorage } from './use-persistent-storage.ts';
 import { UpdateNotice } from './update-notice.tsx';
 import type { ShellFrameModel } from './use-shell-frame.ts';
+import { wordsOnScreenWait } from './words-on-screen.ts';
 
 const TrialNotice = lazy(async () => ({
   default: (await import('../features/accounts/trial-notice.tsx')).TrialNotice,
@@ -73,7 +74,10 @@ function SyncNotLoadedNotice({
   const [problem, setProblem] = useState<string | null>(null);
   const reload = async (): Promise<void> => {
     try {
-      await storeAndHold({ input: pageInput(), flushDrafts: onFlushDrafts });
+      await storeAndHold({
+        input: pageInput(wordsOnScreenWait),
+        flushDrafts: onFlushDrafts,
+      });
       window.location.reload();
     } catch (failure) {
       setProblem(

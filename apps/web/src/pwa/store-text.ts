@@ -48,7 +48,7 @@ export function updateFailureMessage(reason: UpdateFailure): string {
   if (reason === 'other-tab-open')
     return `Another tab of ${productName} did not close. Close the other tabs, then try again.`;
   if (reason === 'open-words')
-    return 'A field in this tab has words that are not saved. Save or clear them, then try again.';
+    return 'This tab has words that are not saved. Save or clear them, then try again.';
   if (reason === 'store-slow')
     return 'This device needs too much time to store your text, so this tab stays open. Try again in a moment.';
   return 'The new version could not start. Your work is stored on this device. Reload this tab.';

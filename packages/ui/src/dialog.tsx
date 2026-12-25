@@ -568,9 +568,12 @@ export function DialogFooter({
   children,
   column,
   preserveSecondary = false,
+  fullSecondary = false,
 }: {
   readonly children: ReactNode;
   readonly preserveSecondary?: boolean;
+  /** On a phone, each other action is as wide as the main one. */
+  readonly fullSecondary?: boolean;
   /** Keep the automatic form column, or opt into the full content width. */
   readonly column?: boolean;
 }): ReactNode {
@@ -628,7 +631,14 @@ export function DialogFooter({
         >
           {extra.length === 0 ? null : (
             <Inline gap={2} justify="end" wrap>
-              {extra}
+              {fullSecondary
+                ? extra.map((node) =>
+                    isValidElement<ComponentProps<typeof Button>>(node) &&
+                    node.type === Button
+                      ? cloneElement(node, { full: true })
+                      : node,
+                  )
+                : extra}
             </Inline>
           )}
           {action}

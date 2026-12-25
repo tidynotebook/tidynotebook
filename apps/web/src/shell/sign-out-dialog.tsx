@@ -79,7 +79,7 @@ export function SignOutDialog({
         ))}
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
       </DialogBody>
-      <DialogFooter>
+      <DialogFooter fullSecondary>
         <Button variant="ghost" onClick={onClose}>
           Cancel
         </Button>

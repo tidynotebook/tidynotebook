@@ -32,3 +32,17 @@ await test('a notice without a dismiss action adds no button', () => {
   );
   assert.doesNotMatch(markup, /<button/);
 });
+
+await test('the action and Dismiss of a notice stay together', () => {
+  const markup = renderToStaticMarkup(
+    createElement(
+      Notice,
+      { message: 'The note changed.', onDismiss: () => {} },
+      createElement('button', null, 'Review'),
+    ),
+  );
+  assert.match(
+    markup,
+    /The note changed\.<\/span><div[^>]*><button>Review<\/button><button/,
+  );
+});
