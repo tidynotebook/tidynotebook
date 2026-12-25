@@ -143,14 +143,14 @@ export function ApplicationNotices({
       )}
       {palette.failed && (
         <FailureNotice
-          message="Search did not load. Try again."
+          message="Search did not load. The words that you type are kept for it. Try again, or press Escape to stop."
           action="Try again"
           run={palette.request}
         />
       )}
       {shortcuts.failed && (
         <FailureNotice
-          message="The list of keyboard shortcuts did not load. Check the connection, then try again."
+          message="The list of keyboard shortcuts did not load. Close this message or press Escape to go on with your work."
           action="Close"
           run={shortcuts.dismissFailure}
         />
