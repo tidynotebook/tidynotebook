@@ -63,6 +63,7 @@ const note: NoteScreenActions = {
   publish: null,
   format: null,
   formatRows: () => [],
+  blockRows: () => [],
   fold: () => {},
   insertTemplate: null,
 };

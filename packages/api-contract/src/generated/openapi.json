@@ -6502,7 +6502,7 @@
       "get": {
         "operationId": "listFavorites",
         "summary": "List the favorites of the signed in member.",
-        "description": "Gives the notes and folders that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.",
+        "description": "Gives the notes, folders and searches that the signed in account put at the top of its sidebar in this workspace, in the order of the account. A favorite can name a note in Trash or a folder that is gone, but not a note that was deleted for good. The favorites of another member are never part of the answer.",
         "tags": [
           "workspaces"
         ],
@@ -6547,7 +6547,7 @@
       "post": {
         "operationId": "changeFavorites",
         "summary": "Change the favorites of the signed in member.",
-        "description": "Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.",
+        "description": "Applies the changes in their order to the list of the signed in account in this workspace, and gives the list after them. A change that names an item that is not in the list changes nothing. Its query names a search, so a replacement with the same query gives the search another name. A batch applies one time, so a device can send it again with the same identifier when its answer was lost. The list holds at most 200 items, and an item after that is not added.",
         "tags": [
           "workspaces"
         ],
@@ -16817,7 +16817,7 @@
         }
       },
       "Favorite": {
-        "description": "One note or one folder that a member keeps as a favorite.",
+        "description": "One note, one folder or one search that a member keeps as a favorite.",
         "oneOf": [
           {
             "type": "object",
@@ -16853,6 +16853,33 @@
                 "description": "The path of the folder, for example Work/Plans.",
                 "minLength": 1,
                 "maxLength": 1024
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "query",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "search"
+              },
+              "query": {
+                "type": "string",
+                "description": "The search as the member typed it, with no space around it.",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "name": {
+                "type": "string",
+                "description": "The name that the member gave to the search.",
+                "minLength": 1,
+                "maxLength": 256
               }
             }
           }

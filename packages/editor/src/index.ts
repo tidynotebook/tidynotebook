@@ -46,6 +46,8 @@ export {
 } from './code-language.ts';
 export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
+export type { BlockNoun } from './block-actions.ts';
+export { blockUnitAt, runBlockAction } from './block-actions.ts';
 export { showFoundPlace } from './found-place.ts';
 export type { FoldAction } from './heading-fold.ts';
 export { runFoldAction, showHiddenText } from './heading-fold.ts';
