@@ -192,3 +192,6 @@ export {
   headingLinks,
   linkedHeadings,
 } from './heading-link.ts';
+
+/** Loads the converter from HTML, whose libraries only an import needs. */
+export const loadHtmlConverter = () => import('./from-html.ts');

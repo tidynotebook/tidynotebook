@@ -1,0 +1,104 @@
+/**
+ * Markdown from the HTML of another app or of a saved page.
+ *
+ * Only an import needs it, so the package loads it on demand and its libraries
+ * stay out of every other download.
+ */
+import type { Root } from 'hast';
+import { raw } from 'hast-util-raw';
+import { defaultHandlers, toMdast, type Handle } from 'hast-util-to-mdast';
+import { gfmToMarkdown } from 'mdast-util-gfm';
+import { defaultHandlers as writers, toMarkdown } from 'mdast-util-to-markdown';
+import type { Nodes as MarkdownRoot } from 'mdast';
+import { visit } from 'unist-util-visit';
+import type { Highlight } from './highlight.ts';
+import { MarkdownLimitError } from './limits.ts';
+import { maxHtmlDepth, tidyHtml } from './tidy-html.ts';
+
+/** Emphasis for now, because the converter keeps only known words in a line. */
+const mark: Handle = (state, element) => ({
+  ...defaultHandlers.em(state, element),
+  data: { hName: 'mark' },
+});
+
+function pageOf(html: string): Root {
+  const page = raw({ type: 'root', children: [{ type: 'raw', value: html }] });
+  return page.type === 'root' ? page : { type: 'root', children: [] };
+}
+
+/**
+ * The Markdown of an HTML page or of a part of one. It throws a
+ * `MarkdownLimitError` for a page that no note can hold.
+ */
+export function markdownFromHtml(html: string): string {
+  try {
+    return converted(html);
+  } catch (error) {
+    // The parser calls itself for each level of the page.
+    if (error instanceof RangeError)
+      throw new MarkdownLimitError(
+        'nesting-depth',
+        maxHtmlDepth,
+        maxHtmlDepth + 1,
+      );
+    throw error;
+  }
+}
+
+function converted(html: string): string {
+  const page = pageOf(html);
+  tidyHtml(page);
+  const tree = toMdast(page, {
+    document: true,
+    handlers: { mark },
+    nodeHandlers: { comment: () => undefined },
+  });
+  visit(tree, 'emphasis', (node, index, parent) => {
+    if (node.data?.hName !== 'mark' || parent === undefined) return;
+    parent.children[index ?? 0] = {
+      type: 'highlight',
+      children: node.children,
+    };
+  });
+  const text = written(tree, false);
+  // One dollar makes no formula, so one price keeps its look.
+  return text.indexOf('$') === text.lastIndexOf('$')
+    ? text
+    : written(tree, true);
+}
+
+function written(tree: MarkdownRoot, dollars: boolean): string {
+  return toMarkdown(tree, {
+    bullet: '-',
+    // Three hyphens at the start of a note open its properties.
+    rule: '*',
+    listItemIndent: 'one',
+    extensions: [
+      gfmToMarkdown({ tablePipeAlign: false }),
+      {
+        // The parser of a note reads a formula and a highlight too.
+        unsafe: [
+          ...(dollars
+            ? [{ character: '$', inConstruct: 'phrasing' as const }]
+            : []),
+          { character: '=', after: '=', inConstruct: 'phrasing' },
+          { character: '=', before: '=', inConstruct: 'phrasing' },
+        ],
+        handlers: {
+          // The writer leaves some signs of a run without a backslash.
+          text: (...facts: Parameters<typeof writers.text>) =>
+            writers
+              .text(...facts)
+              .replace(/(?:\\?=){2,}/g, (run) =>
+                '\\='.repeat(run.split('=').length - 1),
+              ),
+          // Two spaces are not visible in the note, and a backslash is.
+          break: (...facts: Parameters<typeof writers.break>) =>
+            writers.break(...facts).replace('\\', '  '),
+          highlight: (node: Highlight, _, state, info) =>
+            `==${state.containerPhrasing(node, { ...info, before: '=', after: '=' })}==`,
+        },
+      },
+    ],
+  });
+}
