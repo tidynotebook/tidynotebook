@@ -1,4 +1,5 @@
-import { isComposingKey, isTouchInput } from '@tidynotebook/ui';
+import { isComposingKey } from './composition.ts';
+import { isTouchInput } from './input-focus.ts';
 
 /**
  * Keeps the keys of a person while the code of a view with a text field loads.
@@ -17,8 +18,15 @@ export type HeldTyping = {
   readonly end: () => string;
 };
 
-/** `cancel` runs when the person presses Escape. */
-export function holdTyping(label: string, cancel: () => void): HeldTyping {
+/**
+ * `cancel` runs when the person presses Escape. A modal frame gives its own
+ * `place`, because the rest of the page takes no focus behind it.
+ */
+export function holdTyping(
+  label: string,
+  cancel: () => void,
+  place: HTMLElement = document.body,
+): HeldTyping {
   let before = document.activeElement;
   let composing = false;
   const field = document.createElement('input');
@@ -42,7 +50,7 @@ export function holdTyping(label: string, cancel: () => void): HeldTyping {
     event.stopPropagation();
     cancel();
   });
-  document.body.append(field);
+  place.append(field);
   field.focus({ preventScroll: true });
   return {
     focus: () => {

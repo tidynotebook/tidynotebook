@@ -2,6 +2,7 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,7 +12,8 @@ import {
 } from 'react';
 import { type DialogWidth } from './dialog.tsx';
 import { DeferredDialogOpener } from './dialog-layout-context.ts';
-import { DialogLoading, TypedText } from './dialog-loading.tsx';
+import { DialogLoading, HeldText } from './dialog-loading.tsx';
+import type { HeldTyping } from './held-typing.ts';
 
 export function deferredDialog<
   Props extends { readonly open: boolean; readonly onClose: () => void },
@@ -33,7 +35,12 @@ export function deferredDialog<
     });
     return request;
   };
-  const Content = lazy(preload);
+  let held: HeldTyping | null = null;
+  const Content = lazy(async () => {
+    const module = await preload();
+    await held?.settled();
+    return module;
+  });
   function DeferredDialog(props: Props): ReactNode {
     // Some actions finish their work after the frame closes, such as creating
     // a note from a chosen template. Keep that loaded action mounted.
@@ -51,6 +58,13 @@ export function deferredDialog<
       [props.open],
     );
     const typed = useRef('');
+    const hold = useCallback((typing: HeldTyping) => {
+      held = typing;
+      return () => {
+        held = null;
+        typed.current = typing.end();
+      };
+    }, []);
     if (!props.open && !used) return null;
     return (
       <DeferredDialogOpener.Provider value={opener}>
@@ -60,19 +74,14 @@ export function deferredDialog<
               <DialogLoading
                 title={title}
                 width={width}
-                onClose={() => {
-                  typed.current = '';
-                  props.onClose();
-                }}
-                onTyped={(text) => {
-                  typed.current = text;
-                }}
+                onClose={props.onClose}
+                onHold={hold}
               />
             ) : null
           }
         >
           <Content {...props} />
-          <TypedText text={typed} />
+          <HeldText text={typed} open={props.open} />
         </Suspense>
       </DeferredDialogOpener.Provider>
     );

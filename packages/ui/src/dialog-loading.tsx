@@ -1,21 +1,41 @@
 import { type DialogWidth, Dialog, DialogBody } from './dialog.tsx';
-import { type ReactNode, type RefObject, useEffect, useId } from 'react';
-import { isTouchInput, typeInFocusedField } from './input-focus.ts';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+import { holdTyping, type HeldTyping } from './held-typing.ts';
+import { typeInFocusedField } from './input-focus.ts';
 import { LoadingState } from './loading.tsx';
 
 export function DialogLoading({
   title,
   width = 'small',
   onClose,
-  onTyped,
+  onHold,
 }: {
   readonly title: string;
   readonly width?: DialogWidth;
   readonly onClose: () => void;
-  /** The text that a person already types for the first field of the dialog. */
-  readonly onTyped: (text: string) => void;
+  /**
+   * Gets the keys of the person for the first field of the dialog. Without it,
+   * the close control has the focus, and a space closes the dialog.
+   */
+  readonly onHold?: ((typing: HeldTyping) => () => void) | undefined;
 }): ReactNode {
   const id = useId();
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  const place = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (place.current === null || onHold === undefined) return;
+    return onHold(holdTyping(title, () => closeRef.current(), place.current));
+  }, [onHold, title]);
   return (
     <Dialog
       open
@@ -26,18 +46,7 @@ export function DialogLoading({
       returnFocus={() => {}}
     >
       <DialogBody>
-        {/* Without this field, the focus is on the close control, and a space
-            closes the dialog. The keyboard of a touch screen stays closed. */}
-        {isTouchInput() ? null : (
-          <input
-            type="text"
-            autoFocus
-            autoComplete="off"
-            className="sr-only"
-            aria-label={title}
-            onChange={(event) => onTyped(event.target.value)}
-          />
-        )}
+        <div ref={place} />
         <LoadingState
           shape="list"
           rows={3}
@@ -49,16 +58,18 @@ export function DialogLoading({
 }
 
 /** Gives the text of the loading frame to the field that has the focus now. */
-export function TypedText({
+export function HeldText({
   text,
+  open,
 }: {
   readonly text: RefObject<string>;
+  readonly open: boolean;
 }): ReactNode {
   // Not a layout effect: a dialog can empty its fields in an effect when it
   // opens, and this one runs after it.
   useEffect(() => {
-    typeInFocusedField(text.current);
+    if (open) typeInFocusedField(text.current);
     text.current = '';
-  }, [text]);
+  }, [open, text]);
   return null;
 }
