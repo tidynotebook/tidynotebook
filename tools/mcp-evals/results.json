@@ -18,8 +18,8 @@
     "append_to_note": "b6063d55ab0878bc",
     "patch_note": "82541e69748b6982",
     "list_tasks": "e62183c5ef74be2e",
-    "create_task": "8b6a4b70a35a76da",
-    "update_task": "00204f68b114a083",
+    "create_task": "d39f13894c468262",
+    "update_task": "ca8eb742a59f4b62",
     "complete_task": "2361b3968fd9bea3",
     "delete_task": "71d10e510f516783",
     "list_changes": "13cec920b2fddc01",
@@ -188,5 +188,5 @@
       "passed": 3
     }
   },
-  "seal": "208f58f02fad0bf1"
+  "seal": "dbf8fbf2d0b67b62"
 }
