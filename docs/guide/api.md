@@ -157,10 +157,11 @@ line at the same time, the note keeps both, also when the first one makes the
 daily note. If the folder is read-only for apps, you get the error **403** with
 the code `read_only_folder`, and nothing is saved.
 
-Each request makes a version in the history of the note, with your name. When the
+Each request makes a version in the history of the note, with your name. Each
+version uses storage for the whole text of the note, so a program that writes
+often needs short notes. Use the daily note, or a new note for each week. When a
 note has 1 MB of text, you get the error **422** with the code
-`unrenderable_note`, and nothing is saved. For a long log, use the daily note, or
-a new note for each month.
+`unrenderable_note`, and nothing is saved.
 
 ## Add and change notes
 
