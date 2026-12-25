@@ -12,6 +12,8 @@ import { applyTaskRecord } from './task-mirror.ts';
 import { confirmTaskAnswers, confirmTaskFeed } from './tasks.ts';
 import {
   createDeletedFiles,
+  dropUnsentNote,
+  forgetPurgedFiles,
   deletedFileTables,
   endChoicesOfLiveNotes,
 } from './deleted-words.ts';
@@ -42,6 +44,7 @@ export type SnapshotSlice = Pick<
   | 'applyRemoteChanges'
   | 'readCurrentAt'
   | 'forgetPurgedFiles'
+  | 'dropUnsentNote'
   | 'cacheServerNote'
 >;
 
@@ -399,20 +402,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       return true;
     },
 
-    async forgetPurgedFiles(
-      accountId: string,
-      workspaceId: string,
-      fileIds: readonly string[],
-    ): Promise<void> {
-      if (fileIds.length === 0) return;
-      const deleted = createDeletedFiles(ctx, accountId, workspaceId);
-      await guard('forgetting purged files', () =>
-        db.transaction('rw', deletedFileTables(tables), async () => {
-          for (const fileId of fileIds) await deleted.forget(fileId);
-          await deleted.finish();
-        }),
-      );
-      deleted.announce();
-    },
+    forgetPurgedFiles: (...args) => forgetPurgedFiles(ctx, ...args),
+    dropUnsentNote: (...args) => dropUnsentNote(ctx, ...args),
   };
 }

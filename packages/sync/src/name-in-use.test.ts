@@ -104,7 +104,7 @@ async function push(
   store: FakeStore,
   net: QueueNetwork,
   known: readonly string[],
-  options: { pulled?: PushOutcome; keepsName?: SyncContext['keepsName'] } = {},
+  options: { pulled?: PushOutcome; dayNotes?: SyncContext['dayNotes'] } = {},
 ) {
   const notices: SyncNotice[] = [];
   store.listHeldPaths = async () => [
@@ -124,11 +124,11 @@ async function push(
       random: () => 0,
       id: () => 'id',
       announce: (notice) => notices.push(notice),
-      keepsName: options.keepsName,
+      dayNotes: options.dayNotes,
     },
     async () => options.pulled ?? 'done',
   );
-  return { outcome, kinds: notices.map(({ kind }) => kind) };
+  return { outcome, notices, kinds: notices.map(({ kind }) => kind) };
 }
 
 /** A store with these saves in its queue. */
@@ -264,13 +264,53 @@ await test('a restored note whose name is in use now gets a free one', async () 
   nothingWaits(store);
 });
 
-await test('a daily note keeps the name of its date and waits for the person', async () => {
-  const path = 'Daily notes/2026-12-25.md';
+const day = 'Daily notes/2026-12-31.md';
+
+const dayNotes = {
+  isDayPath: (path: string) => path === day,
+  firstText: async () => '# Plan',
+};
+
+const secondDayNote = (isGone: boolean) => ({
+  kind: 'second-day-note',
+  fileId: 'mine',
+  path: day,
+  firstId: `other ${day}`,
+  isGone,
+});
+
+await test('a second note of a day gets a free name, and the app hears of it', async () => {
+  const taken = [day, 'Daily notes/2026-12-31 2.md'];
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server(taken);
+  const { notices } = await push(store, net, [day], { dayNotes });
+  assert.deepEqual(sent, [
+    [`first: ${day}`],
+    ['first: Daily notes/2026-12-31 2.md'],
+    ['first: Daily notes/2026-12-31 3.md'],
+  ]);
+  assert.deepEqual(notices[0], secondDayNote(false));
+  nothingWaits(store);
+});
+
+await test('a number that an earlier pass gave to a note of a day counts on', async () => {
+  const path = 'Daily notes/2026-12-31 2.md';
   const store = queued(save('mine', 'first', { path }));
-  const { net, sent } = server([path]);
-  await push(store, net, [path], { keepsName: (name) => name === path });
-  assert.deepEqual(sent, [[`first: ${path}`]]);
-  assert.equal(store.recovery[0]?.path, path);
+  const { net, sent } = server([day, path]);
+  await push(store, net, [day, path], { dayNotes });
+  assert.deepEqual(sent.at(-1), ['first: Daily notes/2026-12-31 3.md']);
+  nothingWaits(store);
+});
+
+await test('a second note of a day with only the text of its template goes away', async () => {
+  const store = queued(save('mine', 'first', { path: day }));
+  store.droppable = '# Plan';
+  const { net, sent } = server([day]);
+  const { outcome, notices } = await push(store, net, [day], { dayNotes });
+  assert.equal(outcome, 'done');
+  assert.deepEqual(sent, [[`first: ${day}`]]);
+  assert.deepEqual(notices, [secondDayNote(true)]);
+  nothingWaits(store);
 });
 
 await test('a new note keeps its save when the pull has no connection', async () => {

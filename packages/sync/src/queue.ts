@@ -131,6 +131,17 @@ export type SyncNotice =
       readonly fileId: string;
       readonly path: string;
     }
+  /**
+   * This device made a note of a day that has the note `firstId` already. The
+   * note has another name now, or `isGone` when it held no words.
+   */
+  | {
+      readonly kind: 'second-day-note';
+      readonly fileId: string;
+      readonly path: string;
+      readonly firstId: string;
+      readonly isGone: boolean;
+    }
   | {
       readonly kind: 'retry';
       readonly attempt: number;
@@ -174,6 +185,16 @@ export type SyncNotice =
   | { readonly kind: 'protocol'; readonly fit: ProtocolFit }
   | { readonly kind: 'cycle-error'; readonly code: string };
 
+/** The notes whose name is a day. A day has one such note. */
+export type DayNotes = {
+  readonly isDayPath: (path: string) => boolean;
+  /**
+   * The text that the app itself wrote in a note of a day when it made it, or
+   * `null` when this device cannot tell.
+   */
+  readonly firstText: (path: string, madeAt: string) => Promise<string | null>;
+};
+
 /** What submission and download need from their environment. */
 export type SyncContext = {
   readonly syncVersion?: number;
@@ -196,11 +217,8 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
-  /**
-   * Whether the name of a note says what the note is, as the date of a daily
-   * note does. Such a note never takes another name by itself.
-   */
-  readonly keepsName?: ((path: string) => boolean) | undefined;
+  /** What the app knows about the notes of a day. */
+  readonly dayNotes?: DayNotes | undefined;
 };
 
 /**

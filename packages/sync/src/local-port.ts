@@ -1776,6 +1776,20 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
+   * Removes a note that the server never held and that holds no words of a
+   * person. `madeText` is the text that the app wrote in it, `null` for none.
+   *
+   * Answers `false` and changes nothing when the note holds other words, when a
+   * to-do that waits names it, or when a save of it holds another file too.
+   */
+  dropUnsentNote(
+    accountId: string,
+    workspaceId: string,
+    fileId: string,
+    madeText: string | null,
+  ): Promise<boolean>;
+
+  /**
    * Notes that the person deletes these files for good on this device, or that
    * the server refused it. The words of such a file are not kept. The note
    * comes before the request, because the feed can bring the deletion before

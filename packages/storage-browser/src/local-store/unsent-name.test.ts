@@ -108,3 +108,60 @@ await test('a note that the server holds, and a parked save, keep their names', 
   assert.equal(await rename('Plan 2.md'), false);
   assert.deepEqual(await paths(), parked);
 });
+
+for (const { holds, texts, madeText, isDropped } of [
+  { holds: 'no words', texts: [''], madeText: null, isDropped: true },
+  {
+    holds: 'the text of its template',
+    texts: ['# Plan'],
+    madeText: '# Plan',
+    isDropped: true,
+  },
+  {
+    holds: 'words after its template',
+    texts: ['# Plan', '# Plan\nMilk'],
+    madeText: '# Plan',
+    isDropped: false,
+  },
+  {
+    holds: 'a template that the app cannot read',
+    texts: ['# Plan'],
+    madeText: null,
+    isDropped: false,
+  },
+  {
+    holds: 'its template after the person removed all words',
+    texts: ['# Plan\nMilk', '# Plan'],
+    madeText: '# Plan',
+    isDropped: true,
+  },
+])
+  await test(`an unsent note with ${holds} ${isDropped ? 'goes away' : 'stays'}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    for (const [index, text] of texts.entries())
+      await store.checkpoint(draft(text, index + 1), null, 'text');
+    const before = (await store.pending(...place)).length;
+    assert.equal(
+      await store.dropUnsentNote(...place, 'new', madeText),
+      isDropped,
+    );
+    const files = await store.listLocalFiles(...place);
+    assert.equal(files.length, isDropped ? 0 : 1);
+    assert.equal(
+      (await store.pending(...place)).length,
+      isDropped ? 0 : before,
+    );
+    assert.deepEqual(await store.recover(...place), []);
+  });
+
+await test('typed words that no version holds keep an unsent note', async (t) => {
+  const { store } = await newNote(t);
+  await store.saveDraft(draft('One two three', 3));
+  assert.equal(await store.dropUnsentNote(...place, 'new', 'One two'), false);
+  const cached = await store.readCachedNote(...place, 'new');
+  assert.equal(cached?.text, 'One two three');
+});

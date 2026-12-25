@@ -1,7 +1,7 @@
 /** What the queue does with a note whose name another note already has. */
-import { maxSegmentBytes } from '@tidynotebook/core';
+import { maxSegmentBytes, type RevisionInput } from '@tidynotebook/core';
 import type { PassFailures } from './failed-tries.ts';
-import type { LocalStore, QueueEntry } from './local-port.ts';
+import type { HeldPath, LocalStore, QueueEntry } from './local-port.ts';
 import type {
   Problem,
   PullChanges,
@@ -32,12 +32,14 @@ function shortened(name: string, end: string): string {
  *
  * Only a number that the app wrote counts on: the one of the default name, and
  * the one of a path in `tried`. In `Chapter 12` the number is a word of the
- * person, and `Chapter 13` would name another chapter.
+ * person, and `Chapter 13` would name another chapter. The number after the
+ * name of a day is one of the app too.
  */
 export function numberedPath(
   path: string,
   taken: readonly string[],
   tried: readonly string[] = [],
+  isDayPath: (path: string) => boolean = () => false,
 ): string {
   const held = new Set(taken.map((candidate) => candidate.toLowerCase()));
   const suffix = path.endsWith('.md') ? '.md' : '';
@@ -45,10 +47,11 @@ export function numberedPath(
   const folder = path.slice(0, nameStart);
   const name = path.slice(nameStart, path.length - suffix.length);
   const [, base, digits] = /^(.*\S) (\d{1,2})$/u.exec(name) ?? [];
+  const basePath = `${folder}${base ?? ''}${suffix}`;
   const isCounted =
     base !== undefined &&
     Number(digits) > 1 &&
-    (base === defaultName || tried.includes(`${folder}${base}${suffix}`));
+    (base === defaultName || tried.includes(basePath) || isDayPath(basePath));
   const stem = isCounted ? base : name;
   for (let number = isCounted ? Number(digits) + 1 : 2; ; number += 1) {
     const end = ` ${String(number)}${suffix}`;
@@ -72,7 +75,7 @@ export type NamingQueue = {
  * one that comes back from Trash. The server holds both at no path.
  */
 function renamable(
-  { ctx, failures }: NamingQueue,
+  { failures }: NamingQueue,
   saves: readonly QueueEntry[],
   problem: Problem,
 ): ReadonlyMap<string, string> {
@@ -87,13 +90,37 @@ function renamable(
           (input.expectedHeads[fileId] ?? null) === null)
       )
         paths.set(fileId, path);
-  for (const [fileId, path] of paths)
-    if (
-      ctx.keepsName?.(path) === true ||
-      (failures.names.get(fileId)?.length ?? 0) >= mostNames
-    )
+  for (const fileId of paths.keys())
+    if ((failures.names.get(fileId)?.length ?? 0) >= mostNames)
       paths.delete(fileId);
   return paths;
+}
+
+/**
+ * Removes the note `fileId` when its day has the note `first` and it holds only
+ * what the app wrote. Answers whether the day had a note.
+ */
+async function settleDay(
+  { local, accountId, workspaceId, ctx }: NamingQueue,
+  { fileId, path, clientTime }: RevisionInput,
+  first: HeldPath | undefined,
+): Promise<'gone' | 'stays'> {
+  const { dayNotes } = ctx;
+  if (first === undefined || dayNotes?.isDayPath(path) !== true) return 'stays';
+  const isGone = await local.dropUnsentNote(
+    accountId,
+    workspaceId,
+    fileId,
+    await dayNotes.firstText(path, clientTime),
+  );
+  ctx.announce({
+    kind: 'second-day-note',
+    fileId,
+    path,
+    firstId: first.fileId,
+    isGone,
+  });
+  return isGone ? 'gone' : 'stays';
 }
 
 /**
@@ -114,7 +141,7 @@ export async function giveFreeNames(
   saves: readonly QueueEntry[],
   problem: Problem,
 ): Promise<Exclude<PushOutcome, 'done' | 'held'> | 'renamed' | 'refused'> {
-  const { local, accountId, workspaceId, failures, pull } = queue;
+  const { local, accountId, workspaceId, ctx, failures, pull } = queue;
   if (problem.code !== 'path_conflict') return 'refused';
   const refused = renamable(queue, saves, problem);
   const [first] = saves;
@@ -133,12 +160,16 @@ export async function giveFreeNames(
   for (const [fileId, path] of refused) {
     // The server names every note of the request and not the one that it
     // refused, so the names that this device knows now must show it.
-    const isInUse = held.some(
+    const holder = held.find(
       (other) => other.path === path && !files.has(other.fileId),
     );
-    if (files.size > 1 && !isInUse) continue;
+    if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
+    if ((await settleDay(queue, last, holder)) === 'gone') {
+      isRenamed = true;
+      continue;
+    }
     const tried = [...(failures.names.get(fileId) ?? []), path];
     failures.names.set(fileId, tried);
     // The person can have chosen another name since the refused save.
@@ -147,6 +178,7 @@ export async function giveFreeNames(
           last.path,
           [...held.map((other) => other.path), ...tried, ...given],
           tried,
+          ctx.dayNotes?.isDayPath,
         )
       : last.path;
     if (await local.renameUnsentNote(accountId, workspaceId, fileId, toPath)) {

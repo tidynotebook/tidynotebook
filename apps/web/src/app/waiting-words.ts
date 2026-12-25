@@ -7,6 +7,19 @@ import { useWorkspaceRole } from './workspace.ts';
 
 type Announce = (notice: SyncNotice) => void;
 
+/** Sends the notes of a day again that an earlier release parked. */
+async function sendDayNotes(
+  store: LocalStore,
+  place: { readonly accountId: string; readonly workspaceId: string },
+  maySave: () => Promise<boolean>,
+): Promise<void> {
+  const kept = await store.recover(place.accountId, place.workspaceId);
+  if (!kept.some(({ code }) => code === 'path_conflict')) return;
+  const { retryDayNotes } =
+    await import('../features/attention/retry-day-notes.ts');
+  await retryDayNotes({ store, ...place }, maySave);
+}
+
 /** Whether the person can write in the workspace, as far as this tab knows. */
 export function useMayWrite(workspaceId: string | null): boolean {
   const role = useWorkspaceRole(workspaceId ?? '');
@@ -43,12 +56,10 @@ export function useWaitingWords(
           !signal.aborted;
         const tidy = async (): Promise<void> => {
           // Work that fails here stays as it is, and the next start tries again.
-          await saveWaitingWords(
-            store,
-            place,
-            async () =>
-              mayWrite.current && (await mayRun()) && mayWrite.current,
-          ).catch(() => {});
+          const maySave = async (): Promise<boolean> =>
+            mayWrite.current && (await mayRun()) && mayWrite.current;
+          await saveWaitingWords(store, place, maySave).catch(() => {});
+          await sendDayNotes(store, place, maySave).catch(() => {});
           await forgetDeletedNotes(
             store,
             place,

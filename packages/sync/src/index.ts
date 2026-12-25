@@ -68,6 +68,7 @@ export type {
 } from './local-port.ts';
 export type {
   CommitResult,
+  DayNotes,
   Problem,
   PullChanges,
   PushOutcome,

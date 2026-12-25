@@ -213,8 +213,8 @@ export type EngineOptions = {
   readonly interval?: () => number;
   /** Hears each return to the page. A request that died meanwhile ends soon. */
   readonly watchReturn?: SyncContext['watchReturn'];
-  /** Whether a new note keeps its name although another note has it. */
-  readonly keepsName?: SyncContext['keepsName'];
+  /** What the app knows about the notes of a day. */
+  readonly dayNotes?: SyncContext['dayNotes'];
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -311,7 +311,7 @@ export function createSyncEngine(
     announce: report,
     watchResponse: observeResponseProgress,
     watchReturn: options.watchReturn,
-    keepsName: options.keepsName,
+    dayNotes: options.dayNotes,
   };
 
   /**
