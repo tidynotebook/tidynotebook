@@ -193,6 +193,13 @@ export async function printNote(
       for (const heading of article.querySelectorAll(tag))
         heading.classList.add(role);
     }
+    for (const heading of article.querySelectorAll(
+      'h1, h2, h3, h4, h5, h6, .notes-alert-title',
+    )) {
+      const words = document.createElement('strong');
+      words.append(...heading.childNodes);
+      heading.append(words);
+    }
     document.body.append(article);
     await Promise.all([
       waitForImages(article, input.signal),
