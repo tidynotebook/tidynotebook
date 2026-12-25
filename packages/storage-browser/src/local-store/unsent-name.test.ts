@@ -165,3 +165,16 @@ await test('typed words that no version holds keep an unsent note', async (t) =>
   const cached = await store.readCachedNote(...place, 'new');
   assert.equal(cached?.text, 'One two three');
 });
+
+await test('only the change of a save on its way says that it is no new work', async (t) => {
+  const { store } = await newNote(t);
+  const heard: unknown[] = [];
+  store.subscribe(({ kind, sending }) => {
+    if (kind === 'queue') heard.push(sending);
+  });
+  const [first] = await store.pending(...place);
+  assert.ok(first);
+  await store.markSending('me', first.input.mutationId, 'digest');
+  await store.checkpoint(draft('One two three', 3), null, 'text');
+  assert.deepEqual(heard, [true, undefined]);
+});

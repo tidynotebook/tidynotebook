@@ -171,6 +171,11 @@ export type LocalChange = {
    */
   readonly writer?: string | undefined;
   readonly accessReset?: 'viewer' | 'removed';
+  /**
+   * Set on a `queue` change that only says that a save is on its way. It
+   * brings no new work, so it does not wake the engine.
+   */
+  readonly sending?: true;
 };
 
 /** The stored sync worker lease. */

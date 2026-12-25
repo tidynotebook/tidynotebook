@@ -4382,3 +4382,127 @@ for (const status of [0, 429, 502, 503])
     assert.deepEqual(await queue.waiting(), ['one', 'two']);
     assert.equal(queue.store.queued()?.failed?.count ?? 0, 0);
   });
+
+const refusals = [
+  [400, 'invalid_request'],
+  [401, 'unauthenticated'],
+  [403, 'forbidden'],
+  [404, 'not_found'],
+  [409, 'name_in_use'],
+  [412, 'stale_head'],
+  [413, 'too_large'],
+  [413, 'managed_quota_exceeded'],
+  [422, 'invalid_graph'],
+  [423, 'account_locked'],
+  [429, 'rate_limited'],
+  [500, 'internal'],
+  [503, 'unavailable'],
+] as const;
+
+for (const [status, code] of refusals)
+  await test(`a save that the server refuses with ${String(status)} ${code} waits before the next try`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '5');
+    store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+    const controller = new AbortController();
+    let clock = 0;
+    let passes = 0;
+    const endAt = 60_000;
+    const mostTries = 30;
+    const ops = stubOperations({
+      verifySession: () => {
+        passes += 1;
+        if (passes > 200) controller.abort();
+        return Promise.resolve({ ok: true as const, value: { accountId } });
+      },
+      commit: () => {
+        if (ops.commitCalls.length > mostTries) controller.abort();
+        return Promise.resolve({
+          ok: false as const,
+          problem: { status, code, fileIds: ['file-a'] },
+        });
+      },
+      mutationReceipt: () =>
+        Promise.resolve({
+          ok: true as const,
+          value: { status: 'absent' as const, accepted: null },
+        }),
+      changes: (cursor) =>
+        Promise.resolve({
+          ok: true as const,
+          value: { changes: [], nextCursor: cursor },
+        }),
+    });
+    const engine = createSyncEngine(store, accountId, workspaceId, {
+      ownerId: 'owner-refusals',
+      operations: ops,
+      clock: () => clock,
+      random: () => 0.5,
+      sleep: async (ms) => {
+        clock += ms;
+        if (clock >= endAt) controller.abort();
+        await new Promise((resolve) => setImmediate(resolve));
+      },
+    });
+    // The browser store reports each write of the queue that is no send.
+    const reported =
+      <Args extends unknown[], Result>(
+        write: (...args: Args) => Promise<Result>,
+      ) =>
+      async (...args: Args): Promise<Result> => {
+        const result = await write(...args);
+        engine.requestSync();
+        return result;
+      };
+    store.markConflict = reported(store.markConflict.bind(store));
+    store.noteFailedTry = reported(store.noteFailedTry.bind(store));
+    store.addRecovery = reported(store.addRecovery.bind(store));
+    await engine.run(controller.signal);
+    assert.ok(clock >= endAt, `no wait after ${String(passes)} passes`);
+    assert.ok(ops.commitCalls.length > 0);
+    assert.ok(
+      ops.commitCalls.length <= mostTries,
+      `${String(ops.commitCalls.length)} tries`,
+    );
+    const kept =
+      (await store.pending(accountId, workspaceId)).length +
+      store.recovery.length;
+    assert.ok(kept > 0, 'the words are gone');
+  });
+
+for (const status of [401, 403, 404])
+  await test(`a wake during a save that ends with ${String(status)} starts the next try at once`, async () => {
+    const store = new FakeStore();
+    store.cursors.set(`${accountId}/${workspaceId}`, '5');
+    store.enqueue(queuedEntry('file-a', 'rev-a', '# A\n', null, 'mutation-1'));
+    const controller = new AbortController();
+    let clock = 0;
+    const triedAt: number[] = [];
+    const ops = stubOperations({
+      verifySession: () =>
+        Promise.resolve({ ok: true as const, value: { accountId } }),
+      commit: async () => {
+        triedAt.push(clock);
+        if (triedAt.length === 1) engine.requestSync();
+        else controller.abort();
+        await new Promise((resolve) => setImmediate(resolve));
+        return {
+          ok: false as const,
+          problem: { status, code: 'refused', fileIds: ['file-a'] },
+        };
+      },
+    });
+    const engine = createSyncEngine(store, accountId, workspaceId, {
+      ownerId: 'owner-late-refusal',
+      operations: ops,
+      clock: () => clock,
+      random: () => 0.5,
+      sleep: async (ms) => {
+        clock += ms;
+        if (clock > 3_600_000) controller.abort();
+        await new Promise((resolve) => setImmediate(resolve));
+      },
+    });
+    await engine.run(controller.signal);
+    assert.deepEqual(triedAt, [0, 0]);
+  });
