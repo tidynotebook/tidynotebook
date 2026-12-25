@@ -174,7 +174,12 @@ export {
 export { pageGutter } from './public-layout.ts';
 export { Page } from './page.tsx';
 export { installTooltips } from './tooltip.ts';
-export { hasVisibleFocus, trackFocusInput } from './focus-input.ts';
+export {
+  focusRingShows,
+  showFocusRing,
+  hasVisibleFocus,
+  trackFocusInput,
+} from './focus-input.ts';
 export { observeInlineMathScroll } from './inline-math-scroll.ts';
 export type { PageSection } from './layout-classes.ts';
 export {
