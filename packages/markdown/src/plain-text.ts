@@ -32,6 +32,7 @@ import type { Nodes as HastNodes, Root as HastRoot } from 'hast';
 import { raw } from 'hast-util-raw';
 import type { Nodes, Root } from 'mdast';
 import { toString } from 'mdast-util-to-string';
+import { sizedImageText } from './image-size.ts';
 import { alertMarkerLength, alertTitle, alertToneOf } from './alerts.ts';
 import {
   authorStrippedElements,
@@ -241,7 +242,7 @@ function textOf(
     )
       push(node.value);
     else if (node.type === 'image' || node.type === 'imageReference')
-      push(node.alt ?? '');
+      push(sizedImageText(node.alt ?? '').alt);
     else if (node.type === 'break') push(' ');
     else if ('children' in node) {
       if (node.type === 'blockquote') quoteOpened = true;

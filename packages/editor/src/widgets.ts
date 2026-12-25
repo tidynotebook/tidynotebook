@@ -35,7 +35,12 @@
  * is never hidden: `./live-preview/code.ts` draws it quiet, so the source stays
  * on the screen for editing and for a copy.
  */
-import { imageReferenceAt, trackImageReference } from './image-removal.ts';
+import {
+  imageText,
+  shownImage,
+  showsReference,
+  trackImageReference,
+} from './image-removal.ts';
 import { linkTarget, targetText } from './link-target.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
@@ -76,6 +81,8 @@ export type RichWidget = {
   readonly content: string;
   /** The image destination, for the two image kinds. */
   readonly destination: string;
+  /** The width of an image in CSS pixels, when its text states one. */
+  readonly width?: number;
   /** True when the region covers whole lines and renders as a block. */
   readonly block: boolean;
 };
@@ -192,6 +199,10 @@ export type ImageOpenRequest = {
   readonly focusOpener: () => boolean;
   /** Removes only the selected reference, when the note permits editing. */
   readonly remove?: (() => boolean) | undefined;
+  /** Writes the width of only this reference, or takes it out. */
+  readonly resize?: ((width: number | null) => boolean) | undefined;
+  /** The width that the note states, in CSS pixels. */
+  readonly width?: number | undefined;
   /** The address the widget shows: a local blob address or an HTTPS one. */
   readonly url: string;
   readonly alt: string;
@@ -255,11 +266,6 @@ function lineRange(
   to: number,
 ): { readonly from: number; readonly to: number } {
   return { from: state.doc.lineAt(from).from, to: state.doc.lineAt(to).to };
-}
-
-/** The alt text of one image, which is the run between `![` and `]`. */
-function imageAlt(source: string): string {
-  return /^!\[([^\]]*)\]/.exec(source)?.[1] ?? '';
 }
 
 /**
@@ -512,7 +518,7 @@ function imageRegion(
   const doc = state.doc;
   const slice = (from: number, to: number): string => doc.sliceString(from, to);
   const text = slice(node.from, node.to);
-  const alt = imageAlt(text);
+  const alt = imageText(text);
   const target = linkTarget(node);
   // A reference image names its destination elsewhere in the note. The full
   // form carries the label, and the collapsed and shortcut forms use the alt
@@ -540,7 +546,7 @@ function imageRegion(
     to: alone ? line.to : node.to,
     kind: 'image',
     source: text,
-    content: alt,
+    ...shownImage(alt),
     destination,
     block: alone,
   };
@@ -579,6 +585,7 @@ export type WidgetView =
       readonly url: string;
       readonly alt: string;
       readonly external: boolean;
+      readonly width?: number | undefined;
       /**
        * The name of the button that opens the picture, or null when the host
        * shows no picture of its own and the picture is no control.
@@ -620,25 +627,19 @@ export function widgetView(
       resolvers.onOpenImage === undefined
         ? null
         : imageOpenLabel(widget.content);
+    const shown = {
+      kind: 'image',
+      alt: widget.content,
+      openLabel,
+      ...(widget.width === undefined ? {} : { width: widget.width }),
+    } as const;
     // A picture on another host keeps its address and loads by itself. A
     // picture of this workspace waits for the bytes that the resolver holds.
     if (attachmentIdOf(widget.destination) === null)
-      return {
-        kind: 'image',
-        url: widget.destination,
-        alt: widget.content,
-        external: true,
-        openLabel,
-      };
+      return { ...shown, url: widget.destination, external: true };
     const url = resolvers.resolveAttachment?.(widget.destination) ?? null;
     if (url === null) return source('The attachment is not ready yet.');
-    return {
-      kind: 'image',
-      url,
-      alt: widget.content,
-      external: false,
-      openLabel,
-    };
+    return { ...shown, url, external: false };
   }
   if (widget.kind === 'math-inline' || widget.kind === 'math-display') {
     const render = resolvers.renderMath;
@@ -781,6 +782,7 @@ class RichWidgetType extends WidgetType {
       image.className = 'cm-np-widget-image';
       image.src = view.url;
       image.alt = view.alt;
+      if (view.width !== undefined) image.width = view.width;
       if (view.external) {
         // The host of the picture learns that somebody asked for it and never
         // which note holds it.
@@ -817,23 +819,13 @@ class RichWidgetType extends WidgetType {
           focusOpener: () => {
             let button: HTMLButtonElement | undefined = open;
             if (!open.isConnected && editor !== null) {
-              const position = reference?.position();
-              if (position == null) return false;
+              const target = reference?.current() ?? null;
+              if (target === null) return false;
               button = Array.from(
                 editor.contentDOM.querySelectorAll<HTMLButtonElement>(
                   `.${imageOpenClassName}`,
                 ),
-              ).find((candidate) => {
-                const widget = candidate.parentElement;
-                return (
-                  widget !== null &&
-                  imageReferenceAt(
-                    editor.state,
-                    editor.posAtDOM(widget),
-                    source,
-                  )?.from === position
-                );
-              });
+              ).find((candidate) => showsReference(editor, candidate, target));
             }
             button?.focus({ preventScroll: true });
             return (
@@ -842,6 +834,8 @@ class RichWidgetType extends WidgetType {
             );
           },
           remove: reference?.remove,
+          resize: reference?.resize,
+          width: view.width,
           url: view.url,
           alt: view.alt,
           destination: this.widget.destination,

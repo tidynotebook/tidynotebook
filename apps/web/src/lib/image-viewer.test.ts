@@ -14,6 +14,7 @@ import {
   imageActions,
   imageDownloadName,
   imageTitle,
+  imageWidths,
   lowestZoom,
   wheelZoom,
   zoomIn,
@@ -194,4 +195,13 @@ await test('the result of an action replaces the load failure', () => {
 
 await test('the actual-size key uses the same scale as the 100 percent control', () => {
   assert.equal(zoomKey('1'), 'actual');
+});
+
+await test('the widths of a picture show the one that the note states', () => {
+  const chosen = (width?: number) =>
+    imageWidths(width).flatMap((step) => (step.chosen ? [step.label] : []));
+  assert.deepEqual(chosen(), ['Usual width']);
+  assert.deepEqual(chosen(200), ['Small']);
+  assert.deepEqual(chosen(333), ['333 pixels']);
+  assert.equal(imageWidths(333).length, 4);
 });

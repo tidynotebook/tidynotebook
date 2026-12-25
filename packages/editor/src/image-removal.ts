@@ -6,6 +6,7 @@ import {
 } from '@codemirror/state';
 import { syntaxTree } from '@codemirror/language';
 import type { EditorView } from '@codemirror/view';
+import { sizedImageText, withImageWidth } from '@tidynotebook/markdown';
 import { editingTransaction } from './commands.ts';
 
 type ImageReference = {
@@ -13,6 +14,21 @@ type ImageReference = {
   readonly to: number;
   readonly source: string;
 };
+
+/** The text of one image, which is the run between `![` and `]`. */
+export function imageText(source: string): string {
+  return /^!\[([^\]]*)\]/.exec(source)?.[1] ?? '';
+}
+
+/** The words and the width that the text of one image states. */
+export function shownImage(text: string): {
+  readonly content: string;
+  readonly width?: number;
+} {
+  const { alt, width } = sizedImageText(text);
+  return width === null ? { content: alt } : { content: alt, width };
+}
+
 const selectImage = StateEffect.define<ImageReference | null>();
 
 /** Keep the selected occurrence separate from every other use of its attachment. */
@@ -55,6 +71,18 @@ export function imageReferenceAt(
   return found;
 }
 
+/** True when the button in the note shows this reference and no other one. */
+export function showsReference(
+  view: EditorView,
+  button: HTMLElement,
+  { from, source }: ImageReference,
+): boolean {
+  const widget = button.parentElement;
+  if (widget === null) return false;
+  const position = view.posAtDOM(widget);
+  return imageReferenceAt(view.state, position, source)?.from === from;
+}
+
 export function removeImageSpec(state: EditorState): TransactionSpec | null {
   const target = state.field(imageRemovalTarget, false);
   if (
@@ -73,6 +101,39 @@ export function removeImageSpec(state: EditorState): TransactionSpec | null {
   });
 }
 
+/**
+ * Writes another width in the text of the selected image, or takes it out. An
+ * image whose text is also the name of its definition keeps its text.
+ */
+export function resizeImageSpec(
+  state: EditorState,
+  width: number | null,
+): TransactionSpec | null {
+  const target = state.field(imageRemovalTarget, false) ?? null;
+  if (state.readOnly || target === null) return null;
+  const [, text] = /^!\[([^\]]*)\](?:\(|\[[^\]])/.exec(target.source) ?? [];
+  const current = imageReferenceAt(state, target.from, target.source);
+  if (text === undefined || current?.from !== target.from) return null;
+  let cell = false;
+  for (
+    let node = syntaxTree(state).resolveInner(target.from, 1).parent;
+    node !== null;
+    node = node.parent
+  )
+    if (node.name === 'TableCell') cell = true;
+  const from = target.from + '!['.length;
+  const next = withImageWidth(text, width, cell);
+  const added = next.length - text.length;
+  return editingTransaction({
+    changes: { from, to: from + text.length, insert: next },
+    effects: selectImage.of({
+      from: target.from,
+      to: target.to + added,
+      source: `![${next}${target.source.slice('!['.length + text.length)}`,
+    }),
+  });
+}
+
 /** Track the selected reference while the viewer is open. */
 export function trackImageReference(
   view: Pick<EditorView, 'state' | 'composing'> & {
@@ -82,22 +143,31 @@ export function trackImageReference(
   source: string,
 ):
   | {
-      readonly position: () => number | null;
+      /** The reference as the note holds it now. */
+      readonly current: () => ImageReference | null;
       readonly remove?: (() => boolean) | undefined;
+      readonly resize?: ((width: number | null) => boolean) | undefined;
     }
   | undefined {
   const target = imageReferenceAt(view.state, position, source);
   if (target === null) return undefined;
   view.dispatch({ effects: selectImage.of(target) });
-  const remove = (): boolean => {
+  const write = (
+    change: (state: EditorState) => TransactionSpec | null,
+  ): boolean => {
     if (view.composing) return false;
-    const spec = removeImageSpec(view.state);
+    const spec = change(view.state);
     if (spec === null) return false;
     view.dispatch(spec);
     return true;
   };
   return {
-    position: () => view.state.field(imageRemovalTarget, false)?.from ?? null,
-    remove: view.state.readOnly ? undefined : remove,
+    current: () => view.state.field(imageRemovalTarget, false) ?? null,
+    ...(view.state.readOnly
+      ? {}
+      : {
+          remove: () => write(removeImageSpec),
+          resize: (width) => write((state) => resizeImageSpec(state, width)),
+        }),
   };
 }
