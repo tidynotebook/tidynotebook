@@ -895,7 +895,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 1971
+      "size": 1970
     },
     {
       "rule": "max-lines",
