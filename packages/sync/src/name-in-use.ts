@@ -1,7 +1,7 @@
 /** What the queue does with a note whose name another note already has. */
 import { maxSegmentBytes, type RevisionInput } from '@tidynotebook/core';
 import type { PassFailures } from './failed-tries.ts';
-import type { LocalStore, QueueEntry } from './local-port.ts';
+import type { HeldPath, LocalStore, QueueEntry } from './local-port.ts';
 import type {
   DayNotes,
   Problem,
@@ -79,7 +79,7 @@ export type NamingQueue = {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly ctx: SyncContext;
-  readonly failures: Pick<PassFailures, 'names'>;
+  readonly failures: Pick<PassFailures, 'names' | 'tried'>;
   readonly pull: PullChanges;
 };
 
@@ -126,14 +126,38 @@ async function loadDayNotes(ctx: SyncContext): Promise<DayNotes | null> {
   }
 }
 
+const isNew = (ctx: SyncContext, { clientTime }: RevisionInput): boolean =>
+  !((ctx.clock ?? Date.now)() - Date.parse(clientTime) >= newNoteMs);
+
+/**
+ * Whether this device gives the note `holder` another name or moves it to Trash,
+ * so that its name is free for `note` after that save.
+ */
+function isLeaving(
+  ctx: SyncContext,
+  { fileId, path }: HeldPath,
+  note: RevisionInput,
+  held: readonly HeldPath[],
+  waiting: readonly RevisionInput[],
+): boolean {
+  if (note.path !== path) return false;
+  const next = waiting.findLast((revision) => revision.fileId === fileId);
+  if (next !== undefined) return next.deleted || next.path !== path;
+  // An open editor queues the save of a new name after some seconds.
+  return (
+    isNew(ctx, note) &&
+    held.some((other) => other.fileId === fileId && other.path !== path)
+  );
+}
+
 /** Removes a second note of a day that holds only what the app wrote. */
 async function dropEmptyDay(
   { local, accountId, workspaceId, ctx }: NamingQueue,
-  { fileId, path, clientTime }: RevisionInput,
+  note: RevisionInput,
   dayNotes: DayNotes,
 ): Promise<boolean> {
-  const age = (ctx.clock ?? Date.now)() - Date.parse(clientTime);
-  if (!(age >= newNoteMs)) return false;
+  if (isNew(ctx, note)) return false;
+  const { fileId, path, clientTime } = note;
   const madeText = await dayNotes.firstText(path, clientTime);
   let isDropped = false;
   await dayNotes.whileUnused(fileId, async () => {
@@ -156,14 +180,15 @@ async function dropEmptyDay(
  * refused the request as a whole and holds nothing of the note, so its saves
  * take the name in place, and no version of a rename follows them.
  *
- * `renamed` means that the saves can go again. `refused` means that the person
- * must choose a name.
+ * `renamed` means that the saves can go again. `held` means that this device
+ * gave the other note another name or moved it to Trash, so the name is free
+ * after that save. `refused` means that the person must choose a name.
  */
 export async function giveFreeNames(
   queue: NamingQueue,
   saves: readonly QueueEntry[],
   problem: Problem,
-): Promise<Exclude<PushOutcome, 'done' | 'held'> | 'renamed' | 'refused'> {
+): Promise<Exclude<PushOutcome, 'done'> | 'renamed' | 'refused'> {
   const { local, accountId, workspaceId, ctx, failures, pull } = queue;
   if (problem.code !== 'path_conflict') return 'refused';
   const refused = renamable(queue, saves, problem);
@@ -193,6 +218,11 @@ export async function giveFreeNames(
     if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
+    if (holder !== undefined && isLeaving(ctx, holder, last, held, waiting)) {
+      if (files.size > 1) continue;
+      failures.tried.add(first.input.mutationId);
+      return 'held';
+    }
     const isSecondOfDay =
       holder?.path === last.path && dayNotes?.isDayPath(last.path) === true;
     if (isSecondOfDay && (await dropEmptyDay(queue, last, dayNotes))) {

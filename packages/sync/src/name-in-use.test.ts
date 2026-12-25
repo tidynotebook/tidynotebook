@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizePath, type ChangesetInput } from '@tidynotebook/core';
 import { FakeStore } from '../test-data/fake-store.ts';
-import type { QueueEntry } from './local-port.ts';
+import type { HeldPath, QueueEntry } from './local-port.ts';
 import { numberedPath } from './name-in-use.ts';
 import {
   pushQueue,
@@ -104,14 +104,16 @@ function server(taken: readonly string[]) {
 async function push(
   store: FakeStore,
   net: QueueNetwork,
-  known: readonly string[],
+  known: readonly (string | HeldPath)[],
   options: Partial<Pick<SyncContext, 'dayNotes' | 'sleep' | 'clock'>> & {
     readonly pulled?: PushOutcome;
   } = {},
 ) {
   const notices: SyncNotice[] = [];
   store.listHeldPaths = async () => [
-    ...known.map((path) => ({ fileId: `other ${path}`, path })),
+    ...known.map((path) =>
+      typeof path === 'string' ? { fileId: `other ${path}`, path } : path,
+    ),
     ...[...store.entries.values()].flatMap(({ input }) =>
       input.revisions.map(({ fileId, path }) => ({ fileId, path })),
     ),
@@ -366,6 +368,51 @@ await test('a note that left the name of the day meanwhile stays, with no messag
   });
   assert.deepEqual(sent.at(-1), [`first: ${other}`, `second: ${other}`]);
   assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+  nothingWaits(store);
+});
+
+for (const [change, more] of [
+  ['another name', { path: 'Party.md' }],
+  ['a move to Trash', { deleted: true, path: day }],
+] as const)
+  await test(`a new note takes the name that the other note leaves with ${change}`, async () => {
+    const other = `other ${day}`;
+    const store = queued(
+      save('mine', 'first', { path: day }),
+      save(other, 'leaves', { head: 'head', ...more }),
+    );
+    const taken = [day];
+    const { net, sent } = server(taken);
+    const commit: QueueNetwork['commit'] = async (input, signal) => {
+      const isLeaving = input.revisions.every(({ id }) => id === 'leaves');
+      if (isLeaving) taken.length = 0;
+      return net.commit(input, signal);
+    };
+    const { outcome, notices } = await push(store, { ...net, commit }, [day], {
+      dayNotes,
+    });
+    assert.equal(outcome, 'held');
+    assert.deepEqual(sent.at(-1), [
+      `leaves: ${'path' in more ? more.path : ''}`,
+    ]);
+    assert.ok(notices.every(({ kind }) => kind !== 'second-day-note'));
+    const second = await push(store, net, [], { dayNotes });
+    assert.equal(second.outcome, 'done');
+    assert.deepEqual(sent.at(-1), [`first: ${day}`]);
+    nothingWaits(store);
+  });
+
+await test('a new note waits one minute for a name that the open editor leaves', async () => {
+  const known = [day, { fileId: `other ${day}`, path: 'Party.md' }];
+  const store = queued(save('mine', 'first', { path: day }));
+  const { net, sent } = server([day]);
+  const early = () => Date.parse('2026-12-25T10:00:59.000Z');
+  const first = await push(store, net, known, { dayNotes, clock: early });
+  assert.equal(first.outcome, 'held');
+  assert.deepEqual(sent, [[`first: ${day}`]]);
+  assert.equal(store.recovery.length, 0);
+  await push(store, net, known, { dayNotes });
+  assert.deepEqual(sent.at(-1), [second]);
   nothingWaits(store);
 });
 
