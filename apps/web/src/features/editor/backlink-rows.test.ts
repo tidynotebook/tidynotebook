@@ -13,6 +13,11 @@ function row(fileId: string, path: string): BacklinkRow {
   return { fileId, path };
 }
 
+/** How the panel reads a note that needs no restore. */
+const readOf = (
+  input: Omit<Parameters<typeof serverBacklinkRead>[0], 'restoring'>,
+) => serverBacklinkRead({ ...input, restoring: false });
+
 await test('no answer at all is a failed read and never an empty list', () => {
   const state = backlinksState(null, null);
   strictEqual(state.kind, 'failed');
@@ -82,10 +87,7 @@ await test('a note the server does not hold asks nothing and is empty', () => {
   // The defect this covers: a new note asked the server for its links before
   // its first save, the server answered not found, and an online person read
   // that the full list needs a connection.
-  strictEqual(
-    serverBacklinkRead({ known: true, localOnly: true, online: true }),
-    'empty',
-  );
+  strictEqual(readOf({ known: true, localOnly: true, online: true }), 'empty');
   const state = backlinksState([], []);
   strictEqual(state.kind, 'ready');
   if (state.kind !== 'ready') return;
@@ -97,24 +99,18 @@ await test('a note the server does not hold asks nothing and is empty', () => {
 });
 
 await test('the server is asked only for a note it holds, while online', () => {
-  strictEqual(
-    serverBacklinkRead({ known: true, localOnly: false, online: true }),
-    'ask',
-  );
-  strictEqual(
-    serverBacklinkRead({ known: true, localOnly: false, online: false }),
-    'none',
-  );
+  strictEqual(readOf({ known: true, localOnly: false, online: true }), 'ask');
+  strictEqual(readOf({ known: true, localOnly: false, online: false }), 'none');
   // A note made on this device has no server link offline either.
-  strictEqual(
-    serverBacklinkRead({ known: true, localOnly: true, online: false }),
-    'empty',
-  );
+  strictEqual(readOf({ known: true, localOnly: true, online: false }), 'empty');
   // Until the note list answers, the panel does not guess.
-  strictEqual(
-    serverBacklinkRead({ known: false, localOnly: false, online: true }),
-    'wait',
-  );
+  strictEqual(readOf({ known: false, localOnly: false, online: true }), 'wait');
+});
+
+await test('the server is asked for a restored note when it has the restore', () => {
+  const note = { known: true, localOnly: false, online: true };
+  strictEqual(serverBacklinkRead({ ...note, restoring: true }), 'none');
+  strictEqual(serverBacklinkRead({ ...note, restoring: false }), 'ask');
 });
 
 await test('not found from the server is an empty list, not a failure', () => {
