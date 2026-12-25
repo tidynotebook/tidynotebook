@@ -113,7 +113,7 @@ export function newNameProblem(from: string, text: string): string | null {
   const name = readTag(text);
   if (name === null)
     return /^#?[\p{L}\p{M}\p{N}_-]+$/u.test(text.trim())
-      ? 'A tag needs a letter, and it cannot be a colour such as #fff.'
+      ? 'A tag needs a letter, and it cannot be a colour code.'
       : 'Use letters, digits, - and _. Put / between two levels.';
   return name.name === from ? 'Write a different name.' : null;
 }
