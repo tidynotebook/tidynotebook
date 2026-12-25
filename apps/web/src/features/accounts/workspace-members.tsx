@@ -243,13 +243,10 @@ export function WorkspaceMembers({
   const hasPortal = account?.accountPortal === true;
   const hosted = account?.hostedPlan;
   const workspace = useWorkspace();
-  const {
-    people,
-    invites,
-    problem: loadProblem,
-    refresh,
-    loadMore,
-  } = useWorkspacePeople(workspaceId, manage);
+  const { people, invites, load, refresh, loadMore } = useWorkspacePeople(
+    workspaceId,
+    manage,
+  );
   const collaborationEnabled = people?.collaborationEnabled;
   const seats = people?.seats ?? null;
   const collaborationOff = collaborationEnabled === false;
@@ -324,11 +321,7 @@ export function WorkspaceMembers({
   return (
     <Stack gap={6}>
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
-      <LoadProblem
-        message={loadProblem}
-        waits={people === null}
-        onRetry={refresh}
-      />
+      <LoadProblem {...load} onRetry={refresh} />
       {copyProblem === null ? null : (
         <InviteCopyProblem problem={copyProblem} />
       )}
@@ -381,7 +374,7 @@ export function WorkspaceMembers({
       <Stack gap={2}>
         <SectionHeading label="Members" count={people?.count} divider />
         {people === null ? (
-          loadProblem === '' ? (
+          load.message === '' ? (
             <LoadingState label="Loading members" />
           ) : null
         ) : (

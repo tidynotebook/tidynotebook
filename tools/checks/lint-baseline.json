@@ -325,7 +325,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "File",
-      "size": 1288
+      "size": 1287
     },
     {
       "rule": "max-lines-per-function",
@@ -337,7 +337,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `SessionsSettings`",
-      "size": 156
+      "size": 155
     },
     {
       "rule": "max-lines-per-function",
@@ -473,7 +473,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 937
+      "size": 934
     },
     {
       "rule": "max-lines-per-function",
@@ -485,7 +485,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `WorkspaceMembers`",
-      "size": 348
+      "size": 345
     },
     {
       "rule": "max-lines-per-function",

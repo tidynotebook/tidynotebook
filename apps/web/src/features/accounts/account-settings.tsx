@@ -201,7 +201,7 @@ function SessionsSettings(): ReactNode {
   const now = useNow();
   const phone = usePhoneSettings();
   const [endingOthers, setEndingOthers] = useState(false);
-  const { state, refresh, readAgain } = useSessions();
+  const { state, load, refresh, readAgain } = useSessions();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'info' | 'problem';
@@ -246,11 +246,7 @@ function SessionsSettings(): ReactNode {
       {notice === null ? null : (
         <Notice tone={notice.tone} message={notice.message} />
       )}
-      <LoadProblem
-        message={state.kind === 'failed' ? state.message : ''}
-        waits={state.kind === 'loading'}
-        onRetry={readAgain}
-      />
+      <LoadProblem {...load} onRetry={readAgain} />
       {state.kind === 'failed' ? null : state.kind === 'loading' ? (
         <LoadingState shape="list" rows={2} label="Loading signed in devices" />
       ) : (

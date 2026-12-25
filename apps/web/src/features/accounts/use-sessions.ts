@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listSessions, type AccountSession } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
+import type { ListLoad } from './load-problem.tsx';
 
 /** How far the list of sessions got. */
 type SessionsState =
@@ -11,6 +12,7 @@ type SessionsState =
 /** The devices that are signed in to this account. */
 export function useSessions(): {
   readonly state: SessionsState;
+  readonly load: ListLoad;
   /** Reads the list again, and shows the present list until the answer. */
   readonly refresh: () => void;
   /** Reads the list again after a failure. */
@@ -39,5 +41,9 @@ export function useSessions(): {
     setState({ kind: 'loading' });
     refresh();
   }, [refresh]);
-  return { state, refresh, readAgain };
+  const load = {
+    message: state.kind === 'failed' ? state.message : '',
+    waits: state.kind === 'loading',
+  };
+  return { state, load, refresh, readAgain };
 }

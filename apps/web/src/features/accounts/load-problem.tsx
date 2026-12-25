@@ -2,6 +2,14 @@ import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button, Notice, Stack } from '@tidynotebook/ui';
 import { SettingRow } from './settings-section.tsx';
 
+/** How the read of a list goes. */
+export type ListLoad = {
+  /** Why it failed, or an empty text, which shows nothing. */
+  readonly message: string;
+  /** The first read of the list did not end yet. */
+  readonly waits: boolean;
+};
+
 /**
  * Why a list of the settings did not load, with a button to read it again. The
  * return of the connection reads it too, also when it came back before the read
@@ -11,11 +19,7 @@ export function LoadProblem({
   message,
   waits,
   onRetry,
-}: {
-  /** An empty text shows nothing. */
-  readonly message: string;
-  /** The first read of the list did not end yet. */
-  readonly waits: boolean;
+}: ListLoad & {
   readonly onRetry: () => void;
 }): ReactNode {
   const failed = message !== '';

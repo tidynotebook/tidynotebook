@@ -8,6 +8,7 @@ import {
 } from '@tidynotebook/api-client';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useWorkspace } from '../../app/workspace.ts';
+import type { ListLoad } from './load-problem.tsx';
 
 type People = {
   readonly members: readonly WorkspaceMember[];
@@ -30,8 +31,7 @@ export function useWorkspacePeople(
 ): {
   readonly people: People | null;
   readonly invites: readonly PendingWorkspaceInvite[] | null;
-  /** Why the last read failed, or an empty text. */
-  readonly problem: string;
+  readonly load: ListLoad;
   readonly refresh: () => void;
   /** Adds the next page of members. */
   readonly loadMore: () => Promise<void>;
@@ -109,7 +109,10 @@ export function useWorkspacePeople(
   return {
     people,
     invites,
-    problem: problem === '' ? pageProblem : problem,
+    load: {
+      message: problem === '' ? pageProblem : problem,
+      waits: people === null,
+    },
     refresh,
     loadMore,
   };

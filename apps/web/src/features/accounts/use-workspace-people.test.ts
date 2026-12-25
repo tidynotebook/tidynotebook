@@ -68,18 +68,18 @@ await test('a list of people that did not load is not an empty list, and loads a
   });
   assert.equal(now()?.people, null);
   assert.equal(now()?.invites, null);
-  assert.notEqual(now()?.problem, '');
+  assert.notEqual(now()?.load.message, '');
 
   membersLoad = true;
   await readAgain();
   assert.equal(now()?.people?.count, 3);
   assert.equal(now()?.invites, null);
-  assert.notEqual(now()?.problem, '');
+  assert.notEqual(now()?.load.message, '');
 
   invitesLoad = true;
   await readAgain();
   assert.deepEqual(now()?.invites, []);
-  assert.equal(now()?.problem, '');
+  assert.equal(now()?.load.message, '');
   act(() => root.unmount());
 });
 
@@ -113,7 +113,7 @@ await test('a page of members clears only its own problem, and an old page is dr
     void now()?.loadMore();
     next.reject(new TypeError());
   });
-  assert.notEqual(now()?.problem, '');
+  assert.notEqual(now()?.load.message, '');
   assert.deepEqual(shown(), ['a']);
 
   next = Promise.withResolvers();
@@ -121,7 +121,7 @@ await test('a page of members clears only its own problem, and an old page is dr
     void now()?.loadMore();
     next.resolve(Response.json(membersFrom('b', 'b')));
   });
-  assert.equal(now()?.problem, '');
+  assert.equal(now()?.load.message, '');
   assert.deepEqual(shown(), ['a', 'b']);
 
   next = Promise.withResolvers();
