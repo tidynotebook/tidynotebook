@@ -18,9 +18,16 @@ const club: Workspace = {
 const messageAfterLoss = async (): Promise<string | undefined> =>
   (await recoverWorkspaceAccess(store, 'account', club, [], true))?.message;
 
-await test('a person who leaves a workspace reads that they left', async () => {
+await test('a person who leaves a workspace reads that they left', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   noteLeaving(club.workspaceId);
   assert.equal(await messageAfterLoss(), 'You left Bike club.');
+  assert.equal(
+    await messageAfterLoss(),
+    'You left Bike club.',
+    'two list answers can report one loss',
+  );
+  t.mock.timers.tick(60_000);
   assert.equal(
     await messageAfterLoss(),
     'You no longer have access to Bike club.',
