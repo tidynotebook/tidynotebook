@@ -39,6 +39,8 @@ await test('a list of people that did not load is not an empty list, and loads a
     );
   });
   const held: { now?: ReturnType<typeof useWorkspacePeople> } = {};
+  /** A call, so that the types do not keep an earlier state. */
+  const now = () => held.now;
   function Probe() {
     held.now = useWorkspacePeople('97bce8a4-be0a-445c-9827-02b442e63d85', true);
     return null;
@@ -53,19 +55,19 @@ await test('a list of people that did not load is not an empty list, and loads a
     root.render(createElement(Probe));
     await settle();
   });
-  assert.equal(held.now?.people, null);
-  assert.equal(held.now?.invites, null);
-  assert.notEqual(held.now?.problem, '');
+  assert.equal(now()?.people, null);
+  assert.equal(now()?.invites, null);
+  assert.notEqual(now()?.problem, '');
 
   membersLoad = true;
   await readAgain();
-  assert.equal(held.now?.people?.count, 3);
-  assert.equal(held.now?.invites, null);
-  assert.notEqual(held.now?.problem, '');
+  assert.equal(now()?.people?.count, 3);
+  assert.equal(now()?.invites, null);
+  assert.notEqual(now()?.problem, '');
 
   invitesLoad = true;
   await readAgain();
-  assert.deepEqual(held.now?.invites, []);
-  assert.equal(held.now?.problem, '');
+  assert.deepEqual(now()?.invites, []);
+  assert.equal(now()?.problem, '');
   act(() => root.unmount());
 });

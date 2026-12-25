@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   listWorkspaceInvites,
   listWorkspaceMembers,
@@ -20,6 +14,7 @@ type People = {
   readonly collaborationEnabled: boolean;
   readonly seats: WorkspaceSeats | null;
   readonly count: number;
+  /** Where the next page of members starts, or `null` after the last one. */
   readonly after: string | null;
 };
 
@@ -35,11 +30,12 @@ export function useWorkspacePeople(
   manage: boolean,
 ): {
   readonly people: People | null;
-  readonly setPeople: Dispatch<SetStateAction<People | null>>;
   readonly invites: readonly PendingWorkspaceInvite[] | null;
   /** Why the last read failed, or an empty text. */
   readonly problem: string;
   readonly refresh: () => void;
+  /** Adds the next page of members. */
+  readonly loadMore: () => Promise<void>;
 } {
   const { state } = useWorkspace();
   const [people, setPeople] = useState<People | null>(null);
@@ -83,5 +79,25 @@ export function useWorkspacePeople(
     };
   }, [manage, revision, workspaceId, state]);
 
-  return { people, setPeople, invites, problem, refresh };
+  const loadMore = async (): Promise<void> => {
+    if (people === null || people.after === null) return;
+    const { data, error } = await listWorkspaceMembers({
+      path: { workspaceId },
+      query: { afterAccountId: people.after },
+    });
+    if (data === undefined) {
+      setProblem(problemMessage(error));
+      return;
+    }
+    setPeople(
+      (current) =>
+        current && {
+          ...current,
+          members: [...current.members, ...data.members],
+          after: data.nextAfterAccountId,
+        },
+    );
+  };
+
+  return { people, invites, problem, refresh, loadMore };
 }

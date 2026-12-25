@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   createWorkspaceInvites,
   getSetupStatus,
-  listWorkspaceMembers,
   previewWorkspaceInvites,
   removeWorkspaceMember,
   revokeWorkspaceInvite,
@@ -11,6 +10,7 @@ import {
   type Role,
   type WorkspaceInviteResult,
   type WorkspaceInviteRole,
+  type PendingWorkspaceInvite,
   type WorkspaceMember,
   type WorkspaceSeats,
 } from '@tidynotebook/api-client';
@@ -67,6 +67,7 @@ import {
   CollaborationPlanPrompt,
   HostedPlanSeatAction,
 } from './hosted-plan-action.tsx';
+import { LoadProblem } from './load-problem.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { SettingRow } from './settings-section.tsx';
 import { usePhoneSettings } from './use-phone-settings.ts';
@@ -97,6 +98,133 @@ function badAddresses(addresses: readonly string[]): string[] {
   });
 }
 
+/** Why nobody can join this workspace, and what the owner can do. */
+function CollaborationOff({
+  role,
+  hostedPlanId,
+  hasPortal,
+}: {
+  readonly role: Role;
+  /** The hosted plan of the account, on the hosted service. */
+  readonly hostedPlanId: string | undefined;
+  readonly hasPortal: boolean;
+}): ReactNode {
+  const isHosted = hostedPlanId !== undefined;
+  const isOwner = role === 'owner';
+  if (isOwner && (hostedPlanId === 'free' || hostedPlanId === 'standard'))
+    return <CollaborationPlanPrompt />;
+  const hosted = isOwner
+    ? 'Collaboration is unavailable for this workspace.'
+    : 'Ask the workspace owner to manage collaboration.';
+  const own = hasPortal
+    ? 'Your plan does not include collaboration.'
+    : 'Collaboration is turned off for this account.';
+  return (
+    <SeatNotice
+      message={isHosted ? hosted : own}
+      portalLabel={hasPortal && !isHosted ? 'See plans' : null}
+    />
+  );
+}
+
+/** The invitations that nobody accepted yet. */
+function PendingInvitations({
+  invites,
+  canCopy,
+  copy,
+  onCopied,
+  onRevoke,
+}: {
+  readonly invites: readonly PendingWorkspaceInvite[];
+  readonly canCopy: boolean;
+  readonly copy: (invitationId: string) => Promise<boolean>;
+  /** Says that the menu of the phone copied a link. */
+  readonly onCopied: () => void;
+  readonly onRevoke: (invitationId: string) => void;
+}): ReactNode {
+  const now = useNow();
+  return (
+    <Stack gap={2}>
+      <SectionHeading
+        label="Pending invitations"
+        count={invites.length}
+        divider
+      />
+      {invites.length === 0 ? (
+        <p className="text-secondary text-muted">No pending invitations.</p>
+      ) : (
+        <Card responsive>
+          {invites.map((invite) => {
+            const revoke = () => onRevoke(invite.invitationId);
+            return (
+              <ListRow
+                key={invite.invitationId}
+                data-member-row=""
+                label={<MemberEmail address={invite.email} />}
+                help={`Invited by ${invite.inviterName ?? 'a workspace member'} · Expires ${relativeTime(invite.expiresAt, now)}`}
+                leading={<PresenceAvatar pending>?</PresenceAvatar>}
+                control={
+                  <Inline gap={2} align="center">
+                    <Pill>{roleName(invite.role)}</Pill>
+                    <div className="lg:hidden">
+                      <Menu
+                        label={`Actions for ${invite.email}`}
+                        icon={<MoreIcon />}
+                        compact
+                        items={[
+                          ...(!canCopy
+                            ? []
+                            : [
+                                {
+                                  id: 'copy',
+                                  label: 'Copy link',
+                                  onSelect: () => {
+                                    void copy(invite.invitationId).then(
+                                      (copied) => {
+                                        if (copied) onCopied();
+                                      },
+                                    );
+                                  },
+                                },
+                              ]),
+                          {
+                            id: 'revoke',
+                            label: 'Revoke',
+                            danger: true,
+                            group: 'Danger',
+                            onSelect: revoke,
+                          },
+                        ]}
+                      />
+                    </div>
+                    <div className="hidden lg:block">
+                      <Inline gap={2}>
+                        {!canCopy ? null : (
+                          <CopyInviteButton
+                            copy={() => copy(invite.invitationId)}
+                          />
+                        )}
+                        <Button
+                          variant="ghost"
+                          tone="danger"
+                          size="compact"
+                          onClick={revoke}
+                        >
+                          Revoke
+                        </Button>
+                      </Inline>
+                    </div>
+                  </Inline>
+                }
+              />
+            );
+          })}
+        </Card>
+      )}
+    </Stack>
+  );
+}
+
 export function WorkspaceMembers({
   workspaceId,
   workspaceName,
@@ -108,26 +236,22 @@ export function WorkspaceMembers({
   readonly role: Role;
   readonly phoneFooter: HTMLElement | null;
 }): ReactNode {
-  const now = useNow();
   const phone = usePhoneSettings();
   const manage = role === 'owner' || role === 'admin';
   const { account } = useSession();
   const ownId = account?.accountId;
   const hasPortal = account?.accountPortal === true;
   const hosted = account?.hostedPlan;
-  const ownerCanSeePro =
-    role === 'owner' && (hosted?.id === 'free' || hosted?.id === 'standard');
   const workspace = useWorkspace();
   const {
     people,
-    setPeople,
     invites,
     problem: loadProblem,
     refresh,
+    loadMore,
   } = useWorkspacePeople(workspaceId, manage);
   const collaborationEnabled = people?.collaborationEnabled;
   const seats = people?.seats ?? null;
-  const after = people?.after ?? null;
   const collaborationOff = collaborationEnabled === false;
   const inviteDisabled = collaborationEnabled !== true;
   const hostedCollaborationGate =
@@ -169,6 +293,15 @@ export function WorkspaceMembers({
     });
   }
 
+  function revokeInvitation(invitationId: string): void {
+    void revokeWorkspaceInvite({ path: { workspaceId, invitationId } }).then(
+      (result) => {
+        if (result.data === undefined) setProblem(problemMessage(result.error));
+        else refresh();
+      },
+    );
+  }
+
   function memberMenu(member: WorkspaceMember): MenuItem[] {
     const options: MenuItem[] = roles.map((next) => ({
       id: next,
@@ -191,16 +324,7 @@ export function WorkspaceMembers({
   return (
     <Stack gap={6}>
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
-      {loadProblem === '' ? null : (
-        <Stack gap={2}>
-          <Notice tone="problem" message={loadProblem} />
-          <SettingRow label={null}>
-            <Button variant="secondary" onClick={refresh}>
-              Try again
-            </Button>
-          </SettingRow>
-        </Stack>
-      )}
+      <LoadProblem message={loadProblem} onRetry={refresh} />
       {copyProblem === null ? null : (
         <InviteCopyProblem problem={copyProblem} />
       )}
@@ -220,22 +344,11 @@ export function WorkspaceMembers({
         />
       )}
       {manage && collaborationOff ? (
-        ownerCanSeePro ? (
-          <CollaborationPlanPrompt />
-        ) : (
-          <SeatNotice
-            message={
-              hosted === undefined
-                ? hasPortal
-                  ? 'Your plan does not include collaboration.'
-                  : 'Collaboration is turned off for this account.'
-                : role === 'owner'
-                  ? 'Collaboration is unavailable for this workspace.'
-                  : 'Ask the workspace owner to manage collaboration.'
-            }
-            portalLabel={hasPortal && hosted === undefined ? 'See plans' : null}
-          />
-        )
+        <CollaborationOff
+          role={role}
+          hostedPlanId={hosted?.id}
+          hasPortal={hasPortal}
+        />
       ) : null}
       {manage && !hostedCollaborationGate ? (
         <Inline gap={3} justify="between" align="center">
@@ -253,95 +366,13 @@ export function WorkspaceMembers({
         </Inline>
       ) : null}
       {manage && invites !== null ? (
-        <Stack gap={2}>
-          <SectionHeading
-            label="Pending invitations"
-            count={invites.length}
-            divider
-          />
-          {invites.length === 0 ? (
-            <p className="text-secondary text-muted">No pending invitations.</p>
-          ) : (
-            <Card responsive>
-              {invites.map((invite) => {
-                const revoke = () => {
-                  void revokeWorkspaceInvite({
-                    path: { workspaceId, invitationId: invite.invitationId },
-                  }).then((result) => {
-                    if (result.data === undefined)
-                      setProblem(problemMessage(result.error));
-                    else refresh();
-                  });
-                };
-                return (
-                  <ListRow
-                    key={invite.invitationId}
-                    data-member-row=""
-                    label={<MemberEmail address={invite.email} />}
-                    help={`Invited by ${invite.inviterName ?? 'a workspace member'} · Expires ${relativeTime(invite.expiresAt, now)}`}
-                    leading={<PresenceAvatar pending>?</PresenceAvatar>}
-                    control={
-                      <Inline gap={2} align="center">
-                        <Pill>{roleName(invite.role)}</Pill>
-                        <div className="lg:hidden">
-                          <Menu
-                            label={`Actions for ${invite.email}`}
-                            icon={<MoreIcon />}
-                            compact
-                            items={[
-                              ...(collaborationOff
-                                ? []
-                                : [
-                                    {
-                                      id: 'copy',
-                                      label: 'Copy link',
-                                      onSelect: () => {
-                                        void copy(invite.invitationId).then(
-                                          (copied) => {
-                                            if (copied)
-                                              setPhoneCopies(
-                                                (copies) => copies + 1,
-                                              );
-                                          },
-                                        );
-                                      },
-                                    },
-                                  ]),
-                              {
-                                id: 'revoke',
-                                label: 'Revoke',
-                                danger: true,
-                                group: 'Danger',
-                                onSelect: revoke,
-                              },
-                            ]}
-                          />
-                        </div>
-                        <div className="hidden lg:block">
-                          <Inline gap={2}>
-                            {collaborationOff ? null : (
-                              <CopyInviteButton
-                                copy={() => copy(invite.invitationId)}
-                              />
-                            )}
-                            <Button
-                              variant="ghost"
-                              tone="danger"
-                              size="compact"
-                              onClick={revoke}
-                            >
-                              Revoke
-                            </Button>
-                          </Inline>
-                        </div>
-                      </Inline>
-                    }
-                  />
-                );
-              })}
-            </Card>
-          )}
-        </Stack>
+        <PendingInvitations
+          invites={invites}
+          canCopy={!collaborationOff}
+          copy={copy}
+          onCopied={() => setPhoneCopies((copies) => copies + 1)}
+          onRevoke={revokeInvitation}
+        />
       ) : null}
       <Stack gap={2}>
         <SectionHeading label="Members" count={people?.count} divider />
@@ -415,31 +446,9 @@ export function WorkspaceMembers({
             })}
           </Card>
         )}
-        {after === null ? null : (
+        {people === null || people.after === null ? null : (
           <SettingRow label={null}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void listWorkspaceMembers({
-                  path: { workspaceId },
-                  query: { afterAccountId: after },
-                }).then((result) => {
-                  if (result.data === undefined)
-                    setProblem(problemMessage(result.error));
-                  else {
-                    const page = result.data;
-                    setPeople(
-                      (current) =>
-                        current && {
-                          ...current,
-                          members: [...current.members, ...page.members],
-                          after: page.nextAfterAccountId,
-                        },
-                    );
-                  }
-                });
-              }}
-            >
+            <Button variant="secondary" onClick={() => void loadMore()}>
               Show more members
             </Button>
           </SettingRow>
