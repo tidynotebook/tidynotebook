@@ -1,6 +1,7 @@
 /** Folded sections: what they hide, and when they open by themselves. */
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import { syntaxTreeAvailable } from '@codemirror/language';
 import {
   EditorSelection,
   EditorState,
@@ -286,18 +287,24 @@ await test('a change of another person in the hidden text keeps it closed', () =
 
 await test('a slow parser does not open a section that another person changes', () => {
   const start = beds();
+  const added = `${'\n\nMint'.repeat(400)}\n\n## Paths\nGravel`;
   let time = 0;
   mock.method(Date, 'now', () => (time += 8));
+  let late: EditorState;
   try {
-    const end = note.indexOf('Shade') + 5;
-    const next = start.update({
-      changes: { from: note.indexOf('Herbs'), to: end, insert: 'New' },
+    late = start.update({
+      changes: { from: note.indexOf('Shade') + 5, insert: added },
       annotations: fromDocument,
     }).state;
-    assert.equal(foldsOf(next).length, 1);
   } finally {
     mock.restoreAll();
   }
+  assert.ok(!syntaxTreeAvailable(late, added.length));
+  assert.equal(foldsOf(late).length, 1);
+  assert.equal(
+    shown(parsedWhole(late)),
+    bedsFolded.replace('…', '…\n\n## Paths\nGravel'),
+  );
 });
 
 await test('an own undo and redo in the hidden text open it', () => {

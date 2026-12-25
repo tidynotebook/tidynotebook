@@ -132,15 +132,32 @@ function foldAfter(
   });
   if (opens) return [];
   const from = newDoc.lineAt(changes.mapPos(section.from, -1)).to;
-  let to = changes.mapPos(section.to, isTouched ? 1 : -1);
-  if (isTouched) {
-    // The parser stops early after a change when the device is slow.
-    const tree = ensureSyntaxTree(state, to, parseBudget);
-    const below = tree === null ? null : sectionOnLine(state, from, tree);
-    if (below === null) return [];
-    to = Math.min(to, below.to);
-  }
-  return to > from ? [{ ...section, from, to }] : [];
+  const to = changes.mapPos(section.to, isTouched ? 1 : -1);
+  if (to <= from) return [];
+  const next = { ...section, from, to };
+  return isTouched ? withinSection(state, next) : [next];
+}
+
+/** Whether the tree of a state is complete up to a place. */
+const isReadTo = (state: EditorState, position: number): boolean =>
+  syntaxTreeAvailable(state, position) &&
+  ensureSyntaxTree(state, position, 0) === syntaxTree(state);
+
+/**
+ * A fold up to the end of its section, or nothing when the section is gone.
+ *
+ * The parser stops early after a change when the note is long or the device is
+ * slow. The fold then stays as it is until the parser comes to its end.
+ */
+function withinSection(
+  state: EditorState,
+  section: FoldedSection,
+): readonly FoldedSection[] {
+  const tree = ensureSyntaxTree(state, section.to, 0);
+  if (tree === null) return [section];
+  const below = sectionOnLine(state, section.from, tree);
+  if (below === null) return [];
+  return [below.to < section.to ? { ...section, to: below.to } : section];
 }
 
 /** Whether the line of a fold is a heading of the same level as before. */
@@ -175,6 +192,8 @@ const headingFolds = StateField.define<DecorationSet>({
     for (const effect of effects)
       if (effect.is(unfold)) folds = folds.filter((at) => !effect.value(at));
       else if (effect.is(fold)) folds = [...folds, ...effect.value];
+    if (isParsed && !old.every(({ to }) => isReadTo(startState, to)))
+      folds = folds.flatMap((section) => withinSection(state, section));
     if (docChanged || isParsed)
       folds = folds.filter((section) => isHeadingStill(state, section));
     // A selection from before a fold to after it keeps the fold closed, and it
