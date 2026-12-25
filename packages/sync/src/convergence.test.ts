@@ -19,8 +19,12 @@ const workspaceId = 'workspace-1';
 const pollIntervalMs = 15_000;
 const cases = 1500;
 
-/** The refusals that the rules of the server give to a correct client. */
-const expectedRefusals = new Set(['managed_quota_exceeded', 'unseen_work']);
+/** The refusals that a correct client can get from the server. */
+const expectedRefusals = new Set([
+  'managed_quota_exceeded',
+  'unseen_work',
+  'internal_error',
+]);
 
 const actions = [
   'create',
@@ -166,6 +170,8 @@ class Run {
       sleep: (ms) => {
         if (ms < pollIntervalMs) return Promise.resolve();
         engine.stop();
+        // The next pass comes after the wait of each save that failed.
+        device.nowMs += 3_600_000;
         return Promise.reject(new DOMException('The test ends.', 'AbortError'));
       },
       announce: (notice) => {

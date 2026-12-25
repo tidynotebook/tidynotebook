@@ -8,6 +8,7 @@
  * one area needs, so no area repeats a partition query or a row mapping.
  */
 import { Dexie } from 'dexie';
+import { contentDigest } from '@tidynotebook/core';
 import {
   LocalStorageError,
   type Draft,
@@ -584,6 +585,31 @@ export const dropDeletedDrafts = async (
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
     if (draft.deleted)
+      await ctx.tables.drafts.delete([
+        ctx.serverOrigin,
+        accountId,
+        workspaceId,
+        draft.workingCopyId,
+      ]);
+};
+
+/**
+ * Removes each draft that says only what one accepted version says. The feed
+ * passed that version before its late answer, and such a draft would hide a
+ * later name or a deletion of another device.
+ */
+export const dropSavedDrafts = async (
+  ctx: LocalStoreContext,
+  { accountId, workspaceId, fileId, ...version }: CheckpointRow,
+): Promise<void> => {
+  for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+    if (
+      draft.lastCheckpointId === version.revisionId &&
+      draft.path === version.path &&
+      draft.deleted === version.deleted &&
+      (draft.deleted ||
+        (await Dexie.waitFor(contentDigest(draft.text))) === version.digest)
+    )
       await ctx.tables.drafts.delete([
         ctx.serverOrigin,
         accountId,

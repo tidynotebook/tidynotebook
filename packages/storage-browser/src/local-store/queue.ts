@@ -9,20 +9,18 @@
  * parent (`parked.ts`).
  */
 import type { AcceptedChangeset } from '@tidynotebook/core';
-import {
-  observedOf,
-  type LocalChange,
-  type LocalConflict,
-  type LocalStore,
-  type ObservedSave,
-  type QueueEntry,
+import type {
+  LocalChange,
+  LocalConflict,
+  LocalStore,
+  QueueEntry,
 } from '@tidynotebook/sync';
-import { observeDocument, observedCovers } from '@tidynotebook/note-document';
 import {
   accountRange,
   guard,
   partitionRange,
   type CheckpointRow,
+  type FileRow,
   type QueueRow,
 } from '../database.ts';
 import {
@@ -34,7 +32,6 @@ import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
-  readDocumentRow,
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
@@ -46,18 +43,22 @@ import {
 import { recordMergeReview } from './reviews.ts';
 import {
   dropDeletedDrafts,
+  dropSavedDrafts,
+  storedCursor,
   writeRecovery,
   type LocalStoreContext,
 } from './shared.ts';
+import { takeParked } from './parked-retry.ts';
 
 export type QueueSlice = Pick<
   LocalStore,
   | 'pending'
   | 'queuedWorkspaces'
   | 'markSending'
+  | 'noteFailedTry'
   | 'markConflict'
   | 'discardQueueEntry'
-  | 'parkedWorkHeld'
+  | 'takeParked'
   | 'reparentQueueEntry'
   | 'acknowledge'
   | 'listLocalConflicts'
@@ -145,6 +146,59 @@ const acceptedRow = (
   accepted: true,
 });
 
+/** One file after the server accepted a save of it. */
+function fileAfterAnswer(
+  ctx: LocalStoreContext,
+  file: FileRow | null,
+  checkpoint: CheckpointRow,
+  acceptedPath: string | null,
+  isRead: boolean,
+): FileRow {
+  const { accountId, workspaceId, fileId, revisionId } = checkpoint;
+  if (isRead && file !== null && file.acceptedHeadRevisionId !== null)
+    // The feed brought this save before its late answer, and what came after
+    // it, so the file stays where the feed put it. The answer proves that no
+    // work waits at a local head that still names the save.
+    return file.localHeadRevisionId !== revisionId
+      ? file
+      : {
+          ...file,
+          localHeadRevisionId: file.acceptedHeadRevisionId,
+          path: file.acceptedPath ?? file.path,
+          deleted: file.acceptedPath === null,
+        };
+  // The path and the deletion state follow the accepted checkpoint while it is
+  // still the local head. Later local work moves the local head past it, and
+  // that work keeps whatever it set, so a checkpoint created after the
+  // submission survives.
+  const later =
+    file !== null && file.localHeadRevisionId !== revisionId ? file : null;
+  return {
+    serverOrigin: ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    fileId,
+    kind: file?.kind ?? 'note',
+    path: later?.path ?? checkpoint.path,
+    deleted: later?.deleted ?? checkpoint.deleted,
+    acceptedHeadRevisionId: revisionId,
+    acceptedHeadDigest: checkpoint.digest,
+    acceptedPath,
+    localHeadRevisionId: file?.localHeadRevisionId ?? revisionId,
+    updatedAt: ctx.nowIso(),
+  };
+}
+
+/** One queue row as the engine reads it. */
+const entryOf = (row: QueueRow): QueueEntry => ({
+  accountId: row.accountId,
+  input: row.input,
+  state: row.state,
+  digest: row.digest,
+  errorCode: row.errorCode,
+  ...(row.failed && { failed: row.failed }),
+});
+
 /** The change that tells every tab to read the queue of one entry again. */
 const queueChange = (entry: QueueRow): LocalChange => ({
   accountId: entry.accountId,
@@ -152,6 +206,29 @@ const queueChange = (entry: QueueRow): LocalChange => ({
   fileId: entry.input.revisions[0]?.fileId ?? null,
   kind: 'queue',
 });
+
+/** Removes the drafts of a file that an accepted version leaves without work. */
+const dropSettledDrafts = async (
+  ctx: LocalStoreContext,
+  checkpoint: CheckpointRow,
+  before: FileRow | null,
+  after: FileRow,
+  isRead: boolean,
+): Promise<void> => {
+  const { accountId, workspaceId, fileId, revisionId } = checkpoint;
+  // A tombstone that the server accepted needs no draft. A leftover
+  // deleted draft would shadow a later restore of the same file, so
+  // it goes once this checkpoint is the local head and no later
+  // local work depends on it.
+  if (
+    checkpoint.deleted &&
+    before?.localHeadRevisionId !== null &&
+    after.localHeadRevisionId === revisionId
+  )
+    await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+  if (isRead && before?.localHeadRevisionId === revisionId)
+    await dropSavedDrafts(ctx, checkpoint);
+};
 
 export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
@@ -218,6 +295,8 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       (row) => row.sequence > entry.sequence,
     );
     const accepted = new Set(result.revisionIds);
+    const readTo = await storedCursor(ctx, accountId, workspaceId);
+    const isRead = readTo !== null && BigInt(readTo) >= BigInt(result.cursor);
     // The entry leaves the queue before the feed brings its work, so
     // the document keeps what the server acknowledged. It comes from
     // the updates that the server accepted, never from the document,
@@ -277,36 +356,10 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       ]);
       const file = stored === undefined ? null : validateAcceptedFile(stored);
       const previousAcceptedHead = file?.acceptedHeadRevisionId ?? null;
-      // The path and the deletion state follow the accepted
-      // checkpoint while it is still the local head. Later local work
-      // moves the local head past it, and that work keeps whatever it
-      // set, so a checkpoint created after the submission survives.
-      const later =
-        file !== null && file.localHeadRevisionId !== checkpoint.revisionId
-          ? file
-          : null;
       const acceptedPath = acceptedPathOf(result, checkpoint);
-      await tables.acceptedFiles.put({
-        serverOrigin,
-        accountId,
-        workspaceId,
-        fileId,
-        kind: file?.kind ?? 'note',
-        path: later?.path ?? checkpoint.path,
-        deleted: later?.deleted ?? checkpoint.deleted,
-        acceptedHeadRevisionId: checkpoint.revisionId,
-        acceptedHeadDigest: checkpoint.digest,
-        acceptedPath,
-        localHeadRevisionId: file?.localHeadRevisionId ?? checkpoint.revisionId,
-        updatedAt: nowIso(),
-      });
-
-      // A tombstone that the server accepted needs no draft. A leftover
-      // deleted draft would shadow a later restore of the same file, so
-      // it goes once this checkpoint is the local head and no later
-      // local work depends on it.
-      if (checkpoint.deleted && later === null)
-        await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
+      const next = fileAfterAnswer(ctx, file, checkpoint, acceptedPath, isRead);
+      await tables.acceptedFiles.put(next);
+      await dropSettledDrafts(ctx, checkpoint, file, next, isRead);
 
       for (const row of advanceFollowers(
         entry,
@@ -343,15 +396,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             .where('[serverOrigin+accountId+workspaceId+sequence]')
             .between(range.lower, range.upper, true, true)
             .toArray();
-          return rows
-            .map((row: unknown) => validateQueueRow(row))
-            .map((row) => ({
-              accountId: row.accountId,
-              input: row.input,
-              state: row.state,
-              digest: row.digest,
-              errorCode: row.errorCode,
-            }));
+          return rows.map((row: unknown) => validateQueueRow(row)).map(entryOf);
         }),
       );
     },
@@ -421,6 +466,15 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         }),
       );
       for (const change of changes) publish(change);
+    },
+
+    noteFailedTry(accountId, mutationId, failed): Promise<void> {
+      return guard('recording a failed try', () =>
+        db.transaction('rw', tables.queue, async () => {
+          const entry = await queueEntryOf(accountId, mutationId);
+          if (entry !== null) await tables.queue.put({ ...entry, failed });
+        }),
+      );
     },
 
     async markConflict(
@@ -504,48 +558,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
       for (const change of changes) publish(change);
     },
 
-    parkedWorkHeld(
-      accountId: string,
-      workspaceId: string,
-      mutationId: string,
-      fileId: string,
-    ): Promise<number | null> {
-      return guard('reading the work of a parked save', () =>
-        db.transaction(
-          'r',
-          [tables.queue, tables.documents, tables.documentUpdates],
-          async () => {
-            const entry = await queueEntryOf(accountId, mutationId);
-            if (
-              entry === null ||
-              entry.workspaceId !== workspaceId ||
-              entry.state !== 'conflict'
-            )
-              return null;
-            const revisions = entry.input.revisions.filter(
-              (revision) => revision.fileId === fileId,
-            );
-            const row = await readDocumentRow(tables, {
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId,
-            });
-            if (row === null || revisions.length === 0) return null;
-            const held: ObservedSave = {
-              epoch: row.epoch,
-              state: observeDocument(row.bytes),
-            };
-            return revisions.every((revision) => {
-              const saved = observedOf(revision);
-              return saved !== null && observedCovers(held, saved);
-            })
-              ? row.epoch
-              : null;
-          },
-        ),
-      );
-    },
+    takeParked: (...args) => takeParked(ctx, ...args),
 
     async reparentQueueEntry(
       accountId: string,
@@ -576,13 +589,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
             fileId: entry.input.revisions[0]?.fileId ?? null,
             kind: 'queue',
           });
-          return {
-            accountId: next.accountId,
-            input: next.input,
-            state: next.state,
-            digest: next.digest,
-            errorCode: next.errorCode,
-          };
+          return entryOf(next);
         }),
       );
       for (const change of changes) publish(change);
@@ -598,6 +605,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
         db.transaction(
           'rw',
           [
+            tables.cursors,
             tables.queue,
             tables.checkpoints,
             tables.acceptedFiles,

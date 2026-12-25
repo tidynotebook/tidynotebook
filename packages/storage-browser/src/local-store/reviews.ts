@@ -12,7 +12,13 @@
  * does. Removing kept text or forgetting a purged file removes its events in
  * the same transaction, through the helpers below.
  */
-import type { LocalStore, ReviewCause, ReviewRecord } from '@tidynotebook/sync';
+import type {
+  LocalChange,
+  LocalStore,
+  RecoveryRecord,
+  ReviewCause,
+  ReviewRecord,
+} from '@tidynotebook/sync';
 import { guard, type CheckpointRow, type ReviewRow } from '../database.ts';
 import {
   validateCheckpoint,
@@ -133,6 +139,36 @@ export const forgetReviews = async (
       row.reviewId,
     ]);
   }
+};
+
+/**
+ * Removes one kept text, and each Review that offers a comparison with it.
+ *
+ * The caller opens the transaction over the recovery area and the Reviews.
+ */
+export const forgetKeptText = async (
+  ctx: LocalStoreContext,
+  {
+    accountId,
+    workspaceId,
+    fileId,
+    recoveryId,
+  }: Pick<
+    RecoveryRecord,
+    'accountId' | 'workspaceId' | 'fileId' | 'recoveryId'
+  >,
+): Promise<readonly LocalChange[]> => {
+  await ctx.tables.recovery.delete([
+    ctx.serverOrigin,
+    accountId,
+    workspaceId,
+    recoveryId,
+  ]);
+  await forgetReviews(ctx, accountId, workspaceId, fileId, recoveryId);
+  return [
+    { accountId, workspaceId, fileId, kind: 'conflict' },
+    { accountId, workspaceId, fileId, kind: 'review' },
+  ];
 };
 
 export function createReviewsSlice(ctx: LocalStoreContext): ReviewsSlice {

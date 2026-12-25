@@ -4,9 +4,9 @@
  * Each action drops the parked queue entry first. The entry, its checkpoints
  * and the local head they set go together, and every row of the device that
  * named one of those checkpoints moves to the revision below it, so the note
- * returns to its accepted state before anything is written on top of it. The
- * kept copy goes last, after the action that follows succeeded, so a failure
- * never leaves the person with neither.
+ * returns to its accepted state before anything is written on top of it. A
+ * kept copy that is the only one goes last, after the action that follows
+ * succeeded, so a failure never leaves the person with neither.
  *
  * The screen calls no network operation. Everything runs through the local
  * store, and the sync engine sends the save that an action queues.
@@ -25,8 +25,9 @@ export type ParkedPlace = {
     | 'dropDraft'
     | 'listAcceptedFiles'
     | 'listHeldPaths'
-    | 'parkedWorkHeld'
     | 'removeRecovery'
+    | 'takeParked'
+    | 'trashFiles'
   >;
   readonly accountId: string;
   readonly workspaceId: string;
@@ -66,14 +67,10 @@ async function queueVersion(
   await store.dropDraft(accountId, workspaceId, draft.workingCopyId);
 }
 
-/** Drops the parked queue entry of one kept text, and its name on `drop`. */
-async function dropParked(
-  place: ParkedPlace,
-  save: ParkedSave,
-  name: 'keep' | 'drop',
-): Promise<void> {
+/** Drops the parked queue entry of one kept text, and its name. */
+async function dropParked(place: ParkedPlace, save: ParkedSave): Promise<void> {
   if (save.mutationId === null) return;
-  await place.store.discardQueueEntry(place.accountId, save.mutationId, name);
+  await place.store.discardQueueEntry(place.accountId, save.mutationId, 'drop');
 }
 
 /** Removes the kept copy of one text. */
@@ -95,29 +92,77 @@ async function removeKept(place: ParkedPlace, save: ParkedSave): Promise<void> {
  * earlier release left as rows of their own, and the save that removed them
  * would end those rows. A document that lacks the work, such as one of a new
  * generation, takes the kept text.
+ *
+ * The answer is `gone` when the queue does not hold the save any more, for
+ * example after a Retry that stopped. The note can have later words. It is
+ * `trashed` when the note is in Trash, which takes no new version. In both
+ * cases the kept text stays in the list and nothing is written.
  */
 export async function retryParked(
   place: ParkedPlace,
   save: ParkedSave,
-): Promise<void> {
-  const epoch =
-    save.mutationId === null
-      ? null
-      : await place.store.parkedWorkHeld(
-          place.accountId,
-          place.workspaceId,
-          save.mutationId,
-          save.fileId,
-        );
-  await dropParked(place, save, 'keep');
-  await queueVersion(
-    place,
-    save.fileId,
-    save.path,
-    save.text,
-    epoch === null ? 'text' : { kind: 'document', epoch },
-  );
-  await removeKept(place, save);
+): Promise<'queued' | 'gone' | 'trashed'> {
+  const { store, accountId, workspaceId } = place;
+  const { mutationId, fileId, recoveryId, path, text } = save;
+  const work =
+    mutationId === null
+      ? ({ kind: 'text' } as const)
+      : await store.takeParked(accountId, workspaceId, {
+          mutationId,
+          fileId,
+          recoveryId,
+        });
+  switch (work.kind) {
+    case 'gone':
+    case 'trashed':
+      return work.kind;
+    case 'deletion':
+      await store.trashFiles(accountId, workspaceId, [fileId]);
+      return 'queued';
+    case 'text':
+      await queueVersion(place, fileId, path, text, 'text');
+      await removeKept(place, save);
+      return 'queued';
+    case 'name':
+    case 'document':
+      await queueVersion(place, fileId, path, text, {
+        kind: 'document',
+        epoch: work.epoch,
+      });
+      return 'queued';
+  }
+}
+
+/** Runs a Retry, and answers what the person reads after it. */
+export async function retryWords(
+  place: ParkedPlace,
+  save: ParkedSave,
+): Promise<{ readonly problem: string | null; readonly done: string }> {
+  try {
+    switch (await retryParked(place, save)) {
+      case 'queued':
+        return {
+          problem: null,
+          done: `The save of ${save.name} is queued again.`,
+        };
+      case 'gone':
+        return {
+          problem: `The save of ${save.name} is not in the queue now. To keep this text, select Save as new note.`,
+          done: '',
+        };
+      case 'trashed':
+        return {
+          problem:
+            'The note is in Trash. Restore it, or select Save as new note.',
+          done: '',
+        };
+    }
+  } catch {
+    return {
+      problem: `The retry of ${save.name} did not work. Your words stay on this device.`,
+      done: '',
+    };
+  }
 }
 
 /**
@@ -138,7 +183,7 @@ export async function keepParkedAsNote(
     save.name,
     held.map((entry) => entry.path),
   );
-  await dropParked(place, save, 'drop');
+  await dropParked(place, save);
   // A new note has no document yet, so the kept text becomes its work.
   await queueVersion(
     place,
@@ -176,7 +221,7 @@ export async function discardParked(
   save: ParkedSave,
 ): Promise<string> {
   const stays = await noteStays(place, save);
-  await dropParked(place, save, 'drop');
+  await dropParked(place, save);
   await removeKept(place, save);
   return stays
     ? `The refused save of ${save.name} is discarded. The note keeps its text.`

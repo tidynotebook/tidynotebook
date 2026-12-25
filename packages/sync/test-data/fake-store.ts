@@ -1,5 +1,6 @@
 /** An in-memory `LocalStore` for the tests of the sync engine. */
 import type { AcceptedChangeset } from '@tidynotebook/core';
+import type { FailedTries } from '../src/failed-tries.ts';
 import {
   LocalStorageError,
   type Draft,
@@ -14,6 +15,7 @@ import {
   type LocalWorkspaceFiles,
   type LocalStore,
   type NoteDocument,
+  type ParkedWork,
   type QueueEntry,
   type RecoveryInput,
   type RecoveryRecord,
@@ -58,6 +60,9 @@ export class FakeStore implements LocalStore {
     },
     settle: () => {
       throw new Error('Unexpected task answer');
+    },
+    noteFailedTry: () => {
+      throw new Error('Unexpected task failure');
     },
     resolve: () => {
       throw new Error('Unexpected task recovery');
@@ -307,6 +312,16 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
+  noteFailedTry(
+    _account: string,
+    mutationId: string,
+    failed: FailedTries,
+  ): Promise<void> {
+    const entry = this.entries.get(mutationId);
+    if (entry !== undefined) this.entries.set(mutationId, { ...entry, failed });
+    return Promise.resolve();
+  }
+
   async markConflict(
     account: string,
     mutationId: string,
@@ -330,8 +345,8 @@ export class FakeStore implements LocalStore {
     return Promise.resolve();
   }
 
-  parkedWorkHeld(): Promise<number | null> {
-    return Promise.resolve(null);
+  takeParked(): Promise<ParkedWork> {
+    return Promise.resolve({ kind: 'text' });
   }
 
   reparentQueueEntry(

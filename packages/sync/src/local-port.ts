@@ -22,6 +22,7 @@ import type {
   FrozenTaskItem,
   TaskFeedRecord,
 } from '@tidynotebook/core';
+import type { FailedTries } from './failed-tries.ts';
 import type { LocalSearchFile } from './note-index.ts';
 
 /**
@@ -109,6 +110,8 @@ export type QueueEntry = {
   readonly state: QueueState;
   readonly digest: string | null;
   readonly errorCode: string | null;
+  /** Absent while the server never failed to process this mutation. */
+  readonly failed?: FailedTries;
 };
 
 /**
@@ -587,6 +590,30 @@ export type NoteDocument = {
 export type CheckpointSource =
   { readonly kind: 'document'; readonly epoch: number } | 'text';
 
+/** One parked save of one note, with the kept text that shows it. */
+export type ParkedSaveKey = {
+  readonly mutationId: string;
+  readonly fileId: string;
+  readonly recoveryId: string;
+};
+
+/**
+ * The work of one parked save, as a Retry sends it again.
+ *
+ * `deletion` moves the note to Trash. `name` gives the note a path and has no
+ * text work. `document` is text work that the document of the note holds. A
+ * Retry of these two saves the document as it stands, with every later word,
+ * and `epoch` is its generation. `text` is work that the document lacks, so
+ * only the kept text has it. `gone` means that the queue does not hold the
+ * save any more, but this device has the note, which can have later words.
+ * `trashed` means that the note is in Trash and takes no new version. A Retry
+ * then writes nothing.
+ */
+export type ParkedWork =
+  | { readonly kind: 'deletion' }
+  | { readonly kind: 'name' | 'document'; readonly epoch: number }
+  | { readonly kind: 'text' | 'gone' | 'trashed' };
+
 /**
  * One note that a screen read from the server, ready to cache.
  *
@@ -1012,6 +1039,16 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
+   * Records that the server failed to process one queued mutation, so a
+   * restart of the application keeps the count.
+   */
+  noteFailedTry(
+    accountId: string,
+    mutationId: string,
+    failed: FailedTries,
+  ): Promise<void>;
+
+  /**
    * Marks one queued mutation as conflicting, keeping its body.
    *
    * `errorCode` is optional, so a caller that does not know why the server
@@ -1061,22 +1098,22 @@ export type LocalStore = {
   ): Promise<void>;
 
   /**
-   * The generation of the document of one note when it holds the work of one
-   * parked save of that note, or `null`.
+   * Takes one parked save out of the queue for a Retry, and answers its work.
    *
-   * The document holds that work when it observed every insertion and
-   * deletion of each revision of the save for the note. A Retry then saves
-   * the document as it stands, which carries the work of the parked save and
-   * of every later one, so it never writes an older kept text over newer
-   * work. A document of another generation, or a save that is not parked,
-   * answers `null`, and a Retry writes the kept text.
+   * The document holds the work of the save when it observed every insertion
+   * and deletion of each revision of the save for the note. A document of
+   * another generation answers `text`.
+   *
+   * The kept text leaves in the same transaction, because the note holds the
+   * work. The document of a `document` save gets the mark of words that no
+   * version holds. For `text`, the kept text is the only copy, so it stays
+   * until the caller has written it. For `gone` and `trashed`, nothing changes.
    */
-  parkedWorkHeld(
+  takeParked(
     accountId: string,
     workspaceId: string,
-    mutationId: string,
-    fileId: string,
-  ): Promise<number | null>;
+    save: ParkedSaveKey,
+  ): Promise<ParkedWork>;
 
   /**
    * Moves the preconditions of one queued mutation to the current heads.
@@ -1107,7 +1144,8 @@ export type LocalStore = {
    * revisions, advances the mutable precondition of each unsent save that
    * follows it, and stores the receipt. Drafts and checkpoints created after the
    * submission are preserved. Acknowledging the same mutation twice does
-   * nothing.
+   * nothing. A file that the feed already moved past the acknowledged revision
+   * keeps the head of the feed.
    *
    * A note whose accepted revision is merged gets a Review that names the
    * newest checkpoint of this mutation for that note. The answers of one

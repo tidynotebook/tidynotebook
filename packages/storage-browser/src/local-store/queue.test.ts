@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
-import type { AcceptedChangeset } from '@tidynotebook/core';
+import {
+  contentDigest,
+  type AcceptedChangeset,
+  type Task,
+} from '@tidynotebook/core';
 import { startDocument } from '@tidynotebook/note-document';
-import type { Draft, QueueEntry } from '@tidynotebook/sync';
+import {
+  taskCommandDigest,
+  type Draft,
+  type QueuedTaskCommand,
+  type QueueEntry,
+} from '@tidynotebook/sync';
 import { openLocalStore } from './index.ts';
 
 const accountId = 'account-1';
@@ -124,25 +133,27 @@ async function savedNote(t: TestContext) {
     assert.ok(id);
     return id;
   };
+  const draft = (path: string, workingCopyId = 'copy-1'): Draft => {
+    sequence += 1;
+    return {
+      accountId,
+      workspaceId,
+      workingCopyId,
+      fileId,
+      baseRevisionId: 'head',
+      text: `text ${String(sequence)}`,
+      path,
+      deleted: false,
+      sequence,
+    };
+  };
   return {
     store,
     indexedDB,
+    draft,
     /** Makes one version and answers its identity. */
-    save: async (path = 'old.md', workingCopyId = 'copy-1') => {
-      sequence += 1;
-      const draft: Draft = {
-        accountId,
-        workspaceId,
-        workingCopyId,
-        fileId,
-        baseRevisionId: 'head',
-        text: `text ${String(sequence)}`,
-        path,
-        deleted: false,
-        sequence,
-      };
-      return idOf(await store.checkpoint(draft, null, 'text'));
-    },
+    save: async (path = 'old.md', workingCopyId = 'copy-1') =>
+      idOf(await store.checkpoint(draft(path, workingCopyId), null, 'text')),
     /** Accepts the first saves that wait, in one answer, at the given path. */
     accept: async (path?: string, count = 1) => {
       const entries = (await pending())
@@ -351,3 +362,466 @@ await test('a save after a refused one keeps the head that the refused one named
   await refuse();
   assert.deepEqual(await waiting(), [['head', 'old.md']]);
 });
+
+await test('a late answer does not move a note back behind the feed', async (t) => {
+  const { store, save, accept } = await savedNote(t);
+  const mine = await save('mine.md');
+  const fed = (revisionId: string, path: string, deleted: boolean) => ({
+    file: {
+      fileId,
+      revisionId,
+      path,
+      fileKind: 'note' as const,
+      deleted,
+      digest: `digest-${revisionId}`,
+      document: null,
+      text: `text of ${revisionId}`,
+    },
+    purgedFileId: null,
+  });
+  // The answer was lost. The feed brings the save, and then the deletion that
+  // another device made after it.
+  await store.applyRemoteChanges(
+    accountId,
+    workspaceId,
+    [fed(mine, 'mine.md', false), fed('theirs', 'theirs.md', true)],
+    '8',
+    null,
+  );
+  await accept();
+  const [file] = await store.listAcceptedFiles(accountId, workspaceId);
+  assert.equal(file?.acceptedHeadRevisionId, 'theirs');
+  assert.equal(file.localHeadRevisionId, 'theirs');
+  assert.equal(file.acceptedPath, null);
+  assert.equal(file.deleted, true);
+  assert.deepEqual(await store.pending(accountId, workspaceId), []);
+});
+
+for (const [name, path, deleted] of [
+  ['a new name', 'theirs.md', false],
+  ['a move to Trash', 'mine.md', true],
+] as const)
+  await test(`after a late answer, ${name} of another device still shows here`, async (t) => {
+    const { store, save, accept } = await savedNote(t);
+    await save('mine.md');
+    const bring = async (revisionId: string, cursor: string, last: boolean) => {
+      const text = 'text 1 and theirs';
+      const file = {
+        fileId,
+        revisionId,
+        path: last ? path : 'mine.md',
+        fileKind: 'note' as const,
+        deleted: last && deleted,
+        digest: await contentDigest(text),
+        document: null,
+        text,
+      };
+      await store.applyRemoteChanges(
+        accountId,
+        workspaceId,
+        [{ file, purgedFileId: null }],
+        cursor,
+        await store.readCursor(accountId, workspaceId),
+      );
+    };
+    // The answer to the save is late: the feed brings a later version first.
+    await bring('theirs-1', '8', false);
+    await accept();
+    await bring('theirs-2', '9', true);
+    const note = await store.readCachedNote(accountId, workspaceId, fileId);
+    assert.deepEqual([note?.path, note?.deleted], [path, deleted]);
+  });
+
+await test('a late answer keeps the words that came after its save', async (t) => {
+  const { store, save, accept, draft } = await savedNote(t);
+  const mine = await save('mine.md');
+  await store.saveDraft({ ...draft('mine.md'), text: 'text 1 and more' });
+  await store.applyRemoteChanges(
+    accountId,
+    workspaceId,
+    [
+      {
+        file: {
+          fileId,
+          revisionId: mine,
+          path: 'mine.md',
+          fileKind: 'note',
+          deleted: false,
+          digest: await contentDigest('text 1'),
+          document: null,
+          text: 'text 1',
+        },
+        purgedFileId: null,
+      },
+    ],
+    '8',
+    null,
+  );
+  await accept();
+  const kept = await store.readDraft(accountId, workspaceId, 'copy-1');
+  assert.equal(kept?.text, 'text 1 and more');
+});
+
+await test('a restart keeps the count of the tries that failed', async (t) => {
+  const { store, indexedDB, save } = await savedNote(t);
+  await save();
+  const [entry] = await store.pending(accountId, workspaceId);
+  assert.ok(entry);
+  const command: QueuedTaskCommand = {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: {
+      mutationId: 'trash',
+      deviceId: 'device',
+      seenRevision: 1,
+      trashToken: 'token',
+    },
+  };
+  await store.tasks.enqueue(accountId, workspaceId, command);
+  const [task] = await store.tasks.list(accountId, workspaceId);
+  assert.ok(task);
+  const failed = { count: 2, at: '2026-12-25T00:00:00.000Z' };
+  await store.noteFailedTry(accountId, entry.input.mutationId, failed);
+  await store.tasks.noteFailedTry(accountId, workspaceId, task, failed);
+  await store.close();
+  const again = await openLocalStore('https://notes.example.test', {
+    indexedDB,
+    IDBKeyRange,
+  });
+  t.after(() => again.close());
+  const [kept] = await again.pending(accountId, workspaceId);
+  assert.deepEqual(kept, { ...entry, failed });
+  const [keptTask] = await again.tasks.list(accountId, workspaceId);
+  assert.deepEqual(keptTask?.failed, failed);
+});
+
+await test('a task command that is applied again keeps its place in the queue', async (t) => {
+  const { store } = await savedNote(t);
+  const create = (mutationId: string): QueuedTaskCommand => ({
+    operation: 'createTask',
+    body: {
+      mutationId,
+      deviceId: 'device',
+      id: 'task',
+      occurrenceId: 'occurrence',
+      title: 'Title',
+      position: 'a',
+    },
+  });
+  await store.tasks.enqueue(accountId, workspaceId, create('create'));
+  await store.tasks.enqueue(accountId, workspaceId, {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: {
+      mutationId: 'trash',
+      deviceId: 'device',
+      seenRevision: 1,
+      trashToken: 'token',
+    },
+  });
+  const [first] = await store.tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await store.tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'internal_error',
+  });
+  await store.tasks.resolve(
+    accountId,
+    workspaceId,
+    'create',
+    create('create-again'),
+  );
+  assert.deepEqual(
+    (await store.tasks.list(accountId, workspaceId)).map(
+      (entry) => entry.mutationId,
+    ),
+    ['create-again', 'trash'],
+  );
+});
+
+const titleOf = (mutationId: string, seenRevision: number, taskId = 'task') =>
+  ({
+    operation: 'updateTask',
+    taskId,
+    body: {
+      mutationId,
+      deviceId: 'device',
+      seenRevision,
+      command: { kind: 'edit', fields: { title: mutationId } },
+    },
+  }) satisfies QueuedTaskCommand;
+
+/** Edits of one task, and the first one used up its tries. */
+async function spentEdit(t: TestContext, undoOf?: string) {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), undoOf);
+  for (const command of [
+    titleOf('other', 9, 'other-task'),
+    titleOf('three', 6),
+  ])
+    await tasks.enqueue(accountId, workspaceId, command);
+  const [first] = await tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await tasks.noteFailedTry(accountId, workspaceId, first, {
+    count: 5,
+    at: '2026-12-25T00:00:00.000Z',
+  });
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'internal_error',
+    failed: { count: 5, proved: 6, at: '2026-12-25T01:00:00.000Z' },
+  });
+  return tasks;
+}
+
+await test('Discard of a task change corrects the revision that the later ones name', async (t) => {
+  const tasks = await spentEdit(t);
+  await tasks.resolve(accountId, workspaceId, 'one', null);
+  const left = await tasks.list(accountId, workspaceId);
+  assert.deepEqual(
+    left.map(({ mutationId, command }) => [
+      mutationId,
+      'seenRevision' in command.body && command.body.seenRevision,
+    ]),
+    [
+      ['two', 4],
+      ['other', 9],
+      ['three', 5],
+    ],
+  );
+  for (const { command, digest } of left)
+    assert.equal(digest, await taskCommandDigest(workspaceId, command));
+});
+
+await test('Discard of a task change also removes the undo of it', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  await tasks.resolve(accountId, workspaceId, 'one', null);
+  assert.deepEqual(
+    (await tasks.list(accountId, workspaceId)).map(
+      ({ mutationId, command }) => [
+        mutationId,
+        'seenRevision' in command.body && command.body.seenRevision,
+      ],
+    ),
+    [
+      ['other', 9],
+      ['three', 4],
+    ],
+  );
+});
+
+const task: Task = {
+  id: 'task',
+  title: 'Send the drawings',
+  description: '',
+  workspaceId: 'workspace',
+  position: 'b',
+  occurrenceId: '4a39f077-7946-4cf4-a19b-42b76605a729',
+  revision: 3,
+  state: 'open',
+  assigneeId: null,
+  createdBy: 'owner',
+  createdByGrant: null,
+  due: { date: '2026-12-01' },
+  repeat: null,
+  priority: 4,
+  reminders: [],
+  source: null,
+  trashedAt: null,
+  trashToken: null,
+};
+
+await test('the undo of a task change goes after Apply again, with the answered revision', async (t) => {
+  const tasks = await spentEdit(t, 'one');
+  const [before, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(before && undo);
+  await tasks.resolve(accountId, workspaceId, 'one', before.command);
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [again] = await tasks.list(accountId, workspaceId);
+  assert.ok(again);
+  await tasks.settle(accountId, workspaceId, again, {
+    kind: 'applied',
+    task: { ...task, revision: 8 },
+    conflicts: [],
+  });
+  const released = await tasks.release(accountId, workspaceId, undo);
+  assert.ok(released && 'seenRevision' in released.command.body);
+  assert.equal(released.command.body.seenRevision, 8);
+});
+
+await test('an undo that goes because of a refusal leaves the count of the later changes', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  await tasks.enqueue(accountId, workspaceId, titleOf('three', 6));
+  const [first, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(first && undo);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const [, last] = await tasks.list(accountId, workspaceId);
+  assert.equal(last?.mutationId, 'three');
+  assert.ok('seenRevision' in last.command.body);
+  assert.equal(last.command.body.seenRevision, 4);
+});
+
+await test('an undo that goes because its change did nothing leaves the count of the later changes', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  await tasks.enqueue(accountId, workspaceId, titleOf('three', 6));
+  const [first, undo] = await tasks.list(accountId, workspaceId);
+  assert.ok(first && undo);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'unchanged',
+    task: { ...task, revision: 4 },
+    conflicts: [],
+  });
+  assert.equal(await tasks.release(accountId, workspaceId, undo), null);
+  const last = (await tasks.list(accountId, workspaceId)).at(-1);
+  assert.equal(last?.mutationId, 'three');
+  assert.ok('seenRevision' in last.command.body);
+  assert.equal(last.command.body.seenRevision, 4);
+});
+
+await test('the undo of a refused change follows the new request of it', async (t) => {
+  const { store } = await savedNote(t);
+  const { tasks } = store;
+  await tasks.enqueue(accountId, workspaceId, titleOf('one', 4));
+  await tasks.enqueue(accountId, workspaceId, titleOf('two', 5), 'one');
+  const [first] = await tasks.list(accountId, workspaceId);
+  assert.ok(first);
+  await tasks.settle(accountId, workspaceId, first, {
+    kind: 'refused',
+    reason: 'field_conflict',
+  });
+  await tasks.resolve(accountId, workspaceId, 'one', titleOf('again', 7));
+  const undo = (await tasks.list(accountId, workspaceId)).find(
+    ({ mutationId }) => mutationId === 'two',
+  );
+  assert.equal(undo?.follows, 'again');
+});
+
+await test('a task change that the server can hold goes again as the same request', async (t) => {
+  const tasks = await spentEdit(t);
+  const [before] = await tasks.list(accountId, workspaceId);
+  assert.ok(before);
+  await assert.rejects(
+    tasks.resolve(accountId, workspaceId, 'one', titleOf('one', 5)),
+  );
+  await tasks.resolve(accountId, workspaceId, 'one', before.command);
+  const [again] = await tasks.list(accountId, workspaceId);
+  const { failed: _tries, ...fresh } = before;
+  assert.deepEqual(again, { ...fresh, refusal: null, uncountedTo: 4 });
+  await tasks.settle(accountId, workspaceId, again, {
+    kind: 'refused',
+    reason: 'invalid',
+  });
+  await assert.rejects(
+    tasks.resolve(accountId, workspaceId, 'one', before.command),
+  );
+});
+
+for (const isStored of [false, true])
+  await test(`Discard of a completion ${isStored ? 'keeps' : 'removes'} the reopen of it when the server ${isStored ? 'stored' : 'did not store'} the completion`, async (t) => {
+    const { store } = await savedNote(t);
+    const { tasks } = store;
+    const commands: QueuedTaskCommand[] = [
+      {
+        operation: 'completeTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'complete',
+          seenRevision: 3,
+          completionId: 'done',
+          occurrenceId: task.occurrenceId,
+        },
+      },
+      {
+        operation: 'reopenTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'reopen',
+          seenRevision: 4,
+          completionId: 'done',
+        },
+      },
+      titleOf('later', 5),
+      {
+        operation: 'reopenTask',
+        taskId: 'task',
+        body: {
+          deviceId: 'device',
+          mutationId: 'other-reopen',
+          seenRevision: 6,
+          completionId: 'other',
+        },
+      },
+    ];
+    for (const command of commands)
+      await tasks.enqueue(accountId, workspaceId, command);
+    const [complete] = await tasks.list(accountId, workspaceId);
+    assert.ok(complete);
+    await tasks.settle(accountId, workspaceId, complete, {
+      kind: 'refused',
+      reason: 'internal_error',
+      failed: { count: 5, proved: 6, at: '2026-12-25T01:00:00.000Z' },
+    });
+    await tasks.cacheOpenTasks(accountId, workspaceId, [
+      { ...task, workspaceId, revision: isStored ? 4 : 3 },
+    ]);
+    if (isStored)
+      await store.applyRemoteChanges(
+        accountId,
+        workspaceId,
+        [
+          {
+            file: null,
+            purgedFileId: null,
+            taskRecord: {
+              kind: 'task_completion',
+              completion: {
+                id: 'done',
+                workspaceId,
+                taskId: 'task',
+                occurrenceId: task.occurrenceId,
+                completedBy: accountId,
+                completedAt: '2026-12-25T01:00:00.000Z',
+                due: null,
+              },
+            },
+          },
+        ],
+        'after',
+        await store.readCursor(accountId, workspaceId),
+        2,
+      );
+    await tasks.resolve(accountId, workspaceId, 'complete', null);
+    const left = (await tasks.list(accountId, workspaceId)).map(
+      ({ mutationId, command }) => [
+        mutationId,
+        'seenRevision' in command.body && command.body.seenRevision,
+      ],
+    );
+    assert.deepEqual(
+      left,
+      isStored
+        ? [
+            ['reopen', 4],
+            ['later', 5],
+            ['other-reopen', 6],
+          ]
+        : [
+            ['later', 3],
+            ['other-reopen', 4],
+          ],
+    );
+  });

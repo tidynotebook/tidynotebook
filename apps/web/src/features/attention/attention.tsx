@@ -1,6 +1,4 @@
 import { useChannelAttention } from '../../pwa/channel-attention.ts';
-import { generateUUID } from '@tidynotebook/core';
-import type { QueuedTaskCommand } from '@tidynotebook/sync';
 import {
   PreviewBlock,
   Inline,
@@ -55,9 +53,11 @@ import {
   discardParked,
   keepParkedAsNote,
   noteStays,
-  retryParked,
+  retryWords,
   type ParkedPlace,
 } from './parked-actions.ts';
+import { applyTaskAgain } from './apply-task-again.ts';
+import { taskChangeWords } from './task-change-words.ts';
 import { useNow } from '../../shell/now.ts';
 
 type DiscardProps = {
@@ -138,12 +138,13 @@ export function ParkedSaveRow({
   upgrade,
 }: {
   readonly now: Date;
-  readonly onRetry: (save: ParkedSave) => void;
+  readonly onRetry: (save: ParkedSave) => Promise<void>;
   readonly onSaveAsNew: (save: ParkedSave) => void;
   readonly localDownload: boolean;
   readonly upgrade: boolean;
 } & DiscardProps): ReactNode {
   const [copied, setCopied] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
   const lines = parkedSaveLines(save, now);
 
   return (
@@ -177,8 +178,12 @@ export function ParkedSaveRow({
             variant="primary"
             size="compact"
             label={`Retry the save of ${save.name}`}
+            disabled={isRetrying}
             onClick={() => {
-              onRetry(save);
+              setIsRetrying(true);
+              void onRetry(save).finally(() => {
+                setIsRetrying(false);
+              });
             }}
           >
             Retry
@@ -288,11 +293,11 @@ export function AttentionRoute(): ReactNode {
     })();
   };
 
-  const onRetry = (save: ParkedSave): void => {
-    act(async () => {
-      await retryParked(place, save);
-      return `The save of ${save.name} is queued again.`;
-    }, 'The retry');
+  const onRetry = async (save: ParkedSave): Promise<void> => {
+    const { problem, done } = await retryWords(place, save);
+    setFailure(problem);
+    setNotice(done);
+    reload();
   };
 
   const onSaveAsNew = (save: ParkedSave): void => {
@@ -374,43 +379,27 @@ export function AttentionRoute(): ReactNode {
             <h2 className={pageGroupLabelClassName()}>Task changes</h2>
             <ul className={pageListClassName()}>
               {tasks.map((entry) => {
-                const command = entry.command;
-                const title =
-                  command.operation === 'createTask'
-                    ? command.body.title
-                    : 'Task change';
+                const words = taskChangeWords(entry);
                 const applyAgain = async () => {
-                  const copy: QueuedTaskCommand = structuredClone(command);
-                  copy.body.mutationId = generateUUID();
-                  if ('taskId' in copy) {
-                    const mirror = await store.tasks.read(
-                      accountId,
-                      workspaceId,
-                    );
-                    const current = mirror.tasks.find(
-                      (t) => t.id === copy.taskId,
-                    );
-                    if (current) copy.body.seenRevision = current.revision;
-                  }
-                  await store.tasks.resolve(
+                  await applyTaskAgain(
+                    store,
                     accountId,
                     workspaceId,
-                    entry.mutationId,
-                    copy,
+                    role,
+                    entry,
                   );
                   return 'The task change is ready to send.';
                 };
                 return (
                   <li key={entry.mutationId}>
                     <Stack gap={2}>
-                      <strong>{title}</strong>
-                      <p>
-                        {entry.conflicts.length
-                          ? 'These fields changed on another device: ' +
-                            entry.conflicts.join(', ') +
-                            '.'
-                          : 'The task could not accept this change.'}
-                      </p>
+                      <strong>{words.title}</strong>
+                      {words.description && (
+                        <p className="whitespace-pre-wrap">
+                          {words.description}
+                        </p>
+                      )}
+                      <p>{words.cause}</p>
                       <Inline gap={2}>
                         <Button
                           variant="secondary"
