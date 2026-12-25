@@ -50,7 +50,7 @@ export type NoteCommandsInput = {
   readonly onMoveToFolder: (() => void) | undefined;
   readonly onPublish: (() => void) | undefined;
   /** Says that text left the note, with an Undo. */
-  readonly removed: (message: string) => void;
+  readonly removed: (message: string, path?: string) => void;
 };
 
 export type NoteCommands = NoteScreenActions & {
@@ -107,7 +107,7 @@ export function useNoteCommands({
   });
   const copy = useCopyNote(viewRef, workspaceId, fileId);
   const headingLinks = useHeadingLinks(viewRef, workspaceId, fileId);
-  const block = useBlockActions(viewRef, removed);
+  const block = useBlockActions(viewRef, source, pathRef, removed);
   const makeTask = useMakeTask(viewRef, source, inputBlocked);
   const printNote = usePrintNote(
     { ...source, recentAttachments },

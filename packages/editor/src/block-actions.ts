@@ -35,6 +35,8 @@ export type BlockNoun = 'section' | 'item' | 'items' | 'block' | 'blocks';
 /** The text of an action, and the changes that it can make. */
 export type BlockUnit = {
   readonly noun: BlockNoun;
+  readonly from: number;
+  readonly to: number;
   readonly text: string;
   /** Null for a block with no end, which takes in all that follows. */
   readonly duplicate: TransactionSpec | null;
@@ -123,6 +125,8 @@ function blocksUnit(
   const text = state.doc.sliceString(from, to);
   return {
     noun: isSection ? 'section' : first.from === last.from ? 'block' : 'blocks',
+    from,
+    to,
     text,
     duplicate: isOpen(state, span.last)
       ? null
@@ -215,6 +219,8 @@ function itemsUnit(
         : '\n';
   return {
     noun: touched.length === 1 ? 'item' : 'items',
+    from,
+    to,
     text: text
       .split('\n')
       .map((line) => (line.startsWith(lead) ? line.slice(lead.length) : line))

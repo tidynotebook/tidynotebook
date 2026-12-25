@@ -48,6 +48,7 @@ export type { SlashCommand, SlashMenu } from './slash-menu.ts';
 export { codeCommands, insertCommands } from './insert-block.ts';
 export type { BlockNoun } from './block-actions.ts';
 export { blockUnitAt, runBlockAction } from './block-actions.ts';
+export { textToMove, type MovingText } from './move-out.ts';
 export { repairTable, repairTableSpec } from './repair-table.ts';
 export { showFoundPlace } from './found-place.ts';
 export type { FoldMemory } from './fold-memory.ts';
