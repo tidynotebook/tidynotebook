@@ -136,18 +136,19 @@ const isNew = (ctx: SyncContext, { clientTime }: RevisionInput): boolean =>
   !((ctx.clock ?? Date.now)() - Date.parse(clientTime) >= newNoteMs);
 
 /**
- * Whether this device gives each other note with the name of `note` another
- * name or moves it to Trash, so that the name is free after those saves.
+ * Whether this device gives each other note at the refused `path` another name
+ * or moves it to Trash, so that `note` can have the name after those saves.
  */
 function isNameLeft(
   ctx: SyncContext,
   note: RevisionInput,
+  path: string,
   held: readonly HeldPath[],
   waiting: readonly RevisionInput[],
 ): boolean {
-  const { fileId: ownId, path } = note;
+  if (note.path !== path) return false;
   const holders = held.filter(
-    (other) => other.path === path && other.fileId !== ownId,
+    (other) => other.path === path && other.fileId !== note.fileId,
   );
   const isLeaving = ({ fileId }: HeldPath): boolean => {
     const next = waiting.findLast((revision) => revision.fileId === fileId);
@@ -248,7 +249,7 @@ export async function giveFreeNames(
     if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
-    if (last.path === path && isNameLeft(ctx, last, held, waiting)) {
+    if (isNameLeft(ctx, last, path, held, waiting)) {
       if (files.size > 1) continue;
       if (await waitForName(queue, first)) return 'held';
     }

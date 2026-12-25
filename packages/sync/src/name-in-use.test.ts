@@ -420,12 +420,16 @@ for (const [change, more] of [
 
 await test('a new note waits one minute for a name that the open editor leaves', async () => {
   const known = [day, { fileId: `other ${day}`, path: 'Party.md' }];
-  const store = queued(save('mine', 'first', { path: day }));
+  const store = queued(
+    save('mine', 'first', { path: day }),
+    save('third', 'third', { path: 'Third.md' }),
+  );
   const { net, sent } = server([day]);
-  const clock = at('10:00:50');
+  const clock = at('10:00:05');
   const first = await push(store, net, known, { dayNotes, clock });
   assert.equal(first.outcome, 'held');
-  assert.deepEqual(sent, [[`first: ${day}`]]);
+  assert.ok(sent.some((names) => names.join() === 'third: Third.md'));
+  assert.deepEqual([...store.entries.keys()], ['save-first']);
   assert.equal(store.recovery.length, 0);
   await push(store, net, known, { dayNotes, clock: at('10:01:05') });
   assert.deepEqual(sent.at(-1), [second]);
