@@ -31,7 +31,8 @@ import {
  * the reader path counts nothing.
  *
  * Revoke asks one question first. The link is with other people, it cannot
- * come back, and a new link has another address that they do not have.
+ * come back, and a new link has another address that they do not have. A link
+ * that is closed already goes at once, because nobody can open it.
  *
  * A row shows the name of what the link opens and the first two facts about
  * it. The rest go to the tooltip of the line, because a row states one name
@@ -62,6 +63,7 @@ import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
   folderLeftHint,
+  isClosedLink,
   linkFacts,
   linkTitle,
   noPasswordHint,
@@ -375,7 +377,11 @@ function PublishedLinksList({
                   workspaceId={workspaceId}
                   now={now}
                   disabled={busy !== null}
-                  onRevoke={() => setAsked(link)}
+                  onRevoke={() => {
+                    if (isClosedLink(link))
+                      revoke(link, linkTitle(link.scope, notes));
+                    else setAsked(link);
+                  }}
                 />
               ))}
             </ul>

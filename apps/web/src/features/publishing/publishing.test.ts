@@ -7,6 +7,7 @@ import {
   expiryPhrase,
   folderLeftFact,
   folderScopeSentences,
+  isClosedLink,
   linkFacts,
   linkPasswordProblem,
   linkPasswordRule,
@@ -384,6 +385,17 @@ await test('a folder link whose notes left says why it is closed', () => {
   assert.equal(
     linkFacts({ ...link, folderLeftAt: null }, 0, now)[0],
     'Shows no notes now',
+  );
+  const ends = { ...link, expiresAt: '2026-09-23T12:00:00.000Z' };
+  assert.deepEqual(linkFacts(ends, 1, now).slice(0, shownLinkFacts), [
+    folderLeftFact,
+    'Password',
+  ]);
+  assert.equal(isClosedLink(link), true);
+  assert.equal(isClosedLink({ ...link, folderLeftAt: null }), false);
+  assert.equal(
+    isClosedLink({ folderLeftAt: null, passwordProtected: false }),
+    true,
   );
   const notes = [{ fileId: 'a', path: 'Work/Trip/new.md' }];
   assert.equal(openableLinkScope(link, notes, [], now), null);
