@@ -40,6 +40,36 @@ export const dayOfList = (
 
 let last: Promise<void> = Promise.resolve();
 
+/** Shows the newest task in the list, or says where it went. */
+async function showTask(
+  live: LivePage,
+  target: string,
+  body: CreateTaskInput,
+  role: Role,
+): Promise<void> {
+  // The list must hold the new task before the address names it, because the
+  // server cannot answer for a task that still waits.
+  await live.current?.view.lastRead.current;
+  if (!live.current) return;
+  const { accountId, add, list, scope, selection, view, workspaceId } =
+    live.current;
+  // A docked panel shows the new task at once.
+  selection.show(target, body.id);
+  add.send({
+    type: 'saved',
+    addedTo: newTaskDestination(
+      body,
+      accountId,
+      target,
+      role,
+      list.id,
+      scope.all ? null : workspaceId,
+      view.zone,
+      view.zoneOf,
+    ),
+  });
+}
+
 /** Saves a task. The add line shows its `words` after a failure. */
 export function saveTask(
   page: TaskListModel,
@@ -66,28 +96,8 @@ export function saveTask(
       return;
     }
     saved?.();
-    if (last !== turn) return;
-    // The list must hold the new task before the address names it, because the
-    // server cannot answer for a task that still waits.
-    await live.current?.view.lastRead.current;
-    if (!live.current) return;
-    const { accountId, add, list, scope, selection, view, workspaceId } =
-      live.current;
-    // A docked panel shows the new task at once.
-    selection.show(target, body.id);
-    add.send({
-      type: 'saved',
-      addedTo: newTaskDestination(
-        body,
-        accountId,
-        target,
-        role,
-        list.id,
-        scope.all ? null : workspaceId,
-        view.zone,
-        view.zoneOf,
-      ),
-    });
+    // The next save does not wait for the list.
+    if (last === turn) void showTask(live, target, body, role);
   });
   last = turn;
 }
