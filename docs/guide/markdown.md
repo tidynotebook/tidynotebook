@@ -9,9 +9,9 @@ You do not need to know Markdown. Select some text, and then select a button
 above the note, such as **Bold** or **Bullet list**.
 
 You can also type `/` at the start of a line or after a space. A menu opens with
-all that you can insert: headings, lists, a table, an image, code, a note box, a
-formula, a diagram, a divider, a footnote, a link to a note, the properties, and the
-date. Your last choices stand at the top.
+all that you can insert: headings, lists, a table, an image, a video, code, a note
+box, a formula, a diagram, a divider, a footnote, a link to a note, the properties,
+and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
 for Python code, and `/template` shows your templates.
@@ -95,15 +95,16 @@ up to 1600. A larger number, for example a year, stays a part of the text.
 
 ## Add a video
 
-Write an exclamation mark, the title in square brackets, and the address of the
-video in round brackets:
+1. Copy the address of the video.
+2. Type `/video` in the note and press <kbd>Enter</kbd>.
+3. Paste the address between the round brackets.
+4. If you want a title, type it between the square brackets:
 
 `![How to sharpen a rake](https://www.youtube.com/watch?v=VIDEO)`
 
-Put the address of your video in place of the example. The note shows a card
-with the title and a link that opens the video on its site. If the address has a
-start time, the video starts there. If you write no title, the card has the name
-of the site.
+When you move to another line, the note shows a card with the title and a link
+that opens the video on its site. If the address has a start time, the video
+starts there. If you write no title, the card has the name of the site.
 
 This works for YouTube and Vimeo. The app loads nothing from the site, and the
 site knows nothing of you until you open the link.
