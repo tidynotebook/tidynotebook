@@ -692,8 +692,9 @@ export async function pushQueue(
       entry,
       failures,
     );
-    if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done' && sent !== 'renamed') return sent;
+    if (sent === 'renamed') failures.tried.delete(entry.input.mutationId);
+    else if (sent === 'held') pushed = 'held';
+    else if (sent !== 'done') return sent;
   }
 }
 

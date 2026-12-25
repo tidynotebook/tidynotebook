@@ -25,6 +25,12 @@ const loadLimitMs = 3_000;
 /** Each format of a day has a year, of two digits or more. */
 const canNameDay = (path: string): boolean => /\d\d/u.test(path);
 
+/**
+ * How often a new note waits for a name that this device frees. The save that
+ * frees it can stay in the queue for ever.
+ */
+const mostWaits = 2;
+
 /** The name that the app gives a new note. */
 const defaultName = 'New note';
 
@@ -79,7 +85,7 @@ export type NamingQueue = {
   readonly accountId: string;
   readonly workspaceId: string;
   readonly ctx: SyncContext;
-  readonly failures: Pick<PassFailures, 'names' | 'tried'>;
+  readonly failures: Pick<PassFailures, 'names'>;
   readonly pull: PullChanges;
 };
 
@@ -130,24 +136,48 @@ const isNew = (ctx: SyncContext, { clientTime }: RevisionInput): boolean =>
   !((ctx.clock ?? Date.now)() - Date.parse(clientTime) >= newNoteMs);
 
 /**
- * Whether this device gives the note `holder` another name or moves it to Trash,
- * so that its name is free for `note` after that save.
+ * Whether this device gives each other note with the name of `note` another
+ * name or moves it to Trash, so that the name is free after those saves.
  */
-function isLeaving(
+function isNameLeft(
   ctx: SyncContext,
-  { fileId, path }: HeldPath,
   note: RevisionInput,
   held: readonly HeldPath[],
   waiting: readonly RevisionInput[],
 ): boolean {
-  if (note.path !== path) return false;
-  const next = waiting.findLast((revision) => revision.fileId === fileId);
-  if (next !== undefined) return next.deleted || next.path !== path;
-  // An open editor queues the save of a new name after some seconds.
-  return (
-    isNew(ctx, note) &&
-    held.some((other) => other.fileId === fileId && other.path !== path)
+  const { fileId: ownId, path } = note;
+  const holders = held.filter(
+    (other) => other.path === path && other.fileId !== ownId,
   );
+  const isLeaving = ({ fileId }: HeldPath): boolean => {
+    const next = waiting.findLast((revision) => revision.fileId === fileId);
+    if (next !== undefined) return next.deleted || next.path !== path;
+    // An open editor queues the save of a new name after some seconds.
+    return (
+      isNew(ctx, note) &&
+      held.some((other) => other.fileId === fileId && other.path !== path)
+    );
+  };
+  return holders.length > 0 && holders.every(isLeaving);
+}
+
+/**
+ * Lets the save of a new note wait. It goes again when the server accepts
+ * another save, or after a time. Answers `false` after the last wait.
+ */
+async function waitForName(
+  { local, accountId, ctx }: NamingQueue,
+  { failed, input }: QueueEntry,
+): Promise<boolean> {
+  const count = (failed?.count ?? 0) + 1;
+  if (count > mostWaits) return false;
+  await local.noteFailedTry(accountId, input.mutationId, {
+    ...failed,
+    count,
+    at: new Date((ctx.clock ?? Date.now)()).toISOString(),
+    unproved: true,
+  });
+  return true;
 }
 
 /** Removes a second note of a day that holds only what the app wrote. */
@@ -218,10 +248,9 @@ export async function giveFreeNames(
     if (files.size > 1 && holder === undefined) continue;
     const last = waiting.findLast((revision) => revision.fileId === fileId);
     if (last === undefined) continue;
-    if (holder !== undefined && isLeaving(ctx, holder, last, held, waiting)) {
+    if (last.path === path && isNameLeft(ctx, last, held, waiting)) {
       if (files.size > 1) continue;
-      failures.tried.add(first.input.mutationId);
-      return 'held';
+      if (await waitForName(queue, first)) return 'held';
     }
     const isSecondOfDay =
       holder?.path === last.path && dayNotes?.isDayPath(last.path) === true;
