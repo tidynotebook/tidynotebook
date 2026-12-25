@@ -53,6 +53,7 @@ await test('the account contract names every browser session operation', () => {
     'openSyncNotices',
     'returnTasks',
     'checkVersions',
+    'findImages',
     'revokeOtherSessions',
     'listConnectedAppChanges',
     'listNotificationChannels',

@@ -8,6 +8,7 @@ import type {
 } from '@tidynotebook/core';
 import type { ObjectStore } from '../object-store/index.ts';
 import type { TaskArchive } from '../task-archive.ts';
+import type { KnownDigest } from './lost-images.ts';
 
 export type AttachmentStore = {
   permitArchiveRead(
@@ -75,6 +76,16 @@ export type AttachmentStore = {
   ): Promise<AttachmentObjectRecord | null>;
 
   /**
+   * What the rows of the workspace say about each digest. A device asks for
+   * the images that it knows and the server lost.
+   */
+  knownDigests(
+    actor: Actor,
+    workspaceId: string,
+    digests: readonly string[],
+  ): Promise<ReadonlyMap<string, KnownDigest>>;
+
+  /**
    * Promotes a temporary attachment object to finalized.
    * Moves bytes to immutable storage if needed.
    */
@@ -131,8 +142,8 @@ export type AttachmentStore = {
   /**
    * Reclaims attachment bytes. This is the only code that deletes them.
    *
-   * It takes an abandoned temporary object, an unreferenced finalized object
-   * older than 24 hours, an object that a purge marked unavailable, and the
+   * It takes an abandoned temporary object, which waits longer when the bytes
+   * of its digest have no other object, an unreferenced finalized object older than 24 hours, an object that a purge marked unavailable, and the
    * attachments of a deleted workspace. Every deletion runs inside the locked
    * transaction that claims the row, so a concurrent finalize cannot lose its
    * bytes. Returns how many objects were reclaimed.

@@ -20,6 +20,10 @@ export type Queries = {
     values: readonly [string | null, readonly (string | null)[] | null];
     row: { purged_file_ids: (string)[]; purged_revision_ids: (string)[]; reclaimed_bytes: string | null; unreferenced_object_ids: (string | null)[] | null; };
   };
+  "SELECT DISTINCT ON (ao.digest, ao.state, used.in_use)\n                    ao.digest, ao.id, ao.state, used.in_use\n             FROM attachment_objects ao\n             CROSS JOIN LATERAL (\n               SELECT EXISTS (\n                 SELECT 1 FROM contents c\n                 WHERE c.workspace_id = ao.workspace_id AND c.object_id = ao.id\n               ) AS in_use\n             ) used\n             WHERE ao.workspace_id = $1 AND ao.digest = ANY($2::text[]) /* not null: in_use */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { digest: string; id: string; state: "temporary" | "finalized" | "unavailable"; in_use: boolean; };
+  };
   "SELECT coalesce(sum(size), 0) as bytes\n           FROM public.contents c\n           WHERE c.workspace_id = $1\n             AND c.digest = ANY($2::text[])\n             AND NOT EXISTS (\n               SELECT 1 FROM public.revisions r\n               WHERE r.workspace_id = $1\n                 AND r.content_digest = c.digest\n                 AND NOT (r.file_id = ANY($3::uuid[]))\n             )": {
     values: readonly [string | null, readonly (string | null)[] | null, readonly (string | null)[] | null];
     row: { bytes: string | null; };

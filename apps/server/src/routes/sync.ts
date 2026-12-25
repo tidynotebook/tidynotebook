@@ -95,6 +95,7 @@ const lostWorkSupport = {
   workspaceRecovery: true,
   versionChecks: true,
   taskReturns: true,
+  imageReturns: true,
 };
 
 /** Builds the snapshot and incremental sync handlers. */

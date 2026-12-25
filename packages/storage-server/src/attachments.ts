@@ -7,6 +7,7 @@
  * workspace. An upload stages its checked bytes under a key of its own, and a
  * finalize on any server instance promotes them to the key of the digest.
  */
+import { lostImageReads } from './attachments/lost-images.ts';
 import { attachmentReclaim } from './attachments/reclaim.ts';
 import { attachmentRevisions } from './attachments/revisions.ts';
 import { archiveReads } from './attachments/archive-reads.ts';
@@ -88,6 +89,7 @@ export function openAttachmentStore(
   return {
     objects,
     ...attachmentUploads(objects, withClient),
+    ...lostImageReads(withClient),
     ...archiveReads(withClient),
     ...attachmentRevisions(pool, objects, withClient),
     ...attachmentReclaim(pool, objects, options.onReclaimMarked),

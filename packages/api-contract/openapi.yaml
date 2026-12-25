@@ -290,6 +290,8 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_sync_snapshots_token.yaml'
   /api/workspaces/{workspaceId}/sync/versions:
     $ref: './paths/api_workspaces_workspaceId_sync_versions.yaml'
+  /api/workspaces/{workspaceId}/sync/images:
+    $ref: './paths/api_workspaces_workspaceId_sync_images.yaml'
   /api/workspaces/{workspaceId}/sync/revisions:
     $ref: './paths/api_workspaces_workspaceId_sync_revisions.yaml'
   /api/workspaces/{workspaceId}/sync/changes:

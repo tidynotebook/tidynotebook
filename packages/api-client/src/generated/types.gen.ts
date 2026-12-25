@@ -4099,6 +4099,10 @@ export type SyncProtocolReport = {
      */
     readonly taskReturns?: boolean;
     /**
+     * Whether this server finds the bytes of images whose records it lost.
+     */
+    readonly imageReturns?: boolean;
+    /**
      * The subprotocol of the current sync stream when it is available. The ready frame states if this connection can also open note rooms.
      */
     readonly liveNotificationProtocol?: LiveSyncNoticeProtocol;
@@ -15781,6 +15785,92 @@ export type GetChangesResponses = {
 };
 
 export type GetChangesResponse = GetChangesResponses[keyof GetChangesResponses];
+
+export type FindImagesData = {
+    body: {
+        digests: Array<ContentDigest>;
+    };
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/sync/images';
+};
+
+export type FindImagesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * Too many requests. Too many attempts were made in a short time, the account runs its limit of archive jobs, or the account or the installation downloaded the most bytes or read the most objects that one calendar month in UTC allows, or the installation cannot send sign-up messages now. The code names the cause: rate_limited, archive_job_running, download_limit or sign_ups_paused. Nothing changed, except that sign_ups_paused can end an earlier sign-up of the address that nobody finished, so its link opens nothing.
+     */
+    429: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * The service cannot do this work now: it runs as many jobs of this kind as it can, a failure of the service stopped the work, or the object store of the installation took the most writes that one calendar month in UTC allows. The code names the cause, for example storage_busy. For a temporary storage outage the code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type FindImagesError = FindImagesErrors[keyof FindImagesErrors];
+
+export type FindImagesResponses = {
+    /**
+     * One answer for each digest, in the order of the request.
+     */
+    200: {
+        images: Array<{
+            digest: ContentDigest;
+            /**
+             * `later` means that this request read enough. The app asks again for the image.
+             */
+            state: 'found' | 'missing' | 'later';
+            /**
+             * The object to finalize. Only for `found`.
+             */
+            objectId?: Uuid;
+        }>;
+    };
+};
+
+export type FindImagesResponse = FindImagesResponses[keyof FindImagesResponses];
 
 export type GetSnapshotRevisionsData = {
     body?: never;

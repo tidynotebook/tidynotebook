@@ -8735,6 +8735,136 @@
         }
       }
     },
+    "/api/workspaces/{workspaceId}/sync/images": {
+      "post": {
+        "operationId": "findImages",
+        "x-notesapp-internal": true,
+        "summary": "Ask for images whose records the server lost.",
+        "description": "The app asks for the images that it knows and that the server does not name after a restore from a backup. When the file store still has the bytes, the answer names an attachment object, and the app finalizes it as after an upload.",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "digests"
+                ],
+                "properties": {
+                  "digests": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/components/schemas/ContentDigest"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One answer for each digest, in the order of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "images"
+                  ],
+                  "properties": {
+                    "images": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "digest",
+                          "state"
+                        ],
+                        "properties": {
+                          "digest": {
+                            "$ref": "#/components/schemas/ContentDigest"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "`later` means that this request read enough. The app asks again for the image.",
+                            "enum": [
+                              "found",
+                              "missing",
+                              "later"
+                            ]
+                          },
+                          "objectId": {
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/Uuid"
+                              }
+                            ],
+                            "description": "The object to finalize. Only for `found`."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "423": {
+            "$ref": "#/components/responses/AccountLocked"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceBusy"
+          }
+        }
+      }
+    },
     "/api/workspaces/{workspaceId}/sync/revisions": {
       "get": {
         "operationId": "getSnapshotRevisions",
@@ -23813,6 +23943,11 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether this server takes back the tasks that a device kept when the server lost their newer state."
+          },
+          "imageReturns": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server finds the bytes of images whose records it lost."
           },
           "liveNotificationProtocol": {
             "allOf": [

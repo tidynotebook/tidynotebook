@@ -54,6 +54,7 @@ import {
 } from '@tidynotebook/storage-server';
 import { createAttachmentHandlers } from './attachments.ts';
 import { createHistoryHandlers } from './history.ts';
+import { createLostImageHandlers } from './lost-images.ts';
 import {
   createNotificationChannelHandlers,
   type ChannelProviders,
@@ -118,6 +119,18 @@ function missingOperatorStore(): OperatorStore {
   };
 }
 
+function imageHandlers(
+  content: WorkspaceStore,
+  attachments: AttachmentStore,
+  { limits, storageRoot }: ServerConfig,
+): HandlerMap {
+  const scratch = scratchFolder(storageRoot);
+  return {
+    ...createAttachmentHandlers(content, attachments, limits, scratch),
+    ...createLostImageHandlers(attachments, limits, scratch),
+  };
+}
+
 function missingAttachmentStore(): AttachmentStore {
   const fail = (): never => {
     throw new Error(
@@ -127,6 +140,7 @@ function missingAttachmentStore(): AttachmentStore {
   return {
     saveTemporaryAttachment: fail,
     getAttachmentObject: fail,
+    knownDigests: fail,
     finalizeAttachmentObject: fail,
     readAttachmentRevision: fail,
     readPublishedAttachmentRevision: fail,
@@ -389,12 +403,7 @@ export function createHandlers(
     ...createTemplateHandlers(content),
     ...createFavoriteHandlers(content),
     ...createReadOnlyFolderHandlers(content),
-    ...createAttachmentHandlers(
-      content,
-      attachments,
-      config.limits,
-      scratchFolder(config.storageRoot),
-    ),
+    ...imageHandlers(content, attachments, config),
     ...createExportHandlers(content, attachments, archiveJobs),
     ...createImportHandlers(
       content,
