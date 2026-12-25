@@ -12,7 +12,11 @@
  * brought to the same state, keeping its text and its sequence. Either the
  * whole set is written or nothing is.
  */
-import { contentDigest, type ChangesetInput } from '@tidynotebook/core';
+import {
+  contentDigest,
+  type ChangesetInput,
+  type DocumentSave,
+} from '@tidynotebook/core';
 import {
   LocalStorageError,
   type FileMove,
@@ -22,8 +26,10 @@ import {
 import {
   guard,
   type CheckpointRow,
+  type ContentRow,
   type DraftRow,
   type FileRow,
+  type QueueRow,
 } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
 import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
@@ -40,6 +46,7 @@ import {
   parentOfNextSave,
   pathOfDraft,
   pathOfFile,
+  type AccountRow,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -140,6 +147,192 @@ async function stateOfDraft(
   };
 }
 
+/** What the transaction of an action reads about one file before it writes. */
+type Ground = {
+  readonly action: PlannedAction;
+  readonly file: FileRow | null;
+  readonly parentId: string | null;
+  readonly save: DocumentSave;
+  readonly restoredFrom: string | null;
+  /**
+   * The accepted revision this content descends from. A move and a deletion
+   * state it from the parent chain, as a save does, so no write of this store
+   * takes its precondition from the mirror.
+   */
+  readonly expectedHead: string | null;
+  readonly drafts: readonly DraftRow[];
+};
+
+/** Reads the ground of one file, and refuses a file that changed meanwhile. */
+async function readGround(
+  ctx: LocalStoreContext,
+  partition: AccountRow,
+  action: PlannedAction,
+): Promise<Ground> {
+  const { serverOrigin, accountId, workspaceId } = partition;
+  const { state } = action;
+  const stored: unknown = await ctx.tables.acceptedFiles.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    state.fileId,
+  ]);
+  const file: FileRow | null =
+    stored === undefined ? null : validateAcceptedFile(stored);
+  if ((file?.acceptedHeadRevisionId ?? null) !== state.seenAcceptedHead)
+    throw new LocalStorageError(
+      'stale',
+      'a file of this action changed while it was read',
+    );
+  // A parked save holds no revision on the server, so the action names the
+  // nearest revision of its chain that is not parked.
+  const parentId = await parentOfNextSave(
+    ctx,
+    accountId,
+    workspaceId,
+    state.parentId,
+  );
+  const { save, restoredFrom } = await saveOfAction(
+    ctx,
+    { ...partition, fileId: state.fileId },
+    action,
+    file,
+    parentId,
+  );
+  return {
+    action,
+    file,
+    parentId,
+    save,
+    restoredFrom,
+    expectedHead: await expectedHeadOfNextSave(
+      ctx,
+      accountId,
+      workspaceId,
+      parentId,
+    ),
+    drafts: await draftsOfFile(ctx, accountId, workspaceId, state.fileId),
+  };
+}
+
+/** The rows that one action writes for one file. */
+type ActionRows = {
+  readonly content: ContentRow;
+  readonly checkpoint: CheckpointRow;
+  readonly file: FileRow;
+  readonly drafts: readonly DraftRow[];
+  readonly queued: QueueRow;
+};
+
+/** Builds the rows of one file of an action from its ground. */
+function rowsOfAction(
+  { action, file, parentId, save, restoredFrom, expectedHead, drafts }: Ground,
+  {
+    partition,
+    deviceId,
+    clientTime,
+    checkpointSequence,
+    queueSequence,
+  }: {
+    readonly partition: AccountRow;
+    readonly deviceId: string;
+    readonly clientTime: string;
+    readonly checkpointSequence: number;
+    readonly queueSequence: number;
+  },
+): ActionRows {
+  const { state, revisionId, mutationId } = action;
+  const { fileId } = state;
+  const parents = parentId === null ? [] : [parentId];
+  const version = { path: action.toPath, deleted: action.deleted };
+  const input: ChangesetInput = {
+    workspaceId: partition.workspaceId,
+    mutationId,
+    deviceId,
+    expectedHeads: { [fileId]: expectedHead },
+    revisions: [
+      {
+        id: revisionId,
+        fileId,
+        parents,
+        ...version,
+        content: { kind: 'markdown', document: save },
+        clientTime,
+        message: null,
+        restoredFrom,
+      },
+    ],
+  };
+  return {
+    content: {
+      ...partition,
+      digest: action.digest,
+      text: action.text,
+      bytes: null,
+      size: byteLength(action.text),
+    },
+    checkpoint: {
+      ...partition,
+      revisionId,
+      fileId,
+      workingCopyId: state.workingCopyId,
+      parents,
+      ...version,
+      digest: action.digest,
+      // A move and a deletion are not named versions. Each history row
+      // reads as the automatic version that it is.
+      message: null,
+      clientTime,
+      mutationId,
+      accepted: false,
+      sequence: checkpointSequence,
+    },
+    file: {
+      ...partition,
+      fileId,
+      kind: file?.kind ?? 'note',
+      ...version,
+      acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
+      acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
+      // Local work never moves the path that the server holds.
+      acceptedPath: file?.acceptedPath ?? null,
+      localHeadRevisionId: revisionId,
+      updatedAt: clientTime,
+    },
+    // Every working copy of this file follows the action. Without this
+    // an open editor would keep the old path, or keep the note live,
+    // and write the action back on its next save.
+    drafts: drafts
+      .filter(
+        (draft) =>
+          draft.path !== version.path || draft.deleted !== version.deleted,
+      )
+      .map((draft) => ({
+        ...draft,
+        ...version,
+        // The text, the sequence, and the save time stay. An action is
+        // not a save by this working copy, so a draft the person is
+        // still typing into is not replaced, its next save is not
+        // refused as older than the stored one, and the order of the
+        // working copies does not change.
+        lastCheckpointId:
+          draft.workingCopyId === state.workingCopyId
+            ? revisionId
+            : draft.lastCheckpointId,
+      })),
+    queued: {
+      ...partition,
+      mutationId,
+      sequence: queueSequence,
+      input,
+      state: 'pending',
+      digest: null,
+      errorCode: null,
+      createdAt: clientTime,
+    },
+  };
+}
+
 export function createFileActionsSlice(
   ctx: LocalStoreContext,
 ): FileActionsSlice {
@@ -230,49 +423,52 @@ export function createFileActionsSlice(
     };
   };
 
-  /** Reads the state of each named file in its own read transaction. */
+  /** Reads the states of all named files in one read transaction. */
   const readStates = async (
     accountId: string,
     workspaceId: string,
     fileIds: readonly string[],
   ): Promise<readonly FileState[]> => {
-    const seen = new Set<string>();
-    const states: FileState[] = [];
-    for (const fileId of fileIds) {
-      if (seen.has(fileId))
-        throw new LocalStorageError(
-          'aborted',
-          'one action names the same file twice',
-        );
-      seen.add(fileId);
-      const state = await guard('reading a file', () =>
-        db.transaction(
-          'r',
-          [
-            tables.acceptedFiles,
-            tables.drafts,
-            tables.checkpoints,
-            tables.contents,
-          ],
-          async () => readState(accountId, workspaceId, fileId),
-        ),
+    if (new Set(fileIds).size !== fileIds.length)
+      throw new LocalStorageError(
+        'aborted',
+        'one action names the same file twice',
       );
+    const states = await guard('reading a file', () =>
+      db.transaction(
+        'r',
+        [
+          tables.acceptedFiles,
+          tables.drafts,
+          tables.checkpoints,
+          tables.contents,
+        ],
+        async () =>
+          Promise.all(
+            fileIds.map((fileId) => readState(accountId, workspaceId, fileId)),
+          ),
+      ),
+    );
+    return states.map((state) => {
       if (state === null)
         throw new LocalStorageError(
           'stale',
           'a file of this action is not readable on this device',
         );
-      states.push(state);
-    }
-    return states;
+      return state;
+    });
   };
 
   /**
    * Writes every planned checkpoint and brings every working copy with it.
    *
-   * The states were read in their own transactions, so each file is checked
+   * The states were read in their own transaction, so each file is checked
    * again here. A file whose accepted head moved is refused with the whole
    * set, because writing over newer work would lose it.
+   *
+   * The files of one action do not depend on each other, so they are read
+   * together and written together. The order of the saves is the order of
+   * `planned`.
    */
   const commit = (
     accountId: string,
@@ -280,7 +476,6 @@ export function createFileActionsSlice(
     planned: readonly PlannedAction[],
     label: string,
   ): Promise<readonly QueueEntry[]> => {
-    const clientTime = nowIso();
     const partition = { serverOrigin, accountId, workspaceId };
     return guard(label, () =>
       db.transaction(
@@ -297,161 +492,41 @@ export function createFileActionsSlice(
           tables.preferences,
         ],
         async (): Promise<readonly QueueEntry[]> => {
-          const entries: QueueEntry[] = [];
-          for (const action of planned) {
-            const { state, revisionId, mutationId } = action;
-            const stored: unknown = await tables.acceptedFiles.get([
-              serverOrigin,
-              accountId,
-              workspaceId,
-              state.fileId,
-            ]);
-            const file: FileRow | null =
-              stored === undefined ? null : validateAcceptedFile(stored);
-            if (
-              (file?.acceptedHeadRevisionId ?? null) !== state.seenAcceptedHead
-            )
-              throw new LocalStorageError(
-                'stale',
-                'a file of this action changed while it was read',
-              );
-
-            await tables.contents.put({
-              ...partition,
-              digest: action.digest,
-              text: action.text,
-              bytes: null,
-              size: byteLength(action.text),
-            });
-            // A parked save holds no revision on the server, so the action
-            // names the nearest revision of its chain that is not parked.
-            const parentId = await parentOfNextSave(
-              ctx,
-              accountId,
-              workspaceId,
-              state.parentId,
-            );
-            const { save, restoredFrom } = await saveOfAction(
-              ctx,
-              { ...partition, fileId: state.fileId },
-              action,
-              file,
-              parentId,
-            );
-            const checkpoint: CheckpointRow = {
-              ...partition,
-              revisionId,
-              fileId: state.fileId,
-              workingCopyId: state.workingCopyId,
-              parents: parentId === null ? [] : [parentId],
-              path: action.toPath,
-              deleted: action.deleted,
-              digest: action.digest,
-              // A move and a deletion are not named versions. Each history row
-              // reads as the automatic version that it is.
-              message: null,
-              clientTime,
-              mutationId,
-              accepted: false,
-              sequence: await nextCheckpointSequence(
-                ctx,
-                accountId,
-                workspaceId,
+          const [checkpointSequence, queueSequence, grounds] =
+            await Promise.all([
+              nextCheckpointSequence(ctx, accountId, workspaceId),
+              nextQueueSequence(ctx, accountId, workspaceId),
+              Promise.all(
+                planned.map((action) => readGround(ctx, partition, action)),
               ),
-            };
-            await tables.checkpoints.add(checkpoint);
-            await tables.acceptedFiles.put({
-              ...partition,
-              fileId: state.fileId,
-              kind: file?.kind ?? 'note',
-              path: action.toPath,
-              deleted: action.deleted,
-              acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
-              acceptedHeadDigest: file?.acceptedHeadDigest ?? null,
-              // Local work never moves the path that the server holds.
-              acceptedPath: file?.acceptedPath ?? null,
-              localHeadRevisionId: revisionId,
-              updatedAt: clientTime,
-            });
-
-            // Every working copy of this file follows the action. Without this
-            // an open editor would keep the old path, or keep the note live,
-            // and write the action back on its next save.
-            for (const draft of await draftsOfFile(
-              ctx,
-              accountId,
-              workspaceId,
-              state.fileId,
-            )) {
-              if (
-                draft.path === action.toPath &&
-                draft.deleted === action.deleted
-              )
-                continue;
-              await tables.drafts.put({
-                ...draft,
-                path: action.toPath,
-                deleted: action.deleted,
-                // The text, the sequence, and the save time stay. An action is
-                // not a save by this working copy, so a draft the person is
-                // still typing into is not replaced, its next save is not
-                // refused as older than the stored one, and the order of the
-                // working copies does not change.
-                lastCheckpointId:
-                  draft.workingCopyId === state.workingCopyId
-                    ? revisionId
-                    : draft.lastCheckpointId,
-              });
-            }
-
-            const input: ChangesetInput = {
-              workspaceId,
-              mutationId,
+            ]);
+          const clientTime = nowIso();
+          const rows = grounds.map((ground, index) =>
+            rowsOfAction(ground, {
+              partition,
               deviceId,
-              // The accepted revision this content descends from. A move and
-              // a deletion state it from the parent chain, as a save does, so
-              // no write of this store takes its precondition from the mirror.
-              expectedHeads: {
-                [state.fileId]: await expectedHeadOfNextSave(
-                  ctx,
-                  accountId,
-                  workspaceId,
-                  parentId,
-                ),
-              },
-              revisions: [
-                {
-                  id: revisionId,
-                  fileId: state.fileId,
-                  parents: parentId === null ? [] : [parentId],
-                  path: action.toPath,
-                  deleted: action.deleted,
-                  content: { kind: 'markdown', document: save },
-                  clientTime,
-                  message: null,
-                  restoredFrom,
-                },
-              ],
-            };
-            await tables.queue.add({
-              ...partition,
-              mutationId,
-              sequence: await nextQueueSequence(ctx, accountId, workspaceId),
-              input,
-              state: 'pending',
-              digest: null,
-              errorCode: null,
-              createdAt: clientTime,
-            });
-            entries.push({
-              accountId,
-              input,
-              state: 'pending',
-              digest: null,
-              errorCode: null,
-            });
-          }
-          return entries;
+              clientTime,
+              checkpointSequence: checkpointSequence + index,
+              queueSequence: queueSequence + index,
+            }),
+          );
+          const contents = new Map(
+            rows.map(({ content }) => [content.digest, content]),
+          );
+          await Promise.all([
+            tables.contents.bulkPut([...contents.values()]),
+            tables.checkpoints.bulkAdd(rows.map((row) => row.checkpoint)),
+            tables.acceptedFiles.bulkPut(rows.map((row) => row.file)),
+            tables.drafts.bulkPut(rows.flatMap((row) => row.drafts)),
+            tables.queue.bulkAdd(rows.map((row) => row.queued)),
+          ]);
+          return rows.map(({ queued: { input } }) => ({
+            accountId,
+            input,
+            state: 'pending',
+            digest: null,
+            errorCode: null,
+          }));
         },
       ),
     );
