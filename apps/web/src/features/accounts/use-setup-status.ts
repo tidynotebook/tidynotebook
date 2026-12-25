@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { LegalDocuments } from '@tidynotebook/api-client';
+import { endsAccount } from '../../app/kept-account.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { readSetupStatus } from '../../lib/sign-in-start.ts';
 
@@ -42,8 +43,9 @@ export function useSetupStatus(): {
       if (result.error !== undefined || result.data === undefined) {
         setStatus({
           kind: 'unreachable',
-          message:
-            result.response === undefined
+          message: endsAccount()
+            ? 'The server did not end the last session yet, so nobody can sign in here. Check your connection, then try again.'
+            : result.response === undefined
               ? 'The server could not be reached. Check your connection.'
               : problemMessage(result.error),
         });

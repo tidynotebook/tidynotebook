@@ -42,6 +42,16 @@ const recordsOf = (account: string, favourites = waiting) => ({
   [`notesapp.plan-storage.${account}`]: 'closed',
   [`notesapp.setup-hint.mail.${account}`]: 'dismissed',
 });
+/** The choices of an account, which hold only identifiers. */
+const choicesOf = (account: string) => ({
+  [`notesapp.first-note-dismissed:${account}:one`]: 'x',
+  [`notesapp.plan-storage:${account}:one`]: 'x',
+  [`notesapp.setup-hint:${account}:one`]: 'x',
+  [`notesapp.workspace:${account}:one`]: 'x',
+  [`notesapp.workspace:${account}`]: 'one',
+  [`notesapp.plan-storage.${account}`]: 'closed',
+  [`notesapp.setup-hint.mail.${account}`]: 'dismissed',
+});
 const device = {
   'notesapp.theme': 'dark',
   'notesapp.theme-family': 'nord',
@@ -73,7 +83,7 @@ await test('the removal of an account leaves nothing of it, and all of the other
   assert.deepEqual([...kept.keys()], ['notesapp.theme', 'notesapp.sidebar']);
 });
 
-await test('a sign-out that keeps the work leaves only what waits', () => {
+await test('a sign-out that keeps the work leaves what waits and the choices of the person', () => {
   const { kept, storage } = browser({
     ...device,
     ...look,
@@ -83,6 +93,7 @@ await test('a sign-out that keeps the work leaves only what waits', () => {
   forgetIdleRecords(null, storage);
   assert.deepEqual(Object.fromEntries(kept), {
     ...device,
+    ...choicesOf('a'),
     'notesapp.favourites:a:one': waiting,
     'notesapp.folder-moves:a:one': 'x',
     [unsentDisplayKey]: '{"a":{"textSize":18}}',
@@ -102,6 +113,7 @@ await test('a sign-in keeps its own records, and the folders of an older version
     ...device,
     ...look,
     ...recordsOf('b', sent),
+    ...choicesOf('a'),
     'notesapp.folder-moves:a:one': 'x',
     'notesapp.empty-folders:b:three': '["Later"]',
   });

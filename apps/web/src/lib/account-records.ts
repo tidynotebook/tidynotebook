@@ -97,9 +97,22 @@ type RecordStorage = Pick<
   'length' | 'key' | 'getItem' | 'setItem' | 'removeItem'
 >;
 
-/** Whether a record is work that the server does not have. */
-function waits(name: AccountRecord, source: string | null): boolean {
-  if (name === 'folder-moves') return true;
+/**
+ * The choices of a person on this device. They hold only identifiers, so they
+ * wait for the next sign-in: a closed hint stays closed, and the last workspace
+ * opens again.
+ */
+const choices: readonly AccountRecord[] = [
+  'first-note-dismissed',
+  'plan-storage',
+  'setup-hint',
+  'workspace',
+];
+
+/** Whether a record stays for the next sign-in of its account. */
+function stays(name: AccountRecord, source: string | null): boolean {
+  // The moves and the favourites that wait are work the server does not have.
+  if (name === 'folder-moves' || choices.includes(name)) return true;
   return (
     name === 'favourites' && (parseFavourites(source)?.pending.length ?? 0) > 0
   );
@@ -116,13 +129,13 @@ function keysOf(storage: Pick<Storage, 'length' | 'key'>): readonly string[] {
 
 function forgetRecords(
   storage: RecordStorage,
-  goes: (accountId: string, waiting: boolean) => boolean,
+  goes: (accountId: string, kept: boolean) => boolean,
 ): void {
   for (const key of keysOf(storage)) {
     const [, found, accountId] = recordKey.exec(key) ?? [];
     const name = accountRecords.find((record) => record === found);
     if (name === undefined || accountId === undefined) continue;
-    if (goes(accountId, waits(name, storage.getItem(key))))
+    if (goes(accountId, stays(name, storage.getItem(key))))
       storage.removeItem(key);
   }
 }
@@ -150,8 +163,8 @@ export function forgetAccountRecords(
 
 /**
  * Forgets the records of each account but the signed in one, `null` for none.
- * Work that the server does not have yet stays for the next sign-in of its
- * account.
+ * Work that the server does not have yet and the choices of the person stay for
+ * the next sign-in of their account.
  */
 export function forgetIdleRecords(
   signedIn: string | null,
@@ -159,10 +172,7 @@ export function forgetIdleRecords(
 ): void {
   if (signedIn === null) forgetSignedIn(storage);
   else takeOldLists(signedIn, storage);
-  forgetRecords(
-    storage,
-    (accountId, waiting) => accountId !== signedIn && !waiting,
-  );
+  forgetRecords(storage, (accountId, kept) => accountId !== signedIn && !kept);
 }
 
 /** Forgets the records of the account in this tab. */
