@@ -19,6 +19,8 @@ type Place = {
     LocalStore,
     'forgetPurgedFiles' | 'setDeletedHere'
   > | null;
+  /** Whether this device can hold notes while `store` is `null`. */
+  readonly holdsNotes: () => Promise<boolean>;
   readonly accountId: string;
   readonly workspaceId: string;
 };
@@ -27,66 +29,84 @@ export type DeletedForGood = {
   readonly deletedIds: ReadonlySet<string>;
   /** Why the server stopped, or `null`. */
   readonly refusal: { readonly error: unknown } | null;
-  /** Whether this device could not forget the deleted notes. */
-  readonly localFailure: boolean;
+  /**
+   * What this device could not do, or `null`. After `read` the rest of the
+   * notes stay, because one of them can be live here. After `forget` this device
+   * still shows notes that are deleted.
+   */
+  readonly localProblem: 'read' | 'forget' | null;
 };
+
+/** What the person reads when this device had a problem, or `null`. */
+export function localProblemMessage({
+  localProblem,
+  deletedIds,
+}: Pick<DeletedForGood, 'localProblem' | 'deletedIds'>): string | null {
+  if (localProblem === null) return null;
+  if (localProblem === 'forget')
+    return `The server deleted the ${deletedIds.size === 1 ? 'note' : 'notes'}. Reload this page to update this device.`;
+  return `${deletedIds.size === 0 ? 'No note was deleted' : 'Some notes were not deleted'}, because this device could not check its own notes. Reload this page and try again.`;
+}
 
 /**
  * Deletes notes for good. This device notes the choice before each request, so
  * it does not keep unsent words that the person deletes here. After no clear
  * answer the choice stays, because the server can have deleted the notes. A
- * note that is live on this device stays on the server too.
+ * note that is live on this device stays on the server too, so nothing is
+ * deleted when this device cannot tell which notes are live.
  */
 export async function deleteForGood(
-  { store, accountId, workspaceId }: Place,
+  { store, holdsNotes, accountId, workspaceId }: Place,
   fileIds: readonly string[],
   purge: Purge,
 ): Promise<DeletedForGood> {
   const deletedIds = new Set<string>();
   let refusal: DeletedForGood['refusal'] = null;
-  const note = (
+  let localProblem: DeletedForGood['localProblem'] = null;
+  /** The notes that this device lets go, or `null` when it cannot tell. */
+  const choose = async (
     ids: readonly string[],
-    isDeleted: boolean,
-  ): Promise<readonly string[]> =>
-    store === null || ids.length === 0
-      ? Promise.resolve(ids)
-      : store
-          .setDeletedHere(accountId, workspaceId, ids, isDeleted)
-          // The deletion goes on. At worst, unsent words stay in Needs
-          // attention.
-          .catch(() => ids);
+  ): Promise<readonly string[] | null> => {
+    if (store === null) return (await holdsNotes()) ? null : ids;
+    return store
+      .setDeletedHere(accountId, workspaceId, ids, true)
+      .catch(() => null);
+  };
+  const endChoice = async (ids: readonly string[]): Promise<void> => {
+    if (store === null || ids.length === 0) return;
+    await store
+      .setDeletedHere(accountId, workspaceId, ids, false)
+      .catch(() => {});
+  };
   for (
     let index = 0;
     index < fileIds.length && refusal === null;
     index += purgeBatchSize
   ) {
-    const batch = [
-      ...(await note(fileIds.slice(index, index + purgeBatchSize), true)),
-    ];
+    const batch = await choose(fileIds.slice(index, index + purgeBatchSize));
+    if (batch === null) {
+      localProblem = 'read';
+      break;
+    }
     if (batch.length === 0) continue;
     const { data, error } = await purge({
       mutationId: generateUUID(),
-      fileIds: batch,
+      fileIds: [...batch],
     });
     if (error !== undefined || data === undefined) {
       refusal = { error };
       const status = problemStatus(error);
-      if (status !== null && status < 500) await note(batch, false);
+      if (status !== null && status < 500) await endChoice(batch);
       break;
     }
     for (const fileId of data.purgedFileIds) deletedIds.add(fileId);
-    await note(
-      batch.filter((fileId) => !deletedIds.has(fileId)),
-      false,
-    );
+    await endChoice(batch.filter((fileId) => !deletedIds.has(fileId)));
   }
-  if (deletedIds.size === 0)
-    return { deletedIds, refusal, localFailure: false };
-  try {
-    if (store === null) throw new Error('The local store is not available.');
-    await store.forgetPurgedFiles(accountId, workspaceId, [...deletedIds]);
-    return { deletedIds, refusal, localFailure: false };
-  } catch {
-    return { deletedIds, refusal, localFailure: true };
-  }
+  if (store !== null && deletedIds.size > 0)
+    await store
+      .forgetPurgedFiles(accountId, workspaceId, [...deletedIds])
+      .catch(() => {
+        localProblem ??= 'forget';
+      });
+  return { deletedIds, refusal, localProblem };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deleteForGood } from './delete-for-good.ts';
+import { deleteForGood, localProblemMessage } from './delete-for-good.ts';
 
 type Answer = Awaited<ReturnType<Parameters<typeof deleteForGood>[2]>>;
 
@@ -8,7 +8,19 @@ type Answer = Awaited<ReturnType<Parameters<typeof deleteForGood>[2]>>;
 async function run(
   fileIds: readonly string[],
   answer: (fileIds: readonly string[]) => Answer | Promise<Answer>,
-  { fails = false, live = [] }: { fails?: boolean; live?: string[] } = {},
+  {
+    unreadable = false,
+    keepsRows = false,
+    live = [],
+    hasStore = true,
+    holdsNotes = false,
+  }: {
+    unreadable?: boolean;
+    keepsRows?: boolean;
+    live?: string[];
+    hasStore?: boolean;
+    holdsNotes?: boolean;
+  } = {},
 ) {
   const log: [string, ...string[]][] = [];
   const marked = new Set<string>();
@@ -16,21 +28,24 @@ async function run(
     {
       accountId: 'me',
       workspaceId: 'area',
-      store: {
-        setDeletedHere: async (_account, _area, ids, isDeleted) => {
-          log.push([isDeleted ? 'mark' : 'unmark', ...ids]);
-          if (fails) throw new Error('The device is full.');
-          const taken = ids.filter((id) => !live.includes(id));
-          for (const id of taken)
-            if (isDeleted) marked.add(id);
-            else marked.delete(id);
-          return taken;
-        },
-        forgetPurgedFiles: async (_account, _area, ids) => {
-          log.push(['forget', ...ids]);
-          if (fails) throw new Error('The device is full.');
-        },
-      },
+      holdsNotes: () => Promise.resolve(holdsNotes),
+      store: !hasStore
+        ? null
+        : {
+            setDeletedHere: async (_account, _area, ids, isDeleted) => {
+              log.push([isDeleted ? 'mark' : 'unmark', ...ids]);
+              if (unreadable) throw new Error('No read.');
+              const taken = ids.filter((id) => !live.includes(id));
+              for (const id of taken)
+                if (isDeleted) marked.add(id);
+                else marked.delete(id);
+              return taken;
+            },
+            forgetPurgedFiles: async (_account, _area, ids) => {
+              log.push(['forget', ...ids]);
+              if (keepsRows) throw new Error('The device is full.');
+            },
+          },
     },
     fileIds,
     async (body) => {
@@ -55,7 +70,7 @@ await test('the device notes the choice before the request', async () => {
   assert.deepEqual(result, {
     deletedIds: new Set(['one', 'two']),
     refusal: null,
-    localFailure: false,
+    localProblem: null,
   });
 });
 
@@ -107,11 +122,51 @@ await test('a note that is live on this device stays on the server', async () =>
   assert.deepEqual(none.log, [['mark', 'one']]);
 });
 
-await test('a device that takes no write still deletes on the server', async () => {
-  const { result } = await run(['one'], deletesAll, { fails: true });
+await test('a device that does not forget the notes says so', async () => {
+  const { result } = await run(['one'], deletesAll, { keepsRows: true });
   assert.deepEqual(result, {
     deletedIds: new Set(['one']),
     refusal: null,
-    localFailure: true,
+    localProblem: 'forget',
   });
 });
+
+for (const [name, options] of [
+  ['a store that it cannot read', { unreadable: true }],
+  ['notes and no open store', { hasStore: false, holdsNotes: true }],
+] as const)
+  await test(`a device with ${name} deletes nothing`, async () => {
+    const { result, log } = await run(['one'], deletesAll, options);
+    assert.ok(!log.some(([call]) => call === 'request'));
+    assert.deepEqual(result, {
+      deletedIds: new Set(),
+      refusal: null,
+      localProblem: 'read',
+    });
+  });
+
+await test('a browser that keeps no notes deletes on the server', async () => {
+  const { result, log } = await run(['one'], deletesAll, { hasStore: false });
+  assert.deepEqual(log, [['request', 'one']]);
+  assert.deepEqual(result, {
+    deletedIds: new Set(['one']),
+    refusal: null,
+    localProblem: null,
+  });
+});
+
+for (const [localProblem, deleted, words] of [
+  [null, ['one'], null],
+  ['forget', ['one'], /^The server deleted the note\./],
+  ['forget', ['one', 'two'], /^The server deleted the notes\./],
+  ['read', [], /^No note was deleted, /],
+  ['read', ['one'], /^Some notes were not deleted, /],
+] as const)
+  await test(`the message for ${String(localProblem)} after ${deleted.length} deleted notes`, () => {
+    const message = localProblemMessage({
+      localProblem,
+      deletedIds: new Set(deleted),
+    });
+    if (words === null) assert.equal(message, null);
+    else assert.match(message ?? '', words);
+  });

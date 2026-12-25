@@ -606,8 +606,9 @@ export type ParkedSaveKey = {
  * and `epoch` is its generation. `text` is work that the document lacks, so
  * only the kept text has it. `gone` means that the queue does not hold the
  * save any more, but this device has the note, which can have later words.
- * `trashed` means that the note is in Trash and takes no new version. A Retry
- * then writes nothing.
+ * `trashed` means that the note is in Trash on this device and takes no new
+ * version. A Retry then writes nothing. A note that only another device deleted
+ * is live here, and its work goes to the server as for each other live note.
  */
 export type ParkedWork =
   | { readonly kind: 'deletion' | 'restore' }
@@ -1782,7 +1783,9 @@ export type LocalStore = {
    *
    * Answers the files that took the note. A file that is live on this device,
    * for example after a restore that waits, or that has a save that waits,
-   * takes no choice, and the caller must not delete it.
+   * takes no choice, and the caller must not delete it. A device that is full
+   * notes nothing and still answers. Without an answer the device could not read
+   * its notes, and the caller must delete none of them.
    */
   setDeletedHere(
     accountId: string,

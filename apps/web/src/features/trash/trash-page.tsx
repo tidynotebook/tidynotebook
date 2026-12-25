@@ -47,12 +47,16 @@ import {
   purgeFiles,
   type WorkspaceDeletedFileSummary,
 } from '@tidynotebook/api-client';
+import { canHoldNotes } from '@tidynotebook/storage-browser';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useTasks } from '../tasks/use-tasks.ts';
 import { generateUUID, type Task } from '@tidynotebook/core';
 
 import { emptyStateIcon } from '../../shell/action-icons.tsx';
-import { deleteForGood } from '../../lib/delete-for-good.ts';
+import {
+  deleteForGood,
+  localProblemMessage,
+} from '../../lib/delete-for-good.ts';
 import { deleteTrashLabel, trashPageGlyph } from '../../lib/delete-label.ts';
 import { problemMessage } from '../../app/problem-message.ts';
 import { useLocalStore } from '../../app/store.ts';
@@ -287,15 +291,13 @@ function TrashList({
     const targetIds = targets.map((item) => item.fileId);
     setRemovedFileIds((current) => new Set([...current, ...targetIds]));
     void (async (): Promise<void> => {
-      const {
-        deletedIds: purgedSet,
-        refusal,
-        localFailure,
-      } = await deleteForGood(
-        { store, accountId, workspaceId },
+      const result = await deleteForGood(
+        { store, holdsNotes: canHoldNotes, accountId, workspaceId },
         targetIds,
         (body) => purgeFiles({ path: { workspaceId }, body }),
       );
+      const { deletedIds: purgedSet, refusal } = result;
+      const localFailure = localProblemMessage(result);
       const purgeFailure =
         refusal === null ? null : problemMessage(refusal.error);
       setRemote((current) =>
@@ -310,12 +312,7 @@ function TrashList({
           if (!purgedSet.has(fileId)) next.delete(fileId);
         return next;
       });
-      if (localFailure)
-        setFailure(
-          purgedSet.size === 1
-            ? 'The server deleted the note. Reload this page to update this device.'
-            : 'The server deleted the notes. Reload this page to update this device.',
-        );
+      if (localFailure !== null) setFailure(localFailure);
       else if (purgeFailure !== null) setFailure(purgeFailure);
       else if (purgedSet.size !== targetIds.length)
         setFailure(
@@ -410,6 +407,10 @@ function TrashList({
                 return;
               }
               const submit = async () => {
+                if (target.kind === 'all' && target.entries.length === 0) {
+                  deleteForever(items);
+                  return;
+                }
                 if (!store) throw new Error('The local store is unavailable.');
                 const ids = {
                   deviceId: store.deviceId,
@@ -421,7 +422,7 @@ function TrashList({
                     taskId: target.task.id,
                     body: { ...ids, seenRevision: target.task.revision },
                   });
-                else if (target.entries.length)
+                else
                   await store.tasks.enqueue(accountId, workspaceId, {
                     operation: 'emptyTaskTrash',
                     body: { ...ids, entries: target.entries },

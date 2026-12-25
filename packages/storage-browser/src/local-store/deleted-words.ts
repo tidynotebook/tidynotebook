@@ -551,36 +551,47 @@ export function createDeletedWords(ctx: LocalStoreContext): DeletedWords {
         ),
       ),
 
-    setDeletedHere: (accountId, workspaceId, fileIds, isDeleted) =>
-      guard('noting a permanent deletion of this device', () =>
-        db.transaction(
-          'rw',
-          [tables.preferences, tables.acceptedFiles, tables.queue],
-          async (): Promise<readonly string[]> => {
-            const place = { serverOrigin, accountId, workspaceId };
-            const keysOf = (ids: readonly string[]) =>
-              ids.map((fileId) => choiceKey(place, fileId));
-            if (!isDeleted) {
-              await tables.preferences.bulkDelete(keysOf(fileIds));
-              return fileIds;
-            }
-            const inUse = await notesInUse(
-              ctx,
-              accountId,
-              workspaceId,
-              fileIds,
-            );
-            const taken = fileIds.filter((fileId) => !inUse.has(fileId));
-            await tables.preferences.bulkPut(
-              keysOf(taken).map(([, , , name]) => ({
-                ...place,
-                name,
-                value: '',
-              })),
-            );
-            return taken;
-          },
-        ),
-      ),
+    setDeletedHere: async (accountId, workspaceId, fileIds, isDeleted) => {
+      const place = { serverOrigin, accountId, workspaceId };
+      const keysOf = (ids: readonly string[]) =>
+        ids.map((fileId) => choiceKey(place, fileId));
+      const notInUse = async (): Promise<readonly string[]> => {
+        const inUse = await notesInUse(ctx, accountId, workspaceId, fileIds);
+        return fileIds.filter((fileId) => !inUse.has(fileId));
+      };
+      const label = 'noting a permanent deletion of this device';
+      try {
+        return await guard(label, () =>
+          db.transaction(
+            'rw',
+            [tables.preferences, tables.acceptedFiles, tables.queue],
+            async (): Promise<readonly string[]> => {
+              if (!isDeleted) {
+                await tables.preferences.bulkDelete(keysOf(fileIds));
+                return fileIds;
+              }
+              const taken = await notInUse();
+              await tables.preferences.bulkPut(
+                keysOf(taken).map(([, , , name]) => ({
+                  ...place,
+                  name,
+                  value: '',
+                })),
+              );
+              return taken;
+            },
+          ),
+        );
+      } catch (failure: unknown) {
+        if (!isDeleted) throw failure;
+        // A full device cannot note the choice. At worst, unsent words of the
+        // note stay in Needs attention.
+        return guard(label, () =>
+          db.transaction('r', [tables.acceptedFiles, tables.queue], async () =>
+            notInUse(),
+          ),
+        );
+      }
+    },
   };
 }

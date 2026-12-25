@@ -462,6 +462,7 @@ await test('a Retry of words that the note lacks keeps them until they are saved
   assert.equal(await rows(), 0);
 });
 
+/** Brings the move to Trash of another device through the feed. */
 const trashFromFeed = async (store: LocalStore): Promise<void> => {
   const file = {
     fileId: 'note',
@@ -515,7 +516,6 @@ for (const [name, trash] of [
       ]);
     },
   ],
-  ['another device moved the note to Trash', trashFromFeed],
 ] as const)
   await test(`Retry of refused words changes nothing while the note is in Trash: ${name}`, async (t) => {
     const { place, park, save, rows } = await heldNote(t);
@@ -546,3 +546,45 @@ for (const [name, trash] of [
     );
     assert.equal(await rows(), 0);
   });
+
+for (const [what, typed, sent] of [
+  ['the words', 'Text one', ['Plan.md', false, 'Text one']],
+  ['the name', null, ['New.md', false, 'Text']],
+] as const)
+  await test(`Retry sends ${what} of a note that another device moved to Trash, because it is live here`, async (t) => {
+    const { place, park, save, waiting, rows } = await heldNote(t);
+    const { store } = place;
+    const row = await park(
+      typed === null
+        ? await store.moveFiles('me', 'area', [
+            { fileId: 'note', toPath: 'New.md' },
+          ])
+        : await save(typed),
+    );
+    await trashFromFeed(store);
+    // Trash cannot bring it back, because this device never deleted it.
+    await assert.rejects(store.restoreFile('me', 'area', 'note'));
+
+    assert.deepEqual(await retryWords(place, row), {
+      problem: null,
+      done: `The save of ${row.name} is queued again.`,
+    });
+    assert.deepEqual(await waiting(), [sent]);
+    const [entry] = await store.pending('me', 'area');
+    const revision = entry?.input.revisions[0];
+    assert.deepEqual(revision?.parents, ['trash']);
+    assert.equal(await rows(), 0);
+  });
+
+await test('Retry of refused words sends them while the restore of the note waits', async (t) => {
+  const { place, park, save, waiting, words, rows } = await heldNote(t);
+  const { store } = place;
+  const row = await park(await save('Text one'));
+  await store.trashFiles('me', 'area', ['note']);
+  await store.restoreFile('me', 'area', 'note');
+  await trashFromFeed(store);
+  assert.equal((await retryWords(place, row)).problem, null);
+  assert.equal(await words(), 'Text one');
+  assert.deepEqual((await waiting()).at(-1), ['Plan.md', false, 'Text one']);
+  assert.equal(await rows(), 0);
+});
