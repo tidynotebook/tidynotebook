@@ -63,17 +63,15 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.reschedule(tasks, date)),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
       run((changes) => changes.prioritize(tasks, priority)),
-    /** Changes the description. Answers null after a failure, which it states. */
-    async describe(
-      task: Task,
-      change: (description: string) => StepChange | null,
-      missing: string,
-    ) {
-      let saved: StepChange | null = null;
+    /** Changes the description. Answers the reason after a failure. */
+    async describe(task: Task, change: (description: string) => StepChange) {
+      const result: { saved: StepChange | string } = {
+        saved: 'The change could not be saved on this device.',
+      };
       await run(async (changes) => {
-        saved = await changes.describe(task, change, missing);
+        result.saved = await changes.describe(task, change);
       });
-      return saved;
+      return result.saved;
     },
     complete: (
       tasks: readonly Task[],

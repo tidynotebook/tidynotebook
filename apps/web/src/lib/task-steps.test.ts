@@ -4,8 +4,7 @@ import {
   addSteps,
   descriptionBlocks,
   setStepDone,
-  setStepText,
-  stepKeys,
+  setStepWords,
   taskSteps,
   type TaskStep,
 } from './task-steps.ts';
@@ -80,29 +79,29 @@ await test('a change of a step keeps each other character', () => {
   const first = stepAt(description, 0);
   const second = stepAt(description, 1);
   assert.equal(
-    setStepDone(description, first, true)?.description,
+    setStepDone(description, first, true).description,
     description.replace('- [ ] Book', '- [x] Book'),
   );
   assert.equal(
-    setStepDone(description, stepAt(description, 2), false)?.description,
+    setStepDone(description, stepAt(description, 2), false).description,
     description.replace('1. [X]', '1. [ ]'),
   );
   assert.equal(
-    setStepText(description, second, ' Ask\nfor $& and $1 ')?.description,
+    setStepWords(description, second, ' Ask\nfor $& and $1 ').description,
     description.replace('Ask for the price', () => 'Ask for $& and $1'),
   );
   assert.equal(
-    setStepText(description, second, ' ')?.description,
+    setStepWords(description, second, ' ').description,
     description.replace('  * [x] Ask for the price\n', ''),
   );
   const windows = '- [ ] One\r\n- [ ] Two\r\n';
   const two = stepAt(windows, 1);
   assert.equal(
-    setStepDone(windows, two, true)?.description,
+    setStepDone(windows, two, true).description,
     '- [ ] One\r\n- [x] Two\r\n',
   );
   assert.equal(
-    setStepText(windows, two, 'Three')?.description,
+    setStepWords(windows, two, 'Three').description,
     '- [ ] One\r\n- [ ] Three\r\n',
   );
 });
@@ -111,12 +110,17 @@ await test('a step that moved is found by its words, and one that is gone change
   const step = stepAt(description, 0);
   const newer = 'A new first line\n' + description;
   assert.equal(
-    setStepDone(newer, step, true)?.description,
+    setStepDone(newer, step, true).description,
     newer.replace('- [ ] Book', '- [x] Book'),
   );
   const gone = '- [ ] Another step';
-  assert.equal(setStepDone(gone, step, true), null);
-  assert.equal(setStepText(gone, step, ''), null);
+  const checked = setStepDone(gone, step, true);
+  assert.equal(checked.description, gone);
+  assert.match(checked.message ?? '', /^The step "Book the hall" changed/);
+  assert.deepEqual(setStepWords(gone, step, ''), {
+    description: gone,
+    message: undefined,
+  });
 });
 
 await test('of two steps with the same words, the pressed one changes', () => {
@@ -124,24 +128,26 @@ await test('of two steps with the same words, the pressed one changes', () => {
   const tuesday = stepAt(calls, 1);
   const newer = 'A new first line\n' + calls;
   assert.equal(
-    setStepText(newer, tuesday, 'Call Bob')?.description,
+    setStepWords(newer, tuesday, 'Call Bob').description,
     'A new first line\nMon:\n- [ ] Call\nTue:\n- [ ] Call Bob',
   );
   assert.equal(
-    setStepDone(newer, tuesday, true)?.description,
+    setStepDone(newer, tuesday, true).description,
     'A new first line\nMon:\n- [ ] Call\nTue:\n- [x] Call',
   );
   // It is not clear which one is left.
-  assert.equal(setStepDone('Mon:\n- [ ] Call', tuesday, true), null);
-  assert.equal(setStepText(`- [ ] Call\n${calls}`, tuesday, ''), null);
+  for (const other of ['Mon:\n- [ ] Call', `- [ ] Call\n${calls}`]) {
+    assert.equal(setStepDone(other, tuesday, true).description, other);
+    assert.equal(setStepWords(other, tuesday, '').description, other);
+  }
 });
 
 await test('a changed step can change again by its new words', () => {
   const start = '- [ ] Call\n- [ ] One';
-  const changed = setStepText(start, stepAt(start, 1), 'Call');
-  assert.ok(changed?.step);
+  const changed = setStepWords(start, stepAt(start, 1), 'Call');
+  assert.ok(changed.step);
   assert.equal(
-    setStepText(changed.description, changed.step, 'Call Bob')?.description,
+    setStepWords(changed.description, changed.step, 'Call Bob').description,
     '- [ ] Call\n- [ ] Call Bob',
   );
 });
@@ -162,15 +168,20 @@ await test('new steps go after the last step and its details, one for each line'
   assert.equal(add('Words', ' \n- '), 'Words');
 });
 
-await test('a step keeps its key when the steps around it change', () => {
-  const steps = (...words: string[]) =>
-    taskSteps(words.map((word) => `- [ ] ${word}`).join('\n'));
-  const known = stepKeys([], steps('One', 'Two', 'Three'));
-  const keys = (...words: string[]) =>
-    stepKeys(known, steps(...words)).map(({ key }) => key);
-  assert.deepEqual(keys('One', 'Two', 'Three'), [0, 1, 2]);
-  assert.deepEqual(keys('One', 'Two by Mia', 'Three'), [0, 1, 2]);
-  assert.deepEqual(keys('New', 'One', 'Two', 'Three'), [3, 0, 1, 2]);
-  assert.deepEqual(keys('One', 'Three'), [0, 2]);
-  assert.deepEqual(keys('New', 'Two', 'More', 'Newer'), [3, 1, 4, 5]);
+await test('words for a step that is gone go to its place', () => {
+  const step = stepAt('- [ ] One\n- [x] Two\n- [ ] Three', 1);
+  assert.equal(
+    setStepWords('- [ ] One\n  its details\n- [ ] Three', step, 'Mine')
+      .description,
+    '- [ ] One\n  its details\n- [x] Mine\n- [ ] Three',
+  );
+  assert.equal(
+    setStepWords('Words\n* [ ] Three', { ...step, index: 0 }, 'Mine')
+      .description,
+    'Words\n- [x] Mine\n* [ ] Three',
+  );
+  assert.equal(
+    setStepWords('Words', step, '1. Mine').description,
+    'Words\n- [x] 1. Mine',
+  );
 });

@@ -1,7 +1,9 @@
 import { useContext, useEffect, useRef } from 'react';
+import type { Task } from '@tidynotebook/core';
 import { FrameSideTarget, Inset, Notice } from '@tidynotebook/ui';
 import { taskKey } from './completion-feedback.ts';
 import { TaskDetails, TaskDetailsEmpty } from './details.tsx';
+import type { ChangeDescription } from './step-field.ts';
 import type { TaskListModel } from './use-task-list.ts';
 
 /** Why a change failed. The sheet covers the page, which states it too. */
@@ -15,6 +17,35 @@ function SheetFailure({ message }: { message: string }) {
       <Notice tone="problem" message={message} />
     </Inset>
   );
+}
+
+/** Saves the changes of the steps, also in the open editor of the same task. */
+function stepChanges(page: TaskListModel, task: Task): ChangeDescription {
+  const key = taskKey(task);
+  const tell = (message: string) =>
+    page.fail(`"${task.title}": ${message}`, key);
+  const draft = () => {
+    const { current } = page.editor.description;
+    return current?.key === key ? current : null;
+  };
+  return async (change, words) => {
+    const saved =
+      draft()?.takes(change) === false
+        ? 'Save or cancel the open editor of this to-do first. Its steps are not the same.'
+        : await page.changes.describe(task, change);
+    if (typeof saved === 'string') {
+      tell(
+        words?.trim()
+          ? `${saved} These words are not saved: "${words}"`
+          : saved,
+      );
+      return null;
+    }
+    draft()?.apply(change);
+    if (saved.message) tell(saved.message);
+    else page.settle(key);
+    return saved;
+  };
 }
 
 /** What the side panel of the list shows. */
@@ -34,7 +65,9 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
     );
   return (
     <>
-      {side.overlay && page.failure && <SheetFailure message={page.failure} />}
+      {side.overlay && page.failureOf(key) && (
+        <SheetFailure message={page.failureOf(key)} />
+      )}
       <TaskDetails
         list={page.list.id}
         key={key}
@@ -57,24 +90,7 @@ export function TaskListDetails({ page }: { page: TaskListModel }) {
         close={page.selection.close}
         members={page.directory.get(selected.workspaceId) ?? []}
         readOnly={readOnly}
-        describe={async (change, missing) => {
-          const draft = () => {
-            const { current } = editor.description;
-            return current?.key === key ? current : null;
-          };
-          if (draft()?.takes(change) === false) {
-            page.fail(
-              'Save or cancel the open editor of this to-do first. Its steps are not the same.',
-            );
-            return null;
-          }
-          const saved = await page.changes.describe(selected, change, missing);
-          if (saved) {
-            page.fail('');
-            draft()?.apply(change);
-          }
-          return saved;
-        }}
+        describe={stepChanges(page, selected)}
         edit={
           editable
             ? () => {

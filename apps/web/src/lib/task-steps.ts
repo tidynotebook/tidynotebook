@@ -10,6 +10,8 @@ export type TaskStep = {
   readonly line: number;
   readonly text: string;
   readonly done: boolean;
+  /** Its number in the list of all steps. */
+  readonly index: number;
   /** Which of the steps with the same words this is. */
   readonly copy: number;
   /** How many steps have these words. */
@@ -20,10 +22,12 @@ export type DescriptionBlock =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'steps'; readonly steps: readonly TaskStep[] };
 
-/** A new description, and the step in it that changed. */
 export type StepChange = {
   readonly description: string;
+  /** The step that changed, as the new description has it. */
   readonly step?: TaskStep | undefined;
+  /** What the person must know, because the step was not found. */
+  readonly message?: string | undefined;
 };
 
 /** A bullet, a number or a box that a person pasted before the words. */
@@ -38,9 +42,9 @@ export function taskSteps(description: string): readonly TaskStep[] {
       : [];
   });
   const copies = Map.groupBy(steps, (step) => step.text);
-  return steps.map((step) => {
+  return steps.map((step, index) => {
     const same = copies.get(step.text) ?? [];
-    return { ...step, copy: same.indexOf(step), copies: same.length };
+    return { ...step, index, copy: same.indexOf(step), copies: same.length };
   });
 }
 
@@ -90,59 +94,118 @@ function findStep(description: string, { text, copy, copies }: TaskStep) {
   return same.length === copies ? same[copy] : undefined;
 }
 
-/** Changes the line of a step, or answers null when the step is not clear. */
-function changeStep(
+/** Puts lines in the place of `removed` lines. The first one is the step. */
+function replaceLines(
   description: string,
-  step: TaskStep,
-  change: (content: string) => string | null,
-): StepChange | null {
-  const found = findStep(description, step);
-  if (!found) return null;
-  const lines = description.split('\n');
-  const next = change(lines[found.line] ?? '');
-  const changed = lines
-    .toSpliced(found.line, 1, ...(next === null ? [] : [next]))
+  at: number,
+  removed: number,
+  lines: readonly string[],
+): StepChange {
+  const changed = description
+    .split('\n')
+    .toSpliced(at, removed, ...lines)
     .join('\n');
   return {
     description: changed,
-    step:
-      next === null
-        ? undefined
-        : taskSteps(changed).find(({ line }) => line === found.line),
+    step: lines.length
+      ? taskSteps(changed).find(({ line }) => line === at)
+      : undefined,
   };
 }
 
-export const setStepDone = (
+const lineAt = (description: string, line: number) =>
+  description.split('\n')[line] ?? '';
+
+export function setStepDone(
   description: string,
   step: TaskStep,
   done: boolean,
-) =>
-  changeStep(description, step, (content) =>
+): StepChange {
+  const found = findStep(description, step);
+  if (!found)
+    return {
+      description,
+      message: `The step "${step.text}" changed or is gone, so nothing was saved.`,
+    };
+  const content = lineAt(description, found.line);
+  return replaceLines(description, found.line, 1, [
     content.replace(/\[[ xX]\]/, done ? '[x]' : '[ ]'),
-  );
+  ]);
+}
 
 /** The words that a step keeps of a typed text. */
 export const stepWords = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-/** Gives a step other words. A step with no words goes away. */
-export const setStepText = (
-  description: string,
-  step: TaskStep,
-  text: string,
-) =>
-  changeStep(description, step, (content) => {
-    const words = stepWords(text);
-    return words === ''
-      ? null
-      : content.replace(
-          stepLine,
-          (_whole, before: string, mark: string) =>
-            `${before}${mark}] ${words}${content.endsWith('\r') ? '\r' : ''}`,
-        );
-  });
-
 const indentOf = (content: string | undefined) =>
   /^[ \t]*/.exec(content ?? '')?.[0] ?? '';
+
+/** The line after a step and the lines that belong to it. */
+function endOfStep(lines: readonly string[], step: TaskStep) {
+  const depth = indentOf(lines[step.line]).length;
+  let end = step.line + 1;
+  while (lines[end]?.trim() && indentOf(lines[end]).length > depth) end += 1;
+  return end;
+}
+
+/** Adds the words after the step that is there now, or where it was. */
+function addStepNear(
+  description: string,
+  { index, done }: TaskStep,
+  near: TaskStep | undefined,
+  words: string,
+): StepChange {
+  const added = `- [${done ? 'x' : ' '}] ${words}`;
+  const steps = taskSteps(description);
+  const before = near ?? steps[Math.min(index, steps.length) - 1];
+  const beside = before ?? steps[0];
+  if (!beside) return addSteps(description, added);
+  const lines = description.split('\n');
+  return replaceLines(
+    description,
+    before ? endOfStep(lines, before) : beside.line,
+    0,
+    [indentOf(lines[beside.line]) + added],
+  );
+}
+
+/**
+ * Gives a step the typed words. A step with no words goes away. When the step
+ * changed or went away on another device, the words become a new step beside
+ * it, so the words of both persons stay.
+ */
+export function setStepWords(
+  description: string,
+  /** The step when the person started to type. */
+  step: TaskStep,
+  text: string,
+  /** The step that is in its place now. */
+  shown = step,
+): StepChange {
+  const words = stepWords(text);
+  const found = findStep(description, step);
+  if (found) {
+    const content = lineAt(description, found.line);
+    const line = content.replace(
+      stepLine,
+      (_whole, before: string, mark: string) =>
+        `${before}${mark}] ${words}${content.endsWith('\r') ? '\r' : ''}`,
+    );
+    return replaceLines(description, found.line, 1, words ? [line] : []);
+  }
+  const near = findStep(description, shown);
+  if (near?.text === words) return { description, step: near };
+  const changed = `The step "${step.text}" changed or is gone`;
+  if (!words)
+    return {
+      description,
+      message: near && `${changed}, so it was not removed.`,
+    };
+  return {
+    ...addStepNear(description, step, near, words),
+    message:
+      step.text && `${changed}. Your words are now a new step: "${words}"`,
+  };
+}
 
 /**
  * Adds a step for each line of the text, after the last step and the lines
@@ -155,54 +218,18 @@ export function addSteps(description: string, text: string): StepChange {
     return words ? `- [${/x/i.test(mark) ? 'x' : ' '}] ${words}` : [];
   });
   if (!added.length) return { description };
-  if (!description.trim()) return { description: added.join('\n') };
+  if (!description.trim()) return replaceLines('', 0, 1, added);
   const last = taskSteps(description).at(-1);
-  if (!last)
-    return { description: [description.trimEnd(), ...added].join('\n') };
+  if (!last) {
+    const words = description.trimEnd();
+    return replaceLines(words, words.split('\n').length, 0, added);
+  }
   const lines = description.split('\n');
   const indent = indentOf(lines[last.line]);
-  let end = last.line + 1;
-  while (lines[end]?.trim() && indentOf(lines[end]).length > indent.length)
-    end += 1;
-  return {
-    description: lines
-      .toSpliced(end, 0, ...added.map((step) => indent + step))
-      .join('\n'),
-  };
-}
-
-export type StepKey = { readonly key: number; readonly text: string };
-
-/**
- * Gives each step a key that it keeps in the next description, so a field with
- * typed words stays with its step. Steps with the same words around a change
- * keep their keys. Between them, a step with other words takes the key of the
- * one in its place, when no step was added or removed there.
- */
-export function stepKeys(
-  known: readonly StepKey[],
-  steps: readonly TaskStep[],
-): readonly StepKey[] {
-  let next = Math.max(-1, ...known.map(({ key }) => key)) + 1;
-  const size = Math.min(known.length, steps.length);
-  let start = 0;
-  while (start < size && known[start]?.text === steps[start]?.text) start += 1;
-  let end = 0;
-  while (
-    end < size - start &&
-    known.at(-1 - end)?.text === steps.at(-1 - end)?.text
-  )
-    end += 1;
-  const between = known.slice(start, known.length - end);
-  const added = steps.length - known.length;
-  return steps.map(({ text }, index) => {
-    let kept: StepKey | undefined;
-    if (index < start || !added) kept = known[index];
-    else if (index >= steps.length - end) kept = known[index - added];
-    else {
-      const at = between.findIndex((step) => step.text === text);
-      if (at >= 0) [kept] = between.splice(at, 1);
-    }
-    return { key: kept?.key ?? next++, text };
-  });
+  return replaceLines(
+    description,
+    endOfStep(lines, last),
+    0,
+    added.map((step) => indent + step),
+  );
 }

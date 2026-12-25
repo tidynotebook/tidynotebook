@@ -113,23 +113,13 @@ function createTaskEditChanges(ports: TaskChangePorts, inTurn: InTurn) {
       );
     },
     /** Two quick changes each get the description that the last one wrote. */
-    async describe(
-      task: Task,
-      change: (description: string) => StepChange | null,
-      missing: string,
-    ) {
+    async describe(task: Task, change: (description: string) => StepChange) {
       const now = (await tasksNow(ports, [task])).get(taskKey(task)) ?? task;
       const changed = change(now.description);
-      if (!changed) {
-        fail(missing);
-        return null;
-      }
       const { description } = changed;
       if (description === now.description) return changed;
-      if (description.length > descriptionLimit) {
-        fail('The description is too long. Remove some of its text.');
-        return null;
-      }
+      if (description.length > descriptionLimit)
+        return 'The description is too long. Remove some of its text.';
       await commands.update(now, { kind: 'edit', fields: { description } });
       await ports.lastRead.current;
       return changed;

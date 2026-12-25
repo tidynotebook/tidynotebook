@@ -78,6 +78,8 @@ again.
 3. Select the check box of a step when it is done.
 
 To change a step, select its words and type. To remove it, delete all its words.
+If the step changes on another device while you type, your words become a new step
+below it.
 The list shows how many steps are done, for example `2/5`.
 
 The app keeps the steps in the description as Markdown check boxes, such as

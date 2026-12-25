@@ -17,7 +17,7 @@ export type RowDraft = {
   repeat: TaskRepeat | null | undefined;
 };
 
-type ChangeSteps = (description: string) => StepChange | null;
+type ChangeSteps = (description: string) => StepChange;
 
 /**
  * The description in the open editor of a row. The side panel changes the
@@ -52,9 +52,9 @@ export function useRowDraft(
     target.current = {
       key: original.workspaceId + original.id,
       takes: (steps) =>
-        description === original.description || steps(description) !== null,
+        description === original.description || !steps(description).message,
       apply(steps) {
-        const changed = (text: string) => steps(text)?.description ?? text;
+        const changed = (text: string) => steps(text).description;
         change(
           { ...original, description: changed(original.description) },
           changed(description),

@@ -1,16 +1,12 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
-  addSteps,
-  descriptionBlocks,
-  setStepDone,
-  setStepText,
-  stepKeys,
-  stepWords,
-  taskSteps,
-  type StepChange,
-  type StepKey,
-  type TaskStep,
-} from '../../lib/task-steps.ts';
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { addSteps, type TaskStep } from '../../lib/task-steps.ts';
+import { keyedDescription } from '../../lib/task-step-keys.ts';
 import type { Task } from '@tidynotebook/core';
 import { linkedTextParts } from '@tidynotebook/markdown';
 import {
@@ -26,16 +22,12 @@ import {
   taskMarkClassName,
   taskStepClassNames,
 } from '@tidynotebook/ui';
+import {
+  createStepField,
+  type ChangeDescription,
+  type StepField,
+} from './step-field.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
-
-/**
- * Saves a change of the description. The change answers null when it does not
- * find its step, and the page then shows `missing`. A failure answers null.
- */
-export type ChangeDescription = (
-  change: (description: string) => StepChange | null,
-  missing: string,
-) => Promise<StepChange | null>;
 
 const linkProps = (href: string, name: string) => {
   const page = /^https?:/i.test(href);
@@ -66,75 +58,32 @@ function LinkedText({ text }: { text: string }) {
 
 /** The words of a step. Enter and a press outside save them, Escape does not. */
 function StepWords({
-  step,
-  change,
+  text,
+  typed,
+  field,
   next,
 }: {
-  step: TaskStep;
-  change: ChangeDescription;
+  text: string;
+  typed: string | undefined;
+  field: StepField;
   next: () => void;
 }) {
-  const [typed, setTyped] = useState<string>();
-  /** The step that the typed words replace. */
-  const from = useRef<TaskStep>(undefined);
-  /** Whether the last save failed, and the person saw why. */
-  const refused = useRef(false);
-  const added = useRef('');
-  const lastSave = useRef(Promise.resolve());
-  async function write(words: string) {
-    const start = from.current;
-    if (!start && added.current !== words) {
-      // The step went away with its last save, and these words came after it.
-      added.current = words;
-      await change((description) => addSteps(description, words), '');
-    }
-    if (start && stepWords(words) !== start.text) {
-      const saved = await change(
-        (description) => setStepText(description, start, words),
-        `The step "${start.text}" changed or is gone. These words were not saved: "${words}"`,
-      );
-      refused.current = !saved;
-      if (!saved) return;
-      from.current = saved.step;
-    }
-    setTyped((now) => (now === words ? undefined : now));
-  }
-  /** Saves the words after the save that runs, which can change their step. */
-  function save(words = typed) {
-    if (words === undefined) return;
-    lastSave.current = lastSave.current.then(() => write(words));
-  }
-  function saveAgain() {
-    // The person saw that the step changed, and saves the words over it.
-    if (refused.current) from.current = step;
-    save();
-  }
-  const closed = useEffectEvent(() => save());
-  // The panel can close with no blur of the field.
-  useEffect(() => () => closed(), []);
   return (
     <textarea
       rows={1}
-      aria-label={'Step ' + step.text}
+      aria-label={'Step ' + text}
       enterKeyHint="done"
-      value={typed ?? step.text}
+      value={typed ?? text}
       className={inlineTextAreaClassName('step')}
-      onChange={(event) => {
-        if (typed === undefined) {
-          from.current = step;
-          refused.current = false;
-        }
-        setTyped(event.currentTarget.value);
-      }}
-      onBlur={saveAgain}
+      onChange={(event) => field.type(event.currentTarget.value)}
+      onBlur={() => void field.leave()}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           next();
-        } else if (event.key === 'Escape' && typed !== undefined) {
+        } else if (event.key === 'Escape' && field.cancel()) {
           event.preventDefault();
-          setTyped(undefined);
         }
       }}
     />
@@ -150,6 +99,13 @@ function Step({
   change: ChangeDescription | undefined;
   next: () => void;
 }) {
+  const [typed, setTyped] = useState<string>();
+  const [field] = useState(() => createStepField(step, setTyped));
+  useLayoutEffect(() => {
+    field.update(step, change);
+  }, [field, step, change]);
+  // The panel can close with no blur of the field.
+  useEffect(() => () => void field.leave(), [field]);
   const links = change
     ? linkedTextParts(step.text).flatMap(({ href, text }) =>
         href === null ? [] : [{ href, text }],
@@ -165,12 +121,7 @@ function Step({
           aria-label={step.text || 'Step with no words'}
           disabled={!change}
           className={taskCheckTargetClassName()}
-          onClick={() =>
-            void change?.(
-              (description) => setStepDone(description, step, !step.done),
-              `The step "${step.text}" changed or is gone, so nothing was saved.`,
-            )
-          }
+          onClick={() => void field.press()}
         >
           <span
             className={
@@ -189,7 +140,7 @@ function Step({
         </button>
       </span>
       {change ? (
-        <StepWords step={step} change={change} next={next} />
+        <StepWords text={step.text} typed={typed} field={field} next={next} />
       ) : (
         <span className={taskStepClassNames.words}>
           <LinkedText text={step.text} />
@@ -224,7 +175,7 @@ function AddStep({
     setText('');
     const saved = await change(
       (description) => addSteps(description, text),
-      '',
+      text,
     );
     if (!saved) setText((typed) => typed || text);
   }
@@ -260,16 +211,6 @@ function AddStep({
   );
 }
 
-function keyed(description: string, known: readonly StepKey[]) {
-  const steps = taskSteps(description);
-  const keys = stepKeys(known, steps);
-  return {
-    description,
-    keys,
-    byLine: new Map(steps.map(({ line }, index) => [line, keys[index]?.key])),
-  };
-}
-
 /** The words of a description and its steps, which the person can check off. */
 export function TaskDescription({
   task,
@@ -281,34 +222,32 @@ export function TaskDescription({
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { description } = task;
-  const [shown, setShown] = useState(() => keyed(description, []));
+  const [shown, setShown] = useState(() => keyedDescription(description));
   let current = shown;
   if (shown.description !== description) {
-    current = keyed(description, shown.keys);
+    current = keyedDescription(description, shown.keys);
     setShown(current);
   }
-  const keyOf = (step: TaskStep | undefined) =>
-    step && current.byLine.get(step.line);
   return (
     <Stack gap={2} id={taskPanelFieldId('steps', task)}>
-      {descriptionBlocks(description).map((block, index) =>
+      {current.blocks.map((block) =>
         block.kind === 'text' ? (
           <p
-            key={index}
+            key={block.key}
             className="min-w-0 whitespace-pre-wrap wrap-anywhere text-secondary text-muted"
           >
             <LinkedText text={block.text} />
           </p>
         ) : (
           <Stack
-            key={`steps ${keyOf(block.steps[0])}`}
+            key={block.key}
             role="list"
             aria-label="Steps"
             gap={{ fine: 1, coarse: 0 }}
           >
-            {block.steps.map((step) => (
+            {block.steps.map(({ key, step }) => (
               <Step
-                key={keyOf(step)}
+                key={key}
                 step={step}
                 change={change}
                 next={() => field.current?.focus()}
