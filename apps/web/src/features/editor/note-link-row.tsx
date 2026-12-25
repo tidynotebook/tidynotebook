@@ -14,16 +14,24 @@ export function NoteLinkRow({
   fileId,
   path,
   detail,
+  twin = false,
 }: {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly path: string;
   /** What a person reads under the name, in place of the folder. */
   readonly detail?: string;
+  /** True when a row of the same name is near, so the folder shows too. */
+  readonly twin?: boolean;
 }): ReactNode {
   const name = displayNoteName(baseNameOf(path));
   const folder = folderOf(path);
-  const below = detail ?? folder;
+  const below =
+    detail === undefined
+      ? folder
+      : twin && folder !== ''
+        ? `${folder} · ${detail}`
+        : detail;
   const place = folder === '' ? name : `${name}, in ${folder}`;
   return (
     <li>

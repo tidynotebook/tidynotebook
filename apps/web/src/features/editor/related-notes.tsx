@@ -1,8 +1,15 @@
 /** The notes that are about the same things as the open note. */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
 import { Button, Inset, Stack } from '@tidynotebook/ui';
-import { relatedNotice, relatedReason } from '../../lib/related-words.ts';
+import { relatedView } from '../../lib/related-words.ts';
 import type { DeviceRelated } from '../../shell/device-search.ts';
 import {
   deviceNotesOf,
@@ -16,52 +23,64 @@ const mostNotes = 6;
 type RelatedState = 'reading' | 'failed' | DeviceRelated;
 
 /**
- * Reads the related notes one time, and again only while the device still
- * parses its notes. A list that followed each key would move while a person
- * writes.
+ * Reads the related notes one time, and again only while an answer can lack a
+ * note. A list that followed each key would move while a person writes.
  */
 function useRelatedNotes(
   store: LocalStore,
   accountId: string,
   workspaceId: string,
   fileId: string,
-): { readonly state: RelatedState; readonly retry: () => void } {
+) {
+  const { notes } = useFiles();
   const [state, setState] = useState<RelatedState>('reading');
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((count) => count + 1), []);
+  const turn = useRef(0);
+  const ask = useCallback((): void => {
+    const mine = (turn.current += 1);
+    const settle = (next: RelatedState): void => {
+      if (turn.current === mine) setState(next);
+    };
+    loadDeviceSearch()
+      .then(async (search) => {
+        await search.prepareDeviceSearch(
+          deviceNotesOf(store, accountId, workspaceId),
+        );
+        settle(await search.relatedOnDevice(fileId, mostNotes));
+      })
+      .catch(() => settle('failed'));
+  }, [store, accountId, workspaceId, fileId]);
+  const start = useCallback((): void => {
+    setState('reading');
+    ask();
+  }, [ask]);
   useEffect(() => {
+    start();
+    return () => {
+      turn.current += 1;
+    };
+  }, [start]);
+
+  const view = useMemo(
+    () => (typeof state === 'string' ? null : relatedView(state, notes)),
+    [state, notes],
+  );
+  const waits = view?.waits === true;
+  useEffect(() => {
+    if (!waits) return;
     let ended = false;
     let stop = (): void => {};
-    const fail = (): void => {
-      if (!ended) setState('failed');
-    };
-    setState('reading');
-    void loadDeviceSearch()
-      .then((search) => {
-        const ask = async (): Promise<void> => {
-          const before = search.deviceSearchStaleCount();
-          await search.prepareDeviceSearch(
-            deviceNotesOf(store, accountId, workspaceId),
-          );
-          const answer = await search.relatedOnDevice(fileId, mostNotes);
-          if (ended) return;
-          setState(answer);
-          stop();
-          if (answer.complete) return;
-          const again = (): void => void ask().catch(fail);
-          if (search.deviceSearchStaleCount() === before)
-            stop = search.onDeviceSearchStale(again);
-          else again();
-        };
-        return ask();
-      })
-      .catch(fail);
+    void loadDeviceSearch().then((search) => {
+      if (ended) return;
+      stop = search.onDeviceSearchStale(ask);
+      // A change that came before the listener asks for itself.
+      ask();
+    });
     return () => {
       ended = true;
       stop();
     };
-  }, [store, accountId, workspaceId, fileId, attempt]);
-  return { state, retry };
+  }, [waits, ask]);
+  return { view, failed: state === 'failed', start };
 }
 
 export function RelatedNotes({
@@ -75,46 +94,38 @@ export function RelatedNotes({
   readonly workspaceId: string;
   readonly fileId: string;
 }): ReactNode {
-  const { notes } = useFiles();
-  const { state, retry } = useRelatedNotes(
+  const { view, failed, start } = useRelatedNotes(
     store,
     accountId,
     workspaceId,
     fileId,
   );
-  if (state === 'failed')
+  if (failed)
     return (
       <Stack gap={2}>
         <p className="m-0 text-secondary text-muted">
           The related notes did not load.
         </p>
-        <Button variant="secondary" size="compact" onClick={retry}>
+        <Button variant="secondary" size="compact" onClick={start}>
           Try again
         </Button>
       </Stack>
     );
-  const reading =
-    state === 'reading' || (!state.complete && state.notes.length === 0);
-  const text = reading
-    ? 'Looking for related notes...'
-    : relatedNotice({
-        rows: state.notes.length,
-        missing: notes.filter((note) => !state.holds.has(note.fileId)).length,
-      });
   return (
     <Stack gap={2}>
       <p className="m-0 text-secondary text-muted" role="status">
-        {text}
+        {view?.text ?? 'Reading your notes…'}
       </p>
-      {reading || state.notes.length === 0 ? null : (
+      {view === null || view.rows.length === 0 ? null : (
         <Inset pad={0} as="ul" className="list-none" aria-label="Related notes">
-          {state.notes.map((note) => (
+          {view.rows.map((note) => (
             <NoteLinkRow
               key={note.fileId}
               workspaceId={workspaceId}
               fileId={note.fileId}
               path={note.path}
-              detail={relatedReason(note)}
+              detail={note.reason}
+              twin={note.twin}
             />
           ))}
         </Inset>

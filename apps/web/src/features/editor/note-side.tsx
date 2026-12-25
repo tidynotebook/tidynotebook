@@ -33,12 +33,12 @@ const RelatedNotes = lazy(async () => ({
   default: (await import('./related-notes.tsx')).RelatedNotes,
 }));
 
-/** True once a person asked for related notes in this session. */
-let relatedWanted = false;
+/** The account that asked for related notes last in this session. */
+let relatedWantedBy: string | null = null;
 
 /** A button at the end of the links, and the related notes after a press. */
 function RelatedPlace(props: ComponentProps<typeof RelatedNotes>): ReactNode {
-  const [open, setOpen] = useState(relatedWanted);
+  const [open, setOpen] = useState(relatedWantedBy === props.accountId);
   return (
     <Stack gap={2}>
       <span>
@@ -48,8 +48,8 @@ function RelatedPlace(props: ComponentProps<typeof RelatedNotes>): ReactNode {
           textEdge="start"
           ariaExpanded={open}
           onClick={() => {
-            relatedWanted = !open;
-            setOpen(relatedWanted);
+            relatedWantedBy = open ? null : props.accountId;
+            setOpen(!open);
           }}
         >
           Related notes

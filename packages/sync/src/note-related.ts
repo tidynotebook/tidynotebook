@@ -5,7 +5,12 @@
  * same notes. Each fact counts more when fewer notes have it. A note that is
  * linked with this one already is left out, because a person knows it.
  */
-import { foldText, indexTerms, wordsOf } from '@tidynotebook/core';
+import {
+  foldText,
+  indexTerms,
+  wordsOf,
+  type TextWord,
+} from '@tidynotebook/core';
 import type { Tag } from '@tidynotebook/markdown';
 import type { RankedNote } from './note-ranking.ts';
 import type { TermLists } from './term-lists.ts';
@@ -49,15 +54,20 @@ const enoughPart = 0.25;
  * the count of the notes cannot tell them from a word with a meaning.
  */
 const joiningWords = new Set(
-  'about after also been before could does each from have here into just more most only other over should some such than that their them then there these they this those very were what when where which while will with would your'.split(
+  'about after again against also although another around back because been before being below between both came cannot come could does doing done down during each either else even ever every from gets give goes going have having here however http https into itself just know like made make many might more most much must need neither never none nothing only onto other others over perhaps quite rather really same shall should since some something still such take than that their them then there therefore these they thing things this those though through together under until upon used using very want well went were what when where whether which while whom whose will with within without would your yours'.split(
     ' ',
   ),
 );
 
+/** A longer word, such as a key, says nothing and fills the row. */
+const longestWord = 40;
+
 /** Whether a word can say what a note is about. */
 const isTelling = (term: string): boolean =>
+  term.length <= longestWord &&
   !joiningWords.has(term) &&
-  !/^[\d.,]+$/.test(term) &&
+  // Hiragana alone is mostly grammar.
+  !/^(?:[\d.,]+|[\p{Script=Hiragana}ー]+|.)$/u.test(term) &&
   (term.length > 3 || /[^\p{ASCII}]/u.test(term));
 
 type Shared = {
@@ -65,26 +75,80 @@ type Shared = {
   readonly words: string[];
   readonly tags: string[];
   readonly links: string[];
+  /** The words of the open note behind `words`, each one time. */
+  readonly sources: Set<TextWord>;
 };
 
-/** The words of a note with their counts and the text of the first one. */
-function wordsIn(body: NonNullable<ComparedNote['body']>) {
-  const words = new Map<string, { count: number; readonly shown: string }>();
-  const sameLength = body.text.length === body.folded.length;
-  for (const word of wordsOf(body.folded))
-    for (const term of indexTerms(word)) {
-      const known = words.get(term);
-      if (known !== undefined) known.count += 1;
-      else
-        words.set(term, {
-          count: 1,
-          shown:
-            sameLength && term === word.text
-              ? body.text.slice(word.from, word.to)
-              : term,
-        });
+/** One tag or one linked note of the open note, and the notes that have it. */
+type Fact = {
+  readonly kind: 'tags' | 'links';
+  readonly shown: string;
+  readonly holding: number[];
+};
+
+/** The terms of a note with their counts and the first word of each one. */
+function termsIn(body: NonNullable<ComparedNote['body']>) {
+  const terms = new Map<string, { count: number; readonly word: TextWord }>();
+  for (const word of wordsOf(body.folded)) {
+    const found = indexTerms(word);
+    // The parts of a word such as `don't` are no words of their own.
+    for (const term of word.unspaced ? found : found.slice(0, 1)) {
+      const known = terms.get(term);
+      if (known === undefined) terms.set(term, { count: 1, word });
+      else known.count += 1;
     }
-  return words;
+  }
+  return terms;
+}
+
+/** A term as the note writes it. A fold can move the places of the words. */
+function shownAs(
+  term: string,
+  word: TextWord,
+  body: NonNullable<ComparedNote['body']>,
+): string {
+  if (word.unspaced) return term;
+  const cut = body.text.slice(word.from, word.to);
+  return foldText(cut) === word.text ? cut : word.text;
+}
+
+/** What a link can name a note by. */
+const names = (note: ComparedNote): readonly string[] => [
+  note.path,
+  note.fileId,
+];
+
+/** Which notes have a tag of the open note or a link to one of `targets`. */
+function factsOf(
+  place: number,
+  openTags: readonly Tag[],
+  targets: readonly ComparedNote[],
+  notes: readonly (ComparedNote | undefined)[],
+): ReadonlySet<Fact> {
+  const tagFacts = new Map<string, Fact>(
+    openTags.map(({ key, name }) => [
+      key,
+      { kind: 'tags', shown: name, holding: [] },
+    ]),
+  );
+  const linkFacts = new Map<string, Fact>(
+    targets.flatMap((target) => {
+      const fact: Fact = { kind: 'links', shown: target.path, holding: [] };
+      return names(target).map((name) => [name, fact] as const);
+    }),
+  );
+  if (tagFacts.size + linkFacts.size > 0)
+    for (const [at, other] of notes.entries()) {
+      if (at === place || !other?.body) continue;
+      const held = new Set<Fact | undefined>();
+      const { tags, links } = other.body;
+      if (tagFacts.size > 0)
+        for (const { key } of tags) held.add(tagFacts.get(key));
+      if (linkFacts.size > 0)
+        for (const name of links) held.add(linkFacts.get(name));
+      for (const fact of held) fact?.holding.push(at);
+    }
+  return new Set([...tagFacts.values(), ...linkFacts.values()]);
 }
 
 const saturated = (count: number, length = 1): number =>
@@ -110,29 +174,18 @@ export function relatedNotes<Note extends ComparedNote>(
   const common = Math.max(commonNotes, size.notes * commonPart);
   const rarity = (holding: number): number =>
     Math.log(1 + size.notes / Math.max(1, holding));
-  const names = (other: ComparedNote): readonly string[] => [
-    other.path,
-    other.fileId,
-  ];
   const linked = (other: Note): boolean =>
     names(other).some((name) => body.links.has(name)) ||
     names(note).some((name) => other.body?.links.has(name) === true);
 
   const shared = new Map<number, Shared>();
-  const add = (
-    other: number,
-    score: number,
-    kind: 'words' | 'tags' | 'links',
-    shown: string,
-  ): void => {
-    if (other === place) return;
+  const sharedWith = (other: number): Shared => {
     let found = shared.get(other);
     if (found === undefined) {
-      found = { score: 0, words: [], tags: [], links: [] };
+      found = { score: 0, words: [], tags: [], links: [], sources: new Set() };
       shared.set(other, found);
     }
-    found.score += score;
-    found[kind].push(shown);
+    return found;
   };
 
   const title = new Set(note.name.terms);
@@ -148,51 +201,50 @@ export function relatedNotes<Note extends ComparedNote>(
     ),
     ...targets.flatMap((target) => target.name.terms),
   ]);
-  const telling = Array.from(wordsIn(body), ([term, { count, shown }]) => ({
+  const telling = Array.from(termsIn(body), ([term, { count, word }]) => ({
     term,
-    shown,
+    word,
     count,
     postings:
       isTelling(term) && !counted.has(term)
         ? lists.meanings(term, true)[0]?.postings
         : undefined,
-  })).flatMap(({ term, shown, count, postings }) => {
+  })).flatMap(({ term, word, count, postings }) => {
     const holding = postings?.bodies.length ?? 0;
     if (postings === undefined || holding < 2 || holding > common) return [];
     const weight =
       rarity(holding) * saturated(count) * (title.has(term) ? titleWeight : 1);
-    return [{ shown, postings, weight }];
+    return [{ term, word, postings, weight }];
   });
   telling.sort((left, right) => right.weight - left.weight);
   // The most telling word comes first, so the reasons of a row do too.
-  for (const { shown, postings, weight } of telling.slice(0, mostWords))
+  for (const { term, word, postings, weight } of telling.slice(0, mostWords)) {
+    const shown = shownAs(term, word, body);
     for (const [at, other] of postings.bodies.entries()) {
+      if (other === place) continue;
+      const found = sharedWith(other);
+      // A run with no spaces gives many terms, and it is one word here.
+      if (found.sources.has(word)) continue;
+      found.sources.add(word);
       const length =
         (notes[other]?.body?.length ?? 0) / Math.max(1, size.averageLength);
       const count = Math.abs(postings.counts[at] ?? 0);
-      add(other, weight * saturated(count, length), 'words', shown);
+      found.score += weight * saturated(count, length);
+      found.words.push(shown);
     }
-
-  const facts = [
-    ...body.tags.map((tag) => ({
-      kind: 'tags' as const,
-      shown: tag.name,
-      has: (other: Note) => other.body?.tags.some(({ key }) => key === tag.key),
-    })),
-    ...targets.map((target) => ({
-      kind: 'links' as const,
-      shown: target.path,
-      has: (other: Note) =>
-        names(target).some((name) => other.body?.links.has(name)),
-    })),
-  ];
-  for (const { kind, shown, has } of facts) {
-    const holding: number[] = [];
-    for (const [at, other] of notes.entries())
-      if (other !== undefined && has(other) === true) holding.push(at);
-    for (const other of holding)
-      add(other, linkWeight * rarity(holding.length), kind, shown);
   }
+
+  for (const { kind, shown, holding } of factsOf(
+    place,
+    body.tags,
+    targets,
+    notes,
+  ))
+    for (const other of holding) {
+      const found = sharedWith(other);
+      found.score += linkWeight * rarity(holding.length + 1);
+      found[kind].push(shown);
+    }
 
   const found = Array.from(shared, ([at, facts]) => ({
     note: notes[at],
