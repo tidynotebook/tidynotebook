@@ -17,6 +17,7 @@ import { useFreshness, useHeldInput } from '../../app/sync.ts';
 import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
+import type { NoteAcceptanceState } from './device-note.ts';
 import { useEditorHistory } from './editor-history.ts';
 import { useOpeningFocus } from './opening-focus.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
@@ -41,7 +42,7 @@ export type NoteEditorProps = {
   readonly workspaceId: string;
   readonly fileId: string;
   readonly baseRevisionId: string | null;
-  readonly initiallyAccepted?: boolean | undefined;
+  readonly initialAcceptance?: NoteAcceptanceState | undefined;
   readonly initialText: string;
   readonly readOnly?: boolean | undefined;
   readonly linkNotice?: ReactNode;
@@ -105,7 +106,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
   );
 
   const scan = useRef((_text: string): void => {});
-  const { session, screen, accepted, rootRef } = useNoteSession(
+  const { session, screen, accepted, onServer, rootRef } = useNoteSession(
     {
       ...source,
       workingCopyId,
@@ -125,14 +126,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
       path: props.initialPath,
       document,
       baseRevisionId: props.baseRevisionId,
-      accepted: props.initiallyAccepted ?? false,
+      acceptance: props.initialAcceptance ?? 'unsent',
     },
   );
   const { work } = session;
   const frozen = useSyncExternalStore(work.onFreeze, work.frozen);
   const hold = useHeldInput();
   const [isHeld] = useState(() =>
-    noteHold(hold, accepted.get, props.madeAt ?? null),
+    noteHold(hold, onServer, props.madeAt ?? null),
   );
   const held = useSyncExternalStore(hold.subscribe, isHeld);
   const updating = held || frozen;

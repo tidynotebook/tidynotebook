@@ -27,6 +27,7 @@ function snapshotOf(extra: Partial<FileSaveSnapshot> = {}): FileSaveSnapshot {
     queueState: null,
     acceptedHeadRevisionId: 'rev-2',
     localHeadRevisionId: 'rev-2',
+    awaitsRestore: false,
     hasUncheckpointedDraft: false,
     ...extra,
   };

@@ -112,7 +112,8 @@ export function createNoteStoreReads({
       if (snapshot === null) return;
       if (snapshot.deleted) note.deleted = true;
       else {
-        if (snapshot.acceptedHeadRevisionId !== null) accepted();
+        if (snapshot.acceptedHeadRevisionId !== null && !snapshot.awaitsRestore)
+          accepted();
         // The snapshot is read after a write of this editor commits, so it is
         // never older than what this editor last wrote. The note list would
         // be: it catches up later, and its path would undo a new rename.

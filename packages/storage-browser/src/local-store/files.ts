@@ -97,6 +97,30 @@ async function movedPaths(
   return { files, drafts };
 }
 
+/** The queued saves of one file, the oldest first. */
+const savesOf = (rows: readonly unknown[], fileId: string) =>
+  rows
+    .map((row) => validateQueueRow(row))
+    .filter(({ input }) =>
+      input.revisions.some((revision) => revision.fileId === fileId),
+    );
+
+/** Whether the server has the file in Trash, or gets its deletion first. */
+const awaitsRestore = (
+  file: FileRow | null,
+  saves: ReturnType<typeof savesOf>,
+): boolean =>
+  (file !== null &&
+    file.acceptedHeadRevisionId !== null &&
+    file.acceptedPath === null) ||
+  saves.some(
+    ({ state, input }) =>
+      state !== 'conflict' &&
+      input.revisions.some(
+        (revision) => revision.fileId === file?.fileId && revision.deleted,
+      ),
+  );
+
 /** The paths that some stored rows hold. */
 type RowsOf = (
   rows: readonly unknown[],
@@ -415,14 +439,8 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
                 true,
               )
               .toArray();
-            const queue = queueRows
-              .map((row: unknown) => validateQueueRow(row))
-              .filter((row) =>
-                row.input.revisions.some(
-                  (revision) => revision.fileId === fileId,
-                ),
-              )
-              .at(-1);
+            const saves = savesOf(queueRows, fileId);
+            const queue = saves.at(-1);
             const storedFile: unknown = await tables.acceptedFiles.get([
               serverOrigin,
               accountId,
@@ -448,6 +466,7 @@ export function createFilesSlice(ctx: LocalStoreContext): FilesSlice {
               latestMutationId: queue?.mutationId ?? null,
               queueState: queue?.state ?? null,
               acceptedHeadRevisionId: file?.acceptedHeadRevisionId ?? null,
+              awaitsRestore: awaitsRestore(file, saves),
               localHeadRevisionId: file?.localHeadRevisionId ?? null,
               hasUncheckpointedDraft,
             };

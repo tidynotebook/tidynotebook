@@ -8,6 +8,7 @@ import type {
 } from '@tidynotebook/sync';
 import { endClosedNote } from './closing-notes.ts';
 import {
+  acceptanceOf,
   createDeviceOpens,
   keepsEditor,
   readDeviceNote,
@@ -49,6 +50,7 @@ const saveSnapshot: FileSaveSnapshot = {
   queueState: null,
   acceptedHeadRevisionId: 'revision-one',
   localHeadRevisionId: 'revision-one',
+  awaitsRestore: false,
   hasUncheckpointedDraft: false,
 };
 
@@ -85,6 +87,7 @@ await test('a note with its document opens from the device', async () => {
     text: 'held text',
     headRevisionId: 'revision-one',
     acceptedRevisionId: 'revision-one',
+    awaitsRestore: false,
     workingCopyId: 'copy-one',
     sequence: 3,
     document: { bytes, epoch: 2 },
@@ -134,7 +137,25 @@ await test('a note that only this device holds opens without a document', async 
   );
 
   assert.ok(typeof status === 'object' && status.kind === 'ready');
-  assert.equal(status.acceptedRevisionId, null);
+  assert.equal(acceptanceOf(status), 'unsent');
+});
+
+await test('a restored note tells that the server still has it in Trash', async () => {
+  for (const [awaitsRestore, acceptance] of [
+    [true, 'restoring'],
+    [false, 'accepted'],
+  ] as const) {
+    const status = await readDeviceNote(
+      storeOf(
+        cachedNote,
+        { bytes: new Uint8Array([1]), epoch: 1 },
+        { ...saveSnapshot, awaitsRestore },
+      ),
+      identity,
+    );
+    assert.ok(typeof status === 'object' && status.kind === 'ready');
+    assert.equal(acceptanceOf(status), acceptance);
+  }
 });
 
 await test('a deleted note opens as deleted and an unknown one asks the server', async () => {
