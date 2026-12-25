@@ -31,6 +31,7 @@ import {
   planAnswer,
 } from './database-refusal.ts';
 import { importNoteRefusals } from './import-note-refusals.ts';
+import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
 
 /** Media type of every error response. */
 export const problemMediaType = 'application/problem+json';
@@ -65,6 +66,7 @@ export type ProblemCode =
   | 'mutation_reused'
   | 'purged'
   | 'snapshot_required'
+  | 'history_replaced'
   | 'precondition_required'
   | 'invalid_path'
   | 'invalid_graph'
@@ -126,8 +128,7 @@ export type ProblemCode =
   | 'controls_changed'
   | 'hosted_plan_writer_fenced'
   | 'scheduled_removal_disabled'
-  | 'tag_rename_open'
-  | 'tags_unread'
+  | keyof typeof tagRenameTitles
   | 'operator_off'
   | 'setup_code_invalid'
   | 'download_limit'
@@ -199,6 +200,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   purged: 'The file was permanently deleted and cannot be written again.',
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot.',
+  history_replaced: 'The server no longer has the history of this cursor.',
   precondition_required: 'The operation needs a precondition.',
   invalid_path: 'The path does not follow the workspace path rules.',
   invalid_graph: 'The submitted revisions are not a valid change.',
@@ -254,8 +256,7 @@ const titles: Readonly<Record<ProblemCode, string>> = {
   account_locked: 'The account is locked.',
   controls_changed: 'The controls of the account changed.',
   hosted_plan_writer_fenced: 'The hosted plan writer epoch is no longer valid.',
-  tag_rename_open: 'Another rename of a tag is not complete in this workspace.',
-  tags_unread: 'The server did not read the tags of each note yet.',
+  ...tagRenameTitles,
   scheduled_removal_disabled:
     'This installation has stopped scheduled account removal.',
   operator_off: 'This installation serves no operator API.',
@@ -575,6 +576,7 @@ const domainStatus: Readonly<
   mutation_reused: { status: 409, code: 'mutation_reused' },
   purged: { status: 410, code: 'purged' },
   snapshot_required: { status: 410, code: 'snapshot_required' },
+  history_replaced: { status: 410, code: 'history_replaced' },
   unsupported_version: { status: 400, code: 'invalid_request' },
   invalid_path: { status: 422, code: 'invalid_path' },
   invalid_graph: { status: 422, code: 'invalid_graph' },
@@ -649,8 +651,7 @@ const domainStatus: Readonly<
   // A write of the controls named an old revision.
   controls_changed: { status: 409, code: 'controls_changed' },
   hosted_plan_writer_fenced: { status: 409, code: 'hosted_plan_writer_fenced' },
-  tag_rename_open: { status: 409, code: 'tag_rename_open' },
-  tags_unread: { status: 409, code: 'tags_unread' },
+  ...tagRenameStatus,
   scheduled_removal_disabled: {
     status: 403,
     code: 'scheduled_removal_disabled',
@@ -673,6 +674,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'The file was permanently deleted, so this identifier can never be written again.',
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot and keep local work.',
+  history_replaced: 'The server no longer has the history of this cursor.',
   epoch_mismatch:
     'The note holds another generation of its document. Read the current document, then save again.',
   unseen_work:
@@ -743,8 +745,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'A user name of the mail server needs its password. Enter the password, or leave the user name empty.',
   account_locked:
     'The account is locked. It keeps only the operations that unlock it, export its notes or remove it.',
-  tag_rename_open: titles.tag_rename_open,
-  tags_unread: titles.tags_unread,
+  ...tagRenameTitles,
   scheduled_removal_disabled: titles.scheduled_removal_disabled,
   controls_changed:
     'The controls of the account changed after they were read. Read them again, then write the change.',
@@ -1174,14 +1175,10 @@ export function classifyError(error: unknown): {
       detail: error.message,
       issues: [],
     };
-  if (error instanceof RequestMediaTypeError)
-    return {
-      status: 415,
-      code: 'unsupported_media_type',
-      detail: error.message,
-      issues: [],
-    };
-  if (error instanceof UnsupportedMediaTypeError)
+  if (
+    error instanceof RequestMediaTypeError ||
+    error instanceof UnsupportedMediaTypeError
+  )
     return {
       status: 415,
       code: 'unsupported_media_type',

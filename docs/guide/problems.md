@@ -173,6 +173,14 @@ snapshot.
 
 Your cursor is too old. Read the full list again, and use the new cursor.
 
+### `history_replaced`
+
+The server no longer has the history of this cursor.
+
+The server was restored from a backup, and your cursor is newer than that
+backup. Read the full list again, and use the new cursor. Keep the changes that
+you did not send.
+
 ## Sync
 
 ### `sync_protocol_unsupported`
@@ -280,6 +288,19 @@ Revoke a key that you do not use.
 Another rename of a tag is not complete in this workspace.
 
 Go on with that rename or undo it. Then start the new one.
+
+### `tag_rename_limit`
+
+This workspace has as many renames of tags to undo as it may.
+
+A rename leaves this list seven days after it ended. Undo one that you do not
+need, or start the new one later.
+
+### `tag_rename_newer`
+
+A newer rename changed the same tag in the same notes.
+
+Undo the newer rename first. Then undo this one.
 
 ### `tags_unread`
 

@@ -51,7 +51,7 @@ import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
-import { delimiterCell, lastDash } from './table-dashes.ts';
+import { delimiterRow, lastDash } from './table-dashes.ts';
 import { parsePastEnd, tableTree } from './table-parse.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -369,6 +369,8 @@ export type TableData = {
   /** What stands before each line after the first: quote marks or spaces. */
   readonly lead: string;
   readonly alignments: readonly ColumnAlign[];
+  /** The delimiter row as the note holds it. */
+  readonly dashes?: string;
   readonly header: readonly string[];
   readonly body: readonly (readonly string[])[];
 };
@@ -382,10 +384,11 @@ export type TableData = {
 export function tableData(state: EditorState, table: TableBox): TableData {
   const rows = gridRows(table);
   const delimiter = table.rows.find((row) => row.kind === 'delimiter');
-  const alignments =
+  const dashes =
     delimiter === undefined
-      ? []
-      : tableAlignments(state.doc.sliceString(delimiter.from, delimiter.to));
+      ? ''
+      : state.doc.sliceString(delimiter.from, delimiter.to);
+  const alignments = tableAlignments(dashes);
   const columns = Math.max(
     1,
     alignments.length,
@@ -408,6 +411,7 @@ export function tableData(state: EditorState, table: TableBox): TableData {
       { length: columns },
       (_, index) => alignments[index] ?? null,
     ),
+    dashes,
     header: rows[0] === undefined ? [] : texts(rows[0]),
     body: rows.slice(1).map(texts),
   };
@@ -476,40 +480,34 @@ export function writeTable(data: TableData): WrittenTable {
     `|${widths
       .map((width, column) => ` ${(cells[column] ?? '').padEnd(width)} `)
       .join('|')}|`;
-  const delimiterCells = widths.map((width, column) =>
-    delimiterCell(data.alignments[column] ?? null, width),
-  );
-  const delimiter = `|${delimiterCells.map((text) => ` ${text} `).join('|')}|`;
-  const lines = [line(data.header), delimiter, ...data.body.map(line)];
+  const { alignments, dashes = '' } = data;
+  const delimiter = delimiterRow(alignments, widths, dashes);
+  const lines = [line(data.header), delimiter.text, ...data.body.map(line)];
   const separator = `\n${data.lead}`;
   let offset = 0;
   const writtenRows = lines.map((text, index) => {
     const values =
-      index === 1 ? delimiterCells : (rows[index === 0 ? 0 : index - 1] ?? []);
+      index === 1 ? delimiter.cells : (rows[index === 0 ? 0 : index - 1] ?? []);
     const from = offset;
-    let cellFrom = from + 2;
+    const padding = index === 1 ? delimiter.padding.length : 1;
+    let cellFrom = from + 1 + padding;
     const cells = widths.map((width, column): TableTextPart => {
       const value = values[column] ?? '';
       const part = { from: cellFrom, to: cellFrom + value.length, key: value };
-      cellFrom += width + 3;
+      cellFrom += (index === 1 ? value.length : width) + 1 + 2 * padding;
       return part;
     });
     offset += text.length + separator.length;
     return { from, to: from + text.length, cells };
   });
-  const lineStart = (index: number): number =>
-    writtenRows[index]?.from ?? offset;
   return {
     text: lines.join(separator),
     rows: keyedRows(writtenRows),
-    cell: ({ row, column }): Span => {
-      const from =
-        lineStart(row === 0 ? 0 : row + 1) +
-        2 +
-        widths.slice(0, column).reduce((sum, width) => sum + width + 3, 0);
-      const text = rows[row]?.[column] ?? '';
-      return { from, to: from + text.length };
-    },
+    cell: ({ row, column }): Span =>
+      writtenRows[row === 0 ? 0 : row + 1]?.cells[column] ?? {
+        from: offset,
+        to: offset,
+      },
   };
 }
 

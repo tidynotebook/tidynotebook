@@ -53,8 +53,9 @@ function attachmentKind(mediaType: unknown): 'image' | 'pdf' | 'other' {
 /**
  * The note facts of one changeset. A revision with no parent of a file that
  * the client saw absent is a new note. A deleted revision moves a note to
- * Trash. A revision with `restoredFrom` restores history. Any other revision
- * changes a note. Attachment revisions count as nothing here.
+ * Trash. A revision with `restoredFrom` restores history, and counts as nothing
+ * when it names its parent, because it then ends a move to Trash. Any other
+ * revision changes a note. Attachment revisions count as nothing here.
  */
 export type ChangesetFacts = {
   readonly created: number;
@@ -87,7 +88,10 @@ export function changesetFacts(body: unknown): ChangesetFacts {
       if (!counted.has(`new:${fileId}`)) facts.created += 1;
       counted.add(`new:${fileId}`);
     } else if (isSet(readProperty(revision, 'restoredFrom'))) {
-      facts.restored += 1;
+      const isFromTrash =
+        Array.isArray(parents) &&
+        parents.includes(readProperty(revision, 'restoredFrom'));
+      if (!isFromTrash) facts.restored += 1;
     } else edited.add(fileId);
   }
   return { ...facts, edited: [...edited] };

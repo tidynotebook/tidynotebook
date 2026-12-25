@@ -245,6 +245,11 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly held?: HeldSaves | null;
   /** The server made this changeset to update links. No request can say so. */
   readonly linkUpdate?: boolean;
+  /**
+   * The rename of a tag that this changeset undoes in one note. Such a save is
+   * possible in a full account too. No request can say so.
+   */
+  readonly undoOfRename?: string;
 };
 
 /**
@@ -274,6 +279,10 @@ export type HeldSaves = {
  * `snapshot_required` means that a snapshot expired, is unknown, was
  * invalidated by a purge, or that a sync cursor predates the retained event
  * window. The client starts a fresh snapshot and keeps its local work.
+ *
+ * `history_replaced` means that a sync cursor belongs to a history that the
+ * server no longer has, because its database came back from a backup. The
+ * client starts a fresh snapshot and keeps its local work.
  *
  * `unsupported_version` means that the client asked for a sync protocol
  * version that this server does not serve. The request changes nothing.
@@ -327,7 +336,9 @@ export type HeldSaves = {
  *
  * `tag_rename_open` refuses a rename of a tag while another one of the workspace
  * is not complete. `tags_unread` refuses it while the server did not read the
- * tags of each note yet.
+ * tags of each note yet, and `tag_rename_limit` while the workspace has too many
+ * renames that can still be undone. `tag_rename_newer` refuses an undo until a
+ * newer rename of the same tag is undone.
  *
  * `account_locked` refuses an operation of a locked account that is not on its
  * list, and a write to a workspace whose owner is locked. `controls_changed`
@@ -370,6 +381,7 @@ export type DomainErrorCode =
   | 'purged'
   | 'mutation_reused'
   | 'snapshot_required'
+  | 'history_replaced'
   | 'unsupported_version'
   | 'epoch_mismatch'
   | 'unseen_work'
@@ -404,6 +416,8 @@ export type DomainErrorCode =
   | 'hosted_plan_writer_fenced'
   | 'scheduled_removal_disabled'
   | 'tag_rename_open'
+  | 'tag_rename_limit'
+  | 'tag_rename_newer'
   | 'tags_unread';
 
 /**

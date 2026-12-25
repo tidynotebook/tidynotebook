@@ -434,6 +434,14 @@ await test('a renamed note has the new tag in each place of the old one', () => 
     for (const tag of distinctTags(extractTags(source))) {
       const next = { name: 'new/name', key: 'new/name' };
       const renamed = renameTag(source, tag, next);
+      const short = extractTags(source).some(
+        ({ key, name, place }) =>
+          place === 'front-matter' &&
+          tagWithin(key, tag.key) &&
+          /^.$/u.test(name),
+      );
+      assert.equal(renamed.problem, short ? 'front-matter' : null, source);
+      if (short) continue;
       const keys = extractTags(renamed.text).map((found) => found.key);
       assert.equal(keys.length, extractTags(source).length, source);
       assert.ok(!keys.some((key) => tagWithin(key, tag.key)), source);
@@ -451,13 +459,33 @@ await test('a rename that makes a tag too long changes nothing', () => {
 });
 
 await test('a rename that would not read back changes nothing', () => {
-  const source = '---\ntags: [a]\n---\n#a';
-  assert.deepEqual(rename(source, 'a', 'null'), {
+  const source = '---\ntags: [work]\n---\n#work';
+  assert.deepEqual(rename(source, 'work', 'null'), {
     text: source,
     count: 0,
     problem: 'unclear',
     unread: [],
   });
+});
+
+await test('a name of one character in the front matter stays', () => {
+  for (const [source, from, to] of [
+    ['---\ntags: [a]\n---\n#a', 'a', 'work'],
+    ['---\ntags: 本\n---', '本', '日本'],
+    ['---\ntags: "\u{20bb7}"\n---', '\u{20bb7}', '日本'],
+    ['---\ntags: [work]\n---\n#work', 'work', 'a'],
+  ] as const)
+    assert.deepEqual(rename(source, from, to), {
+      text: source,
+      count: 0,
+      problem: 'front-matter',
+      unread: [],
+    });
+  assert.equal(rename('#本 #本/a', '本', '日本').text, '#日本 #日本/a');
+  assert.equal(
+    rename('---\ntags: [a/b, home]\n---', 'a', 'work').text,
+    '---\ntags: [work/b, home]\n---',
+  );
 });
 
 await test('a rename that would change an address changes nothing', () => {

@@ -56,7 +56,7 @@ import {
   updateAcceptedIndexes,
 } from './portable-links.ts';
 
-import { contentWriteReserveBytes, writeChargeBytes } from './sync-quota.ts';
+import { chargeOwner, writeChargeBytes } from './sync-quota.ts';
 
 /** The SHA-256 digest of UTF-8 Markdown, in lower case hexadecimal. */
 function markdownDigest(text: string): string {
@@ -202,6 +202,21 @@ function clientTime(revision: StoredRevisionInput): Date {
     );
   }
   return parsed;
+}
+
+function checkFeedRead(afterCursor: string, limit: number): void {
+  if (!/^[0-9]{1,32}$/.test(afterCursor)) {
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the sync cursor is not a decimal string.',
+    );
+  }
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new OperationalError(
+      'unexpected',
+      'Tidy Notebook: the sync limit is outside the served range.',
+    );
+  }
 }
 
 /** Builds the sync slice of the port over one open transaction. */
@@ -355,25 +370,16 @@ export function syncRepository(
       limit: number,
       version = 1,
       areas?: SyncAreas,
+      withMarks = false,
     ): Promise<SyncChangeFeed> {
-      if (!/^[0-9]{1,32}$/.test(afterCursor)) {
-        throw new OperationalError(
-          'unexpected',
-          'Tidy Notebook: the sync cursor is not a decimal string.',
-        );
-      }
-      if (!Number.isInteger(limit) || limit < 1) {
-        throw new OperationalError(
-          'unexpected',
-          'Tidy Notebook: the sync limit is outside the served range.',
-        );
-      }
+      checkFeedRead(afterCursor, limit);
       try {
         return await readSyncChanges(client, {
           workspaceId,
           afterCursor,
           limit,
           version,
+          withMarks,
           ...(areas && { areas }),
         });
       } catch (error) {
@@ -602,77 +608,14 @@ async function writeChangeset(
     input.revisions.length + (input.held?.revisions.length ?? 0),
     1,
   );
-  const textBytes = addedBytes - attachmentBytes;
-  // The limit belongs to the account that owns the workspace, and the owner
-  // pays for every workspace it owns. The read takes the lock of that account
-  // after the workspace lock this transaction holds, so two writes to two
-  // workspaces of one owner check the sum one after the other.
-  const usageRows = await client.query(
-    `select used_bytes, limit_bytes, text_bytes, text_limit_bytes, standing
-       from notesapp_account_usage($1) /* not null: used_bytes, limit_bytes, text_bytes, standing */`,
-    [workspaceId],
-  );
-  const usageRow = usageRows.rows[0];
-  if (usageRow === undefined) {
-    throw new OperationalError(
-      'unexpected',
-      'Tidy Notebook: the workspace has no owner account.',
-    );
-  }
-  // A locked owner writes nothing, whoever sends the write, and the function
-  // below refuses the same write again.
-  if (usageRow.standing !== 'active') return fail('account_locked', fileIds);
-  const usage = {
-    bytesUsed: BigInt(usageRow.used_bytes),
-    limitBytes: BigInt(usageRow.limit_bytes),
-    textBytes: BigInt(usageRow.text_bytes),
-    textLimitBytes:
-      usageRow.text_limit_bytes === null
-        ? null
-        : BigInt(usageRow.text_limit_bytes),
-  };
-  // Only a changeset that deletes every file it touches and adds no content
-  // byte may use the control reserve. A deletion that carried new content
-  // would otherwise reach the reserved capacity through a disguised write, and
-  // the reserve exists so that a full workspace can still be managed by
-  // operations that add nothing. Reusing a stored digest is not enough on its
-  // own either: the revision rows and the receipt still grow the retained
-  // bytes, so a changeset that keeps a file alive must fit under the reserve
-  // line like any other write.
-  const control =
-    contentBytes === 0n &&
-    input.revisions.every((revision) => revision.deleted);
-  const reserve = control ? 0n : contentWriteReserveBytes;
-  const aboveQuota =
-    usage.bytesUsed + addedBytes > usage.limitBytes - reserve ||
-    (usage.textLimitBytes !== null &&
-      usage.textBytes + textBytes > usage.textLimitBytes - reserve);
-  let reclaiming = false;
-  if (aboveQuota) {
-    const check = await client.query(
-      'select notesapp_allows_quota_cleanup($1) as enabled',
-      [workspaceId],
-    );
-    const managed = check.rows[0]?.enabled === true;
-    reclaiming =
-      managed &&
-      control &&
-      textBytes <= contentWriteReserveBytes &&
-      locked.every((row) => !row.deleted) &&
-      locked.length === fileIds.length &&
-      input.revisions.length === fileIds.length;
-    if (!reclaiming) return fail(managed ? 'managed_quota' : 'quota', fileIds);
-  }
-  // The runtime role holds no UPDATE right on the usage or the cursor record,
-  // so both changes go through a membership checked function of the schema
-  // owner. A member can therefore not raise its own quota or reset the commit
-  // order.
-  await client.query(
-    reclaiming
-      ? 'select notesapp_add_usage($1, $2::bigint, $3::bigint, true)'
-      : 'select notesapp_add_usage($1, $2::bigint, $3::bigint)',
-    [workspaceId, textBytes.toString(), attachmentBytes.toString()],
-  );
+  const charged = await chargeOwner(client, workspaceId, input, {
+    contentBytes,
+    addedBytes,
+    attachmentBytes,
+    everyFileLives:
+      locked.length === fileIds.length && locked.every((row) => !row.deleted),
+  });
+  if (!charged.ok) return fail(charged.error.code, fileIds);
   const allocated = await client.query(
     'select notesapp_next_cursor($1) as cursor /* not null: cursor */',
     [workspaceId],

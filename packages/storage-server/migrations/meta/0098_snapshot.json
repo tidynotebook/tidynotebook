@@ -1,5 +1,5 @@
 {
-  "id": "8e3cb85a-8c90-4a69-b919-c16d450eee74",
+  "id": "c84019b4-b606-4635-83f9-c78dd181dbeb",
   "prevId": "c6e9d2bc-ba30-48c5-bf64-bcdba935ab79",
   "version": "7",
   "dialect": "postgresql",
@@ -7854,8 +7854,20 @@
           "primaryKey": false,
           "notNull": true
         },
+        "from_key": {
+          "name": "from_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "to_name": {
           "name": "to_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_key": {
+          "name": "to_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -7878,6 +7890,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "step_id": {
+          "name": "step_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "step_until": {
+          "name": "step_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

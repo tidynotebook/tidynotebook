@@ -8325,6 +8325,9 @@
             "$ref": "#/components/parameters/SyncCursor"
           },
           {
+            "$ref": "#/components/parameters/SyncCursorMark"
+          },
+          {
             "$ref": "#/components/parameters/SyncLimit"
           },
           {
@@ -8579,7 +8582,7 @@
       "post": {
         "operationId": "startTagRename",
         "summary": "Start the rename of a tag in all notes.",
-        "description": "Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, and tags_unread while the server did not read the tags of each note yet.",
+        "description": "Makes the list of the notes that have the tag, and changes no note yet. Then send the steps. A note changes in all its places or not at all, and code, links and addresses stay as they are. Notes in Trash do not change. A workspace has one open rename at a time. The answer has the code tag_rename_open while another one is not complete, tags_unread while the server did not read the tags of each note yet, and tag_rename_limit while the workspace has 20 renames that can be undone. The start needs room for the bytes that the preview gives.",
         "tags": [
           "files"
         ],
@@ -11670,6 +11673,17 @@
           ]
         }
       },
+      "SyncCursorMark": {
+        "name": "cursorMark",
+        "in": "query",
+        "style": "form",
+        "explode": true,
+        "required": false,
+        "description": "The mark that came with the cursor, or none when the client has no mark of it. With this parameter, the answer carries the mark of the next cursor, and a cursor of a history that the server no longer has answers 410 with the code history_replaced. Send it only to a server that states cursorMarks in its sync protocol.",
+        "schema": {
+          "$ref": "#/components/schemas/SyncCursorMark"
+        }
+      },
       "ExportPart": {
         "name": "part",
         "in": "query",
@@ -12665,7 +12679,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open and tags_unread.",
+        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -13056,7 +13070,7 @@
         }
       },
       "SnapshotRequired": {
-        "description": "The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. The client starts a fresh snapshot and keeps its local work.",
+        "description": "The snapshot expired, is unknown, was invalidated by a purge, or the sync cursor predates the retained 90 day window. The code is snapshot_required. A read of the feed with a cursorMark can also answer the code history_replaced: the server no longer has the history of that cursor. In both cases the client starts a fresh snapshot and keeps its local work.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -21489,7 +21503,7 @@
                 "type": "null"
               }
             ],
-            "description": "The historic revision that this one restores, or null."
+            "description": "The historic revision that this one restores, or null. A note revision with no text to add can name the deletion that is its parent. It then brings the note back from Trash if that deletion is still the newest revision of the note."
           }
         }
       },
@@ -22043,6 +22057,15 @@
             "maxLength": 32,
             "pattern": "^[0-9]+$"
           },
+          "cursorMark": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncCursorMark"
+              }
+            ],
+            "readOnly": true,
+            "description": "The mark of the cursor. It is absent when the server no longer has the record of this position."
+          },
           "itemCount": {
             "type": "integer",
             "readOnly": true,
@@ -22200,8 +22223,24 @@
             ],
             "readOnly": true,
             "description": "The cursor the client sends to continue."
+          },
+          "nextCursorMark": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SyncCursorMark"
+              }
+            ],
+            "readOnly": true,
+            "description": "The mark of nextCursor. It is present when the request had a cursorMark and the server still has the record of this position."
           }
         }
+      },
+      "SyncCursorMark": {
+        "type": "string",
+        "description": "An opaque value that belongs to one position in the feed of a workspace. A client stores it with the position and sends both back. It has no other meaning.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_-]+$"
       },
       "SyncCursorValue": {
         "type": "string",
@@ -22563,6 +22602,11 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether this server supports batch reads of snapshot revisions."
+          },
+          "cursorMarks": {
+            "type": "boolean",
+            "readOnly": true,
+            "description": "Whether this server reads and answers the marks of feed cursors."
           },
           "liveNotificationProtocol": {
             "allOf": [
@@ -23166,6 +23210,8 @@
           "left",
           "examples",
           "exceptions",
+          "storageBytes",
+          "enoughStorage",
           "nextCursor"
         ],
         "properties": {
@@ -23220,6 +23266,23 @@
               "$ref": "#/components/schemas/TagRenameNote"
             }
           },
+          "storageBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "readOnly": true,
+            "minimum": 0,
+            "description": "The bytes that the rename and its undo store. Only the first page has this number."
+          },
+          "enoughStorage": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "readOnly": true,
+            "description": "Whether the owner of the workspace has room for these bytes. A rename starts only with room, and its undo is possible without it. Only the first page has this value."
+          },
           "nextCursor": {
             "type": [
               "string",
@@ -23233,7 +23296,7 @@
       },
       "TagRenameReason": {
         "type": "string",
-        "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read. too-many: the note has more than 1000 places. in-trash: the note is in Trash. edited: a later edit changed a renamed tag. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
+        "description": "Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. edited: a later edit changed a renamed tag. busy: other saves of the note came first each time. refused: the workspace does not accept the new text.",
         "enum": [
           "too-long",
           "unclear",
@@ -23405,6 +23468,17 @@
             "minLength": 20,
             "maxLength": 64,
             "format": "date-time"
+          },
+          "checkedSteps": {
+            "description": "The numbers of the checked steps that the next occurrence starts without. The first step of the description is 0. Absent when no check was removed.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10000,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999
+            }
           }
         },
         "required": [

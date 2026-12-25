@@ -72,6 +72,7 @@ export const readOnlyFunctions: ReadonlySet<string> = new Set([
   'notesapp_stale_notes',
   'notesapp_stored_usage',
   'notesapp_tag_rename_candidates',
+  'notesapp_tag_rename_room',
   'notesapp_tag_renames',
   'notesapp_tagged_notes',
   'notesapp_tags',
