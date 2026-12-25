@@ -156,17 +156,13 @@ export const listApiKeys = <ThrowOnError extends boolean = false>(options?: Opti
 /**
  * Create an API key.
  *
- * Makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
+ * A signed-in person makes one key with full access to the account and current rights. The secret appears in this answer only. The account keeps at most 25 keys. Create a replacement before revoking an old key to rotate it.
  */
 export const createApiKey = <ThrowOnError extends boolean = false>(options: Options<CreateApiKeyData, ThrowOnError>): RequestResult<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError> => (options.client ?? client).post<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/account/keys',
     ...options,
@@ -577,17 +573,13 @@ export const removeAccount = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Change the role, the state, the limit, or the controls of one account.
  *
- * Only an administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.
+ * Only a signed-in administrator changes an account. A change that would leave the installation with no enabled administrator is refused. A change of the controls names the revision that the administrator read, and an old revision answers 409 with the code controls_changed.
  */
 export const updateAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateAccountData, ThrowOnError>): RequestResult<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError> => (options.client ?? client).patch<UpdateAccountResponses, UpdateAccountErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/accounts/{accountId}',
     ...options,
@@ -980,17 +972,13 @@ export const listInvitations = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Invite one address to make an account.
  *
- * Only an administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.
+ * Only a signed-in administrator invites. The link goes by mail when the installation has a mail transport. Otherwise the answer holds the link once, for the administrator to copy. When the mail service does not take the message, no invitation stays, and the answer names the kind of the failure.
  */
 export const createInvitation = <ThrowOnError extends boolean = false>(options: Options<CreateInvitationData, ThrowOnError>): RequestResult<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError> => (options.client ?? client).post<CreateInvitationResponses, CreateInvitationErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'notesapp_session',
             type: 'apiKey'
-        }, {
-            key: 'personalApiKey',
-            scheme: 'bearer',
-            type: 'http'
         }],
     url: '/api/invitations',
     ...options,

@@ -446,7 +446,7 @@ export function createAdministrationHandlers(
     },
 
     createInvitation: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
+      const resolved = requireSessionActor(request);
       const email = normalizeEmail(readString(request.body, 'email'));
       if (email === null)
         throw new ForbiddenError('The request body has no usable email.');
@@ -554,7 +554,7 @@ export function createAdministrationHandlers(
     },
 
     updateAccount: async (request): Promise<HandlerResult> => {
-      const resolved = requireActor(request);
+      const resolved = requireSessionActor(request);
       const role = readProperty(request.body, 'installationRole');
       const state = readProperty(request.body, 'state');
       const limit = readProperty(request.body, 'limitBytes');
