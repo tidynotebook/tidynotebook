@@ -83,13 +83,7 @@ export const movedNoteSizes = `SELECT f.id AS "fileId", c.size
   WHERE f.workspace_id = $1 AND NOT f.deleted AND f.kind = 'note'
     AND f.id = ANY($2::uuid[])`;
 
-/**
- * The revision $2, with its content, and its document when it is the head.
- *
- * OFFSET 0 keeps the key a subquery, for the reason that
- * {@link snapshotRevisionBatch} states.
- */
-export const revisionByKey = `SELECT r.id, r.file_id AS "fileId", r.path, r.deleted,
+const revisionWithContent = `r.id, r.file_id AS "fileId", r.path, r.deleted,
        r.content_digest AS digest, r.message, r.restored_from AS "restoredFrom",
        r.client_time AS "clientTime", r.server_time AS "serverTime",
        r.document_epoch AS epoch, r.merged, c.kind, c.size, c.markdown,
@@ -107,7 +101,15 @@ export const revisionByKey = `SELECT r.id, r.file_id AS "fileId", r.path, r.dele
     SELECT c.kind, c.size, c.markdown, c.object_id FROM contents c
     WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest
     LIMIT 1
-  ) c
+  ) c`;
+
+/**
+ * The revision $2, with its content, and its document when it is the head.
+ *
+ * OFFSET 0 keeps the key a subquery, for the reason that
+ * {@link snapshotRevisionBatch} states.
+ */
+export const revisionByKey = `SELECT ${revisionWithContent}
   CROSS JOIN LATERAL (
     SELECT f.head_revision_id FROM files f
     WHERE f.workspace_id = r.workspace_id AND f.id = r.file_id
@@ -117,6 +119,14 @@ export const revisionByKey = `SELECT r.id, r.file_id AS "fileId", r.path, r.dele
     SELECT d.bytes FROM note_documents d
     WHERE d.workspace_id = r.workspace_id AND d.file_id = r.file_id
       AND f.head_revision_id = r.id
+    LIMIT 1
+  ) d ON true`;
+
+/** The revision $2, which is the head of its file, with its document. */
+export const headRevisionByKey = `SELECT ${revisionWithContent}
+  LEFT JOIN LATERAL (
+    SELECT d.bytes FROM note_documents d
+    WHERE d.workspace_id = r.workspace_id AND d.file_id = r.file_id
     LIMIT 1
   ) d ON true`;
 

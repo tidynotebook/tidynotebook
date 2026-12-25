@@ -124,7 +124,7 @@ export function readFile(
       const head =
         file.headRevisionId === null
           ? null
-          : await tx.revision(file.headRevisionId);
+          : await tx.revision(file.headRevisionId, { isHead: true });
       return ok({ file, head });
     },
     stableRead,

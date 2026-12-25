@@ -10,6 +10,7 @@ import {
   purgeFiles,
   readFile,
   readPublishedNote,
+  readRevision,
   searchFiles,
   startSnapshot,
   taskListSorts,
@@ -119,6 +120,24 @@ void test('history marks the save of an app only for its owner, with a name unti
     ['Two', { name: null }],
     ['One', { name: null }],
   ]);
+});
+
+void test('a note opens with its latest version and the document of that version', async () => {
+  const { actor, workspaceId } = await owner();
+  const first = await writeNote(store, actor, workspaceId, 'plan.md', 'One');
+  valueOf(await changeNote(store, actor, workspaceId, first, { text: 'Two' }));
+
+  const { head } = valueOf(
+    await readFile(store, actor, workspaceId, first.fileId),
+  );
+  assert.ok(head);
+  assert.equal(head.text, 'Two');
+  assert.deepEqual(head.parents, [first.head]);
+  assert.ok(head.document);
+  const version = (id: string) =>
+    readRevision(store, actor, workspaceId, id).then(valueOf);
+  assert.deepEqual(await version(head.revisionId), head);
+  assert.equal((await version(first.head)).document, null);
 });
 
 void test('a save keeps one live note on each path', async () => {

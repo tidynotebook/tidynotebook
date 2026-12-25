@@ -22,6 +22,7 @@ import pg from 'pg';
 import type { RepositoryContext } from './context.ts';
 import {
   historyVersions,
+  headRevisionByKey,
   revisionByKey,
   snapshotRevisionBatch,
 } from '../key-lookup-queries.ts';
@@ -72,6 +73,68 @@ async function revisionApps(
   return new Map(
     rows.map((row) => [row.revision_id, { app: { name: row.app_name } }]),
   );
+}
+
+/** One revision with its content, through one of the statements that read it. */
+async function readRevision(
+  { client, db, workspaceId }: RepositoryContext,
+  text: string,
+  revisionId: string,
+): Promise<RevisionRecord | null> {
+  assertUuid(revisionId, 'the revision');
+  const { rows } = await client.query<{
+    id: string;
+    fileId: string;
+    path: string;
+    deleted: boolean;
+    digest: string;
+    message: string | null;
+    restoredFrom: string | null;
+    clientTime: string;
+    serverTime: string;
+    epoch: number | null;
+    merged: boolean;
+    kind: string;
+    size: string;
+    markdown: string | null;
+    objectId: string | null;
+    document: Buffer | null;
+  }>({
+    text,
+    values: [workspaceId, revisionId],
+    types: { getTypeParser: timestampAsText },
+  });
+  const row = rows[0];
+  if (row === undefined) return null;
+  const parentRows = await db
+    .select({ parentId: revisionParents.parentId })
+    .from(revisionParents)
+    .where(
+      and(
+        eq(revisionParents.workspaceId, workspaceId),
+        eq(revisionParents.childId, revisionId),
+      ),
+    )
+    .orderBy(revisionParents.ordinal);
+  return {
+    epoch: row.epoch,
+    merged: row.merged,
+    document: row.document === null ? null : new Uint8Array(row.document),
+    revisionId: row.id,
+    fileId: row.fileId,
+    path: row.path,
+    kind: row.kind === 'markdown' ? 'note' : 'attachment',
+    deleted: row.deleted,
+    parents: parentRows.map((parent) => parent.parentId),
+    digest: row.digest,
+    size: Number(row.size),
+    text: row.markdown,
+    objectId: row.objectId,
+    message: row.message,
+    restoredFrom: row.restoredFrom,
+    clientTime: new Date(row.clientTime).toISOString(),
+    serverTime: new Date(row.serverTime).toISOString(),
+  };
 }
 
 /** Builds the history slice of the port over one open transaction. */
@@ -196,62 +259,12 @@ export function historyRepository(
       return result;
     },
 
-    async revision(revisionId: string): Promise<RevisionRecord | null> {
-      assertUuid(revisionId, 'the revision');
-      const { rows } = await client.query<{
-        id: string;
-        fileId: string;
-        path: string;
-        deleted: boolean;
-        digest: string;
-        message: string | null;
-        restoredFrom: string | null;
-        clientTime: string;
-        serverTime: string;
-        epoch: number | null;
-        merged: boolean;
-        kind: string;
-        size: string;
-        markdown: string | null;
-        objectId: string | null;
-        document: Buffer | null;
-      }>({
-        text: revisionByKey,
-        values: [workspaceId, revisionId],
-        types: { getTypeParser: timestampAsText },
-      });
-      const row = rows[0];
-      if (row === undefined) return null;
-      const parentRows = await db
-        .select({ parentId: revisionParents.parentId })
-        .from(revisionParents)
-        .where(
-          and(
-            eq(revisionParents.workspaceId, workspaceId),
-            eq(revisionParents.childId, revisionId),
-          ),
-        )
-        .orderBy(revisionParents.ordinal);
-      return {
-        epoch: row.epoch,
-        merged: row.merged,
-        document: row.document === null ? null : new Uint8Array(row.document),
-        revisionId: row.id,
-        fileId: row.fileId,
-        path: row.path,
-        kind: row.kind === 'markdown' ? 'note' : 'attachment',
-        deleted: row.deleted,
-        parents: parentRows.map((parent) => parent.parentId),
-        digest: row.digest,
-        size: Number(row.size),
-        text: row.markdown,
-        objectId: row.objectId,
-        message: row.message,
-        restoredFrom: row.restoredFrom,
-        clientTime: new Date(row.clientTime).toISOString(),
-        serverTime: new Date(row.serverTime).toISOString(),
-      };
-    },
+    revision: (revisionId, options) =>
+      readRevision(
+        context,
+        options?.isHead === true ? headRevisionByKey : revisionByKey,
+        revisionId,
+      ),
 
     async snapshotRevisions(revisionIds) {
       for (const id of revisionIds) assertUuid(id, 'a revision');
