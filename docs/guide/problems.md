@@ -121,6 +121,24 @@ Use the public address of the server.
 
 ## Notes and files
 
+### `read_only_folder`
+
+An app can only read this folder.
+
+A person marked the folder. Connected apps and API keys, also in your own
+script, cannot change, move, delete, restore or publish its files. Nothing of
+the request was saved. A person can remove the mark in the application. See
+[Keep a folder read-only for agents](mcp.md#keep-a-folder-read-only-for-agents).
+
+### `read_only_folder_limit`
+
+The workspace has too many marked folders.
+
+A workspace can have 100 marks that people set. A mark that followed a note to
+a new folder does not count, but it counts after you remove the mark that it
+followed. Remove the marks that you do not need, until fewer than 100 are left.
+Then mark the folder again.
+
 ### `stale_head`
 
 The accepted head of a file has moved on.
@@ -297,6 +315,40 @@ services.
 The account keeps as many API keys as it may.
 
 Revoke a key that you do not use.
+
+### `tag_rename_open`
+
+Another rename of a tag is not complete in this workspace.
+
+Go on with that rename or undo it. Then start the new one.
+
+### `tag_rename_limit`
+
+This workspace has as many renames of tags to undo as it may.
+
+A rename leaves this list seven days after it ended. Undo one that you do not
+need, or start the new one later.
+
+### `tag_rename_newer`
+
+A newer rename changed the same tag in the same notes.
+
+Undo the newer rename first. Then undo this one.
+
+### `tag_rename_storage`
+
+The storage is full, and this undo needs more than its rename used.
+
+The notes are much larger now than at the time of the rename. Free some storage,
+or get more. Then go on with the undo. The notes that have the old tag again
+keep it.
+
+### `tags_unread`
+
+The server did not read the tags of each note yet.
+
+This is normal after an update of the server. Wait some seconds, and send the
+request again.
 
 ### `theme_limit`
 

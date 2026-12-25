@@ -31,6 +31,7 @@ import type {
   WelcomeNoteStore,
   WelcomeNoteTransaction,
 } from '@tidynotebook/core';
+import { takeMarks } from '../search-state.ts';
 import { settleSearchWords } from '../search-words.ts';
 import { runSyncCleanup } from '../snapshots.ts';
 import {
@@ -44,7 +45,7 @@ import {
   workspaceStoreInTransaction,
   type TransactionBuilder,
 } from './transaction.ts';
-import type { OpeningRole } from './context.ts';
+import type { OpeningReads } from './context.ts';
 import {
   notePreparation,
   type NotePreparation,
@@ -54,10 +55,15 @@ import {
 import { membershipRepository } from './membership-repository.ts';
 import { dailyNoteSettingsRepository } from './daily-note-settings-repository.ts';
 import { favoritesRepository } from './favorites-repository.ts';
+import { readOnlyFoldersRepository } from './read-only-folders-repository.ts';
 import { createNoteRefresh } from '../note-refresh.ts';
 import { createTagFill } from '../tag-fill.ts';
 import { createWorkspaceTurns } from '../workspace-turns.ts';
 import { tagsRepository } from './tags-repository.ts';
+import {
+  cleanupTagRenames,
+  tagRenamesRepository,
+} from './tag-renames-repository.ts';
 import { templateSettingsRepository } from './template-settings-repository.ts';
 import { notesRepository } from './notes-repository.ts';
 import { historyRepository } from './history-repository.ts';
@@ -146,6 +152,8 @@ export type WorkspaceStoreOptions = {
   readonly preparation?: Partial<PreparationLimits>;
   /** Learns that the read of the stale notes of a workspace, or of one, failed. */
   readonly reportNoteFault?: () => void;
+  /** Learns that a search took too long, so the text index answered. */
+  readonly reportSearchStop?: () => void;
 };
 
 /** The rest between two batches of notes, for the other work of the server. */
@@ -245,7 +253,12 @@ export type WorkspaceStoreHandle = WorkspaceStore &
       oldChanges: number;
     }>;
     /** Brings the words of each workspace up to its notes. */
-    settleSearchWords(): Promise<void>;
+    settleSearchWords(stopped?: () => boolean): Promise<void>;
+    /**
+     * Deletes the renames of a tag that can no longer be undone, with the
+     * undo work of their notes. Returns the number of deleted rows.
+     */
+    cleanupTagRenames(): Promise<number>;
     /**
      * The identity setting of one pooled connection outside a transaction.
      *
@@ -278,7 +291,7 @@ function createTransaction(
   workspaceId: string,
   documents: DocumentService,
   recordRevisionContributors: boolean,
-  openingRole: OpeningRole,
+  opening: OpeningReads,
   prepared: PreparedNotes | null = null,
 ): WorkspaceTransaction {
   const context = {
@@ -287,7 +300,7 @@ function createTransaction(
     actor,
     workspaceId,
     documents,
-    openingRole,
+    ...opening,
     prepared,
   };
   return {
@@ -301,7 +314,9 @@ function createTransaction(
     ...dailyNoteSettingsRepository(context),
     ...templateSettingsRepository(context),
     ...favoritesRepository(context),
+    ...readOnlyFoldersRepository(context),
     ...tagsRepository(context),
+    tagRenames: () => tagRenamesRepository(context),
     ...notesRepository(context),
     ...historyRepository(context),
     ...trashRepository(context),
@@ -328,7 +343,7 @@ export function workspaceTransactions(
           workspaceId,
           run,
           options,
-          (client, db, transactionActor, scope, openingRole) =>
+          (client, db, transactionActor, scope, opening) =>
             createTransaction(
               client,
               db,
@@ -336,7 +351,7 @@ export function workspaceTransactions(
               scope,
               documents,
               recordRevisionContributors,
-              openingRole,
+              opening,
               prepared,
             ),
         );
@@ -374,7 +389,7 @@ function preparingStore(
               ? run(reads)
               : null,
           stableRead,
-          (client, db, transactionActor, scope, openingRole) => ({
+          (client, db, transactionActor, scope, opening) => ({
             client,
             db,
             tx: createTransaction(
@@ -384,7 +399,7 @@ function preparingStore(
               scope,
               documents,
               recordRevisionContributors,
-              openingRole,
+              opening,
             ),
           }),
         ),
@@ -421,7 +436,11 @@ function noteWork<Content extends WorkspaceStore>(
   pool: pg.Pool,
   documents: DocumentService,
   content: Content,
-  { recordRevisionContributors, reportNoteFault }: WorkspaceStoreOptions,
+  {
+    recordRevisionContributors,
+    reportNoteFault,
+    reportSearchStop,
+  }: WorkspaceStoreOptions,
 ): {
   readonly served: Content & TagFill;
   readonly stop: () => Promise<void>;
@@ -440,7 +459,9 @@ function noteWork<Content extends WorkspaceStore>(
       ...content,
       async transact(actor, workspaceId, run, options) {
         const value = await content.transact(actor, workspaceId, run, options);
-        void refreshNotes(actor, workspaceId);
+        const { stopped, stale } = takeMarks(workspaceId);
+        if (stopped) reportSearchStop?.();
+        void refreshNotes(actor, workspaceId, stale);
         return value;
       },
       fillTags,
@@ -516,7 +537,7 @@ export function openWorkspaceStore(
         db,
         transactionActor,
         scope,
-        openingRole,
+        opening,
       ) => {
         const tx = createTransaction(
           client,
@@ -525,7 +546,7 @@ export function openWorkspaceStore(
           scope,
           documents,
           recordRevisionContributors,
-          openingRole,
+          opening,
         );
         const content = workspaceStoreInTransaction(
           documents,
@@ -614,9 +635,8 @@ export function openWorkspaceStore(
       return reportPublication(pool, report);
     },
 
-    async cleanupPublications(cutoff: Date): Promise<PublicationCleanupResult> {
-      return withClient((client) => runPublicationCleanup(client, cutoff));
-    },
+    cleanupPublications: (cutoff) =>
+      withClient((client) => runPublicationCleanup(client, cutoff)),
 
     async probePublicationWrite(): Promise<string> {
       return probePublicationWrite(pool, {
@@ -629,7 +649,8 @@ export function openWorkspaceStore(
     },
 
     cleanupSync: (now) => withClient((client) => runSyncCleanup(client, now)),
-    settleSearchWords: () => settleSearchWords(withClient),
+    settleSearchWords: (stopped) => settleSearchWords(withClient, stopped),
+    cleanupTagRenames: () => cleanupTagRenames(withClient),
 
     async readPooledIdentity(): Promise<string | null> {
       const client = await pool.connect();

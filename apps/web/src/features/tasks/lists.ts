@@ -43,6 +43,34 @@ export function taskDestination(
   return taskLists.find(({ id }) => id === destination);
 }
 
+/** Whether a list of open tasks holds the task. */
+function isInList(
+  list: Exclude<TaskListId, 'completed'>,
+  task: Task,
+  account: string,
+  now: number,
+  zoneOf: (task: Task) => string,
+) {
+  if (task.trashedAt || task.state !== 'open') return false;
+  if (list === 'assigned-to-me') return task.assigneeId === account;
+  if (list === 'assigned-to-others')
+    return task.assigneeId !== null && task.assigneeId !== account;
+  return taskDeadlineList(task, now, zoneOf(task)) === list;
+}
+
+/** The number of rows of a list, which needs no order. */
+export const countForList = (
+  list: Exclude<TaskListId, 'completed'>,
+  tasks: readonly Task[],
+  account: string,
+  now: number,
+  zoneOf: (task: Task) => string,
+) =>
+  tasks.reduce(
+    (count, task) => count + Number(isInList(list, task, account, now, zoneOf)),
+    0,
+  );
+
 export function rowsForList(
   list: TaskListId,
   tasks: readonly Task[],
@@ -68,13 +96,7 @@ export function rowsForList(
       );
   }
   return tasks
-    .filter((task) => {
-      if (task.trashedAt || task.state !== 'open') return false;
-      if (list === 'assigned-to-me') return task.assigneeId === account;
-      if (list === 'assigned-to-others')
-        return task.assigneeId !== null && task.assigneeId !== account;
-      return taskDeadlineList(task, now, zoneOf(task)) === list;
-    })
+    .filter((task) => isInList(list, task, account, now, zoneOf))
     .sort((a, b) => compareTasks(a, b, sort))
     .map((task) => ({ task }));
 }

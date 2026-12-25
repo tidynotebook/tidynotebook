@@ -700,7 +700,7 @@ function HistoryDetail({
                                 className="min-w-0 overflow-hidden text-secondary text-muted"
                               >
                                 <span className="truncate">
-                                  {rowReading(change, item.merged)}
+                                  {rowReading(change, item)}
                                 </span>
                                 <RevisionWriters
                                   revision={item}

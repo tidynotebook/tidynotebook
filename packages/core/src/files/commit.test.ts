@@ -73,6 +73,10 @@ class FakeWorkspace {
 /** Builds the store port over one fake workspace. */
 function fakeStore(state: FakeWorkspace): WorkspaceStore {
   const transaction = (actor: Actor): WorkspaceTransaction => ({
+    readOnlyFolders: () => Promise.resolve([]),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
+    filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');
     },
@@ -92,6 +96,9 @@ function fakeStore(state: FakeWorkspace): WorkspaceStore {
     isAcceptedRevision: () => Promise.resolve(false),
     role: () => Promise.resolve(state.roles.get(actor.accountId) ?? null),
     archiveImports: () => {
+      throw new Error('No archive import is expected.');
+    },
+    tagRenames: () => {
       throw new Error('No archive import is expected.');
     },
     receipt: (mutationId: string, id: string) =>

@@ -1153,7 +1153,7 @@ export type ContentInput = MarkdownContentInput | AttachmentContentInput;
 export type ControlRevision = number;
 
 /**
- * The identifiers, the path, and the first content of a new file.
+ * The identifiers, the path, and the first content of a new file. Give either `text` or `document`.
  */
 export type CreateFileInput = {
     /**
@@ -1177,9 +1177,13 @@ export type CreateFileInput = {
      */
     path: FilePath;
     /**
+     * The Markdown of the note, for a program that keeps no document of its own.
+     */
+    text?: MarkdownText;
+    /**
      * The document work of the first revision. A new note starts on the device that creates it, so the save carries the whole document.
      */
-    document: DocumentSave;
+    document?: DocumentSave;
     /**
      * Name of this checkpoint, or null.
      */
@@ -1302,9 +1306,9 @@ export type DeleteFileInput = {
      */
     message?: CheckpointMessage;
     /**
-     * What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw.
+     * What the device had seen of the document when it deleted the note. The save carries no update. The workspace refuses the deletion when the state does not cover the text work that the note holds, so a deletion never hides an edit that the device never saw. A program that keeps no document leaves it out, and the entity tag of the request states what it saw.
      */
-    document: DocumentSave;
+    document?: DocumentSave;
 };
 
 /**
@@ -2338,7 +2342,7 @@ export type MarkdownContentInput = {
 };
 
 /**
- * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization.
+ * The Markdown source of one revision. It is stored and returned exactly as it was written, without normalization. A note holds at most 1048576 bytes in UTF-8, so a text with other than ASCII characters is smaller.
  */
 export type MarkdownText = string;
 
@@ -3229,6 +3233,41 @@ export type PurgedFiles = {
 
 export type PushKey = {
     publicKey: string | null;
+};
+
+/**
+ * One folder that apps can only read.
+ */
+export type ReadOnlyFolder = {
+    /**
+     * The stored path of the folder.
+     */
+    path: string;
+    /**
+     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed.
+     */
+    movedFrom: string | null;
+};
+
+/**
+ * One folder that apps can only read.
+ */
+export type ReadOnlyFolderInput = {
+    /**
+     * The path of the folder, without a slash at the start or the end. The folder can be empty.
+     */
+    path: string;
+    /**
+     * The former path of a folder that has a mark. Its mark goes to the new path. When the former path has no mark, nothing changes. When it holds a file, also in Trash, both paths have a mark after the request.
+     */
+    movedFrom?: string;
+};
+
+/**
+ * The folders of one workspace that apps can only read.
+ */
+export type ReadOnlyFolders = {
+    folders: Array<ReadOnlyFolder>;
 };
 
 /**
@@ -4127,6 +4166,182 @@ export type TagList = {
 };
 
 /**
+ * One rename of a tag in all notes. Each note counts in one of the five numbers.
+ */
+export type TagRename = {
+    readonly renameId: Uuid;
+    /**
+     * The old name, with no number sign.
+     */
+    readonly from: string;
+    /**
+     * The new name, with no number sign.
+     */
+    readonly to: string;
+    /**
+     * renaming and undoing have notes left, so send the next step. renamed and undone are complete.
+     */
+    readonly state: 'renaming' | 'renamed' | 'undoing' | 'undone';
+    /**
+     * Instant at which the rename started.
+     */
+    readonly startedAt: string;
+    /**
+     * Instant after which the rename and its undo are deleted.
+     */
+    readonly undoUntil: string;
+    /**
+     * Notes that the rename did not read yet.
+     */
+    readonly waiting: number;
+    /**
+     * Notes that have the new name.
+     */
+    readonly renamed: number;
+    /**
+     * Notes that the rename did not change.
+     */
+    readonly kept: number;
+    /**
+     * Notes that have the old name again.
+     */
+    readonly undone: number;
+    /**
+     * Notes that keep the new name after the undo.
+     */
+    readonly notUndone: number;
+};
+
+/**
+ * One line of a note before and after the rename.
+ */
+export type TagRenameExample = {
+    readonly fileId: Uuid;
+    readonly path: FilePath;
+    /**
+     * The line as it is now.
+     */
+    readonly before: string;
+    /**
+     * The line after the rename.
+     */
+    readonly after: string;
+};
+
+/**
+ * The renames of a workspace that can be undone, the newest first.
+ */
+export type TagRenameList = {
+    readonly renames: Array<TagRename>;
+};
+
+/**
+ * The name of a tag, with or without its number sign.
+ */
+export type TagRenameName = string;
+
+/**
+ * One note that is not changed in all its places.
+ */
+export type TagRenameNote = {
+    readonly fileId: Uuid;
+    readonly path: FilePath;
+    /**
+     * renamed: the note changed in a part of its places. kept: the rename did not change the note. left: the undo did not change the note back.
+     */
+    readonly state: 'renamed' | 'kept' | 'left';
+    readonly reason: TagRenameReason;
+};
+
+/**
+ * The notes of a rename that are not changed in all their places.
+ */
+export type TagRenameNoteList = {
+    readonly notes: Array<TagRenameNote>;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+};
+
+/**
+ * What the rename would do with the notes of this page. Read each page, and add the numbers of notes and places.
+ */
+export type TagRenamePreview = {
+    /**
+     * How many live notes of the workspace have tags that the server did not read yet. A rename starts only at 0. Send the request again later.
+     */
+    readonly notesToRead: number;
+    /**
+     * Whether a note has the new tag already. The two tags then become one.
+     */
+    readonly exists: boolean;
+    /**
+     * Notes of this page that would change.
+     */
+    readonly notes: number;
+    /**
+     * Places that would change in these notes.
+     */
+    readonly places: number;
+    /**
+     * Notes that this page read. With left of the first page, this is the number of notes that the rename reads.
+     */
+    readonly read: number;
+    /**
+     * Notes that later pages read.
+     */
+    readonly left: number;
+    readonly examples: Array<TagRenameExample>;
+    readonly exceptions: Array<TagRenameNote>;
+    /**
+     * The bytes that the rename and its undo store. Only the first page has this number.
+     */
+    readonly storageBytes: number | null;
+    /**
+     * Whether the owner of the workspace has room for these bytes. A rename starts only with room, and its undo is possible without it. Only the first page has this value.
+     */
+    readonly enoughStorage: boolean | null;
+    /**
+     * The position for the next page, or null at the end of the list.
+     */
+    readonly nextCursor: string | null;
+};
+
+/**
+ * Why a note, or a part of it, stays as it is. too-long: a tag below the renamed one would get too long. unclear: the new text would not read as the new tag. front-matter: the property tags names the tag in a form that the server does not read, or the old or the new name has only one character there. too-many: the note has more than 1000 places. in-trash: the note is in Trash. changed: the note changed after the rename, by a person or by another rename, so that the saved undo does not fit it any more. busy: other saves of the note came first each time. read-only: an app sent the step, and apps can only read the folder of the note. refused: the workspace does not accept the new text.
+ */
+export type TagRenameReason = 'too-long' | 'unclear' | 'front-matter' | 'too-many' | 'in-trash' | 'changed' | 'busy' | 'read-only' | 'refused';
+
+/**
+ * The rename to start.
+ */
+export type TagRenameStart = {
+    /**
+     * A new identifier from the client. The same request with the same identifier starts no second rename.
+     */
+    renameId: Uuid;
+    /**
+     * The tag to rename. Each tag below it moves along.
+     */
+    from: TagRenameName;
+    /**
+     * The new name of the tag.
+     */
+    to: TagRenameName;
+};
+
+/**
+ * The next step of a rename.
+ */
+export type TagRenameStep = {
+    /**
+     * rename goes on with the rename. undo puts the old name back, and the rename then cannot go on.
+     */
+    action: 'rename' | 'undo';
+};
+
+/**
  * One live note that has the requested tag or a tag below it.
  */
 export type TaggedNote = {
@@ -4492,7 +4707,7 @@ export type UnlockPublishedLinkInput = {
 };
 
 /**
- * The identifiers and the new content or path of a file.
+ * The identifiers and the new content or path of a file. New content is either `text` or `document`.
  */
 export type UpdateFileInput = {
     /**
@@ -4508,11 +4723,15 @@ export type UpdateFileInput = {
      */
     deviceId: DeviceId;
     /**
-     * New path of the file. The path of the expected head is kept when this member is absent.
+     * New path of the file. The path of the expected head is kept when this member is absent. When the note moves to another folder, the server corrects its relative links, also those in `text`.
      */
     path?: FilePath;
     /**
-     * The document work of this save. The text of the expected head is kept when this member is absent, which is how a plain rename is written.
+     * The whole new Markdown of the note, for a program that keeps no document of its own. The server writes only the parts that differ from the expected head. The text of the head is kept when `text` and `document` are absent, which is how a plain rename is written.
+     */
+    text?: MarkdownText;
+    /**
+     * The document work of this save.
      */
     document?: DocumentSave;
     /**
@@ -6062,9 +6281,19 @@ export type SyncCursorMark2 = SyncCursorMark;
 export type ExportPart = string;
 
 /**
+ * Identifier of the rename that the operation acts on.
+ */
+export type RenameId = Uuid;
+
+/**
  * The account whose favorites the device means. The request is refused when the session belongs to another account.
  */
 export type FavoritesAccount = Uuid;
+
+/**
+ * The stored path of the marked folder.
+ */
+export type ReadOnlyFolderPath = string;
 
 /**
  * The note of a folder link that the page shows. Leave it out to read the list of every note that the link opens. A link over one note opens that note, so it needs no value here.
@@ -6135,6 +6364,11 @@ export type TemplateSettingsUpdate = TemplateSettingsInput;
  * The changes to apply to the favorites of the signed in member.
  */
 export type FavoriteChanges2 = FavoriteChanges;
+
+/**
+ * The folder to mark.
+ */
+export type ReadOnlyFolderInput2 = ReadOnlyFolderInput;
 
 /**
  * The name to give the workspace.
@@ -6317,6 +6551,16 @@ export type Consent = ConsentInput;
 export type HostedPlanWrite2 = HostedPlanWriteWritable;
 
 /**
+ * The rename to start.
+ */
+export type TagRenameStart2 = TagRenameStart;
+
+/**
+ * The next step of the rename.
+ */
+export type TagRenameStep2 = TagRenameStep;
+
+/**
  * The password of the published link, as its page form sends it.
  */
 export type PublishedPasswordForm = PublishedPasswordFormInput;
@@ -6400,7 +6644,7 @@ export type GetRootMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6457,7 +6701,7 @@ export type GetMcpMetadataErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6520,7 +6764,7 @@ export type GetAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6567,7 +6811,7 @@ export type ListConnectedAppsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6623,7 +6867,7 @@ export type RevokeConnectedAppErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6688,7 +6932,7 @@ export type ListConnectedAppChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6746,11 +6990,11 @@ export type AcceptLegalDocumentsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -6805,7 +7049,7 @@ export type ListApiKeysErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6855,11 +7099,11 @@ export type CreateApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -6923,7 +7167,7 @@ export type RevokeApiKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -6978,7 +7222,7 @@ export type ListNotificationChannelsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7032,7 +7276,7 @@ export type CreateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7094,7 +7338,7 @@ export type RegisterPushChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7157,7 +7401,7 @@ export type GetPushKeyErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7211,7 +7455,7 @@ export type TestNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7279,7 +7523,7 @@ export type DeleteNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7342,7 +7586,7 @@ export type UpdateNotificationChannelErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7405,7 +7649,7 @@ export type GetHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7463,7 +7707,7 @@ export type OpenAccountPortalErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7530,7 +7774,7 @@ export type UpdatePreferencesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7592,7 +7836,7 @@ export type RemoveOwnAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7655,7 +7899,7 @@ export type ListSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7702,7 +7946,7 @@ export type RevokeOtherSessionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7754,7 +7998,7 @@ export type RevokeSessionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7808,7 +8052,7 @@ export type ImportThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7876,7 +8120,7 @@ export type DeleteThemeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -7936,7 +8180,7 @@ export type ListMyWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8052,7 +8296,7 @@ export type DeclineWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8107,7 +8351,7 @@ export type ListAccountsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8163,7 +8407,7 @@ export type RemoveAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -8230,7 +8474,7 @@ export type UpdateAccountErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9009,7 +9253,7 @@ export type UpdateProfileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9110,7 +9354,7 @@ export type IngestClientBatchErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9175,7 +9419,7 @@ export type GetInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9229,7 +9473,7 @@ export type UpdateInstallationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9301,7 +9545,7 @@ export type RemoveLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9361,7 +9605,7 @@ export type GetLegalDocumentSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9420,7 +9664,7 @@ export type UpdateLegalDocumentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9487,7 +9731,7 @@ export type RemoveMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9545,7 +9789,7 @@ export type UpdateMailSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9608,7 +9852,7 @@ export type SendTestMessageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9663,7 +9907,7 @@ export type ListInvitationsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9717,7 +9961,7 @@ export type CreateInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -9789,7 +10033,7 @@ export type RevokeInvitationErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10157,7 +10401,7 @@ export type SetOperatorAccountControlsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10232,7 +10476,7 @@ export type SetOperatorHostedPlanErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10765,7 +11009,7 @@ export type RegisterAccountErrors = {
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -10814,7 +11058,7 @@ export type GetSignUpChallengeErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -10910,11 +11154,11 @@ export type SignUpAccountErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -11139,7 +11383,7 @@ export type ListReportsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11195,7 +11439,7 @@ export type DismissReportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11255,7 +11499,7 @@ export type TakeDownReportedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11389,7 +11633,7 @@ export type CreateOwnerErrors = {
      */
     400: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11459,7 +11703,7 @@ export type OpenSyncNoticesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11545,7 +11789,7 @@ export type ListWorkspacesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11595,7 +11839,7 @@ export type CreateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11667,7 +11911,7 @@ export type DeleteWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11730,7 +11974,7 @@ export type UpdateWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11798,7 +12042,7 @@ export type ReadWorkspaceAccessErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11857,7 +12101,7 @@ export type UploadAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11948,7 +12192,7 @@ export type FinalizeAttachmentErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -11956,7 +12200,7 @@ export type FinalizeAttachmentErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12040,7 +12284,7 @@ export type GetAttachmentRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12121,7 +12365,7 @@ export type ListWorkspaceChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12211,7 +12455,7 @@ export type CommitChangesetErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12219,7 +12463,7 @@ export type CommitChangesetErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12295,7 +12539,7 @@ export type GetDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12358,7 +12602,7 @@ export type UpdateDailyNoteSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12435,7 +12679,7 @@ export type ExportWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12443,7 +12687,7 @@ export type ExportWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12508,7 +12752,7 @@ export type InspectWorkspaceExportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12516,7 +12760,7 @@ export type InspectWorkspaceExportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12579,7 +12823,7 @@ export type ListFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12647,7 +12891,7 @@ export type ChangeFavoritesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12744,7 +12988,7 @@ export type ListFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12807,7 +13051,7 @@ export type CreateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12815,7 +13059,7 @@ export type CreateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -12902,7 +13146,7 @@ export type DeleteFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -12910,7 +13154,7 @@ export type DeleteFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13003,7 +13247,7 @@ export type GetFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13078,7 +13322,7 @@ export type UpdateFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13086,7 +13330,7 @@ export type UpdateFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13179,7 +13423,7 @@ export type ListBacklinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13243,7 +13487,7 @@ export type ExportNoteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13324,7 +13568,7 @@ export type ListHistoryErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13395,7 +13639,7 @@ export type RestoreRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13403,7 +13647,7 @@ export type RestoreRevisionErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13482,7 +13726,7 @@ export type UpdateWorkspaceIconErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13553,7 +13797,7 @@ export type StartWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13633,7 +13877,7 @@ export type AbortWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13697,7 +13941,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13705,7 +13949,7 @@ export type CompleteWorkspaceImportErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -13788,7 +14032,7 @@ export type SendWorkspaceImportPartErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -13864,7 +14108,7 @@ export type ListWorkspaceInvitesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14073,7 +14317,7 @@ export type RevokeWorkspaceInviteErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14137,7 +14381,7 @@ export type ReadWorkspaceInviteLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14202,7 +14446,7 @@ export type ListWorkspaceMembersErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14266,7 +14510,7 @@ export type RemoveWorkspaceMemberErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14333,7 +14577,7 @@ export type UpdateWorkspaceMemberRoleErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14401,7 +14645,7 @@ export type LeaveWorkspaceErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14474,7 +14718,7 @@ export type GetMutationReceiptErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14538,7 +14782,7 @@ export type ListPublishedLinksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14601,7 +14845,7 @@ export type CreatePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14677,7 +14921,7 @@ export type RevokePublishedLinkErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14740,11 +14984,11 @@ export type PurgeFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -14815,7 +15059,7 @@ export type PreviewPurgeErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14855,6 +15099,210 @@ export type PreviewPurgeResponses = {
 
 export type PreviewPurgeResponse = PreviewPurgeResponses[keyof PreviewPurgeResponses];
 
+export type RemoveReadOnlyFolderData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query: {
+        /**
+         * The stored path of the marked folder.
+         */
+        path: string;
+    };
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type RemoveReadOnlyFolderErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type RemoveReadOnlyFolderError = RemoveReadOnlyFolderErrors[keyof RemoveReadOnlyFolderErrors];
+
+export type RemoveReadOnlyFolderResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type RemoveReadOnlyFolderResponse = RemoveReadOnlyFolderResponses[keyof RemoveReadOnlyFolderResponses];
+
+export type ListReadOnlyFoldersData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type ListReadOnlyFoldersErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListReadOnlyFoldersError = ListReadOnlyFoldersErrors[keyof ListReadOnlyFoldersErrors];
+
+export type ListReadOnlyFoldersResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type ListReadOnlyFoldersResponse = ListReadOnlyFoldersResponses[keyof ListReadOnlyFoldersResponses];
+
+export type AddReadOnlyFolderData = {
+    /**
+     * The folder to mark.
+     */
+    body: ReadOnlyFolderInput2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/read-only-folders';
+};
+
+export type AddReadOnlyFolderErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * People marked 100 or more folders in the workspace. The code is read_only_folder_limit.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type AddReadOnlyFolderError = AddReadOnlyFolderErrors[keyof AddReadOnlyFolderErrors];
+
+export type AddReadOnlyFolderResponses = {
+    /**
+     * The folders of the workspace that apps can only read.
+     */
+    200: ReadOnlyFolders;
+};
+
+export type AddReadOnlyFolderResponse = AddReadOnlyFolderResponses[keyof AddReadOnlyFolderResponses];
+
 export type GetRevisionData = {
     body?: never;
     headers?: {
@@ -14892,7 +15340,7 @@ export type GetRevisionErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -14961,7 +15409,7 @@ export type SearchFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15038,7 +15486,7 @@ export type GetChangesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15111,7 +15559,7 @@ export type GetSnapshotRevisionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15178,7 +15626,7 @@ export type StartSnapshotErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15267,7 +15715,7 @@ export type GetSnapshotPageErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15307,6 +15755,297 @@ export type GetSnapshotPageResponses = {
 
 export type GetSnapshotPageResponse = GetSnapshotPageResponses[keyof GetSnapshotPageResponses];
 
+export type ListTagRenamesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames';
+};
+
+export type ListTagRenamesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTagRenamesError = ListTagRenamesErrors[keyof ListTagRenamesErrors];
+
+export type ListTagRenamesResponses = {
+    /**
+     * The renames of a tag in this workspace.
+     */
+    200: TagRenameList;
+};
+
+export type ListTagRenamesResponse = ListTagRenamesResponses[keyof ListTagRenamesResponses];
+
+export type StartTagRenameData = {
+    /**
+     * The rename to start.
+     */
+    body: TagRenameStart2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames';
+};
+
+export type StartTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type StartTagRenameError = StartTagRenameErrors[keyof StartTagRenameErrors];
+
+export type StartTagRenameResponses = {
+    /**
+     * The rename after the request.
+     */
+    200: TagRename;
+};
+
+export type StartTagRenameResponse = StartTagRenameResponses[keyof StartTagRenameResponses];
+
+export type ListTagRenameNotesData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the rename that the operation acts on.
+         */
+        renameId: Uuid;
+    };
+    query?: {
+        /**
+         * The opaque cursor from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/notes';
+};
+
+export type ListTagRenameNotesErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type ListTagRenameNotesError = ListTagRenameNotesErrors[keyof ListTagRenameNotesErrors];
+
+export type ListTagRenameNotesResponses = {
+    /**
+     * Notes that a rename or its undo did not change completely.
+     */
+    200: TagRenameNoteList;
+};
+
+export type ListTagRenameNotesResponse = ListTagRenameNotesResponses[keyof ListTagRenameNotesResponses];
+
+export type StepTagRenameData = {
+    /**
+     * The next step of the rename.
+     */
+    body: TagRenameStep2;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+        /**
+         * Identifier of the rename that the operation acts on.
+         */
+        renameId: Uuid;
+    };
+    query?: never;
+    url: '/api/workspaces/{workspaceId}/tag-renames/{renameId}/steps';
+};
+
+export type StepTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
+     */
+    409: ProblemDetails;
+    /**
+     * The request body is larger than the configured limit. A save of a note adds document_too_large, which means that the update or the document it would produce passes a bound of the workspace. The work stays on the device, which offers recovery rather than sending the same bytes again.
+     */
+    413: ProblemDetails;
+    /**
+     * The request media type is not supported.
+     */
+    415: ProblemDetails;
+    /**
+     * The request is well formed but its content cannot be accepted. The code names the reason: invalid_path, invalid_graph, invalid_content, or too_many_files. A save of a note adds document_malformed for bytes that are not an update, document_dependency_missing for work that names an insertion or a deletion the document lacks, and document_unsupported for work that writes anything other than the text of the note, and unrenderable_note for a note over a limit of the Markdown grammar, with the limit in noteRefusal. Each of them leaves the accepted state exactly as it was.
+     */
+    422: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type StepTagRenameError = StepTagRenameErrors[keyof StepTagRenameErrors];
+
+export type StepTagRenameResponses = {
+    /**
+     * The rename after the request.
+     */
+    200: TagRename;
+};
+
+export type StepTagRenameResponse = StepTagRenameResponses[keyof StepTagRenameResponses];
+
 export type ListTagsData = {
     body?: never;
     headers?: {
@@ -15344,7 +16083,7 @@ export type ListTagsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15417,7 +16156,7 @@ export type ListTaggedNotesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15448,6 +16187,79 @@ export type ListTaggedNotesResponses = {
 };
 
 export type ListTaggedNotesResponse = ListTaggedNotesResponses[keyof ListTaggedNotesResponses];
+
+export type PreviewTagRenameData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional caller supplied correlation identifier. The server echoes the value and generates a UUID when the header is absent. A value outside the pattern below is rejected with a 400 problem.
+         */
+        'x-request-id'?: string;
+    };
+    path: {
+        /**
+         * Identifier of the workspace that the operation acts on.
+         */
+        workspaceId: Uuid;
+    };
+    query: {
+        /**
+         * The tag to rename.
+         */
+        from: TagRenameName;
+        /**
+         * The new name of the tag.
+         */
+        to: TagRenameName;
+        /**
+         * The opaque cursor from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/api/workspaces/{workspaceId}/tags/rename-preview';
+};
+
+export type PreviewTagRenameErrors = {
+    /**
+     * The request did not match the contract.
+     */
+    400: ProblemDetails;
+    /**
+     * The request carries no usable session.
+     */
+    401: ProblemDetails;
+    /**
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
+     */
+    403: ProblemDetails;
+    /**
+     * The requested resource does not exist.
+     */
+    404: ProblemDetails;
+    /**
+     * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
+     */
+    423: ProblemDetails;
+    /**
+     * The service failed to complete the request.
+     */
+    500: ProblemDetails;
+    /**
+     * A storage dependency is temporarily unavailable. The problem code is storage_unavailable.
+     */
+    503: ProblemDetails;
+};
+
+export type PreviewTagRenameError = PreviewTagRenameErrors[keyof PreviewTagRenameErrors];
+
+export type PreviewTagRenameResponses = {
+    /**
+     * A part of the preview of a rename.
+     */
+    200: TagRenamePreview;
+};
+
+export type PreviewTagRenameResponse = PreviewTagRenameResponses[keyof PreviewTagRenameResponses];
 
 export type ListTasksData = {
     body?: never;
@@ -15526,7 +16338,7 @@ export type ListTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15534,7 +16346,7 @@ export type ListTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15597,7 +16409,7 @@ export type CreateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15605,7 +16417,7 @@ export type CreateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15682,7 +16494,7 @@ export type ListTaskAssigneesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15761,7 +16573,7 @@ export type MutateTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15844,7 +16656,7 @@ export type ListCompletionsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15852,7 +16664,7 @@ export type ListCompletionsErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15917,7 +16729,7 @@ export type CountTasksErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15925,7 +16737,7 @@ export type CountTasksErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -15988,7 +16800,7 @@ export type EmptyTaskTrashErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -15996,7 +16808,7 @@ export type EmptyTaskTrashErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16068,7 +16880,7 @@ export type GetTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16076,7 +16888,7 @@ export type GetTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16143,7 +16955,7 @@ export type UpdateTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16151,7 +16963,7 @@ export type UpdateTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16226,7 +17038,7 @@ export type CompleteTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16234,7 +17046,7 @@ export type CompleteTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16309,7 +17121,7 @@ export type PurgeTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16317,7 +17129,7 @@ export type PurgeTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16392,7 +17204,7 @@ export type ReopenTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16400,7 +17212,7 @@ export type ReopenTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16475,7 +17287,7 @@ export type RestoreTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16483,7 +17295,7 @@ export type RestoreTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16558,7 +17370,7 @@ export type TrashTaskErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16566,7 +17378,7 @@ export type TrashTaskErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**
@@ -16634,7 +17446,7 @@ export type GetTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16697,7 +17509,7 @@ export type UpdateTemplateSettingsErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16790,7 +17602,7 @@ export type ListDeletedFilesErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16857,7 +17669,7 @@ export type RestoreFileErrors = {
      */
     401: ProblemDetails;
     /**
-     * The actor may not perform this operation.
+     * The actor may not perform this operation. The code read_only_folder means that a file is in a folder that apps can only read, and then nothing of the request was saved.
      */
     403: ProblemDetails;
     /**
@@ -16865,7 +17677,7 @@ export type RestoreFileErrors = {
      */
     404: ProblemDetails;
     /**
-     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again.
+     * The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.
      */
     409: ProblemDetails;
     /**

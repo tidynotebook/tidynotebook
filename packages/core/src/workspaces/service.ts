@@ -13,7 +13,7 @@
  */
 import { changedTaskPreferences } from '../tasks/preferences.ts';
 import type { Action, Actor, Role } from '../identity/actor.ts';
-import { actionsForRole, authorize } from '../identity/actor.ts';
+import { actionsForRole, actsAsApp, authorize } from '../identity/actor.ts';
 import type { ControlStanding } from '../identity/controls.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import { pageSize } from '../files/read.ts';
@@ -225,6 +225,8 @@ export function deleteWorkspace(
     const allowed = permit(actor, workspaceId, role, 'purge');
     if (!allowed.ok) return fail<void>(allowed.error.code);
     if (role !== 'owner') return fail<void>('forbidden');
+    if (actsAsApp(actor) && (await tx.hasReadOnlyFolder()))
+      return fail<void>('read_only_folder');
     // The count is read here and not before the transaction opened, because
     // this transaction holds the workspace lock. Two tabs that each delete one
     // of the last two workspaces are therefore ordered, and the second one

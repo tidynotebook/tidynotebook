@@ -6,10 +6,10 @@
 import {
   nameWords,
   queryParts,
+  typingErrors,
   type NameWords,
   type NoteSignals,
 } from '@tidynotebook/core';
-import { typingErrors } from '@tidynotebook/sync';
 import type { PaletteAction, PaletteNote } from './palette-items.ts';
 
 /**

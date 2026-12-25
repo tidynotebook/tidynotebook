@@ -51,6 +51,7 @@ export function TaskAddLine({ page }: { page: TaskListModel }) {
       }
       close={add.close}
       save={page.create}
+      keep={page.commands.create}
     />
   );
 }
