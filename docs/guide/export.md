@@ -81,7 +81,8 @@ file. You can choose more than one. The app also does this:
 - It puts the notes of each file in a folder with the name of that file.
 - It keeps the text styles, underlines, highlights, lists, tables, blocks of
   code, pictures and tags.
-- It changes the tasks of Evernote to checkboxes, at their place in the note.
+- It keeps checkboxes, and changes tasks to checkboxes at their place in the
+  note.
 - It changes a link to another note to a link that works here, when you import
   the two notes together and only one note has that title.
 - It writes in the properties of the note the days when you made and changed it,
