@@ -2442,7 +2442,7 @@ export const getSnapshotPage = <ThrowOnError extends boolean = false>(options: O
 /**
  * List the tags of the live notes in a workspace.
  *
- * Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. To read more than one page, pass nextCursor as cursor.
+ * Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. The index keeps at most 200 tags of one note, with the levels above them, and the list leaves out the others. To read more than one page, pass nextCursor as cursor.
  */
 export const listTags = <ThrowOnError extends boolean = false>(options: Options<ListTagsData, ThrowOnError>): RequestResult<ListTagsResponses, ListTagsErrors, ThrowOnError> => (options.client ?? client).get<ListTagsResponses, ListTagsErrors, ThrowOnError>({
     security: [{

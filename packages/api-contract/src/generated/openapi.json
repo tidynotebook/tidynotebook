@@ -8447,7 +8447,7 @@
       "get": {
         "operationId": "listTags",
         "summary": "List the tags of the live notes in a workspace.",
-        "description": "Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. To read more than one page, pass nextCursor as cursor.",
+        "description": "Lists each tag of the accepted live notes with the number of notes that have it. A note with the tag area/topic also counts for area, so each level of a tag is a tag of the list. The case of a letter makes no difference between two tags. The index keeps at most 200 tags of one note, with the levels above them, and the list leaves out the others. To read more than one page, pass nextCursor as cursor.",
         "tags": [
           "files"
         ],
@@ -22291,7 +22291,7 @@
             "type": "integer",
             "readOnly": true,
             "minimum": 0,
-            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes. Wait for 0 before you rely on a tag or a note that is not in the answer."
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
           }
         }
       },
@@ -22362,7 +22362,7 @@
             "type": "integer",
             "readOnly": true,
             "minimum": 0,
-            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes. Wait for 0 before you rely on a tag or a note that is not in the answer."
+            "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
           }
         }
       },
