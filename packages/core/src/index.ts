@@ -771,7 +771,6 @@ export {
   type TaskOutcome,
 } from './tasks/commands.ts';
 export * from './tasks/lifecycle.ts';
-export { stepLine } from './tasks/steps.ts';
 export * from './tasks/complete.ts';
 export {
   taskDueState,
