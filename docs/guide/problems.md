@@ -44,6 +44,9 @@ The request carries no usable session or token.
 
 Send your [API key](api.md) again. If it is too old or revoked, make a new one.
 
+Some requests about accounts and the server need a signed-in person and take no key.
+Do these in **Settings**.
+
 ### `forbidden`
 
 The actor may not perform this operation.
@@ -172,6 +175,14 @@ The snapshot expired or the cursor predates the retained window. Start a fresh
 snapshot.
 
 Your cursor is too old. Read the full list again, and use the new cursor.
+
+### `history_replaced`
+
+The server no longer has the history of this cursor.
+
+The server was restored from a backup, and your cursor is newer than that
+backup. Read the full list again, and use the new cursor. Keep the changes that
+you did not send.
 
 ## Sync
 

@@ -1,5 +1,5 @@
 /**
- * The whole-file actions of the local store: move and trash.
+ * The whole-file actions of the local store: move, trash and restore.
  *
  * The path and the deletion state of a note live on every working copy of that
  * note: the accepted row, each checkpoint, and each draft carry both. An action
@@ -12,9 +12,7 @@
  * brought to the same state, keeping its text and its sequence. Either the
  * whole set is written or nothing is.
  */
-import { deletionSave } from './documents.ts';
-import { contentDigest } from '@tidynotebook/core';
-import type { ChangesetInput } from '@tidynotebook/core';
+import { contentDigest, type ChangesetInput } from '@tidynotebook/core';
 import {
   LocalStorageError,
   type FileMove,
@@ -28,6 +26,7 @@ import {
   type FileRow,
 } from '../database.ts';
 import { validateAcceptedFile, validateCheckpoint } from '../migrations.ts';
+import { restoreFile, saveOfAction, type ReadDeletion } from './restore.ts';
 import {
   anchorOfDraft,
   byteLength,
@@ -44,10 +43,13 @@ import {
   type LocalStoreContext,
 } from './shared.ts';
 
-export type FileActionsSlice = Pick<LocalStore, 'moveFiles' | 'trashFiles'>;
+export type FileActionsSlice = Pick<
+  LocalStore,
+  'moveFiles' | 'trashFiles' | 'restoreFile'
+>;
 
 /** What one file reads as on this device right now. */
-type FileState = {
+export type FileState = {
   readonly fileId: string;
   readonly path: string;
   /**
@@ -73,7 +75,7 @@ type FileState = {
 };
 
 /** One checkpoint that a whole-file action writes. */
-type PlannedAction = {
+export type PlannedAction = {
   readonly state: FileState;
   readonly toPath: string;
   readonly deleted: boolean;
@@ -83,6 +85,8 @@ type PlannedAction = {
   readonly digest: string;
   readonly revisionId: string;
   readonly mutationId: string;
+  /** The deletion that a restore ends. */
+  readonly restored?: ReadDeletion;
 };
 
 /**
@@ -277,6 +281,7 @@ export function createFileActionsSlice(
     label: string,
   ): Promise<readonly QueueEntry[]> => {
     const clientTime = nowIso();
+    const partition = { serverOrigin, accountId, workspaceId };
     return guard(label, () =>
       db.transaction(
         'rw',
@@ -289,6 +294,7 @@ export function createFileActionsSlice(
           tables.documents,
           tables.documentUpdates,
           tables.legacySaves,
+          tables.preferences,
         ],
         async (): Promise<readonly QueueEntry[]> => {
           const entries: QueueEntry[] = [];
@@ -311,9 +317,7 @@ export function createFileActionsSlice(
               );
 
             await tables.contents.put({
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...partition,
               digest: action.digest,
               text: action.text,
               bytes: null,
@@ -327,20 +331,15 @@ export function createFileActionsSlice(
               workspaceId,
               state.parentId,
             );
-            const save = await deletionSave(
-              tables,
-              {
-                serverOrigin,
-                accountId,
-                workspaceId,
-                fileId: state.fileId,
-              },
-              (file?.acceptedHeadRevisionId ?? null) !== null,
+            const { save, restoredFrom } = await saveOfAction(
+              ctx,
+              { ...partition, fileId: state.fileId },
+              action,
+              file,
+              parentId,
             );
             const checkpoint: CheckpointRow = {
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...partition,
               revisionId,
               fileId: state.fileId,
               workingCopyId: state.workingCopyId,
@@ -362,9 +361,7 @@ export function createFileActionsSlice(
             };
             await tables.checkpoints.add(checkpoint);
             await tables.acceptedFiles.put({
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...partition,
               fileId: state.fileId,
               kind: file?.kind ?? 'note',
               path: action.toPath,
@@ -429,21 +426,15 @@ export function createFileActionsSlice(
                   parents: parentId === null ? [] : [parentId],
                   path: action.toPath,
                   deleted: action.deleted,
-                  // A move states what this device had seen and no text work:
-                  // the path changes, the text does not. A deletion states
-                  // the same, so the workspace can refuse one that would hide
-                  // unseen text.
                   content: { kind: 'markdown', document: save },
                   clientTime,
                   message: null,
-                  restoredFrom: null,
+                  restoredFrom,
                 },
               ],
             };
             await tables.queue.add({
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...partition,
               mutationId,
               sequence: await nextQueueSequence(ctx, accountId, workspaceId),
               input,
@@ -566,5 +557,8 @@ export function createFileActionsSlice(
       announce(accountId, workspaceId, planned);
       return queued;
     },
+
+    restoreFile: (...args) =>
+      restoreFile(ctx, { readState, commit, announce }, ...args),
   };
 }

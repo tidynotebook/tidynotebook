@@ -28,6 +28,7 @@ import {
   type SyncChange,
   type SyncChangeFeed,
 } from '@tidynotebook/core';
+import { readCursorMarks } from './cursor-marks.ts';
 import { syncFeed } from './key-lookup-queries.ts';
 
 const snapshotFiles = `from files
@@ -156,10 +157,14 @@ export async function captureSnapshot(
       hash,
       cutoff,
     ]);
+  const [cursorMark] = await readCursorMarks(client, input.workspaceId, [
+    cursor.toString(),
+  ]);
   return {
     token,
     expiresAt: expiresAt.toISOString(),
     cursor: cursor.toString(),
+    cursorMark: cursorMark ?? null,
     itemCount,
     pageSize: input.pageSize,
   };
@@ -268,6 +273,7 @@ export async function readSyncChanges(
     readonly version?: number;
     readonly areas?: SyncAreas;
     readonly limit: number;
+    readonly withMarks?: boolean;
   },
 ): Promise<SyncChangeFeed> {
   // The last cursor of the page. Each commit counts its rows, and the running
@@ -386,6 +392,13 @@ export async function readSyncChanges(
           : new Uint8Array(row.document_vector),
     };
   });
+  const marks =
+    input.withMarks === true
+      ? await readCursorMarks(client, input.workspaceId, [
+          input.afterCursor,
+          changes.at(-1)?.cursor ?? cursor.toString(),
+        ])
+      : undefined;
   const backlog =
     lastCursor !== null && BigInt(lastCursor) < cursor
       ? await readBacklog(client, input.workspaceId, input.afterCursor, visible)
@@ -396,6 +409,9 @@ export async function readSyncChanges(
     oldestRetained:
       oldestCursor === null ? null : BigInt(oldestCursor).toString(),
     ...(backlog && { backlog }),
+    ...(marks && {
+      marks: { requested: marks[0] ?? null, next: marks[1] ?? null },
+    }),
   };
 }
 

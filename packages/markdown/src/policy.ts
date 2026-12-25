@@ -386,6 +386,7 @@ export const sanitizeSchema: SanitizeSchema = {
       'alt',
       'src',
       'title',
+      'width',
       ['loading', 'lazy'],
       ['referrerPolicy', 'no-referrer'],
     ],

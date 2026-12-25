@@ -28,6 +28,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 import { notesAndImages } from '../../lib/import-result.ts';
 import { FolderField } from '../folders/folder-tree-picker.tsx';
 import { bringsFiles, droppedInput } from './dropped-input.ts';
+import { newTaskId, tasksLeftLine, toDos } from './exported-tasks.ts';
 import {
   extrasLine,
   leftLines,
@@ -90,6 +91,7 @@ type Choices = {
   readonly inNewFolder: boolean;
   readonly name: string;
   readonly sameName: ImportChoices['sameName'];
+  readonly withTasks: boolean;
 };
 
 const noChoices: Choices = {
@@ -97,6 +99,7 @@ const noChoices: Choices = {
   inNewFolder: false,
   name: '',
   sameName: 'keep-both',
+  withTasks: true,
 };
 
 /** The folder of the choices, or `null` while the new one has no valid name. */
@@ -107,8 +110,62 @@ function folderOf({ target, inNewFolder, name }: Choices): string | null {
   return target === '' ? folder : `${target}/${folder}`;
 }
 
+/** Such as "2 notes and 3 to-dos come in", or an empty text for nothing. */
+function comesIn(notes: number, pictures: number, tasks: number): string {
+  const parts = [
+    ...(notes === 0 ? [] : [notesAndImages(notes, 0)]),
+    ...(pictures === 0 ? [] : [notesAndImages(0, pictures)]),
+    ...(tasks === 0 ? [] : [toDos(tasks)]),
+  ];
+  const words = new Intl.ListFormat('en-GB').format(parts);
+  return words === ''
+    ? ''
+    : `${words} ${notes + pictures + tasks === 1 ? 'comes' : 'come'} in.`;
+}
+
+function FolderChoice({
+  choices,
+  folders,
+  isNamed,
+  onChoose,
+}: {
+  readonly choices: Choices;
+  readonly folders: readonly string[];
+  /** Whether the new folder has a name that the workspace can keep. */
+  readonly isNamed: boolean;
+  readonly onChoose: (choices: Choices) => void;
+}): ReactNode {
+  return (
+    <>
+      <FolderField
+        id="import-target"
+        label="Import into"
+        value={choices.target}
+        folders={folders}
+        onChange={(target) => onChoose({ ...choices, target })}
+      />
+      <Checkbox
+        id="import-new-folder"
+        label="Put everything in a new folder"
+        checked={choices.inNewFolder}
+        onChange={(inNewFolder) => onChoose({ ...choices, inNewFolder })}
+      />
+      {choices.inNewFolder ? (
+        <TextField
+          id="import-folder-name"
+          label="Name of the new folder"
+          value={choices.name}
+          onChange={(name) => onChoose({ ...choices, name })}
+          error={!isNamed ? 'Write a name for the new folder.' : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function PreviewStep({
   preview,
+  workspaceId,
   choices,
   folders,
   onChoose,
@@ -116,13 +173,14 @@ function PreviewStep({
   onStart,
 }: {
   readonly preview: ImportPreview;
+  readonly workspaceId: string;
   readonly choices: Choices;
   readonly folders: readonly string[];
   readonly onChoose: (choices: Choices) => void;
   readonly onOther: () => void;
-  readonly onStart: (choices: ImportChoices) => void;
+  readonly onStart: (choices: ImportChoices, withTasks: boolean) => void;
 }): ReactNode {
-  const { source, held, problem } = preview;
+  const { source, held, heldTasks, problem } = preview;
   const { sameName } = choices;
   const folder = folderOf(choices);
   const target = folder ?? choices.target;
@@ -138,42 +196,51 @@ function PreviewStep({
   );
   const notes = plan.files.filter((file) => file.kind === 'note').length;
   const pictures = plan.files.length - notes;
+  const { tasks } = source;
+  const newTasks = useMemo(
+    () =>
+      tasks?.open.filter((task) => !heldTasks.has(newTaskId(task, workspaceId)))
+        .length ?? 0,
+    [tasks, heldTasks, workspaceId],
+  );
+  const tasksLeft =
+    tasks === undefined
+      ? ''
+      : tasksLeftLine(tasks, tasks.open.length - newTasks);
+  const withTasks = choices.withTasks && newTasks > 0;
   const nothing = plan.files.length === 0;
   const extras = extrasLine(plan.files);
+  const hasFiles = !nothing || plan.left.length > 0 || tasks === undefined;
   return (
     <>
       <DialogBody>
         {problem === '' ? null : <Notice tone="problem" message={problem} />}
         <p className="text-body text-strong" role="status">
-          {nothing
-            ? 'No note and no image comes in from these files.'
-            : `${notesAndImages(notes, pictures)} ${plan.files.length === 1 ? 'comes' : 'come'} in.`}
+          {comesIn(notes, pictures, withTasks ? newTasks : 0) ||
+            (tasks === undefined
+              ? 'No note and no image comes in from these files.'
+              : 'Nothing new comes in from these files.')}
         </p>
         {extras === '' ? null : (
           <p className="text-secondary text-muted">{extras}</p>
         )}
-        <FolderField
-          id="import-target"
-          label="Import into"
-          value={choices.target}
-          folders={folders}
-          onChange={(target) => onChoose({ ...choices, target })}
-        />
-        <Checkbox
-          id="import-new-folder"
-          label="Put everything in a new folder"
-          checked={choices.inNewFolder}
-          onChange={(inNewFolder) => onChoose({ ...choices, inNewFolder })}
-        />
-        {choices.inNewFolder ? (
-          <TextField
-            id="import-folder-name"
-            label="Name of the new folder"
-            value={choices.name}
-            onChange={(name) => onChoose({ ...choices, name })}
-            error={
-              folder === null ? 'Write a name for the new folder.' : undefined
-            }
+        {newTasks === 0 ? null : (
+          <Checkbox
+            id="import-tasks"
+            label={`Add ${toDos(newTasks)}`}
+            checked={choices.withTasks}
+            onChange={(next) => onChoose({ ...choices, withTasks: next })}
+          />
+        )}
+        {tasksLeft === '' ? null : (
+          <p className="text-secondary text-muted">{tasksLeft}</p>
+        )}
+        {hasFiles ? (
+          <FolderChoice
+            choices={choices}
+            folders={folders}
+            isNamed={folder !== null}
+            onChoose={onChoose}
           />
         ) : null}
         {plan.sameNames === 0 ? null : (
@@ -217,10 +284,13 @@ function PreviewStep({
           Choose other files
         </Button>
         <Button
-          disabled={nothing || folder === null}
+          disabled={(nothing && !withTasks) || folder === null}
           onClick={() => {
             if (folder !== null)
-              onStart({ folder, newFolder: choices.inNewFolder, sameName });
+              onStart(
+                { folder, newFolder: choices.inNewFolder, sameName },
+                withTasks,
+              );
           }}
         >
           Import
@@ -245,12 +315,13 @@ function RunningStep({
         : `Reading the files: ${String(done)} of ${String(total)}`,
     send: `Sending the files: ${String(percent)}%`,
     store: 'The server stores the notes. This can take a few minutes.',
+    tasks: `Adding the to-dos: ${String(done)} of ${String(total)}`,
     stop: 'Stopping the import',
   }[phase];
   return (
     <>
       <DialogBody>
-        {phase === 'prepare' || phase === 'send' ? (
+        {phase === 'prepare' || phase === 'send' || phase === 'tasks' ? (
           <Meter
             kind="progress"
             label="Import"
@@ -356,11 +427,19 @@ function FailedStep({
       <DialogFooter preserveSecondary>
         {state.retry === 'cancel' ? null : (
           <Button variant="secondary" onClick={state.cancel}>
-            Cancel the import
+            {state.retry === 'tasks'
+              ? 'Leave the to-dos out'
+              : 'Cancel the import'}
           </Button>
         )}
         <Button onClick={state.run}>
-          {state.retry === 'cancel' ? 'Retry cancellation' : 'Retry the import'}
+          {
+            {
+              import: 'Retry the import',
+              tasks: 'Try again',
+              cancel: 'Retry cancellation',
+            }[state.retry]
+          }
         </Button>
       </DialogFooter>
     </>
@@ -469,6 +548,7 @@ export function ImportDialog({
         ) : state.step === 'preview' ? (
           <PreviewStep
             preview={state}
+            workspaceId={workspaceId}
             choices={choices}
             folders={folders}
             onChoose={(next) =>
@@ -479,7 +559,7 @@ export function ImportDialog({
               )
             }
             onOther={leave}
-            onStart={(next) => start(state, next)}
+            onStart={(next, withTasks) => start(state, next, withTasks)}
           />
         ) : state.step === 'running' ? (
           <RunningStep state={state} onStop={stop} />

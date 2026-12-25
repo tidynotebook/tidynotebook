@@ -35,11 +35,7 @@ import {
   readStoredDocumentRow,
 } from './documents.ts';
 import { legacyWorkspaces } from './legacy.ts';
-import {
-  dropSupersededSaves,
-  moveChildrenOffParked,
-  queueRowsOf,
-} from './parked.ts';
+import { dropSupersededSaves, queueRowsOf, settleParked } from './parked.ts';
 import { recordMergeReview } from './reviews.ts';
 import {
   dropDeletedDrafts,
@@ -520,10 +516,7 @@ export function createQueueSlice(ctx: LocalStoreContext): QueueSlice {
               fileId: entry.input.revisions[0]?.fileId ?? null,
               kind: 'queue',
             });
-            // No later save builds on the parked one, and the newest
-            // refused text of a note stands for the ones it carries.
-            changes.push(...(await moveChildrenOffParked(ctx, parked)));
-            changes.push(...(await dropSupersededSaves(ctx, parked)));
+            changes.push(...(await settleParked(ctx, parked)));
           },
         ),
       );

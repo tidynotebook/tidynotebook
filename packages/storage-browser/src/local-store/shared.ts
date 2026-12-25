@@ -462,6 +462,10 @@ export const moveOffRemoved = async (
       const moved = kept(parent);
       return moved === null ? [] : [moved];
     });
+  // A deletion that left the device did not reach the server, so the restore
+  // that follows it has nothing to end.
+  const endedDeletion = (revisionId: string | null): string | null =>
+    revisionId !== null && removed.has(revisionId) ? null : revisionId;
   const namesRemoved = (parents: readonly string[]): boolean =>
     parents.some((parent) => removed.has(parent));
 
@@ -497,7 +501,11 @@ export const moveOffRemoved = async (
       continue;
     const revisions = row.input.revisions.map((revision) =>
       revision.fileId === fileId
-        ? { ...revision, parents: keptParents(revision.parents) }
+        ? {
+            ...revision,
+            parents: keptParents(revision.parents),
+            restoredFrom: endedDeletion(revision.restoredFrom),
+          }
         : revision,
     );
     const first = revisions.find((revision) => revision.fileId === fileId);
@@ -933,6 +941,49 @@ export const matchesPartition = (
   row.accountId === accountId &&
   row.workspaceId === workspaceId;
 
+/** Marks each draft of one file as part of its deletion. */
+async function markDraftsDeleted(
+  ctx: LocalStoreContext,
+  accountId: string,
+  workspaceId: string,
+  fileId: string,
+): Promise<void> {
+  for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
+    await ctx.tables.drafts.put({ ...draft, deleted: true });
+}
+
+/** One revision of a mutation that leaves this device. */
+type LeavingRevision = {
+  readonly fileId: string;
+  readonly deleted: boolean;
+  readonly restoredFrom?: string | null;
+};
+
+/**
+ * The deletion that is the newest version of a note again when its restore
+ * leaves this device, or `null` when no restore leaves or the note is live. It
+ * is the deletion that still waits here, or else the accepted head.
+ */
+async function deletionAfter(
+  { serverOrigin, tables }: LocalStoreContext,
+  file: FileRow,
+  leaving: readonly LeavingRevision[],
+): Promise<string | null> {
+  const { accountId, workspaceId, fileId } = file;
+  const restore = leaving.find((revision) => revision.fileId === fileId);
+  const ended = restore?.restoredFrom ?? null;
+  if (ended === null) return null;
+  const stored: unknown = await tables.checkpoints.get([
+    serverOrigin,
+    accountId,
+    workspaceId,
+    ended,
+  ]);
+  if (stored !== undefined && !validateCheckpoint(stored).accepted)
+    return ended;
+  return file.acceptedPath === null ? file.acceptedHeadRevisionId : null;
+}
+
 /**
  * Removes the local work that only one mutation held.
  *
@@ -956,10 +1007,7 @@ export const forgetMutationWork = async (
   accountId: string,
   workspaceId: string,
   mutationId: string,
-  revisions: readonly {
-    readonly fileId: string;
-    readonly deleted: boolean;
-  }[],
+  revisions: readonly LeavingRevision[],
   drafts: 'follow' | 'drop name' | 'stay',
 ): Promise<LocalChange[]> => {
   const { serverOrigin, tables, nowIso } = ctx;
@@ -1015,12 +1063,17 @@ export const forgetMutationWork = async (
       const headRemoved =
         file.localHeadRevisionId === null ||
         removedOfFile.has(file.localHeadRevisionId);
+      const ended = headRemoved
+        ? await deletionAfter(ctx, file, revisions)
+        : null;
+      if (ended !== null)
+        await markDraftsDeleted(ctx, accountId, workspaceId, fileId);
       await tables.acceptedFiles.put({
         ...file,
-        deleted: wasDeletion ? false : file.deleted,
+        deleted: ended !== null || (!wasDeletion && file.deleted),
         path: headRemoved ? (file.acceptedPath ?? file.path) : file.path,
         localHeadRevisionId: headRemoved
-          ? file.acceptedHeadRevisionId
+          ? (ended ?? file.acceptedHeadRevisionId)
           : file.localHeadRevisionId,
         updatedAt: nowIso(),
       });

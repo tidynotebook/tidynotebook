@@ -153,6 +153,7 @@ await test('the editor and the published page find the same front matter', () =>
     '----\na\n---\n',
     `---\n${long}---\nText`,
     `---\n${long}Text`,
+    `---${' '.repeat(5000)}\ntags: a\n---${' '.repeat(5000)}\nText`,
   ]) {
     const front = frontMatterLines(note);
     assert.deepEqual(
@@ -161,4 +162,22 @@ await test('the editor and the published page find the same front matter', () =>
       JSON.stringify(note.slice(0, 30)),
     );
   }
+});
+
+await test('a parse of a large note reads only the start for its front matter', () => {
+  const note = `---\ntags: a\n---\n${'Some text.\n\n'.repeat(20_000)}`;
+  let longest = 0;
+  const { parser } = noteMarkdown().language;
+  parser
+    .startParse({
+      length: note.length,
+      chunk: (from) => note.slice(from, from + 100),
+      lineChunks: false,
+      read: (from, to) => {
+        longest = Math.max(longest, to - from);
+        return note.slice(from, to);
+      },
+    })
+    .advance();
+  assert.ok(longest <= 4096, String(longest));
 });

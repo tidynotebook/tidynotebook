@@ -5,6 +5,8 @@ import {
   useLongNoteMetrics,
   useSelectedWordCount,
 } from './long-note-metrics-context.ts';
+import { readingTime, readingTimeShown } from '../../lib/reading-time.ts';
+import { useViewSwitch } from '../../app/use-view-switch.ts';
 import { wordCount } from './note-metrics.ts';
 
 export function NoteWordCount({
@@ -17,6 +19,7 @@ export function NoteWordCount({
   const { view, revision } = useActiveNote();
   const long = useLongNoteMetrics();
   const selected = useSelectedWordCount();
+  const timed = useViewSwitch(readingTimeShown);
   const total = useMemo(
     () =>
       long === null
@@ -41,7 +44,7 @@ export function NoteWordCount({
         ? selected === undefined
           ? 'Word count unavailable'
           : 'Selected word count unavailable'
-        : `${count} ${count === 1 ? 'word' : 'words'}${selected === undefined ? '' : ' selected'}`}
+        : `${count} ${count === 1 ? 'word' : 'words'}${selected !== undefined ? ' selected' : timed ? readingTime(count) : ''}`}
     </p>
   );
   return menu ? (
