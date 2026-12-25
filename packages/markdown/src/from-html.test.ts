@@ -9,7 +9,7 @@ const cases: readonly (readonly [string, string, string])[] = [
   [
     'text that looks like Markdown stays text',
     '<p>two_a * b [x] &lt;b&gt;</p>',
-    'two\\_a \\* b \\[x] \\<b>\n',
+    'two_a \\* b \\[x] \\<b>\n',
   ],
   [
     'an empty line of an editor leaves no gap',
@@ -197,4 +197,26 @@ await test('no text becomes a formula or a highlight', () => {
     for (const kind of ['inlineMath', 'math', 'highlight'])
       assert.ok(!kinds.has(kind), `${kind}: ${html}`);
   }
+});
+
+await test('a word beside a marked sign keeps its letters', () => {
+  for (const [html, markdown] of [
+    ['Customer<b>:</b> Ann', 'Customer: Ann'],
+    ['<b>Note:</b>text', '**Note**:text'],
+    ['1<b><i>(a)</i></b>2 <b>(b)</b>', '1(***a***)2 **(b)**'],
+    ['word<b><code>x</code></b> <b><code>y</code></b>', 'word`x` **`y`**'],
+  ] as const)
+    assert.equal(markdownFromHtml(`<p>${html}</p>`), `${markdown}\n`);
+});
+
+await test('an underscore after a letter has no backslash', () => {
+  assert.equal(
+    markdownFromHtml('<p>x_(max) a_b _c_ <code>d_e</code></p>'),
+    'x_(max) a_b \\_c_ `d_e`\n',
+  );
+  const many = 'a_b '.repeat(200).trim();
+  assert.equal(
+    markdownFromHtml(`<p>${many}</p><p>c_d</p>`),
+    `${many.replaceAll('_', '\\_')}\n\nc_d\n`,
+  );
 });

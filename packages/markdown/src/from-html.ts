@@ -9,11 +9,17 @@ import { raw } from 'hast-util-raw';
 import { defaultHandlers, toMdast, type Handle } from 'hast-util-to-mdast';
 import { gfmToMarkdown } from 'mdast-util-gfm';
 import { defaultHandlers as writers, toMarkdown } from 'mdast-util-to-markdown';
-import type { Nodes as MarkdownRoot } from 'mdast';
+import type { Nodes as MarkdownRoot, Text } from 'mdast';
 import { visit } from 'unist-util-visit';
 import type { Highlight } from './highlight.ts';
-import { MarkdownLimitError } from './limits.ts';
+import { inlineMarks, markdownLimits, MarkdownLimitError } from './limits.ts';
+import { moveSigns } from './mark-edges.ts';
 import { maxHtmlDepth, tidyHtml } from './tidy-html.ts';
+
+type TextFacts =
+  Parameters<typeof writers.text> extends [unknown, ...infer Rest]
+    ? Rest
+    : never;
 
 /** Emphasis for now, because the converter keeps only known words in a line. */
 const mark: Handle = (state, element) => ({
@@ -60,6 +66,7 @@ function converted(html: string): string {
       children: node.children,
     };
   });
+  moveSigns(tree);
   const text = written(tree, false);
   // One dollar makes no formula, so one price keeps its look.
   return text.indexOf('$') === text.lastIndexOf('$')
@@ -67,8 +74,31 @@ function converted(html: string): string {
     : written(tree, true);
 }
 
+/** Stands for an underscore after a letter, which can never start a mark. */
+const underscore = '\ufdd0';
+
+/**
+ * Such an underscore needs no backslash, but it counts as a mark. A block with
+ * too many marks keeps the backslashes, and so does one with a private sign,
+ * for which the caller writes other text later.
+ */
+const withUnderscores = (markdown: string) =>
+  markdown
+    // The writer can put a number in the place of a sign beside a mark.
+    .replaceAll('&#xFDD0;', underscore)
+    .split('\n\n')
+    .map((block) => {
+      if (!block.includes(underscore)) return block;
+      const plain = block.replaceAll(underscore, '_');
+      return inlineMarks(plain) > markdownLimits.maxBlockMarks ||
+        /[\ue000-\uf8ff]|&#xE0/.test(plain)
+        ? block.replaceAll(underscore, '\\_')
+        : plain;
+    })
+    .join('\n\n');
+
 function written(tree: MarkdownRoot, dollars: boolean): string {
-  return toMarkdown(tree, {
+  const markdown = toMarkdown(tree, {
     bullet: '-',
     // Three hyphens at the start of a note open its properties.
     rule: '*',
@@ -86,11 +116,17 @@ function written(tree: MarkdownRoot, dollars: boolean): string {
         ],
         handlers: {
           // The writer leaves some signs of a run without a backslash.
-          text: (...facts: Parameters<typeof writers.text>) =>
+          text: ({ value }: Text, ...facts: TextFacts) =>
             writers
-              .text(...facts)
+              .text(
+                { type: 'text', value: value.replaceAll(underscore, '') },
+                ...facts,
+              )
               .replace(/(?:\\?=){2,}/g, (run) =>
                 '\\='.repeat(run.split('=').length - 1),
+              )
+              .replace(/(?<=[\p{L}\p{N}])(?:\\_)+/gu, (run) =>
+                underscore.repeat(run.length / 2),
               ),
           // Two spaces are not visible in the note, and a backslash is.
           break: (...facts: Parameters<typeof writers.break>) =>
@@ -101,4 +137,5 @@ function written(tree: MarkdownRoot, dollars: boolean): string {
       },
     ],
   });
+  return withUnderscores(markdown);
 }
