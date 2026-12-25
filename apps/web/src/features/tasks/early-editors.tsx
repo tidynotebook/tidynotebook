@@ -1,5 +1,6 @@
 /** The editors of the list. A small one shows until the full one is there. */
 import { flushSync } from 'react-dom';
+import { Stack } from '@tidynotebook/ui';
 import { taskRowElement } from '../../lib/task-completion-selection.ts';
 import { taskKey } from './completion-feedback.ts';
 import { EarlyEditor } from './early-editor.tsx';
@@ -15,15 +16,19 @@ export function AddLine({ page }: { page: TaskListModel }) {
   return add.early && code.editors ? (
     <code.editors.TaskAddLine page={page} live={live} />
   ) : (
-    <EarlyEditor
-      words={add.words}
-      focus
-      load={load}
-      isReady={code.editors !== null && !readOnly && !!view.store}
-      ready={(early) => add.send({ type: 'ready', early })}
-      enter={addLines}
-      close={add.close}
-    />
+    <Stack gap={{ fine: 2, coarse: 1 }}>
+      <EarlyEditor
+        words={add.words}
+        focus
+        load={load}
+        isReady={code.editors !== null && !readOnly && !!view.store}
+        ready={(early) => add.send({ type: 'ready', early })}
+        enter={addLines}
+        close={add.close}
+      />
+      {/* The full editor has its notice here. */}
+      <div />
+    </Stack>
   );
 }
 
