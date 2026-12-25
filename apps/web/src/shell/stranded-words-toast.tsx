@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Toast } from '@tidynotebook/ui';
+import { useSession } from '../app/session.ts';
 import { dropStrandedWords, type StrandedWords } from '../lib/note-typing.ts';
 import { copyText } from '../platform.ts';
 
@@ -7,28 +8,35 @@ const shownLength = 80;
 
 /** Shows the words that a person typed for a note that did not open. */
 export function StrandedWordsToast({
+  workspaceId,
   problem,
   words,
-}: StrandedWords): ReactNode {
+}: StrandedWords & { readonly workspaceId: string }): ReactNode {
+  const accountId = useSession().account?.accountId ?? null;
   const [copied, setCopied] = useState('');
-  const shown =
-    words.length > shownLength
-      ? `${words.slice(0, shownLength).trim()}…`
-      : words.trim();
+  const shown = words.trim();
+  const isLong = shown.length > shownLength;
+  const start = isLong ? `${shown.slice(0, shownLength).trim()}…` : shown;
   return (
     <Toast
-      message={`${problem} The next new note gets your words: “${shown}”.`}
-      onDismiss={dropStrandedWords}
+      message={
+        shown === ''
+          ? problem
+          : `${problem} Your next New note gets these words: “${start}”.`
+      }
+      onDismiss={() => dropStrandedWords({ accountId, workspaceId })}
     >
-      <Button
-        size="compact"
-        variant="secondary"
-        onClick={() =>
-          void copyText(words).then((done) => setCopied(done ? words : ''))
-        }
-      >
-        {copied === words ? 'Copied' : 'Copy'}
-      </Button>
+      {shown === '' ? null : (
+        <Button
+          size="compact"
+          variant="secondary"
+          onClick={() =>
+            void copyText(words).then((done) => setCopied(done ? words : ''))
+          }
+        >
+          {copied === words ? 'Copied' : 'Copy'}
+        </Button>
+      )}
     </Toast>
   );
 }

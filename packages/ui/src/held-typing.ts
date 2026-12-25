@@ -63,17 +63,18 @@ export function holdTyping(
       if (before === null || !before.isConnected) before = active;
       field.focus({ preventScroll: true });
     },
-    settled: () =>
-      new Promise((resolve) => {
-        if (!composing) resolve();
-        // Safari changes the value after this event.
-        else
+    settled: async () => {
+      // One key can end a syllable and start the next one.
+      while (composing)
+        await new Promise((resolve) => {
+          // Safari changes the value after this event.
           field.addEventListener(
             'compositionend',
             () => setTimeout(resolve, 0),
             { once: true },
           );
-      }),
+        });
+    },
     end: () => {
       if (document.activeElement === field && before instanceof HTMLElement)
         before.focus({ preventScroll: true });

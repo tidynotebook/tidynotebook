@@ -7,6 +7,8 @@ import {
 import { takesFocusOnOpen } from '../../lib/note-name-input.ts';
 import { noteWordsFor, onNoteTyping } from '../../lib/note-typing.ts';
 
+const movesInText = /^(Arrow|Page|Home$|End$)/;
+
 /**
  * Moves the caret into a note that a command opened, on a device with a
  * keyboard, and gives the note the words that the person typed before that.
@@ -42,10 +44,17 @@ export function useOpeningFocus(
         const view = viewRef.current;
         if (!isOpen || view === null) return;
         clearTimeout(later);
+        waiting.field.onkeydown = null;
         const wait =
           readOnly || opensAtTextStart(view.state) ? waiting.firstKeyMs() : 0;
         if (wait > 0 && waiting.hasFocus()) {
           later = setTimeout(take, wait);
+          waiting.field.onkeydown = (event) => {
+            if (!movesInText.test(event.key)) return;
+            waiting.take();
+            view.focus();
+            view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', event));
+          };
           return;
         }
         if (readOnly) {
@@ -56,7 +65,7 @@ export function useOpeningFocus(
         // note, because all of this is one task.
         const hadFocus = waiting.hasFocus();
         const words = waiting.take();
-        const isTyped = words.trim() !== '';
+        const isTyped = words !== '';
         if (isTyped) typeEarlyWords(view, words);
         if (hadFocus && (isTyped || takesFocusOnOpen())) view.focus();
       });

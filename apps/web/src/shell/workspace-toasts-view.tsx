@@ -16,7 +16,9 @@ export function WorkspaceToastsView({
 }): ReactNode {
   return (
     <ToastStack>
-      {stranded === null ? null : <StrandedWordsToast {...stranded} />}
+      {stranded === null ? null : (
+        <StrandedWordsToast workspaceId={workspaceId} {...stranded} />
+      )}
       <WorkspaceJoinedToast workspaceId={workspaceId} />
       {dismissRoleChange ? (
         <Toast

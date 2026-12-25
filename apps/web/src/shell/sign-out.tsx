@@ -15,6 +15,7 @@ import { Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { useLocalStore } from '../app/store.ts';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
+import { noteWordsWait } from '../lib/note-typing.ts';
 import { hasUnwrittenWords, saveOpenNotes } from '../lib/save-open-notes.ts';
 import { findWaitingWork, type WaitingWork } from '../lib/waiting-words.ts';
 import { SignOutDialog } from './sign-out-dialog-entry.tsx';
@@ -52,7 +53,10 @@ export function useSignOut(workspaceId: string): {
         activeStore,
         { accountId, workspaceId },
         mayWrite && navigator.onLine,
-        { save: saveOpenNotes, unwritten: hasUnwrittenWords },
+        {
+          save: saveOpenNotes,
+          unwritten: () => hasUnwrittenWords() || noteWordsWait(),
+        },
       );
       const shared = await import('../pwa/shared-items.ts')
         .then((items) => items.sharedItemWaits(accountId))

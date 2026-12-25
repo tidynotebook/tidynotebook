@@ -52,7 +52,12 @@ export function useCreateNote(
       if (creating.current?.scope === scope) return;
       const attempt = { scope };
       creating.current = attempt;
-      const typing = holdNoteTyping(accountId);
+      const typing = holdNoteTyping({
+        accountId,
+        workspaceId,
+        owner: creating,
+        isNew: exactPath === undefined,
+      });
       const isCurrent = (): boolean =>
         scope.active &&
         currentScope.current === scope &&

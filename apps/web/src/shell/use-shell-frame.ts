@@ -213,7 +213,7 @@ export function useShellFrame(workspaceId: string) {
     go: (path) => void navigate(path),
     newNote: newNote.create,
     newFolder,
-    openToday: useOpenToday(accountId),
+    openToday: useOpenToday(accountId, workspaceId),
     toggleFavourite: useToggleFavouriteNote(),
     toggleSidePanel: () => side.toggle(),
     toggleSidebar: sidebar.toggle,

@@ -61,6 +61,9 @@ await test('early words close a block that runs to the end of the note', () => {
     ['```js\nlet a', '```js\nlet a\n```\n\ngarden plan|'],
     ['~~~~\nlet a\n', '~~~~\nlet a\n~~~~\n\ngarden plan|'],
     ['$$\na + b', '$$\na + b\n$$\n\ngarden plan|'],
+    ['<!-- a', '<!-- a\n-->\n\ngarden plan|'],
+    ['<!-- a -->', '<!-- a -->\n\ngarden plan|'],
+    ['<pre>\na\n', '<pre>\na\n</pre>\n\ngarden plan|'],
   ] as const)
     assert.equal(typed(note), expected);
 });

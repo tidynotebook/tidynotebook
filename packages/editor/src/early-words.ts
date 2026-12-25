@@ -23,6 +23,18 @@ function closingLine(state: EditorState): string {
   const top = ensureSyntaxTree(state, state.doc.length, 200)?.topNode;
   // The text after the properties is a document of its own in the tree.
   const last = (top?.getChild('Document') ?? top)?.lastChild;
+  const source =
+    last == null ? '' : state.sliceDoc(last.from, last.to).toLowerCase();
+  const tag = /^\s*<(pre|script|style|textarea)\b/.exec(source)?.[1];
+  const htmlEnd =
+    last?.name === 'CommentBlock'
+      ? '-->'
+      : last?.name === 'HTMLBlock' && tag !== undefined
+        ? `</${tag}>`
+        : null;
+  const lineBreak = state.doc.lineAt(state.doc.length).length === 0 ? '' : '\n';
+  if (htmlEnd !== null)
+    return source.includes(htmlEnd) ? '' : `${lineBreak}${htmlEnd}`;
   const markName =
     last?.name === 'FencedCode'
       ? 'CodeMark'
@@ -32,7 +44,6 @@ function closingLine(state: EditorState): string {
   if (last == null || markName === null) return '';
   const [open, close] = last.getChildren(markName);
   if (open === undefined || close !== undefined) return '';
-  const lineBreak = state.doc.lineAt(state.doc.length).length === 0 ? '' : '\n';
   return `${lineBreak}${state.sliceDoc(open.from, open.to)}`;
 }
 
