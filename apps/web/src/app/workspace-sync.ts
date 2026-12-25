@@ -211,7 +211,7 @@ export function useWorkspaceSync(
       ) {
         if (change.accessReset === 'viewer') setState(syncStateOnline);
         queueRead.ask();
-        requestSync();
+        if (change.sending !== true) requestSync();
       }
     });
     const onOnline = (): void => {
