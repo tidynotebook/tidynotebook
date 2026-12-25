@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement } from 'react';
 import { configureClient } from '@tidynotebook/api-client';
+import { webLogger } from '../../logging.ts';
 import { useWorkspacePeople } from './use-workspace-people.ts';
 
 const page = new Window({ url: 'https://notes.example.test/' });
@@ -17,6 +18,8 @@ const { createRoot } = await import('react-dom/client');
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 await test('a list of people that did not load is not an empty list, and loads again', async (t) => {
+  // The logger reads the build mode, which only the bundler sets.
+  t.mock.method(webLogger, 'emit', () => {});
   configureClient('https://notes.example.test', undefined);
   let membersLoad = false;
   let invitesLoad = false;
