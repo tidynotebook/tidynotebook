@@ -132,9 +132,10 @@ export async function keepReplacedTexts(
 export async function keepForPerson(
   tables: Tables,
   partition: TaskPartition,
-  { task, stored, served, completionIds }: LostTaskState,
+  lost: LostTaskState,
   { now, deviceId }: { readonly now: string; readonly deviceId: string },
 ): Promise<void> {
+  const { task, served, completionIds } = lost;
   const place = [
     partition.serverOrigin,
     partition.accountId,
@@ -181,7 +182,7 @@ export async function keepForPerson(
   await followReturn(
     tables,
     partition,
-    stored ?? task,
+    lost,
     served ?? { ...task, revision: 1 },
   );
 }
