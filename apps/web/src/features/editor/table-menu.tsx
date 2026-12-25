@@ -51,7 +51,9 @@ export function TableMenu({
       ...(entry.current ? { hint: 'Current' } : {}),
       onSelect: () => {
         const editor = view();
-        if (editor !== null) runTableAction(editor, entry.id, request.pos);
+        const pos = request.pos();
+        if (editor !== null && pos !== null)
+          runTableAction(editor, entry.id, pos);
       },
     }),
   );
