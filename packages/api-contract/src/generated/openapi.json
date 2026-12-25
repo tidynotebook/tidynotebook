@@ -25788,6 +25788,11 @@
             "readOnly": true,
             "description": "The account that owns the workspace. The list states it."
           },
+          "ownerName": {
+            "type": "string",
+            "readOnly": true,
+            "description": "The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns."
+          },
           "icon": {
             "allOf": [
               {

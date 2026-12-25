@@ -286,19 +286,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "mutationId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared44"
-        },
-        "revisionIds": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared45"
         },
-        "cursor": {
+        "revisionIds": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared46"
         },
-        "revisions": {
+        "cursor": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared47"
         },
-        "superseded": {
+        "revisions": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared48"
+        },
+        "superseded": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared49"
         }
       }
     },
@@ -323,16 +323,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revisionId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared32"
-        },
-        "fileId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared33"
         },
-        "parents": {
+        "fileId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared34"
         },
-        "path": {
+        "parents": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared35"
+        },
+        "path": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared36"
         },
         "deleted": {
           "type": "boolean",
@@ -340,7 +340,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True for a tombstone, which is how a deletion is recorded."
         },
         "digest": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared36"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared37"
         },
         "size": {
           "type": "integer",
@@ -349,22 +349,22 @@ export const sharedDefinitions: JsonSchema = {
           "minimum": 0
         },
         "actorAccountId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared37"
-        },
-        "serverTime": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared38"
         },
-        "message": {
+        "serverTime": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared39"
         },
-        "epoch": {
+        "message": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared40"
         },
-        "acceptedState": {
+        "epoch": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared41"
         },
-        "merged": {
+        "acceptedState": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared42"
+        },
+        "merged": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared43"
         }
       }
     },
@@ -387,40 +387,40 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared143"
-        },
-        "standing": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared144"
         },
-        "removalAt": {
+        "standing": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared145"
         },
-        "limitBytes": {
+        "removalAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared146"
         },
-        "textLimitBytes": {
+        "limitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared147"
         },
-        "publishedTransferLimitBytes": {
+        "textLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared148"
         },
-        "downloadLimitBytes": {
+        "publishedTransferLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared149"
         },
-        "memberLimit": {
+        "downloadLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared150"
         },
-        "planLimits": {
+        "memberLimit": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
         },
-        "features": {
+        "planLimits": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared152"
         },
-        "trialEndsAt": {
+        "features": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared153"
         },
-        "trialState": {
+        "trialEndsAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared154"
+        },
+        "trialState": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared155"
         }
       }
     },
@@ -434,34 +434,34 @@ export const sharedDefinitions: JsonSchema = {
       "minProperties": 2,
       "properties": {
         "revision": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared258"
-        },
-        "standing": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared259"
         },
-        "removalAt": {
+        "standing": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared260"
         },
-        "limitBytes": {
+        "removalAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared261"
         },
-        "textLimitBytes": {
+        "limitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared262"
         },
-        "publishedTransferLimitBytes": {
+        "textLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared263"
         },
-        "downloadLimitBytes": {
+        "publishedTransferLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared264"
         },
-        "memberLimit": {
+        "downloadLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared265"
         },
-        "planLimits": {
+        "memberLimit": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared266"
         },
-        "features": {
+        "planLimits": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared267"
+        },
+        "features": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared268"
         }
       }
     },
@@ -526,28 +526,28 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "month": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared163"
-        },
-        "endsAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared164"
         },
-        "publishedTransferBytes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared159"
-        },
-        "downloadBytes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared160"
-        },
-        "publishedPagesClosed": {
+        "endsAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared165"
         },
-        "downloadsPaused": {
+        "publishedTransferBytes": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared160"
+        },
+        "downloadBytes": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
+        },
+        "publishedPagesClosed": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared166"
         },
-        "uploadsPaused": {
+        "downloadsPaused": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared167"
         },
-        "imagesPaused": {
+        "uploadsPaused": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared168"
+        },
+        "imagesPaused": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared169"
         }
       }
     },
@@ -595,10 +595,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared156"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared157"
         },
         "limitBytes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared146"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared147"
         }
       }
     },
@@ -620,7 +620,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
         },
         "email": {
           "type": [
@@ -641,22 +641,22 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 256
         },
         "installationRole": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
-        },
-        "state": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared140"
-        },
-        "createdAt": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared141"
-        },
-        "lastActiveAt": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared229"
-        },
-        "storage": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared162"
         },
-        "controls": {
+        "state": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared141"
+        },
+        "createdAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared142"
+        },
+        "lastActiveAt": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+        },
+        "storage": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared163"
+        },
+        "controls": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared143"
         },
         "self": {
           "type": "boolean",
@@ -678,19 +678,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "usedBytes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared156"
-        },
-        "textBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared157"
         },
-        "month": {
+        "textBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared158"
         },
-        "publishedTransferBytes": {
+        "month": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared159"
         },
-        "downloadBytes": {
+        "publishedTransferBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared160"
+        },
+        "downloadBytes": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
         }
       }
     },
@@ -707,7 +707,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "keyId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared93"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared94"
         },
         "name": {
           "type": "string",
@@ -724,10 +724,10 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 64
         },
         "expiresAt": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared94"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
         },
         "lastUsedAt": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared95"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
         }
       }
     },
@@ -772,7 +772,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "id": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared170"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
         },
         "email": {
           "type": "string",
@@ -856,10 +856,10 @@ export const sharedDefinitions: JsonSchema = {
     "CreateNotificationChannelInput": {
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared102"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared103"
         },
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared103"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared104"
         }
       ]
     },
@@ -875,7 +875,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "templateFileId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared173"
         },
         "openOnStart": {
           "type": "boolean",
@@ -883,10 +883,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True when the note of today opens when the application starts."
         },
         "folder": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared173"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared174"
         },
         "format": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared174"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared175"
         }
       }
     },
@@ -915,7 +915,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The size of the text of a note, in CSS pixels."
         },
         "lineWidth": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared127"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared128"
         },
         "writingFont": {
           "type": "string",
@@ -928,10 +928,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The typeface of the text of a note."
         },
         "accent": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared128"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
         },
         "listSpacing": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared130"
         }
       }
     },
@@ -958,13 +958,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "update": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
-        },
-        "epoch": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared61"
         },
-        "observed": {
+        "epoch": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared62"
+        },
+        "observed": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
         }
       }
     },
@@ -986,13 +986,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "One note, one folder or one search that a member keeps as a favorite.",
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
-        },
-        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared55"
         },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared56"
+        },
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared57"
         }
       ]
     },
@@ -1005,7 +1005,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "items": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared58"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
         }
       }
     },
@@ -1019,10 +1019,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revision": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared31"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared32"
         },
         "accepted": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared43"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared44"
         }
       }
     },
@@ -1073,16 +1073,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "revisionId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared180"
-        },
-        "fileId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared181"
         },
-        "path": {
+        "fileId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared182"
         },
-        "kind": {
+        "path": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared183"
+        },
+        "kind": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
         },
         "deleted": {
           "type": "boolean",
@@ -1090,10 +1090,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "True for a tombstone, which is how a deletion is recorded."
         },
         "parents": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared185"
         },
         "digest": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared185"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared186"
         },
         "size": {
           "type": "integer",
@@ -1102,31 +1102,31 @@ export const sharedDefinitions: JsonSchema = {
           "minimum": 0
         },
         "text": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared186"
-        },
-        "attachmentObjectId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared187"
         },
-        "message": {
+        "attachmentObjectId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared188"
         },
-        "restoredFrom": {
+        "message": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared189"
         },
-        "clientTime": {
+        "restoredFrom": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared190"
         },
-        "serverTime": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared38"
-        },
-        "document": {
+        "clientTime": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared191"
         },
-        "epoch": {
+        "serverTime": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared39"
+        },
+        "document": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared192"
         },
-        "merged": {
+        "epoch": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared193"
+        },
+        "merged": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared194"
         }
       }
     },
@@ -1188,13 +1188,13 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "actions": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared194"
-        },
-        "payment": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared195"
         },
-        "proMonthlyPriceCents": {
+        "payment": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared196"
+        },
+        "proMonthlyPriceCents": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared197"
         },
         "renewsAt": {
           "type": "string",
@@ -1236,16 +1236,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "themeId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared122"
-        },
-        "name": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared123"
         },
-        "light": {
+        "name": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared124"
         },
+        "light": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared125"
+        },
         "dark": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared124"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared125"
         }
       }
     },
@@ -1264,25 +1264,25 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "registrationPolicy": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared198"
-        },
-        "registrationPolicySource": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared199"
         },
-        "mailConfigured": {
+        "registrationPolicySource": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared200"
         },
-        "invitationLifetimeHours": {
+        "mailConfigured": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared201"
         },
-        "defaultLimitBytes": {
+        "invitationLifetimeHours": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared202"
         },
-        "mail": {
+        "defaultLimitBytes": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared203"
         },
+        "mail": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared204"
+        },
         "legalDocuments": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared207"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared208"
         }
       }
     },
@@ -1308,19 +1308,19 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitationId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
-        },
-        "email": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared98"
         },
-        "createdAt": {
+        "email": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared99"
         },
-        "expiresAt": {
+        "createdAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared100"
         },
-        "state": {
+        "expiresAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared101"
+        },
+        "state": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared102"
         },
         "mailed": {
           "type": "boolean",
@@ -1338,7 +1338,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "invitation": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared252"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared253"
         }
       }
     },
@@ -1367,7 +1367,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
         }
       }
     },
@@ -1390,7 +1390,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "kind": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared209"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
         },
         "url": {
           "type": "string",
@@ -1400,7 +1400,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 2048
         },
         "version": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
         }
       }
     },
@@ -1415,13 +1415,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared204"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared205"
         },
         "terms": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared208"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared209"
         },
         "privacy": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared208"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared209"
         }
       }
     },
@@ -1454,7 +1454,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "source": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared204"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared205"
         },
         "host": {
           "type": [
@@ -1476,10 +1476,10 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 65535
         },
         "security": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared205"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared206"
         },
         "username": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared206"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared207"
         },
         "sender": {
           "type": [
@@ -1517,10 +1517,10 @@ export const sharedDefinitions: JsonSchema = {
           "const": "2.0"
         },
         "id": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared248"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared249"
         },
         "error": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared249"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared250"
         }
       }
     },
@@ -1544,13 +1544,13 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The canonical MCP resource of this installation."
         },
         "authorization_servers": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
-        },
-        "scopes_supported": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared213"
         },
-        "bearer_methods_supported": {
+        "scopes_supported": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared214"
+        },
+        "bearer_methods_supported": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
         }
       }
     },
@@ -1661,7 +1661,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "error": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared92"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared93"
         },
         "error_description": {
           "type": "string",
@@ -1714,7 +1714,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "accountId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
         },
         "email": {
           "type": [
@@ -1726,19 +1726,19 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 320
         },
         "role": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
-        },
-        "state": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared140"
         },
-        "createdAt": {
+        "state": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared141"
         },
-        "controls": {
+        "createdAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared142"
         },
+        "controls": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared143"
+        },
         "usage": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared155"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared156"
         }
       }
     },
@@ -1766,10 +1766,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "seatOwnerName": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared237"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared238"
         },
         "acceptanceMessage": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared238"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared239"
         },
         "invitationId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -1819,31 +1819,31 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "appearance": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared116"
-        },
-        "themeFamily": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared117"
         },
-        "spellCheck": {
+        "themeFamily": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared118"
         },
-        "usageAnalytics": {
+        "spellCheck": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared119"
         },
-        "usageAnalyticsPeriod": {
+        "usageAnalytics": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared120"
         },
-        "themes": {
+        "usageAnalyticsPeriod": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared121"
         },
-        "startView": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared125"
+        "themes": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared122"
         },
-        "display": {
+        "startView": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared126"
         },
+        "display": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared127"
+        },
         "tasks": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared130"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared131"
         }
       }
     },
@@ -1924,7 +1924,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "folder"
         },
         "path": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared105"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared106"
         }
       }
     },
@@ -1942,22 +1942,22 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "publicationId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared106"
-        },
-        "scope": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared107"
         },
-        "createdAt": {
+        "scope": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared108"
         },
-        "expiresAt": {
+        "createdAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared109"
         },
-        "passwordProtected": {
+        "expiresAt": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared110"
         },
-        "takenDown": {
+        "passwordProtected": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared111"
+        },
+        "takenDown": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared112"
         }
       }
     },
@@ -1982,7 +1982,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "note"
         },
         "fileId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared104"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared105"
         }
       }
     },
@@ -2001,10 +2001,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "type": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared216"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared217"
         },
         "title": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared217"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared218"
         },
         "status": {
           "type": "integer",
@@ -2013,13 +2013,13 @@ export const sharedDefinitions: JsonSchema = {
           "const": 404
         },
         "detail": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared218"
-        },
-        "instance": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared219"
         },
-        "code": {
+        "instance": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared220"
+        },
+        "code": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
         },
         "requestId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared7"
@@ -2059,7 +2059,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The stored path of the folder."
         },
         "movedFrom": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared24"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared25"
         }
       }
     },
@@ -2072,7 +2072,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "folders": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared24"
         }
       }
     },
@@ -2086,7 +2086,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "name": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared225"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared226"
         },
         "status": {
           "type": "string",
@@ -2098,7 +2098,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "detail": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared226"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
         }
       }
     },
@@ -2112,10 +2112,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "status": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared223"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
         },
         "checks": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared224"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared225"
         }
       }
     },
@@ -2198,11 +2198,18 @@ export const sharedDefinitions: JsonSchema = {
     "Shared100": {
       "type": "string",
       "readOnly": true,
-      "description": "Instant after which the invitation opens nothing.",
+      "description": "Instant at which the invitation was made.",
       "format": "date-time",
       "maxLength": 64
     },
     "Shared101": {
+      "type": "string",
+      "readOnly": true,
+      "description": "Instant after which the invitation opens nothing.",
+      "format": "date-time",
+      "maxLength": 64
+    },
+    "Shared102": {
       "type": "string",
       "readOnly": true,
       "description": "pending while the invitation can be used, expired after.",
@@ -2211,7 +2218,7 @@ export const sharedDefinitions: JsonSchema = {
         "expired"
       ]
     },
-    "Shared102": {
+    "Shared103": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -2246,7 +2253,7 @@ export const sharedDefinitions: JsonSchema = {
         "fields"
       ]
     },
-    "Shared103": {
+    "Shared104": {
       "type": "object",
       "deprecated": true,
       "additionalProperties": false,
@@ -2279,7 +2286,7 @@ export const sharedDefinitions: JsonSchema = {
         "publicConfig"
       ]
     },
-    "Shared104": {
+    "Shared105": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2287,7 +2294,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The note that the link opens. A rename keeps the link, because the identifier of a note does not move."
     },
-    "Shared105": {
+    "Shared106": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
@@ -2295,7 +2302,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The folder that the link opens. Every note below it is published, now and later."
     },
-    "Shared106": {
+    "Shared107": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2304,7 +2311,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the link record. The owner names it to revoke the link. It is not the token and it opens nothing."
     },
-    "Shared107": {
+    "Shared108": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PublishedScope"
@@ -2313,14 +2320,23 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "What the link opens."
     },
-    "Shared108": {
+    "Shared109": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the owner made the link.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared109": {
+    "Shared11": {
+      "type": "array",
+      "readOnly": true,
+      "description": "The files that a content failure refers to, for example every file whose accepted head moved on. The list is absent when the failure names no file. It carries identifiers only, never a path or note content.",
+      "maxItems": 4000,
+      "items": {
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+      }
+    },
+    "Shared110": {
       "oneOf": [
         {
           "type": "string",
@@ -2334,26 +2350,17 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Instant after which the link opens nothing, or null for a link that lasts until the owner revokes it."
     },
-    "Shared11": {
-      "type": "array",
-      "readOnly": true,
-      "description": "The files that a content failure refers to, for example every file whose accepted head moved on. The list is absent when the failure names no file. It carries identifiers only, never a path or note content.",
-      "maxItems": 4000,
-      "items": {
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-      }
-    },
-    "Shared110": {
+    "Shared111": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether a reader gives a password before it reads the link. A link without a password is closed and opens nothing."
     },
-    "Shared111": {
+    "Shared112": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
     },
-    "Shared112": {
+    "Shared113": {
       "type": "array",
       "maxItems": 20,
       "minItems": 1,
@@ -2365,7 +2372,7 @@ export const sharedDefinitions: JsonSchema = {
         "maxLength": 320
       }
     },
-    "Shared113": {
+    "Shared114": {
       "type": "object",
       "properties": {
         "x-request-id": {
@@ -2379,7 +2386,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared114": {
+    "Shared115": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2387,7 +2394,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Identity of this operation, which makes a retry safe."
     },
-    "Shared115": {
+    "Shared116": {
       "type": "object",
       "properties": {
         "channelId": {
@@ -2399,7 +2406,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared116": {
+    "Shared117": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Appearance"
@@ -2408,7 +2415,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored appearance choice of the account."
     },
-    "Shared117": {
+    "Shared118": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemeFamily"
@@ -2417,15 +2424,10 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored theme family of the account."
     },
-    "Shared118": {
-      "type": "boolean",
-      "readOnly": true,
-      "description": "True when the editor asks the browser to check the spelling of a note."
-    },
     "Shared119": {
       "type": "boolean",
       "readOnly": true,
-      "description": "True when the account allows product analytics events. The server sends events only when its operator turns analytics on too."
+      "description": "True when the editor asks the browser to check the spelling of a note."
     },
     "Shared12": {
       "type": "string",
@@ -2439,12 +2441,17 @@ export const sharedDefinitions: JsonSchema = {
       ]
     },
     "Shared120": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "True when the account allows product analytics events. The server sends events only when its operator turns analytics on too."
+    },
+    "Shared121": {
       "type": "string",
       "format": "uuid",
       "readOnly": true,
       "description": "The random id of the current consent period of product analytics. A new period with a new id starts each time the account turns analytics on, and no other account shares it. A browser sends it with each analytics event, and the server drops an event of an earlier period."
     },
-    "Shared121": {
+    "Shared122": {
       "type": "array",
       "readOnly": true,
       "description": "The themes that the account imported, oldest first.",
@@ -2453,7 +2460,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ImportedTheme"
       }
     },
-    "Shared122": {
+    "Shared123": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2462,7 +2469,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the imported theme."
     },
-    "Shared123": {
+    "Shared124": {
       "allOf": [
         {
           "type": "string",
@@ -2473,7 +2480,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared124": {
+    "Shared125": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ThemePalette"
@@ -2481,7 +2488,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared125": {
+    "Shared126": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/StartView"
@@ -2493,7 +2500,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The stored start view of the account. Null means no choice yet: the client opens the daily note when the old daily note setting of the workspace asks for it, and Today otherwise."
     },
-    "Shared126": {
+    "Shared127": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DisplayPreferences"
@@ -2502,7 +2509,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The display settings. A server that stores them supplies them."
     },
-    "Shared127": {
+    "Shared128": {
       "type": "string",
       "enum": [
         "narrow",
@@ -2512,19 +2519,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The longest line of a note. A full line uses all the space."
     },
-    "Shared128": {
+    "Shared129": {
       "type": "string",
       "pattern": "^(#[0-9a-f]{6}|[a-z]{1,20})$",
       "description": "The colour of buttons, links and the focus ring. `theme` is the colour of the theme. Any other value is the name of an accent or a colour such as `#236b52`. A client that does not know a name shows the colour of the theme."
-    },
-    "Shared129": {
-      "type": "string",
-      "enum": [
-        "compact",
-        "standard",
-        "roomy"
-      ],
-      "description": "The space between the rows of a list with a mouse. Rows on a touch screen keep their size."
     },
     "Shared13": {
       "allOf": [
@@ -2536,6 +2534,15 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The limit of the month that refused the request, on the codes download_limit and storage_busy only."
     },
     "Shared130": {
+      "type": "string",
+      "enum": [
+        "compact",
+        "standard",
+        "roomy"
+      ],
+      "description": "The space between the rows of a list with a mouse. Rows on a touch screen keep their size."
+    },
+    "Shared131": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskPreferences"
@@ -2544,17 +2551,17 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The task settings. A server with task support supplies them."
     },
-    "Shared131": {
+    "Shared132": {
       "type": "integer",
       "minimum": 0,
       "readOnly": true,
       "description": "The version that a device sends with its time zone report."
     },
-    "Shared132": {
+    "Shared133": {
       "type": "boolean",
       "description": "Show task names on the lock screen. A change sets this choice for existing and new channels."
     },
-    "Shared133": {
+    "Shared134": {
       "not": {
         "enum": [
           "deadline-asc",
@@ -2575,7 +2582,7 @@ export const sharedDefinitions: JsonSchema = {
         "title-desc"
       ]
     },
-    "Shared134": {
+    "Shared135": {
       "type": [
         "integer",
         "null"
@@ -2589,7 +2596,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Minutes before a timed deadline, or null to turn the reminder off."
     },
-    "Shared135": {
+    "Shared136": {
       "type": "object",
       "properties": {
         "reportId": {
@@ -2601,7 +2608,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared136": {
+    "Shared137": {
       "type": "object",
       "properties": {
         "part": {
@@ -2613,7 +2620,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "additionalProperties": false
     },
-    "Shared137": {
+    "Shared138": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2621,7 +2628,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Identifier of the new revision."
     },
-    "Shared138": {
+    "Shared139": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2629,15 +2636,6 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "Identifier of the account."
-    },
-    "Shared139": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
-        }
-      ],
-      "readOnly": true,
-      "description": "The role that decides which account controls can apply."
     },
     "Shared14": {
       "type": "integer",
@@ -2649,20 +2647,29 @@ export const sharedDefinitions: JsonSchema = {
     "Shared140": {
       "allOf": [
         {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
+        }
+      ],
+      "readOnly": true,
+      "description": "The role that decides which account controls can apply."
+    },
+    "Shared141": {
+      "allOf": [
+        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountState"
         }
       ],
       "readOnly": true,
       "description": "Whether the account can sign in."
     },
-    "Shared141": {
+    "Shared142": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the account was made.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared142": {
+    "Shared143": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountControls"
@@ -2671,7 +2678,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The controls of the account and their revision."
     },
-    "Shared143": {
+    "Shared144": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
@@ -2680,7 +2687,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The revision of these controls."
     },
-    "Shared144": {
+    "Shared145": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStanding"
@@ -2689,7 +2696,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether the account is active or locked."
     },
-    "Shared145": {
+    "Shared146": {
       "oneOf": [
         {
           "type": "string",
@@ -2703,7 +2710,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The instant after which the daily run removes a locked account, or null. Only a locked account has one."
     },
-    "Shared146": {
+    "Shared147": {
       "allOf": [
         {
           "type": "integer",
@@ -2715,7 +2722,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The most bytes that the workspaces of the account can use."
     },
-    "Shared147": {
+    "Shared148": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
@@ -2724,15 +2731,6 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The most bytes of text and history that the workspaces of the account can use, inside the storage limit, or null for no limit."
     },
-    "Shared148": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
-        }
-      ],
-      "readOnly": true,
-      "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit."
-    },
     "Shared149": {
       "allOf": [
         {
@@ -2740,7 +2738,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The most bytes that the account downloads in one calendar month in UTC, or null for no limit."
+      "description": "The most bytes that the published pages of the account send in one calendar month in UTC, or null for no limit."
     },
     "Shared15": {
       "type": "object",
@@ -2757,12 +2755,21 @@ export const sharedDefinitions: JsonSchema = {
     "Shared150": {
       "allOf": [
         {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
+        }
+      ],
+      "readOnly": true,
+      "description": "The most bytes that the account downloads in one calendar month in UTC, or null for no limit."
+    },
+    "Shared151": {
+      "allOf": [
+        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MemberLimit"
         }
       ],
       "readOnly": true
     },
-    "Shared151": {
+    "Shared152": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountPlanLimits"
@@ -2770,7 +2777,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared152": {
+    "Shared153": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountFeatures"
@@ -2779,7 +2786,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The switch of each switchable feature."
     },
-    "Shared153": {
+    "Shared154": {
       "oneOf": [
         {
           "type": "string",
@@ -2793,7 +2800,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The fixed trial end from account creation, or null for no trial."
     },
-    "Shared154": {
+    "Shared155": {
       "type": "string",
       "enum": [
         "none",
@@ -2804,7 +2811,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Active means timed access remains. Expired means its deadline passed. Ended means an operator or administrator replaced trial access. Existing accounts have none. No state creates a new entitlement."
     },
-    "Shared155": {
+    "Shared156": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountUsage"
@@ -2812,18 +2819,6 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "What the account uses."
-    },
-    "Shared156": {
-      "allOf": [
-        {
-          "type": "integer",
-          "description": "A number of bytes.",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        }
-      ],
-      "readOnly": true,
-      "description": "The bytes that the workspaces of the account use."
     },
     "Shared157": {
       "allOf": [
@@ -2835,18 +2830,9 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The part of the used bytes that is text and history."
+      "description": "The bytes that the workspaces of the account use."
     },
     "Shared158": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
-        }
-      ],
-      "readOnly": true,
-      "description": "The month of the two transfer counts."
-    },
-    "Shared159": {
       "allOf": [
         {
           "type": "integer",
@@ -2856,7 +2842,16 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The bytes that the published pages of the account sent in the month."
+      "description": "The part of the used bytes that is text and history."
+    },
+    "Shared159": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
+        }
+      ],
+      "readOnly": true,
+      "description": "The month of the two transfer counts."
     },
     "Shared16": {
       "allOf": [
@@ -2877,9 +2872,21 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The bytes that the account downloaded in the month."
+      "description": "The bytes that the published pages of the account sent in the month."
     },
     "Shared161": {
+      "allOf": [
+        {
+          "type": "integer",
+          "description": "A number of bytes.",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      "readOnly": true,
+      "description": "The bytes that the account downloaded in the month."
+    },
+    "Shared162": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InstallationRole"
@@ -2888,7 +2895,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The role of the account in the installation."
     },
-    "Shared162": {
+    "Shared163": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStorage"
@@ -2897,7 +2904,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The usage and the limit of the account."
     },
-    "Shared163": {
+    "Shared164": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/UsageMonth"
@@ -2906,34 +2913,43 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The month of the counts."
     },
-    "Shared164": {
+    "Shared165": {
       "type": "string",
       "format": "date-time",
       "maxLength": 64,
       "readOnly": true,
       "description": "The first instant of the next month in UTC, when every count starts again from zero."
     },
-    "Shared165": {
+    "Shared166": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether each published link of the account answers the closed page, past its published transfer limit or the published transfer cap of the installation."
     },
-    "Shared166": {
+    "Shared167": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether an export, an attachment and a sync snapshot answer download_limit, past the download limit of the account or the download cap of the installation."
     },
-    "Shared167": {
+    "Shared168": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether an upload and an import answer storage_busy, past the object write cap of the installation."
     },
-    "Shared168": {
+    "Shared169": {
       "type": "boolean",
       "readOnly": true,
       "description": "Whether an attachment answers download_limit and a published page shows no image, past the object read cap of the installation."
     },
-    "Shared169": {
+    "Shared17": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
+        }
+      ],
+      "readOnly": true,
+      "description": "The role of the reading account in this workspace."
+    },
+    "Shared170": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -2949,23 +2965,14 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared17": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Role"
-        }
-      ],
-      "readOnly": true,
-      "description": "The role of the reading account in this workspace."
-    },
-    "Shared170": {
+    "Shared171": {
       "type": "string",
       "readOnly": true,
       "description": "Identifier of the user inside the identity provider.",
       "minLength": 1,
       "maxLength": 128
     },
-    "Shared171": {
+    "Shared172": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SyncCursorValue"
@@ -2974,7 +2981,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The position of this record in the ordered feed."
     },
-    "Shared172": {
+    "Shared173": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -2986,20 +2993,20 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The note whose text a new daily note starts with, or null for a daily note that starts empty."
     },
-    "Shared173": {
+    "Shared174": {
       "type": "string",
       "readOnly": true,
       "description": "The folder that holds every daily note, or an empty text for the top of the workspace.",
       "maxLength": 1024
     },
-    "Shared174": {
+    "Shared175": {
       "type": "string",
       "readOnly": true,
       "description": "The name of a daily note as date tokens, where a slash makes folders, for example YYYY/MM/YYYY-MM-DD dddd.",
       "minLength": 1,
       "maxLength": 255
     },
-    "Shared175": {
+    "Shared176": {
       "type": "object",
       "properties": {
         "content": {
@@ -3008,7 +3015,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "additionalProperties": false
     },
-    "Shared176": {
+    "Shared177": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
@@ -3017,7 +3024,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The accepted path of the file."
     },
-    "Shared177": {
+    "Shared178": {
       "allOf": [
         {
           "type": "string",
@@ -3031,17 +3038,10 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether the file holds Markdown or an attachment."
     },
-    "Shared178": {
-      "type": "string",
-      "readOnly": true,
-      "description": "Instant at which the file was created.",
-      "format": "date-time",
-      "maxLength": 64
-    },
     "Shared179": {
       "type": "string",
       "readOnly": true,
-      "description": "Instant at which the workspace accepted the last change.",
+      "description": "Instant at which the file was created.",
       "format": "date-time",
       "maxLength": 64
     },
@@ -3055,13 +3055,11 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The account that owns the workspace. The list states it."
     },
     "Shared180": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-        }
-      ],
+      "type": "string",
       "readOnly": true,
-      "description": "Identifier of this revision."
+      "description": "Instant at which the workspace accepted the last change.",
+      "format": "date-time",
+      "maxLength": 64
     },
     "Shared181": {
       "allOf": [
@@ -3070,9 +3068,18 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The file that this revision belongs to."
+      "description": "Identifier of this revision."
     },
     "Shared182": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+        }
+      ],
+      "readOnly": true,
+      "description": "The file that this revision belongs to."
+    },
+    "Shared183": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
@@ -3081,7 +3088,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The path of the file at this revision."
     },
-    "Shared183": {
+    "Shared184": {
       "allOf": [
         {
           "type": "string",
@@ -3095,7 +3102,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Whether this revision holds Markdown or an attachment."
     },
-    "Shared184": {
+    "Shared185": {
       "type": "array",
       "readOnly": true,
       "description": "The parents of this revision, in submitted order. A first revision has none, a normal revision has one, and an explicit merge has two.",
@@ -3104,7 +3111,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared185": {
+    "Shared186": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
@@ -3113,7 +3120,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Digest of the content of this revision."
     },
-    "Shared186": {
+    "Shared187": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MarkdownText"
@@ -3125,7 +3132,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The Markdown of this revision, or null for an attachment revision."
     },
-    "Shared187": {
+    "Shared188": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -3137,7 +3144,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The immutable attachment object of this revision, or null for a Markdown revision. Its bytes are transferred separately."
     },
-    "Shared188": {
+    "Shared189": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
@@ -3146,7 +3153,12 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The checkpoint name of this revision, or null."
     },
-    "Shared189": {
+    "Shared19": {
+      "type": "string",
+      "readOnly": true,
+      "description": "The name of the owner, or the email address of an owner with no name. The list states it for a workspace that another account owns."
+    },
+    "Shared190": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -3158,23 +3170,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The historic revision that this one restored, or null. A restore never rewinds history; it adds a revision."
     },
-    "Shared19": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIcon"
-        }
-      ],
-      "readOnly": true,
-      "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
-    },
-    "Shared190": {
+    "Shared191": {
       "type": "string",
       "readOnly": true,
       "description": "The clock of the device that wrote the revision. It stays informational, because a device clock cannot be trusted.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared191": {
+    "Shared192": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
@@ -3186,7 +3189,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The whole document of the note at this revision, so a reader can start from it and stay able to merge later work. Null for an attachment revision, and for a file read that asked for the text alone."
     },
-    "Shared192": {
+    "Shared193": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
@@ -3198,12 +3201,12 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The generation of that document, or null for an attachment revision."
     },
-    "Shared193": {
+    "Shared194": {
       "type": "boolean",
       "readOnly": true,
       "description": "True when the save that made this revision joined work that its device had not seen. Every device reads the mark in History, and the device that saved keeps its own checkpoint for Review."
     },
-    "Shared194": {
+    "Shared195": {
       "type": "array",
       "maxItems": 7,
       "uniqueItems": true,
@@ -3220,7 +3223,7 @@ export const sharedDefinitions: JsonSchema = {
         ]
       }
     },
-    "Shared195": {
+    "Shared196": {
       "type": "object",
       "description": "The subscription this account pays for, when it has one.",
       "additionalProperties": false,
@@ -3258,13 +3261,13 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared196": {
+    "Shared197": {
       "type": "integer",
       "minimum": 1,
       "maximum": 100000000,
       "description": "The monthly Pro catalog price per seat, before tax, when offered."
     },
-    "Shared197": {
+    "Shared198": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceSeats"
@@ -3274,7 +3277,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared198": {
+    "Shared199": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/RegistrationPolicy"
@@ -3282,15 +3285,6 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "Who can make an account."
-    },
-    "Shared199": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
-        }
-      ],
-      "readOnly": true,
-      "description": "Where the registration policy comes from. With environment, the server environment names it and the application cannot change it."
     },
     "Shared2": {
       "type": "object",
@@ -3304,6 +3298,103 @@ export const sharedDefinitions: JsonSchema = {
       }
     },
     "Shared20": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIcon"
+        }
+      ],
+      "readOnly": true,
+      "description": "The custom mark of the workspace. The answer leaves it out when the workspace uses the default mark, and a reader then draws the default."
+    },
+    "Shared200": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
+        }
+      ],
+      "readOnly": true,
+      "description": "Where the registration policy comes from. With environment, the server environment names it and the application cannot change it."
+    },
+    "Shared201": {
+      "type": "boolean",
+      "readOnly": true,
+      "description": "Whether the installation has a mail transport. Without one, an invitation link appears once for the administrator to copy."
+    },
+    "Shared202": {
+      "type": "integer",
+      "readOnly": true,
+      "description": "How long a new invitation stays valid, in hours.",
+      "minimum": 1,
+      "maximum": 8760
+    },
+    "Shared203": {
+      "allOf": [
+        {
+          "type": "integer",
+          "description": "A number of bytes.",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      "readOnly": true,
+      "description": "The limit that a new account starts with."
+    },
+    "Shared204": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSettings"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared205": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared206": {
+      "oneOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSecurity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared207": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "readOnly": true,
+      "description": "The user name that signs in to the mail server, or null.",
+      "maxLength": 320
+    },
+    "Shared208": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalSettings"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared209": {
+      "oneOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "readOnly": true
+    },
+    "Shared21": {
       "oneOf": [
         {
           "type": "string",
@@ -3316,86 +3407,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "One or two letters or digits, or one emoji. The server trims the text and stores it in upper case. Null shows the monogram of the name."
     },
-    "Shared200": {
-      "type": "boolean",
-      "readOnly": true,
-      "description": "Whether the installation has a mail transport. Without one, an invitation link appears once for the administrator to copy."
-    },
-    "Shared201": {
-      "type": "integer",
-      "readOnly": true,
-      "description": "How long a new invitation stays valid, in hours.",
-      "minimum": 1,
-      "maximum": 8760
-    },
-    "Shared202": {
-      "allOf": [
-        {
-          "type": "integer",
-          "description": "A number of bytes.",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        }
-      ],
-      "readOnly": true,
-      "description": "The limit that a new account starts with."
-    },
-    "Shared203": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSettings"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared204": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SettingSource"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared205": {
-      "oneOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MailSecurity"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared206": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "readOnly": true,
-      "description": "The user name that signs in to the mail server, or null.",
-      "maxLength": 320
-    },
-    "Shared207": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalSettings"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared208": {
-      "oneOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentSummary"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "readOnly": true
-    },
-    "Shared209": {
+    "Shared210": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/LegalDocumentKind"
@@ -3403,25 +3415,14 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared21": {
-      "oneOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIconColor"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "Colour of the mark. Null shows the default colour."
-    },
-    "Shared210": {
+    "Shared211": {
       "type": "string",
       "readOnly": true,
       "description": "The current version, which a consent names.",
       "minLength": 1,
       "maxLength": 64
     },
-    "Shared211": {
+    "Shared212": {
       "type": "object",
       "properties": {
         "document": {
@@ -3437,7 +3438,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared212": {
+    "Shared213": {
       "type": "array",
       "readOnly": true,
       "minItems": 1,
@@ -3448,7 +3449,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "The application authorization server."
     },
-    "Shared213": {
+    "Shared214": {
       "type": "array",
       "readOnly": true,
       "items": {
@@ -3462,7 +3463,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "The access scopes of this resource."
     },
-    "Shared214": {
+    "Shared215": {
       "type": "array",
       "readOnly": true,
       "items": {
@@ -3471,7 +3472,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "A token travels only in the Authorization header."
     },
-    "Shared215": {
+    "Shared216": {
       "type": "array",
       "items": {
         "type": "string",
@@ -3480,7 +3481,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "description": "Supported protocol values."
     },
-    "Shared216": {
+    "Shared217": {
       "type": "string",
       "readOnly": true,
       "description": "Stable URI reference that identifies the problem type.",
@@ -3488,47 +3489,46 @@ export const sharedDefinitions: JsonSchema = {
       "format": "uri-reference",
       "maxLength": 256
     },
-    "Shared217": {
+    "Shared218": {
       "type": "string",
       "readOnly": true,
       "description": "The one sentence of this refusal. It repeats the detail, because a difference between the two would be a place to hide a cause.",
       "const": "This link is not available.",
       "maxLength": 256
     },
-    "Shared218": {
+    "Shared219": {
       "type": "string",
       "readOnly": true,
       "description": "The one sentence of this refusal.",
       "const": "This link is not available.",
       "maxLength": 1024
     },
-    "Shared219": {
+    "Shared22": {
+      "oneOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceIconColor"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Colour of the mark. Null shows the default colour."
+    },
+    "Shared220": {
       "type": "string",
       "readOnly": true,
       "description": "Address of the request, without its query. It repeats what the caller sent and it adds nothing.",
       "format": "uri-reference",
       "maxLength": 1024
     },
-    "Shared22": {
-      "type": "object",
-      "properties": {
-        "workspaceId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-        }
-      },
-      "required": [
-        "workspaceId"
-      ],
-      "additionalProperties": false
-    },
-    "Shared220": {
+    "Shared221": {
       "type": "string",
       "readOnly": true,
       "description": "The one code of every reader refusal.",
       "const": "published_link_unavailable",
       "maxLength": 64
     },
-    "Shared221": {
+    "Shared222": {
       "type": "object",
       "properties": {
         "token": {
@@ -3540,7 +3540,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared222": {
+    "Shared223": {
       "type": "object",
       "properties": {
         "note": {
@@ -3552,7 +3552,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "additionalProperties": false
     },
-    "Shared223": {
+    "Shared224": {
       "type": "string",
       "readOnly": true,
       "description": "Overall readiness. The value is degraded when at least one check is degraded.",
@@ -3561,7 +3561,7 @@ export const sharedDefinitions: JsonSchema = {
         "degraded"
       ]
     },
-    "Shared224": {
+    "Shared225": {
       "type": "array",
       "readOnly": true,
       "description": "One entry for every startup requirement that was checked.",
@@ -3571,27 +3571,27 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadinessCheck"
       }
     },
-    "Shared225": {
+    "Shared226": {
       "type": "string",
       "readOnly": true,
       "description": "Stable name of the requirement, for example configuration.",
       "minLength": 1,
       "maxLength": 64
     },
-    "Shared226": {
+    "Shared227": {
       "type": "string",
       "readOnly": true,
       "description": "Operator readable explanation. The field is absent in a summary report and it never contains note content or a secret.",
       "maxLength": 512
     },
-    "Shared227": {
+    "Shared228": {
       "type": "string",
       "readOnly": true,
       "description": "The folder whose notes are the templates, for example Templates or Work/Templates. A note in a subfolder is a template as well.",
       "minLength": 1,
       "maxLength": 1024
     },
-    "Shared228": {
+    "Shared229": {
       "type": "object",
       "description": "The catalog properties of the event.",
       "maxProperties": 16,
@@ -3614,7 +3614,19 @@ export const sharedDefinitions: JsonSchema = {
         ]
       }
     },
-    "Shared229": {
+    "Shared23": {
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "workspaceId"
+      ],
+      "additionalProperties": false
+    },
+    "Shared230": {
       "oneOf": [
         {
           "type": "string",
@@ -3628,13 +3640,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The last instant at which a session of the account was used, or null when the account has no session."
     },
-    "Shared23": {
-      "type": "array",
-      "items": {
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadOnlyFolder"
-      }
-    },
-    "Shared230": {
+    "Shared231": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -3642,7 +3648,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared231": {
+    "Shared232": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
@@ -3650,7 +3656,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared232": {
+    "Shared233": {
       "type": "object",
       "properties": {
         "grantId": {
@@ -3664,7 +3670,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared233": {
+    "Shared234": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -3673,7 +3679,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Stable identifier of the file. A rename never changes it."
     },
-    "Shared234": {
+    "Shared235": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePageToken"
@@ -3685,20 +3691,20 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Cursor of the next page, or null when this page is the last one. It continues the sort that produced it."
     },
-    "Shared235": {
+    "Shared236": {
       "type": "array",
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared236": {
+    "Shared237": {
       "type": "array",
       "maxItems": 100,
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/PendingWorkspaceInvite"
       }
     },
-    "Shared237": {
+    "Shared238": {
       "type": [
         "string",
         "null"
@@ -3706,7 +3712,7 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 256,
       "description": "Name of the owner when seats are limited, or null when they are unlimited."
     },
-    "Shared238": {
+    "Shared239": {
       "description": "Why the current owner setting prevents acceptance, or null when it permits acceptance.",
       "type": [
         "string",
@@ -3714,7 +3720,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "maxLength": 256
     },
-    "Shared239": {
+    "Shared24": {
+      "type": "array",
+      "items": {
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ReadOnlyFolder"
+      }
+    },
+    "Shared240": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -3730,15 +3742,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared24": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "maxLength": 1024,
-      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
-    },
-    "Shared240": {
+    "Shared241": {
       "type": "array",
       "readOnly": true,
       "maxItems": 100,
@@ -3746,7 +3750,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TagRenameNote"
       }
     },
-    "Shared241": {
+    "Shared242": {
       "type": "string",
       "readOnly": true,
       "enum": [
@@ -3756,7 +3760,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "renamed: the note changed in a part of its places. kept: the rename did not change the note. left: the undo did not change the note back."
     },
-    "Shared242": {
+    "Shared243": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TagRenameReason"
@@ -3764,7 +3768,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true
     },
-    "Shared243": {
+    "Shared244": {
       "type": [
         "string",
         "null"
@@ -3773,7 +3777,7 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 4096,
       "description": "The position for the next page, or null at the end of the list."
     },
-    "Shared244": {
+    "Shared245": {
       "type": "string",
       "readOnly": true,
       "enum": [
@@ -3784,23 +3788,23 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "renaming and undoing have notes left, so send the next step. renamed and undone are complete."
     },
-    "Shared245": {
+    "Shared246": {
       "type": "string",
       "readOnly": true,
       "format": "date-time",
       "description": "Instant after which the rename and its undo are deleted."
     },
-    "Shared246": {
+    "Shared247": {
       "type": "integer",
       "readOnly": true,
       "minimum": 0,
       "description": "How many live notes of the workspace this answer leaves out, because the server did not read their tags yet. These are notes that a server of an earlier release saved. A request for the tags starts this work, and it goes on after the answer, so send the request again later. Only 0 means that the answer covers all notes, with at most 200 tags of each note. A note over this limit does not count here. Wait for 0 before you rely on a tag or a note that is not in the answer."
     },
-    "Shared247": {
+    "Shared248": {
       "type": "string",
       "description": "The time zone that resolves this member's task deadlines. UTC applies until the member sets a zone."
     },
-    "Shared248": {
+    "Shared249": {
       "description": "The request ID when the protocol can determine it.",
       "anyOf": [
         {
@@ -3814,7 +3818,15 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared249": {
+    "Shared25": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 1024,
+      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
+    },
+    "Shared250": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -3833,13 +3845,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared25": {
-      "type": "string",
-      "description": "The Markdown lines to add. They start on a new line, and an empty note gets them as its first lines.",
-      "minLength": 1,
-      "maxLength": 1048576
-    },
-    "Shared250": {
+    "Shared251": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/OAuthError"
@@ -3849,7 +3855,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared251": {
+    "Shared252": {
       "type": "array",
       "minItems": 1,
       "maxItems": 1000,
@@ -3857,7 +3863,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared252": {
+    "Shared253": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/InvitationToken"
@@ -3865,14 +3871,14 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The token from the invitation link."
     },
-    "Shared253": {
+    "Shared254": {
       "type": "string",
       "description": "The token of the verification link.",
       "minLength": 1,
       "maxLength": 512,
       "pattern": "^[A-Za-z0-9_.-]+$"
     },
-    "Shared254": {
+    "Shared255": {
       "allOf": [
         {
           "type": "string",
@@ -3885,7 +3891,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The address of the account."
     },
-    "Shared255": {
+    "Shared256": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -3901,7 +3907,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared256": {
+    "Shared257": {
       "type": "array",
       "items": {
         "type": "string",
@@ -3911,7 +3917,7 @@ export const sharedDefinitions: JsonSchema = {
       "description": "Requested client metadata.",
       "writeOnly": true
     },
-    "Shared257": {
+    "Shared258": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -3927,7 +3933,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared258": {
+    "Shared259": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ControlRevision"
@@ -3936,7 +3942,13 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The revision of the controls that the writer read."
     },
-    "Shared259": {
+    "Shared26": {
+      "type": "string",
+      "description": "The Markdown lines to add. They start on a new line, and an empty note gets them as its first lines.",
+      "minLength": 1,
+      "maxLength": 1048576
+    },
+    "Shared260": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountStanding"
@@ -3945,13 +3957,7 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new standing."
     },
-    "Shared26": {
-      "type": "string",
-      "description": "The section that gets the lines, as its complete Markdown heading line, such as \"## Log\". The lines go to the end of the section. Leave it out to add the lines at the end of the note.",
-      "minLength": 1,
-      "maxLength": 1048576
-    },
-    "Shared260": {
+    "Shared261": {
       "oneOf": [
         {
           "type": "string",
@@ -3965,21 +3971,12 @@ export const sharedDefinitions: JsonSchema = {
       "writeOnly": true,
       "description": "The new removal time of a locked account, or null for none."
     },
-    "Shared261": {
+    "Shared262": {
       "type": "integer",
       "writeOnly": true,
       "description": "The new storage limit, in bytes.",
       "minimum": 1,
       "maximum": 9007199254740991
-    },
-    "Shared262": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
-        }
-      ],
-      "writeOnly": true,
-      "description": "The new text limit, in bytes, or null for no limit."
     },
     "Shared263": {
       "allOf": [
@@ -3988,7 +3985,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "writeOnly": true,
-      "description": "The new published transfer limit of one month, in bytes, or null for no limit."
+      "description": "The new text limit, in bytes, or null for no limit."
     },
     "Shared264": {
       "allOf": [
@@ -3997,9 +3994,18 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "writeOnly": true,
-      "description": "The new download limit of one month, in bytes, or null for no limit."
+      "description": "The new published transfer limit of one month, in bytes, or null for no limit."
     },
     "Shared265": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ByteLimit"
+        }
+      ],
+      "writeOnly": true,
+      "description": "The new download limit of one month, in bytes, or null for no limit."
+    },
+    "Shared266": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/MemberLimit"
@@ -4007,7 +4013,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "writeOnly": true
     },
-    "Shared266": {
+    "Shared267": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountPlanLimits"
@@ -4018,7 +4024,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "writeOnly": true
     },
-    "Shared267": {
+    "Shared268": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountFeaturesInput"
@@ -4028,17 +4034,15 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The feature switches to change."
     },
     "Shared27": {
+      "type": "string",
+      "description": "The section that gets the lines, as its complete Markdown heading line, such as \"## Log\". The lines go to the end of the section. Leave it out to add the lines at the end of the note.",
+      "minLength": 1,
+      "maxLength": 1048576
+    },
+    "Shared28": {
       "type": "integer",
       "description": "The number of the heading, from 1, when the note has the same heading line more than one time. Give it only with heading.",
       "minimum": 1
-    },
-    "Shared28": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-        }
-      ],
-      "description": "Identity of this operation. A retry that repeats the whole request with it adds the text one time only. Without it, each request adds the text."
     },
     "Shared29": {
       "allOf": [
@@ -4046,7 +4050,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         }
       ],
-      "description": "Identifier of the new version. The server makes one without it."
+      "description": "Identity of this operation. A retry that repeats the whole request with it adds the text one time only. Without it, each request adds the text."
     },
     "Shared3": {
       "type": "string",
@@ -4058,12 +4062,20 @@ export const sharedDefinitions: JsonSchema = {
     "Shared30": {
       "allOf": [
         {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+        }
+      ],
+      "description": "Identifier of the new version. The server makes one without it."
+    },
+    "Shared31": {
+      "allOf": [
+        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
         }
       ],
       "description": "The program that adds the text. The default is api."
     },
-    "Shared31": {
+    "Shared32": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedRevision"
@@ -4072,7 +4084,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The accepted revision, as the workspace recorded it. Its identifier is the entity tag of the answer. It carries no text: the request that wrote it already holds the content."
     },
-    "Shared32": {
+    "Shared33": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -4081,7 +4093,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the accepted revision."
     },
-    "Shared33": {
+    "Shared34": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -4090,7 +4102,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The file that the revision belongs to."
     },
-    "Shared34": {
+    "Shared35": {
       "type": "array",
       "readOnly": true,
       "description": "The parents of the revision, in submitted order.",
@@ -4099,7 +4111,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared35": {
+    "Shared36": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/FilePath"
@@ -4108,7 +4120,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The accepted path, in its normalized form."
     },
-    "Shared36": {
+    "Shared37": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
@@ -4117,7 +4129,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Digest of the content of the revision."
     },
-    "Shared37": {
+    "Shared38": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -4126,21 +4138,12 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The account that the workspace recorded as the author. It comes from the verified request; a client cannot supply it."
     },
-    "Shared38": {
+    "Shared39": {
       "type": "string",
       "readOnly": true,
       "description": "Instant at which the workspace accepted the revision.",
       "format": "date-time",
       "maxLength": 64
-    },
-    "Shared39": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
-        }
-      ],
-      "readOnly": true,
-      "description": "The checkpoint name of the revision, or null."
     },
     "Shared4": {
       "type": "string",
@@ -4149,6 +4152,15 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 1024
     },
     "Shared40": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
+        }
+      ],
+      "readOnly": true,
+      "description": "The checkpoint name of the revision, or null."
+    },
+    "Shared41": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
@@ -4160,7 +4172,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The generation of the document that this revision holds, or null for an attachment revision."
     },
-    "Shared41": {
+    "Shared42": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentObservedState"
@@ -4172,12 +4184,12 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The complete state of the document after acceptance. It states identities and deletions, and it holds no note text, so an actor that may write and not read learns nothing from it. Absent for an attachment revision, where it is null."
     },
-    "Shared42": {
+    "Shared43": {
       "type": "boolean",
       "readOnly": true,
       "description": "True when this save joined work that the device had not seen. The device that saved keeps the checkpoint of that save for Review, and every device marks the revision in History."
     },
-    "Shared43": {
+    "Shared44": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedChangeset"
@@ -4186,7 +4198,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The outcome of the changeset that carried the revision."
     },
-    "Shared44": {
+    "Shared45": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -4195,7 +4207,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "The mutation identity that the client submitted."
     },
-    "Shared45": {
+    "Shared46": {
       "type": "array",
       "readOnly": true,
       "description": "Every revision that this changeset accepted, in submitted order. A retry of the same mutation returns exactly these identifiers again.",
@@ -4205,7 +4217,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
       }
     },
-    "Shared46": {
+    "Shared47": {
       "type": "string",
       "readOnly": true,
       "description": "The commit ordered position of this change in the workspace. A sync client asks for changes after a cursor it already applied.",
@@ -4213,7 +4225,7 @@ export const sharedDefinitions: JsonSchema = {
       "maxLength": 32,
       "pattern": "^[0-9]+$"
     },
-    "Shared47": {
+    "Shared48": {
       "type": "array",
       "readOnly": true,
       "description": "Every accepted revision with the values that the workspace assigned. A client applies these without reading the workspace again, and a retry of the same mutation repeats them.",
@@ -4223,7 +4235,7 @@ export const sharedDefinitions: JsonSchema = {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AcceptedRevision"
       }
     },
-    "Shared48": {
+    "Shared49": {
       "type": "array",
       "readOnly": true,
       "description": "Every file whose accepted head this changeset rebased, empty for the normal case. A client shows the person that a save from another device is now only in the history of the file.",
@@ -4231,15 +4243,6 @@ export const sharedDefinitions: JsonSchema = {
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/SupersededHead"
       }
-    },
-    "Shared49": {
-      "allOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-        }
-      ],
-      "readOnly": true,
-      "description": "The file whose accepted head moved."
     },
     "Shared5": {
       "type": "string",
@@ -4255,7 +4258,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The accepted head that the client did not see. It is now a history entry of the file, and its text is not lost."
+      "description": "The file whose accepted head moved."
     },
     "Shared51": {
       "allOf": [
@@ -4264,9 +4267,18 @@ export const sharedDefinitions: JsonSchema = {
         }
       ],
       "readOnly": true,
-      "description": "The revision of this changeset that became the new accepted head of the file."
+      "description": "The accepted head that the client did not see. It is now a history entry of the file, and its text is not lost."
     },
     "Shared52": {
+      "allOf": [
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+        }
+      ],
+      "readOnly": true,
+      "description": "The revision of this changeset that became the new accepted head of the file."
+    },
+    "Shared53": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -4282,7 +4294,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared53": {
+    "Shared54": {
       "type": "object",
       "properties": {
         "accountId": {
@@ -4294,7 +4306,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared54": {
+    "Shared55": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4311,7 +4323,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared55": {
+    "Shared56": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4331,7 +4343,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared56": {
+    "Shared57": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -4345,7 +4357,7 @@ export const sharedDefinitions: JsonSchema = {
           "const": "search"
         },
         "query": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared57"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared58"
         },
         "name": {
           "type": "string",
@@ -4355,28 +4367,18 @@ export const sharedDefinitions: JsonSchema = {
         }
       }
     },
-    "Shared57": {
+    "Shared58": {
       "type": "string",
       "description": "The search as the member typed it, with no space around it.",
       "minLength": 1,
       "maxLength": 256
     },
-    "Shared58": {
+    "Shared59": {
       "type": "array",
       "maxItems": 200,
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Favorite"
       }
-    },
-    "Shared59": {
-      "oneOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
-        },
-        {
-          "type": "null"
-        }
-      ]
     },
     "Shared6": {
       "type": "string",
@@ -4388,6 +4390,16 @@ export const sharedDefinitions: JsonSchema = {
     "Shared60": {
       "oneOf": [
         {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Shared61": {
+      "oneOf": [
+        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentUpdate"
         },
         {
@@ -4396,7 +4408,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The work of this save, from the last state the device sent, or null when the save carries no text work. A deletion states what the device had seen and nothing else."
     },
-    "Shared61": {
+    "Shared62": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentEpoch"
@@ -4404,7 +4416,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The generation that this update belongs to."
     },
-    "Shared62": {
+    "Shared63": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DocumentObservedState"
@@ -4412,7 +4424,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The complete state that the device had seen at the save. The workspace reads it to decide whether the save joins unseen work, and whether a deletion would hide an edit that the device never saw."
     },
-    "Shared63": {
+    "Shared64": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
@@ -4420,7 +4432,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "Name of this checkpoint, or null."
     },
-    "Shared64": {
+    "Shared65": {
       "type": "object",
       "properties": {
         "workspaceId": {
@@ -4436,7 +4448,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "additionalProperties": false
     },
-    "Shared65": {
+    "Shared66": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -4451,7 +4463,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared84"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared85"
         }
       },
       "required": [
@@ -4460,7 +4472,7 @@ export const sharedDefinitions: JsonSchema = {
         "conflicts"
       ]
     },
-    "Shared66": {
+    "Shared67": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskDue"
@@ -4470,7 +4482,7 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared67": {
+    "Shared68": {
       "oneOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskRepeat"
@@ -4480,11 +4492,8 @@ export const sharedDefinitions: JsonSchema = {
         }
       ]
     },
-    "Shared68": {
+    "Shared69": {
       "oneOf": [
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared69"
-        },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared70"
         },
@@ -4495,24 +4504,11 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared72"
         },
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared76"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared73"
+        },
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared77"
         }
-      ]
-    },
-    "Shared69": {
-      "type": "object",
-      "description": "Calendar rule for each repeat.",
-      "additionalProperties": false,
-      "properties": {
-        "frequency": {
-          "type": "string",
-          "enum": [
-            "daily"
-          ]
-        }
-      },
-      "required": [
-        "frequency"
       ]
     },
     "Shared7": {
@@ -4530,7 +4526,7 @@ export const sharedDefinitions: JsonSchema = {
         "frequency": {
           "type": "string",
           "enum": [
-            "weekdays"
+            "daily"
           ]
         }
       },
@@ -4539,6 +4535,22 @@ export const sharedDefinitions: JsonSchema = {
       ]
     },
     "Shared71": {
+      "type": "object",
+      "description": "Calendar rule for each repeat.",
+      "additionalProperties": false,
+      "properties": {
+        "frequency": {
+          "type": "string",
+          "enum": [
+            "weekdays"
+          ]
+        }
+      },
+      "required": [
+        "frequency"
+      ]
+    },
+    "Shared72": {
       "type": "object",
       "description": "Calendar rule for each repeat.",
       "additionalProperties": false,
@@ -4573,7 +4585,7 @@ export const sharedDefinitions: JsonSchema = {
         "weekdays"
       ]
     },
-    "Shared72": {
+    "Shared73": {
       "type": "object",
       "description": "Calendar rule for each repeat.",
       "additionalProperties": false,
@@ -4585,7 +4597,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "on": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared73"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared74"
         }
       },
       "required": [
@@ -4593,17 +4605,17 @@ export const sharedDefinitions: JsonSchema = {
         "on"
       ]
     },
-    "Shared73": {
+    "Shared74": {
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared74"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared75"
         },
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared75"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared76"
         }
       ]
     },
-    "Shared74": {
+    "Shared75": {
       "type": "object",
       "description": "Day of the month.",
       "additionalProperties": false,
@@ -4628,7 +4640,7 @@ export const sharedDefinitions: JsonSchema = {
         "day"
       ]
     },
-    "Shared75": {
+    "Shared76": {
       "type": "object",
       "description": "Weekday of the month.",
       "additionalProperties": false,
@@ -4670,7 +4682,7 @@ export const sharedDefinitions: JsonSchema = {
         "weekday"
       ]
     },
-    "Shared76": {
+    "Shared77": {
       "type": "object",
       "description": "Calendar rule for each repeat.",
       "additionalProperties": false,
@@ -4698,17 +4710,17 @@ export const sharedDefinitions: JsonSchema = {
         "day"
       ]
     },
-    "Shared77": {
+    "Shared78": {
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared78"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared79"
         },
         {
           "type": "null"
         }
       ]
     },
-    "Shared78": {
+    "Shared79": {
       "type": "object",
       "description": "The source of a task. The server supplies the client ID.",
       "additionalProperties": false,
@@ -4757,12 +4769,6 @@ export const sharedDefinitions: JsonSchema = {
         "clientId"
       ]
     },
-    "Shared79": {
-      "type": "string",
-      "format": "date-time",
-      "readOnly": true,
-      "description": "The time recorded when this task was created, when available."
-    },
     "Shared8": {
       "type": "array",
       "readOnly": true,
@@ -4773,13 +4779,19 @@ export const sharedDefinitions: JsonSchema = {
       }
     },
     "Shared80": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "The time recorded when this task was created, when available."
+    },
+    "Shared81": {
       "type": "array",
       "items": {
         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskReminder"
       },
       "maxItems": 10
     },
-    "Shared81": {
+    "Shared82": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -4799,7 +4811,7 @@ export const sharedDefinitions: JsonSchema = {
         "id"
       ]
     },
-    "Shared82": {
+    "Shared83": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -4825,7 +4837,7 @@ export const sharedDefinitions: JsonSchema = {
         "minutes"
       ]
     },
-    "Shared83": {
+    "Shared84": {
       "type": "object",
       "description": "One reminder of a task.",
       "additionalProperties": false,
@@ -4867,7 +4879,7 @@ export const sharedDefinitions: JsonSchema = {
         "spent"
       ]
     },
-    "Shared84": {
+    "Shared85": {
       "type": "array",
       "items": {
         "type": "string",
@@ -4884,7 +4896,7 @@ export const sharedDefinitions: JsonSchema = {
       },
       "maxItems": 8
     },
-    "Shared85": {
+    "Shared86": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -4899,7 +4911,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceTask"
         },
         "conflicts": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared84"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared85"
         }
       },
       "required": [
@@ -4908,7 +4920,7 @@ export const sharedDefinitions: JsonSchema = {
         "conflicts"
       ]
     },
-    "Shared86": {
+    "Shared87": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -4932,7 +4944,7 @@ export const sharedDefinitions: JsonSchema = {
         "completion"
       ]
     },
-    "Shared87": {
+    "Shared88": {
       "description": "The numbers of the checked steps that the next occurrence starts without. The first step of the description is 0. Absent when no check was removed.",
       "type": "array",
       "minItems": 1,
@@ -4943,7 +4955,7 @@ export const sharedDefinitions: JsonSchema = {
         "maximum": 9999
       }
     },
-    "Shared88": {
+    "Shared89": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -4967,7 +4979,13 @@ export const sharedDefinitions: JsonSchema = {
         "completionId"
       ]
     },
-    "Shared89": {
+    "Shared9": {
+      "type": "string",
+      "readOnly": true,
+      "description": "JSON Pointer of the rejected value inside its request slot.",
+      "maxLength": 256
+    },
+    "Shared90": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -4987,13 +5005,7 @@ export const sharedDefinitions: JsonSchema = {
         "taskId"
       ]
     },
-    "Shared9": {
-      "type": "string",
-      "readOnly": true,
-      "description": "JSON Pointer of the rejected value inside its request slot.",
-      "maxLength": 256
-    },
-    "Shared90": {
+    "Shared91": {
       "type": "object",
       "description": "The saved result of one task mutation.",
       "additionalProperties": false,
@@ -5005,7 +5017,7 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "reason": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared91"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared92"
         }
       },
       "required": [
@@ -5013,7 +5025,7 @@ export const sharedDefinitions: JsonSchema = {
         "reason"
       ]
     },
-    "Shared91": {
+    "Shared92": {
       "type": "string",
       "enum": [
         "trashed",
@@ -5026,7 +5038,7 @@ export const sharedDefinitions: JsonSchema = {
         "reminder_not_found"
       ]
     },
-    "Shared92": {
+    "Shared93": {
       "type": "string",
       "description": "Protocol value.",
       "maxLength": 4096,
@@ -5050,7 +5062,7 @@ export const sharedDefinitions: JsonSchema = {
         "not_found"
       ]
     },
-    "Shared93": {
+    "Shared94": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -5059,14 +5071,14 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier used to revoke the key. It is not the secret."
     },
-    "Shared94": {
+    "Shared95": {
       "type": "string",
       "readOnly": true,
       "description": "Time after which the key is refused.",
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared95": {
+    "Shared96": {
       "type": [
         "string",
         "null"
@@ -5076,7 +5088,7 @@ export const sharedDefinitions: JsonSchema = {
       "format": "date-time",
       "maxLength": 64
     },
-    "Shared96": {
+    "Shared97": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/DeviceId"
@@ -5084,7 +5096,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "description": "The device that submitted the change."
     },
-    "Shared97": {
+    "Shared98": {
       "allOf": [
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -5093,7 +5105,7 @@ export const sharedDefinitions: JsonSchema = {
       "readOnly": true,
       "description": "Identifier of the invitation record. An administrator names it to revoke the invitation. It is not the token."
     },
-    "Shared98": {
+    "Shared99": {
       "allOf": [
         {
           "type": "string",
@@ -5105,13 +5117,6 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "readOnly": true,
       "description": "The address that the invitation binds."
-    },
-    "Shared99": {
-      "type": "string",
-      "readOnly": true,
-      "description": "Instant at which the invitation was made.",
-      "format": "date-time",
-      "maxLength": 64
     },
     "SignUpRef": {
       "type": "string",
@@ -5140,13 +5145,13 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "fileId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared49"
-        },
-        "previousHeadRevisionId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared50"
         },
-        "acceptedRevisionId": {
+        "previousHeadRevisionId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared51"
+        },
+        "acceptedRevisionId": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
         }
       }
     },
@@ -5189,7 +5194,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "renameId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
         },
         "from": {
           "type": "string",
@@ -5202,7 +5207,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "The new name, with no number sign."
         },
         "state": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared244"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared245"
         },
         "startedAt": {
           "type": "string",
@@ -5211,7 +5216,7 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Instant at which the rename started."
         },
         "undoUntil": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared245"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared246"
         },
         "waiting": {
           "type": "integer",
@@ -5264,16 +5269,16 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "fileId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
-        },
-        "path": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
         },
+        "path": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+        },
         "state": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared241"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared242"
         },
         "reason": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared242"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared243"
         }
       }
     },
@@ -5310,7 +5315,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "due": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
         },
         "completedBy": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -5322,7 +5327,7 @@ export const sharedDefinitions: JsonSchema = {
           "format": "date-time"
         },
         "checkedSteps": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared87"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared88"
         }
       },
       "required": [
@@ -5378,7 +5383,7 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "inbox": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared133"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared134"
         },
         "today": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
@@ -5398,22 +5403,22 @@ export const sharedDefinitions: JsonSchema = {
       "description": "The saved result of one task mutation.",
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
-        },
-        {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared85"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
         },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared86"
         },
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared88"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared87"
         },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared89"
         },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared90"
+        },
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared91"
         }
       ]
     },
@@ -5442,10 +5447,10 @@ export const sharedDefinitions: JsonSchema = {
           "description": "Whether the account takes the time zone of its device."
         },
         "version": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared131"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared132"
         },
         "showTaskName": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared132"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared133"
         },
         "allWorkspaces": {
           "type": "boolean",
@@ -5455,7 +5460,7 @@ export const sharedDefinitions: JsonSchema = {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSorts"
         },
         "automaticReminderMinutes": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared134"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared135"
         }
       }
     },
@@ -5463,13 +5468,13 @@ export const sharedDefinitions: JsonSchema = {
       "description": "One reminder of a task.",
       "oneOf": [
         {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared81"
-        },
-        {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared82"
         },
         {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared83"
+        },
+        {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared84"
         }
       ]
     },
@@ -5479,7 +5484,7 @@ export const sharedDefinitions: JsonSchema = {
       "additionalProperties": false,
       "properties": {
         "pattern": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared68"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared69"
         },
         "anchor": {
           "type": "string",
@@ -5514,7 +5519,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "folder": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared227"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared228"
         }
       }
     },
@@ -5758,8 +5763,11 @@ export const sharedDefinitions: JsonSchema = {
         "ownerAccountId": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared18"
         },
-        "icon": {
+        "ownerName": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared19"
+        },
+        "icon": {
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared20"
         }
       }
     },
@@ -5773,10 +5781,10 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "text": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared20"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
         },
         "color": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared21"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
         }
       }
     },
@@ -5812,7 +5820,7 @@ export const sharedDefinitions: JsonSchema = {
       ],
       "properties": {
         "emails": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared112"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared113"
         },
         "role": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/WorkspaceInviteRole"
@@ -5864,7 +5872,7 @@ export const sharedDefinitions: JsonSchema = {
           "maximum": 2147483647
         },
         "taskTimeZone": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared247"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared248"
         }
       }
     },
@@ -5922,7 +5930,7 @@ export const sharedDefinitions: JsonSchema = {
           "maxLength": 10000
         },
         "due": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
         },
         "priority": {
           "type": "integer",
@@ -5934,10 +5942,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "assigneeId": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
         },
         "repeat": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared68"
         },
         "id": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -5966,13 +5974,13 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "source": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared77"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared78"
         },
         "createdBy": {
           "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
         },
         "createdAt": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared79"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared80"
         },
         "createdByGrant": {
           "oneOf": [
@@ -6000,10 +6008,10 @@ export const sharedDefinitions: JsonSchema = {
           ]
         },
         "trashToken": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
         },
         "reminders": {
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared80"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared81"
         }
       },
       "required": [
@@ -6428,7 +6436,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6597,7 +6605,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6619,22 +6627,22 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "text": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared25"
-          },
-          "heading": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
           },
-          "headingOccurrence": {
+          "heading": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared27"
           },
-          "mutationId": {
+          "headingOccurrence": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared28"
           },
-          "revisionId": {
+          "mutationId": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared29"
           },
-          "deviceId": {
+          "revisionId": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared30"
+          },
+          "deviceId": {
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared31"
           },
           "date": {
             "type": "string",
@@ -6798,7 +6806,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6820,22 +6828,22 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "text": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared25"
-          },
-          "heading": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared26"
           },
-          "headingOccurrence": {
+          "heading": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared27"
           },
-          "mutationId": {
+          "headingOccurrence": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared28"
           },
-          "revisionId": {
+          "mutationId": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared29"
           },
-          "deviceId": {
+          "revisionId": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared30"
+          },
+          "deviceId": {
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared31"
           }
         }
       },
@@ -6988,11 +6996,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7321,7 +7329,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7371,7 +7379,7 @@ export const operations: readonly OperationEntry[] = [
                   "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
                 },
                 "additionalProperties": {
-                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
                 }
               }
             ],
@@ -7515,7 +7523,7 @@ export const operations: readonly OperationEntry[] = [
                   "maxLength": 64
                 },
                 "message": {
-                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
+                  "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
                 },
                 "restoredFrom": {
                   "oneOf": [
@@ -7690,7 +7698,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8214,7 +8222,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8533,7 +8541,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -8583,7 +8591,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identity of this operation. A retry that repeats it returns the first outcome instead of writing a second time."
           },
           "deviceId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "path": {
             "allOf": [
@@ -8610,7 +8618,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "The document work of the first revision. A new note starts on the device that creates it, so the save carries the whole document."
           },
           "message": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
           }
         }
       },
@@ -9198,7 +9206,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9401,7 +9409,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9448,7 +9456,7 @@ export const operations: readonly OperationEntry[] = [
             "maxLength": 10000
           },
           "due": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
           },
           "priority": {
             "type": "integer",
@@ -9460,13 +9468,13 @@ export const operations: readonly OperationEntry[] = [
             ]
           },
           "assigneeId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
           },
           "repeat": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared68"
           },
           "reminders": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared80"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared81"
           },
           "source": {
             "type": "object",
@@ -9785,7 +9793,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10108,7 +10116,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10118,7 +10126,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared113"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10140,7 +10148,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identifier of the tombstone revision."
           },
           "mutationId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
           },
           "deviceId": {
             "allOf": [
@@ -10323,7 +10331,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared116"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10562,7 +10570,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10677,7 +10685,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared135"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared136"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -10792,7 +10800,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11253,7 +11261,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11392,11 +11400,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared136"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared137"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11559,7 +11567,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared113"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -11584,13 +11592,13 @@ export const operations: readonly OperationEntry[] = [
             "description": "Identifier of the file that holds this attachment revision."
           },
           "revisionId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared137"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
           },
           "mutationId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
           },
           "deviceId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "path": {
             "allOf": [
@@ -11609,7 +11617,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "The verified SHA-256 digest of the attachment object."
           },
           "message": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
           }
         }
       },
@@ -11951,10 +11959,10 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 256
             },
             "installationRole": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared161"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared162"
             },
             "storage": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared162"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared163"
             },
             "preferences": {
               "allOf": [
@@ -12130,7 +12138,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared169"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared170"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12443,7 +12451,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -12529,7 +12537,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
                       },
                       "fileId": {
                         "allOf": [
@@ -12647,7 +12655,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
                       },
                       "fileId": {
                         "allOf": [
@@ -12728,7 +12736,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
                       },
                       "fileId": {
                         "allOf": [
@@ -12760,7 +12768,7 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "cursor": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared171"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared172"
                       },
                       "accountId": {
                         "allOf": [
@@ -13013,7 +13021,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13149,11 +13157,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared175"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared176"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13202,10 +13210,10 @@ export const operations: readonly OperationEntry[] = [
               "description": "Stable identifier of the file."
             },
             "path": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared176"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
             },
             "kind": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
             },
             "headRevisionId": {
               "oneOf": [
@@ -13220,10 +13228,10 @@ export const operations: readonly OperationEntry[] = [
               "description": "The accepted head, which is also the entity tag."
             },
             "createdAt": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
             },
             "updatedAt": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared180"
             },
             "head": {
               "oneOf": [
@@ -13469,7 +13477,7 @@ export const operations: readonly OperationEntry[] = [
               "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/AccountMonth"
             },
             "seats": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared197"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared198"
             }
           }
         }
@@ -13660,7 +13668,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13753,7 +13761,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -13784,7 +13792,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "source": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared204"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared205"
             },
             "document": {
               "oneOf": [
@@ -13800,7 +13808,7 @@ export const operations: readonly OperationEntry[] = [
                   ],
                   "properties": {
                     "kind": {
-                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared209"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared210"
                     },
                     "text": {
                       "type": [
@@ -14425,13 +14433,13 @@ export const operations: readonly OperationEntry[] = [
               "maxLength": 4096
             },
             "grant_types_supported": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared216"
             },
             "code_challenge_methods_supported": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared216"
             },
             "scopes_supported": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared215"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared216"
             }
           }
         }
@@ -14704,11 +14712,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared223"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -14990,11 +14998,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared223"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -15085,11 +15093,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared169"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared170"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared175"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared176"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16129,7 +16137,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16189,16 +16197,16 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "revisionId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared180"
-                  },
-                  "fileId": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared181"
                   },
-                  "path": {
+                  "fileId": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared182"
                   },
-                  "kind": {
+                  "path": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared183"
+                  },
+                  "kind": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared184"
                   },
                   "deleted": {
                     "type": "boolean",
@@ -16206,10 +16214,10 @@ export const operations: readonly OperationEntry[] = [
                     "description": "True for a tombstone, which is how a deletion is recorded."
                   },
                   "digest": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared185"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared186"
                   },
                   "text": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared186"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared187"
                   },
                   "document": {
                     "oneOf": [
@@ -16224,10 +16232,10 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The whole document of the note at this revision, so a reader can start from it and stay able to merge later work. Null for an attachment revision or a revision that is no longer the note head."
                   },
                   "epoch": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared192"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared193"
                   },
                   "serverTime": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared38"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared39"
                   }
                 }
               }
@@ -16466,7 +16474,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -16607,7 +16615,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17069,7 +17077,7 @@ export const operations: readonly OperationEntry[] = [
                       "pattern": "^[a-z_]+\\.[a-z_]+$"
                     },
                     "properties": {
-                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared228"
+                      "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared229"
                     }
                   }
                 }
@@ -17245,11 +17253,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared136"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared137"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17365,7 +17373,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17737,7 +17745,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -17791,13 +17799,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
-                  },
-                  "path": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
+                  "path": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+                  },
                   "revisionId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   }
                 }
               }
@@ -17919,7 +17927,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -18113,7 +18121,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared233"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -18597,7 +18605,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -18668,7 +18676,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared233"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared234"
                   },
                   "path": {
                     "allOf": [
@@ -18680,7 +18688,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The path that the file held when it was deleted."
                   },
                   "kind": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
                   },
                   "headRevisionId": {
                     "allOf": [
@@ -18692,7 +18700,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The tombstone revision that deleted the file, which is its accepted head and its entity tag. A restore states it as the expected head."
                   },
                   "createdAt": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
                   },
                   "deletedAt": {
                     "type": "string",
@@ -18705,7 +18713,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared234"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
             }
           }
         }
@@ -18808,11 +18816,11 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -18963,7 +18971,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19037,13 +19045,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared233"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared234"
                   },
                   "path": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared176"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
                   },
                   "kind": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared177"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
                   },
                   "headRevisionId": {
                     "oneOf": [
@@ -19058,16 +19066,16 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The accepted head of the file, which is also its entity tag, or null for a file that has no accepted revision yet."
                   },
                   "createdAt": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared178"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
                   },
                   "updatedAt": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared179"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared180"
                   }
                 }
               }
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared234"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
             }
           }
         }
@@ -19184,7 +19192,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -19261,7 +19269,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "parents": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
                   },
                   "digest": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/ContentDigest"
@@ -19290,7 +19298,7 @@ export const operations: readonly OperationEntry[] = [
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/CheckpointMessage"
                   },
                   "restoredFrom": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
                   },
                   "text": {
                     "type": [
@@ -19299,7 +19307,7 @@ export const operations: readonly OperationEntry[] = [
                     ]
                   },
                   "objectId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
                   },
                   "merged": {
                     "type": "boolean",
@@ -19319,7 +19327,7 @@ export const operations: readonly OperationEntry[] = [
                       ],
                       "properties": {
                         "accountId": {
-                          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+                          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
                         },
                         "displayName": {
                           "type": [
@@ -19363,7 +19371,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
             }
           }
         }
@@ -19618,10 +19626,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared237"
             },
             "nextAfterInvitationId": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
             }
           }
         }
@@ -19913,7 +19921,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The position of the event."
                   },
                   "accountId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
                   },
                   "kind": {
                     "allOf": [
@@ -19940,13 +19948,13 @@ export const operations: readonly OperationEntry[] = [
                     "maxLength": 64
                   },
                   "ownerAccountId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "memberAccountId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "workspaceId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "ownerWorkspaceMemberships": {
                     "type": "integer",
@@ -20052,7 +20060,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20183,7 +20191,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20671,7 +20679,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared239"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared240"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20707,10 +20715,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "notes": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared240"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared241"
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared243"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared244"
             }
           }
         }
@@ -20806,7 +20814,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -20957,7 +20965,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21022,22 +21030,22 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
-                  },
-                  "path": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
+                  "path": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+                  },
                   "revisionId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   }
                 }
               }
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared243"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared244"
             },
             "notesToRead": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared246"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared247"
             }
           }
         }
@@ -21147,7 +21155,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21215,10 +21223,10 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared243"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared244"
             },
             "notesToRead": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared246"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared247"
             }
           }
         }
@@ -21328,7 +21336,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21396,7 +21404,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextAfterAccountId": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
             }
           }
         }
@@ -21576,7 +21584,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -21846,7 +21854,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22087,7 +22095,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22116,7 +22124,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "invitations": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared237"
             }
           }
         }
@@ -22216,7 +22224,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22253,7 +22261,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "seats": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared197"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared198"
             },
             "collaborationEnabled": {
               "type": "boolean",
@@ -22267,7 +22275,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "nextAfterAccountId": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
             },
             "memberCount": {
               "type": "integer",
@@ -22513,7 +22521,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -22912,7 +22920,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared250"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared251"
         }
       },
       {
@@ -23016,7 +23024,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23262,7 +23270,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23284,7 +23292,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "fileIds": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared251"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared252"
           }
         }
       },
@@ -23311,10 +23319,10 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "fileIds": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
             },
             "revisionIds": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
             },
             "contentDigests": {
               "type": "array",
@@ -23323,7 +23331,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "attachmentObjectIds": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
             },
             "blockingReferences": {
               "type": "array",
@@ -23496,7 +23504,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23601,10 +23609,10 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "path": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
                   },
                   "before": {
                     "type": "string",
@@ -23620,7 +23628,7 @@ export const operations: readonly OperationEntry[] = [
               }
             },
             "exceptions": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared240"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared241"
             },
             "storageBytes": {
               "type": [
@@ -23640,7 +23648,7 @@ export const operations: readonly OperationEntry[] = [
               "description": "Whether the owner of the workspace has room for these bytes. A rename starts only with room, and its undo is possible without it. Only the first page has this value."
             },
             "nextCursor": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared243"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared244"
             }
           }
         }
@@ -23733,7 +23741,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23879,7 +23887,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23905,7 +23913,7 @@ export const operations: readonly OperationEntry[] = [
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "fileIds": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared251"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared252"
           }
         }
       },
@@ -23931,10 +23939,10 @@ export const operations: readonly OperationEntry[] = [
               "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
             },
             "purgedFileIds": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
             },
             "purgedRevisionIds": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared235"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared236"
             },
             "reclaimedBytes": {
               "type": "integer"
@@ -24064,7 +24072,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24350,7 +24358,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24454,7 +24462,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24488,7 +24496,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "memberLimit": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared150"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared151"
             },
             "membersUsed": {
               "type": "integer",
@@ -24518,7 +24526,7 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "accountId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "email": {
                     "type": [
@@ -24569,7 +24577,7 @@ export const operations: readonly OperationEntry[] = [
                     "readOnly": true
                   },
                   "workspaceId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   }
                 }
               }
@@ -24987,7 +24995,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "token": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared253"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared254"
           }
         }
       },
@@ -25008,7 +25016,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "email": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared254"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared255"
             },
             "verified": {
               "type": "boolean",
@@ -25106,7 +25114,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25345,7 +25353,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared255"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25566,7 +25574,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -25609,7 +25617,7 @@ export const operations: readonly OperationEntry[] = [
             "pattern": "^[a-z_]+\\.[a-z_]+$"
           },
           "properties": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared228"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared229"
           }
         }
       },
@@ -25762,7 +25770,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "accountId": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared139"
             },
             "email": {
               "type": [
@@ -25879,7 +25887,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "invitation": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared252"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared253"
           },
           "password": {
             "allOf": [
@@ -26090,16 +26098,16 @@ export const operations: readonly OperationEntry[] = [
             "writeOnly": true
           },
           "redirect_uris": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
           },
           "grant_types": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
           },
           "response_types": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
           },
           "contacts": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
           }
         }
       },
@@ -26579,7 +26587,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26702,7 +26710,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -26921,7 +26929,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27183,7 +27191,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27311,7 +27319,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared258"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27433,7 +27441,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27600,7 +27608,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -27998,7 +28006,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28204,7 +28212,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28245,7 +28253,7 @@ export const operations: readonly OperationEntry[] = [
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
           },
           "expectedHead": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
           },
           "revisionId": {
             "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Uuid"
@@ -28415,7 +28423,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -28705,7 +28713,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared233"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29441,7 +29449,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared255"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared256"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29570,7 +29578,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -29628,13 +29636,13 @@ export const operations: readonly OperationEntry[] = [
                 ],
                 "properties": {
                   "fileId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
-                  },
-                  "path": {
                     "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
+                  "path": {
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared232"
+                  },
                   "revisionId": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared230"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared231"
                   },
                   "excerpt": {
                     "type": "array",
@@ -30131,7 +30139,7 @@ export const operations: readonly OperationEntry[] = [
         "mediaType": "application/json",
         "schema": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared250"
+          "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared251"
         }
       },
       {
@@ -30232,7 +30240,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -30371,7 +30379,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31306,7 +31314,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31532,7 +31540,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31715,7 +31723,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31906,7 +31914,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared239"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared240"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -32071,7 +32079,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared135"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared136"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -32360,7 +32368,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -32531,7 +32539,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared221"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared222"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -32688,7 +32696,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared54"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -32865,7 +32873,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -33057,7 +33065,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared52"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared53"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -33067,7 +33075,7 @@ export const operations: readonly OperationEntry[] = [
       },
       "headers": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared113"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
       },
       "body": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -33081,13 +33089,13 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "revisionId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared137"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared138"
           },
           "mutationId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared114"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
           },
           "deviceId": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared96"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared97"
           },
           "path": {
             "allOf": [
@@ -33114,7 +33122,7 @@ export const operations: readonly OperationEntry[] = [
             "description": "The document work of this save."
           },
           "message": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared63"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
           }
         }
       },
@@ -33428,7 +33436,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared211"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared212"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -33766,7 +33774,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared115"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared116"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -34032,7 +34040,7 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The size of the text of a note, in CSS pixels."
                   },
                   "lineWidth": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared127"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared128"
                   },
                   "writingFont": {
                     "type": "string",
@@ -34045,10 +34053,10 @@ export const operations: readonly OperationEntry[] = [
                     "description": "The typeface of the text of a note."
                   },
                   "accent": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared128"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
                   },
                   "listSpacing": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared129"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared130"
                   }
                 }
               }
@@ -34072,7 +34080,7 @@ export const operations: readonly OperationEntry[] = [
                     "type": "boolean"
                   },
                   "showTaskName": {
-                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared132"
+                    "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared133"
                   },
                   "allWorkspaces": {
                     "type": "boolean"
@@ -34084,7 +34092,7 @@ export const operations: readonly OperationEntry[] = [
                     "additionalProperties": false,
                     "properties": {
                       "inbox": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared133"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared134"
                       },
                       "today": {
                         "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/TaskListSort"
@@ -34407,7 +34415,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared64"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared65"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -34467,7 +34475,7 @@ export const operations: readonly OperationEntry[] = [
                         "maxLength": 10000
                       },
                       "due": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared66"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
                       },
                       "priority": {
                         "type": "integer",
@@ -34479,10 +34487,10 @@ export const operations: readonly OperationEntry[] = [
                         ]
                       },
                       "assigneeId": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared59"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared60"
                       },
                       "repeat": {
-                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared67"
+                        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared68"
                       },
                       "source": {
                         "description": "Change source fields. Null clears the source or the named field.",
@@ -34787,7 +34795,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -34942,7 +34950,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35089,7 +35097,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35227,7 +35235,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared257"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared258"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35371,7 +35379,7 @@ export const operations: readonly OperationEntry[] = [
     "request": {
       "params": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared22"
+        "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared23"
       },
       "query": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35597,7 +35605,7 @@ export const operations: readonly OperationEntry[] = [
         ],
         "properties": {
           "token": {
-            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared253"
+            "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared254"
           },
           "password": {
             "type": "string",
@@ -35630,7 +35638,7 @@ export const operations: readonly OperationEntry[] = [
           ],
           "properties": {
             "email": {
-              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared254"
+              "$ref": "https://tidynotebook.invalid/contract-definitions#/$defs/Shared255"
             },
             "signedIn": {
               "type": "boolean",
