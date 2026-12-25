@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { verifyActor, type Actor } from '../identity/actor.ts';
+import type { AppAccessChange } from './model.ts';
 import type { HeadState } from './ports.ts';
 import {
   changedPaths,
@@ -40,6 +41,8 @@ type StoredFile = { readonly path: string; readonly deleted: boolean };
 class Folders implements ReadOnlyFolderRepository {
   readonly #marks = new Map<string, ReadOnlyFolder>();
   readonly #files = new Map<string, StoredFile>();
+  /** What the last change said about the apps. */
+  news: AppAccessChange | undefined;
 
   constructor(marks: readonly string[], files: readonly string[]) {
     for (const path of marks) this.#marks.set(path, mark(path));
@@ -90,7 +93,8 @@ class Folders implements ReadOnlyFolderRepository {
   /** Runs one changeset. A file keeps its first path as its identifier. */
   async change(
     writer: Actor,
-    moves: Readonly<Record<string, string | null>>,
+    /** The new path, null for Trash, or a list with the path in Trash. */
+    moves: Readonly<Record<string, string | readonly [string] | null>>,
   ): Promise<string | undefined> {
     const heads = new Map<string, HeadState>();
     const revisions = Object.entries(moves).map(([fileId, to]) => {
@@ -99,12 +103,13 @@ class Folders implements ReadOnlyFolderRepository {
         heads.set(fileId, headAt(held.path, held.deleted));
       return {
         fileId,
-        path: to ?? held?.path ?? fileId,
-        deleted: to === null,
+        path: (typeof to === 'string' ? to : to?.[0]) ?? held?.path ?? fileId,
+        deleted: typeof to !== 'string',
       };
     });
     const guard = await guardReadOnlyFolders(this, writer, heads, revisions);
     if (!guard.ok) return guard.error.code;
+    this.news = guard.value.appAccess;
     for (const { fileId, path, deleted } of revisions)
       this.#files.set(fileId, { path, deleted });
     await guard.value.follow();
@@ -317,14 +322,58 @@ void test('a mark that a person took away does not come back with the next note'
   assert.deepEqual(folders.marked, ['Work']);
 });
 
-void test('a followed mark stays when its note goes to a place with no mark', async () => {
+void test('a followed mark goes with its last note, and the change names the note', async () => {
   for (const to of ['Old/a.md', 'a.md']) {
     const folders = new Folders(['Work'], ['Work/a.md', 'Old/c.md']);
     await folders.change(person, { 'Work/a.md': 'Job/a.md' });
+    assert.deepEqual(folders.news, {
+      openedFileIds: [],
+      markedFolders: ['Job'],
+    });
     await folders.change(person, { 'Work/a.md': to });
-    assert.deepEqual(folders.marked, ['Job', 'Work'], to);
+    assert.deepEqual(folders.marked, ['Work'], to);
+    assert.deepEqual(folders.news, {
+      openedFileIds: ['Work/a.md'],
+      markedFolders: [],
+    });
     assert.equal(await folders.change(app, { 'Work/a.md': 'b.md' }), undefined);
   }
+});
+
+void test('a change names only the files that apps can change after it', async () => {
+  const folders = new Folders(
+    ['Work', 'Work/deep', 'Safe'],
+    ['Work/a.md', 'Work/deep/b.md', 'Work/c.md', 'Open/d.md'],
+  );
+  await folders.change(person, {
+    'Work/a.md': 'Open/a.md',
+    'Work/deep/b.md': 'b.md',
+    'Work/c.md': 'Safe/c.md',
+    'Open/d.md': 'd.md',
+    new: 'Open/new.md',
+  });
+  assert.deepEqual(folders.news, {
+    openedFileIds: ['Work/a.md', 'Work/deep/b.md'],
+    markedFolders: [],
+  });
+  await folders.change(person, { 'Open/d.md': 'Open/d.md' });
+  assert.equal(folders.news, undefined);
+});
+
+void test('a note that goes to Trash from another place loses the mark too', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Open/b.md']);
+  await folders.change(person, { 'Work/a.md': ['Open/a.md'] });
+  assert.deepEqual(folders.news?.openedFileIds, ['Work/a.md']);
+});
+
+void test('many moves of one note leave no marks behind', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Open/b.md']);
+  for (let turn = 0; turn < 20; turn += 1) {
+    await folders.change(person, { 'Work/a.md': `New${String(turn)}/a.md` });
+    await folders.change(person, { 'Work/a.md': 'Open/a.md' });
+    await folders.change(person, { 'Work/a.md': 'Work/a.md' });
+  }
+  assert.deepEqual(folders.marked, ['Work']);
 });
 
 void test('notes that scatter leave the mark in its place', async () => {

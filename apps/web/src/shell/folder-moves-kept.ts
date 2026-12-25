@@ -5,7 +5,7 @@
  */
 import { cachedObject, memberSettingsKey } from '../lib/member-settings.ts';
 import type { FolderMove } from '../lib/read-only-folders.ts';
-import { folderMovesOf, keptMoves } from './kept-moves.ts';
+import { folderMovesOf, keptMoves } from '../lib/kept-moves.ts';
 
 export type KeptFolderMoves = {
   /** The moves of the person, the oldest first. */

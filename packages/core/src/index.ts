@@ -212,6 +212,7 @@ export {
 export type {
   AcceptedChangeset,
   AcceptedInput,
+  AppAccessChange,
   HeldSaves,
   AcceptedRevision,
   ChangesetInput,

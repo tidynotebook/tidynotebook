@@ -7,7 +7,6 @@
  * that the person moved.
  */
 import type { ReadOnlyFolder } from '@tidynotebook/api-client';
-import type { PathMove } from './folder-moves.ts';
 import { isInsideFolder } from './folder-selection.ts';
 import { folderOf } from './note-name.ts';
 
@@ -51,26 +50,6 @@ export function removeMarkText(
 /** The new path of one folder. */
 export type FolderMove = { readonly from: string; readonly to: string };
 
-/** A folder with each folder above it. */
-function withFoldersAbove(folder: string): readonly string[] {
-  const parts = folder === '' ? [] : folder.split('/');
-  return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
-}
-
-/** The folders that hold a note for the first time after some moves. */
-export function newFoldersOf(
-  paths: readonly string[],
-  moves: readonly PathMove[],
-): readonly string[] {
-  const held = new Set(
-    paths.flatMap((path) => withFoldersAbove(folderOf(path))),
-  );
-  const entered = moves.flatMap(({ toPath }) =>
-    withFoldersAbove(folderOf(toPath)),
-  );
-  return [...new Set(entered)].filter((folder) => !held.has(folder));
-}
-
 /** Whether the server has the notes of the moved folders, as the list shows. */
 export function notesUploaded(
   notes: readonly { readonly path: string; readonly unsent: boolean }[],
@@ -85,10 +64,7 @@ export function notesUploaded(
 }
 
 /** The path of a folder after some moves, in their order. */
-export const pathAfter = (
-  moves: readonly FolderMove[],
-  folder: string,
-): string =>
+const pathAfter = (moves: readonly FolderMove[], folder: string): string =>
   moves.reduce(
     (at, { from, to }) =>
       isInsideFolder(at, from) ? to + at.slice(from.length) : at,

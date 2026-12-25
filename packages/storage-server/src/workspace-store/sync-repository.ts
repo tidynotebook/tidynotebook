@@ -18,6 +18,7 @@ import {
   ok,
   snapshotTtlMs,
   type AcceptedChangeset,
+  type AppAccessChange,
   type AcceptedRevision,
   type Actor,
   type MutationReceipt,
@@ -147,6 +148,31 @@ function readString(
   return typeof member === 'string' ? member : null;
 }
 
+const isTextList = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+/** What a stored outcome says about the connected apps, if it says something. */
+export function appAccessOf(outcome: unknown): {
+  readonly appAccess?: AppAccessChange;
+} {
+  if (typeof outcome !== 'object' || outcome === null) return {};
+  if (!('appAccess' in outcome)) return {};
+  const change = outcome.appAccess;
+  return typeof change === 'object' &&
+    change !== null &&
+    'openedFileIds' in change &&
+    'markedFolders' in change &&
+    isTextList(change.openedFileIds) &&
+    isTextList(change.markedFolders)
+    ? {
+        appAccess: {
+          openedFileIds: change.openedFileIds,
+          markedFolders: change.markedFolders,
+        },
+      }
+    : {};
+}
+
 /**
  * Reads the stored outcome of a mutation receipt.
  *
@@ -178,6 +204,7 @@ function parseOutcome(value: unknown): AcceptedChangeset {
       superseded: parseSuperseded(
         'superseded' in value ? value.superseded : undefined,
       ),
+      ...appAccessOf(value),
     };
   }
   throw new OperationalError(
@@ -811,6 +838,7 @@ async function writeChangeset(
     // The receipt stores the moved heads with the outcome, so a retry after a
     // lost answer reports the same superseded heads instead of none.
     superseded: superseded.map((entry) => ({ ...entry })),
+    ...(input.appAccess === undefined ? {} : { appAccess: input.appAccess }),
   };
   await db.insert(mutationReceipts).values({
     workspaceId,

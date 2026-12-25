@@ -4,7 +4,6 @@ import {
   folderAppAccess,
   markMoves,
   newNamesToMark,
-  newFoldersOf,
   notesUploaded,
   removeMarkText,
 } from './read-only-folders.ts';
@@ -41,30 +40,6 @@ await test('the question before a mark goes names a folder that keeps it', () =>
   assert.equal(
     removeMarkText([mark('Work'), mark('Work/Old')], 'Work/Old'),
     'AI apps and API keys can still only read the notes in Work/Old, because Work is read-only too.',
-  );
-});
-
-await test('a folder is new when no note was in it or below it', () => {
-  const paths = ['Journal/One.md', 'Work/Plans/Two.md', 'Three.md'];
-  const to = (toPath: string) => newFoldersOf(paths, [{ fileId: 'a', toPath }]);
-  assert.deepEqual(to('Ideas/One.md'), ['Ideas']);
-  assert.deepEqual(to('Ideas/Old/One.md'), ['Ideas', 'Ideas/Old']);
-  assert.deepEqual(to('Work/Ideas/One.md'), ['Work/Ideas']);
-  assert.deepEqual(to('Work/One.md'), []);
-  assert.deepEqual(to('Journal/New name.md'), []);
-  assert.deepEqual(to('One.md'), []);
-});
-
-await test('two notes in one new folder name it one time', () => {
-  assert.deepEqual(
-    newFoldersOf(
-      [],
-      [
-        { fileId: 'a', toPath: 'Ideas/One.md' },
-        { fileId: 'b', toPath: 'Ideas/Two.md' },
-      ],
-    ),
-    ['Ideas'],
   );
 });
 

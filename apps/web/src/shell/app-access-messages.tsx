@@ -4,20 +4,19 @@ import {
   listReadOnlyFolders,
   removeReadOnlyFolder,
 } from '@tidynotebook/api-client';
-import { useLocalStore } from '../app/store.ts';
+import { appAccessNotices, type AppAccessNotice } from '../lib/app-access.ts';
+import {
+  appAccessKey,
+  keepAppAccess,
+  loadAppAccess,
+} from '../lib/app-access-kept.ts';
 import { settingsAnswer } from '../lib/member-settings.ts';
 import { baseNameOf, displayNoteName } from '../lib/note-name.ts';
-import {
-  noteMoveNotices,
-  withoutNotes,
-  type NoteMove,
-  type NoteMoveNotice,
-} from '../lib/note-moves.ts';
-import { useFiles } from './files-context.ts';
-import { noteMovesKey } from './note-moves-key.ts';
-import { keepNoteMoves, loadNoteMoves } from './note-moves-kept.ts';
+import type { OpenedFile } from '@tidynotebook/sync';
+import { folderMovesKey, loadFolderMoves } from './folder-moves-kept.ts';
 
 const noticeMs = 8000;
+const shortWaitMs = 1000;
 const retryMs = 30_000;
 const answerLimitMs = 20_000;
 
@@ -67,6 +66,8 @@ function CopiedMarkToast({
   }, [held, busy, undone]);
 
   const undo = async (): Promise<void> => {
+    // A disabled button loses the focus, which then cannot go back.
+    if (busy) return;
     setBusy(true);
     const answer = await removeCopiedMark(workspaceId, folder).catch(
       (): Undone => 'failed',
@@ -94,7 +95,6 @@ function CopiedMarkToast({
       <Button
         variant="secondary"
         size="compact"
-        disabled={busy}
         onClick={() => (undone === 'kept' ? onDone() : void undo())}
       >
         {undone === 'kept' ? 'Done' : 'Undo'}
@@ -103,45 +103,42 @@ function CopiedMarkToast({
   );
 }
 
-/** What a person reads when notes left a read-only folder. */
-function openedText(notes: readonly NoteMove[]): string {
-  const [first] = notes;
-  return notes.length === 1 && first !== undefined
-    ? `AI apps can change ${displayNoteName(baseNameOf(first.to))} now. It is not in a read-only folder any more.`
-    : `AI apps can change ${String(notes.length)} notes now. They are not in a read-only folder any more.`;
+/** What a person reads when files left a read-only folder. */
+function openedText(files: readonly OpenedFile[]): string {
+  const [first] = files;
+  return files.length === 1 && first !== undefined
+    ? `AI apps can change ${displayNoteName(baseNameOf(first.path))} now. It is not in a read-only folder any more.`
+    : `AI apps can change ${String(files.length)} notes now. They are not in a read-only folder any more.`;
 }
 
-/** Shows what notes that left a read-only folder permit to apps now. */
-export function NoteMoveMessages({
+/** Shows what files that left a read-only folder permit to apps now. */
+export function AppAccessMessages({
   accountId,
   workspaceId,
   added,
 }: {
   readonly accountId: string;
   readonly workspaceId: string;
-  /** Grows with each move. */
+  /** Grows with each answer of the server that has news. */
   readonly added: number;
 }): ReactNode {
-  const { store } = useLocalStore();
-  const { notes } = useFiles();
-  const [notices, setNotices] = useState<readonly NoteMoveNotice[]>([]);
-  const [tries, setTries] = useState(0);
+  const [notices, setNotices] = useState<readonly AppAccessNotice[]>([]);
 
   useEffect(() => {
-    if (store === null) return;
-    const key = noteMovesKey(accountId, workspaceId);
-    if (loadNoteMoves(key).notes.length === 0) return;
+    const key = appAccessKey(accountId, workspaceId);
     let closed = false;
+    let running = false;
     let timer: number | undefined;
-    const again = (): void => setTries((count) => count + 1);
-    async function look(opened: NonNullable<typeof store>): Promise<void> {
-      const waiting = new Set(
-        (await opened.pending(accountId, workspaceId)).flatMap(({ input }) =>
-          input.revisions.map(({ fileId }) => fileId),
-        ),
-      );
-      const isSent = (note: NoteMove) => !waiting.has(note.fileId);
-      if (closed || !loadNoteMoves(key).notes.some(isSent)) return;
+    async function look(): Promise<void> {
+      // The mark of a renamed folder still goes to its new name, and the tab
+      // that sends the changes is possibly not the one that the person reads.
+      const folders = loadFolderMoves(folderMovesKey(accountId, workspaceId));
+      if (folders.moves.length + folders.marks.length > 0 || document.hidden) {
+        timer = window.setTimeout(start, shortWaitMs);
+        return;
+      }
+      const kept = loadAppAccess(key);
+      if (kept.opened.length + kept.markedFolders.length === 0) return;
       const answer = settingsAnswer(
         await listReadOnlyFolders({
           path: { workspaceId },
@@ -150,38 +147,58 @@ export function NoteMoveMessages({
         ({ folders }) => folders,
       );
       if (closed) return;
-      const isFinal =
-        answer.kind === 'stored' ||
-        answer.status === 403 ||
-        answer.status === 404;
-      if (!isFinal) {
-        timer = window.setTimeout(again, retryMs);
+      if (
+        answer.kind === 'refused' &&
+        answer.status !== 403 &&
+        answer.status !== 404
+      ) {
+        timer = window.setTimeout(start, retryMs);
         return;
       }
-      const kept = loadNoteMoves(key);
-      const sent = kept.notes.filter(isSent);
-      keepNoteMoves(
-        key,
-        withoutNotes(kept, new Set(sent.map(({ fileId }) => fileId))),
+      // News that came during the request waits for the next look.
+      const now = loadAppAccess(key);
+      const later = {
+        opened: now.opened.filter(
+          ({ fileId, path }) =>
+            !kept.opened.some(
+              (one) => one.fileId === fileId && one.path === path,
+            ),
+        ),
+        markedFolders: now.markedFolders.filter(
+          (folder) => !kept.markedFolders.includes(folder),
+        ),
+      };
+      keepAppAccess(key, later);
+      const found = appAccessNotices(
+        answer.kind === 'stored' ? answer.settings : [],
+        kept,
       );
-      if (answer.kind === 'stored') {
-        const found = noteMoveNotices(answer.settings, {
-          ...kept,
-          notes: sent,
-        });
-        setNotices((current) => [...current, ...found]);
-      }
+      setNotices((current) => [...current, ...found]);
+      if (later.opened.length + later.markedFolders.length > 0)
+        timer = window.setTimeout(start, 0);
     }
-    void look(store).catch(() => {
-      if (!closed) timer = window.setTimeout(again, retryMs);
-    });
-    window.addEventListener('online', again);
+    function start(): void {
+      if (closed || running) return;
+      running = true;
+      window.clearTimeout(timer);
+      look()
+        .catch(() => {
+          timer = window.setTimeout(start, retryMs);
+        })
+        .finally(() => {
+          running = false;
+        });
+    }
+    start();
+    window.addEventListener('online', start);
+    document.addEventListener('visibilitychange', start);
     return () => {
       closed = true;
       window.clearTimeout(timer);
-      window.removeEventListener('online', again);
+      window.removeEventListener('online', start);
+      document.removeEventListener('visibilitychange', start);
     };
-  }, [store, accountId, workspaceId, added, notes, tries]);
+  }, [accountId, workspaceId, added]);
 
   const [first] = notices;
   if (first === undefined) return null;
@@ -194,6 +211,6 @@ export function NoteMoveMessages({
       onDone={next}
     />
   ) : (
-    <Toast message={openedText(first.notes)} onDismiss={next} />
+    <Toast message={openedText(first.files)} onDismiss={next} />
   );
 }

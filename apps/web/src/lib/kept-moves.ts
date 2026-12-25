@@ -4,8 +4,8 @@
  * The person can close the app before a move reaches the server, so the moves
  * stay in the browser settings. All tabs share them.
  */
-import { readKeptSetting } from '../lib/member-settings.ts';
-import type { FolderMove } from '../lib/read-only-folders.ts';
+import { readKeptSetting } from './member-settings.ts';
+import type { FolderMove } from './read-only-folders.ts';
 
 export type KeptMoves<T> = {
   readonly load: (key: string) => T;

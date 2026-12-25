@@ -38,11 +38,13 @@ import {
 import { createNote } from './create-note.ts';
 import {
   acknowledgeBatch,
+  announceAppAccess,
   announceSuperseded,
   readReceipt,
   settleByFeed,
   settleByReceipt,
   settleSentBatches,
+  type AppAccessNews,
 } from './held-saves.ts';
 import { giveFreeNames } from './name-in-use.ts';
 import { sendUntilAnswer, sendWithRetry } from './send.ts';
@@ -126,6 +128,8 @@ export type SyncNotice =
       readonly fileId: string;
       readonly path: string;
     }
+  /** Connected apps can change other files after a save of this device. */
+  | { readonly kind: 'app-access'; readonly news: AppAccessNews }
   | {
       readonly kind: 'delete-refused';
       readonly fileId: string;
@@ -913,6 +917,7 @@ async function submitSingle(
   const outcome = sent.answer;
   if (outcome.ok) {
     await failures.accepted();
+    announceAppAccess(ctx, outcome.value);
     await local.acknowledge(accountId, [
       {
         mutationId: input.mutationId,

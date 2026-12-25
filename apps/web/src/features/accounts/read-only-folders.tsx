@@ -94,7 +94,7 @@ export function ReadOnlyFolderSettings(): ReactNode {
       {removing === null || folders === null ? null : (
         <SettingsDialog
           open
-          title="Remove from the read-only folders?"
+          title="Remove read-only?"
           titleId="remove-read-only-folder-title"
           width="small"
           onClose={() => setRemoving(null)}
