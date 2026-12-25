@@ -173,10 +173,9 @@ function AddStep({
   async function add() {
     if (!text.trim()) return;
     setText('');
-    const saved = await change(
-      (description) => addSteps(description, text),
-      text,
-    );
+    const saved = await change((description) => addSteps(description, text), {
+      words: text,
+    });
     if (!saved) setText((typed) => typed || text);
   }
   const closed = useEffectEvent(() => void add());
@@ -225,7 +224,7 @@ export function TaskDescription({
   const [shown, setShown] = useState(() => keyedDescription(description));
   let current = shown;
   if (shown.description !== description) {
-    current = keyedDescription(description, shown.keys);
+    current = keyedDescription(description, shown);
     setShown(current);
   }
   return (

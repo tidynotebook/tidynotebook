@@ -25,8 +25,10 @@ type ChangeSteps = (description: string) => StepChange;
  */
 export type DraftDescription = {
   key: string;
+  /** False when the draft has other steps, so it would lose the change. */
   takes: (change: ChangeSteps) => boolean;
-  apply: (change: ChangeSteps) => void;
+  /** Answers what the person must know about the steps of the draft. */
+  apply: (change: ChangeSteps) => string | undefined;
 };
 
 /** Where the draft of an editor stays outside it. */
@@ -51,14 +53,24 @@ export function useRowDraft(
     const target = kept.description;
     target.current = {
       key: original.workspaceId + original.id,
-      takes: (steps) =>
-        description === original.description || !steps(description).message,
-      apply(steps) {
-        const changed = (text: string) => steps(text).description;
-        change(
-          { ...original, description: changed(original.description) },
-          changed(description),
+      takes(steps) {
+        const changed = steps(description);
+        return (
+          description === original.description ||
+          !changed.message ||
+          changed.description !== description
         );
+      },
+      apply(steps) {
+        const changed = steps(description);
+        change(
+          {
+            ...original,
+            description: steps(original.description).description,
+          },
+          changed.description,
+        );
+        return changed.message;
       },
     };
     return () => {

@@ -8,17 +8,19 @@ const known = keyedDescription(steps('One', 'Two', 'Three'));
 
 await test('a step keeps its key when the steps around it change', () => {
   const keys = (...words: string[]) =>
-    keyedDescription(steps(...words), known.keys).keys.map(({ key }) => key);
+    keyedDescription(steps(...words), known).keys.map(({ key }) => key);
   assert.deepEqual(keys('One', 'Two', 'Three'), [0, 1, 2]);
   assert.deepEqual(keys('One', 'Two by Mia', 'Three'), [0, 1, 2]);
   assert.deepEqual(keys('New', 'One', 'Two', 'Three'), [3, 0, 1, 2]);
   assert.deepEqual(keys('One', 'Three'), [0, 2]);
-  assert.deepEqual(keys('New', 'Two', 'More', 'Newer'), [3, 1, 4, 5]);
+  assert.deepEqual(keys('New', 'More', 'Two', 'Newer'), [3, 4, 1, 2]);
+  assert.deepEqual(keys('Two', 'One', 'Three'), [1, 0, 2]);
+  assert.deepEqual(keys('Three', 'One', 'Two'), [2, 0, 1]);
 });
 
 await test('a list of steps keeps its key while it has one of its steps', () => {
   const lists = (description: string) =>
-    keyedDescription(description, known.keys).blocks.flatMap((block) =>
+    keyedDescription(description, known).blocks.flatMap((block) =>
       block.kind === 'steps' ? block.key : [],
     );
   assert.deepEqual(lists(steps('Two', 'Three')), ['steps 0']);
