@@ -77,8 +77,9 @@ before(async () => {
     `select tablename as "table", policyname as name, cmd as command,
             qual as using, with_check as check
        from pg_policies
-      where $1 = any (roles)
-        and concat(qual, with_check) like '%notesapp_named_workspace_%'
+      where $1 = any (roles) and tablename in (
+        select tablename from pg_policies
+         where concat(qual, with_check) like '%notesapp_named_workspace_%')
       order by tablename, policyname`,
     [runtimeRole],
   );
@@ -261,7 +262,8 @@ void test('each access policy asks one time for each statement', async () => {
             '',
           );
         assert.doesNotMatch(plain, /member:|\]:/, `${table}.${name}`);
-        if (/notesapp_(is_member|member_role)\(/.test(plain)) byRow.add(`${table}.${name}`);
+        if (/notesapp_(is_member|member_role)\(/.test(plain))
+          byRow.add(`${table}.${name}`);
       }
   assert.deepEqual([...byRow].sort(), answeredByRow);
 });

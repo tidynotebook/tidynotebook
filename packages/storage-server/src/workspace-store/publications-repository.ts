@@ -214,10 +214,7 @@ export function publicationsRepository(
       const open = parsePublicationRow(row);
       // The row policies of every workspace table read the identity of the
       // transaction, which is the owner of this one link from here on.
-      await session.adoptOwner(
-        open.ownerAccountId,
-        open.link.workspaceId,
-      );
+      await session.adoptOwner(open.ownerAccountId, open.link.workspaceId);
       opened.set(open.link.publicationId, open);
       return open.link;
     },
