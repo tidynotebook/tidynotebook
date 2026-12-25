@@ -850,7 +850,7 @@ async function randomDay(
           const hidden = task.own.get(before[field] ?? 0);
           // A failed change can be on the server, and then the editor showed
           // the value of it with no waiting change.
-          const isValueShown =
+          const isValueShown: boolean =
             JSON.stringify(own.before[field]) ===
             JSON.stringify(hidden?.fields[field]);
           assert.ok(
