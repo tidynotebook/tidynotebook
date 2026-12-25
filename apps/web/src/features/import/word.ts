@@ -7,6 +7,7 @@
  */
 import { attachmentMediaTypeOf } from '@tidynotebook/core';
 import {
+  inlineMarks,
   MarkdownLimitError,
   markdownLimits,
   portableRelativePath,
@@ -16,13 +17,15 @@ import { decodeText } from '../../lib/decode-text.ts';
 import { markdownOfHtml } from './html.ts';
 import type { SourceFile } from './sources.ts';
 import {
-  escapedHtml,
+  hasContent,
   isWebAddress,
   leftOut,
-  noteSign,
   WordHtml,
+  wordExtras,
+  type WordExtra,
   type WordParts,
 } from './word-html.ts';
+import { escapedHtml, maxSigns } from './word-runs.ts';
 import {
   childOf,
   elementsIn,
@@ -44,6 +47,8 @@ const wordEnding = /\.doc[xm]?$/i;
 const maxFileBytes = 256 * 1024 * 1024;
 const maxTextBytes = 32 * 1024 * 1024;
 const maxPartBytes = 8 * 1024 * 1024;
+const maxAllBytes = 96 * 1024 * 1024;
+const maxHeaders = 100;
 const maxParts = 10_000;
 
 /** About two pages. The page can answer between two parts. */
@@ -51,16 +56,6 @@ const partLetters = 8000;
 
 /** One table or one list of a note cannot be larger. */
 const maxPartLetters = 2 * markdownLimits.maxInputBytes;
-
-/** What a file has that does not come into its note, in the order shown. */
-export const wordExtras = [
-  'comments',
-  'headers',
-  'footers',
-  'text boxes',
-] as const;
-
-export type WordExtra = (typeof wordExtras)[number];
 
 type Refusal = NonNullable<SourceFile['refused']>;
 
@@ -92,24 +87,32 @@ function targetPath(from: string, target: string): string {
   return path.join('/');
 }
 
-const otherName =
-  /\sxmlns:([\w.-]+)=["'](?:http:\/\/schemas\.openxmlformats\.org|http:\/\/purl\.oclc\.org\/ooxml)\/wordprocessingml\/(?:2006\/)?main["']/;
+const old = 'http://schemas.openxmlformats.org';
+const strict = 'http://purl.oclc.org/ooxml';
 
-/** A few tools give the names of Word a start that is not "w:". */
-function withKnownNames(xml: string): string {
-  const [, start = 'w'] = otherName.exec(xml.slice(0, 8192)) ?? [];
-  return start === 'w'
-    ? xml
-    : xml.replace(
-        new RegExp(`(</?|\\s)${start.replaceAll('.', '\\.')}:(?=\\w)`, 'g'),
-        '$1w:',
-      );
-}
+/** The start of a name for each address, because a file can choose others. */
+const starts: ReadonlyMap<string, string> = new Map([
+  [`${old}/wordprocessingml/2006/main`, 'w'],
+  [`${strict}/wordprocessingml/main`, 'w'],
+  [`${old}/officeDocument/2006/relationships`, 'r'],
+  [`${strict}/officeDocument/relationships`, 'r'],
+  [`${old}/officeDocument/2006/math`, 'm'],
+  [`${strict}/officeDocument/math`, 'm'],
+  [`${old}/drawingml/2006/main`, 'a'],
+  [`${strict}/drawingml/main`, 'a'],
+  [`${old}/drawingml/2006/wordprocessingDrawing`, 'wp'],
+  [`${strict}/drawingml/wordprocessingDrawing`, 'wp'],
+  [`${old}/markup-compatibility/2006`, 'mc'],
+  ['http://schemas.microsoft.com/office/word/2010/wordml', 'w14'],
+  ['urn:schemas-microsoft-com:vml', 'v'],
+  ['urn:schemas-microsoft-com:office:office', 'o'],
+]);
 
 /** The parts of one file. The names of parts do not know capital letters. */
 class WordPackage {
   private readonly entries: ReadonlyMap<string, ZipEntry>;
   private readonly breathe: () => Promise<void>;
+  private bytes = 0;
 
   constructor(entries: readonly ZipEntry[], breathe: () => Promise<void>) {
     if (entries.length > maxParts) throw new WordRefusedError('large');
@@ -123,16 +126,17 @@ class WordPackage {
     return this.entries.get(path.toLowerCase());
   }
 
-  async text(path: string, most = maxPartBytes): Promise<string> {
+  async xml(
+    path: string,
+    most = maxPartBytes,
+  ): Promise<XmlElement | undefined> {
     const entry = this.entry(path);
-    if (entry === undefined) return '';
-    if (entry.size > most) throw new WordRefusedError('large');
-    return withKnownNames(decodeText(await readZipEntry(entry)).text);
-  }
-
-  async xml(path: string): Promise<XmlElement | undefined> {
-    const text = await this.text(path);
-    return text === '' ? undefined : readXml(text, this.breathe);
+    if (entry === undefined || entry.size === 0) return undefined;
+    this.bytes += entry.size;
+    if (entry.size > most || this.bytes > maxAllBytes)
+      throw new WordRefusedError('large');
+    const { text } = decodeText(await readZipEntry(entry));
+    return readXml(text, this.breathe, starts);
   }
 
   /** What a part names, by the identifiers that it uses. */
@@ -174,7 +178,9 @@ type Facts = Pick<SourceFile, 'path' | 'origin'> & { readonly name: string };
 
 /** The pictures that the text of a file shows. */
 class Pictures {
+  /** The pictures, by their path in the file. */
   private readonly used = new Map<string, SourceFile>();
+  private readonly names = new Set<string>();
   private readonly office: WordPackage;
   private readonly note: Facts;
 
@@ -187,6 +193,15 @@ class Pictures {
     return [...this.used.values()];
   }
 
+  private freeName(file: string): string {
+    const dot = file.lastIndexOf('.');
+    let name = file;
+    for (let at = this.used.size; this.names.has(name.toLowerCase()); at += 1)
+      name = `${file.slice(0, dot)} ${String(at + 1)}${file.slice(dot)}`;
+    this.names.add(name.toLowerCase());
+    return name;
+  }
+
   html(link: Link | undefined, words: string): string {
     if (link?.external === true)
       return isWebAddress(link.target)
@@ -196,46 +211,88 @@ class Pictures {
       link === undefined ? undefined : this.office.entry(link.target);
     if (entry === undefined) return leftOut('Image');
     const { path, name, origin } = this.note;
-    const file = nameOf(entry.path);
+    const known = this.used.get(entry.path);
+    // Two folders of the file can have pictures of one name.
+    const file = nameOf(known?.path ?? this.freeName(nameOf(entry.path)));
     const from = `${path}/${file}`;
-    this.used.set(from, {
-      path: from,
-      name: `${name.replace(/\.md$/, '')}/${file}`,
-      size: entry.size,
-      origin,
-      read: () => readZipEntry(entry),
-      entry,
-    });
+    if (known === undefined)
+      this.used.set(entry.path, {
+        path: from,
+        name: `${name.replace(/\.md$/, '')}/${file}`,
+        size: entry.size,
+        origin,
+        read: () => readZipEntry(entry),
+        entry,
+      });
     return attachmentMediaTypeOf(file) === null
       ? leftOut('Image', file)
       : `<img src="${escapedHtml(portableRelativePath(path, from))}" alt="${escapedHtml(words)}">`;
   }
 }
 
-/** What stays out of the note, for the preview. */
-async function extrasOf(
+/** Adds the headers and the footers that have content. */
+async function addHeaders(
   office: WordPackage,
   links: ReadonlyMap<string, Link>,
-  text: string,
-): Promise<ReadonlySet<WordExtra>> {
-  const extras = new Set<WordExtra>();
-  if (text.includes('<w:commentReference')) extras.add('comments');
-  if (text.includes('<w:txbxContent')) extras.add('text boxes');
-  for (const { type, target, external } of links.values()) {
-    if (external || (type !== 'header' && type !== 'footer')) continue;
-    const extra = `${type}s` as const;
+  extras: Set<WordExtra>,
+  breathe: () => Promise<void>,
+): Promise<void> {
+  for (const [type, extra] of [
+    ['header', 'headers'],
+    ['footer', 'footers'],
+  ] as const) {
+    const targets = new Set<string>();
+    for (const link of links.values())
+      if (link.type === type && !link.external) targets.add(link.target);
     // Word writes an empty header for a page that has none.
-    if (
-      !extras.has(extra) &&
-      /<w:t[\s>]|<w:drawing|<w:pict/.test(await office.text(target))
-    )
+    for (const target of [...targets].slice(0, maxHeaders)) {
+      await breathe();
+      if (!hasContent(await office.xml(target))) continue;
       extras.add(extra);
+      break;
+    }
+    if (targets.size > maxHeaders) extras.add(extra);
   }
-  return extras;
 }
 
+/** The converter writes the private signs of a place in one of two forms. */
+const noteSign = /(?:\ue000|&#xE000;)(\d+)(?:\ue001|&#xE001;)/gi;
+const equationSign = /(?:\ue002|&#xE002;)(\d+)(?:\ue003|&#xE003;)/gi;
+
+/**
+ * The Markdown with its equations. One that stands alone gets its own lines. A
+ * dollar near a price or a number is text, so brackets are the sign there.
+ */
+function withEquations(markdown: string, equations: readonly string[]): string {
+  if (equations.length === 0) return markdown;
+  const lines = markdown.split('\n');
+  const isEmpty = (line = '') => /^[>\s]*$/.test(line);
+  const isMarker = (start: string) =>
+    /^[>\s]*(?:[-*+]|\d+[.)])\s+$/.test(start);
+  const written = lines.map((line, index) => {
+    const hasPrice = line.includes('$');
+    const isAlone = isEmpty(lines[index - 1]) && isEmpty(lines[index + 1]);
+    return line.replace(equationSign, (sign, number: string, at: number) => {
+      const latex = equations[Number(number) - 1] ?? '';
+      const start = line.slice(0, at);
+      const isLong = inlineMarks(latex) > maxSigns;
+      const isBlock = isAlone && isEmpty(start);
+      if (start + sign === line && (isBlock || (isLong && isMarker(start)))) {
+        const indent = start.replace(/[^>]/g, ' ');
+        return `$$\n${indent}${latex}\n${indent}$$`;
+      }
+      return hasPrice || /[\d\ue002&]/.test(line.charAt(at + sign.length))
+        ? `\\(${latex}\\)`
+        : `$${latex}$`;
+    });
+  });
+  return written.join('\n');
+}
+
+type Part = { readonly text: string; readonly goesOn: boolean };
+
 type WordNote = {
-  readonly parts: readonly string[];
+  readonly parts: readonly Part[];
   readonly pictures: readonly SourceFile[];
   readonly extras: ReadonlySet<WordExtra>;
 };
@@ -247,14 +304,12 @@ async function noteOf(
 ): Promise<WordNote> {
   const main = partOf(await office.links(''), 'officeDocument');
   const path = office.entry(main) === undefined ? 'word/document.xml' : main;
-  const text = await office.text(path, maxTextBytes);
-  const body = childOf(
-    text === '' ? undefined : await readXml(text, breathe),
-    'w:body',
-  );
+  const body = childOf(await office.xml(path, maxTextBytes), 'w:body');
   if (body === undefined) throw new WordRefusedError('damaged');
   const links = await office.links(path);
   const pictures = new Pictures(office, note);
+  const equations: string[] = [];
+  const extras = new Set<WordExtra>();
   const parts = {
     styles: await office.xml(partOf(links, 'styles')),
     lists: await office.xml(partOf(links, 'numbering')),
@@ -271,16 +326,19 @@ async function noteOf(
           : undefined;
       },
       picture: (id, words) => pictures.html(own.get(id), words),
+      equations,
+      extras,
     });
   };
   let length = 0;
   const markdownOf = async (writer: WordHtml, element: XmlElement) => {
-    const written: string[] = [];
-    for (const html of writer.of(element, partLetters)) {
+    const written: Part[] = [];
+    for (const { html, goesOn } of writer.of(element, partLetters)) {
       if (html.length > maxPartLetters) throw new WordRefusedError('size');
       const markdown = html === '' ? '' : await markdownOfHtml(() => html);
-      if (markdown.trim() !== '') written.push(markdown.trim());
-      length += markdown.length;
+      const text = withEquations(markdown.trim(), equations);
+      if (text !== '') written.push({ text, goesOn });
+      length += text.length;
       if (length > markdownLimits.maxInputBytes)
         throw new WordRefusedError('size');
       await breathe();
@@ -289,7 +347,7 @@ async function noteOf(
   };
   const writer = writerFor(links);
   const written = await markdownOf(writer, body);
-  const definitions: string[] = [];
+  const definitions: Part[] = [];
   if (writer.notes.length > 0) {
     const found = new Map<boolean, Map<string, XmlElement>>();
     const writers = new Map<boolean, WordHtml>();
@@ -313,35 +371,45 @@ async function noteOf(
       const words =
         element === undefined || own === undefined
           ? ''
-          : (await markdownOf(own, element)).join('\n\n');
-      definitions.push(
-        `[^${String(index + 1)}]: ${words.replace(noteSign, '').replaceAll(/\n(?=[^\n])/g, '\n    ')}`,
-      );
+          : joined(await markdownOf(own, element)).text;
+      definitions.push({
+        text: `[^${String(index + 1)}]: ${words
+          .trimEnd()
+          .replace(noteSign, '')
+          .replaceAll(/\n(?=[^\n])/g, '\n    ')}`,
+        goesOn: false,
+      });
     }
   }
+  await addHeaders(office, links, extras, breathe);
+  if (written.length === 0 && extras.size > 0)
+    throw new WordRefusedError('no-text');
   return {
     parts: [
-      ...written.map((part) => part.replace(noteSign, '[^$1]')),
+      ...written.map(({ text, goesOn }) => ({
+        text: text.replace(noteSign, '[^$1]'),
+        goesOn,
+      })),
       ...definitions,
     ],
     pictures: pictures.files,
-    extras: await extrasOf(office, links, text),
+    extras,
   };
 }
 
-function joined(parts: readonly string[]) {
+function joined(parts: readonly Part[]) {
   const breaks: number[] = [];
-  let length = 0;
+  let text = '';
   let from = 0;
   for (const part of parts) {
+    if (text !== '') text += part.goesOn ? '\n' : '\n\n';
     // Many short footnotes are one part.
-    if (length - from >= partLetters / 2) {
-      breaks.push(length);
-      from = length;
+    if (text.length - from >= partLetters / 2) {
+      breaks.push(text.length);
+      from = text.length;
     }
-    length += part.length + 2;
+    text += part.text;
   }
-  const text = parts.join('\n\n');
   return { text: text === '' ? '' : `${text}\n`, breaks };
 }
 

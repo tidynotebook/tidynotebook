@@ -80,7 +80,7 @@ const codeName =
 
 /** The meaning of a name that Word, LibreOffice, Pages or Google Docs gives. */
 function kindOfName(name: string): ParagraphKind | undefined {
-  if (/^(?:toc|contents)\b/.test(name)) return 'contents';
+  if (/^toc [1-9]$/.test(name)) return 'contents';
   if (name === 'title' || name === 'heading') return { heading: 1 };
   if (name === 'subtitle') return 'text';
   const level = /^heading ([1-9])$/.exec(name)?.[1];
@@ -154,6 +154,12 @@ export class WordStyles {
     }
     this.kinds.set(id, kind);
     return kind;
+  }
+
+  /** Whether a paragraph has the style of the words above the contents. */
+  isContentsTitle(properties: XmlElement | undefined): boolean {
+    const id = valueOf(properties, 'w:pStyle') ?? '';
+    return this.styles.get(id)?.name === 'toc heading';
   }
 
   /** The list of a paragraph, from its own properties or from its style. */

@@ -10,11 +10,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { LocalStore } from '@tidynotebook/sync';
 
+import { useSession } from '../../app/session.ts';
 import { useRequestSync } from '../../app/sync.ts';
 import { useParkedSaves } from '../attention/use-parked-saves.ts';
 import { restoreNote } from '../trash/restore-note.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
-import { useOnline } from './use-online.ts';
 
 /** Every failed read gives a route back to the note list. */
 export function AllNotesAction({
@@ -85,7 +85,7 @@ export function DeletedNotePage({
   readonly path: string;
   readonly onRestored: () => void;
 }): ReactNode {
-  const online = useOnline();
+  const accountId = useSession().account?.accountId ?? null;
   const requestSync = useRequestSync();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -100,25 +100,17 @@ export function DeletedNotePage({
     <PageRegion>
       <PageHeader
         title={`${displayNoteName(path)} is in Trash`}
-        description={
-          online
-            ? 'Restore it to edit.'
-            : 'You are offline. Connect to restore this note.'
-        }
+        description="Restore it to edit."
       />
       {problem === '' ? null : <Notice tone="problem" message={problem} />}
       <Inline gap={2} wrap as="div">
         <Button
-          disabled={busy || !online}
+          disabled={busy}
           onClick={() => {
-            if (busy || !online) return;
+            if (busy) return;
             setBusy(true);
             setProblem('');
-            void restoreNote(
-              workspaceId,
-              fileId,
-              store?.deviceId ?? 'web-device',
-            )
+            void restoreNote({ store, accountId, workspaceId }, fileId)
               .then((result) => {
                 if (!active.current) return;
                 setBusy(false);

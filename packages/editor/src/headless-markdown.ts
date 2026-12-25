@@ -109,14 +109,18 @@ function fragmentBefore(
   ];
 }
 
-/** The front matter at the start of a note, read in parts for a long note. */
-function frontMatterOf(input: Input): ReturnType<typeof frontMatterLines> {
+/**
+ * The front matter at the start of a note, with the start of the line after it.
+ * A long note is read in parts, because each key press asks for this.
+ */
+function frontMatterOf(input: Input) {
   for (let size = 4096; ; size *= 8) {
     const text = input.read(0, Math.min(size, input.length));
     const front = frontMatterLines(text);
-    if (size >= input.length) return front;
-    if (front !== null && text.includes('\n', front.close)) return front;
-    if (!/^\uFEFF?---[ \t]*\n/.test(text)) return null;
+    const lineEnd = front === null ? -1 : text.indexOf('\n', front.close);
+    if (front !== null && lineEnd >= 0) return { ...front, end: lineEnd + 1 };
+    if (size >= input.length) return front && { ...front, end: input.length };
+    if (!/^\uFEFF?---[ \t]*(?:\n|$)/.test(text)) return null;
   }
 }
 
@@ -162,9 +166,7 @@ class NoteParser extends Parser {
       const length = Math.min(stop, input.length);
       return this.node('Document', length, [[this.node('Body', length), 0]]);
     }
-    const { from, inside, close } = front;
-    const lineEnd = input.read(close, input.length).indexOf('\n');
-    const end = lineEnd < 0 ? input.length : close + lineEnd + 1;
+    const { from, inside, close, end } = front;
     const length = Math.max(end, Math.min(stop, input.length));
     const properties = this.node('Frontmatter', end - from, [
       [this.node('DashLine', inside - from), 0],

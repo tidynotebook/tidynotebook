@@ -14,6 +14,7 @@ import {
   operations,
   sharedDefinitions,
   type JsonSchema,
+  type OperationId,
 } from './generated/contract.ts';
 import { compileCounts } from './validators.ts';
 import {
@@ -731,4 +732,79 @@ await test('connected app answers refuse secrets, unknown access and an excessiv
     { apps: Array.from({ length: 26 }, () => app) },
   ])
     assert.equal(validate(value), false);
+});
+
+await test('each answer with a completion takes the numbers of its checked steps', () => {
+  const id = '00000000-0000-4000-8000-000000000000';
+  const task = {
+    id,
+    workspaceId: id,
+    occurrenceId: id,
+    title: 'Water the plants',
+    description: '- [ ] Kitchen',
+    due: { date: '2026-12-26' },
+    priority: 4,
+    assigneeId: null,
+    repeat: null,
+    position: 'a',
+    revision: 2,
+    state: 'open',
+    source: null,
+    createdBy: id,
+    createdByGrant: null,
+    trashedAt: null,
+    trashToken: null,
+    reminders: [],
+  };
+  const known = {
+    id,
+    workspaceId: id,
+    taskId: id,
+    occurrenceId: id,
+    due: { date: '2026-12-25' },
+    completedAt: '2026-12-25T10:00:00.000Z',
+    completedBy: id,
+  };
+  const answers: Partial<Record<OperationId, (completion: Json) => Json>> = {
+    getChanges: (completion) => ({
+      changes: [{ kind: 'task_completion', cursor: '7', completion }],
+      nextCursor: '7',
+    }),
+    getSnapshotPage: (completion) => ({
+      token: 'a'.repeat(43),
+      cursor: '7',
+      expiresAt: '2026-12-26T10:00:00.000Z',
+      position: 0,
+      nextPosition: null,
+      totalItems: 1,
+      items: [{ kind: 'task', task, completions: [completion] }],
+    }),
+    listCompletions: (completion) => ({
+      items: [{ task, completion }],
+      nextCursor: null,
+    }),
+    completeTask: (completion) => ({
+      kind: 'completed',
+      task,
+      completion,
+    }),
+  };
+  for (const { id: operation } of operations) {
+    const answer = answers[operation];
+    if (!answer) continue;
+    const validate = responseValidator(operation, 200, 'application/json');
+    assert.ok(validate !== undefined, operation);
+    assert.equal(validate(answer(known)), true, operation);
+    assert.equal(
+      validate(answer({ ...known, checkedSteps: [0, 2] })),
+      true,
+      operation,
+    );
+    for (const checkedSteps of [[], [-1], ['0'], null])
+      assert.equal(
+        validate(answer({ ...known, checkedSteps })),
+        false,
+        operation,
+      );
+  }
 });
