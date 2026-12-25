@@ -102,6 +102,9 @@ const shop = (extra: string): string =>
 const soup = (stock: string): string =>
   `# Lentil soup\n\n- 300 g red lentils\n- ${stock}\n\nSimmer for 25 minutes.\n`;
 
+const town = (name: string, rent: number): string =>
+  `# ${name}\n\nThe trains are good and there is a market on Saturday.\n\n## Housing\n\nRent: ${String(rent)}\n`;
+
 /** A log of more than two pages of `read_note`. */
 function houseLog(roofer: string): string {
   const rooms = ['Cellar', 'Kitchen', 'Bathroom', 'Stairs', 'Windows', 'Attic'];
@@ -154,6 +157,25 @@ const readTasks = ({ day }: Calendar): readonly EvalTask[] => [
       Personal: { notes: { 'Home/House log.md': houseLog('555-0190') } },
     },
     answer: [/2[,. ]?350/],
+  },
+  {
+    id: 'read-several-notes',
+    prompt:
+      'I compared six towns in my folder Towns. Which one has the lowest rent, and how much is it?',
+    workspaces: {
+      Personal: {
+        notes: {
+          'Towns/Lisbon.md': town('Lisbon', 1410),
+          'Towns/Porto.md': town('Porto', 1120),
+          'Towns/Braga.md': town('Braga', 930),
+          'Towns/Faro.md': town('Faro', 1050),
+          'Towns/Evora.md': town('Evora', 870),
+          'Towns/Aveiro.md': town('Aveiro', 990),
+          'Old towns.md': '# Old towns\n\nLeiria. Rent: 610, but it is gone.\n',
+        },
+      },
+    },
+    answer: [/Evora|Évora/, /870/],
   },
   {
     id: 'read-history',

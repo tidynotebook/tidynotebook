@@ -8,6 +8,7 @@ import {
   IconButton,
   MoreIcon,
   rowClassName,
+  SearchIcon,
   TaskListIcon,
 } from '@tidynotebook/ui';
 import {
@@ -31,6 +32,12 @@ export type Row =
       readonly excerpt: string;
     }
   | { readonly kind: 'note'; readonly id: string; readonly match: NoteMatch }
+  | {
+      /** The way to the page with every note of the search. */
+      readonly kind: 'page';
+      readonly id: string;
+      readonly to: string;
+    }
   | {
       readonly kind: 'action';
       readonly id: string;
@@ -61,6 +68,7 @@ const filterIcons = {
 function RowGlyph({ row }: { readonly row: Row }): ReactNode {
   if (row.kind === 'action') return actionIcon(row.action.icon);
   if (row.kind === 'task') return <TaskListIcon />;
+  if (row.kind === 'page') return <SearchIcon />;
   if (row.kind !== 'filter') return <FileTextIcon />;
   const Icon = filterIcons[row.choice.name];
   return <Icon />;
@@ -173,6 +181,10 @@ export const PaletteRow = memo(function PaletteRow({
             </span>
           )}
         </>
+      ) : row.kind === 'page' ? (
+        <span className="min-w-0 flex-1 truncate">
+          Show all notes and places
+        </span>
       ) : row.kind === 'note' ? (
         <>
           <NoteResult match={row.match} sheet={sheet} />

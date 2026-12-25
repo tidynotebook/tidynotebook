@@ -5,14 +5,12 @@ import {
   createUndo,
   focusKeeper,
   named,
-  openTasksNow,
+  openOccurrencesNow,
   tasksNow,
   type InTurn,
   type TaskChangePorts,
 } from './task-change-steps.ts';
 import { saveEach } from './task-edits.ts';
-
-const occurrenceKey = (task: Task) => `${taskKey(task)} ${task.occurrenceId}`;
 
 export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
   const { commands, show, fail } = ports;
@@ -23,12 +21,7 @@ export function createTaskRemovals(ports: TaskChangePorts, inTurn: InTurn) {
       pressed: readonly Task[],
       closed: (tasks: readonly Task[]) => void,
     ) {
-      // A task that repeats is open again after its completion. A second press
-      // was for the same occurrence, so it must not complete the next one.
-      const occurrences = new Set(pressed.map(occurrenceKey));
-      const tasks = (await openTasksNow(ports, pressed)).filter((task) =>
-        occurrences.has(occurrenceKey(task)),
-      );
+      const tasks = await openOccurrencesNow(ports, pressed);
       if (!tasks.length) return;
       const keepFocus = focusKeeper(ports, null, tasks, true);
       const { saved, failed } = await saveEach(tasks, async (task) => {

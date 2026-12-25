@@ -84,6 +84,9 @@ const TasksView = lazy(async () => ({
 const TagsView = lazy(async () => ({
   default: (await import('./features/tags/tags-page.tsx')).TagsView,
 }));
+const SearchView = lazy(async () => ({
+  default: (await import('./features/search/search-page.tsx')).SearchView,
+}));
 /** Load the Trash page only when its route opens. */
 const TrashView = lazy(async () => ({
   default: (await import('./features/trash/trash-page.tsx')).TrashView,
@@ -257,6 +260,11 @@ const routes: RouteObject[] = [
                   path: 'tags',
                   element: deferred(<TagsView />),
                   handle: page('tags'),
+                },
+                {
+                  path: 'search',
+                  element: deferred(<SearchView />),
+                  handle: page('search'),
                 },
                 {
                   path: 'trash',

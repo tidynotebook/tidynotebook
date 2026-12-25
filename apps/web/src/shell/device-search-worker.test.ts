@@ -106,3 +106,33 @@ await test('the tags before the end of the warm up are partial and the warm up s
     complete: true,
   });
 });
+
+await test('the list of the search page counts every note and says when it can lack one', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  posted.length = 0;
+  handle({
+    type: 'sync',
+    reset: true,
+    upserts: notes(400, () => 'cobalt'),
+    removes: [],
+  });
+  const list = (id: number) => {
+    const reply = handle({
+      type: 'list',
+      id,
+      query: 'cobalt',
+      sort: 'name',
+      limit: 50,
+    });
+    assert.ok(reply?.type === 'list');
+    return reply;
+  };
+  assert.equal(list(1).complete, false);
+  t.mock.timers.runAll();
+  assert.deepEqual(posted, [{ type: 'warmed' }]);
+  const { complete, total, notes: listed } = list(2);
+  assert.equal(complete, true);
+  assert.equal(total, 400);
+  assert.equal(listed.length, 50);
+  assert.equal(listed[0]?.fileId, 'n0');
+});
