@@ -187,6 +187,7 @@ function preparedRewrite(
  */
 async function restoredPaths(
   db: NodePgDatabase,
+  client: pg.PoolClient,
   workspaceId: string,
   input: AcceptedInput,
 ): Promise<ReadonlyMap<string, string>> {
@@ -203,7 +204,7 @@ async function restoredPaths(
       and(eq(revisions.workspaceId, workspaceId), inArray(revisions.id, ids)),
     );
   const versions = new Map(rows.map((row) => [row.id, row]));
-  const paths = await livePathsBefore(db, workspaceId, ids);
+  const paths = await livePathsBefore(client, workspaceId, ids);
   return new Map(
     input.revisions.flatMap(({ id, fileId, content, restoredFrom }) => {
       const version = versions.get(restoredFrom ?? '');
@@ -297,7 +298,13 @@ export async function expandMovedReferences(
     .where(
       and(eq(files.workspaceId, workspaceId), inArray(files.id, submittedIds)),
     );
-  const current = await withLivePaths(db, workspaceId, stored);
+  const current = await withLivePaths(
+    db,
+    client,
+    workspaceId,
+    stored,
+    submittedTips,
+  );
   const currentById = new Map(current.map((row) => [row.fileId, row]));
   const movedPaths = await movedPathsOf(
     db,
@@ -305,7 +312,7 @@ export async function expandMovedReferences(
     current,
     submittedTips,
   );
-  const restored = await restoredPaths(db, workspaceId, input);
+  const restored = await restoredPaths(db, client, workspaceId, input);
   if (movedPaths.size === 0 && !bringsLinks(input, restored)) return ok(input);
   const sourceRows = await linkingNotes(db, client, workspaceId, movedPaths);
   const rewritten: StoredRevisionInput[] = [];

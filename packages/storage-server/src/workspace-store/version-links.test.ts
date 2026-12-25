@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
+import pg from 'pg';
 import type { Actor } from '@tidynotebook/core';
 import { actorOf, signUp } from '../../testing/accounts.ts';
 import {
@@ -12,6 +13,7 @@ import {
   writeNote,
   type Note,
 } from '../../testing/content.ts';
+import { livePathsOfRevisions } from '../key-lookup-queries.ts';
 import { openTestDatabase } from '../../testing/database.ts';
 import { createDocumentService } from '../document-service.ts';
 import { openWorkspaceStore } from './index.ts';
@@ -150,6 +152,63 @@ void test('new words that name a version keep their links', async () => {
   const text = 'New words and [X](X.md)';
   await changeAll([{ note, text, path: 'W/N.md', restoredFrom: first.head }]);
   assert.equal((await texts())['W/N.md'], text);
+});
+
+void test('the last live path reads few rows of a workspace that the statistics do not know', async () => {
+  for (const name of ['known-one', 'known-two', 'known-three']) {
+    const { write } = await workspaceOf(name);
+    for (let index = 0; index < 6; index += 1)
+      await write(`${String(index)}.md`, name);
+  }
+  await database.admin.query('analyze revisions');
+  await database.admin.query('analyze revision_parents');
+  const { write, change } = await workspaceOf('unknown');
+  const note = await write('Long ago.md', 'N');
+  const gone = await change({ ...note, path: 'Odd.md' }, 'delete');
+  const { rows } = await database.admin.query<{ id: string }>(
+    `insert into revisions (workspace_id, id, file_id, content_digest, path,
+         deleted, changeset_id, actor_account_id, client_time)
+       select r.workspace_id, gen_random_uuid(), r.file_id, r.content_digest,
+         r.path, false, r.changeset_id, r.actor_account_id, now()
+       from revisions r, generate_series(1, 2000) where r.id = $1
+     returning workspace_id as id`,
+    [note.head],
+  );
+  const values = [rows[0]?.id, [gone.head]];
+  const statement: string = livePathsOfRevisions;
+  const read = await database.admin.query<{ path: string }>(statement, values);
+  assert.deepEqual(
+    read.rows.map(({ path }) => path),
+    ['Long ago.md'],
+  );
+  const plan = await database.admin.query<{ 'QUERY PLAN': string }>(
+    `explain (analyze, costs off, timing off) ${statement}`,
+    values,
+  );
+  const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
+  const counts = [...text.matchAll(/(?:actual rows=|Filter: )(\d+)/g)];
+  assert.ok(counts.length > 0);
+  assert.ok(Math.max(...counts.map(([, count]) => Number(count))) < 100, text);
+});
+
+void test('only a note that comes back asks for its last live path', async (t) => {
+  const { write, change, restore } = await workspaceOf('trash-repeater');
+  const note = await write('N.md', 'N');
+  const query: unknown = Reflect.get(pg.Client.prototype, 'query');
+  assert.ok(typeof query === 'function');
+  let reads = 0;
+  t.mock.method(
+    pg.Client.prototype,
+    'query',
+    function (this: pg.Client, ...input: unknown[]): unknown {
+      if (input[0] === livePathsOfRevisions) reads += 1;
+      return Reflect.apply(query, this, input);
+    },
+  );
+  const gone = await change(await change(note, 'delete'), 'delete');
+  assert.equal(reads, 0);
+  await restore(gone, { ...note, path: 'Back.md' });
+  assert.ok(reads > 0);
 });
 
 async function headOf({ fileId }: Note): Promise<string> {

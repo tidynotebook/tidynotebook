@@ -92,6 +92,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { finalized_at: Date | null; };
   };
+  "WITH RECURSIVE wanted AS MATERIALIZED (\n    SELECT $1::uuid AS workspace_id, unnest($2::uuid[]) AS id\n  ), line AS (\n    SELECT wanted.id AS start, r.workspace_id, r.id, r.path, r.deleted, 0 AS step\n    FROM wanted\n    CROSS JOIN LATERAL (\n      SELECT r.workspace_id, r.id, r.path, r.deleted FROM revisions r\n      WHERE r.workspace_id = wanted.workspace_id AND r.id = wanted.id\n      LIMIT 1\n    ) r\n    UNION ALL\n    SELECT l.start, p.workspace_id, p.id, p.path, p.deleted, l.step + 1\n    FROM line l\n    CROSS JOIN LATERAL (\n      SELECT e.workspace_id, e.parent_id FROM revision_parents e\n      WHERE e.workspace_id = l.workspace_id AND e.child_id = l.id\n        AND e.ordinal = 0\n      LIMIT 1\n    ) e\n    CROSS JOIN LATERAL (\n      SELECT p.workspace_id, p.id, p.path, p.deleted FROM revisions p\n      WHERE p.workspace_id = e.workspace_id AND p.id = e.parent_id\n      LIMIT 1\n    ) p\n    WHERE l.deleted AND l.step < 10\n  )\n  SELECT start AS id, path FROM line WHERE NOT deleted /* not null: id, path */": {
+    values: readonly [string | null, readonly (string | null)[] | null];
+    row: { id: string; path: string; };
+  };
   "delete from account_themes where id = $1 and account_id = $2": {
     values: readonly [string | null, string | null];
     row: {  };
