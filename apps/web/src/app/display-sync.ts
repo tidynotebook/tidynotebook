@@ -1,11 +1,11 @@
-import { updatePreferences, type Preferences } from '@tidynotebook/api-client';
+import type { Preferences } from '@tidynotebook/api-client';
 import { afterLast } from '../lib/after-last.ts';
 import { showDisplay } from '../lib/display-settings.ts';
 import { accountFamily } from '../lib/imported-themes.ts';
 import { onPageReturn } from '../lib/page-return.ts';
 import { createUnsentDisplay } from '../lib/unsent-display.ts';
 import { keptAccountId } from './kept-account.ts';
-import { isConfirmedAccount } from './shown-account.ts';
+import { changePreferences, isConfirmedAccount } from './shown-account.ts';
 import { readStored } from './stored-value.ts';
 
 const unsentStorageKey = 'notesapp.display-unsent';
@@ -24,10 +24,10 @@ export const unsentDisplay = createUnsentDisplay({
   signedIn: keptAccountId,
   isConfirmed: isConfirmedAccount,
   async send(display) {
-    const { data, error } = await updatePreferences({
-      body: { display },
-      signal: AbortSignal.timeout(15_000),
-    });
+    const { data, error } = await changePreferences(
+      { display },
+      AbortSignal.timeout(15_000),
+    );
     if (data !== undefined) return 'stored';
     return error.status === 400 ? 'refused' : 'failed';
   },

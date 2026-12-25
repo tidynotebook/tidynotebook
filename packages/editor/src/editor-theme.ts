@@ -32,6 +32,7 @@ import { EditorView } from '@codemirror/view';
 import { menuSurfaceStyle } from '@tidynotebook/ui';
 import { linkStyle } from './link-theme.ts';
 import { tableCellRules } from './table-cell-style.ts';
+import { frontMatterStyle } from './front-matter-theme.ts';
 import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
 
 /** A mark of the notation, such as a marker of Markdown or an HTML tag. */
@@ -550,14 +551,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingInline: 'var(--spacing)',
       marginInlineStart: 'calc(var(--spacing) * 1)',
     },
-    '.cm-np-front-matter': {
-      fontFamily: 'var(--font-mono)',
-      fontSize: 'var(--text-note-mono)',
-      color: 'var(--notes-text-muted)',
-      backgroundColor: 'var(--notes-surface-hover)',
-      paddingInline: 'calc(var(--spacing) * 3)',
-    },
-
+    ...frontMatterStyle,
     ...quoteStyle,
 
     // A list marker is notation and not an action, so it reads in the quiet

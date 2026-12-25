@@ -14,6 +14,7 @@ put:
     - personalApiKey: []
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/ShownAccount.yaml'
   requestBody:
     $ref: '../components/requestBodies/PreferencesUpdate.yaml'
   responses:
