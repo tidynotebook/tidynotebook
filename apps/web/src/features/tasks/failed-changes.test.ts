@@ -164,7 +164,7 @@ async function setUp(
         },
       },
       follows,
-      task.counted,
+      task.counted ?? [],
     );
   };
   /** One pass, in which the server also accepts a change of another task. */
@@ -493,8 +493,10 @@ type Typed = {
 type Known = {
   /** The last revision that this device has read. */
   known: number;
-  /** The revisions of the server that the other device wrote. */
-  readonly foreign: Set<number>;
+  /** What the other device wrote, by the revision of the server. */
+  readonly foreign: Map<number, Fields>;
+  /** The changes of this device, by the revision that they gave the task. */
+  readonly own: Map<number, Typed>;
   /** The revisions of changes that the server took only in part. */
   readonly partial: Set<number>;
   writes: Partial<Record<TaskEditField, number>>;
@@ -510,7 +512,8 @@ async function randomDay(t: TestContext, seed: number) {
       id,
       {
         known: first.revision,
-        foreign: new Set(),
+        foreign: new Map(),
+        own: new Map(),
         partial: new Set(),
         writes: {},
       },
@@ -570,7 +573,7 @@ async function randomDay(t: TestContext, seed: number) {
       assert.ok(
         own.isOpen ||
           own.isOnOpen ||
-          [...foreign, ...partial].some((revision) =>
+          [...foreign.keys(), ...partial].some((revision) =>
             fields.some((field) => revision > seen(field)),
           ) ||
           [...gone].some((id) => answers.has(id)),
@@ -584,7 +587,18 @@ async function randomDay(t: TestContext, seed: number) {
             !(foreign.has(last) && last > seen(field)),
             'unseen words were replaced',
           );
+        if (last !== writes[field])
+          assert.ok(
+            ![...foreign].some(
+              ([revision, other]) =>
+                other[field] !== undefined &&
+                revision > seen(field) &&
+                revision <= (task.own.get(last)?.known[field] ?? 0),
+            ),
+            'a change from an older screen replaced newer words',
+          );
       }
+    if (answer.kind === 'applied') task.own.set(answer.task.revision, own);
     if (isConflict && answer.kind === 'applied')
       partial.add(answer.task.revision);
     // The screen does not take the task of a refused change.
@@ -748,7 +762,7 @@ async function randomDay(t: TestContext, seed: number) {
         assert.ok(fields);
         server.write(fields);
         assert.equal(server.task.revision, revision + 1);
-        of(id).foreign.add(server.task.revision);
+        of(id).foreign.set(server.task.revision, fields);
         of(id).writes = { ...server.fieldRevisions };
       },
       async () => {

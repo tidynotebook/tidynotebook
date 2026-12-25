@@ -70,6 +70,11 @@ export type TaskQueueEntry = {
    * goes again has it.
    */
   readonly uncountedTo?: number;
+  /**
+   * The mutation IDs of the waiting changes of the task that the screen did
+   * not show at this change, because it was older than they are.
+   */
+  readonly unseen?: readonly string[];
 };
 
 export type TaskDirectoryMember = TaskMember & {

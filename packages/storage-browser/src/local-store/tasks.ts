@@ -22,6 +22,7 @@ import {
   pauseUndo,
   resumeUndo,
   taskWithChange,
+  unseenBy,
   type TaskKey,
 } from './task-gaps.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -98,7 +99,7 @@ async function insertCommand(
   {
     place,
     follows,
-    counted = [],
+    counted,
   }: {
     place?: number;
     follows?: string | undefined;
@@ -155,8 +156,10 @@ async function insertCommand(
     ...(follows !== undefined && { follows }),
     ...(taken?.refusal && { uncountedTo: pausedTo }),
   };
-  await tables.taskQueue.add(row);
-  if (follows === undefined) await countSeen(tables, row, counted);
+  const unseen = counted ? await unseenBy(tables, row, counted) : [];
+  const added = { ...row, ...(unseen.length > 0 && { unseen }) };
+  await tables.taskQueue.add(added);
+  if (follows === undefined) await countSeen(tables, added, counted ?? []);
 }
 
 /** Repeats a refused command, replaces it, or drops it. */

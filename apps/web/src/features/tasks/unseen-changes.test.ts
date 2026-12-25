@@ -128,7 +128,7 @@ async function setUp(t: Pick<TestContext, 'after'>) {
           },
         },
         undefined,
-        shown.counted,
+        shown.counted ?? [],
       );
       return mutationId;
     },
@@ -191,7 +191,8 @@ const changes: Record<string, (value: string) => Command> = {
   }),
 };
 
-for (const [name, change] of Object.entries(changes)) {
+const { reminders, ...values } = changes;
+for (const [name, change] of Object.entries(values)) {
   await test(`two quick changes of the ${name} keep the one of another device`, async (t) => {
     const device = await setUp(t);
     await device.edit(change('31'));
@@ -216,7 +217,9 @@ for (const [name, change] of Object.entries(changes)) {
     assert.deepEqual(device.server, server);
     assert.equal((await device.refused()).length, 1);
   });
+}
 
+for (const [name, change] of Object.entries(changes))
   await test(`quick changes of the ${name} alone all reach the server`, async (t) => {
     const device = await setUp(t);
     for (const value of ['31', '32', '33', '34'])
@@ -224,7 +227,100 @@ for (const [name, change] of Object.entries(changes)) {
     await device.sendAll();
     assert.deepEqual(await device.refused(), []);
   });
+
+await test('a waiting reminder does not hide the new one of another device', async (t) => {
+  const device = await setUp(t);
+  assert.ok(reminders);
+  await device.edit(reminders('31'));
+  device.other(reminders('41'));
+  await device.feed();
+  await device.edit(reminders('32'));
+  await device.sendAll();
+  for (const value of ['41', '32'])
+    assert.ok(isHeld(device.server, reminders(value)));
+  assert.equal((await device.refused()).length, 1);
+});
+
+for (const isAnswered of [true, false])
+  await test(`a save from a screen older than a ${isAnswered ? 'saved' : 'waiting'} change keeps the words in that change`, async (t) => {
+    const device = await setUp(t);
+    const old = await device.seen();
+    device.other(edit({ description: 'Words of Mia' }));
+    await device.feed();
+    await device.edit(edit({ description: 'Words of Mia and mine' }));
+    if (isAnswered) await device.sendAll();
+    await device.edit(edit({ description: 'Mine' }), old);
+    await device.sendAll();
+    assert.equal(device.server.description, 'Words of Mia and mine');
+    assert.equal((await device.refused()).length, 1);
+  });
+
+await test('a save from a screen that does not show a quick change yet gets no conflict', async (t) => {
+  const device = await setUp(t);
+  const old = await device.seen();
+  await device.edit(edit({ description: 'Mine' }));
+  await device.edit(edit({ description: 'Mine and more' }), old);
+  await device.edit(edit({ title: 'My name' }), old);
+  await device.sendAll();
+  assert.equal(device.server.description, 'Mine and more');
+  assert.equal(device.server.title, 'My name');
+  assert.deepEqual(await device.refused(), []);
+});
+
+await test('a save from an old screen keeps the fields that it read', async (t) => {
+  const device = await setUp(t);
+  device.other(edit({ title: 'Mia' }));
+  await device.feed();
+  const old = await device.seen();
+  await device.edit(edit({ description: 'Mine' }));
+  await device.edit(edit({ title: 'Mia and me' }), old);
+  await device.sendAll();
+  assert.equal(device.server.title, 'Mia and me');
+  assert.deepEqual(await device.refused(), []);
+});
+
+function isHeld(task: Task, command: Command) {
+  if (command.kind === 'edit')
+    return Object.entries(command.fields).every(
+      ([field, value]) =>
+        JSON.stringify(Reflect.get(task, field)) === JSON.stringify(value),
+    );
+  return task.reminders.some(
+    (held) =>
+      held.kind === 'absolute' &&
+      command.reminder.kind === 'absolute' &&
+      held.date === command.reminder.date,
+  );
 }
+
+/** When the other device writes, and when the feed brings it to this device. */
+const times = [
+  ['other', 'feed', 'save', 'save'],
+  ['save', 'other', 'feed', 'save'],
+  ['save', 'other', 'save', 'feed'],
+  ['save', 'send', 'other', 'feed', 'save'],
+  ['save', 'send', 'other', 'save', 'feed'],
+  ['save', 'save', 'other', 'send', 'feed'],
+] as const;
+
+await test('quick changes of one field and a change of another field all stay', async (t) => {
+  for (const [name, change] of Object.entries(changes))
+    for (const [otherName, otherChange] of Object.entries(changes))
+      for (const steps of times) {
+        if (name === otherName) continue;
+        const device = await setUp(t);
+        const mine = ['31', '32'];
+        for (const step of steps)
+          if (step === 'save') await device.edit(change(mine.shift() ?? ''));
+          else if (step === 'other') device.other(otherChange('41'));
+          else await device[step]();
+        await device.sendAll();
+        const about = `${name}, ${otherName}, ${steps.join(' ')}`;
+        assert.deepEqual(await device.refused(), [], about);
+        for (const command of [change('32'), otherChange('41')])
+          assert.ok(isHeld(device.server, command), about);
+      }
+});
 
 for (const isSent of [true, false])
   await test(`a save from a screen that was open during a ${isSent ? 'late answer' : 'refusal'} keeps unseen words`, async (t) => {
