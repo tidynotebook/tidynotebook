@@ -275,6 +275,7 @@ await test('each MCP read tool projects valid REST responses', async () => {
         {
           ...workspace,
           memberCount: 2,
+          ownerAccountId: randomUUID(),
           icon: { text: 'SH', color: 'violet' },
         },
       ],
@@ -441,6 +442,7 @@ await test('workspace lists keep every REST role and omit REST-only fields', asy
   const restWorkspaces = workspaces.map((workspace) => ({
     ...workspace,
     memberCount: 2,
+    ownerAccountId: randomUUID(),
     icon: { text: null, color: null },
   }));
   checkRestFixture('listWorkspaces', {
