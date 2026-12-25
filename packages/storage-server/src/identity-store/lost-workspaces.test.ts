@@ -43,6 +43,14 @@ const remake = (account: TestAccount, workspaceId: string, name = 'Plans') =>
 const accessOf = (account: TestAccount, workspaceId: string) =>
   readWorkspaceAccess(identities, actor(account), workspaceId);
 
+async function ownerNameFor(account: TestAccount, workspaceId: string) {
+  const { workspaces } = valueOf(
+    await listWorkspaces(identities, actor(account)),
+  );
+  return workspaces.find((listed) => listed.workspaceId === workspaceId)
+    ?.ownerName;
+}
+
 async function workspaceOf(owner: TestAccount): Promise<string> {
   const workspaceId = randomUUID();
   valueOf(
@@ -105,7 +113,10 @@ void test('a workspace that its owner deleted does not come back', async () => {
   const member = await signUp(database, 'cleo');
   const workspaceId = await workspaceOf(owner);
   await addMember(database, workspaceId, member, 'editor');
+  assert.equal(await ownerNameFor(member, workspaceId), 'bea');
+  assert.equal(await ownerNameFor(owner, workspaceId), undefined);
   await remove(owner, workspaceId);
+  assert.equal(await ownerNameFor(member, workspaceId), undefined);
 
   const check = async () => {
     assert.equal(
