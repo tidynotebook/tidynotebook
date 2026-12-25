@@ -25,6 +25,7 @@ import type {
   SupersededHead,
 } from './model.ts';
 import { fail, ok } from './model.ts';
+import { restoreFile } from './trash.ts';
 import type {
   AppliedDocument,
   DeletedFilePage,
@@ -767,51 +768,58 @@ await test('strict preconditions refuse a moved head before document work or any
   assert.deepEqual(structuredClone(state), before);
 });
 
-await test('text work brings a note back from Trash', async () => {
-  // The edit is the later write, and the tombstone kept the document behind it,
-  // so the work applies and the note returns.
-  const state = workspaceWith('owner');
-  const store = fakeStore(state);
-  const actor = actorWith(['read', 'write']);
-  const fileId = id('f');
-  const first = await revision({ fileId, path: 'notes/one.md' });
-  accepted(await commitChangeset(store, actor, changeset([first]), 'd-1'));
-  const startText = '# notes/one.md\n';
-  const tombstone = await revision({
-    fileId,
-    path: 'notes/one.md',
+await test('new text for a note in Trash is refused until a restore', async () => {
+  const { state, store, actor, first, tombstone, send, head, restore } =
+    await trashedNote();
+  const typed = await revision({
+    fileId: first.fileId,
+    path: first.path,
     parents: [first.id],
-    deleted: true,
-    content: seenOnly(startText),
+    content: content('the words and more', 'the words'),
   });
-  accepted(
-    await commitChangeset(
-      store,
-      actor,
-      changeset([tombstone], { expectedHeads: { [fileId]: first.id } }),
-      'd-2',
-    ),
+  const input = changeset([typed], {
+    expectedHeads: { [first.fileId]: first.id },
+  });
+  const before = structuredClone(state);
+  assert.deepEqual(
+    rejected(await commitChangeset(store, actor, input, input.mutationId)),
+    { code: 'in_trash', fileIds: [first.fileId] },
   );
+  assert.deepEqual(structuredClone(state), before);
 
-  // The other device still holds the note and saves text it typed before the
-  // deletion reached it.
-  const stale = await revision({
-    fileId,
-    path: 'notes/one.md',
-    parents: [first.id],
-    content: content('# typed offline\n', startText),
+  await send(tombstone, restore(tombstone));
+  accepted(await commitChangeset(store, actor, input, input.mutationId));
+  assert.deepEqual(head(), {
+    deleted: false,
+    text: 'the words and more',
+    restoredFrom: null,
   });
-  accepted(
-    await commitChangeset(
-      store,
-      actor,
-      changeset([stale], { expectedHeads: { [fileId]: first.id } }),
-      'd-3',
-    ),
-  );
-  assert.equal(state.files.get(fileId)?.headRevisionId, stale.id);
-  assert.equal(state.files.get(fileId)?.deleted, false);
-  assert.equal(state.revisions.get(stale.id)?.text, '# typed offline\n');
+});
+
+await test('new text goes with the restore of its note, and not after a late one', async () => {
+  const { store, actor, tombstone, send, head, restore } = await trashedNote();
+  const more = { content: content('the words and more', 'the words') };
+  const { last } = await send(tombstone, restore(tombstone), [more]);
+  assert.equal(head().text, 'the words and more');
+  const { last: again } = await send(last, {
+    deleted: true,
+    content: seenOnly('the words and more'),
+  });
+
+  const late = await revision({
+    fileId: tombstone.fileId,
+    path: tombstone.path,
+    parents: [tombstone.id],
+    content: content('the words, late', 'the words'),
+    ...restore(tombstone),
+  });
+  const input = changeset([late], {
+    expectedHeads: { [tombstone.fileId]: tombstone.id },
+  });
+  const refused = await commitChangeset(store, actor, input, 'late');
+  assert.equal(rejected(refused).code, 'in_trash');
+  assert.notEqual(again.id, tombstone.id);
+  assert.equal(head().deleted, true);
 });
 
 await test('a save with no text work leaves a note in Trash', async () => {
@@ -934,6 +942,52 @@ await test('a restore of a note that is back changes no text', async () => {
   await send(tombstone, restore(tombstone));
   assert.deepEqual(head(), live);
 });
+
+for (const [name, change, path] of [
+  [
+    'a late rename',
+    async ({ first, send }) => send(first, { path: 'notes/two.md' }),
+    'notes/two.md',
+  ],
+  [
+    'a late restore',
+    async ({ tombstone, send, restore }) => {
+      const { last } = await send(tombstone, restore(tombstone));
+      await send(last, { deleted: true });
+      await send(tombstone, restore(tombstone));
+    },
+    'notes/one.md',
+  ],
+] satisfies readonly [
+  string,
+  (note: Awaited<ReturnType<typeof trashedNote>>) => Promise<unknown>,
+  string,
+][])
+  await test(`the server restores the text of a note in Trash after ${name}`, async () => {
+    const note = await trashedNote();
+    const { state, store, actor, first, head, live } = note;
+    await change(note);
+    assert.equal(head().deleted, true);
+    accepted(
+      await restoreFile(
+        store,
+        actor,
+        {
+          workspaceId,
+          fileId: first.fileId,
+          revisionId: id('r'),
+          ids: {
+            mutationId: id('m'),
+            deviceId: 'device-1',
+            clientTime: first.clientTime,
+          },
+        },
+        'restore',
+      ),
+    );
+    assert.deepEqual(head(), live);
+    assert.equal(state.files.get(first.fileId)?.path, path);
+  });
 
 await test('one request deletes a note, restores it and renames it', async () => {
   const { first, tombstone, send, head, live } = await trashedNote();
@@ -1173,11 +1227,13 @@ async function pathsAfterMoves(
   let text = 'one';
   for (const { path, deleted = false } of saves) {
     const next = `${text} ${String(chain.length + 2)}`;
+    const last = chain.at(-1);
     chain.push(
       await revision({
         fileId,
         path,
-        parents: [chain.at(-1)?.id ?? first.id],
+        parents: [last?.id ?? first.id],
+        restoredFrom: last?.deleted === true ? last.id : null,
         deleted,
         content: deleted ? seenOnly(text) : content(next, text),
       }),
@@ -1241,12 +1297,6 @@ const queuedSaves: readonly {
     elsewhere: [{ path: 'archive/one.md' }],
     saves: [{ path: one }, { path: one }],
     paths: ['archive/one.md', 'archive/one.md'],
-  },
-  {
-    name: 'text for a renamed note in Trash comes back at the new name',
-    elsewhere: [{ path: renamed }, { path: renamed, deleted: true }],
-    saves: [{ path: one }, { path: one }],
-    paths: [renamed, renamed],
   },
   {
     name: 'a move to Trash and back keeps the new name',

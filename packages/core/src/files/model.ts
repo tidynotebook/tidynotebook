@@ -324,8 +324,12 @@ export type HeldSaves = {
  * reads the current document and saves again.
  *
  * `unseen_work` means that a deletion would hide text work that the device
- * has not seen. An edit wins over Trash in either arrival order, so the
- * deletion is refused and the device reads the text first.
+ * has not seen, so the deletion is refused and the device reads the text
+ * first.
+ *
+ * `in_trash` means that a save has new text for a note that is in Trash. Only
+ * a restore brings a note back, so the save is refused and the device keeps
+ * its text until then.
  *
  * `document_malformed`, `document_dependency_missing`, `document_unsupported`
  * and `document_too_large` are the refusals of one update: bytes that are not
@@ -428,6 +432,7 @@ export type DomainErrorCode =
   | 'unsupported_version'
   | 'epoch_mismatch'
   | 'unseen_work'
+  | 'in_trash'
   | 'document_malformed'
   | 'document_dependency_missing'
   | 'document_unsupported'

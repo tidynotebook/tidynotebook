@@ -272,8 +272,8 @@ async function rebaseHeads(
   for (const revision of input.revisions) tips.set(revision.fileId, revision);
   // An attachment keeps the old boundary: a stale deletion of one, and a
   // stale save over one, are refused. A note crosses the boundary, because
-  // its document decides the outcome: text work brings a note back from
-  // Trash, and a deletion is refused only when it would hide work that the
+  // its document decides the outcome: new text for a note in Trash is
+  // refused, and a deletion is refused only when it would hide work that the
   // device has not seen.
   const boundary = moved.filter((fileId) => {
     const head = heads.get(fileId);

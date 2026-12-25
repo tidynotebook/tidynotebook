@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
 import { act, createElement, type ReactNode } from 'react';
-import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
+import { startDocument } from '@tidynotebook/storage-browser';
+import type { LocalChange, LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
 import { noteReturn, returnedWordsWait } from '../lib/returned-notes.ts';
@@ -39,8 +40,11 @@ async function openTab(
   let { holds } = first;
   let asked = 0;
   let announced = 0;
+  let full = 0;
+  let waiting: readonly string[] = ['note'];
   const { promise: jobEnded, resolve: endJob } = Promise.withResolvers<void>();
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const listeners = new Set<(change: LocalChange) => void>();
+  const settled = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
   let editor: PromiseWithResolvers<void> | null = null;
   Object.defineProperty(globalThis.navigator, 'locks', {
     configurable: true,
@@ -57,10 +61,32 @@ async function openTab(
     },
   });
   const fake: unknown = {
-    waitingWords: async () => [{ fileId: 'note', sendsAtStart: true }],
-    readCachedNote: async () => null,
+    subscribe: (listener: (change: LocalChange) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    waitingWords: async (
+      _account: string,
+      _workspace: string,
+      fileIds: readonly string[] = waiting,
+    ) => fileIds.map((fileId) => ({ fileId, sendsAtStart: true })),
+    readCachedNote: async (
+      _account: string,
+      _workspace: string,
+      fileId: string,
+    ) =>
+      fileId.startsWith('saved')
+        ? {
+            text: 'Text',
+            document: { bytes: startDocument('Text'), epoch: 1 },
+            path: `${fileId}.md`,
+          }
+        : null,
+    listHeldPaths: async () => [],
+    checkpoint: async () => ({}),
     // The last step of the job.
     unlistedNotes: async () => {
+      full += 1;
       endJob();
       return [];
     },
@@ -164,6 +190,27 @@ async function openTab(
         await settled();
       };
     },
+    /** Tells the engine and waits until the job, if there is one, ends. */
+    tell: async (notice: SyncNotice) => {
+      announce(notice);
+      await settled(20);
+    },
+    restore: (fileId: string, workspaceId = 'area') => {
+      for (const listener of listeners)
+        listener({
+          accountId: 'me',
+          workspaceId,
+          fileId,
+          kind: 'file',
+          restored: true,
+        });
+    },
+    /** The notes whose words the device finds. */
+    find: (fileIds: readonly string[]) => {
+      waiting = fileIds;
+    },
+    listeners,
+    fullJobs: () => full,
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
       whileHeld = event;
@@ -255,4 +302,81 @@ await test('a role that changes after the job was made counts', async (t) => {
   await tab.show('viewer');
   await tab.current();
   assert.deepEqual(tab.counts(), [1, 0]);
+});
+
+await test('the words of a note that came back from Trash go after the next read of the feed', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.restore('one');
+  tab.restore('two');
+  tab.restore('other', 'other area');
+  assert.deepEqual(tab.counts(), [1, 1]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 3]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 3]);
+  assert.equal(tab.fullJobs(), 1);
+  tab.engine.abort();
+  assert.equal(tab.listeners.size, 0);
+});
+
+await test('restored notes above the limit of one run go in the next run', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  for (let count = 1; count <= 21; count += 1) tab.restore(`saved ${count}`);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 21]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 22]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [4, 22]);
+});
+
+await test('words above the limit of one run go in the next run after a full download', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.find(Array.from({ length: 21 }, (_none, at) => `saved ${at}`));
+  await tab.tell({ kind: 'snapshot-activated', count: 21 });
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 21]);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [4, 22]);
+});
+
+await test('a restored note waits until the tab has the right to send', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.hold(false);
+  tab.restore('one');
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [2, 1]);
+  tab.hold(true);
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [3, 2]);
+});
+
+await test('a full download starts the job again', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  await tab.tell({ kind: 'snapshot-activated', count: 1 });
+  assert.equal(tab.fullJobs(), 1);
+  await tab.tell({ kind: 'current' });
+  assert.equal(tab.fullJobs(), 2);
+});
+
+await test('a restored note goes in the same round as the words that a server lost', async (t) => {
+  const tab = await openTab(t, { role: 'editor', holds: true });
+  await tab.current();
+  tab.restore('one');
+  tab.returns();
+  await tab.tell({ kind: 'current' });
+  // The words that the server lost come from all notes, and that includes it.
+  assert.deepEqual(tab.counts(), [3, 2]);
+  const close = tab.edit();
+  tab.returns();
+  await tab.tell({ kind: 'current' });
+  tab.restore('one');
+  await tab.tell({ kind: 'current' });
+  assert.deepEqual(tab.counts(), [6, 5]);
+  await close();
 });

@@ -19,17 +19,19 @@ import {
 import {
   applyServerWork,
   feedWork,
+  readDocumentRow,
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
 import type { LocalStore, RemoteChange, ServerNote } from '@tidynotebook/sync';
-import { guard } from '../database.ts';
+import { guard, type DocumentRow } from '../database.ts';
 import { validateAcceptedFile, validateCursor } from '../migrations.ts';
 import {
   createRemoteHeads,
   storeServedText,
   workspaceChangeFile,
 } from './remote-heads.ts';
+import { movedRow } from './restored-name.ts';
 import type { RestoredServerChecks } from './restored-server.ts';
 import { savesToCheck } from './saves-to-check.ts';
 import {
@@ -39,6 +41,7 @@ import {
   type HeadState,
   type LocalStoreContext,
 } from './shared.ts';
+import { createTrashFeed, loadTrashWords } from './trash-feed.ts';
 
 export type SnapshotSlice = RestoredServerChecks &
   Pick<
@@ -53,6 +56,7 @@ export type SnapshotSlice = RestoredServerChecks &
     | 'applyRemoteChanges'
     | 'readCurrentAt'
     | 'forgetPurgedFiles'
+    | 'keepInTrash'
     | 'dropUnsentNote'
     | 'cacheServerNote'
   >;
@@ -77,7 +81,8 @@ function readCursorMark(
 }
 
 /**
- * Applies the accepted work of one note, and answers its text when it is known.
+ * Applies the accepted work of one note, and answers its text when it is known,
+ * with the document that this device holds now.
  *
  * The work applies to the document that this device holds, and the text that a
  * reader sees comes from the result. A device that cannot apply the work keeps
@@ -87,8 +92,12 @@ async function acceptWork(
   ctx: LocalStoreContext,
   partition: Omit<DocumentKey, 'fileId'>,
   file: NonNullable<RemoteChange['file']>,
-): Promise<string | null> {
+): Promise<{
+  readonly text: string | null;
+  readonly document: DocumentRow | null;
+}> {
   let { text } = file;
+  let document: DocumentRow | null = null;
   if (file.document !== null) {
     const applied = await applyServerWork(
       ctx.tables,
@@ -96,18 +105,44 @@ async function acceptWork(
       file.document.epoch,
       feedWork(file.document, file.deleted),
     );
-    await writeDocumentRow(ctx.tables, applied.row);
+    document = await writeDocumentRow(ctx.tables, applied.row);
     text = applied.text;
   }
-  return text === null
-    ? null
-    : storeServedText(
-        ctx,
-        partition.accountId,
-        partition.workspaceId,
-        file.digest,
-        text,
-      );
+  if (text !== null)
+    text = await storeServedText(
+      ctx,
+      partition.accountId,
+      partition.workspaceId,
+      file.digest,
+      text,
+    );
+  return { text, document };
+}
+
+/**
+ * Writes the document of a note that a screen read from the server. This device
+ * can keep unsent words of a note that it does not list, because the note was in
+ * Trash. The work of the server joins these words and does not replace them.
+ */
+async function writeServedDocument(
+  { tables }: LocalStoreContext,
+  key: DocumentKey,
+  note: ServerNote,
+): Promise<void> {
+  const document = note.document ?? null;
+  if (document === null) return;
+  const epoch = note.epoch ?? 1;
+  const held = await readDocumentRow(tables, key);
+  const keepsWords = held?.epoch === epoch && held.unversioned !== false;
+  const { row } = await applyServerWork(
+    tables,
+    key,
+    epoch,
+    keepsWords
+      ? { kind: 'update', update: document }
+      : { kind: 'document', document },
+  );
+  await writeDocumentRow(tables, row);
 }
 
 /** The code that looks for lost tasks, when it is needed and it loads. */
@@ -181,6 +216,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           ],
           async (): Promise<boolean> => {
             const place = { serverOrigin, accountId, workspaceId };
+            const key = { ...place, fileId: note.fileId };
             const served = [{ fileId: note.fileId, deleted: false }];
             await endChoicesOfLiveNotes(tables, place, served);
             const known: unknown = await tables.acceptedFiles.get([
@@ -201,15 +237,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 workspaceId,
                 note.fileId,
               ]);
-              const served = note.document ?? null;
-              if (held !== undefined || served === null) return false;
-              const applied = await applyServerWork(
-                tables,
-                { serverOrigin, accountId, workspaceId, fileId: note.fileId },
-                note.epoch ?? 1,
-                { kind: 'document', document: served },
-              );
-              await writeDocumentRow(tables, applied.row);
+              if (held !== undefined || (note.document ?? null) === null)
+                return false;
+              await writeServedDocument(ctx, key, note);
               return true;
             }
             await tables.contents.put({
@@ -237,21 +267,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
             });
             // The document of the workspace comes with the read, so the
             // editor that opens next merges instead of starting again.
-            const document = note.document ?? null;
-            if (document !== null) {
-              const applied = await applyServerWork(
-                tables,
-                {
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  fileId: note.fileId,
-                },
-                note.epoch ?? 1,
-                { kind: 'document', document },
-              );
-              await writeDocumentRow(tables, applied.row);
-            }
+            await writeServedDocument(ctx, key, note);
             return true;
           },
         ),
@@ -302,6 +318,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
       const deleted = createDeletedFiles(ctx, accountId, workspaceId);
       const taskRecords: TaskFeedRecord[] = [];
       const hasTasks = changes.some((change) => change.taskRecord);
+      const trash = await createTrashFeed(ctx, accountId, workspaceId, changes);
       const keepLost = await answerKeeper(keepsLostTasks);
       const taskAnswersRemoved = await guard('applying remote changes', () =>
         db.transaction(
@@ -338,7 +355,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 await deleted.forget(change.purgedFileId);
                 continue;
               }
-              const acceptedText = await acceptWork(ctx, partition, file);
+              const accepted = await acceptWork(ctx, partition, file);
               const known: unknown = await tables.acceptedFiles.get([
                 serverOrigin,
                 accountId,
@@ -362,7 +379,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                 path: file.path,
                 deleted: file.deleted,
                 text:
-                  acceptedText ??
+                  accepted.text ??
                   (await bodyOfDigest(
                     ctx,
                     accountId,
@@ -381,20 +398,22 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                     file.fileId,
                     heads,
                   )));
+              const head = {
+                acceptedHeadRevisionId: file.revisionId,
+                acceptedHeadDigest: file.digest,
+                // A free name avoids this path while the local work waits.
+                acceptedPath: file.deleted ? null : file.path,
+                updatedAt: nowIso(),
+              };
               if (current === null || !dirty) {
                 await tables.acceptedFiles.put({
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
+                  ...partition,
                   fileId: file.fileId,
                   kind: file.fileKind,
                   path: file.path,
                   deleted: file.deleted,
-                  acceptedHeadRevisionId: file.revisionId,
-                  acceptedHeadDigest: file.digest,
-                  acceptedPath: file.deleted ? null : file.path,
                   localHeadRevisionId: file.revisionId,
-                  updatedAt: nowIso(),
+                  ...head,
                 });
                 // Every working copy of this file that holds no unsent work
                 // goes with the head it described. A tombstone draft of a note
@@ -406,17 +425,8 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
                   file.fileId,
                   heads,
                 );
-              } else {
-                await tables.acceptedFiles.put({
-                  ...current,
-                  acceptedHeadRevisionId: file.revisionId,
-                  acceptedHeadDigest: file.digest,
-                  // The server holds this path while the local work waits,
-                  // so a free name avoids it.
-                  acceptedPath: file.deleted ? null : file.path,
-                  updatedAt: nowIso(),
-                });
-              }
+              } else await tables.acceptedFiles.put(movedRow(current, head));
+              await trash.follow(file, current, dirty, accepted.document);
             }
             await deleted.finish();
             const removed = await confirmPage(tables, partition, {
@@ -461,6 +471,7 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
           fileId: workspaceChangeFile(written),
           kind: 'file',
         });
+      trash.announce();
       if (
         changes.some(
           (change) => change.file === null && change.purgedFileId === null,
@@ -469,6 +480,9 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
         publish({ accountId, workspaceId, fileId: null, kind: 'cursor' });
       return true;
     },
+
+    keepInTrash: async (...args) =>
+      (await loadTrashWords()).keepInTrash(ctx, ...args),
 
     forgetPurgedFiles: (...args) => forgetPurgedFiles(ctx, ...args),
     dropUnsentNote: (...args) => dropUnsentNote(ctx, ...args),

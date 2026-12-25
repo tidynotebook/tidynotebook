@@ -59,7 +59,7 @@ export async function writeStoredImage(
   if (stored === null) return absence(note);
   if (stored.deleted) return refusal(inTrash);
   // A version would also send the words that the person discarded.
-  const [words] = await store.waitingWords(accountId, workspaceId, fileId);
+  const [words] = await store.waitingWords(accountId, workspaceId, [fileId]);
   if (words?.sendsAtStart === false) return refusal(needsOpen);
   // Only the open joins the words of an old draft into the document, and only
   // the person answers the choice of a stale one.
@@ -103,10 +103,9 @@ export async function writeStoredImage(
     );
   };
   try {
-    // Another device can have moved the note to Trash while a save waited here.
-    // A version would bring it back for everyone, so the image waits for a
-    // Restore.
-    const [work] = await store.waitingWords(accountId, workspaceId, fileId);
+    // Another device can have moved the note to Trash in the meantime. The server
+    // refuses a version of it then, so the image waits for a Restore.
+    const [work] = await store.waitingWords(accountId, workspaceId, [fileId]);
     if (work?.sendsAtStart !== false) {
       let isClosed = false;
       await whileNoteIsClosed(fileId, async () => {

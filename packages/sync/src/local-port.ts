@@ -182,6 +182,11 @@ export type LocalChange = {
    * brings no new work, so it does not wake the engine.
    */
   readonly sending?: true;
+  /**
+   * Set on a `file` change of a note that another device brought back from
+   * Trash. Its words that no version holds can go to the server now.
+   */
+  readonly restored?: true;
 };
 
 /** The stored sync worker lease. */
@@ -386,6 +391,17 @@ export type LocalAcceptedFile = {
    * later work moves the row.
    */
   readonly acceptedAt?: string | null | undefined;
+  /**
+   * Whether a full download left the note out while a save of it waited. A save
+   * that the server accepted before that download then says that the note is in
+   * Trash or deleted for good.
+   */
+  readonly isLeftOut?: boolean;
+  /**
+   * The name that the server has for a note in Trash, while a new name of this
+   * device waits and `path` states that one.
+   */
+  readonly trashPath?: string;
 };
 
 /**
@@ -452,13 +468,13 @@ export type LocalCachedNote = {
   readonly unversioned: boolean;
 };
 
-/** A live note whose document holds words that no version holds. */
+/** A note whose document holds words that no version holds. */
 export type WaitingWords = {
   readonly fileId: string;
   /**
    * Whether the next start of the app sends them. Words that a Discard left
    * wait for an open of the note, and so do words of an earlier release that
-   * did not mark them, and a note that another device moved to Trash.
+   * did not mark them. Words of a note in Trash wait for a restore.
    */
   readonly sendsAtStart: boolean;
 };
@@ -1429,13 +1445,13 @@ export type LocalStore = {
   ): Promise<LocalCachedNote | null>;
 
   /**
-   * The notes with words that no version holds, as after a crash, or the note
-   * `fileId` alone.
+   * The notes with words that no version holds, as after a crash, or those of
+   * `fileIds` alone.
    */
   waitingWords(
     accountId: string,
     workspaceId: string,
-    fileId?: string,
+    fileIds?: readonly string[],
   ): Promise<readonly WaitingWords[]>;
 
   /**
@@ -1818,6 +1834,26 @@ export type LocalStore = {
     workspaceId: string,
     fileIds: readonly string[],
   ): Promise<void>;
+
+  /**
+   * Keeps the words of notes for which the server refused a save, because they
+   * are in Trash. The saves leave the queue, and their words stay in the
+   * document until a restore. The notes are then in Trash here too, also when a
+   * restore of this device waited. A save of a new name alone still goes to the
+   * server.
+   *
+   * Answers `false` when the newest head that this device read of a note is
+   * live. With `unknownDeletion`, such a note leaves the list, because this
+   * device read a state of the server that does not name the deletion. A note
+   * also leaves the list when the server refused the restore of the newest
+   * deletion that this device knows, because each later restore would name it.
+   */
+  keepInTrash(
+    accountId: string,
+    workspaceId: string,
+    fileIds: readonly string[],
+    unknownDeletion: boolean,
+  ): Promise<boolean>;
 
   /**
    * Removes a note that the server never held and in which no person wrote.

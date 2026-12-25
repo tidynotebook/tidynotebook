@@ -60,9 +60,19 @@ async function readPart(
     const text = isMarked ? null : unmarkedText(row);
     if (!isMarked && text === null) continue;
     const stored: unknown = await tables.acceptedFiles.get(key);
-    if (stored === undefined) continue;
+    if (stored === undefined) {
+      // A snapshot left the note out, so it is in Trash or gone.
+      if (isMarked) found.push({ fileId: row.fileId, sendsAtStart: false });
+      continue;
+    }
     const file = validateAcceptedFile(stored);
-    if (file.deleted) continue;
+    const isTrashedOnServer =
+      file.acceptedHeadRevisionId !== null && file.acceptedPath === null;
+    if (file.deleted) {
+      if (isMarked && isTrashedOnServer)
+        found.push({ fileId: row.fileId, sendsAtStart: false });
+      continue;
+    }
     // The person can have given these words up in the earlier release, so only
     // an open sends them.
     if (text !== null) {
@@ -70,28 +80,25 @@ async function readPart(
         found.push({ fileId: row.fileId, sendsAtStart: false });
       continue;
     }
-    // Another device moved the note to Trash, and a version would bring it
-    // back for everyone.
-    const isTrashedElsewhere =
-      file.acceptedHeadRevisionId !== null && file.acceptedPath === null;
     const isDiscarded = foldDocumentRow(row, row, own)?.discarded === true;
     found.push({
       fileId: row.fileId,
-      sendsAtStart: !isTrashedElsewhere && !isDiscarded,
+      sendsAtStart: !isTrashedOnServer && !isDiscarded,
     });
   }
   return found;
 }
 
 /**
- * The live notes whose document holds words that no version holds, or the note
- * `fileId` alone.
+ * The notes whose document holds words that no version holds, or those of
+ * `fileIds` alone. A deletion that waits here goes with the words of its note,
+ * so that note is not one of them.
  */
 export function waitingWords(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  fileId?: string,
+  fileIds?: readonly string[],
 ): Promise<readonly WaitingWords[]> {
   const { serverOrigin, db, tables } = ctx;
   return guard('finding the words with no version', async () => {
@@ -101,12 +108,19 @@ export function waitingWords(
       workspaceId,
     );
     const keys: NoteKey[] =
-      fileId === undefined
+      fileIds === undefined
         ? await tables.documents
             .where(inNote)
             .between(lower, upper, true, true)
             .primaryKeys()
-        : [[serverOrigin, accountId, workspaceId, fileId]];
+        : fileIds
+            .map((fileId): NoteKey => [
+              serverOrigin,
+              accountId,
+              workspaceId,
+              fileId,
+            ])
+            .sort((left, right) => (left[3] < right[3] ? -1 : 1));
     const found: WaitingWords[] = [];
     for (let index = 0; index < keys.length; index += readSize)
       found.push(

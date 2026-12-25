@@ -899,6 +899,55 @@ async function submitBatch(
 }
 
 /**
+ * Ends the wait of a save whose note is deleted on the server.
+ *
+ * A purged file is gone for good, so its queued mutation can never apply. The
+ * store forgets the file, and it keeps the words that only this device holds as
+ * one kept text, unless the person deleted the file here.
+ *
+ * Only a restore brings a note back from Trash, so its words wait on this
+ * device. The deletion can be news here, and so can a restore after it, which
+ * makes the save go one more time.
+ */
+async function settleDeletedNote(
+  {
+    local,
+    accountId,
+    workspaceId,
+    ctx,
+  }: Parameters<typeof settleSentBatches>[0],
+  entry: QueueEntry,
+  problem: Problem,
+  pull: PullChanges,
+  isSecondTime: boolean,
+  resend: () => Promise<Submitted>,
+): Promise<Submitted | 'refused'> {
+  const files = refusedFiles(entry, problem);
+  if (problem.code === 'purged') {
+    await local.forgetPurgedFiles(accountId, workspaceId, files);
+    return 'done';
+  }
+  if (problem.code !== 'in_trash') return 'refused';
+  const pulled = isSecondTime ? 'done' : await pull();
+  if (pulled !== 'done') return pulled;
+  const isKept = await local.keepInTrash(
+    accountId,
+    workspaceId,
+    files,
+    isSecondTime,
+  );
+  const now = (await local.pending(accountId, workspaceId)).find(
+    ({ input }) => input.mutationId === entry.input.mutationId,
+  );
+  if (now === undefined) return 'done';
+  if (isKept) return 'refused';
+  // The read can put the save on the state of a restored server.
+  return ctx.history !== undefined && now.digest === null
+    ? 'changed'
+    : resend();
+}
+
+/**
  * Recovers one save that the server refused for the versions or the words that
  * it names. `refused` means that the refusal stands.
  */
@@ -1006,17 +1055,26 @@ async function submitSingle(
   }
   const reread = await recoverGraph(queue, pull, entry, outcome.problem.code);
   if (reread !== 'refused') return reread;
-  // A purged file is gone on the server for good, so its queued mutation can
-  // never apply. The store forgets the file, and it keeps the words that only
-  // this device holds as one kept text, unless the person deleted the file here.
-  if (outcome.problem.code === 'purged') {
-    await local.forgetPurgedFiles(
-      accountId,
-      workspaceId,
-      refusedFiles(entry, outcome.problem),
-    );
-    return 'done';
-  }
+  const deleted = await settleDeletedNote(
+    queue,
+    entry,
+    outcome.problem,
+    pull,
+    !options.recoverStale,
+    () =>
+      submitSingle(
+        local,
+        accountId,
+        workspaceId,
+        net,
+        ctx,
+        pull,
+        entry,
+        failures,
+        { recoverStale: false },
+      ),
+  );
+  if (deleted !== 'refused') return deleted;
   // A refused precondition is not a permanent failure. The workspace refuses
   // it only where a rebase would remove content, so the client reads the
   // accepted state and decides per case. One recovery per entry per run: a

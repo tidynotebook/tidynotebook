@@ -26,6 +26,7 @@ const codeSentences: Readonly<Record<string, string>> = {
   path_conflict: 'Another note already uses that name.',
   stale_head: 'The note changed on the server after this save was made.',
   deleted_remotely: 'The note was deleted on the server.',
+  in_trash: 'The note is in Trash.',
   invalid_graph: 'This save does not fit the saved history of the note.',
   too_many_files:
     'This change moves too many notes at one time. Move the notes in smaller groups.',
