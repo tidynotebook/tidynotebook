@@ -18,7 +18,7 @@ BEGIN
   FOREACH step IN ARRAY ARRAY[
     'notification_attempts', 'notification_deliveries', 'reminder_schedule',
     'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
-    'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links',
+    'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links', 'note_tags',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
     'workspace_welcome_notes', 'workspace_invitations',

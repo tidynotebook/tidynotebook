@@ -13,6 +13,7 @@ import type {
   SearchHit,
   WorkspaceTransaction,
 } from '@tidynotebook/core';
+import { noteTags } from '../note-tags-schema.ts';
 import { noteLinks, searchIndex } from '../schema.ts';
 import { splitExcerpt } from '../excerpt.ts';
 import { assertUuid } from './errors.ts';
@@ -88,6 +89,14 @@ export function searchRepository(
           and(
             eq(noteLinks.workspaceId, workspaceId),
             inArray(noteLinks.sourceFileId, ids),
+          ),
+        );
+      await db
+        .delete(noteTags)
+        .where(
+          and(
+            eq(noteTags.workspaceId, workspaceId),
+            inArray(noteTags.fileId, ids),
           ),
         );
     },

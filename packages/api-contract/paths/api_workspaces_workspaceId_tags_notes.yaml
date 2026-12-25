@@ -1,0 +1,60 @@
+get:
+  operationId: listTaggedNotes
+  summary: List the live notes that have one tag.
+  description: >-
+    Lists the accepted live notes that have a tag or a tag below it, in the
+    order of their paths. The tag area finds the notes with area/topic too.
+    The case of a letter makes no difference. A tag that no note has gives an
+    empty list. The index keeps at most 200 tags of one note. To read more
+    than one page, pass nextCursor as cursor.
+  tags:
+    - files
+  parameters:
+    - $ref: '../components/parameters/RequestId.yaml'
+    - $ref: '../components/parameters/WorkspaceId.yaml'
+    - name: tag
+      in: query
+      required: true
+      style: form
+      explode: true
+      description: The tag to find, with or without its number sign.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+        pattern: '^[^\u0000]+$'
+    - name: limit
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Largest number of notes to return. The default is 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    - name: cursor
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: The opaque cursor from the previous page for this tag.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 4096
+  responses:
+    '200':
+      $ref: '../components/responses/TaggedNoteList.yaml'
+    '400':
+      $ref: '../components/responses/BadRequest.yaml'
+    '401':
+      $ref: '../components/responses/Unauthorized.yaml'
+    '403':
+      $ref: '../components/responses/Forbidden.yaml'
+    '404':
+      $ref: '../components/responses/NotFound.yaml'
+    '423':
+      $ref: '../components/responses/AccountLocked.yaml'
+    '500':
+      $ref: '../components/responses/ServerError.yaml'

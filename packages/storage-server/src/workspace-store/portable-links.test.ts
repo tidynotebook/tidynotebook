@@ -44,9 +44,9 @@ const revisions = Array.from(
 
 /** A connection that answers at once, so only the code gives a turn away. */
 function connection(): pg.PoolClient {
-  const query = (input: { readonly text: string }) =>
+  const query = (input: string | { readonly text: string }) =>
     Promise.resolve({
-      rows: input.text.includes('from "files"')
+      rows: textOf(input).includes('from "files"')
         ? revisions.map(({ id, path }) => [
             id,
             path.replace('new/', 'old/'),
@@ -68,6 +68,11 @@ async function turnsDuring(work: () => Promise<unknown>): Promise<number> {
     clearInterval(timer);
   }
   return turns;
+}
+
+/** The text of a statement in both forms that the driver takes. */
+function textOf(input: string | { readonly text: string }): string {
+  return typeof input === 'string' ? input : input.text;
 }
 
 await test('the links after a move of many small notes let other work run', async () => {
@@ -109,8 +114,11 @@ await test('the search rows of long notes go in several inserts', async () => {
   const client = connection();
   const inserts: string[][] = [];
   Object.assign(client, {
-    query: (input: { readonly text: string }, values: unknown[] = []) => {
-      if (input.text.startsWith('insert into "search_index"'))
+    query: (
+      input: string | { readonly text: string },
+      values: unknown[] = [],
+    ) => {
+      if (textOf(input).startsWith('insert into "search_index"'))
         inserts.push(
           values.flatMap((value) =>
             typeof value === 'string' && /^\d+ long/.test(value) ? [value] : [],
@@ -134,6 +142,7 @@ await test('the search rows of long notes go in several inserts', async () => {
       indexed: (_digest, path) => ({
         body: bodies[notes.findIndex((note) => note.path === path)] ?? '',
         targets: new Set(),
+        tags: [],
       }),
     },
   );
@@ -142,6 +151,45 @@ await test('the search rows of long notes go in several inserts', async () => {
     [lengths.slice(0, 3), [lengths[3]], lengths.slice(4)],
   );
   assert.ok(inserts.flat().every((body, index) => body === bodies[index]));
+});
+
+await test('a move writes one row of tags for each note, in bounded parts', async () => {
+  const client = connection();
+  const writes: { file_id: string; keys: string[] }[][] = [];
+  const deletes: string[] = [];
+  Object.assign(client, {
+    query: (
+      input: string | { readonly text: string },
+      values: unknown[] = [],
+    ) => {
+      const text = textOf(input);
+      if (text.startsWith('insert into note_tags'))
+        writes.push(JSON.parse(String(values[1])));
+      if (text.startsWith('delete from "note_tags"')) deletes.push(text);
+      return Promise.resolve({ rows: [] });
+    },
+  });
+  const tags = Array.from({ length: 200 }, (_, index) => {
+    const name = `tag${String(index)}`;
+    return { name, key: name };
+  });
+  await updateAcceptedIndexes(
+    drizzle({ client }),
+    client,
+    workspaceId,
+    new Map(revisions.map((revision) => [revision.fileId, revision])),
+    {
+      rewrite: () => null,
+      indexed: () => ({ body: '', targets: new Set(), tags }),
+    },
+  );
+  const rows = writes.flat();
+  assert.deepEqual(
+    rows.map((row) => [row.file_id, row.keys.length]),
+    revisions.map(({ fileId }) => [fileId, 200]),
+  );
+  assert.ok(writes.length > 1);
+  assert.deepEqual(deletes, []);
 });
 
 const service = createDocumentService();
@@ -205,7 +253,7 @@ function workspaceOf(
     input: string | { readonly text: string },
     given?: readonly unknown[],
   ) => {
-    const text = typeof input === 'string' ? input : input.text;
+    const text = textOf(input);
     if (text === portableLinkSources)
       return Promise.resolve({
         rows: notes.map(({ id, path, text: body }) => ({

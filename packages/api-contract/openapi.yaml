@@ -302,6 +302,10 @@ paths:
     $ref: './paths/api_workspaces_workspaceId_files_fileId_export.yaml'
   /api/workspaces/{workspaceId}/files/{fileId}/backlinks:
     $ref: './paths/api_workspaces_workspaceId_files_fileId_backlinks.yaml'
+  /api/workspaces/{workspaceId}/tags:
+    $ref: './paths/api_workspaces_workspaceId_tags.yaml'
+  /api/workspaces/{workspaceId}/tags/notes:
+    $ref: './paths/api_workspaces_workspaceId_tags_notes.yaml'
   /api/workspaces/{workspaceId}/publications:
     $ref: './paths/api_workspaces_workspaceId_publications.yaml'
   /api/workspaces/{workspaceId}/publications/{publicationId}:
@@ -627,6 +631,10 @@ components:
       $ref: './components/responses/SearchResults.yaml'
     BacklinkList:
       $ref: './components/responses/BacklinkList.yaml'
+    TagList:
+      $ref: './components/responses/TagList.yaml'
+    TaggedNoteList:
+      $ref: './components/responses/TaggedNoteList.yaml'
     FileChange:
       $ref: './components/responses/FileChange.yaml'
     Revision:
@@ -1008,6 +1016,14 @@ components:
       $ref: './components/schemas/Backlink.yaml'
     BacklinkList:
       $ref: './components/schemas/BacklinkList.yaml'
+    TagCount:
+      $ref: './components/schemas/TagCount.yaml'
+    TagList:
+      $ref: './components/schemas/TagList.yaml'
+    TaggedNote:
+      $ref: './components/schemas/TaggedNote.yaml'
+    TaggedNoteList:
+      $ref: './components/schemas/TaggedNoteList.yaml'
     WorkspaceFile:
       $ref: './components/schemas/WorkspaceFile.yaml'
     FileRevision:

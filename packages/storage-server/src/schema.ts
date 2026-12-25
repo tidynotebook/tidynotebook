@@ -1131,9 +1131,7 @@ export const portableMarkdownMigrationReport = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     sourcePath: text('source_path').notNull(),
     reference: text('reference').notNull(),
-    reportedAt: timestamp('reported_at', { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    reportedAt: instant('reported_at').notNull().defaultNow(),
   },
   (table) => [
     primaryKey({

@@ -209,13 +209,13 @@
       "rule": "complexity",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 39
+      "size": 38
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/handlers.ts",
       "match": "function `createHandlers`",
-      "size": 175
+      "size": 173
     },
     {
       "rule": "max-lines-per-function",
@@ -835,7 +835,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 865
+      "size": 860
     },
     {
       "rule": "complexity",
@@ -1015,7 +1015,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1943
+      "size": 1941
     },
     {
       "rule": "max-lines-per-function",
@@ -1039,7 +1039,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/index.ts",
       "match": "function `openWorkspaceStore`",
-      "size": 210
+      "size": 203
     },
     {
       "rule": "max-lines-per-function",

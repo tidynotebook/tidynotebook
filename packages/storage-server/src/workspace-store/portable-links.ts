@@ -15,10 +15,13 @@ import {
 import {
   MarkdownLimitError,
   type ReferenceRewrite,
+  type Tag,
 } from '@tidynotebook/markdown';
 import { portableLinkSources } from '../key-lookup-queries.ts';
 import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
+import { tagRow } from '../note-tags.ts';
+import { noteTags } from '../note-tags-schema.ts';
 import {
   files,
   noteDocuments,
@@ -70,16 +73,16 @@ async function storedRewrite(
 }
 
 /**
- * The most links of one insert. Links go as arrays, because one statement
- * takes at most 65,535 parameters. The parts keep each statement below the
- * statement timeout.
+ * The most links of one insert. They go as arrays, because one
+ * statement takes at most 65,535 parameters. The parts keep each statement
+ * below the statement timeout.
  */
-const linksPerInsert = 10_000;
+const rowsPerInsert = 10_000;
 
-/** The most text of one insert of search rows, for the same reason. */
-const searchTextPerInsert = 512 * 1024;
+/** The most text of one insert of search or tag rows, for the same reason. */
+const textPerInsert = 512 * 1024;
 
-/** Replaces search and link rows for every accepted head in one write. */
+/** Replaces search, link and tag rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
   client: pg.PoolClient,
@@ -108,8 +111,19 @@ export async function updateAcceptedIndexes(
   const searchable = [...acceptedHeads.values()].filter(
     (tip) => !tip.deleted && tip.content.kind === 'markdown',
   );
+  const live = new Set(searchable.map(({ fileId }) => fileId));
+  const untagged = fileIds.filter((fileId) => !live.has(fileId));
+  if (untagged.length > 0)
+    await db
+      .delete(noteTags)
+      .where(
+        and(
+          eq(noteTags.workspaceId, workspaceId),
+          inArray(noteTags.fileId, untagged),
+        ),
+      );
   if (searchable.length === 0) return;
-  // One parse of each note gives its links and its readable text. The parse
+  // One parse of each note gives its links, tags and readable text. The parse
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
@@ -117,6 +131,7 @@ export async function updateAcceptedIndexes(
     readonly tip: StoredRevisionInput;
     readonly body: string;
     readonly targets: ReadonlySet<string>;
+    readonly tags: readonly Tag[];
   }[] = [];
   for (const tip of searchable) {
     // A turn between two notes lets the server answer other requests.
@@ -128,10 +143,15 @@ export async function updateAcceptedIndexes(
     }
     const text = tip.content.kind === 'markdown' ? tip.content.text : '';
     const indexed = await parseSearchableNote(text, tip.path);
-    linked.push({ tip, body: indexed.body, targets: targetsOf(indexed.links) });
+    linked.push({
+      tip,
+      body: indexed.body,
+      targets: targetsOf(indexed.links),
+      tags: indexed.tags,
+    });
   }
   const sized = linked.map((note) => ({ ...note, size: note.body.length }));
-  for (const part of batchesOf(sized, searchTextPerInsert))
+  for (const part of batchesOf(sized, textPerInsert))
     await db.insert(searchIndex).values(
       part.map(({ tip, body }) => ({
         workspaceId,
@@ -143,11 +163,12 @@ export async function updateAcceptedIndexes(
         textRule: searchTextRule,
       })),
     );
+  await writeTags(client, workspaceId, linked);
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );
-  for (let from = 0; from < links.length; from += linksPerInsert) {
-    const part = links.slice(from, from + linksPerInsert);
+  for (let from = 0; from < links.length; from += rowsPerInsert) {
+    const part = links.slice(from, from + rowsPerInsert);
     await client.query(
       `insert into note_links
          (workspace_id, source_file_id, source_revision_id, source_path, target_path)
@@ -163,6 +184,32 @@ export async function updateAcceptedIndexes(
       ],
     );
   }
+}
+
+/** Writes one row for each note, so a move costs the same with many tags. */
+async function writeTags(
+  client: pg.PoolClient,
+  workspaceId: string,
+  notes: readonly {
+    readonly tip: StoredRevisionInput;
+    readonly tags: readonly Tag[];
+  }[],
+): Promise<void> {
+  const sized = notes.map(({ tip, tags }) => {
+    const row = JSON.stringify(tagRow(tip.fileId, tip.id, tags));
+    return { row, size: row.length };
+  });
+  for (const part of batchesOf(sized, textPerInsert))
+    await client.query(
+      `insert into note_tags (workspace_id, file_id, revision_id, keys, names)
+       select $1, note.file_id, note.revision_id, note.keys, note.names
+       from json_to_recordset($2)
+         as note(file_id uuid, revision_id uuid, keys text[], names text[])
+       on conflict (workspace_id, file_id) do update
+       set revision_id = excluded.revision_id,
+           keys = excluded.keys, names = excluded.names`,
+      [workspaceId, `[${part.map(({ row }) => row).join()}]`],
+    );
 }
 
 function preparedRewrite(
