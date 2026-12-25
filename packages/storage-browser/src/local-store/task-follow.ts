@@ -12,7 +12,7 @@ import {
 } from '@tidynotebook/sync';
 import { guard } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
-import { removeUnsent } from './task-seen.ts';
+import { namedAgain, removeUnsent } from './task-seen.ts';
 
 function atRevision(
   command: QueuedTaskCommand,
@@ -44,13 +44,19 @@ export async function releaseFollowing(
   entry: TaskQueueEntry,
 ): Promise<{ entry: TaskQueueEntry | null; removed: boolean }> {
   const { follows } = entry;
-  if (follows === undefined) return { entry, removed: false };
   const keyOf = (mutationId: string): [string, string, string, string] => [
     serverOrigin,
     accountId,
     workspaceId,
     mutationId,
   ];
+  if (follows === undefined)
+    return guard('naming the revision of a task command', () =>
+      db.transaction('rw', tables.taskQueue, async () => ({
+        entry: await namedAgain(tables, keyOf(entry.mutationId)),
+        removed: false,
+      })),
+    );
   const { waits, applied, revision } = await guard(
     'reading an earlier command',
     () =>

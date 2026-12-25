@@ -400,6 +400,47 @@ for (const isBetween of [true, false])
     );
   });
 
+const daily = edit({
+  description: '- [x] one\n- [ ] two',
+  repeat: {
+    pattern: { frequency: 'daily' },
+    interval: 1,
+    anchor: '2026-12-25',
+  },
+});
+
+for (const isSent of [true, false])
+  for (const fields of [
+    { description: '- [x] one\n- [ ] two\nMine' },
+    { due: { date: '2026-12-30' } },
+  ])
+    await test(`a save of the ${Object.keys(fields).join()} from a screen older than a ${isSent ? 'sent' : 'waiting'} completion keeps what the completion wrote`, async (t) => {
+      const device = await setUp(t);
+      await device.edit(daily);
+      await device.sendAll();
+      const old = await device.seen();
+      await device.complete();
+      if (isSent) await device.send();
+      await device.edit(edit(fields), old);
+      await device.sendAll();
+      assert.equal(device.server.due?.date, '2026-12-26');
+      assert.equal(device.server.description, '- [ ] one\n- [ ] two');
+      assert.equal((await device.refused()).length, 1);
+    });
+
+await test('a new date from a screen that showed a waiting completion gets no conflict after its answer', async (t) => {
+  const device = await setUp(t);
+  await device.edit(daily);
+  await device.sendAll();
+  await device.complete();
+  const open = await device.seen();
+  await device.sendAll();
+  await device.edit(edit({ due: { date: '2026-12-30' } }), open);
+  await device.sendAll();
+  assert.equal(device.server.due?.date, '2026-12-30');
+  assert.deepEqual(await device.refused(), []);
+});
+
 await test('a save from an old screen keeps the fields that it read', async (t) => {
   const device = await setUp(t);
   device.other(edit({ title: 'Mia' }));

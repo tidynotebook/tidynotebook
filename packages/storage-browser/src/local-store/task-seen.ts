@@ -14,7 +14,8 @@
  * - The server took an earlier change of the field that the screen of this edit
  *   showed, and the person had seen every value that this change replaced.
  * - The number is the revision directly before an earlier change of other
- *   fields, so no other device wrote between.
+ *   fields, so no other device wrote between. A completion also changes the
+ *   deadline and the checks of the steps, so the screen must have shown it.
  *
  * When this device cannot tell what the person saw, the number is low. The
  * change then goes to Needs attention, and no value is replaced.
@@ -23,6 +24,7 @@
  * revision here was never sent.
  */
 import {
+  lowestSeen,
   taskCommandDigest,
   type QueuedTaskCommand,
   type TaskQueueEntry,
@@ -32,7 +34,14 @@ import { Dexie } from 'dexie';
 import type { Tables } from '../database.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
-type TaskQueueRow = TaskQueueEntry & TaskPartition;
+type TaskQueueRow = TaskQueueEntry &
+  TaskPartition & {
+    /**
+     * Only in a row of an earlier version of the app. The later commands up to
+     * this place in the queue do not count this one.
+     */
+    readonly uncountedTo?: number;
+  };
 type Seen = Pick<TaskQueueRow, 'command' | 'seen'>;
 
 export type TaskKey = [string, string, string, string];
@@ -103,11 +112,9 @@ async function named(
 
 /** The command with what the person saw, and the lowest of it as its name. */
 function withSeen(row: TaskQueueRow, seen: SeenFields): Promise<TaskQueueRow> {
-  const revisions = Object.values(seen).filter((one) => one !== undefined);
   const next = { ...row, seen };
-  return revisions.length === 0
-    ? Promise.resolve(next)
-    : named(next, Math.min(...revisions));
+  const lowest = lowestSeen(next);
+  return lowest === undefined ? Promise.resolve(next) : named(next, lowest);
 }
 
 /**
@@ -128,7 +135,7 @@ async function queuedOn(
     .equals([row.serverOrigin, row.accountId, row.workspaceId])
     .filter(({ accepted, command }) => !accepted && taskOf(command) === task)
     .sortBy('sequence');
-  let before = 0;
+  const waiting: TaskQueueRow[] = [];
   const hiding: Record<string, number> = {};
   const current: TaskQueueRow[] = [];
   for (const one of rows) {
@@ -136,16 +143,33 @@ async function queuedOn(
     const isWaiting = one.refusal === null;
     let next = one;
     if (!one.seen && 'seenRevision' in body) {
-      const read = Math.max((body.seenRevision ?? 1) - before, 1);
-      const seen = eachField(one, (field) =>
-        Math.min(read, hiding[field] ?? read),
+      const counted = waiting.filter(
+        ({ mutationId, uncountedTo = 0 }) =>
+          uncountedTo < one.sequence && !one.unseen?.includes(mutationId),
       );
-      next = isWaiting ? await withSeen(one, seen) : { ...one, seen };
+      const read = Math.max((body.seenRevision ?? 1) - counted.length, 1);
+      const change = current.find(
+        ({ mutationId }) => mutationId === one.follows,
+      );
+      const seen = eachField(
+        one,
+        (field) =>
+          change?.seen?.[field] ?? Math.min(read, hiding[field] ?? read),
+      );
+      // It also names a change that was in Needs attention, which is known.
+      const unseen = one.unseen?.filter((id) => {
+        const hidden = current.find(({ mutationId }) => mutationId === id);
+        return (
+          hidden?.refusal === null && (hidden.uncountedTo ?? 0) < one.sequence
+        );
+      });
+      const known = { ...one, ...(unseen && { unseen }) };
+      next = isWaiting ? await withSeen(known, seen) : { ...known, seen };
       await tables.taskQueue.put(next);
     }
     current.push(next);
     if (!isWaiting) continue;
-    before += 1;
+    waiting.push(next);
     for (const [field, seen = 1] of Object.entries(next.seen ?? {}))
       // A waiting reminder hides no other one.
       if (field !== 'reminders') hiding[field] = seen;
@@ -255,16 +279,32 @@ export async function followAnswer(
     : [];
   for (const later of waiting) {
     const isShown = !later.unseen?.includes(row.mutationId);
+    const isOfOtherFields = isShown || row.command.operation === 'updateTask';
     const seen = eachField(later, (field) => {
       const last = later.seen?.[field] ?? 1;
       if (!result) return last;
       const isSeen = taken.includes(field)
         ? isShown && last >= seenBy(row, field)
-        : result.isChanged && last === result.revision - 1;
+        : isOfOtherFields && result.isChanged && last === result.revision - 1;
       return isSeen ? Math.max(last, result.revision) : last;
     });
     await tables.taskQueue.put(await withSeen(later, seen));
   }
+}
+
+/**
+ * The command as the server must get it. An open tab with an earlier version
+ * of the app can have raised its revision after an answer.
+ */
+export async function namedAgain(
+  tables: Tables,
+  key: TaskKey,
+): Promise<TaskQueueRow | null> {
+  const row = await tables.taskQueue.get(key);
+  if (!row || row.refusal !== null || row.accepted) return null;
+  const next = await withSeen(row, row.seen ?? {});
+  await tables.taskQueue.put(next);
+  return next;
 }
 
 /** Takes away a command that was never sent, and keeps what it hid. */

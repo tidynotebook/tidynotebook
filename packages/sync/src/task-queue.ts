@@ -87,6 +87,26 @@ export type TaskQueueEntry = {
   readonly unseen?: readonly string[];
 };
 
+/** The revision that an edit names, or nothing for a command that edits none. */
+export function lowestSeen({
+  seen = {},
+}: Pick<TaskQueueEntry, 'seen'>): number | undefined {
+  const revisions = Object.values(seen).filter((one) => one !== undefined);
+  return revisions.length === 0 ? undefined : Math.min(...revisions);
+}
+
+/** Whether an earlier version of the app raised the revision of a command. */
+function isRaised(entry: TaskQueueEntry): boolean {
+  const { body } = entry.command;
+  const lowest = lowestSeen(entry);
+  return (
+    !entry.failed &&
+    lowest !== undefined &&
+    'seenRevision' in body &&
+    body.seenRevision !== lowest
+  );
+}
+
 export type TaskDirectoryMember = TaskMember & {
   readonly owner: boolean;
   readonly colorSlot?: number;
@@ -167,7 +187,8 @@ export type TaskQueueStore = {
   ): Promise<void>;
   /**
    * Gives a command that follows another one the revision of the answer to
-   * that one. Answers `null` when the command must not be sent now.
+   * that one, and any other one the revision that the person saw. Answers
+   * `null` when the command must not be sent now.
    */
   release(
     accountId: string,
@@ -317,7 +338,7 @@ export async function pushTaskQueue(
     listed: TaskQueueEntry,
   ): Promise<PushOutcome | 'stop'> => {
     const entry =
-      listed.follows === undefined
+      listed.follows === undefined && !isRaised(listed)
         ? listed
         : await store.release(accountId, workspaceId, listed);
     if (entry === null) return 'done';

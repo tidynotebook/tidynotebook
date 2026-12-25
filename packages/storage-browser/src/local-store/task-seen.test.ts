@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import type { Task } from '@tidynotebook/core';
-import type { QueuedTaskCommand } from '@tidynotebook/sync';
+import {
+  pushTaskQueue,
+  type QueuedTaskCommand,
+  type TaskQueueEntry,
+} from '@tidynotebook/sync';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { createDatabase, defaultDatabaseName } from '../database.ts';
 import { openLocalStore } from '../index.ts';
@@ -58,11 +62,16 @@ async function setUp(t: TestContext) {
   return {
     tasks: store.tasks,
     /** Saves a change as an earlier version does, with a count in its number. */
-    old: async (mutationId: string, seenRevision: number, fields: Fields) => {
+    old: async (
+      mutationId: string,
+      seenRevision: number,
+      fields: Fields,
+      link: Pick<TaskQueueEntry, 'follows' | 'unseen'> = {},
+    ) => {
       await store.tasks.enqueue(
         ...area,
         change(mutationId, seenRevision, fields),
-        undefined,
+        link.follows,
         [],
       );
       const row = await tables.taskQueue
@@ -71,7 +80,7 @@ async function setUp(t: TestContext) {
       assert.ok(row && 'seenRevision' in row.command.body);
       row.command.body.seenRevision = seenRevision;
       const { seen: _seen, unseen: _unseen, ...before } = row;
-      await tables.taskQueue.put(before);
+      await tables.taskQueue.put({ ...before, ...link });
     },
     /** Moves the number of a waiting change, as an earlier version does. */
     move: async (mutationId: string, seenRevision: number) => {
@@ -92,6 +101,37 @@ async function setUp(t: TestContext) {
         task: { ...task, revision },
         conflicts,
       });
+    },
+    /** The next change as the server gets it. */
+    next: async () => {
+      const [entry] = (await store.tasks.list(...area)).filter(
+        ({ accepted, refusal }) => !accepted && refusal === null,
+      );
+      assert.ok(entry);
+      const sent: QueuedTaskCommand[] = [];
+      await pushTaskQueue(
+        store.tasks,
+        ...area,
+        (command) => {
+          sent.push(command);
+          return Promise.resolve({
+            ok: false,
+            problem: { status: 409, code: 'mutation_reused', fileIds: [] },
+          });
+        },
+        {
+          signal: new AbortController().signal,
+          clock: () => 0,
+          random: () => 0,
+          id: () => 'id',
+          sleep: async () => {},
+          announce: () => {},
+        },
+        () => Promise.resolve('done'),
+      );
+      const [command] = sent;
+      assert.ok(command && 'seenRevision' in command.body);
+      return [command.body.mutationId, command.body.seenRevision];
     },
     named: async () => {
       return (await store.tasks.list(...area))
@@ -149,4 +189,42 @@ await test('a number that an earlier version moved goes back to what the person 
     ['two', 5],
     ['three', 5],
   ]);
+});
+
+await test('a number that an earlier version moved after an answer goes back before the send', async (t) => {
+  const { tasks, move, next } = await setUp(t);
+  await tasks.enqueue(
+    ...area,
+    change('one', 5, { description: 'one' }),
+    undefined,
+    [],
+  );
+  await move('one', 9);
+  assert.deepEqual(await next(), ['one', 5]);
+});
+
+await test('the undo of an earlier version saw what its change saw', async (t) => {
+  const { old, answer, named } = await setUp(t);
+  await old('one', 5, { title: 'one' });
+  await old('undo', 5, { title: 'Title' }, { follows: 'one' });
+  await old('two', 7, { title: 'two' });
+  await answer(6);
+  await answer(7);
+  assert.deepEqual(await named(), [['two', 7]]);
+});
+
+await test('newer words of an earlier version stay the newest when a failed change goes again', async (t) => {
+  const { tasks, old, answer, named } = await setUp(t);
+  await old('one', 5, { title: 'one' });
+  const [entry] = await tasks.list(...area);
+  assert.ok(entry);
+  await tasks.settle(...area, entry, {
+    kind: 'refused',
+    reason: 'internal_error',
+    failed: { count: 5, at: '2026-12-25T10:00:00Z', proved: 1 },
+  });
+  await old('two', 5, { title: 'two' }, { unseen: ['one'] });
+  await tasks.resolve(...area, 'one', entry.command);
+  await answer(6);
+  assert.deepEqual(await named(), [['two', 6]]);
 });

@@ -10,7 +10,7 @@ import { Dexie } from 'dexie';
 import { guard, type Tables } from '../database.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { createTaskEnqueue } from './task-enqueue.ts';
-import { appliedRevision, releaseFollowing } from './task-follow.ts';
+import { releaseFollowing } from './task-follow.ts';
 import {
   asSeen,
   dropUndo,
@@ -165,7 +165,10 @@ async function resolveRefused(
         'aborted',
         'Use a new mutation ID to apply the command again.',
       );
-    const { failed: _tries, ...fresh } = row;
+    // The later changes of an earlier version do not count this one.
+    await waitingBehind(tables, row);
+    const { failed: _tries, ...fresh } =
+      (await tables.taskQueue.get(key)) ?? row;
     await tables.taskReceipts.delete(key);
     await tables.taskQueue.put({ ...fresh, refusal: null });
     return;
@@ -241,8 +244,8 @@ async function storeAnswer(
     refusal !== null || ('kind' in answer && answer.kind === 'refused')
       ? undefined
       : answer;
-  const revision = appliedRevision(accepted);
   const isChanged = 'task' in answer && answer.kind !== 'unchanged';
+  const revision = accepted && isChanged ? answer.task.revision : undefined;
   const result =
     'task' in answer
       ? {
