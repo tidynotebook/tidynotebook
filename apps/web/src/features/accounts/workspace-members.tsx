@@ -127,6 +127,7 @@ export function WorkspaceMembers({
   } = useWorkspacePeople(workspaceId, manage);
   const collaborationEnabled = people?.collaborationEnabled;
   const seats = people?.seats ?? null;
+  const after = people?.after ?? null;
   const collaborationOff = collaborationEnabled === false;
   const inviteDisabled = collaborationEnabled !== true;
   const hostedCollaborationGate =
@@ -414,14 +415,14 @@ export function WorkspaceMembers({
             })}
           </Card>
         )}
-        {people === null || people.after === null ? null : (
+        {after === null ? null : (
           <SettingRow label={null}>
             <Button
               variant="secondary"
               onClick={() => {
                 void listWorkspaceMembers({
                   path: { workspaceId },
-                  query: { afterAccountId: people.after },
+                  query: { afterAccountId: after },
                 }).then((result) => {
                   if (result.data === undefined)
                     setProblem(problemMessage(result.error));

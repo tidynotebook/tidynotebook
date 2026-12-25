@@ -114,7 +114,8 @@ export function freeThemeName(
 ): string {
   const taken = new Set(families.map((family) => family.name.toLowerCase()));
   if (!taken.has(name.toLowerCase())) return name;
-  const base = name.replace(/ \d+$/, '');
+  const start = name.replace(/ \d+$/, '');
+  const base = taken.has(start.toLowerCase()) ? start : name;
   for (let number = 2; ; number += 1) {
     const end = ` ${number}`;
     const free = `${Array.from(base)

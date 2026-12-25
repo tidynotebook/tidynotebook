@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement } from 'react';
+import { configureClient } from '@tidynotebook/api-client';
+import { useWorkspacePeople } from './use-workspace-people.ts';
+
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+await test('a list of people that did not load is not an empty list, and loads again', async (t) => {
+  configureClient('https://notes.example.test', undefined);
+  let membersLoad = false;
+  let invitesLoad = false;
+  t.mock.method(globalThis, 'fetch', (request: Request) => {
+    const invites = request.url.includes('/invites');
+    if (!(invites ? invitesLoad : membersLoad))
+      return Promise.reject(new TypeError());
+    return Promise.resolve(
+      Response.json(
+        invites
+          ? { invitations: [] }
+          : {
+              members: [],
+              memberCount: 3,
+              collaborationEnabled: true,
+              seats: null,
+              nextAfterAccountId: null,
+            },
+      ),
+    );
+  });
+  const held: { now?: ReturnType<typeof useWorkspacePeople> } = {};
+  function Probe() {
+    held.now = useWorkspacePeople('97bce8a4-be0a-445c-9827-02b442e63d85', true);
+    return null;
+  }
+  const readAgain = () =>
+    act(async () => {
+      held.now?.refresh();
+      await settle();
+    });
+  const root = createRoot(document.createElement('div'));
+  await act(async () => {
+    root.render(createElement(Probe));
+    await settle();
+  });
+  assert.equal(held.now?.people, null);
+  assert.equal(held.now?.invites, null);
+  assert.notEqual(held.now?.problem, '');
+
+  membersLoad = true;
+  await readAgain();
+  assert.equal(held.now?.people?.count, 3);
+  assert.equal(held.now?.invites, null);
+  assert.notEqual(held.now?.problem, '');
+
+  invitesLoad = true;
+  await readAgain();
+  assert.deepEqual(held.now?.invites, []);
+  assert.equal(held.now?.problem, '');
+  act(() => root.unmount());
+});
