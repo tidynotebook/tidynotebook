@@ -19,7 +19,6 @@ import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
 import { useOpeningFocus } from './opening-focus.ts';
-import { useHeldText } from './held-text.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -172,6 +171,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     viewRef,
     session,
     screen,
+    fileId,
     workingCopyId,
     inputBlocked,
     rich: useRichResolvers({
@@ -187,7 +187,6 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     watchHistory: history.watch,
   });
   useOpeningFocus(viewRef, { fileId, readOnly, inputBlocked, focusText });
-  useHeldText(viewRef, fileId, inputBlocked);
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 

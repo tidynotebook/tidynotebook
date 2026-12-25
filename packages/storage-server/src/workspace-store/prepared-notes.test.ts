@@ -146,7 +146,9 @@ async function stateOf({ workspaceId }: Place): Promise<unknown> {
     [workspaceId],
   );
   return rows.map(({ bytes, ...row }) => {
-    const document = documents.readText(bytes);
+    const read = documents.readText(bytes);
+    assert.ok(read.ok);
+    const document = read.value;
     if (row.markdown !== null && !row.deleted)
       assert.equal(document, row.markdown);
     return { ...row, document };

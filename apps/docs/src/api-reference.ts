@@ -58,6 +58,27 @@ function list(value: unknown, where: string): readonly unknown[] {
   return value;
 }
 
+/** The mark of an operation that the app alone uses. */
+const internalExtension = 'x-notesapp-internal';
+
+/** The document without the operations that the app alone uses. */
+export function publicDocument(value: unknown): Json {
+  const document = record(value, 'the document');
+  const paths = Object.entries(record(document.paths, 'paths')).flatMap(
+    ([path, raw]) => {
+      const item = Object.entries(record(raw, path)).filter(
+        ([, operation]) =>
+          !isRecord(operation) || operation[internalExtension] !== true,
+      );
+      return item.some(([method]) => methods.has(method)) ||
+        '$ref' in record(raw, path)
+        ? [[path, Object.fromEntries(item)]]
+        : [];
+    },
+  );
+  return { ...document, paths: Object.fromEntries(paths) };
+}
+
 /** A JSON pointer, with a loud refusal for an external or missing target. */
 function pointer(document: Json, reference: string): unknown {
   if (!reference.startsWith('#/'))

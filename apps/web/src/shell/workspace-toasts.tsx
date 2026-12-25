@@ -16,12 +16,14 @@ import {
   lostWords,
   type LostWords,
 } from '../lib/note-typing.ts';
+import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 type ToastsProps = {
   readonly workspaceId: string;
   readonly lost: LostWords | null;
   readonly dismissRoleChange: (() => void) | undefined;
+  readonly returned: ReturnType<typeof useReturnedNotes>;
 };
 
 /** The words of a person must show when the code of the messages is missing. */
@@ -56,7 +58,14 @@ export function WorkspaceToasts({
   useEffect(() => keepLostWordsOf(accountId), [accountId]);
   useEffect(leaveNoteTyping, [location.key]);
   useEffect(() => stopNoteTyping, []);
-  if (!joined && !changed.visible && recoveryNotice == null && lost === null)
+  const returned = useReturnedNotes(workspaceId);
+  if (
+    !joined &&
+    !changed.visible &&
+    recoveryNotice == null &&
+    returned.count === 0 &&
+    lost === null
+  )
     return null;
   return (
     <Suspense>
@@ -64,6 +73,7 @@ export function WorkspaceToasts({
         workspaceId={workspaceId}
         lost={lost}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
+        returned={returned}
       />
     </Suspense>
   );

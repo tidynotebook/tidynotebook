@@ -22,9 +22,9 @@ type TextFacts =
     : never;
 
 /** Emphasis for now, because the converter keeps only known words in a line. */
-const mark: Handle = (state, element) => ({
+const named: Handle = (state, element) => ({
   ...defaultHandlers.em(state, element),
-  data: { hName: 'mark' },
+  data: { hName: element.tagName },
 });
 
 function pageOf(html: string): Root {
@@ -56,15 +56,25 @@ function converted(html: string): string {
   tidyHtml(page);
   const tree = toMdast(page, {
     document: true,
-    handlers: { mark },
+    handlers: { mark: named, u: named },
     nodeHandlers: { comment: () => undefined },
   });
   visit(tree, 'emphasis', (node, index, parent) => {
-    if (node.data?.hName !== 'mark' || parent === undefined) return;
-    parent.children[index ?? 0] = {
-      type: 'highlight',
-      children: node.children,
-    };
+    const name = node.data?.hName;
+    if (name === undefined || parent === undefined) return;
+    const at = index ?? 0;
+    if (name === 'mark')
+      parent.children[at] = { type: 'highlight', children: node.children };
+    else
+      // Markdown has no sign for an underline.
+      parent.children.splice(
+        at,
+        1,
+        { type: 'html', value: '<u>' },
+        ...node.children,
+        { type: 'html', value: '</u>' },
+      );
+    return at;
   });
   moveSigns(tree);
   const text = written(tree, false);
