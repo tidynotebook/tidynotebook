@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { nameWords } from '@tidynotebook/core';
 import { createNoteIndex, type NoteIndex } from './note-index.ts';
 import { relatedNotes, type ComparedNote } from './note-related.ts';
 import { createTermLists } from './term-lists.ts';
@@ -125,7 +126,7 @@ await test('many links and tags read each note a fixed number of times', () => {
       fileId,
       path: `${fileId}.md`,
       foldedPath: `${fileId}.md`,
-      name: { terms: [], folder: [] },
+      name: nameWords(''),
       get body() {
         reads += 1;
         return body;
