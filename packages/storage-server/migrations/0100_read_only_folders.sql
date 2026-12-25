@@ -97,6 +97,7 @@ BEGIN
     'notification_attempts', 'notification_deliveries', 'reminder_schedule',
     'schedule_requests', 'task_events', 'task_reminders', 'task_completions', 'tasks',
     'search_index', 'snapshot_items', 'snapshots', 'sync_changes', 'note_links', 'note_tags',
+    'note_terms', 'search_word_changes', 'search_words',
     'revision_contributors', 'note_client_bindings', 'live_paths',
     'publication_reports', 'reading_tickets', 'publications',
     'workspace_welcome_notes', 'workspace_invitations', 'read_only_folders',
@@ -164,7 +165,7 @@ CREATE OR REPLACE FUNCTION public.notesapp_schema_version()
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'pg_temp'
-AS $function$ SELECT 99; $function$;
+AS $function$ SELECT 101; $function$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.notesapp_schema_version() FROM PUBLIC, notesapp_app, notesapp_auth, notesapp_worker;
 --> statement-breakpoint

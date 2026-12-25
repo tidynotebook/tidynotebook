@@ -1,0 +1,25 @@
+type: object
+description: How the signed in account stands to one workspace.
+additionalProperties: false
+required:
+  - workspaceId
+  - access
+properties:
+  workspaceId:
+    allOf:
+      - $ref: './Uuid.yaml'
+    readOnly: true
+    description: Identifier of the workspace.
+  access:
+    type: string
+    readOnly: true
+    description: >-
+      member when the account can open the workspace. deleted when the workspace
+      was deleted. removed when the account left it or was removed. unknown when
+      the server has no record of an access of this account, for example because
+      it was restored from a backup.
+    enum:
+      - member
+      - deleted
+      - removed
+      - unknown

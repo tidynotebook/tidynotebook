@@ -388,6 +388,7 @@ export type {
   WorkspaceBoundary,
 } from './workspaces/ports.ts';
 export { startViews } from './workspaces/ports.ts';
+export * from './workspaces/lost-workspace.ts';
 export * from './workspaces/display-preferences.ts';
 export {
   readAccountOverview,
@@ -733,11 +734,9 @@ export {
   completeWelcomeNote,
   welcomeNotePath,
   legacyWelcomeNotePath,
-} from './workspaces/welcome-note.ts';
-export type {
-  WelcomeNoteStore,
-  WelcomeNoteTransaction,
-  WelcomeNoteOutcome,
+  type WelcomeNoteStore,
+  type WelcomeNoteTransaction,
+  type WelcomeNoteOutcome,
 } from './workspaces/welcome-note.ts';
 
 export {

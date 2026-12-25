@@ -27,7 +27,9 @@ post:
   summary: Create a workspace owned by the signed in account.
   description: >-
     Creates a workspace whose only member is the account that created it,
-    as its owner.
+    as its owner. After a server is restored from a backup, the app sends the
+    identifier of a workspace that the server lost, and makes it again. Only a
+    browser session can send an identifier.
   tags:
     - workspaces
   security:
@@ -36,8 +38,14 @@ post:
   parameters:
     - $ref: '../components/parameters/RequestId.yaml'
   requestBody:
-    $ref: '../components/requestBodies/WorkspaceName.yaml'
+    $ref: '../components/requestBodies/NewWorkspace.yaml'
   responses:
+    '200':
+      description: The account already owns the workspace with this identifier.
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/Workspace.yaml'
     '201':
       $ref: '../components/responses/Workspace.yaml'
     '400':
@@ -46,6 +54,8 @@ post:
       $ref: '../components/responses/Unauthorized.yaml'
     '403':
       $ref: '../components/responses/Forbidden.yaml'
+    '409':
+      $ref: '../components/responses/WorkspaceIdConflict.yaml'
     '413':
       $ref: '../components/responses/PayloadTooLarge.yaml'
     '415':

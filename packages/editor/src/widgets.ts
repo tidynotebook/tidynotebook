@@ -17,9 +17,9 @@
  * - The remaining widgets are declared as atomic ranges, so an arrow key
  *   steps over a widget instead of walking into hidden text.
  * - A click inside a widget puts the cursor at the start of its source. A
- *   picture is the one exception: when the host can show it, the picture is
- *   a button that asks the host to open it, and a click beside it still opens
- *   the source.
+ *   picture that the host can show is a button that asks the host to open it,
+ *   and the card of a video holds a link. A click beside each still opens the
+ *   source.
  * - `updateDOM` re-renders when the source or a resolver changed, so a same
  *   length edit never leaves a stale preview on screen.
  *
@@ -42,7 +42,13 @@ import {
   showsReference,
   trackImageReference,
 } from './image-removal.ts';
+import {
+  failedImageView,
+  imageOpenLabel,
+  isExternalImage,
+} from './image-view.ts';
 import { linkTarget, targetText } from './link-target.ts';
+import { isVideo, videoCardElement, videoOpenClassName } from './video-card.ts';
 import { syntaxTree } from '@codemirror/language';
 import {
   Prec,
@@ -61,15 +67,15 @@ import {
   type DecorationSet,
 } from '@codemirror/view';
 import {
-  allowsExternalImage,
-  classifyUrl,
   diagramFence,
+  videoCard,
+  type VideoCard,
 } from '@tidynotebook/markdown';
 import { focusOutline, observeInlineMathScroll } from '@tidynotebook/ui';
 
 /** The kinds of region that render as a widget. */
 export type RichWidgetKind =
-  'image' | 'math-inline' | 'math-display' | 'diagram';
+  'image' | 'video' | 'math-inline' | 'math-display' | 'diagram';
 
 /** One region with its exact source range. */
 export type RichWidget = {
@@ -215,50 +221,6 @@ export type ImageOpenRequest = {
 
 /** The class of the button that holds a picture the host can open. */
 export const imageOpenClassName = 'cm-np-widget-image-open';
-
-/**
- * What a picture of another host shows when it does not load.
- *
- * The words take the place of the picture and nothing else. A picture that the
- * host can open keeps its button around the words, because Copy link and Open
- * original need the address alone.
- */
-export function failedImageView(view: {
-  readonly alt: string;
-  readonly openLabel: string | null;
-}): { readonly message: string; readonly openLabel: string | null } {
-  return {
-    message:
-      view.alt === ''
-        ? 'This picture did not load.'
-        : `This picture did not load: ${view.alt}`,
-    openLabel: view.openLabel,
-  };
-}
-
-/**
- * The accessible name of the button that opens one picture.
- *
- * The alt text is the name of the picture, so it follows the action. A
- * picture with no alt text still names what the button does.
- */
-export function imageOpenLabel(alt: string): string {
-  const name = alt.trim();
-  return name === '' ? 'Open image' : `Open image: ${name}`;
-}
-
-/**
- * Whether a destination is a picture on another host.
- *
- * The one URL policy of `@tidynotebook/markdown` answers it, so the note surface
- * and the reference renderer agree on what counts as external.
- */
-export function isExternalImage(destination: string): boolean {
-  return (
-    classifyUrl(destination).kind === 'external' &&
-    allowsExternalImage(destination)
-  );
-}
 
 /** The text of one whole-line range, used to place a block widget. */
 function lineRange(
@@ -537,7 +499,9 @@ function imageRegion(
         ) ?? null);
   if (destination === null) return null;
   const attachment = attachmentIdOf(destination);
-  if (attachment === null && !isExternalImage(destination)) return null;
+  const kind = isVideo(destination) ? 'video' : 'image';
+  if (kind === 'image' && attachment === null && !isExternalImage(destination))
+    return null;
   const line = doc.lineAt(node.from);
   const alone =
     line.text.trim() === text.trim() &&
@@ -545,7 +509,7 @@ function imageRegion(
   return {
     from: alone ? line.from : node.from,
     to: alone ? line.to : node.to,
-    kind: 'image',
+    kind,
     source: text,
     ...shownImage(alt),
     destination,
@@ -593,6 +557,7 @@ export type WidgetView =
        */
       readonly openLabel: string | null;
     }
+  | { readonly kind: 'video'; readonly card: VideoCard }
   | { readonly kind: 'math'; readonly html: string; readonly display: boolean }
   | {
       readonly kind: 'element';
@@ -623,6 +588,12 @@ export function widgetView(
   });
   if (shouldPreserveAsSource(widget))
     return source('This block is large, so it stays source.');
+  if (widget.kind === 'video') {
+    const card = videoCard(widget.destination, widget.content);
+    return card === null
+      ? source('This video cannot show.')
+      : { kind: 'video', card };
+  }
   if (widget.kind === 'image') {
     const openLabel =
       resolvers.onOpenImage === undefined
@@ -669,6 +640,7 @@ export function widgetView(
 /** The accessible label of one widget kind. */
 function widgetLabel(kind: RichWidgetKind): string {
   if (kind === 'image') return 'Image';
+  if (kind === 'video') return 'Video';
   if (kind === 'math-inline') return 'Inline formula';
   if (kind === 'math-display') return 'Formula';
   return 'Diagram';
@@ -710,7 +682,7 @@ class RichWidgetType extends WidgetType {
     return (
       target instanceof Element &&
       target.closest(
-        `.${imageOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math`,
+        `.${imageOpenClassName}, .${videoOpenClassName}, [data-diagram-action], [data-diagram-scroll], .notes-math`,
       ) !== null
     );
   }
@@ -748,7 +720,7 @@ class RichWidgetType extends WidgetType {
     container.setAttribute('aria-label', widgetLabel(this.widget.kind));
     container.addEventListener('mousedown', (event: Event): void => {
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('button') !== null)
+      if (target instanceof HTMLElement && target.closest('button, a') !== null)
         return;
       event.preventDefault();
       this.openSource(view);
@@ -776,6 +748,10 @@ class RichWidgetType extends WidgetType {
       code.className = 'cm-np-widget-source';
       code.textContent = view.source;
       parent.appendChild(code);
+      return;
+    }
+    if (view.kind === 'video') {
+      parent.appendChild(videoCardElement(view.card));
       return;
     }
     if (view.kind === 'image') {

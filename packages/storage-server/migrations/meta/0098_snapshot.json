@@ -1,5 +1,5 @@
 {
-  "id": "bd85acf8-af5f-44c3-bc28-530fdaed2313",
+  "id": "552820fe-57e8-49a7-afc3-8fb318276a5b",
   "prevId": "c6e9d2bc-ba30-48c5-bf64-bcdba935ab79",
   "version": "7",
   "dialect": "postgresql",
@@ -5863,6 +5863,13 @@
           "notNull": true,
           "default": 0
         },
+        "old_links": {
+          "name": "old_links",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "document": {
           "name": "document",
           "type": "tsvector",
@@ -7626,64 +7633,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.read_only_folders": {
-      "name": "read_only_folders",
-      "schema": "",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "moved_from": {
-          "name": "moved_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "read_only_folders_workspace_fk": {
-          "name": "read_only_folders_workspace_fk",
-          "tableFrom": "read_only_folders",
-          "tableTo": "workspaces",
-          "columnsFrom": ["workspace_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "read_only_folders_workspace_id_path_pk": {
-          "name": "read_only_folders_workspace_id_path_pk",
-          "columns": ["workspace_id", "path"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "read_only_folders_path_check": {
-          "name": "read_only_folders_path_check",
-          "value": "\"read_only_folders\".\"path\" <> '' and octet_length(\"read_only_folders\".\"path\") <= 1024"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.note_tags": {
       "name": "note_tags",
       "schema": "",
@@ -7744,6 +7693,222 @@
         "note_tags_workspace_id_file_id_pk": {
           "name": "note_tags_workspace_id_file_id_pk",
           "columns": ["workspace_id", "file_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.note_terms": {
+      "name": "note_terms",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision_id": {
+          "name": "revision_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "length": {
+          "name": "length",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "holds": {
+          "name": "holds",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms": {
+          "name": "terms",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "names": {
+          "name": "names",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "ts_filter(terms, '{a,b}')",
+            "type": "stored"
+          }
+        }
+      },
+      "indexes": {
+        "note_terms_terms_idx": {
+          "name": "note_terms_terms_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "terms",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {
+            "fastupdate": false
+          }
+        }
+      },
+      "foreignKeys": {
+        "note_terms_workspace_id_workspaces_id_fk": {
+          "name": "note_terms_workspace_id_workspaces_id_fk",
+          "tableFrom": "note_terms",
+          "tableTo": "workspaces",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "note_terms_file_fk": {
+          "name": "note_terms_file_fk",
+          "tableFrom": "note_terms",
+          "tableTo": "files",
+          "columnsFrom": ["workspace_id", "file_id"],
+          "columnsTo": ["workspace_id", "id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "note_terms_workspace_id_file_id_pk": {
+          "name": "note_terms_workspace_id_file_id_pk",
+          "columns": ["workspace_id", "file_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.search_word_changes": {
+      "name": "search_word_changes",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "search_word_changes_position_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "added": {
+          "name": "added",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "removed": {
+          "name": "removed",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "search_word_changes_workspace_id_workspaces_id_fk": {
+          "name": "search_word_changes_workspace_id_workspaces_id_fk",
+          "tableFrom": "search_word_changes",
+          "tableTo": "workspaces",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "search_word_changes_workspace_id_position_pk": {
+          "name": "search_word_changes_workspace_id_position_pk",
+          "columns": ["workspace_id", "position"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.search_words": {
+      "name": "search_words",
+      "schema": "",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "word": {
+          "name": "word",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notes": {
+          "name": "notes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "search_words_workspace_id_workspaces_id_fk": {
+          "name": "search_words_workspace_id_workspaces_id_fk",
+          "tableFrom": "search_words",
+          "tableTo": "workspaces",
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "search_words_workspace_id_word_pk": {
+          "name": "search_words_workspace_id_word_pk",
+          "columns": ["workspace_id", "word"]
         }
       },
       "uniqueConstraints": {},

@@ -26,18 +26,15 @@ import {
 import { MarkdownLimitError } from '@tidynotebook/markdown';
 import type pg from 'pg';
 import { parseSearchableNote } from './note-parser.ts';
+import { noteTerms, type NoteTerms } from './note-terms.ts';
 import { changeOldLinks } from './old-links.ts';
 import { restoreQueryWorkload, setQueryWorkload } from './pool.ts';
-import {
-  mayHoldOldLink,
-  noteTitle,
-  sameBodyRule,
-  searchTextRule,
-  unfinishedRule,
-} from './search-text.ts';
+import { mayHoldOldLink, noteTitle, searchTextRule } from './search-text.ts';
+import { settleSome } from './search-words.ts';
 import {
   DatabaseFailure,
   WorkspaceUnavailableError,
+  isDatabaseTimeout,
   isDatabaseUnavailable,
   operational,
 } from './workspace-store/errors.ts';
@@ -62,8 +59,8 @@ export type NoteRefreshLimits = {
 };
 
 const defaultLimits: NoteRefreshLimits = {
-  batchNotes: 50,
-  batchBytes: 1024 * 1024,
+  batchNotes: 25,
+  batchBytes: 256 * 1024,
   writeLength: 64 * 1024,
   waiting: 100,
   againMs: 60 * 60_000,
@@ -83,14 +80,15 @@ type StaleNote = {
   readonly markdown: string;
 };
 
-/** One row to write. With no body, only the rule of the present row changes. */
-type SearchRow = {
+/** One row to write. With no body, only the marks of the present row change. */
+type SearchRow = Partial<NoteTerms> & {
   readonly file_id: string;
   readonly revision_id: string;
   readonly path: string;
   readonly title: string;
   readonly body: string | null;
   readonly rule: number;
+  readonly old_links: boolean;
 };
 
 export type NoteRefresh = {
@@ -102,14 +100,16 @@ export type NoteRefresh = {
 };
 
 /**
- * The readable text of a note. A note that the grammar refuses has none, so a
- * search finds it by its name.
+ * The readable text and the words of a note. A note that the grammar refuses
+ * has no text, so a search finds it by its name.
  */
-async function bodyOf({ markdown, path }: StaleNote): Promise<string> {
+async function textOf({ markdown, path }: StaleNote) {
   try {
-    return (await parseSearchableNote(markdown, path, 'worker')).body;
+    const { body, terms } = await parseSearchableNote(markdown, path, 'worker');
+    return { body, ...terms };
   } catch (error) {
-    if (error instanceof MarkdownLimitError) return '';
+    if (error instanceof MarkdownLimitError)
+      return { body: '', ...noteTerms(path, '', [], []) };
     throw error;
   }
 }
@@ -207,17 +207,24 @@ async function rowOf(
   note: StaleNote,
   canWrite: boolean,
 ): Promise<SearchRow | null> {
+  const { file_id, revision_id, path, row_rule } = note;
+  const complete = row_rule !== null && row_rule >= searchTextRule;
+  if (complete && !canWrite) return null;
   const links = mayHoldOldLink(note.markdown)
     ? await changeOldLinks(client, store, actor, workspaceId, note, canWrite)
     : 'none';
   // The save wrote the row of the new version.
   if (links === 'saved') return null;
-  const rule = links === 'later' ? unfinishedRule : searchTextRule;
-  const { file_id, revision_id, path, row_rule } = note;
-  if (row_rule === rule) return null;
-  const row = { file_id, revision_id, path, title: noteTitle(path), rule };
-  if (row_rule === sameBodyRule) return { ...row, body: null };
-  return { ...row, body: await bodyOf(note) };
+  const row = {
+    file_id,
+    revision_id,
+    path,
+    title: noteTitle(path),
+    rule: searchTextRule,
+    old_links: links === 'later',
+  };
+  if (complete) return row.old_links ? null : { ...row, body: null };
+  return { ...row, ...(await textOf(note)) };
 }
 
 /** One long note can need more time than the limit of a usual statement. */
@@ -270,6 +277,18 @@ function endsWork(error: unknown): boolean {
   );
 }
 
+/**
+ * Moves the new words to the list. The hourly upkeep does what this run leaves,
+ * so a failure here does not hold up the notes that wait.
+ */
+async function settleWords({ client, report }: Work): Promise<void> {
+  try {
+    await settleSome(client);
+  } catch (error) {
+    if (!isDatabaseTimeout(error)) report();
+  }
+}
+
 /** Reads one batch, and gives its last note or `null` at the end. */
 async function refreshBatch(
   work: Work,
@@ -281,7 +300,11 @@ async function refreshBatch(
   for (const note of notes) {
     try {
       const row = await rowOf(work, note, canWrite);
-      if (row !== null) rows.push({ ...row, size: row.body?.length ?? 0 });
+      if (row !== null)
+        rows.push({
+          ...row,
+          size: (row.body?.length ?? 0) + (row.terms?.length ?? 0),
+        });
     } catch (error) {
       if (endsWork(error)) throw error;
       // A fault with one note leaves that note for the next check.
@@ -290,6 +313,7 @@ async function refreshBatch(
   }
   for (const part of batchesOf(rows, limits.writeLength))
     await writeEach(work, part);
+  if (rows.length > 0) await settleWords(work);
   return { last: notes.at(-1)?.file_id ?? null };
 }
 

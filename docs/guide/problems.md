@@ -242,6 +242,18 @@ Try again later. Saves still work.
 
 ## Workspaces and members
 
+### `workspace_deleted`
+
+The workspace was deleted.
+
+You deleted this workspace, so the app cannot make it again. Make a new one.
+
+### `workspace_id_taken`
+
+This workspace ID cannot be used.
+
+Leave out the ID. The server then makes one.
+
 ### `last_workspace`
 
 Keep at least one workspace.
