@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  accountRecords,
-  forgetAccountRecords,
-  forgetIdleRecords,
-  unsentDisplayKey,
-} from './account-records.ts';
+import { forgetAccountRecords, forgetIdleRecords } from './account-records.ts';
+import { accountRecords, unsentDisplayKey } from './browser-records.ts';
 
 /** A local storage of the browser with these records. */
 function browser(records: Readonly<Record<string, string>>) {

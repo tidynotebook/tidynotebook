@@ -9,7 +9,7 @@
  * hook of `shell/member-settings.ts` does the rest. The rules here are pure,
  * so they are tested without a browser.
  */
-import type { AccountRecord } from './account-records.ts';
+import type { AccountRecord } from './browser-records.ts';
 
 /** Where the settings of the member stand. */
 export type MemberSettingsState<T> =

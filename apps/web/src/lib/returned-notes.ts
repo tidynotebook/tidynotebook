@@ -6,7 +6,7 @@
  * settings thus keep that the words wait, until a tab made all versions, and
  * the number of the notes, until a tab shows it to the person.
  */
-import type { AccountRecord } from './account-records.ts';
+import type { AccountRecord } from './browser-records.ts';
 import { memberSettingsKey, readKeptSetting } from './member-settings.ts';
 import type { WordsPlace } from './write-waiting-words.ts';
 

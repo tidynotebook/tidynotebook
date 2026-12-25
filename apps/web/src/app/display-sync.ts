@@ -1,5 +1,5 @@
 import type { Preferences } from '@tidynotebook/api-client';
-import { unsentDisplayKey } from '../lib/account-records.ts';
+import { unsentDisplayKey } from '../lib/browser-records.ts';
 import { afterLast } from '../lib/after-last.ts';
 import { showDisplay } from '../lib/display-settings.ts';
 import { accountFamily } from '../lib/imported-themes.ts';

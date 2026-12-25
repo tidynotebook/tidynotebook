@@ -13,7 +13,7 @@ import {
   signedInRecords,
   tabRecords,
   unsentDisplayKey,
-} from '../../apps/web/src/lib/account-records.ts';
+} from '../../apps/web/src/lib/browser-records.ts';
 
 /** Names in the source that are no store of the browser. */
 const notStored = [
@@ -80,7 +80,7 @@ await test('a sign-out knows each name that the app stores', async () => {
   assert.deepEqual(
     unknown,
     [],
-    'Add each name to a list of account-records.ts, which says what a sign-out does with it. A name that is no store goes to the list of this test.',
+    'Add each name to a list of browser-records.ts, which says what a sign-out does with it. A name that is no store goes to the list of this test.',
   );
 });
 
@@ -122,6 +122,6 @@ await test('only the known files write in a store of the browser', async () => {
       'src/shell/use-persistent-storage.ts',
       'src/shell/use-sidebar-view.ts',
     ],
-    'A new file writes in a store. Give its key a name of account-records.ts, then add the file here.',
+    'A new file writes in a store. Give its key a name of browser-records.ts, then add the file here.',
   );
 });

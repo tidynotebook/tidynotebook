@@ -1,4 +1,4 @@
-/** Takes an account off this device. The lists are in `account-records.ts`. */
+/** Takes an account off this device. The lists are in `browser-records.ts`. */
 import type { LocalStore } from '@tidynotebook/sync';
 import {
   forgetAccountRecords,
