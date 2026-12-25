@@ -51,6 +51,7 @@ import { readVisibleArea } from '@tidynotebook/ui';
 import { diffArrays, diffChars } from 'diff';
 import { isTableDraft, tableDraft } from './table-draft.ts';
 import { TableScrollRecords } from './table-scroll.ts';
+import { delimiterCell, lastDash } from './table-dashes.ts';
 import { parsePastEnd, tableTree } from './table-parse.ts';
 import { TableMeasure } from './table-measure.ts';
 import { fitTableColumns } from './table-widths.ts';
@@ -457,14 +458,6 @@ export type WrittenTable = {
   readonly cell: (ref: CellRef) => Span;
 };
 
-/** The dashes of one delimiter cell, with the colons of its alignment. */
-function delimiterCell(align: ColumnAlign, width: number): string {
-  if (align === 'left') return `:${'-'.repeat(width - 1)}`;
-  if (align === 'right') return `${'-'.repeat(width - 1)}:`;
-  if (align === 'center') return `:${'-'.repeat(width - 2)}:`;
-  return '-'.repeat(width);
-}
-
 /**
  * Writes one table as aligned GFM.
  *
@@ -634,21 +627,6 @@ function tablePartChanges(
   }
 }
 
-/**
- * Where the last dash of a delimiter cell starts, and the start of each other
- * cell. New dashes go before it and a new colon goes after it, so the colon of
- * one person stays at the end when another person makes the column wider.
- */
-function lastDash(
-  text: string,
-  row: TableTextRow,
-  { from, to }: TableTextPart,
-): number {
-  return row.key === 'delimiter' && to > from
-    ? text.lastIndexOf('-', to - 1)
-    : from;
-}
-
 /** Diff grammar rows and cells before their padding, preserving exact output. */
 function tableChanges(
   state: EditorState,
@@ -686,8 +664,9 @@ function tableChanges(
       newRow.cells,
     )) {
       gap(oldCellAt, oldCell.from, newCellAt, newCell.from);
-      const oldLast = lastDash(before, oldRow, oldCell),
-        newLast = lastDash(after, newRow, newCell);
+      const dashes = oldRow.key === 'delimiter';
+      const oldLast = dashes ? lastDash(before, oldCell) : oldCell.from,
+        newLast = dashes ? lastDash(after, newCell) : newCell.from;
       gap(oldCell.from, oldLast, newCell.from, newLast);
       gap(oldLast, oldCell.to, newLast, newCell.to);
       oldCellAt = oldCell.to;
