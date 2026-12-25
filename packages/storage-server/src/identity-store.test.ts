@@ -326,7 +326,7 @@ async function advisoryLocksOf(
   run: () => Promise<unknown>,
 ): Promise<number> {
   const sent = await statementsOf(t, run);
-  return sent.filter((text) => text.includes('pg_advisory')).length;
+  return sent.filter((text) => text.includes('pg_advisory_xact')).length;
 }
 
 async function bodyOf(name: string): Promise<string> {

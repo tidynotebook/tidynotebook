@@ -60,6 +60,9 @@ export async function openStores({
   const content = openWorkspaceStore(
     config.databaseUrl,
     createDocumentService(),
+    {
+      reportNoteFault: () => log.emit('maintenance.failed', { job: 'notes' }),
+    },
   );
   opened.push(() => content.close());
   // The counts of each month and their limits. The sums live in the memory of
