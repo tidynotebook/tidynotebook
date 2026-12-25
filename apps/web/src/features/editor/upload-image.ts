@@ -4,7 +4,9 @@ import { generateUUID } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
 import {
   imageUploadFailure,
+  imageUploadInvalid,
   imageUploadTooLarge,
+  isImageRefusal,
 } from '../../lib/image-upload-feedback.ts';
 import { problemCode } from '../../lib/problem-text.ts';
 import { webLogger } from '../../logging.ts';
@@ -20,11 +22,20 @@ export type UploadedImage = {
   readonly revisionId: string;
 };
 
+/** Why an image did not go up, and whether the same file can go later. */
+export type ImageProblem = {
+  readonly problem: string;
+  readonly canRetry: boolean;
+};
+
 /** Keep the existing safe problem event separate from the fixed screen text. */
-function refused(error: unknown): { readonly problem: string } {
+function refused(error: unknown): ImageProblem {
   const code = problemCode(error);
   if (code !== null) webLogger.emit('web.problem', { problemCode: code });
-  return { problem: imageUploadFailure(error) };
+  return {
+    problem: imageUploadFailure(error),
+    canRetry: !isImageRefusal(error),
+  };
 }
 
 /**
@@ -35,8 +46,11 @@ export async function uploadImage(
   store: LocalStore,
   workspaceId: string,
   file: File,
-): Promise<UploadedImage | { readonly problem: string }> {
-  if (file.size > maxPastedBytes) return { problem: imageUploadTooLarge() };
+): Promise<UploadedImage | ImageProblem> {
+  if (file.size > maxPastedBytes)
+    return { problem: imageUploadTooLarge(), canRetry: false };
+  if (file.size === 0)
+    return { problem: imageUploadInvalid(), canRetry: false };
   const uploaded = await uploadAttachment({
     path: { workspaceId },
     body: { file },

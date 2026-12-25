@@ -1,0 +1,62 @@
+/** Where the Markdown of an attached image goes, and the line breaks of it. */
+import { portableRelativePath } from '@tidynotebook/markdown';
+import type { TextInsert } from '@tidynotebook/storage-browser';
+import { blockBreakAfter } from './block-break.ts';
+import type { UploadedImage } from './upload-image.ts';
+
+/** A line of a list, a quote, a tip box, a table or indented code. */
+const structuredLine = /^(?:\s+\S|[>|]|[-*+]\s|\d+[.)]\s)|\|/;
+
+const lineAt = (text: string, offset: number) => {
+  const start = offset === 0 ? 0 : text.lastIndexOf('\n', offset - 1) + 1;
+  const end = text.indexOf('\n', offset);
+  return { start, end: end === -1 ? text.length : end };
+};
+
+/**
+ * The insert of one image at `offset`, or at the end of the note for `null`.
+ *
+ * After an image at the end or the start of a line of plain text, the caret goes
+ * to the line below, so the image shows. A line break makes that line. A list, a quote
+ * and a table get none, because a break there makes an empty line or ends
+ * them.
+ */
+export function imageInsert(
+  text: string,
+  offset: number | null,
+  image: string,
+): TextInsert {
+  if (offset === null) {
+    const whole = `${blockBreakAfter(text)}${image}\n`;
+    return { offset: text.length, text: whole, end: whole.length };
+  }
+  const { start, end } = lineAt(text, offset);
+  const above =
+    start === 0 ? '' : text.slice(lineAt(text, start - 1).start, start);
+  const ownsEdge =
+    text.slice(start, offset).trim() === '' ||
+    text.slice(offset, end).trim() === '';
+  const plain = ![above, text.slice(start, end)].some((line) =>
+    structuredLine.test(line),
+  );
+  if (!ownsEdge || !plain) return { offset, text: image, end: image.length };
+  // An empty line below takes the caret, so the note gets no second one.
+  const below = end === text.length ? null : lineAt(text, end + 1);
+  const hasRoom =
+    offset === end &&
+    below !== null &&
+    text.slice(below.start, below.end).trim() === '';
+  return {
+    offset,
+    text: hasRoom ? image : `${image}\n`,
+    end: image.length + 1,
+  };
+}
+
+/** The Markdown of an uploaded image in the note at `notePath`. */
+export function imageMarkdown(
+  notePath: string,
+  { name, path }: Pick<UploadedImage, 'name' | 'path'>,
+): string {
+  return `![${name}](${portableRelativePath(notePath, path)})`;
+}

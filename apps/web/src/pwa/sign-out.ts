@@ -16,6 +16,7 @@ import {
   forgetIdleOpenedNotes,
   forgetOpenedNotes,
 } from '../lib/opened-notes.ts';
+import { dropKeptImagesOf } from '../lib/kept-images.ts';
 import { forgetPushChannel } from './push.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
@@ -42,8 +43,8 @@ export function revokeSessionViaClient(): Promise<void> {
 }
 
 /**
- * Removes the private data of an account, the shared items it can see, its
- * opened notes, its closed sections and last places, its folder lists and its
+ * Removes the private data of an account, the shared items it can see, the
+ * images that are not in its notes yet, its opened notes, its closed sections and last places, its folder lists and its
  * favourites, also with a change that waits.
  */
 export async function clearAccount(
@@ -52,6 +53,7 @@ export async function clearAccount(
 ): Promise<void> {
   try {
     await removeSharedItemsOf(globalThis.caches, accountId);
+    await dropKeptImagesOf(globalThis.caches, accountId);
   } catch {
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.

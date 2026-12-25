@@ -6,15 +6,15 @@ import {
   problemStatus,
 } from './problem-text.ts';
 
+const invalidImage =
+  'The image is not valid. Export it as PNG, JPEG, GIF or WebP, then try again.';
+
 const imageCauses: ReadonlyMap<string, string> = new Map([
   [
     'unsupported_media_type',
     'The image format is not supported. Use PNG, JPEG, GIF or WebP.',
   ],
-  [
-    'invalid_content',
-    'The image is not valid. Export it as PNG, JPEG, GIF or WebP, then try again.',
-  ],
+  ['invalid_content', invalidImage],
   ['payload_too_large', 'The image cannot be added. Use a smaller image.'],
 ]);
 
@@ -31,6 +31,21 @@ export function imageUploadFailure(error: unknown): string {
   return typeof sentence === 'string'
     ? sentence
     : problemSentence(null, status, limit);
+}
+
+/**
+ * Whether the file itself is the cause, so a second try gives the same. A busy
+ * server also answers `payload_too_large`, when its check of the image takes
+ * too long, so that answer is not one of them.
+ */
+export function isImageRefusal(error: unknown): boolean {
+  const code = problemCode(error);
+  return code === 'unsupported_media_type' || code === 'invalid_content';
+}
+
+/** The chosen file has no content. */
+export function imageUploadInvalid(): string {
+  return invalidImage;
 }
 
 /** The chosen file exceeds the byte cap on this device. */

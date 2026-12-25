@@ -1,98 +1,153 @@
 /**
- * The upload of a pasted, dropped or chosen picture of the open note.
+ * The pasted, dropped or chosen images of the open note.
  *
  * Each file is read locally first, uploaded through the generated
  * operation, finalized as an immutable attachment revision, and embedded as a
  * relative path. No external URL is ever fetched through the server:
- * importing an external image means the person supplies its bytes here. A
- * failure keeps the text and reports one notice.
+ * importing an external image means the person supplies its bytes here. The
+ * upload belongs to `image-queue.ts`, so it goes on after this note closes.
  */
-import { useCallback, useRef, useState, type RefObject } from 'react';
-import { insertText, type EditorView } from '@tidynotebook/editor';
-import { portableRelativePath } from '@tidynotebook/markdown';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
+import { insertPlacedText, type EditorView } from '@tidynotebook/editor';
 import type { LocalStore } from '@tidynotebook/sync';
 import { useRequestSync } from '../../app/sync.ts';
-import { imageUploadInterruption } from '../../lib/image-upload-feedback.ts';
-import { uploadImage } from './upload-image.ts';
+import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
+import { imageInsert, imageMarkdown } from './image-place.ts';
+import {
+  imageQueue,
+  imageSourceOf,
+  type ImageEditor,
+  type ImageNote,
+  type WaitingImage,
+} from './image-queue.ts';
+import type { ScreenNote } from './screen-note.ts';
 
-/** What one attachment upload is doing right now. */
-export type AttachState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'uploading'; readonly name: string }
-  | { readonly kind: 'failed'; readonly message: string };
+const readOnlyProblem = 'You can only read this note.';
 
-/** The upload of the pictures of one open note. */
+/** Settles when the person composes no character in the view, or at `closed`. */
+async function composed(
+  view: EditorView,
+  closed: Promise<void>,
+): Promise<void> {
+  if (!view.composing) return;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  // The end of the composition writes its characters after this event.
+  const end = (): void => void setTimeout(resolve);
+  const events = ['compositionend', 'focusout'] as const;
+  for (const event of events) view.dom.addEventListener(event, end);
+  await Promise.race([promise, closed]);
+  for (const event of events) view.dom.removeEventListener(event, end);
+}
+
+/** The images of one open note that are not in it yet. */
 export function useImageUpload({
-  store,
-  workspaceId,
+  source: { store, accountId, workspaceId, fileId },
   viewRef,
   pathRef,
+  screen,
+  readOnly,
+  inputBlocked,
 }: {
-  readonly store: LocalStore;
-  readonly workspaceId: string;
+  readonly source: Omit<ImageNote, 'name'> & { readonly store: LocalStore };
   readonly viewRef: RefObject<EditorView | null>;
   readonly pathRef: { readonly current: string };
+  readonly screen: ScreenNote;
+  readonly readOnly: boolean;
+  readonly inputBlocked: boolean;
 }): {
-  readonly attachState: AttachState;
-  /** The attachments of this open, by path, before the list holds them. */
+  readonly waiting: readonly WaitingImage[];
+  /** The attachments of this page, by path, before the list holds them. */
   readonly recentAttachments: ReadonlyMap<string, string>;
-  readonly upload: (files: readonly File[]) => void;
-  /** Uploads the files of the last upload again. */
-  readonly retry: () => void;
+  /** Uploads images for the caret, or for a point of the screen. */
+  readonly upload: (
+    files: readonly File[],
+    point?: { readonly x: number; readonly y: number },
+  ) => void;
 } {
-  const [attachState, setAttachState] = useState<AttachState>({ kind: 'idle' });
-  const [recentAttachments, setRecentAttachments] = useState<
-    ReadonlyMap<string, string>
-  >(new Map());
-  const lastFilesRef = useRef<readonly File[]>([]);
+  const { images, recent } = useSyncExternalStore(
+    imageQueue.subscribe,
+    imageQueue.state,
+  );
   const requestSync = useRequestSync();
-  const live = useRef({ store, workspaceId });
-  live.current = { store, workspaceId };
-
-  const upload = useCallback(
-    (files: readonly File[]): void => {
-      const images = files.filter((file) => file.type.startsWith('image/'));
-      if (images.length === 0) return;
-      lastFilesRef.current = images;
-      void (async (): Promise<void> => {
-        const current = live.current;
-        for (const file of images) {
-          setAttachState({ kind: 'uploading', name: file.name });
-          try {
-            const uploaded = await uploadImage(
-              current.store,
-              current.workspaceId,
-              file,
-            );
-            if ('problem' in uploaded) {
-              setAttachState({ kind: 'failed', message: uploaded.problem });
-              continue;
-            }
-            const { name, path, revisionId } = uploaded;
-            setRecentAttachments((currentAttachments) =>
-              new Map(currentAttachments).set(path, revisionId),
-            );
-            requestSync();
-            const view = viewRef.current;
-            if (view !== null)
-              insertText(
-                view,
-                `![${name}](${portableRelativePath(pathRef.current, path)})`,
-              );
-            setAttachState({ kind: 'idle' });
-          } catch {
-            const message = imageUploadInterruption();
-            setAttachState({ kind: 'failed', message });
-          }
-        }
-      })();
-    },
-    [requestSync, viewRef, pathRef],
+  const live = useRef(requestSync);
+  live.current = requestSync;
+  const note = useMemo(
+    () => ({ accountId, workspaceId, fileId }),
+    [accountId, workspaceId, fileId],
+  );
+  const named = useCallback(
+    () => ({ ...note, name: displayNoteName(baseNameOf(pathRef.current)) }),
+    [note, pathRef],
   );
 
-  const retry = useCallback((): void => {
-    upload(lastFilesRef.current);
-  }, [upload]);
+  useLayoutEffect(() => imageQueue.show(fileId), [fileId]);
+  useLayoutEffect(() => {
+    // The store takes the image of a note that waits for its own text.
+    if (inputBlocked && !readOnly) return undefined;
+    const closed = Promise.withResolvers<void>();
+    const insert: ImageEditor['insert'] = async (
+      image,
+      { place, replaces },
+    ) => {
+      if (readOnly) return { problem: readOnlyProblem, canRetry: true };
+      if (viewRef.current !== null)
+        await composed(viewRef.current, closed.promise);
+      const view = viewRef.current;
+      if (view === null) return null;
+      const { state } = view;
+      const bound = screen.noteRef.current;
+      const { offset, text, end } = imageInsert(
+        state.doc.toString(),
+        place === null ? null : bound.offsetOf(place),
+        imageMarkdown(pathRef.current, image),
+      );
+      const { from, to } = state.selection.main;
+      const keepsSelection = to !== offset || to - from !== replaces;
+      const at = keepsSelection ? offset : from;
+      insertPlacedText(view, { from: at, to: offset, text, end });
+      return { place: bound.placeAt(at + end) };
+    };
+    const close = imageQueue.open(named(), { insert });
+    return () => {
+      close();
+      closed.resolve();
+    };
+  }, [viewRef, pathRef, screen, named, readOnly, inputBlocked]);
 
-  return { attachState, recentAttachments, upload, retry };
+  const upload = useCallback(
+    (files: readonly File[], point?: { x: number; y: number }): void => {
+      const view = viewRef.current;
+      const chosen = files.filter((file) => file.type.startsWith('image/'));
+      if (chosen.length === 0 || view === null) return;
+      const dropped = point === undefined ? null : view.posAtCoords(point);
+      if (dropped !== null) view.dispatch({ selection: { anchor: dropped } });
+      const { from, to } = view.state.selection.main;
+      imageQueue.add(
+        imageSourceOf(store, () => live.current()),
+        named(),
+        chosen,
+        { place: screen.noteRef.current.placeAt(to), replaces: to - from },
+      );
+    },
+    [store, viewRef, screen, named],
+  );
+
+  const waiting = useMemo(
+    () =>
+      images.filter(
+        ({ note: other }) =>
+          other.fileId === note.fileId &&
+          other.workspaceId === note.workspaceId &&
+          other.accountId === note.accountId,
+      ),
+    [images, note],
+  );
+  return { waiting, recentAttachments: recent, upload };
 }

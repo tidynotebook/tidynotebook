@@ -4,6 +4,7 @@ import {
   imageUploadInterruption,
   imageUploadTooLarge,
   imageUploadFailure,
+  isImageRefusal,
 } from './image-upload-feedback.ts';
 import { problemSentence } from './problem-text.ts';
 
@@ -85,4 +86,12 @@ await test('an object prototype name is an unknown cause with fixed fallback tex
       'The server refused the request. Try again.',
     );
   }
+});
+
+await test('only a refusal of the file itself ends the tries', () => {
+  const refuses = (code: string) => isImageRefusal({ code, status: 422 });
+  assert.equal(refuses('invalid_content'), true);
+  assert.equal(refuses('unsupported_media_type'), true);
+  assert.equal(refuses('payload_too_large'), false);
+  assert.equal(refuses('rate_limited'), false);
 });
