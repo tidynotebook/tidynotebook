@@ -17,7 +17,7 @@ import { noteCount } from './tags.ts';
 
 export type RenameAction = 'rename' | 'undo';
 
-export const reasonText: Readonly<Record<TagRenameReason, string>> = {
+const reasons: Readonly<Record<TagRenameReason, string>> = {
   'too-long': 'A tag in this note would be too long.',
   unclear: 'The new name does not work as a tag at its place in this note.',
   'front-matter':
@@ -28,6 +28,17 @@ export const reasonText: Readonly<Record<TagRenameReason, string>> = {
   busy: 'Somebody changed this note at the same time.',
   refused: 'The workspace did not accept the changed note.',
 };
+
+const isOneCharacter = (name: string): boolean => /^.$/u.test(name);
+
+/** Why a note, or a part of it, stays as it is in a rename of these names. */
+export const reasonText = (
+  reason: TagRenameReason,
+  { from, to }: Pick<TagRename, 'from' | 'to'>,
+): string =>
+  reason === 'front-matter' && (isOneCharacter(from) || isOneCharacter(to))
+    ? 'This note has the tag in its properties. The app cannot change a tag there from or to a name of one character. Open the note and change the tag there.'
+    : reasons[reason];
 
 /** Whether a rename has notes left. A workspace has one such rename at most. */
 export const isOpen = ({ state }: TagRename): boolean =>
@@ -106,6 +117,8 @@ export type PreviewSum = {
   readonly places: number;
   readonly exists: boolean;
   readonly notesToRead: number;
+  /** The storage that the rename and its undo need, when there is no room. */
+  readonly missingBytes: number | null;
   readonly examples: readonly TagRenameExample[];
   readonly exceptions: readonly TagRenameNote[];
   readonly complete: boolean;
@@ -125,6 +138,10 @@ export function addPreview(
     places: (sum?.places ?? 0) + page.places,
     exists: (sum?.exists ?? false) || page.exists,
     notesToRead: page.notesToRead,
+    missingBytes:
+      page.enoughStorage === false
+        ? page.storageBytes
+        : (sum?.missingBytes ?? null),
     examples: [...(sum?.examples ?? []), ...page.examples].slice(
       0,
       mostExamples,

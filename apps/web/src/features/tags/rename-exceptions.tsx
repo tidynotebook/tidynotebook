@@ -20,10 +20,12 @@ import { reasonText } from '../../lib/tag-rename.ts';
 
 /** Notes with the reason why they, or a part of them, stay as they are. */
 export function ExceptionRows({
+  names,
   notes,
   workspaceId,
   done = false,
 }: {
+  readonly names: Pick<TagRename, 'from' | 'to'>;
   readonly notes: readonly TagRenameNote[];
   readonly workspaceId: string;
   /** Whether the rename happened, so a row has the way to its note. */
@@ -39,7 +41,7 @@ export function ExceptionRows({
           <li key={fileId} className="min-w-0">
             <p className="m-0 break-words text-body text-strong">{name}</p>
             <p className="m-0 text-secondary text-muted">
-              {reasonText[reason]}
+              {reasonText(reason, names)}
               {state !== 'renamed'
                 ? null
                 : done
@@ -134,7 +136,12 @@ export function RenameExceptions({
         id={id}
         label={undone ? 'Not changed back' : 'Not changed'}
       />
-      <ExceptionRows notes={notes} workspaceId={workspaceId} done />
+      <ExceptionRows
+        names={rename}
+        notes={notes}
+        workspaceId={workspaceId}
+        done
+      />
       {failure === '' ? null : (
         <Notice tone="problem" message={failure}>
           <Button

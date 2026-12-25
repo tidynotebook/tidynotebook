@@ -95,11 +95,18 @@ The tags below the tag move along, so `#recipe/dinner` becomes `#food/dinner`.
 When the new tag exists already, the two tags become one. You need a connection,
 and a role that can change notes. Notes in Trash do not change.
 
+A note that has the tag in its properties stays as it is when the old or the new
+name has only one character, for example `#a` or `#本`. The preview and the page
+**Tags** show these notes. Open such a note and change the tag there.
+
+The workspace needs storage for one new version of each note. An undo works also
+when the storage is full.
+
 **To undo a rename,** select **Tags** and then **Undo** below **Renamed tags**. The
 page shows until when this is possible, which is 7 days. Your later changes to the
 notes stay. When somebody changed the tag in a note after the rename, that note
 keeps its tag. It shows below **Not changed back**, with a link to its version
-history.
+history. When a newer rename changed the same tag again, undo the newer one first.
 
 When you close the app before a rename is complete, the rename stops. Open **Tags**
 and select **Continue** or **Undo**.

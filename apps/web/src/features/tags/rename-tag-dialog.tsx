@@ -12,6 +12,7 @@ import {
   Stack,
   TextField,
 } from '@tidynotebook/ui';
+import { formatBytes } from '../../lib/byte-words.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { noteCount } from '../../lib/tags.ts';
 import { newNameProblem, type PreviewSum } from '../../lib/tag-rename.ts';
@@ -23,10 +24,12 @@ const mostExceptions = 5;
 
 function PreviewText({
   sum,
+  from,
   to,
   workspaceId,
 }: {
   readonly sum: PreviewSum;
+  readonly from: string;
   readonly to: string;
   readonly workspaceId: string;
 }): ReactNode {
@@ -80,12 +83,54 @@ function PreviewText({
             label={`${noteCount(exceptions.length)} cannot change fully`}
           />
           <ExceptionRows
+            names={{ from, to }}
             notes={exceptions.slice(0, mostExceptions)}
             workspaceId={workspaceId}
           />
+          {exceptions.length > mostExceptions ? (
+            <p className="m-0 text-secondary text-muted">
+              After the rename, the page Tags shows all these notes.
+            </p>
+          ) : null}
         </Stack>
       )}
     </Stack>
+  );
+}
+
+/** What keeps the rename from its start. */
+function RenameNotices({
+  renames: { online, open },
+  missing,
+  failures,
+}: {
+  readonly renames: TagRenames;
+  readonly missing: number | null;
+  readonly failures: readonly string[];
+}): ReactNode {
+  return (
+    <>
+      {online ? null : (
+        <Notice tone="info" message="Connect to rename a tag." />
+      )}
+      {open === undefined ? null : (
+        <Notice
+          tone="info"
+          message={`#${open.from} is renamed now. Wait until that is complete.`}
+        />
+      )}
+      {failures.map((failure) =>
+        failure === '' ? null : (
+          <Notice key={failure} tone="problem" message={failure} />
+        ),
+      )}
+      {missing === null ? null : (
+        <Notice
+          tone="problem"
+          message={`There is not enough storage. This rename and its undo need ${formatBytes(missing, true)}.`}
+        />
+      )}
+    </>
   );
 }
 
@@ -111,6 +156,7 @@ export function RenameTagDialog({
   const to = problem === null ? (readTag(text)?.name ?? null) : null;
   const preview = useRenamePreview(workspaceId, from, online ? to : null);
   const touched = text !== from;
+  const missing = preview.sum?.missingBytes ?? null;
   const nothing = preview.sum?.complete === true && preview.sum.notes === 0;
 
   const submit = (): void => {
@@ -155,21 +201,11 @@ export function RenameTagDialog({
                 renameId.current = crypto.randomUUID();
               }}
             />
-            {online ? null : (
-              <Notice tone="info" message="Connect to rename a tag." />
-            )}
-            {open === undefined ? null : (
-              <Notice
-                tone="info"
-                message={`#${open.from} is renamed now. Wait until that is complete.`}
-              />
-            )}
-            {failure === '' ? null : (
-              <Notice tone="problem" message={failure} />
-            )}
-            {preview.failure === '' ? null : (
-              <Notice tone="problem" message={preview.failure} />
-            )}
+            <RenameNotices
+              renames={renames}
+              missing={missing}
+              failures={[...new Set([failure, preview.failure])]}
+            />
             {to === null || !online ? null : preview.sum === null ? (
               preview.failure === '' ? (
                 <LoadingState shape="list" rows={2} label="Loading preview" />
@@ -177,6 +213,7 @@ export function RenameTagDialog({
             ) : (
               <PreviewText
                 sum={preview.sum}
+                from={from}
                 to={to}
                 workspaceId={workspaceId}
               />
@@ -196,6 +233,7 @@ export function RenameTagDialog({
               to === null ||
               open !== undefined ||
               nothing ||
+              missing !== null ||
               preview.sum === null ||
               preview.sum.notesToRead > 0
             }

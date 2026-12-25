@@ -5,6 +5,7 @@ import {
   addPreview,
   newNameProblem,
   progressText,
+  reasonText,
   renameText,
   runSteps,
   undoUntilText,
@@ -141,19 +142,38 @@ void test('the preview knows all notes after its first page', () => {
     left: 90,
     examples: [],
     exceptions: [],
+    storageBytes: 5000,
+    enoughStorage: false,
     nextCursor: 'more',
   };
   const first = addPreview(null, page);
   assert.deepEqual([first.all, first.complete], [100, false]);
+  assert.equal(first.missingBytes, 5000);
   const second = addPreview(first, {
     ...page,
     exists: true,
     read: 90,
     left: 0,
+    storageBytes: null,
+    enoughStorage: null,
     nextCursor: null,
   });
+  assert.equal(second.missingBytes, 5000);
   assert.deepEqual(
     [second.all, second.notes, second.places, second.exists, second.complete],
     [100, 18, 40, true, true],
+  );
+});
+
+void test('a note with a tag of one character in its properties says what to do', () => {
+  for (const names of [
+    { from: 'a', to: 'field' },
+    { from: 'area', to: '本' },
+    { from: '\u{20bb7}', to: 'field' },
+  ])
+    assert.match(reasonText('front-matter', names), /one character/);
+  assert.doesNotMatch(
+    reasonText('front-matter', { from: 'area', to: 'field' }),
+    /one character/,
   );
 });
