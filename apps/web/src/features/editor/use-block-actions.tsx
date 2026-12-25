@@ -20,6 +20,7 @@ import {
   blockCopyMessage,
   blockDeletedMessage,
   blockRows,
+  notReadMessage,
   repairTableRow,
 } from '../../lib/block-rows.ts';
 import { copyNoticeMs, movedNoticeMs } from '../../lib/copy-note.ts';
@@ -59,18 +60,24 @@ export function useBlockActions(
   const move = useCallback(async (): Promise<void> => {
     const view = viewRef.current;
     const moving = view === null ? null : textToMove(view);
-    if (moving === null || isMoving.current) return;
+    if (isMoving.current) return;
+    if (moving === null) {
+      setNotice({ message: notReadMessage });
+      return;
+    }
     isMoving.current = true;
-    const { message, fileId, isMoved } = await moveToNewNote(store, {
+    const outcome = await moveToNewNote(store, {
       accountId,
       workspaceId,
       path: pathRef.current,
       moving: {
         text: moving.text,
-        remove: () => viewRef.current === view && moving.remove(),
+        replace: (link) => viewRef.current === view && moving.replace(link),
       },
+    }).finally(() => {
+      isMoving.current = false;
     });
-    isMoving.current = false;
+    const { message, fileId, isMoved } = outcome;
     const path =
       fileId === null ? undefined : `/w/${workspaceId}/notes/${fileId}`;
     if (isMoved) removed(message, path);

@@ -71,11 +71,14 @@ export function blockDeletedMessage(noun: BlockNoun): string {
 }
 
 export const movedMessage = (name: string): string =>
-  `Moved to "${name}". If you undo, the text comes back here and the new note stays.`;
+  `Moved to "${name}". A link is in its place. If you undo, the text comes back and the new note stays.`;
 
 /** The message when the note changed before its text could leave. */
 export const copiedOutMessage = (name: string): string =>
   `"${name}" has the text. This note changed at that moment, so the text is still here too.`;
+
+export const notReadMessage =
+  'The app still reads this note, so nothing moved. Try again.';
 
 export function notMovedMessage(isFull: boolean): string {
   return isFull

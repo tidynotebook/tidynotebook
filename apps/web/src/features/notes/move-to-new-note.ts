@@ -5,6 +5,7 @@ import {
   isLocalStorageError,
   type LocalStore,
 } from '@tidynotebook/sync';
+import { standardNoteLink } from '@tidynotebook/markdown';
 import {
   copiedOutMessage,
   movedMessage,
@@ -23,7 +24,7 @@ export type MoveToNewNote = {
 
 /**
  * Moves text of an open note to a new note in the same folder, so relative
- * links and pictures stay correct. The text leaves the open note only after
+ * links and pictures stay correct, and leaves a link to it. The text leaves the open note only after
  * this device has the new one: a stop between the two steps leaves it in both.
  */
 export async function moveToNewNote(
@@ -33,7 +34,7 @@ export async function moveToNewNote(
     readonly workspaceId: string;
     /** The path of the open note. */
     readonly path: string;
-    readonly moving: Pick<MovingText, 'text' | 'remove'>;
+    readonly moving: Pick<MovingText, 'text' | 'replace'>;
   },
 ): Promise<MoveToNewNote> {
   const { accountId, workspaceId, moving } = input;
@@ -61,7 +62,7 @@ export async function moveToNewNote(
     return { message: notMovedMessage(isFull), fileId: null, isMoved: false };
   }
   const name = displayNoteName(baseNameOf(path));
-  const isMoved = moving.remove();
+  const isMoved = moving.replace(standardNoteLink(input.path, path, name));
   return {
     message: isMoved ? movedMessage(name) : copiedOutMessage(name),
     fileId,

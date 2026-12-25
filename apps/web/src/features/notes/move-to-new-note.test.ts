@@ -26,8 +26,8 @@ async function move(text: string, { failure, isChanged = false }: Setup = {}) {
       path: 'Home/Year.md',
       moving: {
         text,
-        remove: () => {
-          steps.push('removed');
+        replace: (link) => {
+          steps.push(link);
           return !isChanged;
         },
       },
@@ -38,13 +38,13 @@ async function move(text: string, { failure, isChanged = false }: Setup = {}) {
 
 await test('the text leaves the note after the new one is on the device', async () => {
   const { steps, result, draft } = await move('## Garden\n\nroses');
-  assert.deepEqual(steps, ['saved', 'removed']);
+  assert.deepEqual(steps, ['saved', '[Garden 2](Garden%202.md)']);
   assert.equal(draft?.path, 'Home/Garden 2.md');
   assert.equal(draft.text, '## Garden\n\nroses');
   assert.equal(result.fileId, draft.fileId);
   assert.equal(
     result.message,
-    'Moved to "Garden 2". If you undo, the text comes back here and the new note stays.',
+    'Moved to "Garden 2". A link is in its place. If you undo, the text comes back and the new note stays.',
   );
 });
 

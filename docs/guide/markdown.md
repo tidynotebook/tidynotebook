@@ -50,7 +50,7 @@ To copy, duplicate, move or delete a block, put the cursor in it and press
 - If a section is closed, **Delete section** only opens it. Delete again to remove
   it.
 - **Move section to a new note** makes a note in the same folder, with the section
-  in it. It also works without a connection. The note takes its name from the
+  in it, and leaves a link in its place. It also works without a connection. The note takes its name from the
   heading or from the first words. If you select **Undo**, the text comes back
   and the new note stays.
 - A table has its own menu for its rows and columns.

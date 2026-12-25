@@ -38,6 +38,8 @@ export type BlockUnit = {
   readonly from: number;
   readonly to: number;
   readonly text: string;
+  /** What starts an item in place of these ones, or nothing for a block. */
+  readonly mark: string;
   /** Null for a block with no end, which takes in all that follows. */
   readonly duplicate: TransactionSpec | null;
   readonly delete: TransactionSpec;
@@ -128,6 +130,7 @@ function blocksUnit(
     from,
     to,
     text,
+    mark: '',
     duplicate: isOpen(state, span.last)
       ? null
       : duplicateSpec(state, from, to, '\n\n', text),
@@ -225,6 +228,7 @@ function itemsUnit(
       .split('\n')
       .map((line) => (line.startsWith(lead) ? line.slice(lead.length) : line))
       .join('\n'),
+    mark: `${doc.sliceString(from, first.getChild('ListMark')?.to ?? first.from)} `,
     duplicate: duplicateSpec(state, from, to, beside, text),
     delete:
       below !== undefined
