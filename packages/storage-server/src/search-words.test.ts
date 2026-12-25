@@ -101,6 +101,26 @@ void test('a word stays while another note of the workspace holds it', async () 
   assert.deepEqual(await wordsOf(two.workspaceId), ['c', 'sand']);
 });
 
+void test('the list counts the notes of each word', async () => {
+  const { actor, workspaceId } = await owner();
+  const counts = async () => {
+    await store.settleSearchWords();
+    const { rows } = await database.admin.query<{
+      word: string;
+      notes: number;
+    }>(
+      'select word, notes from search_words where workspace_id = $1 order by word',
+      [workspaceId],
+    );
+    return Object.fromEntries(rows.map(({ word, notes }) => [word, notes]));
+  };
+  const note = await writeNote(store, actor, workspaceId, 'a.md', 'soil soil');
+  await writeNote(store, actor, workspaceId, 'b.md', 'soil sand');
+  assert.deepEqual(await counts(), { a: 1, b: 1, sand: 1, soil: 2 });
+  await edit(actor, workspaceId, note, { text: 'sand' });
+  assert.deepEqual(await counts(), { a: 1, b: 1, sand: 2, soil: 1 });
+});
+
 void test('a word that comes back before the upkeep stays', async () => {
   const { actor, workspaceId } = await owner();
   const note = await writeNote(store, actor, workspaceId, 'a.md', 'soil');

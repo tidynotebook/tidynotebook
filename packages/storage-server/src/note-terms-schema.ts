@@ -2,7 +2,6 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
-  boolean,
   foreignKey,
   index,
   integer,
@@ -36,6 +35,13 @@ export const noteTerms = pgTable(
     holds: text('holds').array().notNull(),
     /** The place and the weight of a term are its count and its kind. */
     terms: tsvector('terms').notNull(),
+    /**
+     * The terms of the name and of the folders. PostgreSQL keeps most values of
+     * `terms` apart from the row, so a read of these alone is much faster.
+     */
+    names: tsvector('names')
+      .notNull()
+      .generatedAlwaysAs(sql`ts_filter(terms, '{a,b}')`),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.fileId] }),
@@ -52,8 +58,8 @@ export const noteTerms = pgTable(
 );
 
 /**
- * The different words of a workspace, to find a part of a word and a word with
- * a typing error.
+ * The different words of a workspace with their notes, to find a part of a word
+ * and a word with a typing error, and to know how rare a word is.
  *
  * Only `notesapp_settle_search_words` writes them. A save never does, so two
  * saves with the same new word do not wait for each other.
@@ -65,15 +71,10 @@ export const searchWords = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     word: text('word').notNull(),
-    /** A note lost the word, and nobody looked if another note holds it. */
-    inDoubt: boolean('in_doubt').notNull().default(false),
+    /** How many notes hold the word. */
+    notes: integer('notes').notNull(),
   },
-  (table) => [
-    primaryKey({ columns: [table.workspaceId, table.word] }),
-    index('search_words_in_doubt_idx')
-      .on(table.workspaceId, table.word)
-      .where(sql`${table.inDoubt}`),
-  ],
+  (table) => [primaryKey({ columns: [table.workspaceId, table.word] })],
 );
 
 /**
