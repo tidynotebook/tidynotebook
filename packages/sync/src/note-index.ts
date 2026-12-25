@@ -10,11 +10,14 @@
  * the server, so a word matches and shows as a reader sees it.
  */
 import {
+  countTerms,
   defaultSearchLimit,
+  folderTerms,
   foldText,
   indexTerms,
   isPreferred,
   nameWords,
+  noteTitle,
   queryParts,
   readFilters,
   wordsOf,
@@ -124,18 +127,6 @@ export type NoteIndex = {
   readonly tags: () => readonly TagNotes[];
 };
 
-/** The name of a note as a person sees it, without the `.md` suffix. */
-function noteTitle(path: string): string {
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  return name.endsWith('.md') ? name.slice(0, -'.md'.length) : name;
-}
-
-const termsIn = (text: string): readonly string[] =>
-  wordsOf(foldText(text)).flatMap(indexTerms);
-
-const folderTerms = (path: string): readonly string[] =>
-  termsIn(path.slice(0, path.lastIndexOf('/') + 1));
-
 const nameTerms = (entry: Entry): ReadonlySet<string> =>
   new Set([...entry.name.terms, ...folderTerms(entry.path)]);
 
@@ -188,21 +179,13 @@ function bodyOf(file: LocalSearchFile): {
   const readable = readableOf(file);
   const text = readable.text.normalize('NFC');
   const folded = foldText(text);
-  const words = wordsOf(folded);
-  const counts = new Map<string, number>();
-  for (const word of words)
-    for (const term of indexTerms(word))
-      counts.set(term, (counts.get(term) ?? 0) + 1);
-  for (const term of new Set(readable.headings.flatMap(termsIn))) {
-    const count = counts.get(term);
-    if (count !== undefined) counts.set(term, -count);
-  }
+  const { counts, length } = countTerms(folded, readable.headings);
   return {
     counts,
     body: {
       text,
       folded,
-      length: words.length,
+      length,
       tags: distinctTags(readable.tags),
       contents: readable.contents,
       links: readable.links,
