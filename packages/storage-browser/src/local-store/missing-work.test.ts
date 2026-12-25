@@ -155,3 +155,14 @@ await test('a device with own words takes a change that lacks nothing', async (t
   assert.ok(await bring(lastVector, work));
   assert.equal(await text(), 'Mine. Start. New words. End. Later.');
 });
+
+await test('a repair of an open editor does not bring back a note that left', async (t) => {
+  const { store } = await device(t);
+  const { document } = changed(served, 'Start. Late words. End.');
+  await store.clearPrivateData('me');
+  await assert.rejects(
+    store.mergeNoteWork(...note, 1, document, true, true),
+    (failure) => isLocalStorageError(failure) && failure.kind === 'stale',
+  );
+  assert.equal(await store.readNoteDocument(...note), null);
+});

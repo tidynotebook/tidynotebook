@@ -1486,7 +1486,9 @@ export type LocalStore = {
    * its whole document here before a checkpoint. Work of another generation
    * than the stored document is refused as `stale`, as `appendNoteWork` refuses
    * it. `isOwn` states that the person typed the work, so it waits as an
-   * append does until a version holds it.
+   * append does until a version holds it. `wasStored` states that this device
+   * held the document, so a missing one left the device, for example at a
+   * sign-out in another tab, and the work is refused as `stale`.
    */
   mergeNoteWork(
     accountId: string,
@@ -1495,6 +1497,7 @@ export type LocalStore = {
     epoch: number,
     update: Uint8Array,
     isOwn?: boolean,
+    wasStored?: boolean,
   ): Promise<NoteDocument>;
 
   /**
