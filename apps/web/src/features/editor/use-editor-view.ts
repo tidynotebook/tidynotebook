@@ -10,6 +10,7 @@ import {
 import {
   createEditor,
   plainTextContext,
+  setEditorFocusMode,
   setEditorReadOnly,
   setEditorRich,
   setEditorSpellCheck,
@@ -27,8 +28,10 @@ import {
 } from '@tidynotebook/editor';
 import { useSpellCheck } from '../../app/session.ts';
 import { useTheme } from '../../app/theme.ts';
+import { useViewSwitch } from '../../app/use-view-switch.ts';
 import { namesNote } from '../../lib/note-link.ts';
 import { shouldFocusNewNoteOnOpen } from '../../lib/note-name-input.ts';
+import { focusMode } from '../../lib/view-switch.ts';
 import { useActiveNoteControl } from './active-note-context.ts';
 import type { NoteSession } from './note-session.ts';
 import type { ScreenNote } from './screen-note.ts';
@@ -77,6 +80,7 @@ export function useEditorView({
   const marginRef = useRef<HTMLDivElement | null>(null);
   const { resolved: theme } = useTheme();
   const spellCheck = useSpellCheck();
+  const quiet = useViewSwitch(focusMode);
   const activeNote = useActiveNoteControl();
   const [formatContext, setFormatContext] =
     useState<FormatContext>(plainTextContext);
@@ -118,6 +122,7 @@ export function useEditorView({
         onSave: session.versions.flush,
         theme,
         spellCheck,
+        focusMode: quiet,
         rich,
         document: note,
         readOnly: inputBlocked,
@@ -186,6 +191,9 @@ export function useEditorView({
     if (viewRef.current !== null)
       setEditorSpellCheck(viewRef.current, spellCheck);
   }, [viewRef, spellCheck]);
+  useEffect(() => {
+    if (viewRef.current !== null) setEditorFocusMode(viewRef.current, quiet);
+  }, [viewRef, quiet]);
 
   return {
     containerRef,
