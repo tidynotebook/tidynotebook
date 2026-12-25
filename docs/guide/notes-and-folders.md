@@ -12,6 +12,11 @@ note.
 The new note goes in the folder that is selected in the sidebar. To put it
 outside all folders, select **All notes** first.
 
+When you open a note again, it shows the place where you stopped. The app keeps
+this only on this device, for the last 100 notes, and forgets it when you sign
+out. A link to a heading and a search result go to their own place, and the daily
+note of today opens at its start.
+
 ## Change the name of a note
 
 Change the heading, and the name changes too.
