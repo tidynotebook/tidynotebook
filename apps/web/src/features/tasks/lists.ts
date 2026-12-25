@@ -6,6 +6,7 @@ import {
   type TaskCompletion,
   type TaskListSort,
 } from '@tidynotebook/core';
+import { newestFirst } from './completion-order.ts';
 
 export const taskLists = [
   { id: 'inbox', label: 'Inbox' },
@@ -89,11 +90,7 @@ export function rowsForList(
         const task = byId.get(completion.taskId);
         return task ? [{ task, completion }] : [];
       })
-      .sort(
-        (a, b) =>
-          b.completion.completedAt.localeCompare(a.completion.completedAt) ||
-          b.completion.id.localeCompare(a.completion.id),
-      );
+      .sort((a, b) => newestFirst(a.completion, b.completion));
   }
   return tasks
     .filter((task) => isInList(list, task, account, now, zoneOf))
