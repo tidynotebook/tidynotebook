@@ -1,9 +1,11 @@
 import {
   listMyWorkspaceInvites,
   type PendingWorkspaceInvite,
+  type Workspace,
 } from '@tidynotebook/api-client';
 import {
   Button,
+  buttonClassName,
   CheckIcon,
   ChevronsUpDownIcon,
   MailIcon,
@@ -35,7 +37,7 @@ import {
  * state and the browser storage live in `app.tsx`. This module is the screen.
  */
 import { useEffect, useState, type ReactNode } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
 import { useSession } from '../app/session.ts';
@@ -47,6 +49,7 @@ import {
 } from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { actionIcon } from './action-icons.tsx';
+import { useDocumentTitle } from './document-title.ts';
 import { useOpenSettings } from './open-settings.ts';
 import { StartupScreen } from './startup-screen.ts';
 import { WorkspaceMark } from './workspace-mark.tsx';
@@ -69,7 +72,12 @@ function roleName(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
-/** The longest workspace name the contract accepts. */
+/** Whose workspace it is, for a workspace of another person. */
+function sharedBy({ role, ownerName }: Workspace): string | undefined {
+  return role === 'owner' || ownerName === undefined
+    ? undefined
+    : `Shared by ${ownerName}`;
+}
 
 /**
  * Sends an address that names no workspace into the chosen workspace.
@@ -130,6 +138,34 @@ function WorkspaceStatus({
 }
 
 /**
+ * The answer to the address of a workspace that the account does not hold.
+ *
+ * One text covers a workspace of other people, a deleted one and one that
+ * never was, so the page does not tell a stranger which workspaces exist.
+ */
+function NoWorkspaceAccess({ home }: { readonly home: string }): ReactNode {
+  const email = useSession().account?.email;
+  const title = 'You cannot open this workspace';
+  useDocumentTitle(title);
+  return (
+    <StartupScreen
+      problem={{
+        title,
+        description: `${email ? `You are signed in as ${email}. ` : ''}Ask the person who sent you the link for an invitation, or sign in with another account.`,
+        actions: (
+          <Link
+            className={buttonClassName({ variant: 'primary' })}
+            to={`/w/${home}`}
+          >
+            Go to my notes
+          </Link>
+        ),
+      }}
+    />
+  );
+}
+
+/**
  * Opens the workspace that the address names, when the account holds it.
  *
  * The address is the one thing that says which workspace is open, and this is
@@ -140,9 +176,11 @@ function WorkspaceStatus({
  * of a server fact and it goes stale, so the address is worth one question to
  * the server: another device may have made that workspace. The redirect waits
  * for the answer to that question and not merely for the asking, which is what
- * `revision` is for. A workspace that is still unknown after the answer sends
- * the person to the one they chose, because a refusal they cannot act on is
- * worse than their own notes.
+ * `revision` is for.
+ *
+ * A workspace that is still unknown after the answer shows the page without
+ * access. When this frame had that workspace open, the person left it or lost
+ * it now, and goes to the workspace they chose.
  */
 export function RequireCurrentWorkspace({
   workspaceId,
@@ -158,6 +196,8 @@ export function RequireCurrentWorkspace({
     readonly revision: number;
   } | null>(null);
 
+  const [opened, setOpened] = useState<string | null>(null);
+
   const ready = state.status === 'ready';
   const member = ready && isMemberOf(state.workspaces, workspaceId);
   const revision = ready ? state.revision : 0;
@@ -166,6 +206,7 @@ export function RequireCurrentWorkspace({
     if (!ready || member) {
       if (member) {
         remember(workspaceId);
+        setOpened(workspaceId);
         if (asked !== null) setAsked(null);
       }
       return;
@@ -182,7 +223,11 @@ export function RequireCurrentWorkspace({
     // Only a completed server list can exclude a workspace. A failed read
     // may still let a known workspace open from this device's cache.
     if (state.serverRevision > asked.revision)
-      return <Navigate to={`/w/${state.workspaceId}`} replace />;
+      return opened === workspaceId ? (
+        <Navigate to={`/w/${state.workspaceId}`} replace />
+      ) : (
+        <NoWorkspaceAccess home={state.workspaceId} />
+      );
     if (state.failure !== null)
       return <WorkspaceStatus message={state.failure} onRetry={reload} />;
   }
@@ -196,6 +241,44 @@ import {
   LeaveWorkspaceDialog,
 } from './workspace-dialog-entry.tsx';
 export { NewWorkspaceDialog, EditWorkspaceDialog, DeleteWorkspaceDialog };
+
+/** The face of the switcher, with a sign on a workspace of another person. */
+function OpenWorkspaceName({
+  workspace,
+  invited,
+}: {
+  readonly workspace: Workspace;
+  readonly invited: boolean;
+}): ReactNode {
+  return (
+    <>
+      <WorkspaceMark workspace={workspace} />
+      <span className="min-w-0 flex-1 truncate text-label text-strong">
+        {workspace.name}
+      </span>
+      {sharedBy(workspace) === undefined ? null : (
+        <span
+          className="inline-flex shrink-0 items-center text-muted"
+          aria-hidden="true"
+        >
+          <UsersIcon />
+        </span>
+      )}
+      {!invited ? null : (
+        <span
+          aria-hidden="true"
+          className="size-2 shrink-0 rounded-full bg-accent"
+        />
+      )}
+      <span
+        className="inline-flex shrink-0 items-center text-muted"
+        aria-hidden="true"
+      >
+        <ChevronsUpDownIcon />
+      </span>
+    </>
+  );
+}
 
 /**
  * The workspace switcher of the sidebar.
@@ -273,6 +356,7 @@ export function WorkspaceSwitcher({
   );
   if (openWorkspace === undefined) return null;
 
+  const shared = sharedBy(openWorkspace);
   const switchTo = (wanted: string): void => {
     if (wanted === workspaceId) return;
     // Only the address moves. The membership check of the route records the
@@ -286,6 +370,7 @@ export function WorkspaceSwitcher({
     label: workspace.name,
     icon: <WorkspaceMark workspace={workspace} />,
     hint: roleName(workspace.role),
+    detail: sharedBy(workspace),
     selected: workspace.workspaceId === workspaceId,
     onSelect: () => switchTo(workspace.workspaceId),
   }));
@@ -389,8 +474,9 @@ export function WorkspaceSwitcher({
         onLeft={reload}
       />
       <Menu
-        label={`Workspace: ${openWorkspace.name}${invites.length ? `, ${invites.length} pending invitation${invites.length === 1 ? '' : 's'}` : ''}`}
+        label={`Workspace: ${openWorkspace.name}${shared ? `, ${shared}` : ''}${invites.length ? `, ${invites.length} pending invitation${invites.length === 1 ? '' : 's'}` : ''}`}
         sheetTitle="Workspaces"
+        tooltip={shared}
         trigger="row"
         items={items}
         pinned={pinned}
@@ -405,22 +491,10 @@ export function WorkspaceSwitcher({
           className: 'ui-sidebar-switcher w-full text-left',
         }).replace('ui-tree-row', '')}
       >
-        <WorkspaceMark workspace={openWorkspace} />
-        <span className="min-w-0 flex-1 truncate text-label text-strong">
-          {openWorkspace.name}
-        </span>
-        {invites.length === 0 ? null : (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full bg-accent"
-          />
-        )}
-        <span
-          className="inline-flex shrink-0 items-center text-muted"
-          aria-hidden="true"
-        >
-          <ChevronsUpDownIcon />
-        </span>
+        <OpenWorkspaceName
+          workspace={openWorkspace}
+          invited={invites.length > 0}
+        />
       </Menu>
     </div>
   );

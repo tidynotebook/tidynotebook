@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { act, createElement } from 'react';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
+import type { Workspace } from '@tidynotebook/api-client';
+import {
+  WorkspaceContext,
+  type WorkspaceState,
+} from '../app/workspace-context.ts';
+import { RequireCurrentWorkspace } from './workspaces.tsx';
+
+const page = new Window({ url: 'https://notes.example.test/' });
+for (const [name, value] of Object.entries({
+  window: page,
+  document: page.document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+}))
+  Object.defineProperty(globalThis, name, { value, configurable: true });
+const { createRoot } = await import('react-dom/client');
+
+const workspace = (workspaceId: string): Workspace => ({
+  workspaceId,
+  name: workspaceId,
+  role: 'owner',
+  personal: true,
+});
+
+/** The frame at `/w/shared`, with the lists that the server gives in turn. */
+function openShared() {
+  let revision = 0;
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  const root = createRoot(host);
+  function Frame() {
+    const { workspaceId = '' } = useParams();
+    return createElement(RequireCurrentWorkspace, {
+      workspaceId,
+      children: createElement('p', null, `Notes of ${workspaceId}`),
+    });
+  }
+  return {
+    text: () => host.textContent,
+    link: () => host.querySelector('a')?.getAttribute('href'),
+    list: (...names: string[]) => {
+      revision += 1;
+      const state: WorkspaceState = {
+        status: 'ready',
+        workspaceId: 'own',
+        workspaces: names.map(workspace),
+        revision,
+        serverRevision: revision,
+        failure: null,
+      };
+      act(() =>
+        root.render(
+          createElement(
+            WorkspaceContext,
+            {
+              value: {
+                state,
+                reload: () => {},
+                remember: () => {},
+                adopt: () => {},
+                forget: () => {},
+              },
+            },
+            createElement(
+              MemoryRouter,
+              { initialEntries: ['/w/shared'] },
+              createElement(
+                Routes,
+                null,
+                createElement(Route, {
+                  path: '/w/:workspaceId',
+                  element: createElement(Frame),
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    close: () => act(() => root.unmount()),
+  };
+}
+
+await test('a link to a workspace without access says so after the server answered', () => {
+  const { list, text, link, close } = openShared();
+  list('own');
+  assert.doesNotMatch(text(), /You cannot open this workspace/);
+  list('own');
+  assert.match(text(), /You cannot open this workspace/);
+  assert.match(document.title, /^You cannot open this workspace/);
+  assert.equal(link(), '/w/own');
+  close();
+});
+
+await test('a person who loses the open workspace goes to their own notes', () => {
+  const { list, text, close } = openShared();
+  list('own', 'shared');
+  assert.equal(text(), 'Notes of shared');
+  list('own');
+  list('own');
+  assert.equal(text(), 'Notes of own');
+  close();
+});
