@@ -11,6 +11,7 @@
  * `notesapp.<name>:<account>`, and a workspace can follow the account.
  */
 export const accountRecords = [
+  'app-access',
   'closed-sections',
   'daily-notes',
   'empty-folders',
@@ -25,6 +26,7 @@ export const accountRecords = [
   'recent-folders',
   'returned-notes',
   'returned-words',
+  'second-day-notes',
   'setup-hint',
   'templates',
   'workspace',
@@ -83,6 +85,7 @@ export const cacheNames = {
   'notesapp-account-v1': 'rememberAccount',
   'notesapp-app-': 'holds the files of the app',
   'notesapp-failed-updates': 'holds the names of builds',
+  'notesapp-images-v1': 'clearAccount',
   'notesapp-pinned-v1': 'clearDevice',
   'notesapp-shared-v1': 'clearAccount',
 } as const;

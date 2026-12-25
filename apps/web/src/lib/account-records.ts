@@ -24,12 +24,14 @@ type RecordStorage = Pick<
 const choices: readonly AccountRecord[] = [
   'first-note-dismissed',
   'plan-storage',
+  'second-day-notes',
   'setup-hint',
   'workspace',
 ];
 
-/** The records of work that the server does not have yet. */
-const unsentWork: readonly AccountRecord[] = [
+/** Work that the server does not have yet, and news that the person did not see. */
+const waiting: readonly AccountRecord[] = [
+  'app-access',
   'folder-moves',
   'returned-notes',
   'returned-words',
@@ -37,7 +39,7 @@ const unsentWork: readonly AccountRecord[] = [
 
 /** Whether a record stays for the next sign-in of its account. */
 function stays(name: AccountRecord, source: string | null): boolean {
-  if (unsentWork.includes(name) || choices.includes(name)) return true;
+  if (waiting.includes(name) || choices.includes(name)) return true;
   return (
     name === 'favourites' && (parseFavourites(source)?.pending.length ?? 0) > 0
   );

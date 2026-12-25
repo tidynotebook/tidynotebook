@@ -6,6 +6,7 @@ import {
   completeWithRetries,
   completionRetryDelaysMs,
   downloadName,
+  downloadNote,
   downloadRefusalMessage,
   exportCheckCause,
   exportCheckMessage,
@@ -981,3 +982,14 @@ for (const [name, first] of Object.entries({
     );
     assert.equal(requests.at(-1), first);
   });
+
+await test('a note that the server never answered for names the lost connection', async (t) => {
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('Failed to fetch')),
+  );
+  configureClient('https://notes.example.test', undefined);
+  await assert.rejects(downloadNote('area', 'note'), {
+    message:
+      'The server could not be reached. Connect to the network and try again.',
+  });
+});

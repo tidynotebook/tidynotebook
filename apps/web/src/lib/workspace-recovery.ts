@@ -1,6 +1,6 @@
 import { createWorkspace, type Workspace } from '@tidynotebook/api-client';
 import { contentDigest } from '@tidynotebook/core';
-import type { LocalStore } from '@tidynotebook/sync';
+import type { AccessRecoveryCopy, LocalStore } from '@tidynotebook/sync';
 import { mustShow } from '../app/shown-account.ts';
 import { newNoteDraft } from './new-note-draft.ts';
 import { persistRecoveredNote } from './persist-recovered-note.ts';
@@ -54,6 +54,8 @@ export function recoverWorkspaceAccess(
   old: Workspace,
   remaining: readonly Workspace[],
   removed: boolean,
+  /** The text of a copy for a person. */
+  textOf: (copy: AccessRecoveryCopy) => Promise<string>,
   writeCopy = persistRecoveredNote,
 ): Promise<WorkspaceRecoveryNotice | null> {
   const scope = `${accountId}:${old.workspaceId}`;
@@ -107,7 +109,7 @@ export function recoverWorkspaceAccess(
               accountId,
               workspaceId,
               path: `${folder}/${name}.md`,
-              text: copy.text,
+              text: await textOf(copy),
               ids: { fileId, workingCopyId: fileId },
             }),
             folder,

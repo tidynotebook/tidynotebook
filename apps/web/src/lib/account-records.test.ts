@@ -42,6 +42,7 @@ const recordsOf = (account: string, favourites = waiting) => ({
 const choicesOf = (account: string) => ({
   [`notesapp.first-note-dismissed:${account}:one`]: 'x',
   [`notesapp.plan-storage:${account}:one`]: 'x',
+  [`notesapp.second-day-notes:${account}:one`]: 'x',
   [`notesapp.setup-hint:${account}:one`]: 'x',
   [`notesapp.workspace:${account}:one`]: 'x',
   [`notesapp.workspace:${account}`]: 'one',
@@ -49,6 +50,7 @@ const choicesOf = (account: string) => ({
   [`notesapp.setup-hint.mail.${account}`]: 'dismissed',
 });
 const unsentOf = (account: string) => ({
+  [`notesapp.app-access:${account}:one`]: 'x',
   [`notesapp.folder-moves:${account}:one`]: 'x',
   [`notesapp.returned-notes:${account}:one`]: 'x',
   [`notesapp.returned-words:${account}:one`]: 'x',

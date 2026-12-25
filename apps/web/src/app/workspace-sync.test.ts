@@ -99,6 +99,7 @@ function openTab(t: TestContext) {
     account: null,
     error: null,
     confirmed,
+    ended: false,
     refresh: () => {},
     recheck,
     signOut: () => Promise.resolve(),

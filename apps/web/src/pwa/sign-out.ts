@@ -4,7 +4,8 @@ import {
   forgetAccountRecords,
   forgetIdleRecords,
 } from '../lib/account-records.ts';
-import { closeAccount } from './account-tabs.ts';
+import { dropKeptImagesOf } from '../lib/kept-images.ts';
+import { closeAccount, withPageImages } from './account-tabs.ts';
 import { removeSharedItemsOf } from './shared-items.ts';
 
 /** Removes what the device shows or holds outside the records of an account. */
@@ -21,8 +22,9 @@ async function clearDevice(): Promise<void> {
 }
 
 /**
- * Removes the private data of an account, the shared items it can see and its
- * records, also with a change that waits.
+ * Removes the private data of an account, the shared items it can see, its
+ * images that are not in a note yet and its records, also with a change that
+ * waits.
  */
 async function clearAccount(
   store: LocalStore | null,
@@ -34,6 +36,8 @@ async function clearAccount(
     // A page with no cache storage holds no item. An item that stays here
     // belongs to its account, so no other person sees it.
   }
+  await withPageImages((images) => images.removeAccount(accountId));
+  await dropKeptImagesOf(globalThis.caches, accountId).catch(() => {});
   try {
     forgetAccountRecords(accountId);
   } catch {
@@ -65,6 +69,12 @@ export async function signOutKeepingWork(
   store: LocalStore | null,
 ): Promise<void> {
   closeAccount();
+  // The files wait on the device for their account. The person agreed to lose
+  // a file that only this page has.
+  await withPageImages(async (images) => {
+    await images.stop();
+    await images.clear();
+  });
   try {
     forgetIdleRecords(null);
     await clearDevice();

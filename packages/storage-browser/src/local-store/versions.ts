@@ -518,7 +518,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                   key,
                   frozen.text,
                   noteExists,
-                  source.epoch,
+                  source,
                 )
               : await foldTextIntoDocument(
                   tables,

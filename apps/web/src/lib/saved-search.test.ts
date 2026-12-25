@@ -9,8 +9,8 @@ import {
 await test('a query becomes one plain line, with itself as its name', () => {
   assert.deepEqual(savedSearchOf('  tag:idea\t is:todo '), {
     kind: 'search',
-    query: 'tag:idea  is:todo',
-    name: 'tag:idea  is:todo',
+    query: 'tag:idea is:todo',
+    name: 'tag:idea is:todo',
   });
   for (const query of ['', '  ', '\ud800', 'a'.repeat(maxSavedSearch + 1)])
     assert.equal(savedSearchOf(query), null);

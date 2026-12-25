@@ -229,6 +229,21 @@ export type AcceptedChangeset = {
   readonly cursor: string;
   readonly revisions: readonly AcceptedRevision[];
   readonly superseded: readonly SupersededHead[];
+  /** Absent when the changeset changed nothing for the connected apps. */
+  readonly appAccess?: AppAccessChange;
+};
+
+/**
+ * What a changeset changed for the connected apps in the read-only folders.
+ *
+ * Only the workspace knows the marks at the time of the change, so it says
+ * this, and no device compares paths to find it.
+ */
+export type AppAccessChange = {
+  /** The files that apps could only read before, and can change now. */
+  readonly openedFileIds: readonly string[];
+  /** The folders that got the mark of a folder that one of the files left. */
+  readonly markedFolders: readonly string[];
 };
 
 /** The work that the documents of one changeset needed until now. */
@@ -254,6 +269,7 @@ export type AcceptedInput = Omit<ChangesetInput, 'revisions'> & {
   readonly documents: readonly DocumentWrite[];
   /** The saves of the request that the workspace held before it. */
   readonly held?: HeldSaves | null;
+  readonly appAccess?: AppAccessChange | undefined;
   /** The server made this changeset to update links. No request can say so. */
   readonly linkUpdate?: boolean;
   /**
@@ -278,6 +294,7 @@ export type HeldSaves = {
   readonly order: readonly string[];
   readonly revisions: readonly AcceptedRevision[];
   readonly cursor: string;
+  readonly appAccess?: AppAccessChange | undefined;
 };
 
 /**

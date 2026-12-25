@@ -120,6 +120,18 @@ function changeLines(
   }
 }
 
+/** One task change as the text of a note, with each word that it holds. */
+export function taskChangeText(
+  command: QueuedTaskCommand,
+  name: string,
+): string {
+  const whole =
+    command.operation === 'updateTask' && command.body.command.kind === 'edit'
+      ? fieldLines(command.body.command.fields, [])
+      : changeLines(command, []);
+  return [`Task: ${name}`, ...whole].join('\n\n');
+}
+
 /** Whether a change gives the task to a person who is not a known member. */
 function assignsStranger(command: QueuedTaskCommand, members: Members) {
   const fields =
