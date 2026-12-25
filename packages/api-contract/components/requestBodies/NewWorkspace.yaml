@@ -1,0 +1,6 @@
+description: The new workspace.
+required: true
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/NewWorkspaceInput.yaml'

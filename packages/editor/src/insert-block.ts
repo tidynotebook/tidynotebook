@@ -146,6 +146,14 @@ function box(
 
 /** The blocks that have no tool in the row, in the order of the menu. */
 export const insertCommands: readonly SlashCommand[] = [
+  {
+    // A person has the address on the clipboard, so the caret waits for it. A
+    // card with no title has the name of its site.
+    ...block('video', 'Video', 'youtube vimeo movie film clip embed', [
+      `![](${caretMark})`,
+    ]),
+    hint: 'YouTube, Vimeo',
+  },
   block('code-block', 'Code block', 'fence program snippet', [
     '```',
     caretMark,

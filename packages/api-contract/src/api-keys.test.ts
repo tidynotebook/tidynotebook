@@ -67,6 +67,7 @@ await test('the account contract names every browser session operation', () => {
     'listWorkspaceInvites',
     'createWorkspaceInvites',
     'previewWorkspaceInvites',
+    'readWorkspaceAccess',
     'readWorkspaceInviteLink',
     'revokeWorkspaceInvite',
     'listMyWorkspaceInvites',

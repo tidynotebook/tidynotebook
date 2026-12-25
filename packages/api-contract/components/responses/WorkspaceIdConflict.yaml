@@ -1,0 +1,7 @@
+description: >-
+  The account deleted the workspace with this identifier (workspace_deleted), or
+  the identifier cannot be used (workspace_id_taken).
+content:
+  application/problem+json:
+    schema:
+      $ref: '../schemas/ProblemDetails.yaml'

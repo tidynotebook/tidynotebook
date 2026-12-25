@@ -163,7 +163,6 @@ export type {
   SessionStanding,
 } from './identity-store/actor-access.ts';
 export {
-  accountAuditEvents,
   accountIdentities,
   accountPreferences,
   authAccount,
@@ -238,3 +237,4 @@ export {
 export { openNotificationWork } from './notification-worker.ts';
 export { notificationWorkerUrl } from './notification-worker-role.ts';
 export { canonicalAddressUsers, type AddressUser } from './auth-addresses.ts';
+export { accountAuditEvents } from './account-audit-schema.ts';

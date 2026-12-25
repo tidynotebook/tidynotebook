@@ -17,6 +17,11 @@ AS $function$
 				USING ERRCODE = 'NA004';
 		END IF;
 		PERFORM public.notesapp_lock_account(creator);
+		-- The removal of the account can end while this call waits for the lock.
+		IF EXISTS (SELECT 1 FROM public.accounts WHERE id = creator AND removed_at IS NOT NULL) THEN
+			RAISE EXCEPTION 'notesapp: the account is removed'
+				USING ERRCODE = 'NA004';
+		END IF;
 		SELECT (plan_limits ->> 'ownedWorkspaces')::integer INTO owned_limit
 			FROM public.accounts WHERE id = creator;
 		IF owned_limit IS NOT NULL AND

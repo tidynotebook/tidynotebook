@@ -30,10 +30,12 @@ import { completionRules } from './completion-theme.ts';
 import type { Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { menuSurfaceStyle } from '@tidynotebook/ui';
+import { imageStyle } from './image-view.ts';
 import { linkStyle } from './link-theme.ts';
 import { tableCellRules } from './table-cell-style.ts';
 import { frontMatterStyle } from './front-matter-theme.ts';
 import { forcedQuoteStyle, quoteBarStep, quoteStyle } from './quote-theme.ts';
+import { videoCardStyle, videoCardTouchStyle } from './video-card.ts';
 
 /** A mark of the notation, such as a marker of Markdown or an HTML tag. */
 const quietMark = {
@@ -911,6 +913,7 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       '.cm-np-code-block-bar': {
         paddingBlockStart: 'calc(var(--spacing) * 12)',
       },
+      ...videoCardTouchStyle,
       // The larger table grips leave the text of short header cells editable.
       '.cm-np-table-handle-row': {
         width: 'calc(var(--spacing) * 6)',
@@ -1015,30 +1018,8 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       paddingBlock: 'var(--spacing-note-block)',
     },
     '.cm-np-widget-inline': { display: 'inline' },
-    '.cm-np-widget-image': {
-      maxWidth: '100%',
-      borderRadius: 'var(--radius-md)',
-    },
-    // A picture that the host can open is a button around the picture. It draws
-    // nothing of its own but the pointer that says a click zooms, and the one
-    // focus treatment of the product.
-    '.cm-np-widget-image-open': {
-      display: 'inline-block',
-      maxWidth: '100%',
-      padding: '0',
-      border: '0',
-      font: 'inherit',
-      color: 'inherit',
-      textAlign: 'start',
-      verticalAlign: 'bottom',
-      background: 'transparent',
-      borderRadius: 'var(--radius-md)',
-      cursor: 'zoom-in',
-    },
-    // The picture is a block inside its button, so no line box adds a gap
-    // under it, and the words of a picture that did not load keep the line
-    // height of the note.
-    '.cm-np-widget-image-open > .cm-np-widget-image': { display: 'block' },
+    ...imageStyle,
+    ...videoCardStyle,
     '.cm-np-widget-note': {
       display: 'block',
       margin: '0',

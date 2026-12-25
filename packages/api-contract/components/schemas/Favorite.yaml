@@ -1,4 +1,4 @@
-description: One note or one folder that a member keeps as a favorite.
+description: One note, one folder or one search that a member keeps as a favorite.
 oneOf:
   - type: object
     additionalProperties: false
@@ -25,3 +25,23 @@ oneOf:
         description: The path of the folder, for example Work/Plans.
         minLength: 1
         maxLength: 1024
+  - type: object
+    additionalProperties: false
+    required:
+      - kind
+      - query
+      - name
+    properties:
+      kind:
+        type: string
+        const: search
+      query:
+        type: string
+        description: The search as the member typed it, with no space around it.
+        minLength: 1
+        maxLength: 256
+      name:
+        type: string
+        description: The name that the member gave to the search.
+        minLength: 1
+        maxLength: 256
