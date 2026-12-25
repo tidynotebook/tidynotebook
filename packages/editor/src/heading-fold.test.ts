@@ -1,6 +1,6 @@
 /** Folded sections: what they hide, and when they open by themselves. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import {
   EditorSelection,
   EditorState,
@@ -281,6 +281,22 @@ await test('a change of another person in the hidden text keeps it closed', () =
     const next = remote(beds(), changes);
     assert.equal(shown(next).replace(/\n{3,}/, '\n\n'), bedsFolded);
     assert.equal(foldsOf(next).length, 1);
+  }
+});
+
+await test('a slow parser does not open a section that another person changes', () => {
+  const start = beds();
+  let time = 0;
+  mock.method(Date, 'now', () => (time += 8));
+  try {
+    const end = note.indexOf('Shade') + 5;
+    const next = start.update({
+      changes: { from: note.indexOf('Herbs'), to: end, insert: 'New' },
+      annotations: fromDocument,
+    }).state;
+    assert.equal(foldsOf(next).length, 1);
+  } finally {
+    mock.restoreAll();
   }
 });
 

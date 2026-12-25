@@ -31,7 +31,7 @@ import {
   type DecorationSet,
   type KeyBinding,
 } from '@codemirror/view';
-import type { SyntaxNode } from '@lezer/common';
+import type { SyntaxNode, Tree } from '@lezer/common';
 import { focusOutline } from '@tidynotebook/ui';
 import { isRemoteTransaction } from './document-binding.ts';
 import { headingLevel } from './heading-text.ts';
@@ -134,9 +134,9 @@ function foldAfter(
   const from = newDoc.lineAt(changes.mapPos(section.from, -1)).to;
   let to = changes.mapPos(section.to, isTouched ? 1 : -1);
   if (isTouched) {
-    const below = syntaxTreeAvailable(state, to)
-      ? sectionOnLine(state, from)
-      : null;
+    // The parser stops early after a change when the device is slow.
+    const tree = ensureSyntaxTree(state, to, parseBudget);
+    const below = tree === null ? null : sectionOnLine(state, from, tree);
     if (below === null) return [];
     to = Math.min(to, below.to);
   }
@@ -150,7 +150,8 @@ function isHeadingStill(
 ): boolean {
   if (!syntaxTreeAvailable(state, from))
     return headingLine.test(state.doc.lineAt(from).text);
-  const heading = headingOnLine(state, from);
+  const tree = ensureSyntaxTree(state, from, 0) ?? syntaxTree(state);
+  const heading = headingOnLine(state, from, tree);
   return heading !== null && headingLevel(heading.name) === level;
 }
 
@@ -341,9 +342,10 @@ export function sections(
 function headingOnLine(
   state: EditorState,
   position: number,
+  tree: Tree,
 ): SyntaxNode | null {
   const line = state.doc.lineAt(position);
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1);
+  let node: SyntaxNode | null = tree.resolveInner(line.to, -1);
   while (node !== null && headingLevel(node.name) === 0) node = node.parent;
   return node?.parent?.name === 'Document' ? node : null;
 }
@@ -352,8 +354,9 @@ function headingOnLine(
 export function sectionOnLine(
   state: EditorState,
   position: number,
+  tree: Tree = syntaxTree(state),
 ): FoldedSection | null {
-  const heading = headingOnLine(state, position);
+  const heading = headingOnLine(state, position, tree);
   return heading === null ? null : sectionBelow(state, heading);
 }
 
