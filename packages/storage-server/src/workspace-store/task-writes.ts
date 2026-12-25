@@ -5,10 +5,10 @@ import {
   authorize,
   completeTask,
   completionAdvancedDeadline,
+  completionFields,
   createTask,
   fail,
   floatingTimeAt,
-  hasSteps,
   ok,
   reopenTask,
   replayedOutcome,
@@ -99,28 +99,6 @@ async function editedAfterCompletion(ctx: RepositoryContext, taskId: string) {
     due: edited?.due === true,
     description: edited?.description === true,
   };
-}
-
-/** The fields that a completion or a reopen changed. */
-function completionFields(before: Task, after: Task): readonly string[] {
-  const moved = after.reminders.some(
-    (reminder, index) => reminder !== before.reminders[index],
-  );
-  // A check that was made for the other date must not reach this one, also when
-  // no step had a check.
-  const isDescriptionChanged =
-    before.description !== after.description ||
-    (before.occurrenceId !== after.occurrenceId &&
-      hasSteps(before.description));
-  return [
-    'state',
-    'occurrenceId',
-    ...(moved ? ['reminders'] : []),
-    ...(JSON.stringify(before.due) === JSON.stringify(after.due)
-      ? []
-      : ['due']),
-    ...(isDescriptionChanged ? ['description'] : []),
-  ];
 }
 
 async function nextChange(

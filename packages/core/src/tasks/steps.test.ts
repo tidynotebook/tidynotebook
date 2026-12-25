@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { completeTask } from './complete.ts';
 import { createTask } from './create.ts';
-import { reopenTask } from './lifecycle.ts';
+import { completionFields, reopenTask } from './lifecycle.ts';
 import { checkSteps, hasSteps, uncheckSteps } from './steps.ts';
 
 const description = [
@@ -139,4 +139,90 @@ await test('a box is a step in each list and in a code block', () => {
   assert.ok(hasSteps('```\n- [ ] One\n```'));
   for (const line of ['', 'One', '[ ] One', '- [] One', '- [x]One'])
     assert.ok(!hasSteps(line), line);
+});
+
+function reopen(
+  { task, completion }: ReturnType<typeof complete>,
+  edited?: Parameters<typeof reopenTask>[4],
+) {
+  return reopenTask(task, completion, completion.id, 'owner', edited);
+}
+
+await test('a completion and a reopen give the first text back', () => {
+  const task = example(true, '- [x] One\n- [ ] Two\n- [x] Three');
+  const back = reopen(complete(task));
+  assert.ok(back.kind === 'reopened');
+  assert.equal(back.task.description, task.description);
+  assert.deepEqual(back.task.due, task.due);
+  assert.equal(back.task.occurrenceId, task.occurrenceId);
+});
+
+await test('a new step at the top gets no check of another step', () => {
+  const done = complete(example(true, '- [x] One\n- [ ] Two\n- [x] Three'));
+  const words = '- [ ] Zero\n- [ ] One\n- [ ] Two\n- [ ] Three';
+  const back = reopen(
+    { ...done, task: { ...done.task, description: words } },
+    { description: true },
+  );
+  assert.ok(back.kind === 'reopened');
+  assert.equal(back.task.description, words);
+});
+
+await test('each of two completions keeps its own checks', () => {
+  const first = complete(example(true, '- [x] One\n- [ ] Two'));
+  const second = complete({
+    ...first.task,
+    description: '- [ ] One\n- [x] Two',
+  });
+  assert.deepEqual(first.completion.checkedSteps, [0]);
+  assert.deepEqual(second.completion.checkedSteps, [1]);
+  const back = reopen(second);
+  assert.ok(back.kind === 'reopened');
+  assert.equal(back.task.description, '- [ ] One\n- [x] Two');
+});
+
+await test('the last date of a repeating to-do keeps its checks', () => {
+  const task = example(true);
+  assert.ok(task.repeat);
+  const done = complete({
+    ...task,
+    repeat: { ...task.repeat, until: '2026-11-10' },
+  });
+  assert.equal(done.task.state, 'completed');
+  assert.equal(done.task.description, description);
+  assert.equal(done.completion.checkedSteps, undefined);
+});
+
+await test('a to-do in Trash keeps its open steps and its completion', () => {
+  const done = complete(example(true));
+  const trashed = { ...done.task, trashedAt: '2026-11-10T11:00:00Z' };
+  assert.deepEqual(reopen({ ...done, task: trashed }), {
+    kind: 'refused',
+    reason: 'trashed',
+  });
+});
+
+await test('a new date counts as a change of the steps, also with no check', () => {
+  const fields = (task: ReturnType<typeof example>) => {
+    const done = complete(task);
+    const back = reopen(done);
+    assert.ok(back.kind === 'reopened');
+    return [
+      completionFields(task, done.task),
+      completionFields(done.task, back.task),
+    ].map((names) => names.includes('description'));
+  };
+  assert.deepEqual(fields(example(true)), [true, true]);
+  assert.deepEqual(fields(example(true, '- [ ] One')), [true, true]);
+  assert.deepEqual(fields(example(true, 'Words')), [false, false]);
+  assert.deepEqual(fields(example(false)), [false, false]);
+});
+
+await test('checks that come back on a moved date count as a change', () => {
+  const done = complete(example(true));
+  const moved = { ...done.task, due: { date: '2026-12-01' } };
+  const back = reopen({ ...done, task: moved }, { due: true });
+  assert.ok(back.kind === 'reopened');
+  assert.equal(back.task.occurrenceId, moved.occurrenceId);
+  assert.ok(completionFields(moved, back.task).includes('description'));
 });

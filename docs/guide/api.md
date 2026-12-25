@@ -155,6 +155,9 @@ that you can send. These rules apply to all of them:
     `stale_revision` and changes nothing.
   - A completion uses `occurrenceId`, and it accepts an old `seenRevision`. If
     that occurrence is not open now, the result is `unchanged`.
+  - A completion that moves a to-do to its next date opens its steps again. This
+    counts as a change of `description`. So use the `revision` of the answer for
+    your next edit.
 - **New changes:** `listWorkspaceChanges` gives you what changed since your last
   request. Keep its cursor. A cursor stops after 90 days, and then you get the
   error `410`.

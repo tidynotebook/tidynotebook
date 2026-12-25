@@ -5,7 +5,7 @@ import {
   type TaskCompletion,
 } from './model.ts';
 import { followingOccurrenceId } from './occurrence.ts';
-import { checkSteps, uncheckSteps } from './steps.ts';
+import { checkSteps, hasSteps, uncheckSteps } from './steps.ts';
 
 export { hasSteps, stepLine } from './steps.ts';
 
@@ -95,4 +95,29 @@ export function reopenTask(
       revision: task.revision + 1,
     },
   };
+}
+
+/**
+ * The fields that a completion or a reopen changed. The server compares a late
+ * edit with them.
+ */
+export function completionFields(before: Task, after: Task): readonly string[] {
+  const moved = after.reminders.some(
+    (reminder, index) => reminder !== before.reminders[index],
+  );
+  // A check that was made for the other date must not reach this one, also when
+  // no step had a check.
+  const isDescriptionChanged =
+    before.description !== after.description ||
+    (before.occurrenceId !== after.occurrenceId &&
+      hasSteps(before.description));
+  return [
+    'state',
+    'occurrenceId',
+    ...(moved ? ['reminders'] : []),
+    ...(JSON.stringify(before.due) === JSON.stringify(after.due)
+      ? []
+      : ['due']),
+    ...(isDescriptionChanged ? ['description'] : []),
+  ];
 }
