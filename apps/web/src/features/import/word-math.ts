@@ -1,5 +1,6 @@
 /** The LaTeX of the equations of Word, which a note writes between dollars. */
 import { mathLimits } from '@tidynotebook/markdown';
+import { switched } from './word-styles.ts';
 import { childOf, elementsIn, textOf, type XmlElement } from './xml.ts';
 
 /** A part of an equation that has no sure form in LaTeX. */
@@ -81,6 +82,7 @@ const weights: Readonly<Record<string, string>> = {
 };
 
 function run(element: XmlElement): string {
+  if (switched(childOf(element, 'w:rPr'), 'w:vanish') === true) return '';
   let text = '';
   for (const part of elementsIn(element))
     if (part.name === 'm:t') text += textOf(part);

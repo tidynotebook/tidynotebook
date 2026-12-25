@@ -489,6 +489,24 @@ Not *Equation left out*
   assert.deepEqual(files[0]?.extras, ['some equations']);
 });
 
+await test('equations that touch, and hidden words in one, are right', async () => {
+  const hidden = '<m:r><w:rPr><w:vanish/></w:rPr><m:t>+y</m:t></m:r>';
+  const { texts, files } = await imported(
+    await docx(
+      [
+        `<w:p>${run('a ')}${math(letter('x'))}${math(letter('y'))}${math(letter('z'))}</w:p>`,
+        `<w:p>${run('b ')}${math(letter('x') + hidden)}</w:p>`,
+        `<w:p><m:oMathPara>${run('Law: ')}${math(letter('x'))}</m:oMathPara></w:p>`,
+      ].join(''),
+    ),
+  );
+  assert.equal(
+    texts['Report.md'],
+    'a \\(x\\)\\(y\\)$z$\n\nb $x$\n\nLaw: $x$\n',
+  );
+  assert.deepEqual(files[0]?.extras, ['hidden text']);
+});
+
 const below = (words: string, index: string) =>
   `<m:sSub><m:e>${letter(words)}</m:e><m:sub>${letter(index)}</m:sub></m:sSub>`;
 const matrix = math(
@@ -716,9 +734,11 @@ await test('forms, simple fields, ruby and hidden words have a sign', async () =
         box('<w:default w:val="0"/><w:checked/>'),
         box('<w:default w:val="0"/>'),
         `<w:p>${run('By ')}<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:ddList><w:result w:val="1"/><w:listEntry w:val="car"/><w:listEntry w:val="train"/></w:ddList></w:ffData></w:fldChar></w:r>${field('end')}</w:p>`,
+        `<w:p>${run('At ')}<w:r><w:fldChar w:fldCharType="begin"><w:ffData><w:ddList><w:listEntry w:val="home"/></w:ddList></w:ffData></w:fldChar></w:r>${field('separate')}${run('home')}${field('end')}${run(' now')}</w:p>`,
         `<w:p><w:fldSimple w:instr=' HYPERLINK "https://a.example/" '>${run('page')}</w:fldSimple></w:p>`,
         `<w:p><w:r><w:ruby><w:rubyPr/><w:rt>${run('kanji')}</w:rt><w:rubyBase>${run('漢字')}</w:rubyBase></w:ruby></w:r></w:p>`,
         `<w:p>${run('a')}${run('b', '<w:vanish/>')}<w:r><w:drawing><wp:docPr descr="An arrow"/></w:drawing></w:r></w:p>`,
+        `<w:p>${run('a')}${'<w:r><w:drawing/></w:r>'.repeat(3)}${run('b')}</w:p>`,
       ].join(''),
     ),
   );
@@ -729,11 +749,15 @@ await test('forms, simple fields, ruby and hidden words have a sign', async () =
 
 By train
 
+At home now
+
 [page](https://a.example/)
 
 漢字(kanji)
 
-a*Drawing left out: An arrow*
+a *Drawing left out: An arrow*
+
+a *Drawing left out* b
 `,
   );
   assert.deepEqual(files[0]?.extras, ['hidden text']);

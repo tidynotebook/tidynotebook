@@ -106,7 +106,13 @@ const signs: Readonly<Record<string, string>> = {
 };
 
 /** A field with no end has no result, so its words are the ones of the text. */
-type Field = { code: string; shown: boolean; readonly ends: boolean };
+type Field = {
+  code: string;
+  shown: boolean;
+  readonly ends: boolean;
+  /** The chosen words of a list, for a field that does not show them. */
+  choice?: string | undefined;
+};
 
 /** Word puts a field in a field, but not many, and its code is short. */
 const maxFields = 32;
@@ -141,7 +147,7 @@ const isOn = (value: string | undefined) =>
 /** Whether a header or a box has more than its frame. */
 export function hasContent(element: XmlElement | undefined): boolean {
   return elementsIn(element).some((child) =>
-    child.name === 'w:t'
+    /^[mw]:t$/.test(child.name)
       ? textOf(child).trim() !== ''
       : /^w:(?:drawing|pict|object|sym)$|^m:oMath$/.test(child.name) ||
         hasContent(child),
@@ -456,6 +462,8 @@ export class WordHtml {
     const inField = fields.findLast(({ shown }) => shown)?.code ?? '';
     const [, address] = /^\s*HYPERLINK\s+"([^"]+)"/.exec(inField) ?? [];
     const target = link ?? (isWebAddress(address) ? address : undefined);
+    if (html.trim() !== '')
+      for (const field of fields) if (field.shown) field.choice = undefined;
     this.runs.push({ html, marks, link: target });
   }
 
@@ -512,8 +520,7 @@ export class WordHtml {
     let inside = place;
     if (name === 'w:r') {
       const run = childOf(element, 'w:rPr');
-      if (switched(run, 'w:vanish') === true) {
-        if (hasContent(element)) this.parts.extras.add('hidden text');
+      if (this.isHidden(element)) {
         // The start or the end of a field can stand in hidden text.
         for (const child of partsIn(element))
           if (/^w:(?:fldChar|instrText)$/.test(child.name))
@@ -532,6 +539,18 @@ export class WordHtml {
         };
     }
     for (const child of partsIn(element)) this.inline(child, inside);
+  }
+
+  private isHidden(run: XmlElement): boolean {
+    if (switched(childOf(run, 'w:rPr'), 'w:vanish') !== true) return false;
+    if (hasContent(run)) this.parts.extras.add('hidden text');
+    return true;
+  }
+
+  private findHidden(equation: XmlElement): void {
+    for (const child of elementsIn(equation))
+      if (child.name !== 'm:r') this.findHidden(child);
+      else if (this.isHidden(child)) return;
   }
 
   /** The word, then how to read it. The file has them the other way round. */
@@ -564,13 +583,14 @@ export class WordHtml {
 
   private equations(element: XmlElement, place: Place): void {
     if (element.name === 'm:oMathPara') {
-      const all = elementsIn(element).filter(({ name }) => name === 'm:oMath');
-      for (const [index, one] of all.entries()) {
-        if (index > 0) this.plain('<br>', place);
-        this.equations(one, place);
+      let count = 0;
+      for (const child of elementsIn(element)) {
+        if (child.name === 'm:oMath' && ++count > 1) this.plain('<br>', place);
+        if (child.name !== 'm:oMathParaPr') this.inline(child, place);
       }
       return;
     }
+    this.findHidden(element);
     const latex = latexOf(element);
     if (latex === null) {
       this.parts.extras.add('some equations');
@@ -628,19 +648,19 @@ export class WordHtml {
     const field = this.fields.at(-1);
     if (type === 'begin') {
       if (this.fields.length === maxFields) this.fields.shift();
-      this.fields.push({
-        code: '',
-        shown: false,
-        ends: this.ended.has(element),
-      });
-      this.form(childOf(element, 'w:ffData'), place);
+      const ends = this.ended.has(element);
+      const field: Field = { code: '', shown: false, ends };
+      this.form(childOf(element, 'w:ffData'), place, field);
+      this.fields.push(field);
     }
-    if (type === 'end') this.fields.pop();
-    else if (type === 'separate' && field !== undefined) field.shown = true;
+    if (type === 'end') {
+      const choice = this.fields.pop()?.choice;
+      if (choice !== undefined) this.text(choice, place);
+    } else if (type === 'separate' && field !== undefined) field.shown = true;
   }
 
   /** A box or a choice of a form, whose state is not in the text. */
-  private form(data: XmlElement | undefined, place: Place): void {
+  private form(data: XmlElement | undefined, place: Place, field: Field): void {
     const box = childOf(data, 'w:checkBox');
     if (box !== undefined) {
       const state = childOf(box, 'w:checked') ?? childOf(box, 'w:default');
@@ -653,7 +673,8 @@ export class WordHtml {
     const entry = elementsIn(list)
       .filter(({ name }) => name === 'w:listEntry')
       [Number(chosen)]?.attributes.get('w:val');
-    if (entry !== undefined) this.text(entry, place);
+    if (field.ends) field.choice = entry;
+    else if (entry !== undefined) this.text(entry, place);
   }
 
   private drawing(element: XmlElement, place: Place): void {
@@ -672,7 +693,8 @@ export class WordHtml {
     const [kind] = /chart|diagram/.exec(uri) ?? [];
     const what =
       kind === 'chart' ? 'Chart' : kind === 'diagram' ? 'Diagram' : 'Drawing';
-    this.plain(leftOut(what, words), place);
+    const html = ` ${leftOut(what, words)} `;
+    if (!this.runs.some((run) => run.html === html)) this.plain(html, place);
   }
 }
 

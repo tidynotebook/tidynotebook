@@ -281,7 +281,7 @@ function withEquations(markdown: string, equations: readonly string[]): string {
         const indent = start.replace(/[^>]/g, ' ');
         return `$$\n${indent}${latex}\n${indent}$$`;
       }
-      return hasPrice || /\d/.test(line.charAt(at + sign.length))
+      return hasPrice || /[\d\ue002&]/.test(line.charAt(at + sign.length))
         ? `\\(${latex}\\)`
         : `$${latex}$`;
     });
