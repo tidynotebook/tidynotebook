@@ -22,6 +22,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { alertToneOf } from '@tidynotebook/markdown';
+import { gripPointerQuery } from './editor-theme.ts';
 import { footnoteLabelNode } from './footnote-syntax.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
 import { unspelledNodes } from './spell-check.ts';
@@ -187,7 +188,20 @@ const directedLines = ViewPlugin.fromClass(
   { decorations: (value) => value.decorations },
 );
 
+/**
+ * A line from right to left keeps the room for the grip of a list item and for
+ * the fold arrow at the right, as the column does at the left.
+ */
+const startRoom = EditorView.baseTheme({
+  [`@media ${gripPointerQuery}`]: {
+    '.cm-line[dir="rtl"]': {
+      maxWidth:
+        'min(var(--container-note), 100% - var(--spacing-note-text-grip-edge) + var(--spacing-note-text-edge))',
+    },
+  },
+});
+
 /** Gives each line the direction of its text, for the caret and its keys too. */
 export function textDirection(): Extension {
-  return [EditorView.perLineTextDirection.of(true), directedLines];
+  return [EditorView.perLineTextDirection.of(true), directedLines, startRoom];
 }

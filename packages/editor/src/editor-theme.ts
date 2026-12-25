@@ -1000,12 +1000,6 @@ export function noteSurfaceStyle(): Parameters<typeof EditorView.theme>[0] {
       '.cm-content': {
         paddingInlineStart: 'var(--spacing-note-text-grip-edge)',
       },
-      // A line from right to left starts at the other side of the column, so
-      // it keeps the same room there.
-      '.cm-line[dir="rtl"]': {
-        maxWidth:
-          'min(var(--container-note), 100% - var(--spacing-note-text-grip-edge) + var(--spacing-note-text-edge))',
-      },
     },
     '.cm-np-align-left': { textAlign: 'left' },
     '.cm-np-align-center': { textAlign: 'center' },
