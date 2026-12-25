@@ -406,8 +406,10 @@ export function foldSpec(
   };
 }
 
+const foldActions = ['section', 'all', 'open'] as const;
+
 /** What a person can do with the sections of a note. */
-export type FoldAction = 'section' | 'all' | 'open';
+export type FoldAction = (typeof foldActions)[number];
 
 export function foldActionSpec(
   state: EditorState,
@@ -426,6 +428,15 @@ export function foldActionSpec(
   );
   return around === undefined ? null : foldSpec(state, [around]);
 }
+
+/**
+ * The actions that change something now. A long note that the parser did not
+ * read to its end has all of them, because a wait would hold the palette.
+ */
+export const foldActionsOf = (state: EditorState): readonly FoldAction[] =>
+  syntaxTreeAvailable(state, state.doc.length)
+    ? foldActions.filter((action) => foldActionSpec(state, action) !== null)
+    : foldActions;
 
 /** Folds or opens sections. Says no when there is nothing to do. */
 export function runFoldAction(view: EditorView, action: FoldAction): boolean {

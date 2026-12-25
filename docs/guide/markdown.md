@@ -85,7 +85,8 @@ show the text again.
 
 You can also press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> + <kbd>P</kbd> and choose
 **Fold this section**, **Fold all sections** or **Open all sections**. On a phone,
-use these actions in the search.
+use these actions in the search. An action is in the list only when it changes
+something, so **Fold this section** needs your cursor in a section.
 
 A fold changes only what you see on this device. The text of the note stays the
 same, and a print, a copy and a published page have all of it. A section opens by
