@@ -46,6 +46,7 @@ function fixture(full = false): {
       assert.equal(who, actor);
       return run({
         connectedApps: () => Promise.resolve([]),
+        appChanges: () => Promise.resolve({ changes: [], nextCursor: null }),
         revokeConnectedApp: () => Promise.resolve(false),
         channels: fail,
         apiKeys: async () => held,

@@ -143,19 +143,19 @@
       "rule": "max-lines",
       "file": "apps/server/src/plugins/register.ts",
       "match": "File",
-      "size": 883
+      "size": 881
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/plugins/register.ts",
       "match": "function `registerOperations`",
-      "size": 258
+      "size": 256
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/server/src/routes/accounts.ts",
       "match": "function `createAccountHandlers`",
-      "size": 256
+      "size": 229
     },
     {
       "rule": "max-lines-per-function",
@@ -602,7 +602,7 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/history/history.tsx",
       "match": "File",
-      "size": 879
+      "size": 876
     },
     {
       "rule": "max-lines-per-function",
@@ -841,7 +841,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 869
+      "size": 865
     },
     {
       "rule": "complexity",
@@ -1027,7 +1027,7 @@
       "rule": "max-lines",
       "file": "packages/storage-server/src/schema.ts",
       "match": "File",
-      "size": 1944
+      "size": 1943
     },
     {
       "rule": "max-lines-per-function",
@@ -1075,13 +1075,13 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "async function `writeChangeset`",
-      "size": 399
+      "size": 398
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-server/src/workspace-store/sync-repository.ts",
       "match": "function `syncRepository`",
-      "size": 174
+      "size": 173
     },
     {
       "rule": "complexity",

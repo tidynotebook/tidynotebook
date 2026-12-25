@@ -32,6 +32,7 @@ export const framePages = [
   'trash',
   'published',
   'accounts',
+  'app-changes',
   'attention',
   'share',
   'settings',
@@ -114,6 +115,7 @@ export const pageParents: Readonly<Record<FramePage, FramePage | null>> = {
   trash: null,
   published: null,
   accounts: 'settings',
+  'app-changes': 'settings',
   attention: 'notes',
   share: 'notes',
   settings: 'notes',
@@ -122,10 +124,10 @@ export const pageParents: Readonly<Record<FramePage, FramePage | null>> = {
 
 /**
  * Settings is a modal and not a page (issue 517), so the way up to it opens
- * the modal at Account over the note list.
+ * the modal over the note list, at the section that leads to the page.
  */
-function settingsAddress(home: string): string {
-  return `${home}?settings=account`;
+function settingsAddress(home: string, page: FramePage | null): string {
+  return `${home}?settings=${page === 'app-changes' ? 'api-keys-apps' : 'account'}`;
 }
 
 /** The one back control of a page: where it goes and what it is called. */
@@ -152,7 +154,7 @@ export function backTarget(
         ? { to: home, label: 'Back to your notes' }
         : { to: `${home}/notes/${fileId}`, label: 'Back to the note' };
     case 'settings':
-      return { to: settingsAddress(home), label: 'Back to Settings' };
+      return { to: settingsAddress(home, page), label: 'Back to Settings' };
     default:
       return { to: home, label: 'Back to your notes' };
   }
@@ -196,7 +198,10 @@ export function parentPartOf(
     case 'not-found':
       return null;
     case 'settings':
-      return { label: context.titles.settings, to: settingsAddress(home) };
+      return {
+        label: context.titles.settings,
+        to: settingsAddress(home, page),
+      };
     default:
       return { label: context.titles[parent], to: `${home}/${parent}` };
   }

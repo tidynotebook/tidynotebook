@@ -45,17 +45,27 @@ export type ClockOptions = {
   readonly timeZone?: string | undefined;
 };
 
-/** The calendar day of one instant in one time zone, as `YYYY-MM-DD`. */
-function dayKey(at: number, timeZone: string | undefined): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+/** Reads the calendar day of many instants in one time zone. */
+export function dayReader(
+  timeZone: string | undefined,
+): (at: number) => string {
+  const format = new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(at);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((entry) => entry.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  });
+  return (at) => {
+    const parts = format.formatToParts(at);
+    const part = (type: Intl.DateTimeFormatPartTypes): string =>
+      parts.find((entry) => entry.type === type)?.value ?? '';
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  };
+}
+
+/** The calendar day of one instant in one time zone, as `YYYY-MM-DD`. */
+function dayKey(at: number, timeZone: string | undefined): string {
+  return dayReader(timeZone)(at);
 }
 
 /** The year of one instant in one time zone. */
@@ -97,7 +107,11 @@ function dayLabel(at: number, now: number, options: ClockOptions): string {
 }
 
 /** The time of day of one instant, with or without its seconds. */
-function clockOf(at: number, seconds: boolean, options: ClockOptions): string {
+export function clockOf(
+  at: number,
+  seconds: boolean,
+  options: ClockOptions = {},
+): string {
   return new Intl.DateTimeFormat(options.locale, {
     timeZone: options.timeZone,
     hour: '2-digit',
