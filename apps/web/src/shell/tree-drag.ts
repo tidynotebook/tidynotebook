@@ -2,11 +2,11 @@
  * Dragging a row of the sidebar tree onto a folder.
  *
  * The pointer path and the keyboard path do the same work: a drop runs the
- * rewrite of `folder-moves.ts`, exactly as the Move to dialog and the Rename
+ * rewrite of `plan-move.ts`, exactly as the Move to dialog and the Rename
  * folder dialog do. Nothing is written unless every new path is free, and a
  * refused drop states one cause.
  *
- * The rules are pure and live in `folder-moves.ts`. This hook holds only the
+ * The rules are pure and live in `plan-move.ts`. This hook holds only the
  * state that a pointer gesture needs, so the row handlers stay thin.
  */
 import {
@@ -16,12 +16,15 @@ import {
   type DragEvent as ReactDragEvent,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { planMove, type DragItem, type MoveArea } from '../lib/folder-moves.ts';
+import type { DragItem, MoveArea } from '../lib/folder-moves.ts';
 import { waitsForList } from '../lib/tree-actions.ts';
 import { applyMoves } from '../features/folders/apply-moves.ts';
 
 /** The media type of one dragged row. It stays inside this application. */
 const dragMediaType = 'application/x-tidynotebook-tree';
+
+/** The rules of a drop. They load when the first drag starts. */
+let rules: typeof import('../lib/plan-move.ts') | null = null;
 
 /** What every row of the tree needs to take part in a drag. */
 export type TreeDrag = {
@@ -84,6 +87,12 @@ export function useTreeDrag({
       setProblem(null);
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData(dragMediaType, JSON.stringify(next));
+      void import('../lib/plan-move.ts').then(
+        (loaded) => {
+          rules = loaded;
+        },
+        () => setProblem('Rows cannot move now. Reload the page.'),
+      );
     },
     [],
   );
@@ -97,9 +106,13 @@ export function useTreeDrag({
   const accepts = useCallback(
     (folder: string): boolean => {
       const current = dragged.current;
-      if (current === null || waitsForList('move', current, complete))
+      if (
+        rules === null ||
+        current === null ||
+        waitsForList('move', current, complete)
+      )
         return false;
-      const outcome = planMove(current, folder, area, emptyFolders);
+      const outcome = rules.planMove(current, folder, area, emptyFolders);
       return outcome.plan !== null;
     },
     [area, complete, emptyFolders],
@@ -109,8 +122,8 @@ export function useTreeDrag({
     (folder: string): void => {
       const current = dragged.current;
       end();
-      if (current === null) return;
-      const outcome = planMove(current, folder, area, emptyFolders);
+      if (rules === null || current === null) return;
+      const outcome = rules.planMove(current, folder, area, emptyFolders);
       if (outcome.problem !== null) {
         setProblem(outcome.problem);
         return;

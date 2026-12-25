@@ -45,11 +45,8 @@ import {
   createFolderReveal,
   type CreateFolderReveal,
 } from './created-folder-reveal.ts';
-import {
-  planMove,
-  type DragItem,
-  type MoveArea,
-} from '../../lib/folder-moves.ts';
+import type { DragItem, MoveArea } from '../../lib/folder-moves.ts';
+import { planMove } from '../../lib/plan-move.ts';
 import { childFolderPath, isInsideFolder } from '../../lib/folder-selection.ts';
 import {
   baseNameOf,
