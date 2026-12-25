@@ -1,6 +1,5 @@
 /** Writes the ZIP archive that the import sends to the server. */
-import { maxExpansionRatio } from '@tidynotebook/core';
-import { crc32 } from './crc32.ts';
+import { crc32, maxExpansionRatio } from '@tidynotebook/core';
 
 /** The content of one file, packed as a ZIP archive holds it. */
 export type PackedFile = {

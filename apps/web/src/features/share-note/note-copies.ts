@@ -13,6 +13,7 @@ import {
   themeProperties,
 } from '@tidynotebook/ui';
 import type { LocalStore } from '@tidynotebook/sync';
+import { cleanPictureBlob } from '../../lib/clean-picture.ts';
 import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import { readerPathPrefix } from '../../lib/reader-path.ts';
 import { pictureRevision } from '../editor/attachment-reader.ts';
@@ -109,7 +110,7 @@ export async function noteHtmlFile(
         signal: pictureSignal,
       });
       if (data === undefined) throw new Error('The picture did not load.');
-      return data;
+      return cleanPictureBlob(data);
     }),
   );
   signal.throwIfAborted();
