@@ -333,7 +333,10 @@ export function createNoteRefresh(
   given: Partial<NoteRefreshLimits> = {},
 ): NoteRefresh {
   const limits = { ...defaultLimits, ...given };
-  const nextCheck = new Map<string, number>();
+  const nextChecks = new Map<
+    string,
+    { readonly use: number; readonly found: number }
+  >();
   let nextReport = 0;
   const report = () => {
     const now = performance.now();
@@ -351,12 +354,19 @@ export function createNoteRefresh(
       // can only read does not take the place of the other one.
       const kind = granted.includes('write') ? 'notes' : 'notes-read';
       const check = `${kind}:${workspaceId}`;
-      const sooner = found ? limits.againMs - limits.retryMs : 0;
-      if ((nextCheck.get(check) ?? 0) - sooner > performance.now())
+      const next = nextChecks.get(check);
+      if (
+        next !== undefined &&
+        (found ? next.found : next.use) > performance.now()
+      )
         return undefined;
       const checkIn = (ms: number) => {
-        if (nextCheck.size >= rememberedChecks) nextCheck.clear();
-        nextCheck.set(check, performance.now() + ms);
+        if (nextChecks.size >= rememberedChecks) nextChecks.clear();
+        const now = performance.now();
+        nextChecks.set(check, {
+          use: now + ms,
+          found: now + Math.min(ms, limits.retryMs),
+        });
       };
       const ended = turns.join(kind, workspaceId, limits.waiting, () => {
         let after = firstFile;

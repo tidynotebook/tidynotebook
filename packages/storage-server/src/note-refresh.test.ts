@@ -288,6 +288,7 @@ void test('a short error of the database is reported, and the read goes on soon'
   await server.refreshNotes(actor, workspaceId);
   assert.equal(server.faults(), 1);
   assert.equal(server.refreshNotes(actor, workspaceId), undefined);
+  assert.equal(server.refreshNotes(actor, workspaceId, true), undefined);
   lost = false;
   await pause(60);
   await server.refreshNotes(actor, workspaceId);

@@ -6,11 +6,6 @@
  */
 const restMs = 10_000;
 
-/** How long the pages of one search come from the same kind of search. */
-const sameAnswerMs = 60_000;
-
-const mostAnswers = 1_000;
-
 /**
  * How many searches by words run at the same time. Each one needs much of the
  * processor of the database, so more of them would make the saves slow.
@@ -18,15 +13,43 @@ const mostAnswers = 1_000;
 const mostAtOnce = 4;
 let running = 0;
 
-/** Takes a place for a search by words. A `next` page always gets one. */
-export function startWords(next: boolean): boolean {
-  if (!next && running >= mostAtOnce) return false;
-  running += 1;
-  return true;
+/**
+ * A search that waits for a place holds a connection to the database, so only
+ * two of them wait, and the saves keep connections for themselves.
+ */
+const mostWaiting = 2;
+const waitMs = 500;
+const waiting = new Set<() => void>();
+
+/** Takes a place for a search by words. A `patient` search waits for one. */
+export async function startWords(patient: boolean): Promise<boolean> {
+  if (running < mostAtOnce) {
+    running += 1;
+    return true;
+  }
+  if (!patient || waiting.size >= mostWaiting) return false;
+  return new Promise((resolve) => {
+    const start = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      waiting.delete(start);
+      resolve(false);
+    }, waitMs);
+    waiting.add(start);
+  });
 }
 
+/** Gives a place back, or gives it to the search that waits longest. */
 export function endWords(): void {
-  running -= 1;
+  const [next] = waiting;
+  if (next === undefined) {
+    running -= 1;
+    return;
+  }
+  waiting.delete(next);
+  next();
 }
 
 /** The workspaces that rest, each with the end of its rest. */
@@ -58,37 +81,3 @@ export const takeMarks = (workspaceId: string) => ({
   stopped: stopped.delete(workspaceId),
   stale: stale.delete(workspaceId),
 });
-
-/** The two kinds of search: by the words of the notes, or the text index. */
-export type SearchKind = 'words' | 'text';
-
-const answers = new Map<string, { kind: SearchKind; end: number }>();
-
-const keyOf = (workspaceId: string, query: string, limit: number): string =>
-  `${workspaceId} ${String(limit)} ${query}`;
-
-/** The kind of search that answered this query a moment ago. */
-export function lastKind(
-  workspaceId: string,
-  query: string,
-  limit: number,
-): SearchKind | null {
-  const answer = answers.get(keyOf(workspaceId, query, limit));
-  return answer !== undefined && performance.now() < answer.end
-    ? answer.kind
-    : null;
-}
-
-export function rememberKind(
-  workspaceId: string,
-  query: string,
-  limit: number,
-  kind: SearchKind,
-): void {
-  if (lastKind(workspaceId, query, limit) === kind) return;
-  if (answers.size >= mostAnswers) answers.clear();
-  answers.set(keyOf(workspaceId, query, limit), {
-    kind,
-    end: performance.now() + sameAnswerMs,
-  });
-}

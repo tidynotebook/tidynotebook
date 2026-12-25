@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { setTimeout as pause } from 'node:timers/promises';
 import {
-  defaultSearchLimit,
+  maxSearchLimit,
   searchFiles,
   type Actor,
   type SearchHit,
@@ -15,7 +16,6 @@ import { searchNotes } from './note-search.ts';
 import { openPool } from './pool.ts';
 import {
   endWords,
-  lastKind,
   markStopped,
   startWords,
   takeMarks,
@@ -45,12 +45,20 @@ async function openWorkspace(texts: Readonly<Record<string, string>>) {
   const actor = actorOf(account, workspaceId, 'owner');
   for (const [path, text] of Object.entries(texts))
     await writeNote(store, actor, workspaceId, path, text);
-  const found = async (query: string, by = actor): Promise<string[]> =>
-    valueOf(await searchFiles(store, by, workspaceId, query)).map(({ path }) =>
-      path.replace(/^.*\/|\.md$/g, ''),
+  const found = async (
+    query: string,
+    limit: number | null = null,
+    by = actor,
+  ): Promise<string[]> =>
+    valueOf(await searchFiles(store, by, workspaceId, query, limit)).map(
+      ({ path }) => path.replace(/^.*\/|\.md$/g, ''),
     );
   return { account, actor, workspaceId, found };
 }
+
+/** The answers to `count` searches that ask for a place and do not wait. */
+const takePlaces = (count: number): Promise<boolean[]> =>
+  Promise.all(Array.from({ length: count }, () => startWords(false)));
 
 type Statement = string | { readonly text: string };
 
@@ -206,7 +214,7 @@ void test('a search reads only the live notes of a workspace of the person', asy
   assert.deepEqual(await searchWith(other.actor, workspaceId, 'harbour'), []);
   await addMember(database, workspaceId, other.account, 'viewer');
   const viewer = actorOf(other.account, workspaceId, 'viewer');
-  assert.deepEqual(await found('harbour', viewer), ['a']);
+  assert.deepEqual(await found('harbour', null, viewer), ['a']);
   assert.notEqual(account.accountId, other.account.accountId);
 });
 
@@ -319,29 +327,54 @@ void test('the filters work while the text index answers', async () => {
   assert.deepEqual(await names('oven after:2999-01-01'), []);
 });
 
-void test('the pages of one search come from the same kind of search', async () => {
+void test('a workspace that rests gets no search by words, also for the same query again', async () => {
   const { workspaceId, found } = await openWorkspace({
     'a.md': 'The harbour.',
-    'b.md': 'A lighthouse.',
   });
   // Only the search by words finds the typing error.
-  assert.deepEqual(await found('harbuor'), ['a']);
+  assert.deepEqual(await found('harbuor', maxSearchLimit), ['a']);
   markStopped(workspaceId);
-  assert.deepEqual(await found('harbuor'), ['a']);
-  assert.deepEqual(await found('lighthuose'), []);
-  assert.equal(lastKind(workspaceId, 'lighthuose', defaultSearchLimit), 'text');
+  assert.deepEqual(await found('harbuor', maxSearchLimit), []);
 });
 
-void test('many searches at the same time leave the words to the first ones', async () => {
+void test('the same query again takes one of the four places too', async () => {
   const { found } = await openWorkspace({ 'a.md': 'The harbour.' });
   assert.deepEqual(await found('harbuor'), ['a']);
-  const places = Array.from({ length: 5 }, () => startWords(false));
+  assert.deepEqual(await found('harbuor', maxSearchLimit), ['a']);
+  const places = await takePlaces(5);
   assert.deepEqual(places, [true, true, true, true, false]);
-  assert.deepEqual(await found('habrour'), []);
-  // The next page of a search comes from the same kind of search.
-  assert.deepEqual(await found('harbuor'), ['a']);
+  assert.deepEqual(await found('harbuor'), []);
+  assert.deepEqual(await found('harbuor', maxSearchLimit), []);
   for (const place of places) if (place) endWords();
-  assert.deepEqual(await found('harbor'), ['a']);
+});
+
+void test('an answer of the text index does not stay after the busy moment', async () => {
+  const { found } = await openWorkspace({
+    'Harbour.md': 'Some ships.',
+    'Work/Target.md': 'The plan of the year.',
+  });
+  const places = await takePlaces(4);
+  assert.deepEqual(await found('harbuor'), []);
+  for (const place of places) if (place) endWords();
+  assert.deepEqual(await found('harbuor'), ['Harbour']);
+});
+
+void test('a search that must be complete waits for a place', async () => {
+  const { found } = await openWorkspace({
+    'Work/a.md': 'The harbour.',
+  });
+  const places = await takePlaces(4);
+  const filtered = found('harbuor in:/Work');
+  const all = found('harbuor', maxSearchLimit);
+  await pause(50);
+  assert.deepEqual(await takePlaces(1), [false]);
+  endWords();
+  assert.deepEqual(await Promise.all([filtered, all]), [['a'], ['a']]);
+  for (const place of places.slice(1)) if (place) endWords();
+  // Each place is free again.
+  const again = await takePlaces(5);
+  assert.deepEqual(again, [true, true, true, true, false]);
+  for (const place of again) if (place) endWords();
 });
 
 void test('a failure of the search names no word', async () => {

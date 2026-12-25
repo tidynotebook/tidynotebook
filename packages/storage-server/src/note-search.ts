@@ -446,9 +446,8 @@ const searchTimeMs = 600;
  *
  * It answers `null` when a live note has no words yet, and when the database
  * needs too much time or needed it a moment ago. The caller then uses the text
- * index. With `awake`, a workspace that rests gets the search too. The savepoint
- * keeps the transaction open after a time limit, and brings the limit of the
- * transaction back.
+ * index. The savepoint keeps the transaction open after a time limit, and brings
+ * the limit of the transaction back.
  */
 export async function searchNotes(
   client: pg.PoolClient,
@@ -456,9 +455,8 @@ export async function searchNotes(
   query: string,
   limit: number,
   now = Date.now(),
-  awake = false,
 ): Promise<readonly SearchHit[] | null> {
-  if (!awake && rests(workspaceId)) return null;
+  if (rests(workspaceId)) return null;
   await queryBatch(client, [
     'savepoint note_search',
     localTimeoutStatement({ statementTimeoutMs: searchTimeMs }),

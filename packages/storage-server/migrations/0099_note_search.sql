@@ -123,7 +123,7 @@ BEGIN
     IF step = 'other' THEN
       FOR at IN 1 .. cardinality(p_ranks) LOOP
         IF cardinality(p_ranks) > 1 THEN
-          EXECUTE format('SELECT count(*) FROM public.note_terms t WHERE t.workspace_id = $1 AND t.terms @@ %L::tsquery', p_match[at])
+          EXECUTE format('SELECT count(*) FROM public.note_terms t WHERE t.workspace_id = $1 AND t.terms @@ %L::tsquery AND EXISTS (SELECT FROM public.files f WHERE f.workspace_id = $1 AND f.id = t.file_id AND NOT f.deleted)', p_match[at])
             INTO count USING p_workspace_id;
         END IF;
         counts := counts || count;

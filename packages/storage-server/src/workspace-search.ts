@@ -3,8 +3,9 @@
  * device, or with the text index when that search cannot answer in time or when
  * many of them run.
  *
- * A caller reads the pages of a search with the same query again and again. So
- * the kind of search that gave the first page gives the next ones too.
+ * The text index finds no typing error, and it gives only its best notes to
+ * the filters. So a search that must be complete waits a short time for its
+ * place among the searches by words.
  */
 import type pg from 'pg';
 import {
@@ -17,12 +18,7 @@ import {
 import { splitExcerpt } from './excerpt.ts';
 import { searchNotes } from './note-search.ts';
 import { conditionsOf } from './search-conditions.ts';
-import {
-  endWords,
-  lastKind,
-  rememberKind,
-  startWords,
-} from './search-state.ts';
+import { endWords, rests, startWords } from './search-state.ts';
 import { wholeWordsPattern } from './text-patterns.ts';
 
 /** Reads the words and the filters of a query, with the days of the person. */
@@ -132,6 +128,13 @@ async function searchTexts(
   return hits.filter(({ fileId }) => passing.has(fileId)).slice(0, limit);
 }
 
+/**
+ * Whether a caller takes the answer as complete: a search with a filter, and
+ * one for the most notes, from which `search_notes` reads each of its pages.
+ */
+const mustBeComplete = (query: string, limit: number, now: number): boolean =>
+  limit >= maxSearchLimit || readFilters(query, now).filters.length > 0;
+
 export async function searchWorkspace(
   client: pg.PoolClient,
   workspaceId: string,
@@ -139,15 +142,15 @@ export async function searchWorkspace(
   limit: number,
   now = Date.now(),
 ): Promise<readonly SearchHit[]> {
-  const last = lastKind(workspaceId, query, limit);
-  const next = last === 'words';
   let found: readonly SearchHit[] | null = null;
-  if (last !== 'text' && startWords(next))
+  if (
+    !rests(workspaceId) &&
+    (await startWords(mustBeComplete(query, limit, now)))
+  )
     try {
-      found = await searchNotes(client, workspaceId, query, limit, now, next);
+      found = await searchNotes(client, workspaceId, query, limit, now);
     } finally {
       endWords();
     }
-  rememberKind(workspaceId, query, limit, found === null ? 'text' : 'words');
   return found ?? searchTexts(client, workspaceId, query, limit, now);
 }
