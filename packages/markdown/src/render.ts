@@ -83,6 +83,7 @@ import { linearHandlers } from './linear-handlers.ts';
 import { createMarkdownProcessor, parseMarkdown } from './parse.ts';
 import { renderMath } from './math.ts';
 import { sizedImageText } from './image-size.ts';
+import { videoCard } from './video-link.ts';
 import { allowsExternalImage, classifyUrl, sanitizeSchema } from './policy.ts';
 import {
   taskMarkAttributes,
@@ -93,7 +94,7 @@ import {
 /** Builds a text-only HTML element. */
 function textElement(
   tagName: string,
-  properties: Record<string, string>,
+  properties: Element['properties'],
   value: string,
 ): Element {
   return {
@@ -219,7 +220,7 @@ function codeBlock(node: Code): Element {
       label === null
         ? [pre]
         : [
-            textElement('figcaption', { className: codeLabelClass }, label),
+            textElement('figcaption', { className: [codeLabelClass] }, label),
             pre,
           ],
   };
@@ -235,7 +236,7 @@ function stringProperty(node: Element, name: string): string | null {
 function replaceWith(
   node: Element,
   tagName: string,
-  properties: Record<string, string>,
+  properties: Element['properties'],
   children: ElementContent[],
 ): void {
   node.tagName = tagName;
@@ -316,6 +317,94 @@ function namespacedFragment(href: string, namespaced: boolean): string {
   return namespaced ? `#${raw}` : `#user-content-${raw}`;
 }
 
+/** Turns an image element whose source is a video into the card of it. */
+function drawVideoCard(node: Element): boolean {
+  const { alt } = sizedImageText(stringProperty(node, 'alt') ?? '');
+  const card = videoCard(stringProperty(node, 'src') ?? '', alt);
+  if (card === null) return false;
+  const title = stringProperty(node, 'title');
+  replaceWith(node, 'span', { className: ['notes-video'] }, [
+    textElement('span', { className: ['notes-video-title'] }, card.title),
+    // The space keeps the two texts apart where no style reaches the card.
+    { type: 'text', value: ' ' },
+    textElement(
+      'a',
+      {
+        href: card.href,
+        ariaLabel: card.label,
+        rel: ['noopener', 'noreferrer'],
+        ...(title === null ? {} : { title }),
+      },
+      card.action,
+    ),
+  ]);
+  return true;
+}
+
+/** Keeps the words of each video in a link, because a link holds no link. */
+function nameLinkedVideos(link: Element): void {
+  visit(link, 'element', (node) => {
+    if (node.tagName !== 'img') return;
+    const { alt } = sizedImageText(stringProperty(node, 'alt') ?? '');
+    const card = videoCard(stringProperty(node, 'src') ?? '', alt);
+    if (card !== null)
+      replaceWith(node, 'span', {}, [{ type: 'text', value: card.title }]);
+  });
+}
+
+/** Applies the URL policy to one image element. */
+function applyImagePolicy(node: Element, options: RenderMarkdownOptions): void {
+  if (drawVideoCard(node)) return;
+  const source = stringProperty(node, 'src');
+  const { alt, width } = sizedImageText(stringProperty(node, 'alt') ?? '');
+  const title = stringProperty(node, 'title');
+  const shown = {
+    alt,
+    ...(title === null ? {} : { title }),
+    ...(width === null ? {} : { width }),
+  };
+  const target =
+    source === null
+      ? { kind: 'blocked' as const }
+      : classifyUrl(source, options.sourcePath);
+  if (target.kind === 'attachment' || target.kind === 'relative') {
+    const key = target.kind === 'attachment' ? target.id : target.path;
+    // A resolver that answers nothing states that this surface serves no
+    // bytes for that reference, so the picture becomes its own text.
+    const src =
+      options.attachmentHref === undefined
+        ? target.href
+        : options.attachmentHref(key);
+    if (src === null) {
+      replaceWith(node, 'span', { dataBlocked: 'image' }, [
+        { type: 'text', value: alt },
+      ]);
+      return;
+    }
+    node.properties = { src, ...shown };
+    return;
+  }
+  // An external picture is content, so it renders as a picture. The
+  // sanitizer keeps `http` and `https` on an image source and nothing else,
+  // and an image element runs no script, so the cost is the request that
+  // the reader makes to the host of the picture.
+  if (target.kind === 'external' && allowsExternalImage(target.href)) {
+    // The referrer never leaves with the request, so the host of the
+    // picture learns that somebody asked for it and never which note
+    // holds it. The picture loads when the reader reaches it.
+    node.properties = {
+      src: target.href,
+      ...shown,
+      loading: 'lazy',
+      referrerPolicy: 'no-referrer',
+    };
+    return;
+  }
+  replaceWith(node, 'span', { dataBlocked: 'image' }, [
+    { type: 'text', value: alt },
+  ]);
+}
+
 /**
  * Applies the URL policy to every link and image in the HTML tree.
  *
@@ -327,98 +416,52 @@ function namespacedFragment(href: string, namespaced: boolean): string {
 function applyUrlPolicy(options: RenderMarkdownOptions = {}) {
   return (tree: HastRoot): undefined => {
     visit(tree, 'element', (node) => {
-      if (node.tagName === 'a') {
-        if (isFootnoteLink(node)) return;
-        const href = stringProperty(node, 'href');
-        const target =
-          href === null
-            ? { kind: 'blocked' as const }
-            : classifyUrl(href, options.sourcePath);
-        if (target.kind === 'blocked') {
+      if (node.tagName === 'img') {
+        applyImagePolicy(node, options);
+        return SKIP;
+      }
+      if (node.tagName !== 'a') return;
+      if (isFootnoteLink(node)) return;
+      nameLinkedVideos(node);
+      const href = stringProperty(node, 'href');
+      const target =
+        href === null
+          ? { kind: 'blocked' as const }
+          : classifyUrl(href, options.sourcePath);
+      if (target.kind === 'blocked') {
+        replaceWith(node, 'span', { dataBlocked: 'link' }, node.children);
+        return;
+      }
+      // A title is author text that the serializer escapes, so it is kept:
+      // dropping it would lose content that a reader can see on hover.
+      // An external destination opens outside the application, so it never
+      // gets a window handle back. A `target` attribute is never emitted.
+      const title = stringProperty(node, 'title');
+      const rest = title === null ? {} : { title };
+      // A surface that opens some notes and not others decides every link
+      // between two notes. A note that it does not open, and a portable
+      // destination that names no note at all, both lose the address here
+      // rather than keeping one that this surface cannot serve.
+      if (
+        options.noteHref !== undefined &&
+        (target.kind === 'note' || target.kind === 'relative')
+      ) {
+        const resolved = options.noteHref({
+          id: target.kind === 'note' ? target.id : null,
+          path: target.kind === 'relative' ? target.path : null,
+          fragment: namespacedFragment(target.href, target.kind === 'note'),
+        });
+        if (resolved === null) {
           replaceWith(node, 'span', { dataBlocked: 'link' }, node.children);
           return;
         }
-        // A title is author text that the serializer escapes, so it is kept:
-        // dropping it would lose content that a reader can see on hover.
-        // An external destination opens outside the application, so it never
-        // gets a window handle back. A `target` attribute is never emitted.
-        const title = stringProperty(node, 'title');
-        const rest = title === null ? {} : { title };
-        // A surface that opens some notes and not others decides every link
-        // between two notes. A note that it does not open, and a portable
-        // destination that names no note at all, both lose the address here
-        // rather than keeping one that this surface cannot serve.
-        if (
-          options.noteHref !== undefined &&
-          (target.kind === 'note' || target.kind === 'relative')
-        ) {
-          const resolved = options.noteHref({
-            id: target.kind === 'note' ? target.id : null,
-            path: target.kind === 'relative' ? target.path : null,
-            fragment: namespacedFragment(target.href, target.kind === 'note'),
-          });
-          if (resolved === null) {
-            replaceWith(node, 'span', { dataBlocked: 'link' }, node.children);
-            return;
-          }
-          node.properties = { href: resolved, ...rest };
-          return;
-        }
-        node.properties =
-          target.kind === 'external'
-            ? { href: target.href, ...rest, rel: ['noopener', 'noreferrer'] }
-            : { href: target.href, ...rest };
+        node.properties = { href: resolved, ...rest };
         return;
       }
-      if (node.tagName !== 'img') return;
-      const source = stringProperty(node, 'src');
-      const { alt, width } = sizedImageText(stringProperty(node, 'alt') ?? '');
-      const title = stringProperty(node, 'title');
-      const shown = {
-        alt,
-        ...(title === null ? {} : { title }),
-        ...(width === null ? {} : { width }),
-      };
-      const target =
-        source === null
-          ? { kind: 'blocked' as const }
-          : classifyUrl(source, options.sourcePath);
-      if (target.kind === 'attachment' || target.kind === 'relative') {
-        const key = target.kind === 'attachment' ? target.id : target.path;
-        // A resolver that answers nothing states that this surface serves no
-        // bytes for that reference, so the picture becomes its own text.
-        const src =
-          options.attachmentHref === undefined
-            ? target.href
-            : options.attachmentHref(key);
-        if (src === null) {
-          replaceWith(node, 'span', { dataBlocked: 'image' }, [
-            { type: 'text', value: alt },
-          ]);
-          return;
-        }
-        node.properties = { src, ...shown };
-        return;
-      }
-      // An external picture is content, so it renders as a picture. The
-      // sanitizer keeps `http` and `https` on an image source and nothing else,
-      // and an image element runs no script, so the cost is the request that
-      // the reader makes to the host of the picture.
-      if (target.kind === 'external' && allowsExternalImage(target.href)) {
-        // The referrer never leaves with the request, so the host of the
-        // picture learns that somebody asked for it and never which note
-        // holds it. The picture loads when the reader reaches it.
-        node.properties = {
-          src: target.href,
-          ...shown,
-          loading: 'lazy',
-          referrerPolicy: 'no-referrer',
-        };
-        return;
-      }
-      replaceWith(node, 'span', { dataBlocked: 'image' }, [
-        { type: 'text', value: alt },
-      ]);
+      node.properties =
+        target.kind === 'external'
+          ? { href: target.href, ...rest, rel: ['noopener', 'noreferrer'] }
+          : { href: target.href, ...rest };
     });
   };
 }
@@ -518,7 +561,11 @@ function applyAlerts() {
           ? node.children.filter((child) => child !== first)
           : node.children;
       node.children = [
-        textElement('p', { className: 'notes-alert-title' }, alertTitle(tone)),
+        textElement(
+          'p',
+          { className: ['notes-alert-title'] },
+          alertTitle(tone),
+        ),
         ...body,
       ];
     });

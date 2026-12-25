@@ -829,7 +829,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/editor/src/editor-theme.ts",
       "match": "function `noteSurfaceStyle`",
-      "size": 549
+      "size": 534
     },
     {
       "rule": "max-lines-per-function",
@@ -877,7 +877,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/widgets.ts",
       "match": "File",
-      "size": 878
+      "size": 876
     },
     {
       "rule": "max-lines-per-function",
