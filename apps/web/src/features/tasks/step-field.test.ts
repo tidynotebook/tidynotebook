@@ -73,7 +73,7 @@ function setUp(first: string) {
       turns = next.turns ?? turns;
     },
     /** Another device writes the description, and the page shows it. */
-    sync(next: string) {
+    sync: (next: string) => {
       description = next;
       render();
     },
