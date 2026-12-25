@@ -416,34 +416,45 @@ void test('the work of an offline device merges with a rename and with its undo'
 });
 
 void test('text that was typed offline beside a tag stays beside it', async () => {
-  const texts = Array.from({ length: 30 }, () => 'Read #area, today');
-  const {
-    start,
-    run,
-    texts: read,
-    notes,
-    actor,
-    workspaceId,
-  } = await open(texts);
-  const old = await Promise.all(
-    notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
-  );
-  await start('area', 'field');
-  await run('rename');
-  for (const [index, note] of notes.entries())
-    await editNote(
+  for (const [from, to] of [
+    ['area', 'field'],
+    ['a', 'b'],
+  ] as const) {
+    const texts = Array.from({ length: 15 }, () => `Read #${from}, today`);
+    const {
+      start,
+      run,
+      texts: read,
+      notes,
       actor,
       workspaceId,
-      note,
-      [
-        { offset: 5, length: 0, text: 'the ' },
-        { offset: 10, length: 0, text: ' now' },
-      ],
-      old[index],
+    } = await open(texts);
+    const old = await Promise.all(
+      notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
     );
-  assert.deepEqual([...new Set(await read())], ['Read the #field now, today']);
-  assert.equal((await run('undo')).undone, 30);
-  assert.deepEqual([...new Set(await read())], ['Read the #area now, today']);
+    await start(from, to);
+    await run('rename');
+    for (const [index, note] of notes.entries())
+      await editNote(
+        actor,
+        workspaceId,
+        note,
+        [
+          { offset: 5, length: 0, text: 'the ' },
+          { offset: 6 + from.length, length: 0, text: ' now' },
+        ],
+        old[index],
+      );
+    assert.deepEqual(
+      [...new Set(await read())],
+      [`Read the #${to} now, today`],
+    );
+    assert.equal((await run('undo')).undone, 15);
+    assert.deepEqual(
+      [...new Set(await read())],
+      [`Read the #${from} now, today`],
+    );
+  }
 });
 
 void test('a note with more tags than the index holds, or many places, changes too', async () => {
@@ -495,6 +506,7 @@ void test('the preview counts the places and names the notes that stay', async (
       exists: true,
       notes: 2,
       places: 3,
+      read: 2,
       left: 0,
       examples: [`#field/${long}`, 'A line with #field and #field'],
       exceptions: [],

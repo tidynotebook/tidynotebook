@@ -4201,6 +4201,10 @@ export type TagRenamePreview = {
      */
     readonly places: number;
     /**
+     * Notes that this page read. With left of the first page, this is the number of notes that the rename reads.
+     */
+    readonly read: number;
+    /**
      * Notes that later pages read.
      */
     readonly left: number;

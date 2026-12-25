@@ -2579,7 +2579,7 @@ export const listTaggedNotes = <ThrowOnError extends boolean = false>(options: O
 /**
  * Show what the rename of a tag would change.
  *
- * Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null.
+ * Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null. A rename can start before that: it follows the same rules, and lists each note that it does not change.
  */
 export const previewTagRename = <ThrowOnError extends boolean = false>(options: Options<PreviewTagRenameData, ThrowOnError>): RequestResult<PreviewTagRenameResponses, PreviewTagRenameErrors, ThrowOnError> => (options.client ?? client).get<PreviewTagRenameResponses, PreviewTagRenameErrors, ThrowOnError>({
     security: [{

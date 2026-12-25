@@ -8914,7 +8914,7 @@
       "get": {
         "operationId": "previewTagRename",
         "summary": "Show what the rename of a tag would change.",
-        "description": "Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null.",
+        "description": "Tries the rename on some notes and saves nothing. A note with 200 tags or more is read too, because the tag index does not hold all its tags. To read all notes, pass nextCursor as cursor until it is null. A rename can start before that: it follows the same rules, and lists each note that it does not change.",
         "tags": [
           "files"
         ],
@@ -23162,6 +23162,7 @@
           "exists",
           "notes",
           "places",
+          "read",
           "left",
           "examples",
           "exceptions",
@@ -23191,6 +23192,12 @@
             "minimum": 0,
             "description": "Places that would change in these notes."
           },
+          "read": {
+            "type": "integer",
+            "readOnly": true,
+            "minimum": 0,
+            "description": "Notes that this page read. With left of the first page, this is the number of notes that the rename reads."
+          },
           "left": {
             "type": "integer",
             "readOnly": true,
@@ -23208,7 +23215,7 @@
           "exceptions": {
             "type": "array",
             "readOnly": true,
-            "maxItems": 50,
+            "maxItems": 100,
             "items": {
               "$ref": "#/components/schemas/TagRenameNote"
             }

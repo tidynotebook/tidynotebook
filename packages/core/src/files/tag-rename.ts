@@ -190,6 +190,9 @@ const attempts = 3;
 const editsAtOnce = 100;
 const mostEdits = 1000;
 const mostExamples = 3;
+const notesPerPreview = 100;
+/** The documents that a preview holds in memory at the same time. */
+const documentsAtOnce = 10;
 
 const writing = { workload: 'changeset' } as const satisfies TransactOptions;
 
@@ -208,26 +211,29 @@ type LiveNote = {
   readonly document: StoredDocument;
 };
 
-/** A live note with its document, or `null` when it is not live now. */
-async function readNote(
+/** The notes among these that are live now, with their documents. */
+function readNotes(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
-  fileId: string,
-): Promise<Result<LiveNote | null>> {
-  return store.transact<Result<LiveNote | null>>(
+  fileIds: readonly string[],
+): Promise<Result<ReadonlyMap<string, LiveNote>>> {
+  return store.transact<Result<ReadonlyMap<string, LiveNote>>>(
     actor,
     workspaceId,
     async (tx) => {
       const permitted = await permitRead(tx, actor, workspaceId);
       if (!permitted.ok) return permitted;
-      const head = (await tx.headStates([fileId])).get(fileId);
-      const document = (await tx.documents([fileId])).get(fileId);
-      return ok(
-        head === undefined || head.deleted || document === undefined
-          ? null
-          : { head, document },
-      );
+      const heads = await tx.headStates(fileIds);
+      const documents = await tx.documents(fileIds);
+      const notes = new Map<string, LiveNote>();
+      for (const fileId of fileIds) {
+        const head = heads.get(fileId);
+        const document = documents.get(fileId);
+        if (head?.deleted === false && document !== undefined)
+          notes.set(fileId, { head, document });
+      }
+      return ok(notes);
     },
     stableRead,
   );
@@ -470,15 +476,16 @@ async function stepNote(step: Step, note: RenamedNote): Promise<Result<void>> {
   const { fileId } = note;
   const { keeps } = steps[action];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const live = await readNote(store, actor, workspaceId, fileId);
-    if (!live.ok) return live;
+    const read = await readNotes(store, actor, workspaceId, [fileId]);
+    if (!read.ok) return read;
+    const live = read.value.get(fileId) ?? null;
     const plan =
-      live.value === null
+      live === null
         ? stays(keeps, 'in-trash')
         : action === 'rename'
-          ? await planRename(store, live.value, from, to)
-          : await planUndo(store, live.value, note, from, to);
-    const settled = await settleNote(step, fileId, live.value, plan);
+          ? await planRename(store, live, from, to)
+          : await planUndo(store, live, note, from, to);
+    const settled = await settleNote(step, fileId, live, plan);
     if (!settled.ok) return settled;
     if (settled.value) return ok(undefined);
   }
@@ -681,7 +688,8 @@ export type TagRenamePreview = {
   /** The notes of this page that change, and the places in them. */
   readonly notes: number;
   readonly places: number;
-  /** The notes that later pages read. */
+  /** The notes that this page read, and those that later pages read. */
+  readonly read: number;
   readonly left: number;
   readonly examples: readonly TagRenameExample[];
   readonly exceptions: readonly TagRenameException[];
@@ -737,7 +745,7 @@ export async function previewTagRename(
           exists: (await tx.taggedNotes(to.key, 1)).length > 0,
           ...(await tx
             .tagRenames()
-            .candidates(from.key, after, maxRenameNotesPerStep)),
+            .candidates(from.key, after, notesPerPreview)),
         });
       },
       stableRead,
@@ -755,13 +763,14 @@ export async function previewTagRename(
   let places = 0;
   let read = 0;
   const end = Date.now() + stepMs;
-  for (const fileId of fileIds) {
-    const live = await readNote(store, actor, workspaceId, fileId);
+  while (read < fileIds.length && Date.now() < end) {
+    const part = fileIds.slice(read, read + documentsAtOnce);
+    const live = await readNotes(store, actor, workspaceId, part);
     if (!live.ok) return live;
-    read += 1;
-    if (live.value !== null) {
-      const { path } = live.value.head;
-      const source = store.documents.readText(live.value.document.bytes);
+    read += part.length;
+    for (const [fileId, { head, document }] of live.value) {
+      const { path } = head;
+      const source = store.documents.readText(document.bytes);
       const renamed = await store.renameTag(source, from.name, to.name);
       const problem = renameProblem(renamed);
       const changes = problem === null && renamed.edits.length > 0;
@@ -783,13 +792,13 @@ export async function previewTagRename(
           reason,
         });
     }
-    if (Date.now() >= end) break;
   }
   return ok({
     notesToRead,
     exists,
     notes,
     places,
+    read,
     left: Math.max(0, left - read),
     examples,
     exceptions,

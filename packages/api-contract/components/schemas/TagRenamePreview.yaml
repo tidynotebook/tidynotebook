@@ -8,6 +8,7 @@ required:
   - exists
   - notes
   - places
+  - read
   - left
   - examples
   - exceptions
@@ -35,6 +36,13 @@ properties:
     readOnly: true
     minimum: 0
     description: Places that would change in these notes.
+  read:
+    type: integer
+    readOnly: true
+    minimum: 0
+    description: >-
+      Notes that this page read. With left of the first page, this is the
+      number of notes that the rename reads.
   left:
     type: integer
     readOnly: true
@@ -49,7 +57,7 @@ properties:
   exceptions:
     type: array
     readOnly: true
-    maxItems: 50
+    maxItems: 100
     items:
       $ref: './TagRenameNote.yaml'
   nextCursor:
