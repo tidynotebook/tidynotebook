@@ -22,6 +22,7 @@ import { NoteSourceName } from './note-source-name.tsx';
 import { sourceNote } from './note-source.ts';
 import { sourceAddress, sourceHost } from './source-link.ts';
 import { deadlineLabel } from './date-labels.ts';
+import { taskCheckLabel } from './row-press.ts';
 import type { TaskPanelField } from './task-panel-field.ts';
 import { repeatLabel } from './repeat-label.ts';
 
@@ -29,12 +30,15 @@ export function TaskCheck({
   task,
   completed,
   checking = false,
+  picked,
   disabled,
   change,
 }: {
   task: Task;
   completed: boolean;
   checking?: boolean;
+  /** Set while a person picks rows: the check then picks its task. */
+  picked?: boolean | undefined;
   disabled: boolean;
   change: MouseEventHandler<HTMLButtonElement>;
 }) {
@@ -44,7 +48,8 @@ export function TaskCheck({
       type="button"
       disabled={disabled}
       onClick={change}
-      aria-label={(checked ? 'Reopen ' : 'Complete ') + task.title}
+      aria-label={taskCheckLabel(task.title, checked, picked !== undefined)}
+      aria-pressed={picked}
       className={taskCheckTargetClassName()}
     >
       <span
