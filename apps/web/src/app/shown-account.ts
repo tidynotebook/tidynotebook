@@ -3,7 +3,7 @@ import {
   updatePreferences,
   type PreferencesInput,
 } from '@tidynotebook/api-client';
-import { endsAccount, keptAccountId } from './kept-account.ts';
+import { endsAccount, isAccountLeft, keptAccountId } from './kept-account.ts';
 
 /** The account of the page, which the device can name before the server does. */
 type ShownAccount = {
@@ -22,6 +22,16 @@ export function showAccount(account: ShownAccount | null): void {
 
 export const isConfirmedAccount = (accountId: string): boolean =>
   shown !== null && shown.confirmed && shown.accountId === accountId;
+
+/**
+ * Whether a request of this page is still a request of the account. Work of
+ * more than one request asks this before each of them, because it goes on after
+ * a sign-out, and the session of the next account would then do the rest.
+ */
+export const sendsFor = (accountId: string | null): boolean =>
+  accountId !== null &&
+  isConfirmedAccount(accountId) &&
+  !isAccountLeft(accountId);
 
 /**
  * The writes that never go to a wrong account: sign-in, sign-up and sign-out,

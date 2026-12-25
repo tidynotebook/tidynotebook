@@ -20,7 +20,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 await test('the sign-in page says that the last session did not end, and reads again with a connection', async (t) => {
   startClient('https://notes.example.test');
-  page.localStorage.setItem('notesapp.open-account', 'ending');
+  page.localStorage.setItem('notesapp.open-account', 'ends');
   let ends = false;
   t.mock.method(globalThis, 'fetch', () =>
     Promise.resolve(Response.json({}, { status: ends ? 200 : 503 })),

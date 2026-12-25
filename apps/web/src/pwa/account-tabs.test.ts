@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { Window } from 'happy-dom';
+import type { Account } from '@tidynotebook/api-client';
+import {
+  isAccountLeft,
+  openAccount,
+  sessionEnded,
+} from '../app/kept-account.ts';
+import { readCachedAccount } from '../lib/cached-account.ts';
 import {
   closeAccount,
   onAccountClosed,
@@ -17,22 +24,28 @@ for (const [name, value] of Object.entries({
 
 const keptKey = 'notesapp.cached-account';
 
-/** What a load of the session keeps when the server names an account. */
-const signIn = (accountId: string) =>
-  page.localStorage.setItem(keptKey, JSON.stringify({ accountId }));
+function accountOf(accountId: string): Account {
+  const account = readCachedAccount(
+    JSON.stringify({ accountId, preferences: { appearance: 'system' } }),
+  );
+  assert.ok(account);
+  return account;
+}
+
+/** The server names an account. */
+const signIn = (accountId: string) => openAccount(accountOf(accountId));
 
 /** The browser hears a change of another tab, or wakes this tab. */
 const hear = (name: 'storage' | 'focus' | 'pageshow') =>
   page.dispatchEvent(new page.Event(name));
 
 /** One tab with an account open, and how often it left the account. */
-function openTab(t: TestContext, accountId: string, confirmed = true) {
+function openTab(t: TestContext, accountId: string) {
   const tab = { left: 0 };
   const closed = new AbortController();
   t.after(() => closed.abort());
   watchOpenAccount(
     accountId,
-    confirmed,
     () => {
       tab.left += 1;
     },
@@ -79,6 +92,7 @@ await test('the same account can sign in again', (t) => {
   page.localStorage.clear();
   signIn('a');
   closeAccount();
+  sessionEnded();
   signIn('a');
   const tab = openTab(t, 'a');
   hear('storage');
@@ -89,9 +103,8 @@ await test('an account that the server did not name yet does not count as open',
   page.localStorage.clear();
   signIn('b');
   const other = openTab(t, 'b');
-  signIn('a');
-  openTab(t, 'a', false);
-  signIn('b');
+  page.localStorage.setItem(keptKey, JSON.stringify({ accountId: 'a' }));
+  openTab(t, 'a');
   hear('storage');
   assert.equal(other.left, 0);
 });
@@ -120,4 +133,22 @@ await test('a tab forgets the last pages of the account that left', (t) => {
   hear('storage');
   assert.equal(page.sessionStorage.getItem('notesapp.last-route.one'), null);
   assert.equal(page.sessionStorage.getItem('notesapp:open-address'), '/w/one');
+});
+
+await test('a sign-in that a full storage refused stays open until a sign-out', (t) => {
+  page.localStorage.clear();
+  sessionEnded();
+  const full = t.mock.method(page.Storage.prototype, 'setItem', () => {
+    throw new Error('quota');
+  });
+  signIn('a');
+  assert.equal(isAccountLeft('a'), false);
+  const tab = openTab(t, 'a');
+  hear('storage');
+  hear('focus');
+  assert.equal(tab.left, 0);
+  full.mock.restore();
+  closeAccount();
+  hear('storage');
+  assert.equal(tab.left, 1);
 });

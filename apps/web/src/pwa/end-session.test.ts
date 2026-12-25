@@ -52,7 +52,7 @@ await test('no request uses the session that a sign-out without a connection lef
   const offline = await getAccount();
   assert.equal(offline.data, undefined);
   assert.equal(offline.response, undefined);
-  assert.equal(page.localStorage.getItem(openKey), 'ending');
+  assert.equal(page.localStorage.getItem(openKey), 'ends');
 
   server.online = true;
   await Promise.all([signIn(), getAccount()]);
@@ -83,4 +83,19 @@ await test('a late answer does not keep the account that left', (t) => {
   // @ts-expect-error A part of an account is sufficient here.
   rememberAccount({ accountId: 'a' });
   assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
+});
+
+await test('a full storage does not keep the session of a sign-out alive', async (t) => {
+  const server = serve(t);
+  const full = t.mock.method(page.Storage.prototype, 'setItem', () => {
+    throw new Error('quota');
+  });
+  server.online = false;
+  closeAccount();
+  await settle();
+  assert.equal(page.localStorage.getItem(openKey), null);
+  server.online = true;
+  await getAccount();
+  assert.deepEqual(server.asked, ['/api/auth/sign-out', '/api/account']);
+  full.mock.restore();
 });

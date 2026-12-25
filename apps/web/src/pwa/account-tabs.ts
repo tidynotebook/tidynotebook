@@ -6,13 +6,7 @@
  * leave. A session that only ended writes nothing. The value stays in storage,
  * because a tab that sleeps hears no event and looks when it wakes.
  */
-import {
-  endingAccount,
-  keptAccountId,
-  openAccountKey,
-  rememberAccount,
-} from '../app/kept-account.ts';
-import { readStored, writeStored } from '../app/stored-value.ts';
+import { isAccountLeft, leaveAccount } from '../app/kept-account.ts';
 import { forgetTabRecords } from '../lib/account-records.ts';
 import { endLeftSession } from './end-session.ts';
 
@@ -23,8 +17,7 @@ const accountClosed = 'notesapp:account-closed';
  * the session ends later, and until then no request of the app uses it.
  */
 export function closeAccount(): void {
-  rememberAccount(null);
-  writeStored(openAccountKey, endingAccount);
+  leaveAccount();
   window.dispatchEvent(new Event(accountClosed));
   forgetTab();
   endLeftSession().catch(() => {});
@@ -38,13 +31,6 @@ function forgetTab(): void {
   }
 }
 
-/** Whether the tabs of this browser went on without this account. */
-function isLeft(accountId: string): boolean {
-  const open = readStored(openAccountKey);
-  // The kept account settles a value that an older version did not write.
-  return open !== null && open !== accountId && keptAccountId() !== accountId;
-}
-
 /** Calls `leave` one time, when the tabs went on without the account. */
 function watch(
   accountId: string,
@@ -56,7 +42,7 @@ function watch(
   const stop = new AbortController();
   const listening = { signal: AbortSignal.any([signal, stop.signal]) };
   const look = (): void => {
-    if (!isLeft(accountId)) return;
+    if (!isAccountLeft(accountId)) return;
     stop.abort();
     leave();
   };
@@ -69,18 +55,13 @@ function watch(
 }
 
 /**
- * Calls `leave` one time when another tab closed the account of this one.
- * `confirmed` states that the server named the account in this start.
+ * Calls `leave` one time when the tabs went on without the account of this one.
  */
 export function watchOpenAccount(
   accountId: string,
-  confirmed: boolean,
   leave: () => void,
   signal: AbortSignal,
 ): void {
-  if (signal.aborted) return;
-  if (confirmed && keptAccountId() === accountId)
-    writeStored(openAccountKey, accountId);
   watch(
     accountId,
     () => {

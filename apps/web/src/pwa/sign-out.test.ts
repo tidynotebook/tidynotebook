@@ -32,5 +32,5 @@ for (const [name, signOut, left] of [
     await signOut();
     assert.deepEqual(keys(), left);
     assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
-    assert.equal(page.localStorage.getItem('notesapp.open-account'), 'ending');
+    assert.equal(page.localStorage.getItem('notesapp.open-account'), 'ends');
   });

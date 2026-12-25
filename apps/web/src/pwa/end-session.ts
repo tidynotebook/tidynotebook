@@ -6,8 +6,7 @@
  * that fact until the server ended the session.
  */
 import { signOut } from '@tidynotebook/api-client';
-import { endsAccount, openAccountKey } from '../app/kept-account.ts';
-import { writeStored } from '../app/stored-value.ts';
+import { endsAccount, sessionEnded } from '../app/kept-account.ts';
 import { forgetPushChannel } from './push.ts';
 
 /** How long one request can take, so a sign-in page does not wait for ever. */
@@ -32,7 +31,7 @@ async function end(revoke: () => Promise<void>): Promise<void> {
     // the cookie can then belong to the next account.
     if (!endsAccount()) return;
     await revoke();
-    writeStored(openAccountKey, 'none');
+    sessionEnded();
   };
   await (navigator.locks === undefined
     ? run()
