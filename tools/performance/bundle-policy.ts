@@ -33,5 +33,15 @@ export function withinFirstScreenBudget(bytes: number): boolean {
   );
 }
 
+/**
+ * The most script files that the page of tasks loads at its start.
+ *
+ * Each small file is compressed alone, so 26 files cost 3 KB more than these.
+ * The build puts a module of the application into the correct file by its
+ * imports. A module of a package needs its name in `taskRowsPart` or
+ * `framePart` of `apps/web/vite.config.ts`, or it makes one more file.
+ */
+export const tasksScreenFileLimit = 11;
+
 /** Gzip bytes for the English parser loaded when the task editor opens. */
 export const taskParserBudgetBytes = 3 * 1024;
