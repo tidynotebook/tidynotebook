@@ -506,10 +506,13 @@ export function renameTag(source: string, from: Tag, to: Tag): TagRename {
     if (name.normalize('NFC').length > tagMaxLength) return stays('too-long');
     text += source.slice(at, range.from) + name;
     at = range.to;
+    // With the `#`, the range of the shortest tag has two characters, and an
+    // edit needs a place inside its range to stay apart from other work.
+    const mark = tag.place === 'text' ? '#' : '';
     edits.push({
-      offset: range.from,
-      length: range.to - range.from,
-      text: name,
+      offset: range.from - mark.length,
+      length: range.to - range.from + mark.length,
+      text: mark + name,
     });
   }
   if (edits.length === 0) return stays(null);

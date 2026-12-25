@@ -283,10 +283,10 @@ Go on with that rename or undo it. Then start the new one.
 
 ### `tags_unread`
 
-The server did not read the tags of each note yet. This is normal after an
-update of the server.
+The server did not read the tags of each note yet.
 
-Wait some seconds, and send the request again.
+This is normal after an update of the server. Wait some seconds, and send the
+request again.
 
 ### `theme_limit`
 

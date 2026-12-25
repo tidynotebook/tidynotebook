@@ -5,7 +5,7 @@
  * them, one note in one transaction: the save of the note and the mark in the
  * list commit together. So a rename can stop between two notes at any time, a
  * repeated request changes no note twice, and the saves of other people wait
- * for one note at most.
+ * for one note at most. The other devices hear of a step one time, at its end.
  *
  * The change of a note is an edit of its shared document at the places of the
  * tag, so work that arrives at the same time or later merges with it. The list
@@ -459,7 +459,7 @@ async function settleNote(
       await renames.setNote(renameId, fileId, change);
       return ok(true);
     },
-    writing,
+    { ...writing, hint: 'held' },
   );
 }
 
@@ -505,6 +505,7 @@ function nextNotes(
   workspaceId: string,
   renameId: string,
   action: TagRenameAction,
+  hint: { readonly hint?: 'sent' } = {},
 ): Promise<Result<{ rename: TagRename; notes: readonly RenamedNote[] }>> {
   return store.transact<
     Result<{ rename: TagRename; notes: readonly RenamedNote[] }>
@@ -537,7 +538,7 @@ function nextNotes(
       }
       return ok({ rename: rename.value, notes });
     },
-    writing,
+    { ...writing, ...hint },
   );
 }
 
@@ -562,12 +563,15 @@ export async function stepTagRename(
   const { rename, notes } = first.value;
   const step = { store, actor, workspaceId, rename, action };
   const end = Date.now() + stepMs;
+  let done: Result<void> = ok(undefined);
   for (const note of notes) {
-    const done = await stepNote(step, note);
-    if (!done.ok) return done;
-    if (Date.now() >= end) break;
+    done = await stepNote(step, note);
+    if (!done.ok || Date.now() >= end) break;
   }
-  const last = await nextNotes(store, actor, workspaceId, renameId, action);
+  const last = await nextNotes(store, actor, workspaceId, renameId, action, {
+    hint: 'sent',
+  });
+  if (!done.ok) return done;
   return last.ok ? ok(last.value.rename) : last;
 }
 

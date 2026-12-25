@@ -31,13 +31,13 @@ function readFileCursor(request: FastifyRequest): string | null {
  * The two names of a rename. A note can have a tag that nobody can type, such
  * as a colour in its front matter, so only the new name follows the rules.
  */
-function readNames(
+export function readNames(
   part: 'query' | 'body',
-  request: FastifyRequest,
+  names: unknown,
 ): { readonly from: TagName; readonly to: TagName } {
-  const old = readText(request[part], 'from').trim().replace(/^#/, '');
+  const old = readText(names, 'from').trim().replace(/^#/, '');
   const from = { name: old.normalize('NFC'), key: tagKey(old) };
-  const to = readTag(readText(request[part], 'to'));
+  const to = readTag(readText(names, 'to'));
   if (to === null || from.name === '' || from.name === to.name)
     throw new RequestContractError(part, [
       {
@@ -64,7 +64,7 @@ export function createTagRenameHandlers(store: TagRenameStore): HandlerMap {
   return {
     previewTagRename: async (request): Promise<HandlerResult> => {
       const { actor, workspaceId } = scopeOf(request);
-      const { from, to } = readNames('query', request);
+      const { from, to } = readNames('query', request.query);
       const { next, ...preview } = unwrapDomain(
         await previewTagRename(
           store,
@@ -88,7 +88,7 @@ export function createTagRenameHandlers(store: TagRenameStore): HandlerMap {
 
     startTagRename: async (request): Promise<HandlerResult> => {
       const { actor, workspaceId } = scopeOf(request);
-      const { from, to } = readNames('body', request);
+      const { from, to } = readNames('body', request.body);
       const renameId = readText(request.body, 'renameId');
       return answer(
         unwrapDomain(

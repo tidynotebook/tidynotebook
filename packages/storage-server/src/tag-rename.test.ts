@@ -75,7 +75,7 @@ async function open(texts: readonly string[]) {
     start: (from: string, to: string) =>
       startTagRename(store, actor, workspaceId, renameId, tag(from), tag(to)),
     /** Sends steps until the rename has no note left. */
-    async run(action: TagRenameAction): Promise<TagRename> {
+    run: async (action: TagRenameAction): Promise<TagRename> => {
       for (;;) {
         const rename = valueOf(await step(action));
         if (rename.state === 'renamed' || rename.state === 'undone')
@@ -83,7 +83,7 @@ async function open(texts: readonly string[]) {
       }
     },
     texts: () => textsOf(actor, workspaceId, notes),
-    async exceptions() {
+    exceptions: async () => {
       const page = valueOf(
         await listTagRenameExceptions(
           store,
@@ -317,6 +317,20 @@ void test('a rename stops between two notes, goes on, and a late request changes
   assert.deepEqual(await read(), texts);
 });
 
+void test('the other devices hear of a step one time', async () => {
+  const { start, step } = await open(['One #area', 'Two #area']);
+  await start('area', 'field');
+  const hints: (string | undefined)[] = [];
+  await step('rename', {
+    ...store,
+    transact: (actor, workspaceId, work, options) => {
+      if (options?.readOnly !== true) hints.push(options?.hint);
+      return store.transact(actor, workspaceId, work, options);
+    },
+  });
+  assert.deepEqual(hints, [undefined, 'held', 'held', 'sent']);
+});
+
 void test('a failure between two notes leaves each note and its mark together', async () => {
   const { start, step, run, texts } = await open([
     'One #area',
@@ -399,6 +413,37 @@ void test('the work of an offline device merges with a rename and with its undo'
   assert.deepEqual(await texts(), ['Offline. Start #field end!']);
   await run('undo');
   assert.deepEqual(await texts(), ['Offline. Start #area end!']);
+});
+
+void test('text that was typed offline beside a tag stays beside it', async () => {
+  const texts = Array.from({ length: 30 }, () => 'Read #area, today');
+  const {
+    start,
+    run,
+    texts: read,
+    notes,
+    actor,
+    workspaceId,
+  } = await open(texts);
+  const old = await Promise.all(
+    notes.map(({ fileId }) => documentOf(actor, workspaceId, fileId)),
+  );
+  await start('area', 'field');
+  await run('rename');
+  for (const [index, note] of notes.entries())
+    await editNote(
+      actor,
+      workspaceId,
+      note,
+      [
+        { offset: 5, length: 0, text: 'the ' },
+        { offset: 10, length: 0, text: ' now' },
+      ],
+      old[index],
+    );
+  assert.deepEqual([...new Set(await read())], ['Read the #field now, today']);
+  assert.equal((await run('undo')).undone, 30);
+  assert.deepEqual([...new Set(await read())], ['Read the #area now, today']);
 });
 
 void test('a note with more tags than the index holds, or many places, changes too', async () => {

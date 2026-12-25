@@ -389,7 +389,13 @@ function rename(source: string, from: string, to: string) {
   const old = readTag(from);
   const next = readTag(to);
   assert.ok(old && next);
-  return renameTag(source, old, next);
+  const { edits, ...renamed } = renameTag(source, old, next);
+  let text = source;
+  for (const { offset, length, text: name } of edits.toReversed())
+    text = text.slice(0, offset) + name + text.slice(offset + length);
+  assert.equal(text, renamed.text);
+  assert.equal(edits.length, renamed.count);
+  return renamed;
 }
 
 await test('a rename changes each place of the tag and nothing else', () => {
