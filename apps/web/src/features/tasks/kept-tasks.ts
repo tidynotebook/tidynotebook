@@ -15,8 +15,11 @@ import {
   type UnsavedTask,
 } from './unsaved-tasks.ts';
 
-/** The record of this page. Each closed page can leave its own one. */
-export const linesId = generateUUID();
+/**
+ * The record of this page and its account. Each closed page can leave its own
+ * one, and so can an account that signed out with no reload of the page.
+ */
+export let linesId = generateUUID();
 export const linesSlot = 'lines';
 
 let writer = '';
@@ -27,8 +30,11 @@ const recorded = new Set<string>();
 export function keepTasksHere(): void {
   keepTasksWith((accountId, tasks) => {
     // The records of the last account are not of this page any more.
-    if (accountId !== writer) recorded.clear();
-    writer = accountId;
+    if (accountId !== writer) {
+      recorded.clear();
+      linesId = generateUUID();
+      writer = accountId;
+    }
     for (const { workspaceId } of tasks) recorded.add(workspaceId);
     return [...recorded]
       .map((id) => {

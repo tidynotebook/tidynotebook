@@ -146,3 +146,13 @@ await test('another account gets no words, and its page writes none', async () =
   assert.deepEqual(strandedTasks(), []);
   assert.equal(page.localStorage.length, 2);
 });
+
+await test('a task comes back when its account signs in again on the same page', async () => {
+  holdTask(milk);
+  signIn('mia');
+  keepTasksOf('mia');
+  signIn('me');
+  keepTasksOf('me');
+  await restoreLines(place, () => false);
+  assert.deepEqual(strandedTasks(), [milk]);
+});
