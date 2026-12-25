@@ -119,11 +119,11 @@ export type {
   RichWidgetResolvers,
   RichWidgetSet,
 } from './widgets.ts';
+export { isExternalImage } from './image-view.ts';
 export {
   attachmentIdOf,
   buildRichWidgets,
   findRichRegions,
-  isExternalImage,
   richLimits,
   richWidgets,
   shouldPreserveAsSource,
