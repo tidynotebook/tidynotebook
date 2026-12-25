@@ -862,6 +862,23 @@ export class FakeStore implements LocalStore {
     return Promise.resolve(true);
   }
 
+  /** The text that a test gives to the notes that it can drop. */
+  droppable: string | null = null;
+
+  async dropUnsentNote(
+    account: string,
+    workspace: string,
+    {
+      fileId,
+      madeText,
+    }: { readonly fileId: string; readonly madeText: string | null },
+  ): Promise<boolean> {
+    if (this.droppable === null || this.droppable !== (madeText ?? ''))
+      return false;
+    await this.forgetPurgedFiles(account, workspace, [fileId]);
+    return true;
+  }
+
   forgetPurgedFiles(
     _account: string,
     _workspace: string,

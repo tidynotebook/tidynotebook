@@ -6,14 +6,28 @@ import { saveWaitingWords } from '../lib/waiting-words.ts';
 import type { WordsPlace } from '../lib/write-waiting-words.ts';
 import type { TabNotices } from '../pwa/notices.ts';
 
+/** Sends the notes of a day again that an earlier release parked. */
+async function sendDayNotes(
+  store: LocalStore,
+  place: WordsPlace,
+  maySave: () => Promise<boolean>,
+): Promise<void> {
+  const kept = await store.recover(place.accountId, place.workspaceId);
+  if (!kept.some(({ code }) => code === 'path_conflict')) return;
+  const { retryDayNotes } =
+    await import('../features/attention/retry-day-notes.ts');
+  await retryDayNotes({ store, ...place }, maySave);
+}
+
 /**
  * Saves the words that have no version. The engine tells when: it sends the
  * queue and reads the whole feed first, and only the tab that holds the lease
- * runs a pass. An open workspace saves what an earlier page left, and forgets
- * the notes that were deleted for good, one time for each engine and after each
- * full download. The words of a note that came back from Trash go after the
- * restore, also from the open workspace alone. The words that a server lost go
- * from each workspace. Both go in groups, and the next group
+ * runs a pass. An open workspace saves what an earlier page left, sends the
+ * parked notes of a day again, and forgets the notes that were deleted for good,
+ * one time for each engine and after each full download. The words of a note
+ * that came back from Trash go after the restore, also from the open workspace
+ * alone. The words that a server lost go from each workspace. Both go in groups,
+ * and the next group
  * waits until the engine sent the one before it. The words of an open note go
  * with its next save, or when it closes.
  */
@@ -114,6 +128,7 @@ export function savesWaitingWords(
     runs = false;
     if (isTidy) return;
     isTidy = true;
+    await sendDayNotes(store, place, canWrite).catch(() => {});
     await forgetDeletedNotes(
       store,
       place,
