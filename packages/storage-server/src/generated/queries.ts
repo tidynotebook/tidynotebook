@@ -512,7 +512,7 @@ export type Queries = {
     values: readonly [string | null, string | null, number | null];
     row: { file_id: string; path: string; revision_id: string; excerpt: string; };
   };
-  "select file_id, revision_id, path, row_rule, markdown\n           from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n           /* not null: file_id, revision_id, path, markdown */": {
+  "select file_id, revision_id, path, row_rule, markdown\n         from public.notesapp_stale_notes($1, $2, $3, $4, $5)\n         /* not null: file_id, revision_id, path, markdown */": {
     values: readonly [string | null, string | null, number | null, number | null, number | null];
     row: { file_id: string; revision_id: string; path: string; row_rule: number | null; markdown: string; };
   };
@@ -1252,7 +1252,7 @@ export type Queries = {
     values: readonly [string | null, string | null, unknown];
     row: { notesapp_fill_note_tags: string | null; };
   };
-  "with actor as materialized (\n           select set_config('notesapp.account_id', $1, true) as account\n         )\n         select public.notesapp_fill_search_rows($2, $3)\n         from actor where actor.account <> ''": {
+  "with actor as materialized (\n         select set_config('notesapp.account_id', $1, true) as account\n       )\n       select public.notesapp_fill_search_rows($2, $3)\n       from actor where actor.account <> ''": {
     values: readonly [string | null, string | null, unknown];
     row: { notesapp_fill_search_rows: number | null; };
   };
