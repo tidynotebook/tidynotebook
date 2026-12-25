@@ -269,7 +269,6 @@ export {
 } from './text-icons.tsx';
 export {
   AlertCircleIcon,
-  KeyIcon,
   AppMarkIcon,
   ArrowDownIcon,
   ArrowUpIcon,
@@ -299,6 +298,7 @@ export {
   HashIcon,
   HistoryIcon,
   InfoIcon,
+  KeyIcon,
   KeyboardIcon,
   LinkIcon,
   MenuIcon,
