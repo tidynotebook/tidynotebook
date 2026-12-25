@@ -299,9 +299,10 @@ void test('a link does not follow notes that make room for a new one in the same
   const input = {
     ...created,
     deviceId: space.own.deviceId,
-    expectedHeads: Object.assign(
-      {},
-      ...[created, ...moved].map(({ expectedHeads }) => expectedHeads),
+    expectedHeads: Object.fromEntries(
+      [created, ...moved].flatMap(({ expectedHeads }) =>
+        Object.entries(expectedHeads),
+      ),
     ),
     revisions: [created, ...moved].flatMap(({ revisions }) => revisions),
   };
