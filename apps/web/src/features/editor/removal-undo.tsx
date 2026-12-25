@@ -8,8 +8,8 @@ import {
   type RefObject,
 } from 'react';
 import { runHistoryAction, type EditorView } from '@tidynotebook/editor';
-import { copyNoticeMs } from '../../lib/copy-note.ts';
-import { movedNoticeMs, OpenNote } from './open-moved-note.tsx';
+import { copyNoticeMs, movedNoticeMs } from '../../lib/copy-note.ts';
+import { OpenNote } from './open-moved-note.tsx';
 
 type Removal = {
   readonly message: string;

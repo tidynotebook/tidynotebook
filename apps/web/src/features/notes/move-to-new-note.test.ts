@@ -7,7 +7,7 @@ type Setup = { readonly failure?: Error; readonly isChanged?: boolean };
 
 async function move(text: string, { failure, isChanged = false }: Setup = {}) {
   const steps: string[] = [];
-  let saved: Draft | null = null;
+  const saved: Draft[] = [];
   const result = await moveToNewNote(
     {
       listHeldPaths: () =>
@@ -15,8 +15,9 @@ async function move(text: string, { failure, isChanged = false }: Setup = {}) {
       checkpoint: async (draft) => {
         await Promise.resolve();
         if (failure !== undefined) throw failure;
-        saved = draft;
+        saved.push(draft);
         steps.push('saved');
+        return null;
       },
     },
     {
@@ -32,7 +33,7 @@ async function move(text: string, { failure, isChanged = false }: Setup = {}) {
       },
     },
   );
-  return { steps, result, draft: saved as Draft | null };
+  return { steps, result, draft: saved[0] };
 }
 
 await test('the text leaves the note after the new one is on the device', async () => {

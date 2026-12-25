@@ -22,12 +22,12 @@ import {
   blockRows,
   repairTableRow,
 } from '../../lib/block-rows.ts';
-import { copyNoticeMs } from '../../lib/copy-note.ts';
+import { copyNoticeMs, movedNoticeMs } from '../../lib/copy-note.ts';
 import type { PaletteAction } from '../../lib/palette-items.ts';
 import type { LocalStore } from '@tidynotebook/sync';
 import { copyText } from '../../platform.ts';
 import { moveToNewNote } from '../notes/move-to-new-note.ts';
-import { movedNoticeMs, OpenNote } from './open-moved-note.tsx';
+import { OpenNote } from './open-moved-note.tsx';
 
 export function useBlockActions(
   viewRef: RefObject<EditorView | null>,
