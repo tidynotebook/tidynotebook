@@ -398,6 +398,7 @@ const domainStatus: Readonly<
   mutation_reused: { status: 409, code: 'mutation_reused' },
   purged: { status: 410, code: 'purged' },
   snapshot_required: { status: 410, code: 'snapshot_required' },
+  history_replaced: { status: 410, code: 'history_replaced' },
   unsupported_version: { status: 400, code: 'invalid_request' },
   invalid_path: { status: 422, code: 'invalid_path' },
   invalid_graph: { status: 422, code: 'invalid_graph' },
@@ -498,6 +499,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
     'The file was permanently deleted, so this identifier can never be written again.',
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot and keep local work.',
+  history_replaced: 'The server no longer has the history of this cursor.',
   epoch_mismatch:
     'The note holds another generation of its document. Read the current document, then save again.',
   unseen_work:
@@ -997,14 +999,10 @@ export function classifyError(error: unknown): {
       detail: error.message,
       issues: [],
     };
-  if (error instanceof RequestMediaTypeError)
-    return {
-      status: 415,
-      code: 'unsupported_media_type',
-      detail: error.message,
-      issues: [],
-    };
-  if (error instanceof UnsupportedMediaTypeError)
+  if (
+    error instanceof RequestMediaTypeError ||
+    error instanceof UnsupportedMediaTypeError
+  )
     return {
       status: 415,
       code: 'unsupported_media_type',

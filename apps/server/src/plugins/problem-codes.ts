@@ -25,6 +25,7 @@ export type ProblemCode =
   | 'mutation_reused'
   | 'purged'
   | 'snapshot_required'
+  | 'history_replaced'
   | 'precondition_required'
   | 'invalid_path'
   | 'invalid_graph'
@@ -135,6 +136,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   purged: 'The file was permanently deleted and cannot be written again.',
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot.',
+  history_replaced: 'The server no longer has the history of this cursor.',
   precondition_required: 'The operation needs a precondition.',
   invalid_path: 'The path does not follow the workspace path rules.',
   invalid_graph: 'The submitted revisions are not a valid change.',

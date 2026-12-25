@@ -12,6 +12,7 @@ import { isStoredFolderPath } from '../files/path.ts';
 import { permitRead } from '../files/permit.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
+  dropMark,
   maxReadOnlyFolders,
   readOnlyFor,
   type ReadOnlyFolder,
@@ -64,8 +65,8 @@ export function addReadOnlyFolder(
     if (!isStoredFolderPath(path)) return fail('invalid_path');
     const marks = await tx.readOnlyFolders();
     if (marks.some((mark) => mark.path === path)) return ok(undefined);
-    if (marks.length >= maxReadOnlyFolders)
-      return fail('read_only_folder_limit');
+    const set = marks.filter(({ movedFrom }) => movedFrom === null);
+    if (set.length >= maxReadOnlyFolders) return fail('read_only_folder_limit');
     await tx.addReadOnlyFolder({ path, movedFrom: null });
     return ok(undefined);
   });
@@ -79,7 +80,7 @@ export function removeReadOnlyFolder(
   path: string,
 ): Promise<Result<readonly ReadOnlyFolder[]>> {
   return changeMarks(store, actor, workspaceId, async (tx) => {
-    await tx.removeReadOnlyFolder(path);
+    await dropMark(tx, path);
     return ok(undefined);
   });
 }

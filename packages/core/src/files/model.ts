@@ -275,6 +275,10 @@ export type HeldSaves = {
  * invalidated by a purge, or that a sync cursor predates the retained event
  * window. The client starts a fresh snapshot and keeps its local work.
  *
+ * `history_replaced` means that a sync cursor belongs to a history that the
+ * server no longer has, because its database came back from a backup. The
+ * client starts a fresh snapshot and keeps its local work.
+ *
  * `unsupported_version` means that the client asked for a sync protocol
  * version that this server does not serve. The request changes nothing.
  *
@@ -368,6 +372,7 @@ export type DomainErrorCode =
   | 'purged'
   | 'mutation_reused'
   | 'snapshot_required'
+  | 'history_replaced'
   | 'unsupported_version'
   | 'epoch_mismatch'
   | 'unseen_work'

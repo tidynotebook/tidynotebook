@@ -538,6 +538,7 @@ export type WorkspaceTransaction = ReadOnlyFolderRepository & {
     limit: number,
     version?: number,
     areas?: SyncAreas,
+    withMarks?: boolean,
   ): Promise<SyncChangeFeed>;
   changeSummaries(
     query: ChangeSummaryQuery,
@@ -656,6 +657,8 @@ export type SnapshotStart = {
   readonly expiresAt: string;
   /** The captured high-water cursor, as a decimal string. */
   readonly cursor: string;
+  /** The mark of that cursor, or `null` when its record is gone. */
+  readonly cursorMark: string | null;
   /** How many items the snapshot captured. */
   readonly itemCount: number;
   /** The page size stored with the snapshot. */
@@ -752,6 +755,13 @@ export type SyncChangeFeed = {
    * past `catchUpReplayLimit(files)`, so it never counts the whole feed.
    */
   readonly backlog?: { readonly changes: number; readonly files: number };
+  /** Read only when the caller asks for marks. Each one is a digest. */
+  readonly marks?: {
+    /** The mark of the requested cursor. */
+    readonly requested: string | null;
+    /** The mark of the last change, or of the high-water cursor without one. */
+    readonly next: string | null;
+  };
 };
 
 /** One page of incremental changes with the cursor to continue from. */
@@ -759,6 +769,8 @@ export type SyncPage = {
   readonly changes: readonly SyncChange[];
   /** The cursor the client sends to continue, as a decimal string. */
   readonly nextCursor: string;
+  /** The mark of that cursor, or `null` when it is not known or not asked. */
+  readonly nextCursorMark: string | null;
 };
 
 /** The unique reservation that authorizes the writes of one archive job. */
