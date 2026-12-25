@@ -1,5 +1,6 @@
 /** The palette rows and the messages for the block at the cursor of a note. */
 import type { BlockNoun } from '@tidynotebook/editor';
+import { deleteBlockLabel, deleteGlyph } from './delete-label.ts';
 import type { PaletteAction } from './palette-items.ts';
 
 const keywords = 'block paragraph section item part selection';
@@ -31,10 +32,10 @@ export function blockRows(
     });
   rows.push({
     id: 'delete-block',
-    label: `Delete ${noun}`,
+    label: deleteBlockLabel(noun),
     keywords: `${keywords} remove erase`,
     careful: true,
-    icon: 'delete',
+    icon: deleteGlyph,
     run: run.delete,
   });
   return rows;

@@ -133,7 +133,7 @@ export function isOpen(state: EditorState, node: SyntaxNode): boolean {
 }
 
 /** Whether two blocks stay two blocks with no blank line between them. */
-export function standApart(left: SyntaxNode, right: SyntaxNode): boolean {
+function standApart(left: SyntaxNode, right: SyntaxNode): boolean {
   // Only an empty line ends most HTML blocks.
   if (left.name === 'HTMLBlock') return false;
   return (
