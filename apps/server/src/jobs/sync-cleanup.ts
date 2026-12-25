@@ -10,13 +10,14 @@ import type { WorkspaceStoreHandle } from '@tidynotebook/storage-server';
 
 export function createSyncCleanup(
   store: Pick<WorkspaceStoreHandle, 'cleanupSync' | 'settleSearchWords'>,
+  stopped: () => boolean = () => false,
 ): (now?: Date) => Promise<{
   expiredSnapshots: number;
   oldChanges: number;
 }> {
   return async (now = new Date()) => {
     const removed = await store.cleanupSync(now);
-    await store.settleSearchWords();
+    await store.settleSearchWords(stopped);
     return removed;
   };
 }

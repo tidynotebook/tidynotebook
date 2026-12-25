@@ -34,13 +34,20 @@ function useNewest(tasks: ReadonlyMap<string, Task>) {
 
 /** Why the list or a change of it failed, as the page states it. */
 function useFailure(unread: boolean) {
-  const [failure, setFailure] = useState('');
+  const [{ message, key }, setFailure] = useState({ message: '', key: '' });
   return {
     failure:
-      failure ||
+      message ||
       (unread ? 'The tasks could not be read from this device.' : ''),
-    fail: (message = 'The task change could not be saved on this device.') =>
-      setFailure(message),
+    /** The failure of one task, by its key. */
+    failureOf: (task: string) => (task === key ? message : ''),
+    fail: (
+      text = 'The task change could not be saved on this device.',
+      task = '',
+    ) => setFailure({ message: text, key: task }),
+    /** Removes the failure of a task after its next change. */
+    settle: (task: string) =>
+      setFailure((now) => (now.key === task ? { message: '', key: '' } : now)),
   };
 }
 
@@ -52,7 +59,7 @@ export function useTaskList(input: TaskListInput) {
   const { selected } = data.open;
   const completedList = list.id === 'completed';
   const readOnly = !view.role || view.role === 'viewer';
-  const { failure, fail } = useFailure(view.failed);
+  const { failure, failureOf, fail, settle } = useFailure(view.failed);
   const [linkMessage, reportLink] = useState('');
   const addButton = useRef<HTMLButtonElement>(null);
   const add = useAddTask(!completedList, addButton);
@@ -140,6 +147,9 @@ export function useTaskList(input: TaskListInput) {
     change,
     changes,
     failure,
+    failureOf,
+    fail,
+    settle,
     linkMessage,
     reportLink,
     addButton,

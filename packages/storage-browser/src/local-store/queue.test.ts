@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
+import {
+  IDBFactory,
+  IDBIndex,
+  IDBKeyRange,
+  IDBObjectStore,
+} from 'fake-indexeddb';
 import {
   contentDigest,
   type AcceptedChangeset,
@@ -96,6 +101,63 @@ await test('the answer to a batch applies to every save or to none', async (t) =
     reviews.map((review) => review.cause),
     [{ kind: 'merge', revisionId: second.revisionIds[0] }],
   );
+});
+
+/** A device that moved a folder of `count` notes, and the saves that wait. */
+async function movedFolder(t: TestContext, count: number) {
+  const store = await openLocalStore('https://notes.example.test', {
+    indexedDB: new IDBFactory(),
+    IDBKeyRange,
+  });
+  t.after(() => store.close());
+  const digest = await contentDigest('Text');
+  const names = Array.from(
+    { length: count },
+    (_, index) => `n${String(index)}`,
+  );
+  for (const name of names)
+    await store.cacheServerNote(accountId, workspaceId, {
+      fileId: name,
+      path: `Large/${name}.md`,
+      kind: 'note',
+      revisionId: `head-${name}`,
+      digest,
+      text: 'Text',
+      document: startDocument('Text'),
+      epoch: 1,
+    });
+  const saves = await store.moveFiles(
+    accountId,
+    workspaceId,
+    names.map((name) => ({ fileId: name, toPath: `Huge/${name}.md` })),
+  );
+  return { store, saves };
+}
+
+await test('the answer to a batch reads a long queue one time', async (t) => {
+  const { store, saves } = await movedFolder(t, 30);
+  const reads = t.mock.method(IDBIndex.prototype, 'getAll');
+  await store.acknowledge(accountId, saves.slice(0, 20).map(resultOf));
+  const wholeQueueReads = reads.mock.calls.filter(
+    ({ this: index }) =>
+      index instanceof IDBIndex &&
+      index.objectStore.name === 'queue' &&
+      index.name === '[serverOrigin+accountId+workspaceId+sequence]',
+  );
+  assert.equal(wholeQueueReads.length, 1);
+  assert.deepEqual(
+    await store.pending(accountId, workspaceId),
+    saves.slice(20),
+  );
+});
+
+await test('no answer of a batch brings back a save that another one removed', async (t) => {
+  const { store, saves } = await movedFolder(t, 1);
+  const later = await store.moveFiles(accountId, workspaceId, [
+    { fileId: 'n0', toPath: 'Other/n0.md' },
+  ]);
+  await store.acknowledge(accountId, [...later, ...saves].map(resultOf));
+  assert.deepEqual(await store.pending(accountId, workspaceId), []);
 });
 
 const answerOf = <T>(request: IDBRequest<T>): Promise<T> =>

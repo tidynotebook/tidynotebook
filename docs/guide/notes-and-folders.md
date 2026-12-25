@@ -12,6 +12,11 @@ note.
 The new note goes in the folder that is selected in the sidebar. To put it
 outside all folders, select **All notes** first.
 
+When you open a note again, it shows the place where you stopped. The app keeps
+this only on this device, for the last 100 notes, and forgets it when you sign
+out. A link to a heading and a search result go to their own place, and the daily
+note of today opens at its start.
+
 ## Change the name of a note
 
 Change the heading, and the name changes too.
@@ -35,7 +40,9 @@ instead.
 3. Drag your notes onto the folder.
 
 You can also use the menu of the note. Point at the note in the sidebar, select
-the button with three dots, and then select **Move to folder**.
+the button with three dots, and then select **Move to folder**. When you have
+more than eight folders, the last three folders that you moved something to show
+at the top, under **Recent**.
 
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
@@ -44,13 +51,15 @@ note in it, it shows on all your devices.
 
 Put the notes and folders that you use most at the top of the sidebar. Open the
 menu of a note or a folder and select **Add to favourites**. You can also drag
-it onto **Favourites** when that section has something in it.
+it onto **Favourites** when that section has something in it. To put a search
+there, see [See all the results](search.md#see-all-the-results).
 
 - **Change the order:** drag a favourite up or down. You can also use **Move
   up** and **Move down** in its menu. With the keyboard, go to a favourite and
   press <kbd>Alt</kbd> and an arrow key.
 - **Remove a favourite:** open its menu and select **Remove from favourites**.
   The note or the folder stays where it is.
+- **Rename a saved search:** open its menu and select **Rename**.
 
 Your favourites are the same on all your devices, and you can change them
 without a connection. Other members of the workspace do not see them. Each
