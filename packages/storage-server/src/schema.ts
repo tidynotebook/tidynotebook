@@ -59,7 +59,7 @@ const bytes = customType<{ data: Uint8Array; driverData: Buffer }>({
  * The database writes it from other columns, so the application never reads
  * or writes it and the type carries no conversion.
  */
-const tsvector = customType<{ data: string }>({
+export const tsvector = customType<{ data: string }>({
   dataType: () => 'tsvector',
 });
 

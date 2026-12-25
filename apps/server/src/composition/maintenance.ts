@@ -154,7 +154,13 @@ function maintenanceJobs(
     claimDay: (day) => coordination.claimDailyRun('removals', day),
   });
   const hourly: Job[] = [
-    { name: 'sync', run: () => cleanupSync() },
+    {
+      name: 'sync',
+      run: async () => {
+        await cleanupSync();
+        await content.settleSearchWords();
+      },
+    },
     { name: 'attachments', run: () => cleanupAttachments() },
     // Each staged upload and each import that nobody finished.
     { name: 'objects', run: () => cleanupObjects() },

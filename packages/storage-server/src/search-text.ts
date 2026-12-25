@@ -5,8 +5,16 @@
  * `text_rule` names the version of the rule that made it. Every writer of a
  * row reads this module, so a row always states the rule it follows.
  */
-import { indexNote, type NoteLink, type Tag } from '@tidynotebook/markdown';
+import { noteTitle } from '@tidynotebook/core';
+import {
+  searchableLinkedNote,
+  type NoteLink,
+  type Tag,
+} from '@tidynotebook/markdown';
 import { indexedTags } from './note-tags.ts';
+import { holdsOf, noteTerms, type NoteTerms } from './note-terms.ts';
+
+export { noteTitle };
 
 /**
  * The version of the rule that makes the body of a row.
@@ -17,14 +25,9 @@ import { indexedTags } from './note-tags.ts';
  */
 export const searchTextRule = 4;
 
-/** The name of a note as a person sees it: its last segment, no `.md`. */
-export function noteTitle(path: string): string {
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  return name.endsWith('.md') ? name.slice(0, -'.md'.length) : name;
-}
-
 /**
- * The note links, the tags and the searchable text of one note, from one parse.
+ * The note links, the tags, the searchable text and the words of one note, from
+ * one parse.
  *
  * It throws `MarkdownLimitError` for a note over the limits of the grammar,
  * so a note that the renderer refuses writes no row.
@@ -36,13 +39,22 @@ export function searchableNote(
   readonly links: readonly NoteLink[];
   readonly tags: readonly Tag[];
   readonly body: string;
+  readonly terms: NoteTerms;
 } {
   // The excerpt is shown under the name of the note, so a first block that
   // repeats the name is no part of the text.
-  const indexed = indexNote(text, path, { title: noteTitle(path) });
+  const indexed = searchableLinkedNote(text, path, {
+    title: noteTitle(path),
+  });
   return {
     links: indexed.links,
     tags: indexedTags(indexed.tags),
     body: indexed.text,
+    terms: noteTerms(
+      path,
+      indexed.text,
+      indexed.headings,
+      holdsOf(indexed.contents, indexed.tags),
+    ),
   };
 }

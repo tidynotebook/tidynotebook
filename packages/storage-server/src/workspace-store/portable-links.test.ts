@@ -75,6 +75,8 @@ function textOf(input: string | { readonly text: string }): string {
   return typeof input === 'string' ? input : input.text;
 }
 
+const terms = { length: 0, holds: [], terms: '' };
+
 await test('the links after a move of many small notes let other work run', async () => {
   const client = connection();
   const turns = await turnsDuring(async () => {
@@ -143,6 +145,7 @@ await test('the search rows of long notes go in several inserts', async () => {
         body: bodies[notes.findIndex((note) => note.path === path)] ?? '',
         targets: new Set(),
         tags: [],
+        terms,
       }),
     },
   );
@@ -180,7 +183,7 @@ await test('a move writes one row of tags for each note, in bounded parts', asyn
     new Map(revisions.map((revision) => [revision.fileId, revision])),
     {
       rewrite: () => null,
-      indexed: () => ({ body: '', targets: new Set(), tags }),
+      indexed: () => ({ body: '', targets: new Set(), tags, terms }),
     },
   );
   const rows = writes.flat();

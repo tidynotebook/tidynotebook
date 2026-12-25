@@ -22,6 +22,8 @@ import { parseSearchableNote, rewriteMovedReferences } from '../note-parser.ts';
 import { noteTitle, searchTextRule } from '../search-text.ts';
 import { tagRow } from '../note-tags.ts';
 import { noteTags } from '../note-tags-schema.ts';
+import type { NoteTerms } from '../note-terms.ts';
+import { noteTerms } from '../note-terms-schema.ts';
 import {
   files,
   noteDocuments,
@@ -82,7 +84,7 @@ const rowsPerInsert = 10_000;
 /** The most text of one insert of search or tag rows, for the same reason. */
 const textPerInsert = 512 * 1024;
 
-/** Replaces search, link and tag rows for every accepted head in one write. */
+/** Replaces search, link, tag and word rows for every accepted head in one write. */
 export async function updateAcceptedIndexes(
   db: NodePgDatabase,
   client: pg.PoolClient,
@@ -112,18 +114,27 @@ export async function updateAcceptedIndexes(
     (tip) => !tip.deleted && tip.content.kind === 'markdown',
   );
   const live = new Set(searchable.map(({ fileId }) => fileId));
-  const untagged = fileIds.filter((fileId) => !live.has(fileId));
-  if (untagged.length > 0)
+  const gone = fileIds.filter((fileId) => !live.has(fileId));
+  if (gone.length > 0) {
     await db
       .delete(noteTags)
       .where(
         and(
           eq(noteTags.workspaceId, workspaceId),
-          inArray(noteTags.fileId, untagged),
+          inArray(noteTags.fileId, gone),
         ),
       );
+    await db
+      .delete(noteTerms)
+      .where(
+        and(
+          eq(noteTerms.workspaceId, workspaceId),
+          inArray(noteTerms.fileId, gone),
+        ),
+      );
+  }
   if (searchable.length === 0) return;
-  // One parse of each note gives its links, tags and readable text. The parse
+  // One parse of each note gives its links, tags, text and words. The parse
   // runs under the limits of the one grammar, so a note that the renderer
   // refuses fails here, before any row is written, and no second parse
   // repeats the check (issue 207).
@@ -132,6 +143,7 @@ export async function updateAcceptedIndexes(
     readonly body: string;
     readonly targets: ReadonlySet<string>;
     readonly tags: readonly Tag[];
+    readonly terms: NoteTerms;
   }[] = [];
   for (const tip of searchable) {
     // A turn between two notes lets the server answer other requests.
@@ -148,6 +160,7 @@ export async function updateAcceptedIndexes(
       body: indexed.body,
       targets: targetsOf(indexed.links),
       tags: indexed.tags,
+      terms: indexed.terms,
     });
   }
   const sized = linked.map((note) => ({ ...note, size: note.body.length }));
@@ -164,6 +177,7 @@ export async function updateAcceptedIndexes(
       })),
     );
   await writeTags(client, workspaceId, linked);
+  await writeTerms(client, workspaceId, linked);
   const links = linked.flatMap(({ tip, targets }) =>
     [...targets].map((targetPath) => ({ tip, targetPath })),
   );
@@ -208,6 +222,36 @@ async function writeTags(
        on conflict (workspace_id, file_id) do update
        set revision_id = excluded.revision_id,
            keys = excluded.keys, names = excluded.names`,
+      [workspaceId, `[${part.map(({ row }) => row).join()}]`],
+    );
+}
+
+/** Writes the words of each note, see `note-terms.ts`. */
+async function writeTerms(
+  client: pg.PoolClient,
+  workspaceId: string,
+  notes: readonly {
+    readonly tip: StoredRevisionInput;
+    readonly terms: NoteTerms;
+  }[],
+): Promise<void> {
+  const sized = notes.map(({ tip, terms }) => {
+    const row = JSON.stringify({
+      file_id: tip.fileId,
+      revision_id: tip.id,
+      ...terms,
+    });
+    return { row, size: row.length };
+  });
+  for (const part of batchesOf(sized, textPerInsert))
+    await client.query(
+      `insert into note_terms (workspace_id, file_id, revision_id, length, holds, terms)
+       select $1, note.file_id, note.revision_id, note.length, note.holds, note.terms
+       from json_to_recordset($2)
+         as note(file_id uuid, revision_id uuid, length integer, holds text[], terms tsvector)
+       on conflict (workspace_id, file_id) do update
+       set revision_id = excluded.revision_id, length = excluded.length,
+           holds = excluded.holds, terms = excluded.terms`,
       [workspaceId, `[${part.map(({ row }) => row).join()}]`],
     );
 }
