@@ -59,6 +59,13 @@ await test('DCR is not verified and never uses a claimed brand host as identity'
     null,
   );
   assert.equal(
+    oauthConsentFacts(request, {
+      client_id: request.clientId,
+      client_name: ' Note\u200b App\u200b ',
+    })?.claimedName,
+    'Note App',
+  );
+  assert.equal(
     oauthConsentFacts(request, { client_id: request.clientId })?.claimedName,
     'No name given',
   );
