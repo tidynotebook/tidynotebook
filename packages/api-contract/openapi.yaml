@@ -1074,6 +1074,8 @@ components:
       $ref: './components/schemas/AcceptedRevision.yaml'
     SupersededHead:
       $ref: './components/schemas/SupersededHead.yaml'
+    AppAccessChange:
+      $ref: './components/schemas/AppAccessChange.yaml'
     AcceptedChangeset:
       $ref: './components/schemas/AcceptedChangeset.yaml'
     FileChange:

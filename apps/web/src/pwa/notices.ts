@@ -33,6 +33,7 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
+import { addAppAccess } from '../lib/app-access-kept.ts';
 import { noteReturn } from '../lib/returned-notes.ts';
 
 type CreateTabNoticeStream =
@@ -228,7 +229,8 @@ const createTabEngine: typeof createSyncEngine = (
       if (notice.kind === 'tasks-returned') {
         noteReturn({ accountId, workspaceId }, notice.count, 'tasks');
         noteReturn({ accountId, workspaceId }, notice.kept, 'kept');
-      }
+      } else if (notice.kind === 'app-access')
+        addAppAccess(accountId, workspaceId, notice.news);
       if (notice.kind === 'second-day-note')
         void secondDayNotes().then(({ keepSecondDayNote }) =>
           keepSecondDayNote(accountId, workspaceId, notice),
