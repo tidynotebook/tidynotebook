@@ -6,7 +6,7 @@ You do not need to know the names of the tools. Tell the agent what you want, fo
 example:
 
 - "Find my notes about the kitchen."
-- "Add a to-do to call the plumber tomorrow at 9:00."
+- "Add a task to call the plumber tomorrow at 9:00."
 - "Add a summary of this talk to today's daily note."
 
 ## Tools
@@ -40,20 +40,20 @@ you chose for it. An agent with **Read and write** can also use all the tools of
 - `patch_note`: make many small changes to a note at one time.
 - `revoke_published_link`: stop a published link.
 
-### With read access to to-dos
+### With read access to tasks
 
-- `list_tasks`: list or find to-dos.
+- `list_tasks`: list or find tasks.
 
-### With read and write access to to-dos
+### With read and write access to tasks
 
-- `create_task`: add a to-do, with a date, a repeat and reminders.
-- `update_task`: change a to-do or its reminders.
-- `complete_task`: complete a to-do, or open it again.
-- `delete_task`: move a to-do to Trash, or restore it.
+- `create_task`: add a task, with a date, a repeat and reminders.
+- `update_task`: change a task or its reminders.
+- `complete_task`: complete a task, or open it again.
+- `delete_task`: move a task to Trash, or restore it.
 
-### With access to notes or to-dos
+### With access to notes or tasks
 
-- `list_changes`: list what changed in notes and to-dos.
+- `list_changes`: list what changed in notes and tasks.
 
 <!-- generated:mcp-tools:end -->
 
@@ -67,7 +67,7 @@ you chose for it. An agent with **Read and write** can also use all the tools of
   workspace. On Tidy Notebook cloud, you also need a plan that includes
   publishing. An agent cannot publish a note, because each link needs a password
   and an agent cannot set one. Publish the note in the app.
-- An agent can work on up to 20 notes or to-dos at one time.
+- An agent can work on up to 20 notes or tasks at one time.
 - If a note changed after the agent read it, the app can refuse the edit. Ask the
   agent to read the note again.
 

@@ -50,7 +50,7 @@ these things offline:
 - read, write and search your notes
 - make, rename and move notes and folders
 - move notes to Trash, and get back the notes that this device holds
-- add, change and finish to-dos
+- add, change and finish tasks
 
 The app sends your changes when the connection comes back.
 

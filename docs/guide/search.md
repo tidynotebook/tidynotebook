@@ -1,6 +1,6 @@
 # Search
 
-Find a note, a to-do or an action from one place. Search works without a
+Find a note, a task or an action from one place. Search works without a
 connection too, and you can find and replace words in the open note.
 
 ## Find something
@@ -13,7 +13,7 @@ connection too, and you can find and replace words in the open note.
 
 Notes with all your words in the name come first. Then come the other notes: a
 word in a heading counts more than a word in the text. When two notes match
-alike, the one that you opened or changed last comes first. To-dos show when
+alike, the one that you opened or changed last comes first. Tasks show when
 your words are in the name or the description.
 
 Before you type, search lists the notes that you opened last. So press
@@ -54,9 +54,9 @@ Press <kbd>Enter</kbd> to take one.
 | ---------------------------------- | ------------------------------------------------------- |
 | `in:Projects`                      | in a folder, or in a folder below it                    |
 | `tag:idea`                         | with a tag, or with a tag below it, such as `#idea/app` |
-| `is:todo`                          | with an open to-do                                      |
-| `is:done`                          | with to-dos that are all done                           |
-| `has:task`                         | with a to-do, open or done                              |
+| `is:todo`                          | with an open task                                       |
+| `is:done`                          | with tasks that are all done                            |
+| `has:task`                         | with a task, open or done                               |
 | `has:link`, `has:image`, `has:tag` | with a link, an image or a tag                          |
 | `after:2026-05`                    | changed on or after the start of May 2026               |
 | `before:2026`                      | last changed before 2026                                |
@@ -108,7 +108,7 @@ give it a name of your own, open its menu and select **Rename**. See
 - Do not worry about a small typing error. `kichen` also finds `kitchen`, when
   almost no note has the word as you typed it.
 
-Search works without a connection. It then looks at the notes and to-dos that
+Search works without a connection. It then looks at the notes and tasks that
 are on your device.
 
 ## Find words in one note

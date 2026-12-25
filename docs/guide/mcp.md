@@ -1,7 +1,7 @@
 # Connect an AI agent
 
 Let Claude, ChatGPT, Codex or another AI agent read and write your notes and
-to-dos. You sign in with your browser and choose what the agent can do.
+tasks. You sign in with your browser and choose what the agent can do.
 
 You need one address:
 

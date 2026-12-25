@@ -18,7 +18,7 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 
 - **General:** choose what opens first, and set your time zone.
 - **Appearance and editor:** choose light or dark, a theme, and the spelling check.
-- **Tasks:** show to-dos from all workspaces, and set the automatic reminder.
+- **Tasks:** show tasks from all workspaces, and set the automatic reminder.
 - **Notifications:** choose where reminders arrive.
 
 ## Workspace
@@ -49,7 +49,7 @@ can also press <kbd>Ctrl + ,</kbd> (<kbd>Cmd + ,</kbd> on a Mac).
 ## Learn more
 
 - [Account and plans](account.md)
-- [To-dos and reminders](tasks.md)
+- [Tasks and reminders](tasks.md)
 - [Appearance and shortcuts](appearance-and-shortcuts.md)
 - [Daily notes and templates](daily-notes.md)
 - [Share a workspace](workspaces.md)

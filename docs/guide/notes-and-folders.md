@@ -145,11 +145,11 @@ keyboard, put the cursor in the link and press <kbd>Alt + Shift + Enter</kbd>;
 <kbd>Escape</kbd> closes the card. The card reads the note from your device, so it
 also works offline.
 
-## Make a to-do from a line
+## Make a task from a line
 
 Put the cursor on a line and press <kbd>Ctrl + Shift + Enter</kbd>. The panel on
-the right shows the to-dos of the note. See
-[Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+the right shows the tasks of the note. See
+[Make a task from a note](tasks.md#make-a-task-from-a-note).
 
 ## Delete a note, or get it back
 

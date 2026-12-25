@@ -281,7 +281,7 @@ plans.
 
 The workspace member limit would be exceeded.
 
-Remove a member or an open invite, or ask the owner to change the plan.
+Remove a member or an open invitation, or ask the owner to change the plan.
 
 ### `collaboration_off`
 
@@ -482,13 +482,13 @@ Choose a password to finish the account.
 
 This invitation is not valid.
 
-Ask for a new invite.
+Ask for a new invitation.
 
 ### `registration_closed`
 
 This installation takes new accounts by invitation.
 
-Ask the administrator for an invite.
+Ask the administrator for an invitation.
 
 ### `sign_ups_paused`
 

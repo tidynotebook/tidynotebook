@@ -16,15 +16,15 @@ server, it keeps the change on your device.
 If you use a server that is not Tidy Notebook cloud, ask its administrator. The
 server possibly cannot send email.
 
-## An invite does not work
+## An invitation does not work
 
-If you see **This invitation no longer works**, the invite is too old, someone
-stopped it, or you already used it. If you accepted it before, open Tidy
+If you see **This invitation no longer works**, the invitation is too old,
+someone stopped it, or you already used it. If you accepted it before, open Tidy
 Notebook: the workspace is in your list. If not, ask the person who invited you
 to send a new one.
 
-If the invite is for a different email address, select **Sign out and
-continue**. Then sign in with the address that got the invite.
+If the invitation is for a different email address, select **Sign out and
+continue**. Then sign in with the address that got the invitation.
 
 ## A change does not go to the server
 
@@ -90,7 +90,7 @@ On an iPhone or iPad, reminders arrive only if you
 [install the app](appearance-and-shortcuts.md#install-the-app) and open it from
 the Home Screen.
 
-If the test arrives, open the to-do and check that it has a reminder.
+If the test arrives, open the task and check that it has a reminder.
 
 ## A page does not load
 

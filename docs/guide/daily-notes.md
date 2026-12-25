@@ -26,9 +26,9 @@ skipped. You can also select **Search** and type `previous` or `next`.
 To see today's note each time you open the app, open **Settings**, then
 **General**. Set **Open first** to **Today's daily note**.
 
-The panel on the right shows the to-dos that are due on the day of the note. In
-the note of today, it also shows the to-dos that are late. See
-[Make a to-do from a note](tasks.md#make-a-to-do-from-a-note).
+The panel on the right shows the tasks that are due on the day of the note. In
+the note of today, it also shows the tasks that are late. See
+[Make a task from a note](tasks.md#make-a-task-from-a-note).
 
 To add a line to today's note from a script or a phone shortcut, see
 [Add a line to a note](api.md#add-a-line-to-a-note).
