@@ -144,13 +144,13 @@ await test('the production registry pins the scopes and operations of every note
         'notes:write',
         [
           'getMutationReceipt',
-          'getFile',
-          'commitChangeset',
           'getRevision',
+          'appendToNote',
+          'appendToDailyNote',
+          'getFile',
           'getDailyNoteSettings',
           'getAccount',
           'listFiles',
-          'createFile',
         ],
       ],
       [

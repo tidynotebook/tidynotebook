@@ -1,5 +1,4 @@
 /** The four write mappings of plan 022, through the contract as the grant actor. */
-import { NoteStateFailure } from './note-sections.ts';
 import {
   dailyNoteOperations,
   dailyNoteTarget,
@@ -264,26 +263,23 @@ async function createNoteAt(
   path: string,
   sourceText: string,
   reread?: () => ReturnType<typeof findDailyNote>,
-  mutationId?: string,
 ) {
   const answer = await call('createFile', {
     params: { workspaceId },
     body: {
       ...ids(),
-      ...(mutationId === undefined ? {} : { mutationId }),
       fileId: randomUUID(),
       path,
       document: newNoteDocument(sourceText),
     },
   });
-  if (reread !== undefined && answer.status === 409) {
-    const code = record(answer.body).code;
-    if (code === 'mutation_reused' && mutationId !== undefined)
-      throw new NoteStateFailure('This request ID has already been used.');
-    if (code === 'path_conflict') {
-      const existing = await reread();
-      if (existing !== null) return existing;
-    }
+  if (
+    reread !== undefined &&
+    answer.status === 409 &&
+    record(answer.body).code === 'path_conflict'
+  ) {
+    const existing = await reread();
+    if (existing !== null) return existing;
   }
   return accepted(
     workspaceId,
@@ -291,25 +287,17 @@ async function createNoteAt(
   );
 }
 
-export async function openDailyNote(
+async function openDailyNote(
   call: ContractCall,
   workspaceId: string,
   selector: unknown,
-  initial?: { mutationId: string; append: (source: string) => string },
 ) {
   const target = await dailyNoteTarget(call, workspaceId, selector);
   const find = () => findDailyNote(call, workspaceId, target.path);
   const existing = await find();
   if (existing !== null) return existing;
   const source = await dailyNoteText(call, workspaceId, target);
-  return createNoteAt(
-    call,
-    workspaceId,
-    target.path,
-    initial === undefined ? source : initial.append(source),
-    find,
-    initial?.mutationId,
-  );
+  return createNoteAt(call, workspaceId, target.path, source, find);
 }
 
 const createNote = writeTool(

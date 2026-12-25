@@ -318,21 +318,8 @@ export { doubledTaskBoxes, type TextSlot } from './files/task-boxes.ts';
 export * from './files/backlinks.ts';
 export * from './files/tags.ts';
 export * from './files/tag-rename.ts';
-export type {
-  CreateFileInput,
-  FolderMember,
-  RenameFolderInput,
-  SubmissionIds,
-  UpdateFileInput,
-} from './files/operations.ts';
-export {
-  createFileChangeset,
-  markdownContent,
-  renameFolderChangeset,
-  tombstoneContent,
-  workspaceText,
-  updateFileChangeset,
-} from './files/operations.ts';
+export * from './files/append.ts';
+export * from './files/operations.ts';
 export type {
   AttachmentMediaType,
   AttachmentObjectRecord,

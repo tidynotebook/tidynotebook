@@ -281,7 +281,12 @@ function ActionRow({
     !isFolder && noteIsLocal(row.note) && tree.localBadges.has(row.note.fileId);
   const controls: TreeRowControls = treeRowControls(
     isFolder
-      ? { kind: 'folder', name: row.name, expanded: row.expanded }
+      ? {
+          kind: 'folder',
+          name: row.name,
+          expanded: row.expanded,
+          notes: row.notes,
+        }
       : { kind: 'note', name: row.name, local },
   );
   return (
@@ -390,6 +395,14 @@ function ActionRow({
             send={rename.send}
           />
         </Inline>
+        {isFolder && row.notes !== null && renaming === null ? (
+          <span
+            className="shrink-0 text-secondary text-muted tabular-nums fine:translate-x-6 fine:group-focus-within/item:invisible fine:group-hover/item:invisible"
+            aria-hidden="true"
+          >
+            {row.notes.toLocaleString('en')}
+          </span>
+        ) : null}
         <RowActions
           label={controls.actions}
           occupied={occupied}

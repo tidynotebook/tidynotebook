@@ -184,8 +184,13 @@ const richCompartment = new Compartment();
 /** The access compartment, so a loaded role can unlock the same editor. */
 const readOnlyCompartment = new Compartment();
 
+/** The line an empty note shows until the person types. */
+export const emptyNoteHint =
+  'Start writing. Type / to add a block, or [[ to link a note.';
+
 function noteAccessExtensions(readOnly: boolean): Extension {
   return [
+    readOnly ? [] : placeholder(emptyNoteHint),
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
     EditorView.contentAttributes.of(
@@ -229,9 +234,6 @@ export function livePreviewExtensions(
     EditorView.lineWrapping,
   ];
 }
-
-/** The line an empty note shows until the person types. */
-export const emptyNoteHint = 'Start writing. Markdown works here.';
 
 /**
  * Creates the live Markdown editor inside `parent`.
@@ -290,7 +292,6 @@ export function createEditor(
       // both answer the same key.
       ...(bound === undefined ? [history()] : [bound.extension]),
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
-      placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
       textMetrics(),
       ...(options.onLinkPreview === undefined

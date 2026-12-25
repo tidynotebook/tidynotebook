@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -85,7 +85,26 @@ function useKeyedViews(workspaceId: string) {
     workspaceId,
     'Search shortcuts',
   );
-  return { palette, shortcuts };
+  const [step, setStep] = useState<string | null>(null);
+  const { request } = palette;
+  const newest = useRef(request);
+  newest.current = request;
+  const openStep = useCallback((actionId: string): void => {
+    setStep(actionId);
+    newest.current();
+  }, []);
+  return {
+    palette: {
+      ...palette,
+      step,
+      request: () => {
+        setStep(null);
+        request();
+      },
+    },
+    openStep,
+    shortcuts,
+  };
 }
 
 /** The folders of the tree, and the one that receives a new item. */
@@ -134,7 +153,7 @@ export function useShellFrame(workspaceId: string) {
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
   const portal = useOpenPortal();
-  const { palette, shortcuts } = useKeyedViews(workspaceId);
+  const { palette, openStep, shortcuts } = useKeyedViews(workspaceId);
   const [dialog, openDialog] = useState<FrameDialog | null>(null);
 
   const geometry = useFrameSize(page === 'note');
@@ -255,6 +274,7 @@ export function useShellFrame(workspaceId: string) {
     readOnly,
     theme,
     palette,
+    openStep,
     paletteFrame,
     shortcuts,
     dialog,

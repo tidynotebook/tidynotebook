@@ -97,6 +97,12 @@ export function changesetFacts(body: unknown): ChangesetFacts {
   return { ...facts, edited: [...edited] };
 }
 
+/** Whether an accepted revision is the first one of its note. */
+function isNewNote(answer: unknown): boolean {
+  const parents = readProperty(readProperty(answer, 'revision'), 'parents');
+  return Array.isArray(parents) && parents.length === 0;
+}
+
 function repeat(
   count: number,
   request: CaptureRequest,
@@ -202,6 +208,15 @@ export function operationEvents(
           properties: { origin: noteSource(client) },
         },
       ];
+    case 'appendToDailyNote':
+      return isNewNote(answer)
+        ? [
+            {
+              name: 'note.created',
+              properties: { origin: noteSource(client) },
+            },
+          ]
+        : [];
     case 'deleteFile':
       return [{ name: 'note.trashed', properties: { client } }];
     case 'commitChangeset': {
@@ -241,8 +256,13 @@ export function mutationKey(body: unknown): string | null {
 export function editedNotes(id: OperationId, facts: OperationFacts): string[] {
   if (id === 'commitChangeset')
     return changesetFacts(facts.body).edited.slice(0, maxEventsPerChangeset);
-  if (id === 'updateFile') {
+  if (id === 'updateFile' || id === 'appendToNote') {
     const fileId = readProperty(facts.params, 'fileId');
+    return typeof fileId === 'string' ? [fileId] : [];
+  }
+  if (id === 'appendToDailyNote' && !isNewNote(facts.answer)) {
+    const revision = readProperty(facts.answer, 'revision');
+    const fileId = readProperty(revision, 'fileId');
     return typeof fileId === 'string' ? [fileId] : [];
   }
   return [];
