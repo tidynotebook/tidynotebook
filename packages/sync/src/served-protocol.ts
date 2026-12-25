@@ -13,7 +13,10 @@ import type { SnapshotNetwork } from './snapshot.ts';
 /** How this client stands against the server, and what a pass uses of it. */
 type ServedProtocol = {
   readonly fit: ProtocolFit;
-  readonly reads: Pick<SnapshotNetwork, 'checkVersions' | 'revisionBatch'>;
+  readonly reads: Pick<
+    SnapshotNetwork,
+    'checkVersions' | 'returnTasks' | 'revisionBatch'
+  >;
 };
 
 /**
@@ -32,17 +35,17 @@ export async function readServedProtocol(
   );
   if (outcome === null) return null;
   if (outcome.ok) {
-    const { versions, snapshotRevisionBatches, cursorMarks, versionChecks } =
-      outcome.value;
+    const { versions, snapshotRevisionBatches, ...served } = outcome.value;
+    const takesBack =
+      ctx.history !== undefined &&
+      served.cursorMarks === true &&
+      served.versionChecks === true &&
+      served.taskReturns === true;
     return {
       fit: protocolFit(syncProtocolVersion, { kind: 'served', versions }),
       reads: {
-        checkVersions:
-          ctx.history !== undefined &&
-          cursorMarks === true &&
-          versionChecks === true
-            ? operations.checkVersions
-            : undefined,
+        checkVersions: takesBack ? operations.checkVersions : undefined,
+        returnTasks: takesBack ? operations.returnTasks : undefined,
         revisionBatch:
           snapshotRevisionBatches === true
             ? operations.revisionBatch
@@ -55,6 +58,10 @@ export async function readServedProtocol(
     throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
   return {
     fit: protocolFit(syncProtocolVersion, served),
-    reads: { revisionBatch: undefined, checkVersions: undefined },
+    reads: {
+      revisionBatch: undefined,
+      checkVersions: undefined,
+      returnTasks: undefined,
+    },
   };
 }

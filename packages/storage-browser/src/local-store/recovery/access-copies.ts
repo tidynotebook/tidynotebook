@@ -11,6 +11,8 @@ import {
   validateRecovery,
 } from '../../migrations.ts';
 import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
+import { creationOf } from '../refused-returns.ts';
 import {
   draftHoldsWork,
   matchesPartition,
@@ -165,7 +167,7 @@ async function addDocuments(
   }
 }
 
-/** The task changes that the server has not accepted. */
+/** The task changes that the server has not accepted, or that it lost. */
 async function addTaskChanges(
   ctx: LocalStoreContext,
   accountId: string,
@@ -180,9 +182,11 @@ async function addTaskChanges(
       .equals(partition)
       .toArray();
   const queue = await rowsOf(tables.taskQueue);
-  if (queue.length === 0) return;
   const titles = new Map(
-    (await rowsOf(tables.tasks)).map(({ task }) => [task.id, task.title]),
+    (queue.length === 0 ? [] : await rowsOf(tables.tasks)).map(({ task }) => [
+      task.id,
+      task.title,
+    ]),
   );
   for (const { command } of queue)
     if (command.operation === 'createTask')
@@ -200,6 +204,25 @@ async function addTaskChanges(
       path: titles.get(taskId) ?? 'Task change',
       text: JSON.stringify(command, null, 2),
       task: command,
+    });
+  }
+  for (const { lost } of await lostTaskRows(
+    tables,
+    serverOrigin,
+    accountId,
+    workspaceId,
+  )) {
+    const { id, occurrenceId, title } = lost.task;
+    add({
+      identity: id,
+      path: title,
+      text: JSON.stringify(lost.task, null, 2),
+      // Two reads of the same work must give the same copy.
+      task: creationOf(lost.task, '', () => true, {
+        mutationId: id,
+        id,
+        occurrenceId,
+      }),
     });
   }
 }

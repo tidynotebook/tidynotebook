@@ -1,37 +1,37 @@
 import {
   LocalStorageError,
-  taskCommandDigest,
   type QueuedTaskCommand,
+  type SettledAnswer,
   type TaskQueueEntry,
   type TaskQueueStore,
 } from '@tidynotebook/sync';
-import type { TaskFeedRecord } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
-import { guard, type Tables } from '../database.ts';
+import { guard, type TaskRow, type Tables } from '../database.ts';
+import { lostTaskRows } from './lost-task-rows.ts';
 import type { LocalStoreContext } from './shared.ts';
 import { createTaskEnqueue } from './task-enqueue.ts';
 import { releaseFollowing } from './task-follow.ts';
 import {
   asSeen,
-  dropUndo,
   followAnswer,
   knownFields,
-  moveUndo,
-  taskWithChange,
   waitingBehind,
-  type TaskKey,
 } from './task-seen.ts';
-import type { TaskPartition } from './task-mirror.ts';
+import { putServedTask, type TaskPartition } from './task-mirror.ts';
 
 const partitionIndex = '[serverOrigin+accountId+workspaceId]';
 const openList = 'open';
 
-function queuedTasks(tables: Tables, partition: TaskPartition) {
+export function queuedTasks(tables: Tables, partition: TaskPartition) {
   const { serverOrigin, accountId, workspaceId } = partition;
   return tables.taskQueue
     .where(partitionIndex)
     .equals([serverOrigin, accountId, workspaceId]);
 }
+
+/** Whether the list shows a to-do. The server can have lost a hidden one. */
+const isShown = ({ lost }: TaskRow): boolean =>
+  lost?.hidden === undefined || lost.served !== undefined;
 
 /** The command at the end of the queue of one partition. */
 const lastCommand = (tables: Tables, key: readonly string[]) =>
@@ -40,53 +40,11 @@ const lastCommand = (tables: Tables, key: readonly string[]) =>
     .between([...key, 0], [...key, Number.MAX_SAFE_INTEGER], true, true)
     .last();
 
-export async function confirmTaskAnswers(
-  tables: Tables,
-  partition: TaskPartition,
-  entries: readonly TaskQueueEntry[],
-) {
-  if (entries.length === 0) return 0;
-  const digests = new Map(entries.map((row) => [row.mutationId, row.digest]));
-  return queuedTasks(tables, partition)
-    .filter(
-      (row) => !!row.accepted && digests.get(row.mutationId) === row.digest,
-    )
-    .delete();
-}
-
-export async function confirmTaskFeed(
-  tables: Tables,
-  partition: TaskPartition,
-  records: readonly TaskFeedRecord[],
-) {
-  const revisions = new Map<string, number>();
-  const purged = new Set<string>();
-  for (const record of records) {
-    if (record.kind === 'task')
-      revisions.set(record.task.id, record.task.revision);
-    if (record.kind === 'task_purge') purged.add(record.taskId);
-  }
-  if (revisions.size === 0 && purged.size === 0) return 0;
-  return queuedTasks(tables, partition)
-    .filter(({ accepted }) => {
-      if (!accepted) return false;
-      if ('task' in accepted)
-        return (
-          purged.has(accepted.task.id) ||
-          (revisions.get(accepted.task.id) ?? 0) >= accepted.task.revision
-        );
-      if ('taskIds' in accepted)
-        return accepted.taskIds.every((id) => purged.has(id));
-      return purged.has(accepted.taskId);
-    })
-    .delete();
-}
-
 /**
  * Adds one command to the queue, at the end or at a free `place`. The caller
  * opens the transaction.
  */
-async function insertCommand(
+export async function insertCommand(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
@@ -147,92 +105,11 @@ async function insertCommand(
   return added;
 }
 
-/** Repeats a refused command, replaces it, or drops it. */
-async function resolveRefused(
-  ctx: LocalStoreContext,
-  key: TaskKey,
-  replacement: QueuedTaskCommand | null,
-  digest: string | null,
-  counted: readonly string[] | undefined,
-): Promise<void> {
-  const { tables } = ctx;
-  const [serverOrigin, accountId, workspaceId, mutationId] = key;
-  const row = await tables.taskQueue.get(key);
-  if (!row || row.refusal === null) return;
-  if (replacement?.body.mutationId === mutationId) {
-    if (row.failed === undefined || row.digest !== digest)
-      throw new LocalStorageError(
-        'aborted',
-        'Use a new mutation ID to apply the command again.',
-      );
-    // The later changes of an earlier version do not count this one.
-    await waitingBehind(tables, row);
-    const { failed: _tries, ...fresh } =
-      (await tables.taskQueue.get(key)) ?? row;
-    await tables.taskReceipts.delete(key);
-    await tables.taskQueue.put({ ...fresh, refusal: null });
-    return;
-  }
-  await tables.taskQueue.delete(key);
-  if (replacement && digest) {
-    const added = await insertCommand(
-      ctx,
-      accountId,
-      workspaceId,
-      replacement,
-      digest,
-      {
-        counted,
-        // The later commands of a task wait for its creation.
-        ...(row.command.operation === 'createTask' && { place: row.sequence }),
-      },
-    );
-    if (added) await moveUndo(tables, row, added);
-    return;
-  }
-  const task = row.failed ? await taskWithChange(tables, row) : null;
-  if (task === null) {
-    await dropUndo(tables, row);
-    return;
-  }
-  const { revision } = task;
-  await tables.taskReceipts.put({
-    serverOrigin,
-    accountId,
-    workspaceId,
-    mutationId,
-    digest: row.digest,
-    result: row.command.operation === 'completeTask' ? 'completed' : 'applied',
-    revision,
-    isAssumed: true,
-    known: knownFields(row, { revision, isChanged: false }),
-  });
-  await followAnswer(tables, await waitingBehind(tables, row), row, {
-    revision,
-    isChanged: false,
-  });
-}
-
-const resolveInTurn = (
-  ctx: LocalStoreContext,
-  key: TaskKey,
-  replacement: QueuedTaskCommand | null,
-  digest: string | null,
-  counted: readonly string[] | undefined,
-) => {
-  const { taskQueue, taskReceipts, tasks, completions } = ctx.tables;
-  return ctx.db.transaction(
-    'rw',
-    [taskQueue, taskReceipts, tasks, completions],
-    async () => resolveRefused(ctx, key, replacement, digest, counted),
-  );
-};
-
 /** Stores the answer to one command, and corrects the ones behind it. */
 async function storeAnswer(
-  tables: Tables,
+  { tables, nowIso }: Pick<LocalStoreContext, 'tables' | 'nowIso'>,
   row: TaskQueueEntry & TaskPartition,
-  answer: Parameters<TaskQueueStore['settle']>[3],
+  answer: SettledAnswer,
 ): Promise<void> {
   const refusal =
     'kind' in answer && answer.kind === 'refused'
@@ -275,8 +152,55 @@ async function storeAnswer(
       conflicts: 'conflicts' in answer ? answer.conflicts : [],
       ...('failed' in answer && answer.failed && { failed: answer.failed }),
     });
-  } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
+  } else if (accepted)
+    await tables.taskQueue.put({ ...answered, accepted, acceptedAt: nowIso() });
   await followAnswer(tables, waiting, row, result);
+}
+
+/**
+ * What the queue does for a server that lost to-dos. The code loads on demand,
+ * so a device that knows of no loss goes on when it does not load.
+ */
+function lossesOnDemand(
+  ctx: LocalStoreContext,
+): Pick<TaskQueueStore, 'lost' | 'settleLost' | 'showServed' | 'askAgain'> {
+  const load = () =>
+    guard('loading the code for lost tasks', () => import('./lost-tasks.ts'));
+  const knowsLoss = (accountId: string, workspaceId: string) =>
+    guard(
+      'looking for lost tasks',
+      async () =>
+        (
+          await lostTaskRows(
+            ctx.tables,
+            ctx.serverOrigin,
+            accountId,
+            workspaceId,
+          )
+        ).length > 0,
+    );
+  return {
+    async askAgain(accountId, workspaceId, ...args) {
+      const code = await load().catch(async (error: unknown) => {
+        if (await knowsLoss(accountId, workspaceId)) throw error;
+        return null;
+      });
+      return code === null
+        ? false
+        : code.askTaskAgain(ctx, accountId, workspaceId, ...args);
+    },
+    async lost(accountId, workspaceId) {
+      return (await knowsLoss(accountId, workspaceId))
+        ? (await load()).readLostTasks(ctx, accountId, workspaceId)
+        : [];
+    },
+    async settleLost(...args) {
+      await (await load()).settleLostTasks(ctx, ...args);
+    },
+    async showServed(...args) {
+      await (await load()).showServedTasks(ctx, ...args);
+    },
+  };
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
@@ -299,7 +223,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
     const tasks = await tables.tasks.bulkGet(
       row.ids.map((id) => [serverOrigin, accountId, workspaceId, id]),
     );
-    return tasks.flatMap((row) => (row ? [row.task] : []));
+    return tasks.flatMap((row) => (row && isShown(row) ? [row.task] : []));
   }
   async function readTasks(key: [string, string, string]) {
     const [tasks, completions] = await Promise.all([
@@ -307,11 +231,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       tables.completions.where(partitionIndex).equals(key).toArray(),
     ]);
     return {
-      tasks: tasks.map((row) => row.task),
+      tasks: tasks.filter(isShown).map((row) => row.task),
       completions: completions.map((row) => row.completion),
     };
   }
   return {
+    ...lossesOnDemand(ctx),
     readMembers(accountId, workspaceId) {
       return guard(
         'reading task members',
@@ -338,6 +263,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
       );
     },
     cacheList(accountId, workspaceId, list, tasks, startCursor) {
+      const place = { serverOrigin, accountId, workspaceId };
       return guard('caching a task list', () =>
         db.transaction(
           'rw',
@@ -360,24 +286,10 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
                   'corrupt',
                   'A task belongs to another workspace.',
                 );
-              const row = await tables.tasks.get([
-                serverOrigin,
-                accountId,
-                workspaceId,
-                task.id,
-              ]);
-              if (!row || task.revision > row.task.revision)
-                await tables.tasks.put({
-                  serverOrigin,
-                  accountId,
-                  workspaceId,
-                  task,
-                });
+              await putServedTask(tables, place, task);
             }
             await tables.taskLists.put({
-              serverOrigin,
-              accountId,
-              workspaceId,
+              ...place,
               list,
               ids: tasks.map((task) => task.id),
             });
@@ -525,7 +437,7 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
               row.accepted
             )
               return;
-            await storeAnswer(tables, row, answer);
+            await storeAnswer(ctx, row, answer);
           },
         ),
       );
@@ -545,14 +457,12 @@ export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {
         }),
       );
     },
-    async resolve(accountId, workspaceId, mutationId, input, counted) {
-      const replacement = input && structuredClone(input);
-      const digest =
-        replacement && (await taskCommandDigest(workspaceId, replacement));
-      const key: TaskKey = [serverOrigin, accountId, workspaceId, mutationId];
-      await guard('resolving a refused task command', () =>
-        resolveInTurn(ctx, key, replacement, digest, counted),
+    async resolve(accountId, workspaceId, ...args) {
+      const { resolveTask } = await guard(
+        'loading the task actions',
+        () => import('./refused-tasks.ts'),
       );
+      await resolveTask(ctx, accountId, workspaceId, ...args);
       changed(accountId, workspaceId);
     },
   };

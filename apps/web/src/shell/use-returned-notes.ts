@@ -5,12 +5,13 @@ import {
   claimReturnedNotes,
   forgetReturnedNotes,
   onReturnedNotes,
-  returnedNotes,
+  returnedCount,
+  type ReturnedWork,
 } from '../lib/returned-notes.ts';
 
-/** The notes of the open workspace that this device sends again. */
+/** The work of the open workspace that this device sends again. */
 export function useReturnedNotes(workspaceId: string): {
-  readonly count: number;
+  readonly work: ReturnedWork;
   readonly dismiss: () => void;
 } {
   const accountId = useSession().account?.accountId ?? null;
@@ -27,11 +28,17 @@ export function useReturnedNotes(workspaceId: string): {
     claim();
     return onReturnedNotes(claim);
   }, [place]);
-  const count = useSyncExternalStore(onReturnedNotes, () =>
-    place === null ? 0 : returnedNotes(place),
+  const notes = useSyncExternalStore(onReturnedNotes, () =>
+    place === null ? 0 : returnedCount(place, 'notes'),
+  );
+  const tasks = useSyncExternalStore(onReturnedNotes, () =>
+    place === null ? 0 : returnedCount(place, 'tasks'),
+  );
+  const kept = useSyncExternalStore(onReturnedNotes, () =>
+    place === null ? 0 : returnedCount(place, 'kept'),
   );
   const dismiss = useCallback(() => {
     if (place !== null) forgetReturnedNotes(place);
   }, [place]);
-  return { count, dismiss };
+  return { work: { notes, tasks, kept }, dismiss };
 }

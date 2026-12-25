@@ -72,6 +72,8 @@ export type Problem = {
   readonly fileIds: readonly string[];
   /** The limit of the grammar that refused a note. */
   readonly noteRefusal?: NoteRefusal;
+  /** How long the server asks the device to wait, in milliseconds. */
+  readonly retryAfterMs?: number;
 };
 
 /** The outcome of one service call: a value or a stable problem. */
@@ -156,6 +158,15 @@ export type SyncNotice =
    * from a backup. This device holds that work and sends it again.
    */
   | { readonly kind: 'work-returns'; readonly count: number }
+  /**
+   * The server took back the newer state of `count` to-dos that it lost. It did
+   * not take `kept` other ones, which are now in Needs attention.
+   */
+  | {
+      readonly kind: 'tasks-returned';
+      readonly count: number;
+      readonly kept: number;
+    }
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change
@@ -191,6 +202,28 @@ export type SyncNotice =
    */
   | { readonly kind: 'protocol'; readonly fit: ProtocolFit }
   | { readonly kind: 'cycle-error'; readonly code: string };
+
+/** What an engine knows about a server that can go back to an earlier state. */
+export type ServerHistory = {
+  /**
+   * Stays until one pull asked for the accepted saves that the feed did not
+   * bring, and read the feed to its end.
+   */
+  isUnchecked: boolean;
+  /**
+   * Whether this device holds to-dos that the server lost. It is absent until
+   * the first look, `found` until the pull that kept some ends, and `waits`
+   * while the server did not take all of them.
+   */
+  lostTasks?: 'found' | 'waits' | 'none';
+  /** When a busy server can be asked again to take to-dos back. */
+  returnsAt?: number;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes when it is absent.
+   */
+  readonly mayWrite?: (() => boolean | undefined) | undefined;
+};
 
 /** The notes whose name is a day. A day has one such note. */
 export type DayNotes = {
@@ -236,10 +269,9 @@ export type SyncContext = {
   readonly dayNotes?: (() => Promise<DayNotes>) | undefined;
   /**
    * Present when the engine follows a server that can go back to an earlier
-   * state. `isUnchecked` stays until one pull asked for the accepted saves that
-   * the feed did not bring, and read the feed to its end.
+   * state.
    */
-  readonly history?: { isUnchecked: boolean } | undefined;
+  readonly history?: ServerHistory | undefined;
 };
 
 /**

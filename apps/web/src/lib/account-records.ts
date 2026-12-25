@@ -33,7 +33,9 @@ const choices: readonly AccountRecord[] = [
 const waiting: readonly AccountRecord[] = [
   'app-access',
   'folder-moves',
+  'returned-kept',
   'returned-notes',
+  'returned-tasks',
   'returned-words',
 ];
 

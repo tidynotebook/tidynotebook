@@ -112,6 +112,7 @@ const schedule = ['state', 'occurrenceId', 'due', 'repeat'] as const;
 const texts = ['title', 'description'] as const;
 type TextField = (typeof texts)[number];
 const single = ['title', 'description', 'priority'] as const;
+const comparedParts = [...single, ...schedule, 'assigneeId', 'source'] as const;
 
 const inOrder = (reminders: readonly TaskReminder[]) =>
   [...reminders].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -340,14 +341,18 @@ export function mergeReturnedTask(
     changed.length + added.length + removed.length > 0 ||
     (knowsMore && returned.revision > held.knownRevision) ||
     !isSame(merged.reminders, inOrder(before.reminders));
+  // One revision never names two states, so another state gets a new one.
+  const isWhole =
+    comparedParts.every((part) => isSame(merged[part], returned[part])) &&
+    isSame(merged.reminders, inOrder(returned.reminders));
+  const lowest = returned.revision + (isWhole ? 0 : 1);
   return {
     kind: 'merged',
     task: {
       ...merged,
-      revision:
-        held !== null && isRecorded
-          ? Math.max(before.revision + 1, returned.revision)
-          : before.revision,
+      revision: isRecorded
+        ? Math.max(held === null ? 0 : before.revision + 1, lowest)
+        : before.revision,
     },
     changed,
     conflicts: conflictingTexts(returned, held),

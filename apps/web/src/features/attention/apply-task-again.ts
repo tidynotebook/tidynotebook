@@ -87,5 +87,7 @@ export async function applyTaskAgain(
     }
   }
   await store.tasks.resolve(accountId, workspaceId, mutationId, copy, counted);
-  return { mutationId: copy.body.mutationId };
+  return {
+    mutationId: failed === undefined ? copy.body.mutationId : mutationId,
+  };
 }

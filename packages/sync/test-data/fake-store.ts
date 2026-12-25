@@ -25,6 +25,7 @@ import {
   type SnapshotRevision,
   type WaitingWords,
 } from '../src/local-port.ts';
+import type { LostTask } from '../src/task-returns.ts';
 
 /** One staged snapshot of the fake store. */
 type Staged = {
@@ -38,7 +39,30 @@ type Staged = {
 
 /** An in-memory `LocalStore` with controllable time. */
 export class FakeStore implements LocalStore {
+  /** The to-dos that the server lost, and what the engine stored of them. */
+  lostTasks: readonly LostTask[] = [];
   readonly tasks: LocalStore['tasks'] = {
+    lost: () => Promise.resolve(this.lostTasks),
+    settleLost: (_account, _workspace, sent, results) => {
+      const answers = new Map(results.map((each) => [each.taskId, each]));
+      const sentIds = new Set(
+        sent.flatMap(({ completions }) => completions.map(({ id }) => id)),
+      );
+      this.lostTasks = this.lostTasks.flatMap((lost) => {
+        const answer = answers.get(lost.task.id);
+        if (answer === undefined) return [lost];
+        const completions = lost.completions.filter(
+          ({ id }) => !sentIds.has(id),
+        );
+        // As the real store, it keeps what a taken to-do did not send yet.
+        return answer.task === undefined || completions.length === 0
+          ? []
+          : [{ ...lost, completions }];
+      });
+      return Promise.resolve();
+    },
+    showServed: () => Promise.resolve(),
+    askAgain: () => Promise.resolve(false),
     readMembers: () => Promise.resolve([]),
     cacheMembers: () => Promise.resolve(),
     readList: () => Promise.resolve([]),
