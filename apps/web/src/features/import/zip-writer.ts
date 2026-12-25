@@ -1,4 +1,4 @@
-/** Writes the ZIP archive that the import sends to the server. */
+/** Writes the ZIP archives that this device makes. */
 import { maxExpansionRatio } from '@tidynotebook/core';
 import { crc32 } from './crc32.ts';
 
@@ -9,6 +9,8 @@ export type PackedFile = {
   readonly crc: number;
   readonly method: number;
   readonly packed: Blob;
+  /** Without one, the archive states no time. */
+  readonly modified?: Date | undefined;
 };
 
 const minimumDeflateBytes = 512;
@@ -45,6 +47,18 @@ export async function packBytes(
 }
 
 const nameIsUtf8 = 0x0800;
+const firstZipYear = 1980;
+
+/** The time and the date of an entry, on the clock of the device. */
+function zipClock(at: Date | undefined): readonly [time: number, date: number] {
+  if (at === undefined || !(at.getFullYear() >= firstZipYear)) return [0, 0x21];
+  return [
+    (at.getHours() << 11) | (at.getMinutes() << 5) | (at.getSeconds() >> 1),
+    ((at.getFullYear() - firstZipYear) << 9) |
+      ((at.getMonth() + 1) << 5) |
+      at.getDate(),
+  ];
+}
 
 function record(
   signature: number,
@@ -71,14 +85,14 @@ export function writeZip(files: readonly PackedFile[]): Blob {
   const directory: Uint8Array<ArrayBuffer>[] = [];
   const encoder = new TextEncoder();
   let offset = 0;
-  for (const { path, size, crc, method, packed } of files) {
+  for (const { path, size, crc, method, packed, modified } of files) {
     const name = encoder.encode(path);
+    const [time, date] = zipClock(modified);
     const facts = [
       [2, nameIsUtf8],
       [2, method],
-      // The archive states no time, because the workspace sets its own.
-      [2, 0],
-      [2, 0x21],
+      [2, time],
+      [2, date],
       [4, crc],
       [4, packed.size],
       [4, size],
