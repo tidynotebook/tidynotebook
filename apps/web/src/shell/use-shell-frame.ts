@@ -124,7 +124,7 @@ export function useShellFrame(workspaceId: string) {
   const shortcuts = useOnDemandView(loadShortcutsDialog, workspaceId);
   const [dialog, openDialog] = useState<FrameDialog | null>(null);
 
-  const geometry = useFrameSize();
+  const geometry = useFrameSize(page === 'note');
   const side = useSidePanel({
     geometry,
     page,

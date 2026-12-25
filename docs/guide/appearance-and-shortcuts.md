@@ -117,6 +117,13 @@ browser choose the language.
 To stop this, open **Settings**, then **Appearance and editor**, and turn off
 **Check spelling**.
 
+## See the reading time
+
+The word count is in the panel beside a note. To also see how long the note takes
+to read, open **Settings**, then **Appearance and editor**, and turn on **Show the
+reading time**. This choice is for the device that you use. A note of less than
+115 words shows no reading time.
+
 ## Make your own theme
 
 1. Open **Settings**, then **Appearance and editor**. Select a theme that is
