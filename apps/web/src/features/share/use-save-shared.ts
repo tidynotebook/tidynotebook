@@ -155,13 +155,7 @@ export function useSaveShared(
         async () => {
           const sent = uploaded.current;
           const at = { accountId, workspaceId };
-          const refusal = await sendImages(
-            store,
-            at,
-            images,
-            sent,
-            setSending,
-          );
+          const refusal = await sendImages(store, at, images, sent, setSending);
           if (images.length > 0) requestSync();
           if (refusal !== null) setProblem(refusal);
           else if (!discarded.current)
