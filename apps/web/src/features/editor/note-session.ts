@@ -19,7 +19,7 @@ import { createDocumentWorkQueue } from './document-work.ts';
 import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
 import { createHeadingName } from './heading-name.ts';
-import { createLeftWork } from './left-work.ts';
+import { trackLeftWork } from './left-work.ts';
 import { createNoteNameState, type NamedNote } from './note-name-state.ts';
 import {
   createNoteSaveFacts,
@@ -249,7 +249,7 @@ export function createNoteSession<Token>({
     versions.touch();
   };
 
-  const left = createLeftWork({ note, source: latest, work, timers, changed });
+  const left = trackLeftWork({ note, latest, work, timers, changed, versions });
 
   /** Writes everything that waits, for a screen that can stop at any time. */
   const flush = (): void => {
