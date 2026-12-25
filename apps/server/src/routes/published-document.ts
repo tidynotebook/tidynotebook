@@ -505,11 +505,11 @@ function mainOf(input: PublishedDocumentInput): string {
     view.listHref === null
       ? ''
       : `<p><a class="${linkClasses}" href="${escapeAttribute(view.listHref)}">${escapeText(listLinkWords)}</a></p>\n`;
+  // An element with a direction of its own does not decide the direction of the
+  // article, so a name in one script does not turn a text in another.
   const name =
-    view.name === null
-      ? ''
-      : `<h1 class="${pageHeadingClasses}" dir="auto">${escapeText(view.name)}</h1>\n`;
-  return `<div>${back}${name}<article class="${noteBodyClasses}" dir="auto">${view.body}</article></div>`;
+    view.name === null ? '' : `<h1 dir="auto">${escapeText(view.name)}</h1>\n`;
+  return `<div>${back}<article class="${noteBodyClasses}" dir="auto">${name}${view.body}</article></div>`;
 }
 
 /**

@@ -150,7 +150,7 @@ await test('a note with no heading shows its name', () => {
     body: '',
     listHref: null,
   });
-  assert.match(html, /<h1 [^>]*dir="auto">Milk &amp; eggs<\/h1>/);
+  assert.match(html, /<article [^>]*><h1 dir="auto">Milk &amp; eggs<\/h1>/);
 });
 
 await test('a note link offers no list, because it opens one note', () => {
