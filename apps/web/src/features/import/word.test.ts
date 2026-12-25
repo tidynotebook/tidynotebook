@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planImport } from './plan.ts';
+import { extrasLine, planImport } from './plan.ts';
 import { prepareImport } from './prepare.ts';
 import { readSource } from './sources.ts';
 import { readXml, textOf } from './xml.ts';
@@ -368,24 +368,29 @@ await test('a paragraph with too many styles keeps its words', async () => {
 await test('the preview knows what stays out of a note', async () => {
   const header = (words: string) =>
     `<w:hdr ${names}>${words === '' ? '<w:p/>' : paragraph(words)}</w:hdr>`;
-  const extras = async (body: string, words: string) =>
-    (
-      await imported(
-        await docx(body, {
-          'word/_rels/document.xml.rels': links(
-            link('rId1', 'header', 'header1.xml'),
-          ),
-          'word/header1.xml': header(words),
-        }),
-      )
-    ).files[0]?.extras;
-  assert.deepEqual(await extras(paragraph('a'), ''), []);
-  assert.deepEqual(
-    await extras(
+  const line = async (body: string, words: string) => {
+    const { files } = await imported(
+      await docx(body, {
+        'word/_rels/document.xml.rels': links(
+          link('rId1', 'header', 'header1.xml'),
+        ),
+        'word/header1.xml': header(words),
+      }),
+    );
+    const plan = planImport(files, [], {
+      folder: '',
+      newFolder: false,
+      sameName: 'skip',
+    });
+    return extrasLine(plan.files);
+  };
+  assert.equal(await line(paragraph('a'), ''), '');
+  assert.equal(
+    await line(
       `<w:p><w:r><w:commentReference w:id="0"/></w:r><w:r><w:pict><w:txbxContent>${paragraph('b')}</w:txbxContent></w:pict></w:r></w:p>`,
       'Top',
     ),
-    ['comments', 'headers and footers', 'text boxes'],
+    'Comments, headers and text boxes of Word files do not come in.',
   );
 });
 

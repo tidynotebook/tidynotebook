@@ -261,7 +261,7 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
   size: 'larger than 1 MB for a note or 20 MB for an image',
   name: 'names that the workspace cannot keep',
   exists: 'names that the workspace has already',
-  damaged: 'damaged files',
+  damaged: 'files that are damaged or not complete',
   pixels: 'images with more than 40 million pixels',
   zip: 'ZIP files that did not open, because they are damaged, have a password or are too large',
   limits:
@@ -277,9 +277,10 @@ const reasonWords: Readonly<Record<LeftReason, string>> = {
 export function extrasLine(files: readonly PlannedFile[]): string {
   const sources = files.map(({ source }) => source);
   const extras = [...new Set(sources.flatMap(({ extras = [] }) => extras))];
-  return extras.length === 0
+  const words = new Intl.ListFormat('en-GB').format(extras);
+  return words === ''
     ? ''
-    : `The ${new Intl.ListFormat('en').format(extras)} of Word files do not come in.`;
+    : `${words.charAt(0).toUpperCase()}${words.slice(1)} of Word files do not come in.`;
 }
 
 /** The files that stay out, one line for each reason. */

@@ -55,7 +55,8 @@ const maxPartLetters = 2 * markdownLimits.maxInputBytes;
 /** What a file has that does not come into its note, in the order shown. */
 export const wordExtras = [
   'comments',
-  'headers and footers',
+  'headers',
+  'footers',
   'text boxes',
 ] as const;
 
@@ -221,12 +222,14 @@ async function extrasOf(
   if (text.includes('<w:commentReference')) extras.add('comments');
   if (text.includes('<w:txbxContent')) extras.add('text boxes');
   for (const { type, target, external } of links.values()) {
-    if (external || !/^(?:header|footer)$/.test(type)) continue;
+    if (external || (type !== 'header' && type !== 'footer')) continue;
+    const extra = `${type}s` as const;
     // Word writes an empty header for a page that has none.
-    if (!/<w:t[\s>]|<w:drawing|<w:pict/.test(await office.text(target)))
-      continue;
-    extras.add('headers and footers');
-    break;
+    if (
+      !extras.has(extra) &&
+      /<w:t[\s>]|<w:drawing|<w:pict/.test(await office.text(target))
+    )
+      extras.add(extra);
   }
   return extras;
 }
