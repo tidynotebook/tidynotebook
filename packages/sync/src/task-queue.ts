@@ -90,8 +90,9 @@ export type TaskQueueEntry = {
    */
   readonly unseen?: readonly string[];
   /**
-   * The revision that the server gave to each field in an earlier change that
-   * this one counts. So the person saw the field at that revision.
+   * The last revision at which the person saw a field: the one that the server
+   * gave it in an earlier change that this one counts, or the one that the
+   * device had read. It can be higher than the revision that the command names.
    */
   readonly confirmed?: Readonly<Partial<Record<string, number>>>;
 };
