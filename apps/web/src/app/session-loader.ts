@@ -25,9 +25,11 @@ import {
   cachedAccount,
   isAccountLeft,
   openAccount,
+  openAccountKey,
   rememberAccount,
 } from './kept-account.ts';
 import { isConfirmedAccount, showAccount } from './shown-account.ts';
+import { readStored } from './stored-value.ts';
 import type { SessionStatus } from './session-context.ts';
 
 /**
@@ -118,6 +120,22 @@ function withAnswer(
 /** How long one read of the account again can take. */
 const accountReadLimitMs = 5000;
 
+/**
+ * The answer of `read`, or of a new read each time that another tab signed in
+ * or out meanwhile, because the answer can then be of the account before that.
+ */
+async function answerOfOpenAccount(
+  read: ReturnType<typeof getAccount<false>>,
+  openBefore: string | null,
+  isDropped: () => boolean,
+): ReturnType<typeof getAccount<false>> {
+  const answer = await read;
+  const open = readStored(openAccountKey);
+  return isDropped() || open === openBefore
+    ? answer
+    : answerOfOpenAccount(getAccount(), open, isDropped);
+}
+
 /** Loads the account once and reloads it whenever `generation` changes. */
 export function useSessionLoader(
   generation: number,
@@ -148,10 +166,13 @@ export function useSessionLoader(
     let cancelled = false;
     epoch.current += 1;
     const recheckedBefore = rechecked.current;
+    const isDropped = (): boolean =>
+      cancelled || rechecked.current !== recheckedBefore;
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
       setConfirmed(false);
+      const openBefore = readStored(openAccountKey);
       const read = generation === 0 ? initialAccount : getAccount();
       let isOpen = false;
       if (
@@ -166,8 +187,8 @@ export function useSessionLoader(
           isOpen = true;
         }
       }
-      const result = await read;
-      if (cancelled || rechecked.current !== recheckedBefore) return;
+      const result = await answerOfOpenAccount(read, openBefore, isDropped);
+      if (isDropped()) return;
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
         if (responseStatus === 401) {

@@ -157,3 +157,26 @@ for (const late of ['401', 'account a'])
     assert.equal(tab.session().account?.accountId, 'b');
     assert.equal(tab.session().status, 'signed-in');
   });
+
+for (const [name, key, answer] of [
+  ['out', 'none', 'signed-out'],
+  ['in to another account', 'b', 'signed-in'],
+] as const)
+  await test(`a first answer from before another tab signed ${name} is read again`, async (t) => {
+    t.mock.method(globalThis, 'fetch', async () =>
+      answer === 'signed-in'
+        ? Response.json(accountOf('b'))
+        : Response.json({}, { status: 401 }),
+    );
+    configureClient('https://notes.example.test', undefined);
+    const tab = await openFromDevice(t);
+    page.localStorage.setItem('notesapp.open-account', key);
+    page.localStorage.removeItem('notesapp.cached-account');
+    await tab.open('a');
+    assert.equal(tab.session().status, answer);
+    assert.equal(
+      tab.session().account?.accountId,
+      answer === 'signed-in' ? 'b' : undefined,
+    );
+    assert.equal(page.localStorage.getItem('notesapp.open-account'), key);
+  });
