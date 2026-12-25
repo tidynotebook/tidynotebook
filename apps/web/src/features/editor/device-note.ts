@@ -71,6 +71,7 @@ export async function readDeviceNote(
       text: cached.text,
       headRevisionId: cached.baseRevisionId,
       acceptedRevisionId: held.acceptedHeadRevisionId,
+      awaitsRestore: held.awaitsRestore,
       workingCopyId: cached.workingCopyId,
       sequence: cached.sequence,
       ...(recovery === null ? {} : { recovery }),
@@ -81,6 +82,26 @@ export async function readDeviceNote(
     return 'failed';
   }
 }
+
+/**
+ * What the server has of a note when its editor opens. `restoring` means that
+ * the note came back from Trash on this device, and the server refuses to open
+ * its live room until it gets the restore.
+ */
+export type NoteAcceptanceState = 'accepted' | 'restoring' | 'unsent';
+
+export const acceptanceOf = ({
+  acceptedRevisionId,
+  awaitsRestore,
+}: Pick<
+  Extract<NoteLoadStatus, { kind: 'ready' }>,
+  'acceptedRevisionId' | 'awaitsRestore'
+>): NoteAcceptanceState =>
+  acceptedRevisionId === null
+    ? 'unsent'
+    : awaitsRestore === true
+      ? 'restoring'
+      : 'accepted';
 
 /**
  * Whether the editor on the screen stays for a new read of its note.

@@ -853,7 +853,7 @@
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/files.ts",
       "match": "function `createFilesSlice`",
-      "size": 312
+      "size": 307
     },
     {
       "rule": "max-lines-per-function",

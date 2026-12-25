@@ -622,6 +622,7 @@ export class FakeStore implements LocalStore {
       queueState: null,
       acceptedHeadRevisionId: this.acceptedHeads.get(fileId) ?? null,
       localHeadRevisionId: null,
+      awaitsRestore: false,
       hasUncheckpointedDraft: false,
     });
   }
