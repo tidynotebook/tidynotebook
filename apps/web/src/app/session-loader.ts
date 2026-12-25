@@ -21,7 +21,12 @@ import { pageWaitMs, settlesWithin } from '../lib/start-wait.ts';
 import { createTrialRecheck } from '../lib/trial-recheck.ts';
 import { problemMessage } from './problem-message.ts';
 import { sharePath } from '../pwa/app-entries.ts';
-import { cachedAccount, rememberAccount } from './kept-account.ts';
+import {
+  cachedAccount,
+  isAccountLeft,
+  openAccount,
+  rememberAccount,
+} from './kept-account.ts';
 import { isConfirmedAccount, showAccount } from './shown-account.ts';
 import type { SessionStatus } from './session-context.ts';
 
@@ -195,7 +200,7 @@ export function useSessionLoader(
         setError(problemMessage(result.error));
         return;
       }
-      rememberAccount(result.data);
+      openAccount(result.data);
       setAccount(result.data);
       setStatus('signed-in');
       setConfirmed(true);
@@ -234,8 +239,11 @@ export function useSessionLoader(
       limit: () => AbortSignal.timeout(accountReadLimitMs),
       epoch: () => epoch.current,
       adopt: (read) => {
+        // An answer from before a sign-out in another tab.
+        if (isConfirmedAccount(read.accountId) && isAccountLeft(read.accountId))
+          return;
         rechecked.current += 1;
-        rememberAccount(read);
+        openAccount(read);
         setAccount(read);
         setStatus('signed-in');
         setError(null);
