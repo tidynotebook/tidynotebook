@@ -17,11 +17,36 @@ import type { EditorBinding } from '@tidynotebook/note-document/editor-bridge';
 
 type UndoSteps = Pick<EditorBinding['undoManager'], 'lastChange'>;
 
-function startsWord({ changes, newDoc }: Transaction): boolean {
+/** The length of the text that two strings share from their start. */
+function sharedStart(before: string, after: string): number {
+  let length = 0;
+  while (length < before.length && before[length] === after[length])
+    length += 1;
+  return length;
+}
+
+/**
+ * Whether a change only adds text that starts a new word.
+ *
+ * A keyboard can write the full composition again for each letter, so the text
+ * that stays the same at the start does not count. A change that takes text
+ * away corrects the present word.
+ */
+function startsWord({ changes, startState, newDoc }: Transaction): boolean {
   let starts = false;
-  changes.iterChanges((_from, _to, from, to) => {
-    if (from < to)
-      starts ||= /\s/.test(newDoc.sliceString(Math.max(0, from - 1), to));
+  changes.iterChanges((fromA, toA, fromB, toB) => {
+    const removed = startState.doc.sliceString(fromA, toA);
+    const written = newDoc.sliceString(fromB, toB);
+    const shared = sharedStart(removed, written);
+    if (shared < removed.length || shared === written.length) return;
+    const at = fromB + shared;
+    const isAfterSpace = /\s/.test(
+      newDoc.sliceString(Math.max(0, at - 1), at + 1),
+    );
+    const isBeforeWord = /^[\p{L}\p{M}\p{N}]/u.test(
+      newDoc.sliceString(toB, toB + 2),
+    );
+    starts ||= isAfterSpace && !isBeforeWord;
   });
   return starts;
 }

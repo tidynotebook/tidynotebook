@@ -58,13 +58,39 @@ await test('a slow word of an input method is one undo step', () => {
 });
 
 await test('one undo gives back the text that a slow word replaced', () => {
-  assert.deepEqual(
-    undone('Old words', [
-      { from: 0, text: 'k', event: start, pause: 0 },
-      { from: 0, text: 'か', event: more, pause: 900 },
-    ]),
-    ['か', 'Old words'],
-  );
+  for (const isAndroid of [false, true])
+    assert.deepEqual(
+      undone(
+        'Old words',
+        [
+          { from: 0, text: 'k', event: start, pause: 0 },
+          { from: 0, text: 'か', event: more, pause: 900 },
+        ],
+        isAndroid,
+      ),
+      ['か', 'Old words'],
+    );
+});
+
+await test('a slow correction after a space stays in the step of its word', () => {
+  for (const isAndroid of [false, true])
+    for (const [first, second] of [
+      ['k', 'か'],
+      ['here', 'there'],
+      ['tw', 'two '],
+      ['alot', 'a lot'],
+    ] as const)
+      assert.deepEqual(
+        undone(
+          'A ',
+          [
+            { from: 2, text: first, event: start, pause: 0 },
+            { from: 2, text: second, event: more, pause: 900 },
+          ],
+          isAndroid,
+        ),
+        [`A ${second}`, 'A '],
+      );
 });
 
 await test('a pause between two words starts a new step', () => {
@@ -98,4 +124,37 @@ await test('a new word after a pause is a new step in a long composition', () =>
   ];
   assert.deepEqual(undone('', changes, true), ['one two', 'one', '']);
   assert.deepEqual(undone('', changes), ['one two', '']);
+});
+
+await test('a keyboard that writes the full composition again has the same steps', () => {
+  const written = ['o', 'one', 'one ', 'one t', 'one two', 'one too'];
+  assert.deepEqual(
+    undone(
+      'A ',
+      written.map((text, index) => ({
+        from: 2,
+        text,
+        event: index === 0 ? start : more,
+        pause: text === 'one t' ? 100 : 900,
+      })),
+      true,
+    ),
+    ['A one too', 'A one', 'A '],
+  );
+});
+
+await test('a person who deletes the space writes on in the same step', () => {
+  assert.deepEqual(
+    undone(
+      '',
+      [
+        { from: 0, text: 'one', event: start, pause: 0 },
+        { from: 3, text: ' ', event: more, pause: 900 },
+        { from: 3, text: '', event: more, pause: 900 },
+        { from: 3, text: 's', event: more, pause: 900 },
+      ],
+      true,
+    ),
+    ['ones', 'one', ''],
+  );
 });
