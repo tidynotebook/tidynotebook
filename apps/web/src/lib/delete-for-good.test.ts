@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { showAccount } from '../app/shown-account.ts';
 import { deleteForGood, localProblemMessage } from './delete-for-good.ts';
+
+const show = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+show('me');
 
 type Answer = Awaited<ReturnType<Parameters<typeof deleteForGood>[2]>>;
 
@@ -170,3 +175,15 @@ for (const [localProblem, deleted, words] of [
     if (words === null) assert.equal(message, null);
     else assert.match(message ?? '', words);
   });
+
+await test('the next group stays when the account leaves the page', async (t) => {
+  t.after(() => show('me'));
+  const ids = Array.from({ length: 1001 }, (_, at) => String(at));
+  const { result, log, marked } = await run(ids, (fileIds) => {
+    show('other');
+    return deletesAll(fileIds);
+  });
+  assert.equal(log.filter(([call]) => call === 'request').length, 1);
+  assert.equal(result?.deletedIds.size, 1000);
+  assert.ok(!marked.has('1000'));
+});

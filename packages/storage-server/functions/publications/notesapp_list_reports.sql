@@ -13,6 +13,7 @@ AS $function$
 			CASE
 				WHEN pub.taken_down_at IS NOT NULL THEN 'taken-down'
 				WHEN pub.revoked_at IS NOT NULL
+					OR pub.folder_left_at IS NOT NULL
 					OR (pub.expires_at IS NOT NULL AND pub.expires_at <= now())
 					THEN 'stopped'
 				ELSE 'live'

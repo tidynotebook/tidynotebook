@@ -38,11 +38,13 @@ import {
 import { createNote } from './create-note.ts';
 import {
   acknowledgeBatch,
+  announceAppAccess,
   announceSuperseded,
   readReceipt,
   settleByFeed,
   settleByReceipt,
   settleSentBatches,
+  type AppAccessNews,
 } from './held-saves.ts';
 import { giveFreeNames } from './name-in-use.ts';
 import { sendUntilAnswer, sendWithRetry } from './send.ts';
@@ -70,6 +72,8 @@ export type Problem = {
   readonly fileIds: readonly string[];
   /** The limit of the grammar that refused a note. */
   readonly noteRefusal?: NoteRefusal;
+  /** How long the server asks the device to wait, in milliseconds. */
+  readonly retryAfterMs?: number;
 };
 
 /** The outcome of one service call: a value or a stable problem. */
@@ -126,8 +130,19 @@ export type SyncNotice =
       readonly fileId: string;
       readonly path: string;
     }
+  /** Connected apps can change other files after a save of this device. */
+  | { readonly kind: 'app-access'; readonly news: AppAccessNews }
   | {
       readonly kind: 'delete-refused';
+      readonly fileId: string;
+      readonly path: string;
+    }
+  /**
+   * This device made the note `fileId` of a day that has a note already, so the
+   * note has another name now. `path` is the one that it had.
+   */
+  | {
+      readonly kind: 'second-day-note';
       readonly fileId: string;
       readonly path: string;
     }
@@ -143,6 +158,15 @@ export type SyncNotice =
    * from a backup. This device holds that work and sends it again.
    */
   | { readonly kind: 'work-returns'; readonly count: number }
+  /**
+   * The server took back the newer state of `count` to-dos that it lost. It did
+   * not take `kept` other ones, which are now in Needs attention.
+   */
+  | {
+      readonly kind: 'tasks-returned';
+      readonly count: number;
+      readonly kept: number;
+    }
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change
@@ -179,6 +203,46 @@ export type SyncNotice =
   | { readonly kind: 'protocol'; readonly fit: ProtocolFit }
   | { readonly kind: 'cycle-error'; readonly code: string };
 
+/** What an engine knows about a server that can go back to an earlier state. */
+export type ServerHistory = {
+  /**
+   * Stays until one pull asked for the accepted saves that the feed did not
+   * bring, and read the feed to its end.
+   */
+  isUnchecked: boolean;
+  /**
+   * Whether this device holds to-dos that the server lost. It is absent until
+   * the first look, `found` until the pull that kept some ends, and `waits`
+   * while the server did not take all of them.
+   */
+  lostTasks?: 'found' | 'waits' | 'none';
+  /** When a busy server can be asked again to take to-dos back. */
+  returnsAt?: number;
+  /**
+   * Whether the person can write in the workspace, or `undefined` while that
+   * is not known. Yes when it is absent.
+   */
+  readonly mayWrite?: (() => boolean | undefined) | undefined;
+};
+
+/** The notes whose name is a day. A day has one such note. */
+export type DayNotes = {
+  readonly isDayPath: (path: string) => boolean;
+  /**
+   * The text that the app itself wrote in a note of a day when it made it, or
+   * `null` when this device cannot tell.
+   */
+  readonly firstText: (path: string, madeAt: string) => Promise<string | null>;
+  /**
+   * Runs `remove` while no editor of this browser has the note open. It does not
+   * run for a note that the person chose to keep, such as a favourite.
+   */
+  readonly whileUnused: (
+    fileId: string,
+    remove: () => Promise<void>,
+  ) => Promise<void>;
+};
+
 /** What submission and download need from their environment. */
 export type SyncContext = {
   readonly syncVersion?: number;
@@ -201,17 +265,13 @@ export type SyncContext = {
   readonly clock?: (() => number) | undefined;
   readonly id: () => string;
   readonly announce: (notice: SyncNotice) => void;
-  /**
-   * Whether the name of a note says what the note is, as the date of a daily
-   * note does. Such a note never takes another name by itself.
-   */
-  readonly keepsName?: ((path: string) => boolean) | undefined;
+  /** Loads what the app knows about the notes of a day. */
+  readonly dayNotes?: (() => Promise<DayNotes>) | undefined;
   /**
    * Present when the engine follows a server that can go back to an earlier
-   * state. `isUnchecked` stays until one pull asked for the accepted saves that
-   * the feed did not bring, and read the feed to its end.
+   * state.
    */
-  readonly history?: { isUnchecked: boolean } | undefined;
+  readonly history?: ServerHistory | undefined;
 };
 
 /**
@@ -704,8 +764,9 @@ export async function pushQueue(
       entry,
       failures,
     );
-    if (sent === 'held') pushed = 'held';
-    else if (sent !== 'done' && sent !== 'changed') return sent;
+    if (sent === 'changed') failures.tried.delete(entry.input.mutationId);
+    else if (sent === 'held') pushed = 'held';
+    else if (sent !== 'done') return sent;
   }
 }
 
@@ -838,6 +899,55 @@ async function submitBatch(
 }
 
 /**
+ * Ends the wait of a save whose note is deleted on the server.
+ *
+ * A purged file is gone for good, so its queued mutation can never apply. The
+ * store forgets the file, and it keeps the words that only this device holds as
+ * one kept text, unless the person deleted the file here.
+ *
+ * Only a restore brings a note back from Trash, so its words wait on this
+ * device. The deletion can be news here, and so can a restore after it, which
+ * makes the save go one more time.
+ */
+async function settleDeletedNote(
+  {
+    local,
+    accountId,
+    workspaceId,
+    ctx,
+  }: Parameters<typeof settleSentBatches>[0],
+  entry: QueueEntry,
+  problem: Problem,
+  pull: PullChanges,
+  isSecondTime: boolean,
+  resend: () => Promise<Submitted>,
+): Promise<Submitted | 'refused'> {
+  const files = refusedFiles(entry, problem);
+  if (problem.code === 'purged') {
+    await local.forgetPurgedFiles(accountId, workspaceId, files);
+    return 'done';
+  }
+  if (problem.code !== 'in_trash') return 'refused';
+  const pulled = isSecondTime ? 'done' : await pull();
+  if (pulled !== 'done') return pulled;
+  const isKept = await local.keepInTrash(
+    accountId,
+    workspaceId,
+    files,
+    isSecondTime,
+  );
+  const now = (await local.pending(accountId, workspaceId)).find(
+    ({ input }) => input.mutationId === entry.input.mutationId,
+  );
+  if (now === undefined) return 'done';
+  if (isKept) return 'refused';
+  // The read can put the save on the state of a restored server.
+  return ctx.history !== undefined && now.digest === null
+    ? 'changed'
+    : resend();
+}
+
+/**
  * Recovers one save that the server refused for the versions or the words that
  * it names. `refused` means that the refusal stands.
  */
@@ -913,6 +1023,7 @@ async function submitSingle(
   const outcome = sent.answer;
   if (outcome.ok) {
     await failures.accepted();
+    announceAppAccess(ctx, outcome.value);
     await local.acknowledge(accountId, [
       {
         mutationId: input.mutationId,
@@ -944,17 +1055,26 @@ async function submitSingle(
   }
   const reread = await recoverGraph(queue, pull, entry, outcome.problem.code);
   if (reread !== 'refused') return reread;
-  // A purged file is gone on the server for good, so its queued mutation can
-  // never apply. The store forgets the file, and it keeps the words that only
-  // this device holds as one kept text, unless the person deleted the file here.
-  if (outcome.problem.code === 'purged') {
-    await local.forgetPurgedFiles(
-      accountId,
-      workspaceId,
-      refusedFiles(entry, outcome.problem),
-    );
-    return 'done';
-  }
+  const deleted = await settleDeletedNote(
+    queue,
+    entry,
+    outcome.problem,
+    pull,
+    !options.recoverStale,
+    () =>
+      submitSingle(
+        local,
+        accountId,
+        workspaceId,
+        net,
+        ctx,
+        pull,
+        entry,
+        failures,
+        { recoverStale: false },
+      ),
+  );
+  if (deleted !== 'refused') return deleted;
   // A refused precondition is not a permanent failure. The workspace refuses
   // it only where a rebase would remove content, so the client reads the
   // accepted state and decides per case. One recovery per entry per run: a

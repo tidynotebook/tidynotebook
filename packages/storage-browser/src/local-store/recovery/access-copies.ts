@@ -1,4 +1,4 @@
-import { Dexie } from 'dexie';
+import { Dexie, type Table } from 'dexie';
 import { contentDigest } from '@tidynotebook/core';
 import { readDocumentText } from '@tidynotebook/note-document';
 import { LocalStorageError, type AccessRecoveryCopy } from '@tidynotebook/sync';
@@ -11,6 +11,8 @@ import {
   validateRecovery,
 } from '../../migrations.ts';
 import { notesWithUnversionedWork, readDocumentRow } from '../documents.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
+import { creationOf } from '../refused-returns.ts';
 import {
   draftHoldsWork,
   matchesPartition,
@@ -165,7 +167,7 @@ async function addDocuments(
   }
 }
 
-/** The task changes that the server has not accepted. */
+/** The task changes that the server has not accepted, or that it lost. */
 async function addTaskChanges(
   ctx: LocalStoreContext,
   accountId: string,
@@ -173,19 +175,54 @@ async function addTaskChanges(
   add: AddCopy,
 ): Promise<void> {
   const { serverOrigin, tables } = ctx;
-  for (const row of await tables.taskQueue
-    .where('[serverOrigin+accountId+workspaceId]')
-    .equals([serverOrigin, accountId, workspaceId])
-    .toArray()) {
-    if (row.accepted) continue;
-    const title =
-      row.command.operation === 'createTask'
-        ? row.command.body.title
-        : 'Task change';
+  const partition = [serverOrigin, accountId, workspaceId];
+  const rowsOf = <Row>(table: Table<Row, [string, string, string, string]>) =>
+    table
+      .where('[serverOrigin+accountId+workspaceId]')
+      .equals(partition)
+      .toArray();
+  const queue = await rowsOf(tables.taskQueue);
+  const titles = new Map(
+    (queue.length === 0 ? [] : await rowsOf(tables.tasks)).map(({ task }) => [
+      task.id,
+      task.title,
+    ]),
+  );
+  for (const { command } of queue)
+    if (command.operation === 'createTask')
+      titles.set(command.body.id, command.body.title);
+  for (const { mutationId, accepted, command } of queue) {
+    if (accepted) continue;
+    const taskId =
+      command.operation === 'createTask'
+        ? command.body.id
+        : 'taskId' in command
+          ? command.taskId
+          : '';
     add({
-      identity: row.mutationId,
+      identity: mutationId,
+      path: titles.get(taskId) ?? 'Task change',
+      text: JSON.stringify(command, null, 2),
+      task: command,
+    });
+  }
+  for (const { lost } of await lostTaskRows(
+    tables,
+    serverOrigin,
+    accountId,
+    workspaceId,
+  )) {
+    const { id, occurrenceId, title } = lost.task;
+    add({
+      identity: id,
       path: title,
-      text: JSON.stringify(row.command, null, 2),
+      text: JSON.stringify(lost.task, null, 2),
+      // Two reads of the same work must give the same copy.
+      task: creationOf(lost.task, '', () => true, {
+        mutationId: id,
+        id,
+        occurrenceId,
+      }),
     });
   }
 }
@@ -214,5 +251,7 @@ export async function accessCopies(
   await addKeptTexts(ctx, accountId, workspaceId, add);
   await addDocuments(ctx, accountId, workspaceId, add);
   await addTaskChanges(ctx, accountId, workspaceId, add);
-  return copies;
+  // A new note starts with an empty version, which holds no words.
+  const named = new Set(copies.flatMap(({ path, text }) => (text ? path : [])));
+  return copies.filter(({ path, text }) => text || !named.has(path));
 }

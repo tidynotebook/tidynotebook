@@ -19,6 +19,7 @@ import type { Task, TaskCompletion } from '../tasks/model.ts';
 import type { Actor, Role } from '../identity/actor.ts';
 import type {
   AcceptedChangeset,
+  AppAccessChange,
   AcceptedInput,
   AcceptedRevision,
   DomainErrorCode,
@@ -39,6 +40,7 @@ import type {
 } from './tags.ts';
 import type { TagRenameRepository } from './tag-rename.ts';
 import type { ReadOnlyFolderRepository } from './read-only.ts';
+import type { FolderLinkRepository } from '../publications/follow-folder.ts';
 import type { TextSlot } from './task-boxes.ts';
 
 /**
@@ -168,6 +170,7 @@ export type FileKind = 'note' | 'attachment';
  */
 export type HeadState = {
   readonly revisionId: string;
+  readonly kind: 'note' | 'attachment';
   readonly path: string;
   readonly deleted: boolean;
 };
@@ -310,10 +313,13 @@ export type SnapshotRevisionRecord = Pick<
 /** One stored revision as its commit accepted it, with that commit. */
 export type StoredSave = Omit<AcceptedRevision, 'acceptedState' | 'merged'> & {
   readonly cursor: string;
+  /** What the changeset of this revision changed for the connected apps. */
+  readonly appAccess: AppAccessChange | undefined;
 };
 
 /** Reads and the one write of an open workspace transaction. */
 export type WorkspaceTransaction = ReadOnlyFolderRepository & {
+  folderLinks(): FolderLinkRepository;
   tasks(): TaskRepository;
   archiveImports(): ArchiveImportRepository;
   /** The actor's current role in this workspace, or `null` for a stranger. */

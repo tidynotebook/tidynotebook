@@ -38,6 +38,7 @@ import {
 import { importNoteRefusals } from './import-note-refusals.ts';
 import { noteStatus, noteTitles } from './note-problems.ts';
 import { tagRenameStatus, tagRenameTitles } from './tag-rename-problems.ts';
+import { documentStatus, documentTitles } from './document-refusal.ts';
 import { workspaceStatus, workspaceTitles } from './workspace-refusal.ts';
 
 export { problemTitles, workspaceInvitationsOffTitle, type ProblemCode };
@@ -381,10 +382,7 @@ const domainStatus: Readonly<
   invalid_graph: { status: 422, code: 'invalid_graph' },
   invalid_content: { status: 422, code: 'invalid_content' },
   too_many_files: { status: 422, code: 'too_many_files' },
-  // The refusals of one document. Each of them leaves the accepted state as
-  // it was, so the device keeps its work and acts on the answer.
-  epoch_mismatch: { status: 409, code: 'epoch_mismatch' },
-  unseen_work: { status: 409, code: 'unseen_work' },
+  ...documentStatus,
   document_malformed: { status: 422, code: 'document_malformed' },
   document_dependency_missing: {
     status: 422,
@@ -474,10 +472,7 @@ const domainTitles: Readonly<Record<DomainErrorCode, string>> = {
   snapshot_required:
     'The snapshot expired or the cursor predates the retained window. Start a fresh snapshot and keep local work.',
   history_replaced: 'The server no longer has the history of this cursor.',
-  epoch_mismatch:
-    'The note holds another generation of its document. Read the current document, then save again.',
-  unseen_work:
-    'The deletion would hide text that this device has not seen. Read the text first.',
+  ...documentTitles,
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names an insertion or a deletion that the document does not hold.',

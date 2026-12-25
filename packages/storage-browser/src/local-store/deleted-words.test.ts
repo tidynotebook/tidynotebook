@@ -657,37 +657,37 @@ for (const [name, order] of [
     assert.doesNotMatch(await d.onDevice(), /mine|deleted-for-good/);
   });
 
-for (const hearsOfTrash of [true, false])
-  await test(`a note that this device holds as live, or that has a save that waits, takes no choice, with Trash news: ${hearsOfTrash}`, async (t) => {
+for (const isInTrash of [true, false])
+  await test(`a note takes the choice only when it is in Trash here, with a save that waited, in Trash: ${isInTrash}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.save('Text mine');
-    if (hearsOfTrash) await d.feed('trash', '', null);
+    if (isInTrash) await d.feed('trash', '', null);
     assert.deepEqual(
       await d.store.setDeletedHere(...place, ['note'], true),
-      [],
+      isInTrash ? ['note'] : [],
     );
     await d.deleted();
-    assert.deepEqual(await d.kept(), keptAs('Text mine'));
+    assert.deepEqual(await d.kept(), isInTrash ? [] : keptAs('Text mine'));
   });
 
-for (const isDeletedHere of [true, false])
-  await test(`a note with a refused save is deleted for good only when it is in Trash here: ${isDeletedHere}`, async (t) => {
+for (const mover of ['this device', 'another device', null])
+  await test(`a note with a refused save is deleted for good only when it is in Trash, moved by ${mover ?? 'nobody'}`, async (t) => {
     const d = await device(t);
     await d.type('Text mine');
     await d.refuse(await d.save('Text mine'));
-    if (isDeletedHere) {
+    if (mover === 'this device') {
       await d.store.trashFiles(...place, ['note']);
       await d.acceptDeletions();
-    } else await d.feed('trash', '', null);
+    } else if (mover !== null) await d.feed('trash', '', null);
     assert.deepEqual(
       await d.store.setDeletedHere(...place, ['note'], true),
-      isDeletedHere ? ['note'] : [],
+      mover === null ? [] : ['note'],
     );
     await d.deleted();
     assert.deepEqual(
       (await d.kept()).map(({ text }) => text),
-      isDeletedHere ? [] : ['Text mine'],
+      mover === null ? ['Text mine'] : [],
     );
   });
 
@@ -1163,3 +1163,53 @@ for (const [origin, work] of [
     assert.deepEqual(await d.store.clearIdleAccounts(null), ['me']);
   });
 }
+
+await test('the copies of a lost workspace name each task and have no empty note', async (t) => {
+  const d = await device(t);
+  const written = (
+    text: string,
+    sequence: number,
+    baseRevisionId: string | null,
+  ): Draft => ({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'new',
+    fileId: 'new',
+    baseRevisionId,
+    text,
+    path: 'New note.md',
+    deleted: false,
+    sequence,
+  });
+  const empty = await d.store.checkpoint(written('', 1, null), null, 'text');
+  const base = empty?.input.revisions[0]?.id;
+  assert.ok(base);
+  await d.store.checkpoint(written('My words', 2, base), null, 'text');
+  const ids = { deviceId: 'device', seenRevision: 1, trashToken: 'token' };
+  await d.store.tasks.enqueue(...place, {
+    operation: 'createTask',
+    body: {
+      mutationId: 'create',
+      deviceId: 'device',
+      id: 'task',
+      occurrenceId: 'occurrence',
+      position: 'a',
+      title: 'Call the bank',
+    },
+  });
+  await d.store.tasks.enqueue(...place, {
+    operation: 'trashTask',
+    taskId: 'task',
+    body: { ...ids, mutationId: 'trash' },
+  });
+  const copies = await d.store.workspaceAccessCopies(...place);
+  assert.deepEqual(
+    copies.map(({ path, text, task }) => [path, task?.operation ?? text]),
+    [
+      ['New note.md', 'My words'],
+      ['Call the bank', 'createTask'],
+      ['Call the bank', 'trashTask'],
+    ],
+  );
+  assert.ok(await d.store.clearWorkspaceAccess(...place, copies, true));
+});

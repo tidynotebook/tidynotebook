@@ -52,7 +52,7 @@ device where you sign in.
 - The icons at the left edge open **Tasks**, **Notes** and **Calendar**. Point at
   an icon to see its name.
 - The two icons below them, at the bottom, open **Published links** and
-  **Trash**.
+  **Trash**. Only an owner or an admin of the workspace has **Published links**.
 - **Search** is at the top of the page. It finds notes, to-dos and actions.
 - The circle at the top right opens your account menu, with **Settings** and
   **Sign out**.

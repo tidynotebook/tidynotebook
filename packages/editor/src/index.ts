@@ -80,11 +80,13 @@ export type { EditorState } from '@codemirror/state';
 export { EditorView } from '@codemirror/view';
 export {
   findTaskBox,
+  insertPlacedText,
   insertText,
   linkSpanAt,
   taskToggleAt,
   toggleTaskSpec,
 } from './commands.ts';
+export { appendText, opensAtTextStart, typeEarlyWords } from './early-words.ts';
 export {
   editorTheme,
   editorThemeVariables,

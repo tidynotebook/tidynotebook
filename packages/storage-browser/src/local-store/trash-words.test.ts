@@ -1,0 +1,686 @@
+import assert from 'node:assert/strict';
+import test, { type TestContext } from 'node:test';
+import { contentDigest, type AcceptedChangeset } from '@tidynotebook/core';
+import {
+  documentStateVector,
+  encodeDocumentDelta,
+  readDocumentText,
+  replaceDocumentText,
+  startDocument,
+} from '@tidynotebook/note-document';
+import {
+  isLocalStorageError,
+  type Draft,
+  type LocalChange,
+  type LocalStore,
+  type QueueEntry,
+} from '@tidynotebook/sync';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from './index.ts';
+
+const place = ['me', 'area'] as const;
+const note = [...place, 'note'] as const;
+
+/** A device that holds the note `Plan.md` with the text `Text`. */
+async function device(t: TestContext) {
+  const indexedDB = new IDBFactory();
+  const open = async (): Promise<LocalStore> => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB,
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    return store;
+  };
+  const store = await open();
+  const served = startDocument('Text');
+  /** A screen reads the live note from the server. */
+  const readFromServer = async (revisionId: string): Promise<void> =>
+    store.cacheServerNote(...place, {
+      fileId: 'note',
+      path: 'Plan.md',
+      kind: 'note',
+      revisionId,
+      digest: await contentDigest('Text'),
+      text: 'Text',
+      document: served,
+      epoch: 1,
+    });
+  await readFromServer('head');
+  let sequence = 0;
+  let read = 0;
+  const draft = (text: string, extra: Partial<Draft> = {}): Draft => ({
+    accountId: 'me',
+    workspaceId: 'area',
+    workingCopyId: 'copy',
+    fileId: 'note',
+    baseRevisionId: 'head',
+    text,
+    path: 'Plan.md',
+    deleted: false,
+    sequence: (sequence += 1),
+    ...extra,
+  });
+  /** Each key goes to the document at once. */
+  const type = async (text: string): Promise<void> => {
+    const held = await store.readNoteDocument(...note);
+    assert.ok(held);
+    const next = replaceDocumentText(held.bytes, text);
+    assert.ok(next.ok);
+    const work = encodeDocumentDelta(
+      next.value.document,
+      documentStateVector(held.bytes),
+    );
+    await store.appendNoteWork(...note, 1, work, 'copy');
+  };
+  const save = async (text: string, path = 'Plan.md') => {
+    await type(text);
+    const entry = await store.checkpoint(draft(text, { path }), null, {
+      kind: 'document',
+      epoch: 1,
+    });
+    assert.ok(entry);
+    return entry;
+  };
+  /** What another device did, in the order of the feed. */
+  const feedAll = async (
+    steps: readonly (readonly [revisionId: string, deleted: boolean])[],
+    path = 'Plan.md',
+  ): Promise<void> => {
+    const digest = await contentDigest('Text');
+    const empty = await contentDigest('');
+    const changes = steps.map(([revisionId, deleted]) => ({
+      file: {
+        fileId: 'note',
+        path,
+        fileKind: 'note' as const,
+        deleted,
+        revisionId,
+        digest: deleted ? empty : digest,
+        text: deleted ? '' : null,
+        document: deleted
+          ? null
+          : {
+              kind: 'update' as const,
+              bytes: encodeDocumentDelta(
+                served,
+                documentStateVector(startDocument('')),
+              ),
+              epoch: 1,
+            },
+      },
+      purgedFileId: null,
+    }));
+    const cursor = await store.readCursor(...place);
+    const next = String((read += steps.length));
+    assert.ok(await store.applyRemoteChanges(...place, changes, next, cursor));
+  };
+  /** A full download that names no note, because the note is in Trash. */
+  const leaveOut = async (cursor: string): Promise<void> => {
+    read = Number(cursor);
+    const base = await store.readCursor(...place);
+    await store.stageSnapshot(
+      ...place,
+      'token',
+      [],
+      cursor,
+      base,
+      'tab',
+      [],
+      2,
+    );
+    await store.activateSnapshot('token');
+  };
+  /** Another device moves the note to Trash, or restores it. */
+  const feed = (
+    revisionId: string,
+    deleted: boolean,
+    path?: string,
+  ): Promise<void> => feedAll([[revisionId, deleted]], path);
+  return {
+    store,
+    open,
+    readFromServer,
+    draft,
+    type,
+    save,
+    feed,
+    feedAll,
+    leaveOut,
+    /** The note is in Trash here, nothing goes out, and the words are there. */
+    assertWaits: async (text: string, from = store): Promise<void> => {
+      const cached = await from.readCachedNote(...note);
+      assert.equal(cached?.deleted, true);
+      assert.ok(cached.document);
+      assert.equal(readDocumentText(cached.document.bytes), text);
+      assert.deepEqual(await from.pending(...place), []);
+      assert.deepEqual(await from.waitingWords(...place), [
+        { fileId: 'note', sendsAtStart: false },
+      ]);
+      assert.deepEqual(await from.recover(...place), []);
+    },
+  };
+}
+
+for (const [name, write] of [
+  ['a save', (d) => d.save('Text mine')],
+  [
+    'two saves',
+    async (d) => {
+      await d.save('Text a');
+      await d.save('Text mine');
+    },
+  ],
+  ['keys that no version holds', (d) => d.type('Text mine')],
+  [
+    'a save and keys after it',
+    async (d) => {
+      await d.save('Text a');
+      await d.type('Text mine');
+      await d.store.saveDraft(d.draft('Text mine'));
+    },
+  ],
+] satisfies readonly [
+  string,
+  (d: Awaited<ReturnType<typeof device>>) => Promise<unknown>,
+][]) {
+  await test(`${name}: the words wait in Trash, also after a reload`, async (t) => {
+    const d = await device(t);
+    await write(d);
+    await d.feed('trash', true);
+    await d.assertWaits('Text mine');
+    await d.assertWaits('Text mine', await d.open());
+  });
+
+  await test(`${name}: a restore of this device sends the words one time`, async (t) => {
+    const d = await device(t);
+    await write(d);
+    await d.feed('trash', true);
+    await d.store.restoreFile(...note);
+    const saves = await d.store.pending(...place);
+    const revisions = saves.flatMap(({ input }) => input.revisions);
+    assert.deepEqual(
+      revisions.map(({ restoredFrom }) => restoredFrom),
+      ['trash'],
+    );
+    const id = revisions[0]?.id ?? '';
+    assert.equal(await d.store.readRevisionText(...place, id), 'Text mine');
+    assert.deepEqual(await d.store.waitingWords(...place), []);
+  });
+
+  await test(`${name}: a restore of another device lets the words go`, async (t) => {
+    const d = await device(t);
+    await write(d);
+    await d.feed('trash', true);
+    const changes: LocalChange[] = [];
+    d.store.subscribe((change) => changes.push(change));
+    await d.feed('restored', false);
+    assert.equal(changes.filter(({ restored }) => restored === true).length, 1);
+    const cached = await d.store.readCachedNote(...note);
+    assert.equal(cached?.text, 'Text mine');
+    assert.equal(cached.deleted, false);
+    assert.equal(cached.unversioned, true);
+    assert.deepEqual(await d.store.waitingWords(...place), [
+      { fileId: 'note', sendsAtStart: true },
+    ]);
+  });
+
+  await test(`${name}: a permanent deletion moves the words to Needs attention`, async (t) => {
+    const d = await device(t);
+    await write(d);
+    await d.feed('trash', true);
+    await d.store.forgetPurgedFiles(...place, ['note']);
+    assert.deepEqual(
+      (await d.store.recover(...place)).map(({ text, reason }) => ({
+        text,
+        reason,
+      })),
+      [{ text: 'Text mine', reason: 'purged' }],
+    );
+  });
+}
+
+await test('a note with no words of this device has none in Trash', async (t) => {
+  const d = await device(t);
+  await d.feed('trash', true);
+  assert.deepEqual(await d.store.waitingWords(...place), []);
+  await d.feed('restored', false);
+  assert.deepEqual(await d.store.waitingWords(...place), []);
+});
+
+await test('a save whose answer was lost waits for the server', async (t) => {
+  const d = await device(t);
+  const { input } = await d.save('Text mine');
+  await d.store.markSending('me', input.mutationId, 'digest');
+  await d.feed('trash', true);
+  assert.equal((await d.store.pending(...place)).length, 1);
+  assert.equal(await d.store.keepInTrash(...place, ['note'], false), true);
+  await d.assertWaits('Text mine');
+});
+
+await test('a restore that the server refused goes back to Trash with its words', async (t) => {
+  const d = await device(t);
+  await d.type('Text mine');
+  await d.feed('trash', true);
+  await d.store.restoreFile(...note);
+  await d.feed('trash-again', true);
+  assert.equal((await d.store.pending(...place)).length, 1);
+  assert.equal(await d.store.keepInTrash(...place, ['note'], false), true);
+  await d.assertWaits('Text mine');
+  await d.store.restoreFile(...note);
+  const [entry] = await d.store.pending(...place);
+  assert.equal(entry?.input.revisions[0]?.restoredFrom, 'trash-again');
+});
+
+await test('a note that this device reads as live leaves the list only when its deletion is not known here', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  assert.equal(await d.store.keepInTrash(...place, ['note'], false), false);
+  assert.equal((await d.store.pending(...place)).length, 1);
+  assert.equal(await d.store.keepInTrash(...place, ['note'], true), true);
+  assert.deepEqual(await d.store.pending(...place), []);
+  assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+
+  await d.feed('restored', false);
+  assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('a restored note that a person opens before the feed arrives keeps the words', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.store.keepInTrash(...place, ['note'], true);
+  await d.type('Text mine more');
+  await d.readFromServer('restored');
+  assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine more');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('a restore of this device ends only the deletion that it names', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.restoreFile(...note);
+  await d.feed('trash of another device', true);
+  await d.store.keepInTrash(...place, ['note'], false);
+  await d.assertWaits('Text mine');
+});
+
+await test('keys that arrive after the deletion wait too, and a draft does not hold the note in Trash', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.feed('trash', true);
+  await d.type('Text mine more');
+  await d.store.saveDraft(d.draft('Text mine more'));
+  await d.assertWaits('Text mine more');
+  await d.feed('restored', false);
+  const cached = await d.store.readCachedNote(...note);
+  assert.equal(cached?.deleted, false);
+  assert.equal(cached.text, 'Text mine more');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+await test('a deletion and a restore in one part of the feed keep the words', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  const changes: LocalChange[] = [];
+  d.store.subscribe((change) => changes.push(change));
+  await d.feedAll([
+    ['trash', true],
+    ['restored', false],
+  ]);
+  assert.equal(changes.filter(({ restored }) => restored === true).length, 1);
+  assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+/** The server took one save, and the note is where the server then has it. */
+const answer = (
+  { input }: QueueEntry,
+  cursor: string,
+  deleted: boolean,
+  servedPath?: string,
+): AcceptedChangeset => ({
+  mutationId: input.mutationId,
+  revisionIds: input.revisions.map(({ id }) => id),
+  cursor,
+  revisions: input.revisions.map(({ id, fileId, parents, path }) => ({
+    revisionId: id,
+    fileId,
+    parents,
+    path: servedPath ?? path,
+    deleted,
+    digest: '',
+    size: 0,
+    actorAccountId: 'me',
+    serverTime: '2026-12-26T10:00:00.000Z',
+    message: null,
+    epoch: 1,
+    acceptedState: null,
+    merged: false,
+  })),
+  superseded: [],
+});
+
+const names = (entries: readonly QueueEntry[]) =>
+  entries.flatMap(({ input }) => input.revisions.map(({ path }) => path));
+
+await test('a new name still goes to the server when the note is in Trash', async (t) => {
+  const d = await device(t);
+  await d.save('Text a');
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  await d.save('Text mine', 'New.md');
+  await d.feed('trash', true);
+  const [rename, ...others] = await d.store.pending(...place);
+  assert.ok(rename);
+  assert.deepEqual(others, []);
+  assert.deepEqual(names([rename]), ['New.md']);
+  assert.deepEqual(rename.input.revisions[0]?.parents, ['head']);
+  const trashed = await d.store.readCachedNote(...note);
+  assert.equal(trashed?.deleted, true);
+  assert.equal(trashed.path, 'New.md');
+
+  await d.store.acknowledge('me', [answer(rename, '9', true)]);
+  await d.assertWaits('Text mine');
+  await d.feed(rename.input.revisions[0]?.id ?? '', true, 'New.md');
+  await d.assertWaits('Text mine');
+  await d.feed('restored', false, 'New.md');
+  const back = await d.store.readCachedNote(...note);
+  assert.equal(back?.path, 'New.md');
+  assert.equal(back.text, 'Text mine');
+});
+
+await test('a restore of this device goes after a new name that waits', async (t) => {
+  const d = await device(t);
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  await d.feed('trash', true);
+  await d.store.restoreFile(...note);
+  const revisions = (await d.store.pending(...place)).flatMap(
+    ({ input }) => input.revisions,
+  );
+  assert.deepEqual(
+    revisions.map(({ path }) => path),
+    ['New.md', 'New.md'],
+  );
+  assert.equal(revisions[1]?.restoredFrom, revisions[0]?.id);
+  assert.equal((await d.store.readCachedNote(...note))?.deleted, false);
+});
+
+for (const isAnswerFirst of [true, false])
+  await test(`a new name that meets a restore elsewhere lets the words go, ${isAnswerFirst ? 'answer' : 'feed'} first`, async (t) => {
+    const d = await device(t);
+    await d.save('Text mine');
+    await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+    await d.feed('trash', true);
+    const changes: LocalChange[] = [];
+    d.store.subscribe((change) => changes.push(change));
+    const [rename] = await d.store.pending(...place);
+    assert.ok(rename);
+    if (isAnswerFirst)
+      await d.store.acknowledge('me', [answer(rename, '9', false)]);
+    else await d.feed('restored', false);
+    assert.equal(changes.filter(({ restored }) => restored === true).length, 1);
+    const back = await d.store.readCachedNote(...note);
+    assert.equal(back?.deleted, false);
+    assert.equal(back.path, 'New.md');
+    assert.deepEqual(await d.store.waitingWords(...place), [
+      { fileId: 'note', sendsAtStart: true },
+    ]);
+  });
+
+await test('a name that another device gave a note before Trash stays with a restore here', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.feed('trash', true, 'Other.md');
+  assert.equal((await d.store.readCachedNote(...note))?.path, 'Other.md');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+await test('a name that another device gave a note stays when the server refuses the save', async (t) => {
+  const d = await device(t);
+  const { input } = await d.save('Text mine');
+  await d.store.markSending('me', input.mutationId, 'digest');
+  await d.feed('trash', true, 'Other.md');
+  await d.store.keepInTrash(...place, ['note'], false);
+  await d.assertWaits('Text mine');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+await test('a deletion and a restore of this device keep the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  await d.store.restoreFile(...note);
+  const [deletion] = await d.store.pending(...place);
+  assert.ok(deletion);
+  await d.store.acknowledge('me', [answer(deletion, '9', true, 'Other.md')]);
+  // The server finds the older name at the head that the restore names, so it
+  // reads no new name in it.
+  const [restore] = await d.store.pending(...place);
+  assert.deepEqual(names(restore ? [restore] : []), ['Plan.md']);
+  assert.deepEqual(restore?.input.expectedHeads, { note: 'head' });
+});
+
+await test('a restore after the answer to a deletion takes the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  assert.ok(deletion);
+  await d.store.acknowledge('me', [answer(deletion, '9', true, 'Other.md')]);
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+for (const isDeleted of [true, false])
+  await test(`a name that another device gave a note ${isDeleted ? 'before Trash ' : ''}stays when the answer to an earlier name comes late`, async (t) => {
+    const d = await device(t);
+    await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+    const [rename] = await d.store.pending(...place);
+    assert.ok(rename);
+    await d.store.markSending('me', rename.input.mutationId, 'digest');
+    await d.store.saveDraft(d.draft('Text mine', { path: 'New.md' }));
+    await d.feed('elsewhere', isDeleted, 'Other.md');
+    await d.store.acknowledge('me', [answer(rename, '1', false)]);
+    if (isDeleted) await d.store.restoreFile(...note);
+    assert.equal((await d.store.readCachedNote(...note))?.path, 'Other.md');
+  });
+
+await test('a refused save after an earlier name keeps the name that another device gave the note', async (t) => {
+  const d = await device(t);
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.markSending('me', rename.input.mutationId, 'digest');
+  await d.save('Text mine', 'New.md');
+  await d.feed('trash', true, 'Other.md');
+  await d.store.acknowledge('me', [answer(rename, '1', false)]);
+  await d.store.keepInTrash(...place, ['note'], false);
+  await d.assertWaits('Text mine');
+  await d.store.restoreFile(...note);
+  assert.deepEqual(names(await d.store.pending(...place)), ['Other.md']);
+});
+
+await test('a restore with the newer name states no new name when the answer to its deletion comes late', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  const id = deletion?.input.revisions[0]?.id;
+  assert.ok(deletion && id);
+  await d.store.markSending('me', deletion.input.mutationId, 'digest');
+  await d.feed(id, true, 'Other.md');
+  await d.store.restoreFile(...note);
+  await d.store.acknowledge('me', [answer(deletion, '1', true, 'Other.md')]);
+  const [restore] = await d.store.pending(...place);
+  assert.deepEqual(names(restore ? [restore] : []), ['Other.md']);
+  assert.deepEqual(restore?.input.expectedHeads, { note: id });
+});
+
+for (const isDeletion of [true, false])
+  await test(`a full download with no note takes it off the list when the answer to ${isDeletion ? 'its deletion' : 'a save'} comes late`, async (t) => {
+    const d = await device(t);
+    if (isDeletion) await d.store.trashFiles(...place, ['note']);
+    else await d.save('Text mine');
+    const [entry] = await d.store.pending(...place);
+    assert.ok(entry);
+    await d.store.markSending('me', entry.input.mutationId, 'digest');
+    await d.leaveOut('9');
+    assert.equal((await d.store.listAcceptedFiles(...place)).length, 1);
+    await d.store.acknowledge('me', [answer(entry, '7', isDeletion)]);
+    assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
+    assert.deepEqual(await d.store.waitingWords(...place), []);
+    await d.feed('restored', false);
+    assert.equal((await d.store.readCachedNote(...note))?.deleted, false);
+  });
+
+await test('a full download with no note takes a new note off the list when the answer to its first save comes late', async (t) => {
+  const d = await device(t);
+  const checkpoint = await d.store.checkpoint(
+    d.draft('New text', {
+      fileId: 'new',
+      workingCopyId: 'new copy',
+      baseRevisionId: null,
+      path: 'New.md',
+    }),
+    null,
+    'text',
+  );
+  assert.ok(checkpoint);
+  await d.store.markSending('me', checkpoint.input.mutationId, 'digest');
+  await d.leaveOut('9');
+  const listed = async () =>
+    (await d.store.listAcceptedFiles(...place)).map(({ fileId }) => fileId);
+  assert.deepEqual(await listed(), ['new']);
+  await d.store.acknowledge('me', [answer(checkpoint, '7', false)]);
+  assert.deepEqual(await listed(), []);
+});
+
+await test('a note leaves the list when this device cannot know the deletion that a restore meets', async (t) => {
+  const d = await device(t);
+  await d.save('Text mine');
+  await d.feed('trash', true);
+  await d.store.restoreFile(...note);
+  assert.equal(await d.store.keepInTrash(...place, ['note'], false), true);
+  assert.deepEqual(await d.store.pending(...place), []);
+  assert.deepEqual(await d.store.listAcceptedFiles(...place), []);
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+  await assert.rejects(
+    d.store.restoreFile(...note),
+    (failure) => isLocalStorageError(failure) && failure.kind === 'stale',
+  );
+  await d.feed('restored', false);
+  assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine');
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
+for (const [name, isKnown] of [
+  ['a deletion', true],
+  ['a deletion that this device cannot know', false],
+] as const)
+  await test(`${name} keeps the words that did not reach the document`, async (t) => {
+    const d = await device(t);
+    await d.type('Text mine');
+    await d.feed('trash', true);
+    await d.store.restoreFile(...note);
+    await d.store.saveDraft(d.draft('Text mine and more'));
+    if (isKnown) await d.feed('trash-again', true);
+    await d.store.keepInTrash(...place, ['note'], false);
+    assert.deepEqual(
+      (await d.store.recover(...place)).map(({ text }) => text),
+      ['Text mine and more'],
+    );
+    assert.deepEqual(await d.store.pending(...place), []);
+    const document = await d.store.readNoteDocument(...note);
+    assert.equal(document && readDocumentText(document.bytes), 'Text mine');
+  });
+
+await test('a late answer that puts the note in Trash keeps the words that did not reach the document', async (t) => {
+  const d = await device(t);
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.markSending('me', rename.input.mutationId, 'digest');
+  await d.store.saveDraft(d.draft('Text mine', { path: 'New.md' }));
+  await d.feed('trash', true, 'New.md');
+  await d.store.acknowledge('me', [answer(rename, '1', false)]);
+  assert.deepEqual(
+    (await d.store.recover(...place)).map(({ text }) => text),
+    ['Text mine'],
+  );
+  assert.equal(await d.store.readDraft(...place, 'copy'), null);
+});
+
+await test('words that did not reach the document take the name that the server gave their note', async (t) => {
+  const d = await device(t);
+  const { input } = await d.save('Text mine');
+  await d.store.saveDraft(d.draft('Text mine and more'));
+  await d.store.markSending('me', input.mutationId, 'digest');
+  await d.feed('trash', true, 'Other.md');
+  await d.feed('restored', false, 'Other.md');
+  await d.feed(input.revisions[0]?.id ?? '', false, 'Other.md');
+  const [entry] = await d.store.pending(...place);
+  assert.ok(entry);
+  await d.store.acknowledge('me', [answer(entry, '1', false, 'Other.md')]);
+  const cached = await d.store.readCachedNote(...note);
+  assert.equal(cached?.text, 'Text mine and more');
+  assert.equal(cached.path, 'Other.md');
+});
+
+await test('a late answer to a deletion does not hold the note on the list after a later deletion elsewhere', async (t) => {
+  const d = await device(t);
+  await d.store.trashFiles(...place, ['note']);
+  const [deletion] = await d.store.pending(...place);
+  const id = deletion?.input.revisions[0]?.id;
+  assert.ok(deletion && id);
+  await d.store.markSending('me', deletion.input.mutationId, 'digest');
+  await d.feed(id, true);
+  await d.feed('restored', false);
+  await d.type('Text mine');
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.feed('trash-again', true);
+  await d.store.acknowledge('me', [answer(deletion, '1', true)]);
+  const [file] = await d.store.listAcceptedFiles(...place);
+  assert.equal(file?.deleted, true);
+  await d.assertWaits('Text mine');
+});
+
+await test('a new name keeps the words that did not reach the document after a change elsewhere', async (t) => {
+  const d = await device(t);
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.feed('renamed', false, 'Other.md');
+  await d.store.moveFiles(...place, [{ fileId: 'note', toPath: 'New.md' }]);
+  const [rename] = await d.store.pending(...place);
+  assert.ok(rename);
+  await d.store.acknowledge('me', [answer(rename, '9', false)]);
+  await d.feed(rename.input.revisions[0]?.id ?? '', false, 'New.md');
+  const kept = await d.store.readDraft(...place, 'copy');
+  assert.equal(kept?.text, 'Text mine');
+});
+
+await test('words that the person gave up stay when the note comes back from Trash', async (t) => {
+  const d = await device(t);
+  const { input } = await d.save('Text mine');
+  await d.store.saveDraft(d.draft('Text mine'));
+  await d.store.markConflict('me', input.mutationId, { errorCode: 'quota' });
+  await d.store.discardQueueEntry('me', input.mutationId, 'drop');
+  await d.feed('trash', true);
+  await d.feed('restored', false);
+  assert.deepEqual(await d.store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: false },
+  ]);
+});

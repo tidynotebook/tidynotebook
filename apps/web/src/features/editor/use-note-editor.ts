@@ -18,6 +18,7 @@ import { noteHold } from '../../lib/input-hold.ts';
 import { localWriteFailureMessage } from '../../lib/local-write.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
 import { useEditorHistory } from './editor-history.ts';
+import { useOpeningFocus } from './opening-focus.ts';
 import { useRemovalUndo } from './removal-undo.tsx';
 import { useImageUpload } from './image-upload.ts';
 import { useAttachmentUrls } from './note-editor-attachments.ts';
@@ -27,7 +28,6 @@ import { useNoteMemory } from './note-memory.ts';
 import { blocksInput } from './open-note.ts';
 import { useNoteTags } from './use-note-tags.ts';
 import { useEditorView } from './use-editor-view.ts';
-import { useFocusOnOpen } from './focus-on-open.ts';
 import { useEditorLiveBinding, useNoteAccess } from './use-live-note.ts';
 import { useNoteCommands, type NoteCommands } from './use-note-commands.ts';
 import { useNoteSaving, useNoteSession } from './use-note-session.ts';
@@ -147,16 +147,14 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     session.facts.storageError.subscribe,
     session.facts.storageError.get,
   );
-  // The one problem line of the editor: an attachment, a paste, or an action
-  // that the store refused. It states one cause at a time.
+  // A paste or an action that the store refused, one cause at a time.
   const [notice, setNotice] = useState('');
   const pathRef = session.name.path;
 
-  const upload = useImageUpload({ store, workspaceId, viewRef, pathRef });
+  const editing = { source, viewRef, pathRef, screen, readOnly, inputBlocked };
+  const upload = useImageUpload(editing);
   const attachments = useAttachmentUrls(
-    store,
-    accountId,
-    workspaceId,
+    source,
     pathRef,
     initialText,
     upload.recentAttachments,
@@ -186,7 +184,7 @@ export function useNoteEditor(props: NoteEditorBodyProps) {
     changed: removalUndo.clear,
     watchHistory: history.watch,
   });
-  useFocusOnOpen(viewRef, focusText, inputBlocked);
+  useOpeningFocus(viewRef, { fileId, readOnly, inputBlocked, focusText });
   useNoteLinkSource(workingCopyId, viewRef, pathRef);
   useNoteSaving(session, workingCopyId, readOnly);
 

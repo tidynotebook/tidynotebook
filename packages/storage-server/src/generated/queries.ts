@@ -748,6 +748,10 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { notesapp_finish_archive_import_delete: string | null; };
   };
+  "select notesapp_follow_folder($1, $2, $3, $4, $5)": {
+    values: readonly [string | null, string | null, string | null, string | null, readonly (string | null)[] | null];
+    row: { notesapp_follow_folder: string | null; };
+  };
   "select notesapp_give_back_attempt($1)": {
     values: readonly [string | null];
     row: { notesapp_give_back_attempt: string | null; };
@@ -1219,6 +1223,10 @@ export type Queries = {
   "select public.start_receipt_resend($1) as started": {
     values: readonly [string | null];
     row: { started: boolean | null; };
+  };
+  "select publication_id as \"publicationId\", scope_path as path\n         from notesapp_folder_links($1) /* not null: publicationId, path */": {
+    values: readonly [string | null];
+    row: { publicationId: string; path: string; };
   };
   "select published_transfer_bytes::text as published_transfer_bytes,\n                  download_bytes::text as download_bytes,\n                  object_writes::text as object_writes,\n                  object_reads::text as object_reads\n             from notesapp_operator_totals($1::date)": {
     values: readonly [Date | string | null];

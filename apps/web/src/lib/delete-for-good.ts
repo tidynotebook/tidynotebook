@@ -1,6 +1,7 @@
 /** The permanent deletion of notes, on the server and on this device. */
 import { generateUUID } from '@tidynotebook/core';
 import type { LocalStore } from '@tidynotebook/sync';
+import { isShown } from '../app/shown-account.ts';
 import { problemStatus } from './problem-text.ts';
 
 /** The largest file set the purge operation accepts in one request. */
@@ -89,6 +90,10 @@ export async function deleteForGood(
       break;
     }
     if (batch.length === 0) continue;
+    if (!isShown(accountId)) {
+      await endChoice(batch);
+      break;
+    }
     const { data, error } = await purge({
       mutationId: generateUUID(),
       fileIds: [...batch],

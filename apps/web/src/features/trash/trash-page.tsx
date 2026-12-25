@@ -66,7 +66,6 @@ import { useWorkspaceRole } from '../../app/workspace.ts';
 import { useLocalQuery } from '../../local-query.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { openToWrite } from '../../lib/open-to-write.ts';
-import { folderOf, relativeTime } from '../../lib/relative-time.ts';
 import {
   mergeTrash,
   trashListClassName,
@@ -74,6 +73,8 @@ import {
 } from '../../lib/trash-view.ts';
 import { useNow } from '../../shell/now.ts';
 import { restoreNote } from './restore-note.ts';
+import { TrashRowText } from './trash-row-text.tsx';
+import { useUnsentText } from './use-unsent-text.ts';
 const TaskRefusalNotice = lazy(
   () => import('../tasks/task-refusal-notice.tsx'),
 );
@@ -257,7 +258,10 @@ function TrashList({
     () => mergeTrash(remote, localFiles.value, removedFileIds),
     [remote, localFiles.value, removedFileIds],
   );
+  const isEmpty =
+    !loading && failure === null && deletedTasks.length + items.length === 0;
   const now = useNow();
+  const unsent = useUnsentText(store, accountId, workspaceId, items);
 
   /** Restore one note and report the result. */
   const restore = (item: TrashItem): void => {
@@ -333,7 +337,7 @@ function TrashList({
   return (
     <Page
       emptyState={
-        !loading && deletedTasks.length === 0 && items.length === 0 ? (
+        isEmpty ? (
           <EmptyState
             icon={actionIcon(trashPageGlyph, 20)}
             title="The trash is empty"
@@ -443,14 +447,7 @@ function TrashList({
       <Stack
         gap={4}
         as="div"
-        hidden={
-          !loading &&
-          deletedTasks.length === 0 &&
-          items.length === 0 &&
-          failure === null &&
-          taskView.refused === 0 &&
-          outcome === null
-        }
+        hidden={isEmpty && taskView.refused === 0 && outcome === null}
       >
         {outcome === null ? null : (
           <p className="sr-only" role="status" aria-live="polite">
@@ -476,25 +473,14 @@ function TrashList({
             <ul className={trashListClassName}>
               {items.map((item) => {
                 const name = displayNoteName(item.path);
-                const folder = folderOf(item.path);
-                const when =
-                  item.deletedAt === null
-                    ? ''
-                    : relativeTime(item.deletedAt, now);
-                const where = folder === null ? 'All notes' : folder;
-                const parts = [where];
-                if (when !== '') parts.push(`deleted ${when}`);
-                if (item.pending) parts.push('waiting to go up');
                 return (
                   <ListRow contentEdge key={item.fileId} className="">
-                    <div className="min-w-0 flex-1">
-                      <p className="m-0 line-clamp-2 break-words text-body text-strong lg:line-clamp-1">
-                        {folder === null ? name : name.slice(folder.length + 1)}
-                      </p>
-                      <p className="m-0 break-words text-secondary text-muted">
-                        {parts.join(' \u00b7 ')}
-                      </p>
-                    </div>
+                    <TrashRowText
+                      item={item}
+                      workspaceId={workspaceId}
+                      now={now}
+                      hasUnsentText={unsent.has(item.fileId)}
+                    />
                     <Inline
                       gap={2}
                       align="center"

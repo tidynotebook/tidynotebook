@@ -38,11 +38,7 @@ import {
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import {
-  createOwner,
-  type LegalDocuments,
-  signInWithPassword,
-} from '@tidynotebook/api-client';
+import { createOwner, signInWithPassword } from '@tidynotebook/api-client';
 import { RemoveOwnAccountDialog } from './remove-account-dialog.tsx';
 
 import { actionIcon } from '../../shell/action-icons.tsx';
@@ -56,7 +52,7 @@ import { lockedSentences } from '../../lib/locked-words.ts';
 import { portalHome } from '../../lib/portal.ts';
 import { returnOf } from '../../lib/sign-in-return.ts';
 import { signUpRefOf, withSignUpRef } from '../../lib/sign-up-ref.ts';
-import { readSetupStatus } from '../../lib/sign-in-start.ts';
+import { useSetupStatus } from './use-setup-status.ts';
 import { providerFailureOf } from '../../lib/provider-sign-in.ts';
 import { GoogleAccountSignIn } from './google-account-sign-in.tsx';
 import {
@@ -224,28 +220,6 @@ export function LockedPage(): ReactNode {
   );
 }
 
-/** How far the setup status call got. */
-type SetupStatus =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'unreachable'; readonly message: string }
-  /** True when the owner account of this installation already exists. */
-  | {
-      readonly kind: 'ready';
-      readonly initialized: boolean;
-      /** Whether setup asks for the code from the log of the server. */
-      readonly setupCodeRequired: boolean;
-      /** Whether a person can ask for an account. */
-      readonly openRegistration: boolean;
-      /** Whether a person can reset a password by mail. */
-      readonly passwordReset: boolean;
-      /** The terms and the privacy notice, or `null`. */
-      readonly legalDocuments: LegalDocuments | null;
-      /** Whether the page offers **Continue with Google**. */
-      readonly googleSignIn: boolean;
-      /** The client ID of the Google account button, or `null`. */
-      readonly googleAccountButton: string | null;
-    };
-
 /** Only the committed plain sign-in screen owns this title. */
 function PlainLoginTitle({ screen }: { readonly screen: string }): ReactNode {
   useDocumentTitle(screen);
@@ -295,6 +269,28 @@ function SignInFooter({
   );
 }
 
+/** Why the person must sign in, or why the last try failed. */
+function SignInNotices({
+  providerFailure,
+}: {
+  readonly providerFailure: string | null;
+}): ReactNode {
+  const { ended } = useSession();
+  return (
+    <>
+      {providerFailure !== null && (
+        <Notice tone="problem" message={providerFailure} />
+      )}
+      {ended && (
+        <Notice
+          tone="info"
+          message="You were signed out. Changes that wait on this device go up after you sign in."
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * First-run setup and email and password sign in.
  *
@@ -335,28 +331,8 @@ export function LoginPage({
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<SetupStatus>({ kind: 'loading' });
+  const { status, readAgain } = useSetupStatus();
   const pending = useRef(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setStatus({ kind: 'loading' });
-    void readSetupStatus().then((result) => {
-      if (cancelled) return;
-      if (result.error !== undefined || result.data === undefined) {
-        setStatus({
-          kind: 'unreachable',
-          message: problemMessage(result.error),
-        });
-        return;
-      }
-      setStatus({ kind: 'ready', ...result.data });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
 
   const setup = status.kind === 'ready' && !status.initialized;
   const askSetupCode = setup && status.setupCodeRequired;
@@ -480,19 +456,11 @@ export function LoginPage({
       ) : status.kind === 'unreachable' ? (
         <Stack gap={3} as="div">
           <Notice tone="problem" message={status.message} />
-          <Button
-            onClick={() => {
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </Button>
+          <Button onClick={readAgain}>Try again</Button>
         </Stack>
       ) : (
         <>
-          {providerFailure === null ? null : (
-            <Notice tone="problem" message={providerFailure} />
-          )}
+          <SignInNotices providerFailure={providerFailure} />
           <Form
             gap={{ fine: 6, coarse: 4 }}
             noValidate

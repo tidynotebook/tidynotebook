@@ -19,6 +19,7 @@ import { createDocumentWorkQueue } from './document-work.ts';
 import { openedGeneration, remoteChangeWritesDraft } from './head-replaced.ts';
 import { createNoteDocument, type SessionDocument } from './note-document.ts';
 import { createHeadingName } from './heading-name.ts';
+import { trackLeftWork } from './left-work.ts';
 import { createNoteNameState, type NamedNote } from './note-name-state.ts';
 import {
   createNoteSaveFacts,
@@ -129,6 +130,15 @@ function handOverNow(
   });
 }
 
+/** Drops the work that waits for a quiet time. */
+function stopWaitingWork(
+  documentWork: { readonly cancel: () => void },
+  left: { readonly stop: () => void },
+): void {
+  documentWork.cancel();
+  left.stop();
+}
+
 export function createNoteSession<Token>({
   latest,
   opened,
@@ -173,18 +183,19 @@ export function createNoteSession<Token>({
     readOnly: () => latest().readOnly,
     notesInUse: () => latest().notesInUse(),
     headingPath: (owed) => {
-      const { notesInUse, fileId, dailyLayout, openedSequence } = latest();
+      const source = latest();
+      const held = work.versionedSequence();
       return heading.next({
         path: name.path.current,
         text: readText(),
-        notes: notesInUse(),
-        fileId,
-        dailyLayout,
+        notes: source.notesInUse(),
+        fileId: source.fileId,
+        dailyLayout: source.dailyLayout,
         typing: name.typing(),
         edited:
           owed ||
-          note.sequence.current !==
-            (work.versionedSequence() ?? openedSequence),
+          (held === null && source.openedUnversioned) ||
+          note.sequence.current !== (held ?? source.openedSequence),
       });
     },
     queued: (entry) => latest().onQueued(entry),
@@ -239,6 +250,8 @@ export function createNoteSession<Token>({
     versions.touch();
   };
 
+  const left = trackLeftWork({ note, latest, work, timers, changed, versions });
+
   /** Writes everything that waits, for a screen that can stop at any time. */
   const flush = (): void => {
     void work.flush();
@@ -270,6 +283,7 @@ export function createNoteSession<Token>({
     received: (read: () => string): void => {
       readText = read;
       documentWork.schedule(read);
+      left.heard();
       if (remoteChangeWritesDraft(note.sequence.current))
         versions.saveReceived();
     },
@@ -290,7 +304,7 @@ export function createNoteSession<Token>({
       work.leavePage(ends);
       flush();
     },
-    stopPanels: documentWork.cancel,
+    stopWaiting: () => stopWaitingWork(documentWork, left),
     /**
      * Opens the note for writes. The answer leaves the note: it writes the
      * work, the draft and a version while the document is still open, because

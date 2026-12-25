@@ -110,7 +110,7 @@ export function FrameHeader({
         }}
       />
       <HeaderSlot className="shrink-0 empty:hidden" />
-      <FreshnessBadge />
+      <FreshnessBadge dotOnPhone={frame.page === 'note'} />
       <Button
         variant="ghost"
         size="compact"

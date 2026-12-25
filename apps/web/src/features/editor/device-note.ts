@@ -113,6 +113,15 @@ function touchesNote(change: LocalChange, identity: NoteLoadIdentity): boolean {
   );
 }
 
+/** Whether another device brought this note back from Trash. */
+export const isRestoreOf = (
+  change: LocalChange,
+  identity: NoteLoadIdentity,
+): boolean =>
+  change.restored === true &&
+  change.fileId !== null &&
+  touchesNote(change, identity);
+
 /** The open read of one note. */
 export type DeviceOpenRead = {
   readonly read: Promise<DeviceRead>;

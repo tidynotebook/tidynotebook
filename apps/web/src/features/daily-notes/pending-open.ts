@@ -9,7 +9,7 @@ import type { DailyNoteListener } from './daily-notes-context.ts';
 export type DailyNoteOpening = {
   readonly date: CalendarDate;
   readonly replace: boolean;
-  readonly heard: DailyNoteListener | undefined;
+  readonly heard: DailyNoteListener;
 };
 
 type PendingOpening = DailyNoteOpening & {

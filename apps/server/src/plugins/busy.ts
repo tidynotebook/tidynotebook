@@ -21,3 +21,11 @@ export class TaskReturnsBusyError extends UnavailableNowError {
     this.name = 'TaskReturnsBusyError';
   }
 }
+
+/** An image check that did not end in its time, because the server has much work. */
+export class ImageCheckBusyError extends UnavailableNowError {
+  constructor(detail: string) {
+    super(detail);
+    this.name = 'ImageCheckBusyError';
+  }
+}

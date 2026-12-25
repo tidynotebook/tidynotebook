@@ -63,5 +63,7 @@ export function localChangeOf(value: unknown): LocalChange | null {
     return { ...change, isRestored: true };
   if (known === 'queue' && record['sending'] === true)
     return { ...change, sending: true };
+  if (known === 'file' && record['restored'] === true)
+    return { ...change, restored: true };
   return change;
 }

@@ -56,7 +56,11 @@ async function foundAtLimit(
 let device = 0;
 
 /** A device whose page ended after the last key in each of `notes`. */
-async function afterCrash(t: TestContext, notes: readonly string[]) {
+async function afterCrash(
+  t: TestContext,
+  notes: readonly string[],
+  words = 'Text words',
+) {
   device += 1;
   const prefix = `${String(device)}-`;
   const store = await openLocalStore('https://notes.example.test', {
@@ -66,7 +70,7 @@ async function afterCrash(t: TestContext, notes: readonly string[]) {
   });
   t.after(() => store.close());
   const served = startDocument('Text');
-  const editor = openBoundNote(served, 'Text words');
+  const editor = openBoundNote(served, words);
   editor.release();
   const typed = editor.startWork;
   assert.ok(typed);
@@ -126,6 +130,26 @@ await test('a start saves the words of a closed note one time', async (t) => {
     [opened?.text, opened?.stale, opened?.unversioned],
     ['Text words', false, false],
   );
+});
+
+await test('a start gives the name of the heading only to a new note', async (t) => {
+  const words = '# Milk\n\nText';
+  const notes = ['New note', 'New note 9', 'My list', 'Milk 2'];
+  const { run, saves } = await afterCrash(t, notes, words);
+  await run();
+  const saved = await saves();
+  assert.deepEqual(saved.map(([path]) => path).sort(), [
+    'Milk 2.md',
+    'Milk 3.md',
+    'Milk.md',
+    'My list.md',
+  ]);
+});
+
+await test('a new note with no heading keeps its name at a start', async (t) => {
+  const { run, saves } = await afterCrash(t, ['New note 9']);
+  await run();
+  assert.deepEqual(await saves(), [['New note 9.md', 'Text words']]);
 });
 
 await test('two jobs at the same time write one save', async (t) => {
@@ -196,7 +220,10 @@ await test('words that a server lost go out also under the name of another note'
   const before = (await saves()).length;
   await run();
   assert.equal((await saves()).length, before);
-  await saveWaitingWords(store, place, always, { fileIds: [id('Plan')] });
+  await saveWaitingWords(store, place, always, {
+    fileIds: [id('Plan')],
+    isReturn: true,
+  });
   assert.deepEqual((await saves()).slice(before), [['Plan.md', 'Text words']]);
 });
 
@@ -213,20 +240,28 @@ await test('a run of returned words names the open notes, and reads only the not
     },
     listHeldPaths: () => assert.fail('A return needs no names.'),
   };
-  const first = await saveWaitingWords(counted, place, always, {});
+  const first = await saveWaitingWords(counted, place, always, {
+    isReturn: true,
+  });
   assert.deepEqual(
     [first.end, first.left.length, first.open],
     ['more', 1, [id('Note 0')]],
   );
   const fileIds = [...first.left, ...first.open];
-  const second = await saveWaitingWords(counted, place, always, { fileIds });
+  const second = await saveWaitingWords(counted, place, always, {
+    fileIds,
+    isReturn: true,
+  });
   assert.deepEqual([second.end, second.open], ['done', [id('Note 0')]]);
   assert.equal((await saves()).length, 21);
   const { signal } = new AbortController();
   const closes = untilNoteCloses(id('Note 0'), signal);
   close();
   assert.equal(await closes, true);
-  await saveWaitingWords(counted, place, always, { fileIds: second.open });
+  await saveWaitingWords(counted, place, always, {
+    fileIds: second.open,
+    isReturn: true,
+  });
   assert.equal((await saves()).length, 22);
   assert.equal(reads, 1);
 });
@@ -316,10 +351,10 @@ await test('a note that got its version in the meantime gets no other', async (t
   assert.ok(entry);
   const late: WordsStore = {
     ...store,
-    waitingWords: (accountId, workspaceId, fileId) =>
-      fileId === undefined
+    waitingWords: (accountId, workspaceId, fileIds) =>
+      fileIds === undefined
         ? Promise.resolve(notes)
-        : store.waitingWords(accountId, workspaceId, fileId),
+        : store.waitingWords(accountId, workspaceId, fileIds),
     checkpoint: () => assert.fail('The note has its version.'),
   };
   await saveWaitingWords(late, place, always);
@@ -375,6 +410,42 @@ await test('a sign-out sends the words first and then asks nothing', async (t) =
   assert.ok(performance.now() - startedAt < 2500);
   await run();
   assert.deepEqual(await store.pending(...area), []);
+});
+
+await test('a slow image does not stop the words of a closed note at a sign-out', async (t) => {
+  const { store, saves } = await afterCrash(t, ['Plan']);
+  const { promise: reached, resolve } = Promise.withResolvers<void>();
+  const images = {
+    running: () => true,
+    settled: () => {
+      resolve();
+      return new Promise<void>(() => {});
+    },
+  };
+  const open = { ...noOpenNote, images };
+  await foundAtLimit(t, reached, store, place, true, open);
+  assert.deepEqual(await saves(), [['Plan.md', 'Text words']]);
+});
+
+await test('a sign-out sends the words of an image that went up in time', async (t) => {
+  const { store } = await afterCrash(t, []);
+  let isUp = false;
+  const saved: boolean[] = [];
+  const open: OpenNotes = {
+    ...savedBy(() => {
+      saved.push(isUp);
+      return Promise.resolve();
+    }),
+    images: {
+      running: () => !isUp,
+      settled: () => {
+        isUp = true;
+        return Promise.resolve();
+      },
+    },
+  };
+  assert.equal(await findWaitingWork(store, place, true, open), 'none');
+  assert.deepEqual(saved, [false, true]);
 });
 
 await test('a sign-out waits for the last version of an open note', async (t) => {
@@ -698,11 +769,8 @@ await test('the right to send that moves during a job leaves one save for each n
   ]);
 });
 
-for (const [arrives, result] of [
-  ['before', 'stays'],
-  ['after', 'gets the save that was on its way'],
-] as const)
-  await test(`Trash of another device that arrives ${arrives} the last read ${result}`, async (t) => {
+for (const arrives of ['before', 'after'] as const)
+  await test(`a note that another device moves to Trash ${arrives} the last read stays there with its words`, async (t) => {
     const { store, id, run, saves } = await afterCrash(t, ['Plan']);
     // A save that the server refused keeps the row of the note live.
     await run();
@@ -739,25 +807,21 @@ for (const [arrives, result] of [
     };
     const late: WordsStore = {
       ...store,
-      waitingWords: async (accountId, workspaceId, fileId) => {
-        if (fileId === undefined)
+      waitingWords: async (accountId, workspaceId, fileIds) => {
+        if (fileIds === undefined)
           return store.waitingWords(accountId, workspaceId);
         if (arrives === 'before') await trash();
-        const words = await store.waitingWords(accountId, workspaceId, fileId);
+        const words = await store.waitingWords(accountId, workspaceId, fileIds);
         if (arrives === 'after') await trash();
         return words;
       },
     };
     await saveWaitingWords(late, place, always);
-    const sent = (await store.pending(...area)).slice(1);
-    for (const { input } of sent) {
-      assert.deepEqual(
-        input.revisions.map(({ parents }) => parents),
-        [['head-Plan']],
-      );
-      assert.ok(!JSON.stringify(input).includes('trash'));
-    }
-    assert.equal((await saves()).length, arrives === 'before' ? 1 : 2);
+    // Only the save that the server refused before is left.
+    assert.equal((await saves()).length, 1);
+    assert.deepEqual(await store.waitingWords(...area), [
+      { fileId: id('Plan'), sendsAtStart: false },
+    ]);
     const kept = await store.readNoteDocument(...area, id('Plan'));
     assert.ok(kept);
     const opened = openBoundNote(kept.bytes, 'Text words more');

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { configureClient } from '@tidynotebook/api-client';
+import { showAccount } from '../../app/shown-account.ts';
 import {
   completeWithRetries,
   completionRetryDelaysMs,
   downloadName,
+  downloadNote,
   downloadRefusalMessage,
   exportCheckCause,
   exportCheckMessage,
@@ -16,6 +18,12 @@ import {
   resumeImport,
   transferFailureMessage,
 } from './export.ts';
+
+const accountId = 'me';
+const placeOf = (workspaceId: string) => ({ accountId, workspaceId });
+const show = (accountId: string) =>
+  showAccount({ accountId, confirmed: true, recheck: () => undefined });
+show(accountId);
 
 await test('each import response rule states the upload state and browser action', () => {
   const cases = [
@@ -208,8 +216,8 @@ for (const [step, closed] of [
     });
     await assert.rejects(
       step === 'part'
-        ? importAll(workspaceId, new File(['ab'], 'archive.zip'))
-        : resumeImport(workspaceId, importId),
+        ? importAll(placeOf(workspaceId), new File(['ab'], 'archive.zip'))
+        : resumeImport(placeOf(workspaceId), importId),
       (error) =>
         error instanceof Error &&
         !(error instanceof ResumableImportError) &&
@@ -251,7 +259,7 @@ await test('a refused upload keeps cancellation available while the closed uploa
     );
   });
   const failure: unknown = await importAll(
-    workspaceId,
+    placeOf(workspaceId),
     new File(['ab'], 'archive.zip'),
   ).then(
     () => assert.fail('The refused part must stop the upload.'),
@@ -310,7 +318,7 @@ await test('a refused upload tells the user to sign in when cancellation returns
         );
   });
   const failure: unknown = await importAll(
-    workspaceId,
+    placeOf(workspaceId),
     new File(['a'], 'archive.zip'),
   ).then(
     () => assert.fail('The refused upload must stop.'),
@@ -344,7 +352,7 @@ await test('a terminal completion refusal deletes a staged upload', async (t) =>
     );
   });
   await assert.rejects(
-    resumeImport(workspaceId, importId),
+    resumeImport(placeOf(workspaceId), importId),
     (error) =>
       error instanceof Error &&
       !(error instanceof ResumableImportError) &&
@@ -387,7 +395,8 @@ await test('a transient part error retries that part without restarting the uplo
     return Response.json({ partNumber: Number(action), size: 1 });
   });
   assert.equal(
-    (await importAll(workspaceId, new File(['ab'], 'archive.zip'))).notes,
+    (await importAll(placeOf(workspaceId), new File(['ab'], 'archive.zip')))
+      .notes,
     1,
   );
   assert.deepEqual(requests, [
@@ -436,7 +445,7 @@ await test('part retry exhaustion resumes at the failed part on the same upload'
   });
   let retry: ResumableImportError['retry'];
   await assert.rejects(
-    importAll(workspaceId, new File(['abc'], 'archive.zip')),
+    importAll(placeOf(workspaceId), new File(['abc'], 'archive.zip')),
     (error: unknown) => {
       assert.ok(error instanceof ResumableImportError);
       assert.equal(error.importId, importId);
@@ -479,7 +488,7 @@ await test('a stop between the parts removes the upload and gives an abort', asy
     return Response.json({ partNumber: Number(action), size: 1 });
   });
   await assert.rejects(
-    importAll(workspaceId, new Blob(['abc']), {
+    importAll(placeOf(workspaceId), new Blob(['abc']), {
       signal: stopper.signal,
       onProgress: (sent) => progress.push(sent),
     }),
@@ -516,7 +525,7 @@ await test('a terminal part refusal deletes the failed upload', async (t) => {
     );
   });
   await assert.rejects(
-    importAll(workspaceId, new File(['x'], 'archive.zip')),
+    importAll(placeOf(workspaceId), new File(['x'], 'archive.zip')),
     (error: unknown) =>
       error instanceof Error &&
       !(error instanceof ResumableImportError) &&
@@ -549,7 +558,7 @@ for (const retained of [false, true])
       );
     });
     await assert.rejects(
-      resumeImport(workspaceId, importId),
+      resumeImport(placeOf(workspaceId), importId),
       (error) =>
         error instanceof Error &&
         error instanceof ResumableImportError === retained &&
@@ -588,11 +597,11 @@ await test('retrying a partial import completes the same upload', async (t) => {
       : Response.json(result);
   });
   await assert.rejects(
-    resumeImport(workspaceId, importId),
+    resumeImport(placeOf(workspaceId), importId),
     (error) =>
       error instanceof ResumableImportError && error.importId === importId,
   );
-  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.deepEqual(await resumeImport(placeOf(workspaceId), importId), result);
   assert.equal(requests.length, 2);
   assert.equal(requests[0], requests[1]);
   assert.ok(requests[0]?.includes(`/imports/${importId}/complete`));
@@ -613,11 +622,11 @@ await test('a gateway timeout keeps the upload ID for a completion retry', async
     });
   });
   await assert.rejects(
-    resumeImport(workspaceId, importId),
+    resumeImport(placeOf(workspaceId), importId),
     (error) =>
       error instanceof ResumableImportError && error.importId === importId,
   );
-  assert.deepEqual(await resumeImport(workspaceId, importId), result);
+  assert.deepEqual(await resumeImport(placeOf(workspaceId), importId), result);
   assert.equal(requests.length, 2);
   assert.equal(requests[0], requests[1]);
   assert.ok(requests[0]?.endsWith(`/imports/${importId}/complete`));
@@ -943,4 +952,44 @@ await test('the check of an export reads the limit that the server names', () =>
   assert.equal(exportCheckCause(429, 'object_reads'), 'status');
   assert.equal(exportCheckCause(503, 'downloads'), 'status');
   assert.equal(exportCheckCause(404, null), 'status');
+});
+
+for (const [name, first] of Object.entries({
+  part: 'PUT 1',
+  complete: 'POST complete',
+}))
+  await test(`an import sends nothing after its account left during "${name}"`, async (t) => {
+    configureClient('https://notes.invalid', undefined);
+    t.after(() => show(accountId));
+    const requests: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (request: Request) => {
+      const action = request.url.split('/').at(-1);
+      requests.push(`${request.method} ${action}`);
+      if (requests.at(-1) === first) {
+        show('other');
+        return Response.json(
+          { status: 422, code: 'invalid_archive', requestId: 'refused' },
+          { status: 422 },
+        );
+      }
+      return action === 'imports'
+        ? Response.json({ importId: 'import', partBytes: 1 })
+        : Response.json({ partNumber: 1, size: 1 });
+    });
+    await assert.rejects(
+      importAll(placeOf('area'), new File(['a'], 'archive.zip')),
+      /The account left this page/,
+    );
+    assert.equal(requests.at(-1), first);
+  });
+
+await test('a note that the server never answered for names the lost connection', async (t) => {
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.reject(new TypeError('Failed to fetch')),
+  );
+  configureClient('https://notes.example.test', undefined);
+  await assert.rejects(downloadNote('area', 'note'), {
+    message:
+      'The server could not be reached. Connect to the network and try again.',
+  });
 });

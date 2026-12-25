@@ -48,6 +48,7 @@ export type ProblemCode =
   | 'unrenderable_note'
   | 'epoch_mismatch'
   | 'unseen_work'
+  | 'in_trash'
   | 'document_malformed'
   | 'document_dependency_missing'
   | 'document_unsupported'
@@ -115,6 +116,7 @@ export const problemTitles: Readonly<Record<ProblemCode, string>> = {
   unsupported_media_type: 'The request media type is not supported.',
   epoch_mismatch: 'The note holds another generation of its document.',
   unseen_work: 'The deletion would hide text that this device has not seen.',
+  in_trash: 'The note is in Trash, so it takes no new text.',
   document_malformed: 'The document work of the save is not readable.',
   document_dependency_missing:
     'The document work names work that the document does not hold.',

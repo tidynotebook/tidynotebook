@@ -64,7 +64,7 @@ import {
 } from '../../lib/note-link.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { AllNotesAction } from '../../shell/all-notes-action.tsx';
-import { displayNoteName } from '../../lib/note-name.ts';
+import { baseNameOf, displayNoteName } from '../../lib/note-name.ts';
 import {
   openExternalLink,
   protocolSaveFailureNotice,
@@ -81,6 +81,7 @@ import {
 } from '../../lib/note-load-state.ts';
 import {
   createDeviceOpens,
+  isRestoreOf,
   keepsEditor,
   readDeviceNote,
   watchDeviceNote,
@@ -251,9 +252,9 @@ export function NoteEditorLoader({
   const status = noteLoadStatusFor(loadState, identity, opened);
   useDocumentTitle(
     status.kind === 'ready'
-      ? displayNoteName(currentPath ?? status.path)
+      ? displayNoteName(baseNameOf(currentPath ?? status.path))
       : status.kind === 'deleted'
-        ? `${displayNoteName(status.path)} is in Trash`
+        ? `${displayNoteName(baseNameOf(status.path))} is in Trash`
         : status.kind === 'unknown'
           ? 'Note not found'
           : status.kind === 'purged'
@@ -510,8 +511,13 @@ export function NoteEditorLoader({
   // its document, its undo history, and its selection.
   useEffect(() => {
     if (store === null) return;
+    const opening = { accountId, workspaceId, fileId };
     const stopReset = store.subscribe((change) => {
       deviceOpens.invalidatePreview(store, change);
+      // The deletion ended the live link of the open editor, and the restore
+      // can arrive before this screen shows the deletion.
+      if (statusKind.current === 'ready' && isRestoreOf(change, opening))
+        reopen();
       const left = change.kind === 'reset' && change.accessReset !== 'removed';
       const here = change.workspaceId === workspaceId;
       if (!left || !here || change.accountId !== accountId) return;
@@ -521,7 +527,7 @@ export function NoteEditorLoader({
     });
     const stopWatching = watchDeviceNote(
       store,
-      { accountId, workspaceId, fileId },
+      opening,
       (cached, fromChange) => {
         if (cached === null) {
           // A restored head can be live while its cached Markdown is absent.
@@ -530,11 +536,7 @@ export function NoteEditorLoader({
             statusKind.current === 'deleted' &&
             (fromChange ||
               serverDeletedIdentity.current === null ||
-              !isSameNote(serverDeletedIdentity.current, {
-                accountId,
-                workspaceId,
-                fileId,
-              }))
+              !isSameNote(serverDeletedIdentity.current, opening))
           )
             readAgain();
           return;
@@ -546,7 +548,7 @@ export function NoteEditorLoader({
         if (!cached.deleted && statusKind.current === 'deleted') readAgain();
       },
       () => {
-        purgedIdentity.current = { accountId, workspaceId, fileId };
+        purgedIdentity.current = opening;
         cancelLoad.current();
         setStatus({ kind: 'purged' });
       },
@@ -563,6 +565,7 @@ export function NoteEditorLoader({
     fileId,
     setStatus,
     readAgain,
+    reopen,
     status.kind,
   ]);
 

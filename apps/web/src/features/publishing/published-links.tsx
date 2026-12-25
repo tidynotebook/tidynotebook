@@ -2,6 +2,9 @@ import {
   Stack,
   Inline,
   Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
   EmptyState,
   focusOutline,
   LinkIcon,
@@ -27,10 +30,9 @@ import {
  * the workspace. The screen reports no reader count, because
  * the reader path counts nothing.
  *
- * Revoke acts at once and asks nothing. A person revokes a link because it
- * reached somebody it should not have reached, and a confirmation step would
- * slow down the one action that a person wants to be immediate. The step back
- * is to publish again, which costs one dialog.
+ * Revoke asks one question first. The link is with other people, it cannot
+ * come back, and a new link has another address that they do not have. A link
+ * that is closed already goes at once, because nobody can open it.
  *
  * A row shows the name of what the link opens and the first two facts about
  * it. The rest go to the tooltip of the line, because a row states one name
@@ -43,8 +45,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Link, useParams } from 'react-router';
 import {
@@ -54,10 +58,13 @@ import {
 } from '@tidynotebook/api-client';
 
 import { problemMessage } from '../../app/problem-message.ts';
+import { useMayPublish } from '../../app/workspace.ts';
 import { useDocumentTitle } from '../../shell/document-title.ts';
 import { useNow } from '../../shell/now.ts';
 import { useFiles } from '../../shell/files-context.ts';
 import {
+  folderLeftHint,
+  isClosedLink,
   linkFacts,
   linkTitle,
   noPasswordHint,
@@ -79,6 +86,7 @@ export function PublishedLinksView(): ReactNode {
   const params = useParams();
   const workspaceId =
     typeof params.workspaceId === 'string' ? params.workspaceId : null;
+  const mayPublish = useMayPublish(workspaceId ?? '');
   useDocumentTitle(publishedLinksTitle);
 
   if (workspaceId === null)
@@ -93,24 +101,163 @@ export function PublishedLinksView(): ReactNode {
       </Page>
     );
 
+  if (!mayPublish)
+    return (
+      <Page>
+        <PageHeader title={publishedLinksTitle} />
+        <EmptyState
+          icon={<LinkIcon size={20} />}
+          title="Only an owner or an admin can publish"
+          description="Ask one of them for a link to a note or a folder of this workspace."
+        />
+      </Page>
+    );
+
   return <PublishedLinksList workspaceId={workspaceId} />;
 }
 
-/** The title, and what to do about links with no password, if there are any. */
+/** The question before a link stops. */
+function RevokeDialog({
+  name,
+  onClose,
+  onConfirm,
+}: {
+  readonly name: string;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}): ReactNode {
+  return (
+    <Dialog
+      open
+      title={`Revoke the link to ${name}?`}
+      titleId="revoke-link-title"
+      onClose={onClose}
+    >
+      <DialogBody>
+        <p className="m-0 text-body text-strong">
+          The link stops immediately for each person who has it, and you cannot
+          start it again.
+        </p>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button variant="danger" onClick={onConfirm}>
+          Revoke
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+}
+
+/** The title, and what to do about the links that closed, if there are any. */
 function LinksHeader({
   links,
 }: {
   readonly links: readonly PublishedLink[];
 }): ReactNode {
-  const closed = links.some(
-    (link) => !link.takenDown && !link.passwordProtected,
-  );
+  const open = links.filter((link) => !link.takenDown);
+  const hints = [
+    open.some((link) => link.folderLeftAt !== null) ? folderLeftHint : '',
+    open.some((link) => !link.passwordProtected) ? noPasswordHint : '',
+  ].filter((hint) => hint !== '');
   return (
     <PageHeader
       title={publishedLinksTitle}
-      description={closed ? noPasswordHint : undefined}
+      description={hints.length > 0 ? hints.join(' ') : undefined}
     />
   );
+}
+
+/** One link: what it opens, two facts about it, and Revoke. */
+function LinkRow({
+  link,
+  workspaceId,
+  now,
+  disabled,
+  onRevoke,
+}: {
+  readonly link: PublishedLink;
+  readonly workspaceId: string;
+  readonly now: number;
+  readonly disabled: boolean;
+  readonly onRevoke: () => void;
+}): ReactNode {
+  const { notes, emptyFolders } = useFiles();
+  const name = linkTitle(link.scope, notes);
+  const target = openableLinkScope(link, notes, emptyFolders, now);
+  const home = `/w/${workspaceId}`;
+  const facts = linkFacts(link, notesInScope(link.scope, notes), now);
+  return (
+    <ListRow contentEdge className="flex-wrap">
+      <span
+        className="inline-flex shrink-0 items-center text-muted"
+        aria-hidden="true"
+      >
+        <LinkIcon />
+      </span>
+      <div className="min-w-0 flex-1">
+        {target === null ? (
+          <p className="m-0 truncate text-body text-strong">{name}</p>
+        ) : (
+          <Link
+            to={
+              target.kind === 'note' ? `${home}/notes/${target.fileId}` : home
+            }
+            state={
+              target.kind === 'folder'
+                ? { revealFolder: target.path }
+                : undefined
+            }
+            className={`block truncate text-body text-accent underline ${focusOutline}`}
+            aria-label={
+              target.kind === 'note'
+                ? `Open note ${name}`
+                : `Show folder ${name}`
+            }
+          >
+            {name}
+          </Link>
+        )}
+        <MetaFacts facts={facts.slice(0, shownLinkFacts)} />
+      </div>
+      {link.takenDown ? null : (
+        <Inline gap={2} align="center" as="div" className="shrink-0">
+          <Button
+            variant="secondary"
+            size="compact"
+            disabled={disabled}
+            label={`Revoke the link to ${name}`}
+            onClick={onRevoke}
+          >
+            Revoke
+          </Button>
+        </Inline>
+      )}
+    </ListRow>
+  );
+}
+
+/** Moves the focus to the next link when the button of a revoked one goes. */
+function useFocusAfterRevoke(
+  rows: readonly PublishedLink[],
+  busy: string | null,
+): {
+  readonly content: RefObject<HTMLDivElement | null>;
+  readonly revokedAt: RefObject<number | null>;
+} {
+  const content = useRef<HTMLDivElement | null>(null);
+  const revokedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const at = revokedAt.current;
+    if (at === null || busy !== null) return;
+    revokedAt.current = null;
+    const left =
+      content.current?.querySelectorAll<HTMLElement>('li button') ?? [];
+    (left[Math.min(at, left.length - 1)] ?? content.current)?.focus();
+  }, [rows, busy]);
+  return { content, revokedAt };
 }
 
 /** The listing and the one action of the screen. */
@@ -119,12 +266,13 @@ function PublishedLinksList({
 }: {
   readonly workspaceId: string;
 }): ReactNode {
-  const files = useFiles();
+  const { notes } = useFiles();
   const [state, setState] = useState<ListState>({ kind: 'loading' });
   const [generation, setGeneration] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState('');
+  const [asked, setAsked] = useState<PublishedLink | null>(null);
 
   const reload = useCallback((): void => {
     setGeneration((value) => value + 1);
@@ -147,7 +295,6 @@ function PublishedLinksList({
   }, [workspaceId, generation]);
 
   const now = useNow();
-  const notes = files.notes;
   const rows = useMemo(
     () =>
       state.kind === 'ready'
@@ -156,8 +303,15 @@ function PublishedLinksList({
     [state, notes],
   );
 
-  const revoke = (link: PublishedLink, name: string): void => {
+  const { content, revokedAt } = useFocusAfterRevoke(rows, busy);
+
+  const revoke = (link: PublishedLink): void => {
+    setAsked(null);
     if (busy !== null) return;
+    const name = linkTitle(link.scope, notes);
+    revokedAt.current = rows
+      .filter(({ takenDown }) => !takenDown)
+      .indexOf(link);
     setBusy(link.publicationId);
     setNotice('');
     setFailure('');
@@ -198,6 +352,9 @@ function PublishedLinksList({
     >
       <LinksHeader links={rows} />
       <Stack
+        ref={content}
+        tabIndex={-1}
+        className={focusOutline}
         gap={4}
         as="div"
         hidden={
@@ -226,86 +383,29 @@ function PublishedLinksList({
               Your links
             </h2>
             <ul className={pageListClassName()}>
-              {rows.map((link) => {
-                const name = linkTitle(link.scope, notes);
-                const target = openableLinkScope(
-                  link,
-                  notes,
-                  files.emptyFolders,
-                  now,
-                );
-                const home = `/w/${workspaceId}`;
-                const facts = linkFacts(
-                  link,
-                  notesInScope(link.scope, notes),
-                  now,
-                );
-                return (
-                  <ListRow
-                    contentEdge
-                    key={link.publicationId}
-                    className="flex-wrap"
-                  >
-                    <span
-                      className="inline-flex shrink-0 items-center text-muted"
-                      aria-hidden="true"
-                    >
-                      <LinkIcon />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {target === null ? (
-                        <p className="m-0 truncate text-body text-strong">
-                          {name}
-                        </p>
-                      ) : (
-                        <Link
-                          to={
-                            target.kind === 'note'
-                              ? `${home}/notes/${target.fileId}`
-                              : home
-                          }
-                          state={
-                            target.kind === 'folder'
-                              ? { revealFolder: target.path }
-                              : undefined
-                          }
-                          className={`block truncate text-body text-accent underline ${focusOutline}`}
-                          aria-label={
-                            target.kind === 'note'
-                              ? `Open note ${name}`
-                              : `Show folder ${name}`
-                          }
-                        >
-                          {name}
-                        </Link>
-                      )}
-                      <MetaFacts facts={facts.slice(0, shownLinkFacts)} />
-                    </div>
-                    {link.takenDown ? null : (
-                      <Inline
-                        gap={2}
-                        align="center"
-                        as="div"
-                        className="shrink-0"
-                      >
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          disabled={busy !== null}
-                          label={`Revoke the link to ${name}`}
-                          onClick={() => revoke(link, name)}
-                        >
-                          Revoke
-                        </Button>
-                      </Inline>
-                    )}
-                  </ListRow>
-                );
-              })}
+              {rows.map((link) => (
+                <LinkRow
+                  key={link.publicationId}
+                  link={link}
+                  workspaceId={workspaceId}
+                  now={now}
+                  disabled={busy !== null}
+                  onRevoke={() =>
+                    isClosedLink(link) ? revoke(link) : setAsked(link)
+                  }
+                />
+              ))}
             </ul>
           </section>
         )}
       </Stack>
+      {asked === null ? null : (
+        <RevokeDialog
+          name={linkTitle(asked.scope, notes)}
+          onClose={() => setAsked(null)}
+          onConfirm={() => revoke(asked)}
+        />
+      )}
     </Page>
   );
 }

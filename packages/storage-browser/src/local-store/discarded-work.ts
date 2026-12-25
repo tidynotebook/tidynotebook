@@ -6,11 +6,7 @@ import type { QueueRow } from '../database.ts';
 import { validateAcceptedFile } from '../migrations.ts';
 import { readDocumentRow, writeDocumentRow } from './documents.ts';
 import { queueRowsOf } from './parked.ts';
-import {
-  draftsOfFile,
-  forgetMutationWork,
-  type LocalStoreContext,
-} from './shared.ts';
+import { forgetMutationWork, type LocalStoreContext } from './shared.ts';
 
 /**
  * Marks the note of a discarded save when its document still holds work of
@@ -54,29 +50,6 @@ async function markDiscardedWork(
     if (row === null || stored === undefined) continue;
     const file = validateAcceptedFile(stored);
     const text = readDocumentText(row.bytes);
-    // Another device moved the note to Trash, and this one still shows it. To
-    // open it is only to read, so that must not bring it back for everyone. A
-    // draft would do the same, and the document holds its words.
-    if (
-      !file.deleted &&
-      file.acceptedHeadRevisionId !== null &&
-      file.acceptedPath === null
-    ) {
-      for (const draft of await draftsOfFile(
-        ctx,
-        accountId,
-        workspaceId,
-        fileId,
-      ))
-        if (draft.text === text)
-          await tables.drafts.delete([
-            serverOrigin,
-            accountId,
-            workspaceId,
-            draft.workingCopyId,
-          ]);
-      continue;
-    }
     const digest = await Dexie.waitFor(contentDigest(text));
     if (digest !== file.acceptedHeadDigest)
       await writeDocumentRow(tables, {

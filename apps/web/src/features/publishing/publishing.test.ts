@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  closedFolderMessage,
   closedLinkSentence,
   expiryInstant,
   expiryPhrase,
+  folderLeftFact,
   folderScopeSentences,
+  isClosedLink,
   linkFacts,
   linkPasswordProblem,
   linkPasswordRule,
@@ -122,6 +125,7 @@ await test('only active links with an original in the workspace can open it', ()
     expiresAt: null,
     passwordProtected: true,
     takenDown: false,
+    folderLeftAt: null,
   };
   const notes = [{ fileId: 'a', path: 'New folder/journal.md' }];
   assert.deepEqual(openableLinkScope(link, notes, [], now), link.scope);
@@ -179,11 +183,12 @@ await test('the row facts state the reach, the password, the expiry and the age'
     expiresAt: '2026-09-23T12:00:00.000Z',
     passwordProtected: true,
     takenDown: false,
+    folderLeftAt: null,
   };
   assert.deepEqual(linkFacts(link, 3, now), [
     'Folder with 3 notes',
-    'Password',
     'Stops in 7 days',
+    'Password',
     'published 2 days ago',
   ]);
 });
@@ -196,6 +201,7 @@ await test('a link with no password says first that it is closed', () => {
     expiresAt: null,
     passwordProtected: false,
     takenDown: false,
+    folderLeftAt: null,
   };
   assert.deepEqual(linkFacts(link, 1, now), [
     noPasswordFact,
@@ -213,6 +219,7 @@ await test('a row shows the first two facts and keeps the rest', () => {
     expiresAt: null,
     passwordProtected: true,
     takenDown: false,
+    folderLeftAt: null,
   };
   const facts = linkFacts(link, 1, now);
   assert.deepEqual(facts.slice(0, shownLinkFacts), ['One note', 'Password']);
@@ -231,6 +238,7 @@ await test('the newest link comes first and a tie keeps a stable order', () => {
       expiresAt: null,
       passwordProtected: false,
       takenDown: false,
+      folderLeftAt: null,
     },
     {
       publicationId: 'tie-b',
@@ -239,6 +247,7 @@ await test('the newest link comes first and a tie keeps a stable order', () => {
       expiresAt: null,
       passwordProtected: false,
       takenDown: false,
+      folderLeftAt: null,
     },
     {
       publicationId: 'tie-a',
@@ -247,6 +256,7 @@ await test('the newest link comes first and a tie keeps a stable order', () => {
       expiresAt: null,
       passwordProtected: false,
       takenDown: false,
+      folderLeftAt: null,
     },
   ];
   const sorted = sortLinks(links, (link) => linkTitle(link.scope, []));
@@ -265,6 +275,7 @@ await test('a link whose instant cannot be read sorts last and is still listed',
       expiresAt: null,
       passwordProtected: false,
       takenDown: false,
+      folderLeftAt: null,
     },
     {
       publicationId: 'good',
@@ -273,6 +284,7 @@ await test('a link whose instant cannot be read sorts last and is still listed',
       expiresAt: null,
       passwordProtected: false,
       takenDown: false,
+      folderLeftAt: null,
     },
   ];
   const sorted = sortLinks(links, (link) => linkTitle(link.scope, []));
@@ -310,6 +322,7 @@ await test('a taken down link says so first', () => {
     expiresAt: null,
     passwordProtected: false,
     takenDown: true,
+    folderLeftAt: null,
   };
   const facts = linkFacts(link, 1, now);
   assert.equal(facts[0], takenDownFact);
@@ -326,6 +339,7 @@ await test('the dialog names an earlier link that has no password', () => {
     expiresAt: null,
     passwordProtected: false,
     takenDown: false,
+    folderLeftAt: null,
   };
   const sentence = (scope: OwnedLink['scope'], ...links: OwnedLink[]) =>
     closedLinkSentence(scope, links, now);
@@ -350,4 +364,52 @@ await test('the dialog names an earlier link that has no password', () => {
     sentence(note, link, { ...link, passwordProtected: true }),
     null,
   );
+});
+
+await test('a folder link whose notes left says why it is closed', () => {
+  const link: OwnedLink = {
+    publicationId: 'p4',
+    scope: { kind: 'folder', path: 'Work/Trip' },
+    createdAt: '2026-09-14T12:00:00.000Z',
+    expiresAt: null,
+    passwordProtected: true,
+    takenDown: false,
+    folderLeftAt: '2026-09-16T11:55:00.000Z',
+  };
+  assert.deepEqual(linkFacts(link, 1, now), [
+    folderLeftFact,
+    'Password',
+    'No expiry',
+    'published 2 days ago',
+  ]);
+  assert.equal(
+    linkFacts({ ...link, folderLeftAt: null }, 0, now)[0],
+    'Shows no notes now',
+  );
+  const ends = { ...link, expiresAt: '2026-09-23T12:00:00.000Z' };
+  assert.deepEqual(linkFacts(ends, 1, now).slice(0, shownLinkFacts), [
+    folderLeftFact,
+    'Password',
+  ]);
+  assert.equal(isClosedLink(link), true);
+  assert.equal(isClosedLink({ ...link, folderLeftAt: null }), false);
+  assert.equal(
+    isClosedLink({ folderLeftAt: null, passwordProtected: false }),
+    true,
+  );
+  const notes = [{ fileId: 'a', path: 'Work/Trip/new.md' }];
+  assert.equal(openableLinkScope(link, notes, [], now), null);
+  assert.equal(closedLinkSentence(link.scope, [link], now), null);
+
+  const gone = ['Work', 'Work/Trip'];
+  assert.equal(
+    closedFolderMessage([link, { ...link, folderLeftAt: null }], gone, now),
+    'The published link to Work/Trip closed, because its notes left this folder and another note came in.',
+  );
+  assert.equal(
+    closedFolderMessage([link, link], gone, now),
+    '2 published links closed, because their notes left and other notes came in.',
+  );
+  assert.equal(closedFolderMessage([link], ['Work'], now), null);
+  assert.equal(closedFolderMessage([link], gone, now + 600_000), null);
 });

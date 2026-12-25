@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { openLocalStore } from '@tidynotebook/storage-browser';
 import type { Writable } from 'type-fest';
 import { mergeDocumentUpdates, openBoundNote } from '@tidynotebook/editor';
 import {
@@ -114,11 +116,13 @@ function openNote({
   bound: boundChange = {},
   input = {},
   snapshot = saved,
+  text = 'Text',
 }: {
   readonly store?: Partial<EditorStore>;
   readonly bound?: Partial<Bound>;
   readonly input?: Partial<NoteSessionInput>;
   readonly snapshot?: FileSaveSnapshot;
+  readonly text?: string;
 } = {}) {
   const log: string[] = [];
   const versions: Draft[] = [];
@@ -242,7 +246,7 @@ function openNote({
   const session = createNoteSession({
     latest: () => latest,
     opened: {
-      text: 'Text',
+      text,
       path: 'Work/Plan.md',
       document: null,
       baseRevisionId: 'opened',
@@ -1281,6 +1285,25 @@ await test('work that no version holds gets a version with no new key', async ()
   assert.equal(versions.length, 1);
 });
 
+for (const [unversioned, name, expected] of [
+  [true, 'New note 2', ['Work/Milk.md']],
+  [true, 'My list', ['Work/My list.md']],
+  [false, 'New note 2', ['Work/New note 2.md']],
+] as const)
+  await test(`the open of ${name} takes its heading only with words of no version: ${unversioned}`, async () => {
+    const { session, versions } = openNote({
+      input: { openedUnversioned: unversioned, notesInUse: () => [] },
+      text: '# Milk',
+    });
+    session.name.adopt(`Work/${name}.md`);
+    await session.versions.checkpoint();
+    await session.versions.checkpoint();
+    assert.deepEqual(
+      versions.map(({ path }) => path),
+      expected,
+    );
+  });
+
 await test('work that another editor put in a version gets no second one', async () => {
   const { session, versions, held, page } = openNote({
     input: { openedUnversioned: true },
@@ -1290,6 +1313,40 @@ await test('work that another editor put in a version gets no second one', async
   await settle();
   assert.equal(versions.length, 0);
   assert.equal(page.state, 'saved-server');
+});
+
+await test('the words of a tab that closed get a version from the open one', async () => {
+  const { session, versions, held, clock, page } = openNote();
+  session.reads.mount();
+  session.received(() => 'Text of the other tab');
+  await clock.pass(10_000);
+  session.received(() => 'More text of the other tab');
+  await clock.pass(14_000);
+  assert.deepEqual(versions, []);
+  await clock.pass(4000);
+  assert.deepEqual(
+    versions.map(({ text }) => text),
+    ['More text of the other tab'],
+  );
+  assert.equal(page.state, 'saved-server');
+
+  // The other tab, or the server, has the words already.
+  held.unversioned = false;
+  session.received(() => 'Words with a version');
+  await clock.pass(60_000);
+  assert.equal(versions.length, 1);
+});
+
+await test('a reader, and a note that closed, take no words of another tab', async () => {
+  const reader = openNote({ input: { readOnly: true } });
+  reader.session.received(() => 'Text of the other tab');
+  await reader.clock.pass(60_000);
+  assert.deepEqual(reader.versions, []);
+  const closed = openNote();
+  closed.session.received(() => 'Text of the other tab');
+  closed.session.stopWaiting();
+  await closed.clock.pass(60_000);
+  assert.deepEqual(closed.versions, []);
 });
 
 await test('a key is unsaved until this device holds it', async () => {
@@ -1335,6 +1392,25 @@ await test('an open note writes nothing after its data left the device', async (
     assert.equal(log.includes('keep'), openedStored);
   }
 });
+
+for (const end of ['stays open', 'closes'] as const)
+  await test(`an editor that did not hear of the removal yet leaves no words: ${end}`, async (t) => {
+    const store = await openLocalStore('https://notes.example.test', {
+      indexedDB: new IDBFactory(),
+      IDBKeyRange,
+    });
+    t.after(() => store.close());
+    const { session, type, clock, leave } = openNote({ store });
+    await store.clearPrivateData('me');
+    type('Text a');
+    assert.equal(await session.versions.saveDraft(), false);
+    if (end === 'closes') leave();
+    await clock.pass(20_000);
+    await session.versions.ended();
+    assert.equal(await store.readDraft('me', 'area', 'copy'), null);
+    assert.equal(await store.readNoteDocument('me', 'area', 'note'), null);
+    assert.deepEqual(await store.pending('me', 'area'), []);
+  });
 
 await test('an editor hands its last keys to the next one after the server came back', async () => {
   const { session, latest, type, tell, log, clock } = openNote();

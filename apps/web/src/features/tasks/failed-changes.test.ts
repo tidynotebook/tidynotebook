@@ -9,15 +9,18 @@ import {
   completeTask,
   completionFields,
   generateUUID,
+  mergeReturnedTask,
   reopenTask,
   type Task,
   type TaskCompletion,
   type TaskEditField,
   type TaskFeedRecord,
+  type TaskReturnResult,
 } from '@tidynotebook/core';
 import { openLocalStore } from '@tidynotebook/storage-browser';
 import {
   pushTaskQueue,
+  type LostTask,
   type QueuedTaskCommand,
   type TaskAnswer,
 } from '@tidynotebook/sync';
@@ -83,6 +86,7 @@ function serverOf(
   faults: ReadonlyMap<string, Fault>,
   id: string,
   start: Task = first,
+  tick: () => number = () => 0,
 ) {
   let task: Task = { ...start, id };
   /** The completions that no reopen took back, with their revisions. */
@@ -90,9 +94,12 @@ function serverOf(
   const edited = { due: 0, description: 0 };
   /** What the feed tells of the completions after its last page. */
   const news: TaskFeedRecord[] = [];
-  const fieldRevisions: Partial<Record<TaskEditField, number>> = {};
-  const answers = new Map<string, TaskAnswer>();
-  const bodies = new Map<string, string>();
+  let fieldRevisions: Partial<Record<TaskEditField, number>> = {};
+  let answers = new Map<string, TaskAnswer>();
+  let bodies = new Map<string, string>();
+  /** When each revision came, and what the device of a return knew. */
+  let times = new Map<number, number>();
+  let returns = new Map<number, number>();
   const write = (fields: Fields, seenRevision?: number): TaskAnswer => {
     const outcome = applyTaskCommand(
       task,
@@ -109,6 +116,7 @@ function serverOf(
     if (outcome.kind !== 'applied')
       return { kind: 'refused', reason: 'invalid' };
     task = outcome.task;
+    times.set(task.revision, tick());
     for (const field of outcome.changed) {
       Object.assign(fieldRevisions, { [field]: task.revision });
       if (field === 'due' || field === 'description')
@@ -177,12 +185,86 @@ function serverOf(
       ...news.splice(0),
     ],
     write,
-    answers,
-    fieldRevisions,
+    get answers() {
+      return answers;
+    },
+    get fieldRevisions() {
+      return fieldRevisions;
+    },
+    /** Keeps the state of now. The answer brings the server back to it. */
+    backup() {
+      const kept = { task, fieldRevisions: { ...fieldRevisions } };
+      const maps = [
+        new Map(answers),
+        new Map(bodies),
+        new Map(times),
+        new Map(returns),
+      ] as const;
+      return () => {
+        task = kept.task;
+        fieldRevisions = { ...kept.fieldRevisions };
+        answers = new Map(maps[0]);
+        bodies = new Map(maps[1]);
+        times = new Map(maps[2]);
+        returns = new Map(maps[3]);
+        return task.revision;
+      };
+    },
+    /** Takes the state of the device back, as the server does it. */
+    takeBack(sent: LostTask): TaskReturnResult & { readonly task: Task } {
+      const since = sent.knownAt === null ? 0 : Date.parse(sent.knownAt);
+      const merge = mergeReturnedTask(
+        { ...sent.task, completions: [], reopened: [], knownFor: 0 },
+        {
+          task,
+          completions: [],
+          changes: Object.fromEntries(
+            Object.entries(fieldRevisions).map(([field, revision]) => [
+              field,
+              {
+                isLater: (times.get(revision) ?? 0) > since,
+                knownRevision: returns.get(revision) ?? null,
+              },
+            ]),
+          ),
+          isForked: [...times].some(
+            ([revision, at]) => revision <= sent.task.revision && at > since,
+          ),
+          knownRevision: Math.max(0, ...returns.values()),
+          returnedCompletions: new Set(),
+        },
+        {
+          workspaceId: 'workspace',
+          accountId: 'me',
+          member: () => true,
+          ownApp: () => true,
+          keyIsFree: true,
+          now: new Date(tick()),
+        },
+      );
+      assert.ok(merge.kind === 'merged');
+      // The server keeps no receipt of a request that failed.
+      for (const request of bodies.keys())
+        if (!answers.has(request)) bodies.delete(request);
+      if (merge.isRecorded) {
+        task = merge.task;
+        for (const field of merge.changed)
+          Object.assign(fieldRevisions, { [field]: task.revision });
+        times.set(task.revision, tick());
+        returns.set(task.revision, sent.task.revision);
+      }
+      return {
+        taskId: id,
+        result: merge.isRecorded ? 'returned' : 'unchanged',
+        task,
+        completionIds: [],
+        ...(merge.conflicts.length > 0 && { conflicts: merge.conflicts }),
+      };
+    },
     /** The answer to one request, or `null` for an error. */
-    receive(command: QueuedTaskCommand): TaskAnswer | null {
+    receive(command: QueuedTaskCommand, row: string): TaskAnswer | null {
       const { operation, body } = command;
-      const fault = faults.get(body.mutationId);
+      const fault = faults.get(row);
       const known = answers.get(body.mutationId);
       const text = JSON.stringify(body);
       assert.equal(bodies.get(body.mutationId) ?? text, text, 'another body');
@@ -203,12 +285,18 @@ function serverOf(
 
 async function setUp(
   t: TestContext,
-  onAnswer?: (command: QueuedTaskCommand, answer: TaskAnswer | null) => void,
+  onAnswer?: (
+    command: QueuedTaskCommand,
+    answer: TaskAnswer | null,
+    row: string,
+  ) => void,
   start: Task = first,
 ) {
+  let time = Date.UTC(2026, 11, 25);
   const store = await openLocalStore('https://notes.example.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
+    now: () => time,
   });
   t.after(() => store.close());
   await store.tasks.cacheOpenTasks(
@@ -217,7 +305,7 @@ async function setUp(
   );
   const faults = new Map<string, Fault>();
   const servers = new Map<string, ReturnType<typeof serverOf>>(
-    taskIds.map((id) => [id, serverOf(faults, id, start)]),
+    taskIds.map((id) => [id, serverOf(faults, id, start, () => (time += 1))]),
   );
   const serverFor = (id: string) => {
     const found = servers.get(id);
@@ -227,6 +315,8 @@ async function setUp(
   const server = serverFor('task');
   let now = 0;
   let cursor = 0;
+  /** The changes whose request got another ID. */
+  const renewed = new Map<string, string>();
   const broken: unknown[] = [];
   const shown = (): Promise<readonly ShownTask[]> =>
     currentTasks({
@@ -287,8 +377,10 @@ async function setUp(
             answer = { kind: 'purged', taskId: command.taskId };
           else {
             assert.ok('taskId' in command);
-            answer = serverFor(command.taskId).receive(command);
-            onAnswer?.(command, answer);
+            const request = command.body.mutationId;
+            const row = renewed.get(request) ?? request;
+            answer = serverFor(command.taskId).receive(command, row);
+            onAnswer?.(command, answer, row);
           }
         } catch (error) {
           broken.push(error);
@@ -360,6 +452,50 @@ async function setUp(
         previous,
         2,
       );
+    },
+    /** An empty page tells the device that it has the newest state. */
+    proveCurrent: () =>
+      store.applyRemoteChanges(
+        ...area,
+        [],
+        String(cursor),
+        cursor === 0 ? null : String(cursor),
+        2,
+      ),
+    /** The device reads a server that lost work, and gives its state back. */
+    readRestored: async () => {
+      const base = await store.readCursor(...area);
+      const answers = (await store.tasks.list(...area)).filter(
+        ({ accepted }) => accepted !== undefined,
+      );
+      const token = `snapshot-${String((cursor += 1))}`;
+      await store.stageSnapshot(
+        ...area,
+        token,
+        [],
+        String(cursor),
+        base,
+        'engine',
+        [...servers.values()].map(({ task }) => ({
+          kind: 'task',
+          task,
+          completions: [],
+        })),
+        2,
+      );
+      await store.activateSnapshot(token, answers, { isRestored: true });
+      const lost = await store.tasks.lost(...area);
+      const results = lost.map((sent) =>
+        serverFor(sent.task.id).takeBack(sent),
+      );
+      await store.tasks.settleLost(...area, lost, results);
+      assert.deepEqual(await store.tasks.lost(...area), []);
+      for (const { mutationId, command } of await list())
+        renewed.set(command.body.mutationId, mutationId);
+      return lost.map(({ task }, index) => ({
+        device: task,
+        result: results[index]?.result,
+      }));
     },
     refusals: async () =>
       (await list())
@@ -676,8 +812,13 @@ type Typed = {
   readonly shown?: readonly string[];
   /** The changes on the screen or in Needs attention when it was typed. */
   readonly over?: ReadonlySet<string>;
-  /** Whether it is on top of a waiting change of such an editor. */
+  /**
+   * Whether it is on top of a waiting change of such an editor, or on a state
+   * from before the one that the device gave back.
+   */
   readonly isOnOpen?: boolean;
+  /** A restore moved the task after a newer change than this one. */
+  readonly isBehind?: boolean;
   /** Whether it is a part of one change of many tasks. */
   readonly isOfMany?: boolean;
   /** Whether it completes the task or takes a completion back. */
@@ -688,16 +829,47 @@ type Typed = {
 type Known = {
   /** The last revision that this device has read. */
   known: number;
+  /** The newest state that the server gave to this device. */
+  state: Task;
   /** What the other device wrote, by the revision of the server. */
   readonly foreign: Map<number, Fields>;
   /** The changes of this device, by the revision that they gave the task. */
-  readonly own: Map<number, Typed & { readonly id: string }>;
-  /** The changes of this device that the server answered. */
-  readonly answered: Set<string>;
+  readonly own: Map<number, readonly OwnChange[]>;
+  /**
+   * The changes of this device that the server answered, with the revision
+   * that the person knows of each field since then.
+   */
+  readonly answered: Map<string, Typed['known']>;
+  /** The changes that the server stored and answered with an error. */
+  readonly stored: Set<string>;
   /** The revisions of changes that the server took only in part. */
   readonly partial: Set<number>;
   writes: Partial<Record<TaskEditField, number>>;
+  /** The task on the server. */
+  held: Task;
 };
+
+type OwnChange = {
+  readonly id: string;
+  /** Empty for a completion, which can change any field. */
+  readonly fields: Fields;
+  readonly isCheck?: boolean;
+};
+
+const sameRevision = (revision: number): Typed['known'] =>
+  Object.fromEntries(fieldNames.map((field) => [field, revision]));
+
+const pickFields = (
+  fields: Fields,
+  isPicked: (field: (typeof fieldNames)[number]) => boolean,
+): Fields =>
+  Object.fromEntries(
+    fieldNames.flatMap((field) =>
+      fields[field] !== undefined && isPicked(field)
+        ? [[field, fields[field]]]
+        : [],
+    ),
+  );
 
 /** A repeating task with steps, which a completion moves and unchecks. */
 const daily: Task = {
@@ -714,13 +886,15 @@ const daily: Task = {
 /**
  * One person who types while the server fails, and another device. A wide day
  * changes all fields. In a day with checks, the person also completes the task
- * and takes that back, with an open editor beside it.
+ * and takes that back, with an open editor beside it. In a day with a restore,
+ * the server also goes back to an earlier state.
  */
 async function randomDay(
   t: TestContext,
   seed: number,
   isWide = false,
   hasChecks = false,
+  hasRestore = false,
 ) {
   const random = randomOf(seed);
   const typed = new Map<string, Typed>();
@@ -730,11 +904,14 @@ async function randomDay(
       id,
       {
         known: first.revision,
+        state: { ...(hasChecks ? daily : first), id },
         foreign: new Map(),
         own: new Map(),
-        answered: new Set(),
+        answered: new Map(),
+        stored: new Set(),
         partial: new Set(),
         writes: {},
+        held: first,
       },
     ]),
   );
@@ -803,27 +980,43 @@ async function randomDay(
         : { ...fields, ...choice() };
   const app = await setUp(
     t,
-    (command, answer) => {
+    (command, answer, row) => {
       assert.ok('taskId' in command);
       const task = of(command.taskId);
-      const { foreign, partial, writes: before } = task;
-      const { answers, fieldRevisions } = app.serverFor(command.taskId);
+      const { foreign, partial, writes: before, held } = task;
+      const server = app.serverFor(command.taskId);
+      const { answers, fieldRevisions } = server;
+      const isForeign = (revision: number, field: keyof Fields) =>
+        foreign.get(revision)?.[field] !== undefined;
+      const ownAt = (revision: number, field: keyof Fields) =>
+        task.own
+          .get(revision)
+          ?.find(
+            ({ fields, isCheck }) => isCheck || fields[field] !== undefined,
+          );
       const writes = { ...fieldRevisions };
       task.writes = writes;
-      const own = typed.get(command.body.mutationId);
+      task.held = server.task;
+      const own = typed.get(row);
       assert.ok(own);
+      if (answer === null && app.faults.get(row) === 'stores')
+        task.stored.add(row);
       if (answer === null || !('kind' in answer)) return;
       assert.notDeepEqual(answer, { kind: 'refused', reason: 'invalid' });
       if (!('task' in answer)) return;
-      task.answered.add(command.body.mutationId);
+      task.answered.set(row, sameRevision(answer.task.revision));
       const seen = (field: keyof Fields) =>
         own.follows === undefined
           ? (own.known[field] ?? 0)
-          : revisionOf(answers.get(own.follows));
+          : (task.answered.get(own.follows)?.[field] ??
+            revisionOf(answers.get(own.follows)));
       const fields = fieldNames.filter(
         (field) => own.fields[field] !== undefined,
       );
       const isConflict = 'conflicts' in answer && answer.conflicts.length > 0;
+      // The queue keeps the whole change when a part of it is in conflict.
+      if (!isConflict && answer.task.revision > task.state.revision)
+        task.state = answer.task;
       if (isConflict)
         assert.ok(
           own.isOpen ||
@@ -831,7 +1024,7 @@ async function randomDay(
             [...foreign.keys(), ...partial].some((revision) =>
               fields.some((field) => revision > seen(field)),
             ) ||
-            [...gone].some((id) => answers.has(id)),
+            [...gone].some((id) => answers.has(id) || task.stored.has(id)),
           'a conflict with no change of another device',
         );
       else if (answer.kind === 'applied' && writes !== before)
@@ -839,7 +1032,7 @@ async function randomDay(
           const last = before[field] ?? 0;
           if (last !== writes[field])
             assert.ok(
-              !(foreign.has(last) && last > seen(field)),
+              !(isForeign(last, field) && last > seen(field)),
               'unseen words were replaced',
             );
           // A completion changes a value and does not hold it.
@@ -847,14 +1040,16 @@ async function randomDay(
             0,
             ...[
               ...foreign,
-              ...[...task.own].map(([at, own]) => [at, own.fields] as const),
+              ...[...task.own].flatMap(([at, changes]) =>
+                changes.map((change) => [at, change.fields] as const),
+              ),
             ]
               .filter(([, held]) => held[field] !== undefined)
               .map(([at]) => at),
           );
           if (last !== writes[field])
             assert.ok(
-              !(foreign.has(holder) && holder > seen(field)),
+              !(isForeign(holder, field) && holder > seen(field)),
               'unseen words that a completion changed were replaced',
             );
           if (last !== writes[field])
@@ -863,19 +1058,21 @@ async function randomDay(
                 ([revision, other]) =>
                   other[field] !== undefined &&
                   revision > seen(field) &&
-                  revision <= (task.own.get(last)?.known[field] ?? 0),
+                  revision <=
+                    (typed.get(ownAt(last, field)?.id ?? '')?.known[field] ??
+                      0),
               ),
               'a change from an older screen replaced newer words',
             );
         }
       if (answer.kind === 'applied' && writes !== before)
         for (const field of fields) {
-          const hidden = task.own.get(before[field] ?? 0);
+          const hidden = ownAt(before[field] ?? 0, field);
           // A failed change can be on the server, and then the editor showed
-          // the value of it with no waiting change.
+          // the value of it with no waiting change. A completion also writes
+          // values that are not its fields.
           const isValueShown: boolean =
-            JSON.stringify(own.before[field]) ===
-            JSON.stringify(hidden?.fields[field]);
+            JSON.stringify(own.before[field]) === JSON.stringify(held[field]);
           // The person knew the hidden words, and typed over them the words that
           // the editor showed. "Apply again" keeps the older words behind those,
           // and the screen continues to show the later ones.
@@ -897,10 +1094,9 @@ async function randomDay(
           );
         }
       if (answer.kind !== 'unchanged')
-        task.own.set(answer.task.revision, {
-          ...own,
-          id: command.body.mutationId,
-        });
+        task.own.set(answer.task.revision, [
+          { id: row, fields: own.fields, isCheck: own.isCheck === true },
+        ]);
       if (isConflict && answer.kind === 'applied')
         partial.add(answer.task.revision);
       // The screen does not take the task of a refused change.
@@ -950,7 +1146,7 @@ async function randomDay(
     editor = {
       task,
       known: knownOf(task),
-      read: new Set(of('task').answered),
+      read: new Set(of('task').answered.keys()),
     };
   };
   const saveEditor = async () => {
@@ -964,7 +1160,7 @@ async function randomDay(
     const waiting = (await app.shown()).find((one) => one.id === 'task');
     const shown = new Set([...(task.counted ?? []), ...read]);
     const unseen = new Set(
-      [...(waiting?.counted ?? []), ...of('task').answered].filter(
+      [...(waiting?.counted ?? []), ...of('task').answered.keys()].filter(
         (change) => !shown.has(change),
       ),
     );
@@ -998,7 +1194,7 @@ async function randomDay(
       fields,
       before: now,
       known: only(knownOf(now), fields),
-      isOnOpen: isOnOpen(now, fields),
+      isOnOpen: last.isBehind === true || isOnOpen(now, fields),
       follows: id,
     });
     await app.edit(`undo-${id}`, fields, id, last.before);
@@ -1021,7 +1217,9 @@ async function randomDay(
         fields,
         before: first,
         known: only(knownOf(shown), fields),
-        isOnOpen: isOnOpen(shown, fields),
+        isOnOpen:
+          typed.get(follows ?? '')?.isBehind === true ||
+          isOnOpen(shown, fields),
         ...(follows !== undefined && { follows }),
         isOfMany: true,
       });
@@ -1097,8 +1295,207 @@ async function randomDay(
   };
   const read = async () => {
     await app.feed();
-    for (const id of taskIds)
-      of(id).known = Math.max(of(id).known, app.serverFor(id).task.revision);
+    if (hasRestore) await app.proveCurrent();
+    for (const id of taskIds) {
+      const { task } = app.serverFor(id);
+      of(id).known = Math.max(of(id).known, task.revision);
+      of(id).state = task;
+    }
+  };
+  const writeForeign = (id: string) => {
+    const server = app.serverFor(id);
+    const { revision, priority } = server.task;
+    const written = random.pick<Fields>([
+      { title: word() },
+      { description: words() },
+      { priority: priority === 1 ? 2 : 1 },
+    ]);
+    assert.ok(written);
+    const fields = more(written);
+    server.write(fields);
+    assert.equal(server.task.revision, revision + 1);
+    of(id).writes = { ...server.fieldRevisions };
+    of(id).held = server.task;
+    return [server.task.revision, fields] as const;
+  };
+  let backups: readonly (() => number)[] = [];
+  const backup = async () => {
+    backups = taskIds.map((id) => app.serverFor(id).backup());
+  };
+  /**
+   * What the test knows, in the revisions of the server after a return. A field
+   * that the server kept has a value that the person never saw.
+   */
+  const followReturn = (
+    id: string,
+    device: Task,
+    isRecorded: boolean,
+    restored: number,
+    fresh: ReadonlyMap<number, Fields>,
+  ) => {
+    const task = of(id);
+    const { task: stored, fieldRevisions } = app.serverFor(id);
+    task.held = stored;
+    // The person knows the own words that the server stored with no answer.
+    const isOwn = (field: string) =>
+      [...task.stored].some((row) => {
+        const fields = typed.get(row)?.fields ?? {};
+        return (
+          field in fields &&
+          JSON.stringify(Reflect.get(fields, field)) ===
+            JSON.stringify(Reflect.get(stored, field))
+        );
+      });
+    const isKept = (field: string) =>
+      !isOwn(field) &&
+      JSON.stringify(Reflect.get(device, field)) !==
+        JSON.stringify(Reflect.get(stored, field));
+    const isBack = (field: (typeof fieldNames)[number]) =>
+      isRecorded && fieldRevisions[field] === stored.revision;
+    const lastForeign = (field: string) =>
+      Math.max(
+        0,
+        ...[...task.foreign].flatMap(([revision, fields]) =>
+          revision <= device.revision && field in fields ? [revision] : [],
+        ),
+      );
+    const moved = (known: Typed['known']): Typed['known'] =>
+      Object.fromEntries(
+        Object.entries(known).map(([field, revision]) => [
+          field,
+          isKept(field)
+            ? 0
+            : revision >= lastForeign(field)
+              ? stored.revision
+              : Math.min(revision, stored.revision - 1),
+        ]),
+      );
+    for (const [change, one] of typed)
+      if (one.taskId === id)
+        typed.set(change, {
+          ...one,
+          known: moved(one.known),
+          // The device cannot tell what a change on an older state saw.
+          ...(Object.values(one.known).some((at) => at < device.revision) && {
+            isOnOpen: true,
+          }),
+        });
+    for (const [change, known] of task.answered) {
+      const one = typed.get(change);
+      if (one && Object.values(known).some((at) => at < device.revision))
+        typed.set(change, { ...one, isBehind: true });
+      task.answered.set(change, moved(known));
+    }
+    // The undo of such a change, and what waits on top of it.
+    const unsure = new Set<string>();
+    for (const [change, one] of typed) {
+      if (one.taskId !== id || task.answered.has(change)) continue;
+      const fields = Object.keys(one.fields);
+      if (
+        !typed.get(one.follows ?? '')?.isBehind &&
+        !fields.some((field) => unsure.has(field))
+      )
+        continue;
+      for (const field of fields) unsure.add(field);
+      typed.set(change, { ...one, isOnOpen: true });
+    }
+    if (editor !== null && id === 'task')
+      editor = { ...editor, known: moved(editor.known) };
+    const stays = (revision: number) => (field: (typeof fieldNames)[number]) =>
+      revision <= (isBack(field) ? device.revision : restored);
+    const back = new Map(
+      fieldNames.filter(isBack).map((field) => {
+        const last = Math.max(
+          0,
+          ...[
+            ...task.foreign,
+            ...[...task.own].flatMap(([at, changes]) =>
+              changes.map(({ fields }) => [at, fields] as const),
+            ),
+          ].flatMap(([at, fields]) =>
+            at <= device.revision && fields[field] !== undefined ? [at] : [],
+          ),
+        );
+        return [field, last] as const;
+      }),
+    );
+    const foreign = new Map<number, Fields>();
+    const add = (revision: number, fields: Fields) => {
+      if (Object.keys(fields).length > 0)
+        foreign.set(revision, { ...foreign.get(revision), ...fields });
+    };
+    for (const [revision, fields] of task.foreign) {
+      add(revision, pickFields(fields, stays(revision)));
+      add(
+        stored.revision,
+        pickFields(fields, (field) => back.get(field) === revision),
+      );
+    }
+    for (const [revision, fields] of fresh) add(revision, fields);
+    const own = new Map<number, readonly OwnChange[]>();
+    const addOwn = (revision: number, change: OwnChange) => {
+      if (Object.keys(change.fields).length > 0)
+        own.set(revision, [...(own.get(revision) ?? []), change]);
+    };
+    for (const [revision, changes] of task.own)
+      for (const change of changes) {
+        const { fields } = change;
+        addOwn(revision, {
+          ...change,
+          fields: pickFields(fields, stays(revision)),
+        });
+        addOwn(stored.revision, {
+          ...change,
+          fields: pickFields(fields, (field) => back.get(field) === revision),
+        });
+      }
+    byTask.set(id, {
+      ...task,
+      known: stored.revision,
+      state: stored,
+      foreign,
+      own,
+      writes: { ...fieldRevisions },
+    });
+  };
+  /**
+   * The server goes back to its backup, and the other device can write before
+   * this one reads it.
+   */
+  const restore = async () => {
+    if (backups.length === 0) return;
+    const restored = backups.map((goBack) => goBack());
+    backups = [];
+    const fresh = taskIds.map(() => new Map<number, Fields>());
+    for (const [index, id] of taskIds.entries())
+      while (random.chance(0.35)) fresh[index]?.set(...writeForeign(id));
+    const served = taskIds.map((id) => app.serverFor(id).task);
+    const lost = await app.readRestored();
+    for (const [index, id] of taskIds.entries()) {
+      const back = lost.find(({ device }) => device.id === id);
+      const { state } = of(id);
+      assert.deepEqual(back?.device ?? served[index], state, 'lost state');
+      followReturn(
+        id,
+        state,
+        back?.result === 'returned',
+        restored[index] ?? 0,
+        fresh[index] ?? new Map(),
+      );
+    }
+    // The device keeps its words that a later change on the server replaced.
+    for (const { mutationId, command } of await app.list())
+      if (!typed.has(mutationId)) {
+        assert.ok(command.operation === 'updateTask');
+        assert.ok(command.body.command.kind === 'edit');
+        const { fields } = command.body.command;
+        typed.set(mutationId, {
+          taskId: command.taskId,
+          fields,
+          before: of(command.taskId).state,
+          known: only(sameRevision(0), fields),
+        });
+      }
   };
   const step = async () => {
     const [refused] = (await app.refusals()).map(([id]) => id);
@@ -1106,21 +1503,10 @@ async function randomDay(
       ...[type, type, type, undo, app.push, app.push],
       ...[openEditor, saveEditor, changeMany, undoMany],
       ...(hasChecks ? [check, check, openEditor, saveEditor] : []),
+      ...(hasRestore ? [backup, restore] : []),
       async () => {
         const id = random.pick(taskIds) ?? 'task';
-        const server = app.serverFor(id);
-        const { revision, priority } = server.task;
-        const written = random.pick<Fields>([
-          { title: word() },
-          { description: words() },
-          { priority: priority === 1 ? 2 : 1 },
-        ]);
-        assert.ok(written);
-        const fields = more(written);
-        server.write(fields);
-        assert.equal(server.task.revision, revision + 1);
-        of(id).foreign.set(server.task.revision, fields);
-        of(id).writes = { ...server.fieldRevisions };
+        of(id).foreign.set(...writeForeign(id));
       },
       async () => {
         await read();
@@ -1147,6 +1533,7 @@ async function randomDay(
           // The end of a completion also ends the reopen of it.
           isCheck ||
           rows.some(({ mutationId }) => mutationId === id) ||
+          of(taskId).answered.has(id) ||
           app.serverFor(taskId).answers.has(id),
         `${id} is lost`,
       );
@@ -1218,8 +1605,20 @@ await test('random work with failures loses and replaces no words', async (t) =>
     await t.test(`seed ${String(seed)} with all fields`, (day) =>
       randomDay(day, seed, true),
     );
-  for (let seed = 1; seed <= seeds; seed += 1)
+  for (const seed of [
+    ...Array.from({ length: seeds }, (_, day) => day + 1),
+    228675,
+  ])
     await t.test(`seed ${String(seed)} with completions`, (day) =>
       randomDay(day, seed, true, true),
+    );
+});
+
+await test('random work with a restored server loses and replaces no words', async (t) => {
+  const seeds = Number(process.env['SEEDS'] ?? 20);
+  const from = Number(process.env['FROM'] ?? 0);
+  for (let seed = from + 1; seed <= from + seeds; seed += 1)
+    await t.test(`seed ${String(seed)}`, (day) =>
+      randomDay(day, seed, seed % 2 === 0, false, true),
     );
 });

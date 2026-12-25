@@ -105,6 +105,11 @@ export async function retryParked(
 ): Promise<'queued' | 'gone' | 'trashed'> {
   const { store, accountId, workspaceId } = place;
   const { mutationId, fileId, recoveryId, path, text } = save;
+  if (mutationId === null) {
+    const files = await store.listAcceptedFiles(accountId, workspaceId);
+    if (files.some((file) => file.fileId === fileId && file.deleted))
+      return 'trashed';
+  }
   const work =
     mutationId === null
       ? ({ kind: 'text' } as const)

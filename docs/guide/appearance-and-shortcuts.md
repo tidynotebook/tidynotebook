@@ -75,11 +75,14 @@ what arrived. Change the name or the text, then select one of these:
 - **New task** opens a new to-do with the name and the text.
 - **Discard** deletes the item.
 
-Nothing is saved before you select one. The item waits on this device, also when
-you are offline, and a message in the app reminds you of it. Images need a
-connection when you save them. One item can have 50 files, and the items that
-wait can have 100 MB together. If an item is larger, the app tells you and keeps
-the items that wait already.
+If a note cannot hold any of the files, the page names them and shows only
+**Discard**.
+
+Nothing is saved before you select one. The item waits on this device with your
+changes, also when you are offline, and a message in the app reminds you of it.
+Images need a connection when you save them. One item can have 50 files, and the
+items that wait can have 100 MB together. If an item is larger, the app tells
+you and keeps the items that wait already.
 
 An item belongs to the account that was signed in when it arrived. No other
 account on the device can see it. When you sign out while an item waits, the app

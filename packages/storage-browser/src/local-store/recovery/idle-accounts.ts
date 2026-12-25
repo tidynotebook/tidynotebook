@@ -3,6 +3,7 @@ import { accountWide } from '@tidynotebook/sync';
 import { partitionRange } from '../../database.ts';
 import { validateAcceptedFile, validateDraft } from '../../migrations.ts';
 import { notesWithUnversionedWork } from '../documents.ts';
+import { lostTaskRows } from '../lost-task-rows.ts';
 import { draftHoldsWork, type LocalStoreContext } from '../shared.ts';
 import {
   clearAccountWideSettings,
@@ -59,7 +60,8 @@ async function partitionsOfOthers(
  *
  * A queued save in any state, kept text of the recovery area, and work of
  * release 0.4 that waits for placement each count, and so does a draft whose
- * text no version holds (`draftHoldsWork`) and a document with such work.
+ * text no version holds (`draftHoldsWork`), a document with such work, and a
+ * to-do that the server lost.
  */
 async function partitionHoldsWork(
   ctx: LocalStoreContext,
@@ -104,7 +106,9 @@ async function partitionHoldsWork(
     accountId,
     workspaceId,
   );
-  return notes.length > 0;
+  if (notes.length > 0) return true;
+  const lost = await lostTaskRows(tables, serverOrigin, accountId, workspaceId);
+  return lost.length > 0;
 }
 
 /** The accounts that keep work here, and the partitions that were erased. */

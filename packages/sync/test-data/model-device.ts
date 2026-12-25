@@ -16,6 +16,7 @@ import { supersededSaves } from '../src/parked.ts';
 import { FakeStore } from './fake-store.ts';
 import {
   bytesOfWords,
+  isRename,
   never,
   wordsOfBytes,
   wordsOfText,
@@ -41,6 +42,12 @@ export class ModelDevice extends FakeStore {
   readonly documents = new Map<string, Words>();
   /** The part of each document that the feed brought. */
   readonly #fed = new Map<string, Words>();
+  /** The notes in Trash with words that no save holds. */
+  readonly #waiting = new Set<string>();
+  /** The notes that a full download left out, because they are in Trash. */
+  readonly #unlisted = new Set<string>();
+  /** The notes that a full download left out while a save of them waited. */
+  readonly #leftOut = new Set<string>();
   /** The newest revision of this device, which the next save follows. */
   readonly #localHeads = new Map<string, string>();
   readonly #parents = new Map<string, readonly string[]>();
@@ -81,29 +88,159 @@ export class ModelDevice extends FakeStore {
       fileId,
       baseRevisionId: null,
       text: `${text} ${word}`,
-      path: this.mirror.get(fileId)?.path ?? `${fileId}.md`,
+      path: this.#pathOf(fileId),
       deleted: false,
       sequence: (stored?.sequence ?? 0) + 1,
     };
   }
 
+  /** The name of a note on this device, also when it still waits. */
+  #pathOf(fileId: string): string {
+    return (
+      this.#waitingRevision(this.#localHeads.get(fileId))?.path ??
+      this.mirror.get(fileId)?.path ??
+      `${fileId}.md`
+    );
+  }
+
+  #waitingRevision(id: string | undefined): RevisionInput | undefined {
+    return [...this.entries.values()]
+      .flatMap(({ input }) => input.revisions)
+      .find((revision) => revision.id === id);
+  }
+
+  /** The person gives an open note another name. */
+  rename(fileId: string, path: string): string {
+    const draft = { ...this.draftWith(fileId, ''), path };
+    const entry = this.#save(
+      { ...draft, workingCopyId: `rename-${fileId}`, text: '' },
+      null,
+      'rename',
+    );
+    return entry.input.revisions[0]?.id ?? never();
+  }
+
   override checkpoint(
     draft: Draft,
     message: string | null,
-  ): Promise<QueueEntry> {
-    return Promise.resolve(this.#save(draft, message, false));
+  ): Promise<QueueEntry | null> {
+    const { fileId, deleted, workingCopyId } = draft;
+    if (deleted || !this.trashedNotes().includes(fileId))
+      return Promise.resolve(this.#save(draft, message, 'save'));
+    // The editor wrote each word to the document before the note went away.
+    this.drafts.delete(workingCopyId);
+    this.documents.set(
+      fileId,
+      union(this.documents.get(fileId) ?? new Set(), wordsOfText(draft.text)),
+    );
+    this.#waiting.add(fileId);
+    return Promise.resolve(null);
   }
 
-  #save(draft: Draft, message: string | null, isRestore: boolean): QueueEntry {
+  /** The notes in Trash whose words wait for a restore. */
+  waitingNotes(): readonly string[] {
+    const trashed = this.trashedNotes();
+    return [...this.#waiting].filter((fileId) => trashed.includes(fileId));
+  }
+
+  /** The app saves the words of each note that came back from Trash. */
+  saveWaitingWords(): void {
+    const trashed = this.trashedNotes();
+    for (const fileId of this.#waiting) {
+      if (trashed.includes(fileId)) continue;
+      const words = this.documents.get(fileId) ?? never();
+      const draft = this.draftWith(fileId, '');
+      this.#save(
+        {
+          ...draft,
+          workingCopyId: `waiting-${fileId}`,
+          text: [...words].join(' '),
+        },
+        null,
+        'save',
+      );
+    }
+  }
+
+  override keepInTrash(
+    _account: string,
+    _workspace: string,
+    fileIds: readonly string[],
+    unknownDeletion: boolean,
+  ): Promise<boolean> {
+    const kept = fileIds.map((fileId) => {
+      const file = this.mirror.get(fileId);
+      const isKnown = file?.deleted === true;
+      // The server refused the restore of the newest deletion known here.
+      const isDeletedAgain =
+        isKnown &&
+        this.#waitsOf(fileId).some(({ input }) =>
+          input.revisions.some(
+            ({ restoredFrom }) => restoredFrom === file.head,
+          ),
+        );
+      if (!isKnown && !unknownDeletion) return false;
+      this.#takeToTrash(fileId);
+      if (!isKnown || isDeletedAgain) this.#forgetUnlisted(fileId);
+      return true;
+    });
+    return Promise.resolve(kept.every(Boolean));
+  }
+
+  /** The saves of one note that wait, the oldest first. */
+  #waitsOf(fileId: string): readonly QueueEntry[] {
+    return [...this.entries.values()].filter(
+      ({ state, input }) =>
+        state !== 'conflict' &&
+        input.revisions.some((one) => one.fileId === fileId),
+    );
+  }
+
+  /** A note with work that waits stays. The words of the others stay too. */
+  #forgetUnlisted(fileId: string): void {
+    if (this.#waitsOf(fileId).length > 0) return;
+    this.mirror.delete(fileId);
+    this.#leftOut.delete(fileId);
+    this.acceptedHeads.delete(fileId);
+    this.#localHeads.delete(fileId);
+    this.#unlisted.add(fileId);
+  }
+
+  /**
+   * The saves of a note in Trash leave the queue, and its words stay. A new
+   * name still goes to the server.
+   */
+  #takeToTrash(fileId: string): void {
+    for (const { input } of this.#waitsOf(fileId).toReversed()) {
+      if (input.revisions.every(isRename)) continue;
+      this.entries.delete(input.mutationId);
+      this.order = this.order.filter((id) => id !== input.mutationId);
+      if (input.revisions.some(({ deleted }) => !deleted))
+        this.#waiting.add(fileId);
+      for (const revision of input.revisions)
+        this.#leaveRevision(input, revision);
+    }
+  }
+
+  #save(
+    draft: Draft,
+    message: string | null,
+    kind: 'save' | 'restore' | 'rename',
+  ): QueueEntry {
     const { fileId } = draft;
     const fed = this.#fed.get(fileId) ?? new Set();
     const document = draft.deleted
       ? (this.documents.get(fileId) ?? new Set())
       : union(this.documents.get(fileId) ?? new Set(), wordsOfText(draft.text));
     this.documents.set(fileId, document);
+    if (!draft.deleted && kind !== 'rename') this.#waiting.delete(fileId);
     this.drafts.delete(draft.workingCopyId);
     const head = this.mirror.get(fileId)?.head ?? null;
     const parent = this.#localHeads.get(fileId) ?? head;
+    const path = kind === 'rename' ? draft.path : this.#pathOf(fileId);
+    const before = this.#waitsOf(fileId).find(({ input }) =>
+      input.revisions.some((revision) => revision.id === parent),
+    );
     const id = this.newId('revision');
     const parents = parent === null ? [] : [parent];
     const entry: QueueEntry = {
@@ -112,32 +249,37 @@ export class ModelDevice extends FakeStore {
         workspaceId: this.workspaceId,
         mutationId: this.newId('mutation'),
         deviceId: this.name,
-        expectedHeads: { [fileId]: head },
+        expectedHeads: {
+          [fileId]: before?.input.expectedHeads[fileId] ?? head,
+        },
         revisions: [
           {
             id,
             fileId,
             parents,
-            path: draft.path,
+            path,
             deleted: draft.deleted,
             content: {
               kind: 'markdown',
               document: {
-                work: draft.deleted
-                  ? { kind: 'none' }
-                  : {
-                      kind: 'update',
-                      update: bytesOfWords(
-                        new Set([...document].filter((word) => !fed.has(word))),
-                      ),
-                    },
+                work:
+                  draft.deleted || kind === 'rename'
+                    ? { kind: 'none' }
+                    : {
+                        kind: 'update',
+                        update: bytesOfWords(
+                          new Set(
+                            [...document].filter((word) => !fed.has(word)),
+                          ),
+                        ),
+                      },
                 epoch: 1,
                 observed: bytesOfWords(document),
               },
             },
             clientTime: '2026-09-06T10:00:00.000Z',
             message,
-            restoredFrom: isRestore ? parent : null,
+            restoredFrom: kind === 'restore' ? parent : null,
           },
         ],
       },
@@ -155,22 +297,31 @@ export class ModelDevice extends FakeStore {
   /** The notes that this device shows in Trash. */
   trashedNotes(): readonly string[] {
     return [...this.documents.keys()].filter((fileId) => {
-      const newest = [...this.entries.values()]
-        .flatMap(({ input }) => input.revisions)
-        .find(({ id }) => id === this.#localHeads.get(fileId));
-      return newest?.deleted ?? this.mirror.get(fileId)?.deleted === true;
+      let newest = this.#waitingRevision(this.#localHeads.get(fileId));
+      while (newest !== undefined && isRename(newest))
+        newest = this.#waitingRevision(newest.parents[0]);
+      return (
+        newest?.deleted ??
+        (this.#unlisted.has(fileId) ||
+          this.mirror.get(fileId)?.deleted === true)
+      );
     });
   }
 
-  /** The person restores a note of Trash, with the words of its document. */
-  restore(fileId: string): void {
+  /**
+   * The person restores a note of Trash, with the words of its document.
+   * Answers `false` for a note that only the server can restore.
+   */
+  restore(fileId: string): boolean {
+    if (this.#unlisted.has(fileId)) return false;
     const words = this.documents.get(fileId) ?? never();
     const draft = {
       ...this.draftWith(fileId, ''),
       workingCopyId: `restore-${fileId}`,
       text: [...words].join(' '),
     };
-    this.#save(draft, null, true);
+    this.#save(draft, null, 'restore');
+    return true;
   }
 
   override async acknowledge(
@@ -190,18 +341,24 @@ export class ModelDevice extends FakeStore {
     const isRead = Number(readTo ?? -1) >= Number(result.cursor);
     for (const revision of entry.input.revisions) {
       // The feed already brought this save and what came after it.
-      if (!isRead || !this.mirror.has(revision.fileId)) {
-        this.mirror.set(revision.fileId, {
-          head: revision.id,
-          path: revision.path,
-          deleted: revision.deleted,
-        });
-        this.acceptedHeads.set(revision.fileId, revision.id);
+      const { fileId, id } = revision;
+      const { path, deleted } =
+        result.revisions.find((one) => one.revisionId === id) ?? never();
+      if (!isRead || !this.mirror.has(fileId)) {
+        this.mirror.set(fileId, { head: id, path, deleted });
+        this.acceptedHeads.set(fileId, id);
+        this.#unlisted.delete(fileId);
+        if (!isRead) this.#leftOut.delete(fileId);
       }
-      this.#settleLocalHead(revision.fileId);
-      this.#editFirstChild(revision.id, (input) => ({
+      this.#settleLocalHead(fileId);
+      if (this.#leftOut.has(fileId)) this.#forgetUnlisted(fileId);
+      // A later save still carries the older name, and the server must see that
+      // it is no new name.
+      const named = entry.input.expectedHeads[fileId] ?? null;
+      const isPlaced = path !== revision.path;
+      this.#editFirstChild(id, (input) => ({
         ...input,
-        expectedHeads: { [revision.fileId]: revision.id },
+        expectedHeads: { [fileId]: isPlaced && named !== null ? named : id },
       }));
     }
     this.#dropSuperseded(entry.input);
@@ -239,7 +396,17 @@ export class ModelDevice extends FakeStore {
 
   override async activateSnapshot(token: string): Promise<number> {
     const sentBack = await super.activateSnapshot(token);
-    for (const item of this.staged.get(token)?.items.values() ?? [])
+    const items = [...(this.staged.get(token)?.items.values() ?? [])];
+    const listed = new Set(items.map(({ fileId }) => fileId));
+    const waiting = [...this.entries.values()].flatMap(({ input }) =>
+      input.revisions.map(({ fileId }) => fileId),
+    );
+    for (const fileId of new Set([...this.mirror.keys(), ...waiting]))
+      if (!listed.has(fileId)) {
+        this.#leftOut.add(fileId);
+        this.#forgetUnlisted(fileId);
+      }
+    for (const item of items)
       this.#receive(
         item.fileId,
         {
@@ -261,7 +428,7 @@ export class ModelDevice extends FakeStore {
     const parked = this.entries.get(mutationId);
     if (parked === undefined) return;
     for (const revision of parked.input.revisions)
-      this.#leaveRevision(revision);
+      this.#leaveRevision(parked.input, revision);
     this.#dropSuperseded(parked.input);
   }
 
@@ -272,37 +439,48 @@ export class ModelDevice extends FakeStore {
     const entry = this.entries.get(mutationId);
     await super.discardQueueEntry(account, mutationId);
     for (const revision of entry?.input.revisions ?? [])
-      this.#leaveRevision(revision);
+      this.#leaveRevision(entry?.input ?? never(), revision);
   }
 
   #receive(fileId: string, file: Mirror, words: Words): void {
     this.mirror.set(fileId, file);
+    this.#unlisted.delete(fileId);
+    this.#leftOut.delete(fileId);
     this.acceptedHeads.set(fileId, file.head);
     this.#fed.set(fileId, union(this.#fed.get(fileId) ?? new Set(), words));
     this.documents.set(
       fileId,
       union(this.documents.get(fileId) ?? new Set(), words),
     );
+    const waits = this.#waitsOf(fileId);
+    // A request can carry saves of other notes after its first save.
+    const isDecidedByServer =
+      [...this.entries.values()].some(({ state }) => state === 'sending') ||
+      waits.some(({ input }) =>
+        input.revisions.some(({ restoredFrom }) => restoredFrom !== null),
+      );
+    const isDeletion = waits.every(({ input }) =>
+      input.revisions.every(({ deleted }) => deleted),
+    );
+    if (file.deleted && !isDecidedByServer && !isDeletion)
+      this.#takeToTrash(fileId);
     this.#settleLocalHead(fileId);
   }
 
   /** With no queued save, the next save follows the accepted head. */
   #settleLocalHead(fileId: string): void {
-    const waits = [...this.entries.values()].some(
-      (entry) =>
-        entry.state !== 'conflict' &&
-        entry.input.revisions.some((revision) => revision.fileId === fileId),
-    );
-    if (!waits) this.#localHeads.delete(fileId);
+    if (this.#waitsOf(fileId).length === 0) this.#localHeads.delete(fileId);
   }
 
   /** The saves after a refused one take the parent of the refused one. */
-  #leaveRevision(refused: RevisionInput): void {
-    const { fileId, id } = refused;
+  #leaveRevision(
+    { expectedHeads }: ChangesetInput,
+    { fileId, id }: RevisionInput,
+  ): void {
     const parents = this.#parents.get(id) ?? never();
     this.#editFirstChild(id, (input) => ({
       ...input,
-      expectedHeads: { [fileId]: this.mirror.get(fileId)?.head ?? null },
+      expectedHeads: { [fileId]: expectedHeads[fileId] ?? null },
       revisions: input.revisions.map((revision) => {
         this.#parents.set(revision.id, parents);
         const restoredFrom =

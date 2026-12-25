@@ -29,6 +29,7 @@ import {
   type RouteErrorScope,
 } from '../lib/route-error.ts';
 import { reportCaughtError } from '../lib/error-reports-start.ts';
+import { leaveComingTask } from '../features/tasks/coming-task.ts';
 import { webLogger } from '../logging.ts';
 import { useDocumentTitle } from './document-title.ts';
 import { StartupScreen } from './startup-screen.ts';
@@ -105,6 +106,7 @@ function RouteError({
   useEffect(() => {
     webLogger.emit('web.render_failed', routeErrorLog(scope, error));
     reportCaughtError(error);
+    leaveComingTask();
   }, [scope, error]);
 
   const actions = (

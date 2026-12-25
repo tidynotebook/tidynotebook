@@ -29,12 +29,11 @@ import {
   type QueuedTaskCommand,
   type TaskQueueEntry,
 } from '@tidynotebook/sync';
-import type { Task } from '@tidynotebook/core';
 import { Dexie } from 'dexie';
 import type { Tables } from '../database.ts';
 import type { TaskPartition } from './task-mirror.ts';
 
-type TaskQueueRow = TaskQueueEntry &
+export type TaskQueueRow = TaskQueueEntry &
   TaskPartition & {
     /**
      * Only in a row of an earlier version of the app. The later commands up to
@@ -56,6 +55,93 @@ const keyOf = (row: TaskQueueRow, mutationId = row.mutationId): TaskKey => [
   mutationId,
 ];
 
+/** Where the note of a return of one to-do stands between the receipts. */
+const returnKey = (partition: TaskPartition, taskId: string): TaskKey => [
+  partition.serverOrigin,
+  partition.accountId,
+  partition.workspaceId,
+  `return:${taskId}`,
+];
+
+/** What a server that came back from a backup did with one to-do. */
+export type TaskReturn = {
+  /** The revision that the device knew, and the one that the server gave. */
+  readonly from: number;
+  readonly to: number;
+  /**
+   * The fields that keep the value that the server had, each with the last
+   * revision that did not show that value to the person.
+   */
+  readonly kept: ReadonlyMap<string, number>;
+};
+
+/**
+ * What a number from before a return is worth after it. A number below the
+ * known revision never saw the state that came back, and a higher one is of
+ * the server.
+ */
+export function sinceReturn(
+  { from, to, kept }: TaskReturn,
+  revision: number,
+  field?: string,
+): number {
+  if (field !== undefined && revision <= (kept.get(field) ?? 0)) return 1;
+  if (revision > from) return revision;
+  return revision === from ? to : Math.max(Math.min(revision, to - 1), 1);
+}
+
+/**
+ * Notes a return for the screens that were open before it. The numbers of a
+ * server that gave a lower revision tell nothing, so no note is made then.
+ */
+export async function noteReturn(
+  tables: Tables,
+  partition: TaskPartition,
+  taskId: string,
+  { from, to, kept }: TaskReturn,
+): Promise<void> {
+  const key = returnKey(partition, taskId);
+  const last = await tables.taskReceipts.get(key);
+  if (to < from) {
+    await tables.taskReceipts.delete(key);
+    return;
+  }
+  const [serverOrigin, accountId, workspaceId, mutationId] = key;
+  await tables.taskReceipts.put({
+    serverOrigin,
+    accountId,
+    workspaceId,
+    mutationId,
+    digest: '',
+    result: 'returned',
+    revision: to,
+    returnedFrom: from,
+    known: { ...last?.known, ...Object.fromEntries(kept) },
+  });
+}
+
+/** How to read a number that a screen or a receipt has for a task. */
+export async function readerOf(
+  tables: Tables,
+  row: TaskPartition & Pick<TaskQueueRow, 'command'>,
+): Promise<(revision: number, field?: string) => number> {
+  const task = taskOf(row.command);
+  const note = task && (await tables.taskReceipts.get(returnKey(row, task)));
+  if (!note || note.returnedFrom === undefined || note.revision === undefined)
+    return (revision) => revision;
+  const back: TaskReturn = {
+    from: note.returnedFrom,
+    to: note.revision,
+    kept: new Map(
+      Object.entries(note.known ?? {}).map(([field, last = 0]) => [
+        field,
+        last,
+      ]),
+    ),
+  };
+  return (revision, field) => sinceReturn(back, revision, field);
+}
+
 function taskOf(command: QueuedTaskCommand): string | null {
   if (command.operation === 'createTask') return command.body.id;
   return 'taskId' in command ? command.taskId : null;
@@ -71,7 +157,7 @@ function comparedFields({
   return command.kind === 'edit' ? Object.keys(command.fields) : ['reminders'];
 }
 
-const eachField = (
+export const eachField = (
   { command }: Pick<TaskQueueRow, 'command'>,
   seen: (field: string) => number,
 ): SeenFields =>
@@ -93,7 +179,7 @@ export type TaskResult = {
 };
 
 /** Names a revision in a command that was never sent. */
-async function named(
+export async function named(
   row: TaskQueueRow,
   seenRevision: number,
 ): Promise<TaskQueueRow> {
@@ -111,7 +197,10 @@ async function named(
 }
 
 /** The command with what the person saw, and the lowest of it as its name. */
-function withSeen(row: TaskQueueRow, seen: SeenFields): Promise<TaskQueueRow> {
+export function withSeen(
+  row: TaskQueueRow,
+  seen: SeenFields,
+): Promise<TaskQueueRow> {
   const next = { ...row, seen };
   const lowest = lowestSeen(next);
   return lowest === undefined ? Promise.resolve(next) : named(next, lowest);
@@ -124,15 +213,14 @@ function withSeen(row: TaskQueueRow, seen: SeenFields): Promise<TaskQueueRow> {
  * open. It counted the waiting commands before one in the revision that it
  * named. Without them, that revision is one that this device had read.
  */
-async function queuedOn(
+export async function commandsOf(
   tables: Tables,
-  row: TaskQueueRow,
+  { serverOrigin, accountId, workspaceId }: TaskPartition,
+  task: string,
 ): Promise<readonly TaskQueueRow[]> {
-  const task = taskOf(row.command);
-  if (task === null) return [];
   const rows = await tables.taskQueue
     .where('[serverOrigin+accountId+workspaceId]')
-    .equals([row.serverOrigin, row.accountId, row.workspaceId])
+    .equals([serverOrigin, accountId, workspaceId])
     .filter(({ accepted, command }) => !accepted && taskOf(command) === task)
     .sortBy('sequence');
   const waiting: TaskQueueRow[] = [];
@@ -177,6 +265,15 @@ async function queuedOn(
   return current;
 }
 
+/** The commands of the same task as this one that the server did not take. */
+async function queuedOn(
+  tables: Tables,
+  row: TaskQueueRow,
+): Promise<readonly TaskQueueRow[]> {
+  const task = taskOf(row.command);
+  return task === null ? [] : commandsOf(tables, row, task);
+}
+
 /** The commands of the same task that wait behind one, in order. */
 export const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
   (await queuedOn(tables, row)).filter(
@@ -197,13 +294,17 @@ export async function asSeen(
   if (!('seenRevision' in body)) return row;
   if (comparedFields(row.command).length === 0) return { ...row, seen: {} };
   const queued = await queuedOn(tables, row);
+  const now = await readerOf(tables, row);
   if (row.follows !== undefined) {
     // An undo is on top of its change, and gets the revision of that change.
     const first = queued.find(({ mutationId }) => mutationId === row.follows);
     const known =
       first?.seen ??
       (await tables.taskReceipts.get(keyOf(row, row.follows)))?.known;
-    return { ...row, seen: eachField(row, (field) => known?.[field] ?? 1) };
+    return {
+      ...row,
+      seen: eachField(row, (field) => now(known?.[field] ?? 1, field)),
+    };
   }
   const shown =
     counted ??
@@ -229,6 +330,8 @@ export async function asSeen(
       return revision === last + 1 ? revision : last;
     });
   }
+  const back = seen;
+  seen = eachField(row, (field) => now(back[field] ?? 1, field));
   // A change in Needs attention and the undo of it are not on the screen, but
   // the person knows them.
   const parked = new Set(
@@ -325,80 +428,4 @@ export async function removeUnsent(
     result: 'removed',
     known: knownFields(row, null),
   });
-}
-
-/** Puts the undo of a command behind the new request of that command. */
-export async function moveUndo(
-  tables: Tables,
-  row: TaskQueueRow,
-  { mutationId, sequence, seen }: TaskQueueRow,
-): Promise<void> {
-  const undos = (await waitingBehind(tables, row)).filter(
-    ({ follows }) => follows === row.mutationId,
-  );
-  for (const [index, undo] of undos.entries())
-    await tables.taskQueue.put({
-      ...undo,
-      seen: eachField(undo, (field) => seen?.[field] ?? 1),
-      follows: mutationId,
-      sequence: sequence + index + 1,
-    });
-}
-
-/**
- * Removes the undo of a command that the server did not apply. The undo of a
- * completion is a reopen that names it, and it has no `follows`.
- */
-export async function dropUndo(
-  tables: Tables,
-  row: TaskQueueRow,
-): Promise<void> {
-  const { command } = row;
-  const completionId =
-    command.operation === 'completeTask' ? command.body.completionId : null;
-  for (const later of await waitingBehind(tables, row))
-    if (
-      later.follows === row.mutationId ||
-      (later.command.operation === 'reopenTask' &&
-        later.command.body.completionId === completionId)
-    )
-      await removeUnsent(tables, later);
-}
-
-/**
- * The task that this device last read, when it holds the change of a command
- * that failed. The server can store a change and still answer that it failed.
- */
-export async function taskWithChange(
-  tables: Tables,
-  { serverOrigin, accountId, workspaceId, command }: TaskQueueRow,
-): Promise<Task | null> {
-  if (!('taskId' in command)) return null;
-  const partition = [serverOrigin, accountId, workspaceId] as const;
-  const task = (await tables.tasks.get([...partition, command.taskId]))?.task;
-  if (task === undefined) return null;
-  if (command.operation === 'completeTask') {
-    const { completionId } = command.body;
-    return (await tables.completions.get([...partition, completionId]))
-      ? task
-      : null;
-  }
-  return holdsChange(task, command) ? task : null;
-}
-
-function holdsChange(task: Task, command: QueuedTaskCommand): boolean {
-  if (command.operation === 'trashTask')
-    return task.trashToken === command.body.trashToken;
-  if (
-    command.operation !== 'updateTask' ||
-    command.body.command.kind !== 'edit' ||
-    task.revision <= (command.body.seenRevision ?? 0)
-  )
-    return false;
-  const held = new Map<string, unknown>(Object.entries(task));
-  return Object.entries(command.body.command.fields).every(
-    ([field, value]) =>
-      field !== 'source' &&
-      JSON.stringify(held.get(field)) === JSON.stringify(value),
-  );
 }

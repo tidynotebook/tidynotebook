@@ -192,8 +192,14 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
     async readCurrentAt(...args) {
       return (await load()).readCurrentAt(...args);
     },
+    async keepInTrash(...args) {
+      return (await load()).keepInTrash(...args);
+    },
     async forgetPurgedFiles(...args) {
       return (await load()).forgetPurgedFiles(...args);
+    },
+    async dropUnsentNote(...args) {
+      return (await load()).dropUnsentNote(...args);
     },
     async cacheServerNote(...args) {
       return (await load()).cacheServerNote(...args);

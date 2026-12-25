@@ -21,7 +21,7 @@ import type { LocalStore } from '@tidynotebook/sync';
 
 import { problemMessage } from '../../app/problem-message.ts';
 import { problemCode } from '../../lib/problem-text.ts';
-import { clearAccount } from '../../pwa/sign-out.ts';
+import { signOutRemovingWork } from '../../pwa/sign-out.ts';
 
 /**
  * The dialog that removes the account of the person.
@@ -60,10 +60,8 @@ export function RemoveOwnAccountDialog({
       focusInvalid(form);
       return;
     }
-    // The refresh reads no account any more, and the loader then forgets
-    // the account that this device cached.
     try {
-      await clearAccount(store, accountId);
+      await signOutRemovingWork(store, accountId);
     } catch {
       // The account is gone on the server. What stays here is out of view
       // of every other account, and the next sign-in deletes it.

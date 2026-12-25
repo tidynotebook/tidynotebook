@@ -6,13 +6,22 @@
  * an empty folder lives only here. The folder moves that wait for the server
  * (`shell/folder-moves-kept.ts`) have a key of the same form and go with them.
  */
+import { writeRecord } from '../app/kept-account.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
-type ListName = 'open-folders' | 'empty-folders' | 'recent-folders';
+const listNames = [
+  'open-folders',
+  'empty-folders',
+  'recent-folders',
+  'folder-moves',
+] as const;
+
+type KeptList = (typeof listNames)[number];
+
+type ListName = Exclude<KeptList, 'folder-moves'>;
 
 /** The older keys name the workspace alone: `notesapp.open-folders:<workspace>`. */
-const listKey =
-  /^notesapp\.(open-folders|empty-folders|recent-folders|folder-moves):([^:]+)(:[^:]+)?$/;
+const listKey = /^notesapp\.([a-z-]+):([^:]+)(:[^:]+)?$/;
 
 type ListStorage = Pick<
   Storage,
@@ -36,7 +45,8 @@ function listKeys(storage: ListStorage) {
   return Array.from({ length: storage.length }, (_, at) =>
     storage.key(at),
   ).flatMap((key) => {
-    const [, name, owner, workspace] = listKey.exec(key ?? '') ?? [];
+    const [, found, owner, workspace] = listKey.exec(key ?? '') ?? [];
+    const name = listNames.find((list) => list === found);
     return key !== null && name !== undefined && owner !== undefined
       ? [{ key, name, owner, old: workspace === undefined }]
       : [];
@@ -45,7 +55,7 @@ function listKeys(storage: ListStorage) {
 
 /** The list of the account, with the one of the older version while it exists. */
 function bothLists(
-  name: string,
+  name: KeptList,
   accountId: string,
   workspaceId: string,
   storage: ListStorage,
@@ -63,7 +73,7 @@ function bothLists(
  * A tab of the older version can still write its key, so both lists count. An
  * old key goes only after the account has its folders.
  */
-function takeOldLists(accountId: string, storage: ListStorage): void {
+export function takeOldLists(accountId: string, storage: ListStorage): void {
   for (const { key, name, owner: workspaceId, old } of listKeys(storage)) {
     if (!old) continue;
     storage.setItem(
@@ -101,31 +111,9 @@ export function writeFolderList(
   folders: Iterable<string>,
 ): void {
   if (accountId === null) return;
-  try {
-    window.localStorage.setItem(
-      memberSettingsKey(name, accountId, workspaceId),
-      JSON.stringify([...folders]),
-    );
-  } catch {
-    // The tree still works when browser preference storage fails.
-  }
-}
-
-/** Forgets the folder lists of one account. */
-export function forgetFolderLists(
-  accountId: string,
-  storage: ListStorage = window.localStorage,
-): void {
-  for (const { key, owner, old } of listKeys(storage))
-    if (!old && owner === accountId) storage.removeItem(key);
-}
-
-/** Forgets the folder lists of each account but the signed in one, `null` for none. */
-export function forgetIdleFolderLists(
-  signedIn: string | null,
-  storage: ListStorage = window.localStorage,
-): void {
-  if (signedIn !== null) takeOldLists(signedIn, storage);
-  for (const { key, owner, old } of listKeys(storage))
-    if (old || owner !== signedIn) storage.removeItem(key);
+  writeRecord(
+    accountId,
+    memberSettingsKey(name, accountId, workspaceId),
+    JSON.stringify([...folders]),
+  );
 }

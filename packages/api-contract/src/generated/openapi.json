@@ -13635,7 +13635,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
+        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -14747,6 +14747,9 @@
             "items": {
               "$ref": "#/components/schemas/SupersededHead"
             }
+          },
+          "appAccess": {
+            "$ref": "#/components/schemas/AppAccessChange"
           }
         }
       },
@@ -16172,6 +16175,34 @@
             "maxItems": 25,
             "items": {
               "$ref": "#/components/schemas/ApiKey"
+            }
+          }
+        }
+      },
+      "AppAccessChange": {
+        "type": "object",
+        "readOnly": true,
+        "description": "What a changeset changed for connected apps and API keys in the folders that they can only read. It is absent when nothing changed for them.",
+        "additionalProperties": false,
+        "required": [
+          "openedFileIds",
+          "markedFolders"
+        ],
+        "properties": {
+          "openedFileIds": {
+            "type": "array",
+            "description": "The files that left the read-only folders. Apps could only read them before, and can change them now.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/Uuid"
+            }
+          },
+          "markedFolders": {
+            "type": "array",
+            "description": "The new folders that became read-only, because a file came to them from a read-only folder.",
+            "maxItems": 4000,
+            "items": {
+              "$ref": "#/components/schemas/FilePath"
             }
           }
         }
@@ -21759,7 +21790,8 @@
           "createdAt",
           "expiresAt",
           "passwordProtected",
-          "takenDown"
+          "takenDown",
+          "folderLeftAt"
         ],
         "properties": {
           "publicationId": {
@@ -21810,6 +21842,20 @@
             "type": "boolean",
             "readOnly": true,
             "description": "Whether an administrator took the link down after a report. A taken down link opens nothing, and its owner cannot make it live again. It stays in the list for 30 days."
+          },
+          "folderLeftAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "description": "Instant at which a folder link closed because its notes left the folder and another note came in, or null. A closed link opens nothing, and nothing opens it again. It stays in the list for 30 days."
           }
         }
       },
