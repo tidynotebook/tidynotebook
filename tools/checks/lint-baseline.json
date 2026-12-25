@@ -751,7 +751,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/command-palette.tsx",
       "match": "function `PaletteDialog`",
-      "size": 240
+      "size": 239
     },
     {
       "rule": "max-lines-per-function",
@@ -870,20 +870,8 @@
     {
       "rule": "max-lines-per-function",
       "file": "packages/storage-browser/src/local-store/file-actions.ts",
-      "match": "function",
-      "size": 163
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/file-actions.ts",
-      "match": "function",
-      "size": 153
-    },
-    {
-      "rule": "max-lines-per-function",
-      "file": "packages/storage-browser/src/local-store/file-actions.ts",
       "match": "function `createFileActionsSlice`",
-      "size": 357
+      "size": 254
     },
     {
       "rule": "max-lines-per-function",

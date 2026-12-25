@@ -24,6 +24,7 @@ import {
   type DailyNoteLayout,
 } from '@tidynotebook/core';
 import { previewStructureOf } from '@tidynotebook/editor';
+import { blockSeparator, readableText } from '@tidynotebook/markdown';
 import { freeNamedPath } from './new-note-draft.ts';
 import {
   baseNameOf,
@@ -162,6 +163,14 @@ export function automaticPath(input: {
 export function headingNameOf(text: string): string | null {
   const first = previewStructureOf(firstBlockOf(text))[0];
   return first?.kind === 'heading' ? nameFromHeading(first.text) : null;
+}
+
+/** The name of a new note with a text: of its heading, or of its first words. */
+export function nameOfText(text: string): string {
+  const words = readableText(firstBlockOf(text))
+    .split(blockSeparator)
+    .find((part) => /[\p{L}\p{N}]/u.test(part));
+  return headingNameOf(text) ?? nameFromHeading(words ?? '') ?? 'New note';
 }
 
 /**
