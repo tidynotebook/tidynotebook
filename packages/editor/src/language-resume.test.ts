@@ -173,6 +173,10 @@ await test('the note of block syntax mounts the tree of each kind of fence langu
 for (const [name, doc] of [
   ['the corpus', corpusMarkdown],
   ['the note of block syntax', blockSyntaxMarkdown],
+  [
+    'a note with no closing line',
+    blockSyntaxMarkdown.replace(/^(---\n[^]*?)---\n/, '$1'),
+  ],
 ] as const) {
   await test(`a parse of ${name} stopped at any offset resumes the same`, () => {
     // No step runs before the stop, so the wrapper of the front matter

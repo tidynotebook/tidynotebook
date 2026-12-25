@@ -1,8 +1,9 @@
 /** The properties of a note: where they stand and the command that makes them. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { extractTags } from '@tidynotebook/markdown';
+import { extractTags, frontMatterLines } from '@tidynotebook/markdown';
 import {
   frontMatterRange,
   propertiesCommand,
@@ -93,4 +94,71 @@ await test('a line of dashes with no second one starts no properties', () => {
     from: 0,
     to: 9,
   });
+});
+
+/** The names of the blocks of a note, front matter first. */
+function blocksOf(state: EditorState): readonly string[] {
+  const blocks: string[] = [];
+  syntaxTree(state).iterate({
+    enter: ({ name }) => {
+      if (name === 'Document') return true;
+      blocks.push(name);
+      return false;
+    },
+  });
+  return blocks;
+}
+
+await test('a note with no closing line keeps its Markdown', () => {
+  for (const [note, blocks] of [
+    ['---', ['HorizontalRule']],
+    ['---\n\n# Plan\n\nText\n', ['HorizontalRule', 'ATXHeading1', 'Paragraph']],
+    ['---\ntitle: A\n\n- one\n', ['HorizontalRule', 'Paragraph', 'BulletList']],
+    ['---\ntitle: A\n ---\n', ['HorizontalRule', 'SetextHeading2']],
+  ] as const) {
+    const state = stateOf(note);
+    assert.deepEqual(blocksOf(state), blocks, JSON.stringify(note));
+    assert.equal(frontMatterRange(state), null);
+  }
+});
+
+await test('the closing line makes the front matter, and its removal ends it', () => {
+  const open = stateOf(`---\ntitle: A\n\n# Plan\n${'Text\n\n'.repeat(2000)}`);
+  assert.deepEqual(blocksOf(open).slice(0, 3), [
+    'HorizontalRule',
+    'Paragraph',
+    'ATXHeading1',
+  ]);
+  const closed = parsedWhole(
+    open.update({ changes: { from: 13, insert: '---\n' } }).state,
+  );
+  assert.deepEqual(blocksOf(closed).slice(0, 2), [
+    'Frontmatter',
+    'ATXHeading1',
+  ]);
+  const again = parsedWhole(
+    closed.update({ changes: { from: 13, to: 17 } }).state,
+  );
+  assert.deepEqual(blocksOf(again), blocksOf(open));
+});
+
+await test('the editor and the published page find the same front matter', () => {
+  const long = 'key: value\n'.repeat(1000);
+  for (const note of [
+    '---\ntags: a\n---\nText',
+    '---\ntags: a\n---',
+    '---\n---\nText',
+    '--- \ntags: a\n---\t\nText',
+    '\uFEFF---\ntags: a\n---\nText',
+    '----\na\n---\n',
+    `---\n${long}---\nText`,
+    `---\n${long}Text`,
+  ]) {
+    const front = frontMatterLines(note);
+    assert.deepEqual(
+      frontMatterRange(stateOf(note)),
+      front && { from: front.from, to: front.close },
+      JSON.stringify(note.slice(0, 30)),
+    );
+  }
 });
