@@ -135,11 +135,14 @@ await test('of two steps with the same words, the pressed one changes', () => {
     setStepDone(newer, tuesday, true).description,
     'A new first line\nMon:\n- [ ] Call\nTue:\n- [x] Call',
   );
-  // It is not clear which one is left.
-  for (const other of ['Mon:\n- [ ] Call', `- [ ] Call\n${calls}`]) {
-    assert.equal(setStepDone(other, tuesday, true).description, other);
-    assert.equal(setStepWords(other, tuesday, '').description, other);
-  }
+  const added = `- [ ] Call\n${calls}`;
+  assert.equal(
+    setStepDone(added, tuesday, true).description,
+    '- [ ] Call\nMon:\n- [ ] Call\nTue:\n- [x] Call',
+  );
+  const monday = 'Mon:\n- [ ] Call';
+  assert.equal(setStepDone(monday, tuesday, true).description, monday);
+  assert.equal(setStepWords(monday, tuesday, '').description, monday);
 });
 
 await test('a changed step can change again by its new words', () => {
@@ -176,8 +179,11 @@ await test('words for a step that is gone go to its place', () => {
     '- [ ] One\n  its details\n- [x] Mine\n- [ ] Three',
   );
   assert.equal(
-    setStepWords('Words\n* [ ] Three', { ...step, index: 0 }, 'Mine')
-      .description,
+    setStepWords(
+      'Words\n* [ ] Three',
+      stepAt('- [x] Two\n- [ ] Three', 0),
+      'Mine',
+    ).description,
     'Words\n- [x] Mine\n* [ ] Three',
   );
   assert.equal(
