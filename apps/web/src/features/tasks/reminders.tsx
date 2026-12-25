@@ -31,9 +31,11 @@ import { dayLabel } from './date-labels.ts';
 import { moveTaskChoiceFocus } from './task-choice-focus.ts';
 import { TaskFieldRow } from './task-choices.tsx';
 import { TaskCalendar } from './task-calendar.tsx';
+import { laterTimes, remindersToRepeat } from './remind-again.ts';
 import { absoluteReminderTime, timeBeforeDeadline } from './reminder-time.ts';
 
-type Write = (command: UpdateTaskInput['command']) => Promise<void>;
+/** Answers whether the change was saved. */
+type Write = (command: UpdateTaskInput['command']) => Promise<boolean>;
 
 function offsetLabel(minutes: number) {
   if (minutes === 0) return 'At the deadline';
@@ -62,7 +64,7 @@ type ReminderFields = {
   due: TaskDue | null;
   zone: string;
   occurrenceId: string;
-  save: (value: TaskReminder) => Promise<void>;
+  save: (value: TaskReminder) => Promise<unknown>;
 };
 
 function ReminderButton({ due, zone, occurrenceId, save }: ReminderFields) {
@@ -290,15 +292,80 @@ function AddReminder({
   );
 }
 
+/** One press gives a new reminder after the last one came. */
+function RemindAgain({
+  task,
+  zone,
+  now,
+  automaticMinutes,
+  write,
+}: {
+  task: Task;
+  zone: string;
+  now: number;
+  automaticMinutes: AutomaticReminderMinutes;
+  write: Write;
+}) {
+  const [said, setSaid] = useState('');
+  const row = useRef<HTMLDivElement>(null);
+  const last = remindersToRepeat(task, now, zone, automaticMinutes);
+  async function choose({ date, time }: { date: string; time: string }) {
+    const reminder = { kind: 'absolute' as const, date, time };
+    // The buttons go away, so the focus stays with the reminders.
+    row.current?.parentElement
+      ?.querySelector<HTMLElement>('[aria-haspopup="dialog"]')
+      ?.focus();
+    const isSaved = await write(
+      last?.replaceId
+        ? { kind: 'setReminder', id: last.replaceId, reminder }
+        : {
+            kind: 'addReminder',
+            reminder: {
+              ...reminder,
+              id: generateUUID(),
+              occurrenceId: task.occurrenceId,
+              spent: false,
+            },
+          },
+    );
+    if (isSaved) setSaid(`Reminder set, ${dayLabel(date)}, ${time}`);
+  }
+  return (
+    <div ref={row}>
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+      {last && (
+        <TaskFieldRow label="Remind again">
+          <Inline gap={1} wrap>
+            {laterTimes(now, zone).map((later) => (
+              <Button
+                key={later.label}
+                variant="secondary"
+                size="compact"
+                onClick={() => void choose(later)}
+              >
+                {later.label}
+              </Button>
+            ))}
+          </Inline>
+        </TaskFieldRow>
+      )}
+    </div>
+  );
+}
+
 export function TaskReminders({
   task,
   zone,
+  now,
   automaticMinutes,
   readOnly,
   write,
 }: {
   task: Task;
   zone: string;
+  now: number;
   automaticMinutes: AutomaticReminderMinutes;
   readOnly: boolean;
   write: Write;
@@ -360,6 +427,15 @@ export function TaskReminders({
             save={(reminder) => write({ kind: 'addReminder', reminder })}
           />
         </TaskFieldRow>
+      )}
+      {!readOnly && (
+        <RemindAgain
+          task={task}
+          zone={zone}
+          now={now}
+          automaticMinutes={automaticMinutes}
+          write={write}
+        />
       )}
     </>
   );
