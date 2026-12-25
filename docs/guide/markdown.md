@@ -14,7 +14,8 @@ box, a formula, a diagram, a divider, a footnote, a link to a note, the properti
 and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
-for Python code, and `/template` shows your templates.
+for Python code, and `/template` shows your templates, or helps you to
+make the first one.
 
 If you like to type the marks, these are the most common ones:
 

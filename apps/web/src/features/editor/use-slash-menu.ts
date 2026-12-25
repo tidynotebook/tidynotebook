@@ -13,16 +13,19 @@ import {
   slashRecentStorageKey,
   withSlashChoice,
 } from '../../lib/slash-recent.ts';
+import {
+  isTemplateCommand,
+  templateCommands,
+} from '../../lib/template-commands.ts';
 import { templateChoices, templateContextAt } from '../../lib/templates.ts';
 import type { FilesValue } from '../../shell/files-context.ts';
+import { usePaletteStep } from '../../shell/palette-step-context.ts';
 import { useTemplates } from '../templates/templates-context.ts';
 import { toolSlashCommands } from './tool-slash-commands.ts';
 import type { NoteCommands } from './use-note-commands.ts';
 
 /** The group of the rows that insert something of the application. */
 const group = 'Insert';
-
-const templateId = 'template:';
 
 /** A row that writes the date or the time of now at the caret. */
 function clockCommand(
@@ -64,6 +67,7 @@ export function useSlashMenu({
   const { settings } = useTemplates();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const openStep = usePaletteStep();
   return useMemo(() => {
     const image: SlashCommand = {
       id: 'image',
@@ -77,20 +81,12 @@ export function useSlashMenu({
     const templates = (): readonly SlashCommand[] => {
       const state = settingsRef.current;
       if (state.status !== 'ready') return [];
-      return templateChoices(
-        filesRef.current.notes,
-        state.settings.folder,
-        fileId,
-      ).map((template) => ({
-        id: `${templateId}${template.id}`,
-        label: template.label,
-        keywords: 'template',
-        hint: 'Template',
+      return templateCommands(
+        templateChoices(filesRef.current.notes, state.settings.folder, fileId),
         group,
-        quiet: true,
-        spec: null,
-        after: () => commandsRef.current?.insertTemplate?.(template.id),
-      }));
+        (id) => commandsRef.current?.insertTemplate?.(id),
+        () => openStep('insert-template'),
+      );
     };
     const fixed = [
       ...toolSlashCommands,
@@ -103,13 +99,12 @@ export function useSlashMenu({
       commands: () => [...fixed, ...templates(), ...codeCommands],
       recent: () => parseSlashRecent(readStored(slashRecentStorageKey)),
       onChoose: ({ id }) => {
-        // A template belongs to one workspace, and the list to the device.
-        if (id.startsWith(templateId)) return;
+        if (isTemplateCommand(id)) return;
         writeStored(
           slashRecentStorageKey,
           withSlashChoice(readStored(slashRecentStorageKey), id),
         );
       },
     };
-  }, [fileId, filesRef, commandsRef]);
+  }, [fileId, filesRef, commandsRef, openStep]);
 }
