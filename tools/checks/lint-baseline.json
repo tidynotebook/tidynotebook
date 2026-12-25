@@ -709,7 +709,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 153
+      "size": 152
     },
     {
       "rule": "complexity",
