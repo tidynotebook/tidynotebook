@@ -75,6 +75,9 @@ const workspaceSearch: MenuSearch = {
   empty: (query) => `No workspace matches “${query}”.`,
 };
 
+const searchFor = (count: number): MenuSearch | undefined =>
+  count >= workspaceSearchThreshold ? workspaceSearch : undefined;
+
 function roleName(role: string): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
@@ -458,12 +461,9 @@ export function WorkspaceSwitcher({
         trigger="row"
         items={items}
         pinned={pinned}
-        search={
-          workspaces.length >= workspaceSearchThreshold
-            ? workspaceSearch
-            : undefined
-        }
+        search={searchFor(workspaces.length)}
         matchTrigger
+        fitViewportHeight
         triggerClassName={rowClassName({
           inset: false,
           className: 'ui-sidebar-switcher w-full text-left',

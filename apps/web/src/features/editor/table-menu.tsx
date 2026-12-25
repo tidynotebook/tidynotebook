@@ -16,7 +16,7 @@ import {
 } from '@tidynotebook/editor';
 import { AnchoredMenu, type MenuItem } from '@tidynotebook/ui';
 import { tableMenuEntries } from '../../lib/table-menu.ts';
-import { actionIcon } from '../../shell/action-icons.tsx';
+import { everyActionIcon } from '../../shell/every-action-icon.tsx';
 
 /** The menu of one handle, over the editor of the open note. */
 export function TableMenu({
@@ -49,7 +49,7 @@ export function TableMenu({
     (entry): MenuItem => ({
       id: entry.id,
       label: entry.label,
-      icon: actionIcon(entry.icon),
+      icon: everyActionIcon(entry.icon),
       group: entry.group,
       danger: entry.danger,
       ...(entry.current ? { hint: 'Current' } : {}),
