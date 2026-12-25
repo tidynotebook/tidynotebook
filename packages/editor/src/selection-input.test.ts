@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { EditorSelection, EditorState } from '@codemirror/state';
+import { noteMarkdown, parsedWhole } from './language.ts';
+import { selectionInput } from './selection-input.ts';
+import { tableGridEditing } from './table-grid.ts';
+
+const table = [
+  '| Day | Work | Who |',
+  '| --- | ---- | --- |',
+  '| Mon | Dig  | Ann |',
+  '| Tue | Rest | Bob |',
+].join('\n');
+
+function written(
+  doc: string,
+  [anchor, head]: readonly [anchor: number, head: number],
+  change: readonly [from: number, to: number],
+  text: string | null = 'N',
+): string | null {
+  const state = parsedWhole(
+    EditorState.create({
+      doc,
+      selection: { anchor, head },
+      extensions: [noteMarkdown({ headless: true }), tableGridEditing()],
+    }),
+  );
+  const [from, to] = change;
+  const spec = selectionInput(state, { from, to }, text);
+  return spec === null
+    ? null
+    : state.update(spec, { userEvent: 'input.type' }).state.doc.toString();
+}
+
+await test('text in place of full lines keeps the next line apart', () => {
+  const doc = 'one two\nfour five\nsix';
+  const end = doc.indexOf('\nsix');
+  assert.equal(written(doc, [0, end], [0, end + 1]), 'N\nsix');
+  assert.equal(written(doc, [end, 0], [0, end + 1]), 'N\nsix');
+  assert.equal(written(doc, [2, end], [3, end + 1], 'n'), 'onn\nsix');
+});
+
+await test('text in place of cells changes no other cell', () => {
+  const row = table.indexOf('Mon');
+  const last = table.indexOf('Ann') + 3;
+  assert.equal(
+    written(table, [row, last], [row, table.length]),
+    table.replace('| Mon | Dig  | Ann |', '| N   |      |     |'),
+  );
+  assert.equal(
+    written(
+      table,
+      [table.indexOf('ay'), table.indexOf('rk')],
+      [table.indexOf('ay'), table.length],
+    ),
+    table.replace('| Day | Work |', '| DN  | rk   |'),
+  );
+});
+
+await test('each other input stays as the page shows it', () => {
+  const doc = 'one two\nfour five';
+  assert.equal(written(doc, [0, doc.length], [0, doc.length]), null);
+  assert.equal(written(doc, [3, 3], [2, 4]), null);
+  assert.equal(written(doc, [4, 6], [4, 7]), null);
+  assert.equal(written(doc, [0, 7], [0, 8], null), null);
+});
+
+await test('each selection gets the text', () => {
+  const doc = 'one\ntwo\nsix';
+  const state = EditorState.create({
+    doc,
+    extensions: [EditorState.allowMultipleSelections.of(true)],
+    selection: EditorSelection.create([
+      EditorSelection.range(0, 7),
+      EditorSelection.range(8, 11),
+    ]),
+  });
+  const spec = selectionInput(state, { from: 0, to: 8 }, 'N');
+  assert.ok(spec);
+  assert.equal(state.update(spec).state.doc.toString(), 'N\nN');
+});
