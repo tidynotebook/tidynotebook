@@ -479,6 +479,30 @@ for (const isUndone of [false, true])
     assert.deepEqual(await app.refusals(), [['two', 'field_conflict']]);
   });
 
+await test('a save after a kept change gets no conflict for no reason', async (t) => {
+  for (const next of ['applyAgain', 'discard'] as const) {
+    const old = await setUp(t);
+    const open = await old.seen();
+    await old.edit('one', { description: 'one' });
+    await old.park('one');
+    await old.edit('two', { description: 'two' }, undefined, open);
+    await old[next]('one');
+    await old.push();
+    assert.equal(old.server.task.description, 'two');
+    assert.deepEqual(await old.refusals(), []);
+
+    const recent = await setUp(t);
+    await recent.edit('one', { description: 'one' });
+    await recent.park('one');
+    recent.server.write({ title: 'other device' });
+    await recent.edit('two', { description: 'two' });
+    await recent[next]('one');
+    await recent.push();
+    assert.equal(recent.server.task.description, 'two');
+    assert.deepEqual(await recent.refusals(), []);
+  }
+});
+
 /** The mulberry32 generator, so a failing case repeats from its seed. */
 function randomOf(seed: number) {
   let state = seed >>> 0;
