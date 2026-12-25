@@ -55,9 +55,9 @@ to reschedule it, <kbd>1</kbd> to <kbd>4</kbd> to set its priority, or
 <kbd>Delete</kbd> to move it to Trash.
 
 To change more than one to-do at once, open the menu of a to-do and choose
-**Select**. Then select each other to-do, and use the buttons at the top of the
-list: complete, reschedule, set the priority or move to Trash. One **Undo** takes
-the change back for all of them. On a computer, you can also:
+**Select**. Then select each other to-do or its check box, and use the buttons at
+the top of the list: complete, reschedule, set the priority or move to Trash. One
+**Undo** takes the change back for all of them. On a computer, you can also:
 
 - hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) and select each to-do;
 - hold <kbd>Shift</kbd> and select a to-do, to take all the to-dos up to it;

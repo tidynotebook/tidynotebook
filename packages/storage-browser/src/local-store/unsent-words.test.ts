@@ -186,6 +186,26 @@ await test('a version that comes back keeps its text, and later words stay unsen
   assert.deepEqual([opened?.text, opened?.stale], ['Text ab', false]);
 });
 
+await test('a move after a merge states the text of the server and leaves unsent words', async (t) => {
+  const { store, served, type, save, draft, feed } = await openNote(t);
+  await type('Text a');
+  const { input } = await save('Text a');
+  const id = input.revisions[0]?.id ?? '';
+  const merged = await contentDigest('B Text a');
+  await store.acknowledge('me', [accepted(input, id, merged)]);
+  await feed(id, 'B Text a', changed(served, 'B Text').work);
+  await type('Text ab');
+  await store.saveDraft({ ...draft('B Text ab'), baseRevisionId: id });
+  const [move] = await store.moveFiles(...place, [
+    { fileId: 'note', toPath: 'New.md' },
+  ]);
+  const moved = move?.input.revisions[0]?.id ?? '';
+  assert.equal(await store.readRevisionText(...place, moved), 'B Text a');
+  assert.deepEqual(await store.waitingWords(...place), [
+    { fileId: 'note', sendsAtStart: true },
+  ]);
+});
+
 await test('an exact text replaces a wrong one of the same version', async (t) => {
   const { held, served, type, feed } = await openNote(t);
   await type('Text a');

@@ -793,15 +793,12 @@ export {
   type TaskOutcome,
 } from './tasks/commands.ts';
 export {
-  completeTask,
   completionAdvancedDeadline,
-  emptyTaskTrash,
-  type ObservedTaskTrash,
   reopenTask,
   type CompletionChange,
 } from './tasks/lifecycle.ts';
+export * from './tasks/complete.ts';
 export {
-  validTask,
   taskDueState,
   type Priority,
   type Task,
@@ -809,6 +806,7 @@ export {
   type TaskFields,
   type TaskReminder,
 } from './tasks/model.ts';
+export { validTask } from './tasks/valid-task.ts';
 export {
   isRepeatRule,
   monthlyWeekdayOf,

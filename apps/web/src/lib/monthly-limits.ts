@@ -9,7 +9,7 @@
  * what still works. Every word is decided here, so the screen holds no rule.
  */
 import type { Account } from '@tidynotebook/api-client';
-import { formatBytes } from './accounts.ts';
+import { formatBytes } from './byte-words.ts';
 
 /** The month of an account, as the account answer states it. */
 export type AccountMonth = Account['month'];

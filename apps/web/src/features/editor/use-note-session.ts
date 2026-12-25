@@ -13,7 +13,7 @@ import type { NoteAcceptance } from './live-note-join.ts';
 import {
   useNoteSavePublisher,
   useRegisterNoteDraftFlush,
-} from './note-save-context.ts';
+} from './note-save-hooks.ts';
 import {
   createNoteSession,
   type NoteSession,

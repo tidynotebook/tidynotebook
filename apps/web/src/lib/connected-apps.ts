@@ -7,8 +7,6 @@ export function connectedAppName(app: ConnectedApp): string {
   return app.clientName?.trim() || 'Unnamed app';
 }
 
-export const appChangesTitle = 'App changes';
-
 const maxShownName = 40;
 
 /** The words for a version that an app made. Only its owner gets a name. */

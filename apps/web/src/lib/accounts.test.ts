@@ -8,7 +8,6 @@ import {
   accountName,
   bytesOfGigabytes,
   enabledAdministrators,
-  formatBytes,
   gigabytesOf,
   invitationFacts,
   invitationTokenOf,
@@ -17,12 +16,12 @@ import {
   missingPartsOf,
   openRegistrationMissingText,
   profileNameProblem,
-  storageLine,
   resetTokenOf,
   verificationTokenOf,
   verificationRecoveryOf,
   verificationTitleOf,
 } from './accounts.ts';
+import { formatBytes, storageLine } from './byte-words.ts';
 
 const now = Date.parse('2026-09-26T12:00:00.000Z');
 

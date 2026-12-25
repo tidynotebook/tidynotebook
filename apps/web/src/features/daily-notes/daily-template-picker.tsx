@@ -33,7 +33,8 @@ import {
   templatePreviewText,
   templatePreviewHighlights,
 } from '../../lib/template-note.ts';
-import { dailyNotePreview, effectiveTemplateId } from '../../lib/daily-note.ts';
+import { effectiveTemplateId } from '../../lib/daily-note.ts';
+import { dailyNotePreview } from '../../lib/daily-note-settings.ts';
 import { displayNoteName } from '../../lib/note-name.ts';
 import { SettingChoiceRow } from '../accounts/settings-section.tsx';
 import { SettingsDialog } from '../accounts/settings-dialog.tsx';

@@ -4,7 +4,7 @@ import {
   historyButtonName,
   historyButtonVisualClassName,
 } from './control-classes.ts';
-import { UndoIcon, RedoIcon } from './icons.tsx';
+import { UndoIcon, RedoIcon } from './page-icons.tsx';
 
 /** A named history action with a tooltip on pointer and keyboard focus. */
 export function HistoryButton({

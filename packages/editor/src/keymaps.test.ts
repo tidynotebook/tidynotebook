@@ -18,7 +18,11 @@ import { leaveTableBelowSpec, tableSpec } from './table-insert.ts';
 import { noteMarkdownExtensions, parsedWhole } from './language.ts';
 import { parseListLine } from './list-line.ts';
 import { moveListItemDownSpec, moveListItemUpSpec } from './list-move.ts';
-import { plainTextContext, type FormatContext } from './format-context.ts';
+import {
+  formatContextOf,
+  plainTextContext,
+  type FormatContext,
+} from './format-context.ts';
 import {
   addColumnEdit,
   addRowEdit,
@@ -831,6 +835,16 @@ const formatCases: Readonly<
       '| a‸   |\n| --- |\n| 1   |',
     ],
   },
+  'indent-item': {
+    spec: indentListSpec,
+    empty: ['- a\n- b‸', '- a\n  - b‸'],
+    filled: ['1. a\n2. «b»', '1. a\n   2. «b»'],
+  },
+  'outdent-item': {
+    spec: outdentListSpec,
+    empty: ['- a\n  - b‸', '- a\n- b‸'],
+    filled: ['- a\n  - [ ] «b»', '- a\n- [ ] «b»'],
+  },
   'move-item-up': {
     spec: moveListItemUpSpec,
     empty: ['- a\n- b‸', '- b‸\n- a'],
@@ -940,10 +954,15 @@ await test('the shortcut table names the key of every format action', () => {
   const documented = new Set(shortcuts.map((row) => row.keys));
   for (const action of formatActions) {
     if (action.keys === null) continue;
-    const heading = action.id.startsWith('heading-');
+    const keys = action.id.startsWith('heading-')
+      ? 'Cmd or Ctrl + 1 to 6'
+      : action.keys;
+    // Tab and Shift and Tab move a list item too, so its row names two keys.
     assert.ok(
-      documented.has(heading ? 'Cmd or Ctrl + 1 to 6' : action.keys),
-      `the shortcut table lacks ${action.keys}`,
+      documented.has(keys) ||
+        documented.has(`Tab or ${keys}`) ||
+        documented.has(`Shift + Tab or ${keys}`),
+      `the shortcut table lacks ${keys}`,
     );
   }
 });
@@ -1027,6 +1046,18 @@ await test('Delete table removes the table and one blank line beside it', () => 
       source,
     );
   assert.equal(deleteTableSpec(stateOf('No table‸ here')), null);
+});
+
+await test('the depth tools apply only where an item can go in or out', () => {
+  const applies = (text: string): readonly boolean[] =>
+    (['indent-item', 'outdent-item'] as const).map((id) =>
+      formatActionApplies(formatActionOf(id), formatContextOf(stateOf(text))),
+    );
+  assert.deepEqual(applies('Text‸'), [false, false]);
+  assert.deepEqual(applies('- a\n- b‸'), [true, false]);
+  assert.deepEqual(applies('- a\n  - b‸'), [true, true]);
+  assert.deepEqual(applies('«- a\n  - b\n\nText»'), [true, true]);
+  assert.deepEqual(applies('| - a‸ |\n| --- |\n| - b |'), [false, false]);
 });
 
 await test('a move tool applies only where the item or block can go', () => {

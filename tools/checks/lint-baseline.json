@@ -343,7 +343,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/account-settings.tsx",
       "match": "function `ProfileSettings`",
-      "size": 196
+      "size": 195
     },
     {
       "rule": "max-lines-per-function",
@@ -709,7 +709,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/tasks/task-list-row.tsx",
       "match": "function `TaskListRow`",
-      "size": 153
+      "size": 152
     },
     {
       "rule": "complexity",
@@ -835,7 +835,7 @@
       "rule": "max-lines",
       "file": "packages/core/src/index.ts",
       "match": "File",
-      "size": 860
+      "size": 858
     },
     {
       "rule": "complexity",
@@ -889,7 +889,7 @@
       "rule": "max-lines",
       "file": "packages/editor/src/table-grid.ts",
       "match": "File",
-      "size": 1970
+      "size": 1969
     },
     {
       "rule": "max-lines",
@@ -1148,12 +1148,6 @@
       "file": "packages/ui/src/controls.tsx",
       "match": "function `TextField`",
       "size": 28
-    },
-    {
-      "rule": "max-lines",
-      "file": "packages/ui/src/controls.tsx",
-      "match": "File",
-      "size": 835
     },
     {
       "rule": "max-lines-per-function",

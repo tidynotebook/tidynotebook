@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   administrationSections,
-  noteGroupHeadingId,
-  noteGroupSections,
   sectionOf,
   settingsSections,
   settingsGroups,
   visibleSettingsSections,
 } from './page-sections.ts';
+import {
+  noteGroupHeadingId,
+  noteGroupSections,
+} from './note-group-sections.ts';
 import { groupNotesByRecency } from './note-groups.ts';
 import type { NoteSummary } from './note-list.ts';
 

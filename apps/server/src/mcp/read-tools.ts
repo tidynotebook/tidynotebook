@@ -58,6 +58,7 @@ import {
   tooLarge,
   ToolFailure,
 } from './read-support.ts';
+import { listTags, notesToReadSchema, taggedNotes } from './tag-tools.ts';
 
 const noteInput = { workspaceId: idSchema, fileId: idSchema };
 const noteKeys = ['workspaceId', 'fileId'];
@@ -246,7 +247,7 @@ const listNotes = readTool(
   {
     name: 'list_notes',
     description:
-      'List notes in workspaceId by path or latest change. Use mode templates for the template folder or mode attachments for private attachment metadata. Give folder to filter by path, or an empty string for root. Set trash to true for deleted files. Pass nextCursor with the same options to continue. Refuses an invalid cursor or folder and Trash filters in template mode.',
+      'List notes in workspaceId by path or latest change. Use mode templates for the template folder or mode attachments for private attachment metadata. Give folder to filter by path, or an empty string for root. Give tag for the notes with a tag or a tag below it: then only notesToRead 0 means a complete answer. Set trash to true for deleted files. Pass nextCursor with the same options to continue. Refuses an invalid cursor or folder and Trash filters in template mode.',
     inputSchema: objectSchema(
       {
         workspaceId: idSchema,
@@ -255,6 +256,7 @@ const listNotes = readTool(
         sort: { enum: ['path', 'updated'] },
         trash: { type: 'boolean' },
         folder: { type: 'string', maxLength: 1024 },
+        tag: { type: 'string', minLength: 1, maxLength: 256 },
         mode: { enum: ['templates', 'attachments'] },
       },
       ['workspaceId'],
@@ -264,12 +266,16 @@ const listNotes = readTool(
         notes: arraySchema(summarySchema),
         attachments: arraySchema(summarySchema),
         nextCursor: nextCursorSchema,
+        notesToRead: notesToReadSchema,
       },
       ['nextCursor'],
     ),
   },
-  ['listFiles', 'listDeletedFiles', 'getTemplateSettings'],
-  (input, call) => cursorPage(input, call, false),
+  ['listFiles', 'listDeletedFiles', 'getTemplateSettings', 'listTaggedNotes'],
+  (input, call) =>
+    typeof input.tag === 'string'
+      ? taggedNotes(input, input.tag, call)
+      : cursorPage(input, call, false),
 );
 
 async function readNoteId(
@@ -727,6 +733,7 @@ export const readTools: readonly McpTool[] = [
   listNotes,
   readNote,
   searchNotes,
+  listTags,
   listBacklinks,
   listNoteHistory,
 ];

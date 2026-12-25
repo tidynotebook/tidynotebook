@@ -4,9 +4,10 @@
  * `@codemirror/lang-markdown` runs the Lezer Markdown parser. This module
  * configures it to the flavor that `@tidynotebook/markdown` defines: CommonMark,
  * the GFM bundle (tables, task items, strikethrough, autolinks), YAML front
- * matter, the shared math delimiter rule, and GFM footnotes. The maintained YAML front matter
- * wrapper gives the body to the Markdown parser and parses the leading metadata as YAML. It does not
- * evaluate or export a metadata value. Every decoration, the outline, and every widget read
+ * matter, the shared math delimiter rule, and GFM footnotes. The rule of the
+ * published page says where front matter ends. Front matter is parsed as YAML
+ * and the body as Markdown. A note with no closing line is all body. Nothing
+ * evaluates or exports a metadata value. Every decoration, the outline, and every widget read
  * `syntaxTree(state)` of the language built here.
  *
  * Code inside a fence is parsed by a second language when one is known for

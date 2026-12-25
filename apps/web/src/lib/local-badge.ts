@@ -12,7 +12,7 @@
  * This decides only what the row shows. The sign-out warning and the
  * persistence notice read the local facts of the note at once.
  */
-import { syncWaitCapMs, syncWaitGraceMs } from './calm-sync-status.ts';
+import { syncWaitCapMs, syncWaitGraceMs } from './sync-wait.ts';
 import type { NoteSummary } from './note-list.ts';
 import { syncProblemLine } from './save-status-words.ts';
 import type { SyncState } from './sync-state.ts';
