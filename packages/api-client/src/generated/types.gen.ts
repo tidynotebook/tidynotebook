@@ -12001,6 +12001,10 @@ export type DeleteWorkspaceErrors = {
      */
     404: ProblemDetails;
     /**
+     * The operation would remove the last workspace of the acting account (last_workspace).
+     */
+    409: ProblemDetails;
+    /**
      * The account is locked, and a locked account keeps only a fixed list of operations. The code is account_locked. Nothing changed.
      */
     423: ProblemDetails;

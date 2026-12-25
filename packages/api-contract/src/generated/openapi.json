@@ -5770,7 +5770,7 @@
       "delete": {
         "operationId": "deleteWorkspace",
         "summary": "Delete a workspace and every record that belongs to it.",
-        "description": "Deletes a workspace and its complete content history. Only its owner may do this. The confirmation uses the member count from listWorkspaceMembers.",
+        "description": "Deletes a workspace and its complete content history. Only its owner may do this, and only while the account can write in another workspace. The confirmation uses the member count from listWorkspaceMembers.",
         "tags": [
           "workspaces"
         ],
@@ -5797,6 +5797,9 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/WorkspaceMembershipConflict"
           },
           "423": {
             "$ref": "#/components/responses/AccountLocked"

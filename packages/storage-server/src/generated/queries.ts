@@ -452,7 +452,7 @@ export type Queries = {
     values: readonly [string | null, string | null];
     row: { count: number; existing: boolean; };
   };
-  "select count(*)::text as held from memberships where account_id = $1 /* not null: held */": {
+  "select count(*)::text as held\n         from memberships m join workspaces w on w.id = m.workspace_id\n         where m.account_id = $1 and m.role <> 'viewer'\n           and w.deleting_at is null /* not null: held */": {
     values: readonly [string | null];
     row: { held: string; };
   };

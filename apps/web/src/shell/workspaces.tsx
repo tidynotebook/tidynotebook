@@ -46,7 +46,11 @@ import {
   opensStartView,
   startPath,
 } from '../lib/daily-note.ts';
-import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
+import {
+  addressInWorkspace,
+  canRemoveWorkspace,
+  isMemberOf,
+} from '../lib/workspace-choice.ts';
 import { actionIcon } from './action-icons.tsx';
 import { keepOpenAddress } from './open-address.ts';
 import { useOpenSettings } from './open-settings.ts';
@@ -382,7 +386,7 @@ export function WorkspaceSwitcher({
     );
   const owns = openWorkspace.role === 'owner';
   const manages = owns || openWorkspace.role === 'admin';
-  const hasAnother = workspaces.length > 1;
+  const hasAnother = canRemoveWorkspace(workspaces, openWorkspace);
   const pinned: MenuItem[] = [
     {
       id: 'workspace-members',
@@ -404,7 +408,6 @@ export function WorkspaceSwitcher({
       icon: actionIcon('rename'),
       onSelect: onRename,
     });
-  // The last workspace must stay.
   if (hasAnother)
     pinned.push(
       owns
