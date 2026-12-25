@@ -104,6 +104,22 @@ export function isAccountLeft(accountId: string): boolean {
       keptAccountId() !== accountId;
 }
 
+/** Whether the sign-out of the account took this record off the device. */
+export const isRecordGone = (accountId: string, key: string): boolean =>
+  readStored(key) === null && isAccountLeft(accountId);
+
+/**
+ * Writes a record of an account. A late answer does not bring back a record
+ * that the sign-out removed, and a record that stayed takes its last changes.
+ */
+export function writeRecord(
+  accountId: string,
+  key: string,
+  value: string,
+): void {
+  if (!isRecordGone(accountId, key)) writeStored(key, value);
+}
+
 export function rememberAccount(account: Account | null): void {
   // An answer from before the sign-out does not open the account again.
   if (account !== null && endsAccount()) return;

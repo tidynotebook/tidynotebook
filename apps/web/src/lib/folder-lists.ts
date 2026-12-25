@@ -6,6 +6,7 @@
  * an empty folder lives only here. The folder moves that wait for the server
  * (`shell/folder-moves-kept.ts`) have a key of the same form and go with them.
  */
+import { writeRecord } from '../app/kept-account.ts';
 import { memberSettingsKey } from './member-settings.ts';
 
 const listNames = [
@@ -110,12 +111,9 @@ export function writeFolderList(
   folders: Iterable<string>,
 ): void {
   if (accountId === null) return;
-  try {
-    window.localStorage.setItem(
-      memberSettingsKey(name, accountId, workspaceId),
-      JSON.stringify([...folders]),
-    );
-  } catch {
-    // The tree still works when browser preference storage fails.
-  }
+  writeRecord(
+    accountId,
+    memberSettingsKey(name, accountId, workspaceId),
+    JSON.stringify([...folders]),
+  );
 }

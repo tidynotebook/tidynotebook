@@ -7,7 +7,7 @@
  */
 import { signOut } from '@tidynotebook/api-client';
 import { endsAccount, sessionEnded } from '../app/kept-account.ts';
-import { forgetPushChannel } from './push.ts';
+import { dropPushChannel, forgetPushChannel } from './push.ts';
 
 /** How long one request can take, so a sign-in page does not wait for ever. */
 const requestLimitMs = 8000;
@@ -19,8 +19,9 @@ async function revokeSession(): Promise<void> {
     body: {},
     signal: AbortSignal.timeout(requestLimitMs),
   });
-  if (response?.status !== 401 && (error || !response?.ok))
-    throw new Error('The session did not end.');
+  if (error || !response?.ok) throw new Error('The session did not end.');
+  // Only the session of the account can remove its channel.
+  dropPushChannel();
 }
 
 let running: Promise<void> | null = null;

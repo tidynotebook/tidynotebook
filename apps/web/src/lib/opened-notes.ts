@@ -5,7 +5,8 @@
  * a quick return. The record stays in the browser: no server reads it.
  */
 import { memberSettingsKey } from './member-settings.ts';
-import { readStored, writeStored } from '../app/stored-value.ts';
+import { writeRecord } from '../app/kept-account.ts';
+import { readStored } from '../app/stored-value.ts';
 
 export type OpenedNote = {
   /** The time of the last open, in milliseconds. */
@@ -89,7 +90,8 @@ export function recordOpenedNote(
     fileId,
     now,
   );
-  writeStored(
+  writeRecord(
+    accountId,
     keyOf(accountId, workspaceId),
     JSON.stringify(
       [...opened].map(([id, note]) => [id, note.openedAt, note.opens]),
