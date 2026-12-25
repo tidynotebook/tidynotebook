@@ -101,12 +101,15 @@ for (const status of [403, 404, 408, 429, 502])
     assert.equal(tab.session().status, 'signed-in');
     assert.equal(tab.session().account?.accountId, 'a');
     assert.equal(tab.session().confirmed, false);
+    assert.equal(tab.session().error, null);
+    assert.equal(tab.session().ended, false);
   });
 
 await test('a late 401 goes to sign-in', async (t) => {
   const tab = await openFromDevice(t);
   await tab.fail(401);
   assert.equal(tab.session().status, 'signed-out');
+  assert.equal(tab.session().ended, true);
   assert.equal(page.localStorage.getItem('notesapp.cached-account'), null);
 });
 
@@ -178,5 +181,26 @@ for (const [name, key, answer] of [
       tab.session().account?.accountId,
       answer === 'signed-in' ? 'b' : undefined,
     );
+    assert.equal(tab.session().ended, false);
     assert.equal(page.localStorage.getItem('notesapp.open-account'), key);
   });
+
+await test('a session that ends while the person works says so', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({}, { status: 401 }),
+  );
+  configureClient('https://notes.example.test', undefined);
+  const tab = await openFromDevice(t);
+  await tab.open('a');
+  await act(async () => {
+    tab.session().recheck();
+    for (
+      let turn = 0;
+      turn < 100 && tab.session().status === 'signed-in';
+      turn += 1
+    )
+      await settle();
+  });
+  assert.equal(tab.session().status, 'signed-out');
+  assert.equal(tab.session().ended, true);
+});

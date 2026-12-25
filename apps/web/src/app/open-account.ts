@@ -13,10 +13,11 @@ export function useOpenAccount(
   {
     status,
     account,
+    ended,
     invalidate,
   }: Pick<
     ReturnType<typeof useSessionLoader>,
-    'status' | 'account' | 'invalidate'
+    'status' | 'account' | 'ended' | 'invalidate'
   >,
   refresh: () => void,
 ): void {
@@ -28,14 +29,16 @@ export function useOpenAccount(
     const hear = ({ key }: StorageEvent): void => {
       if (
         key === openAccountKey &&
-        keptAccountId() !== null &&
+        // The server can tell this tab of the end of the session before the
+        // other tab says that the person signed out.
+        (ended || keptAccountId() !== null) &&
         window.location.pathname === '/login'
       )
         refresh();
     };
     window.addEventListener('storage', hear);
     return () => window.removeEventListener('storage', hear);
-  }, [isSignedOut, refresh]);
+  }, [isSignedOut, ended, refresh]);
   useEffect(() => {
     if (accountId === undefined) return;
     const ended = new AbortController();

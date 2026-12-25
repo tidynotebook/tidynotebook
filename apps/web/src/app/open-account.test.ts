@@ -14,12 +14,14 @@ for (const [name, value] of Object.entries({
   Object.defineProperty(globalThis, name, { value, configurable: true });
 const { createRoot } = await import('react-dom/client');
 
-for (const [path, reads] of [
-  ['/login', 1],
-  ['/invitations', 0],
-  ['/sign-up', 0],
+for (const [other, path, ended, reads] of [
+  ['signs in', '/login', false, 1],
+  ['signs in', '/invitations', false, 0],
+  ['signs in', '/sign-up', true, 0],
+  ['signs out', '/login', true, 1],
+  ['signs out', '/login', false, 0],
 ] as const)
-  await test(`a sign-in in another tab reads the account ${String(reads)} times on ${path}`, async (t) => {
+  await test(`another tab ${other}, and ${path} reads ${String(reads)} times, ended: ${String(ended)}`, async (t) => {
     page.happyDOM.setURL(page.location.origin + path);
     let refreshed = 0;
     const refresh = () => {
@@ -28,6 +30,7 @@ for (const [path, reads] of [
     const session = {
       status: 'signed-out',
       account: null,
+      ended,
       invalidate: () => {},
     } as const;
     function Page() {
@@ -37,10 +40,12 @@ for (const [path, reads] of [
     const root = createRoot(document.createElement('div'));
     t.after(() => act(async () => root.unmount()));
     await act(async () => root.render(createElement(Page)));
-    page.localStorage.setItem(
-      'notesapp.cached-account',
-      JSON.stringify({ accountId: 'a' }),
-    );
+    page.localStorage.clear();
+    if (other === 'signs in')
+      page.localStorage.setItem(
+        'notesapp.cached-account',
+        JSON.stringify({ accountId: 'a' }),
+      );
     page.dispatchEvent(
       new page.StorageEvent('storage', { key: openAccountKey }),
     );

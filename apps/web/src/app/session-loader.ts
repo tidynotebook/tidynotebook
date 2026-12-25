@@ -24,6 +24,7 @@ import { sharePath } from '../pwa/app-entries.ts';
 import {
   cachedAccount,
   isAccountLeft,
+  keptAccountId,
   openAccount,
   openAccountKey,
   rememberAccount,
@@ -120,6 +121,16 @@ function withAnswer(
 /** How long one read of the account again can take. */
 const accountReadLimitMs = 5000;
 
+/** Disowns the shared item of a start that finds no session. */
+function disownOpenedShare(): void {
+  // The sign-in page replaces this address while the module loads.
+  const { pathname, search } = window.location;
+  if (pathname === sharePath)
+    import('../pwa/shared-item-arrival.ts')
+      .then(({ disownArrival }) => disownArrival(search))
+      .catch(() => {});
+}
+
 /**
  * The answer of `read`, or of a new read each time that another tab signed in
  * or out meanwhile, because the answer can then be of the account before that.
@@ -145,6 +156,7 @@ export function useSessionLoader(
   readonly account: Account | null;
   readonly error: string | null;
   readonly confirmed: boolean;
+  readonly ended: boolean;
   readonly adoptPreferences: (preferences: Preferences) => void;
   readonly adoptProfileName: (name: string) => void;
   readonly recheck: () => void;
@@ -156,6 +168,7 @@ export function useSessionLoader(
   const [account, setAccount] = useState<Account | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [ended, setEnded] = useState(false);
   // The session epoch. A load of the session and a sign-out move it on, and a
   // read of the account again that started in an earlier one is dropped.
   const epoch = useRef(0);
@@ -171,6 +184,7 @@ export function useSessionLoader(
     async function load(): Promise<void> {
       setStatus('loading');
       setError(null);
+      setEnded(false);
       setConfirmed(false);
       const openBefore = readStored(openAccountKey);
       const read = generation === 0 ? initialAccount : getAccount();
@@ -192,12 +206,8 @@ export function useSessionLoader(
       if (result.error !== undefined || result.data === undefined) {
         const responseStatus = result.response?.status ?? 0;
         if (responseStatus === 401) {
-          // The sign-in page replaces this address while the module loads.
-          const { pathname, search } = window.location;
-          if (generation === 0 && pathname === sharePath)
-            import('../pwa/shared-item-arrival.ts')
-              .then(({ disownArrival }) => disownArrival(search))
-              .catch(() => {});
+          if (generation === 0) disownOpenedShare();
+          setEnded(keptAccountId() !== null);
           rememberAccount(null);
           setAccount(null);
           setStatus('signed-out');
@@ -213,7 +223,6 @@ export function useSessionLoader(
         ) {
           setAccount(cached);
           setStatus('signed-in');
-          setError('The account is offline. Local notes remain available.');
           return;
         }
         setAccount(null);
@@ -272,6 +281,7 @@ export function useSessionLoader(
       },
       signOut: () => {
         rechecked.current += 1;
+        setEnded(true);
         rememberAccount(null);
         setAccount(null);
         setStatus('signed-out');
@@ -304,6 +314,7 @@ export function useSessionLoader(
     account,
     error,
     confirmed,
+    ended,
     adoptPreferences,
     adoptProfileName,
     recheck,

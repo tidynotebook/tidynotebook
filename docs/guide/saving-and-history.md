@@ -57,18 +57,8 @@ The app sends your changes when the connection comes back.
 When a connection is too slow to answer, the app opens the notes of this device
 after about two seconds.
 
-You need a connection to add a picture, restore an older version, publish,
-import, export, or delete something permanently.
-
-## See pictures and older versions offline
-
-Your notes are always on your device. Pictures and older versions use more
-space, so you choose if you want them:
-
-1. Open **Settings**, then **Offline**.
-2. Turn on **Images**, **Older versions** or both.
-
-This setting is only for the device that you use.
+You need a connection to add a picture, see or restore an older version,
+publish, import, export, or delete something permanently.
 
 ## Use two devices at the same time
 
