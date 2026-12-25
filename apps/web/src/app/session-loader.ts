@@ -125,7 +125,7 @@ export function useSessionLoader(
   readonly adoptPreferences: (preferences: Preferences) => void;
   readonly adoptProfileName: (name: string) => void;
   readonly recheck: () => void;
-  /** Moves the session epoch on, so a read that runs is dropped. */
+  /** Drops the account and each read of it that runs. */
   readonly invalidate: () => void;
   readonly reportError: (message: string) => void;
 } {
@@ -267,6 +267,7 @@ export function useSessionLoader(
 
   const invalidate = useCallback((): void => {
     epoch.current += 1;
+    setAccount(null);
   }, []);
 
   return {
