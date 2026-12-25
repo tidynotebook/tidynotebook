@@ -8,6 +8,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
+import { useCloseOnBack } from '@tidynotebook/ui';
 
 /**
  * Match Tailwind's md breakpoint so only the phone overlay is modal.
@@ -121,6 +122,7 @@ export function useNavigationDrawer(
     };
   }, [drawerOpen, modal, setOpen]);
 
+  useCloseOnBack(modal, () => setOpen(false));
   useEffect(() => {
     if (
       !modal ||
