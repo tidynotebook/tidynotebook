@@ -1,6 +1,6 @@
 import './print-note.css';
 import '../../lib/markdown.ts';
-import { renderMarkdown } from '@tidynotebook/markdown';
+import { convertWikiLinks, renderMarkdown } from '@tidynotebook/markdown';
 import type { LocalStore } from '@tidynotebook/sync';
 import { applyTheme, defaultThemeFor, themeProperties } from '@tidynotebook/ui';
 import {
@@ -137,8 +137,10 @@ export async function printNote(
   input.signal.addEventListener('abort', cleanup, { once: true });
   try {
     const imageKeys = new Map<string, string>();
+    // Paper has no links, so a link in double brackets needs no note.
+    const { text } = convertWikiLinks(input.text, input.path, () => null, true);
     const [html] = await Promise.all([
-      renderMarkdown(input.text, {
+      renderMarkdown(text, {
         sourcePath: input.path,
         attachmentHref: (key) => {
           // Blob URLs belong to this document. Apply them after sanitization.

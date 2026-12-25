@@ -77,8 +77,14 @@ const markdownMediaType = 'text/markdown';
 /** Media type of the whole workspace export. */
 const archiveMediaType = 'application/zip';
 
-/** Download name of the whole workspace export. */
-const archiveName = 'notes.zip';
+/** Download name of the export of a workspace whose name gives none. */
+const archiveFallback = 'notes.zip';
+
+/** The download name of an export, or of one part of it. */
+export function archiveName(workspace: string, part: number | null): string {
+  const name = workspace.replace(/[/\\]/g, '-').trim() || 'notes';
+  return part === null ? `${name}.zip` : `${name} part ${String(part)}.zip`;
+}
 
 /** How many files one page of the export plan reads. */
 const planPageSize = 1000;
@@ -190,20 +196,26 @@ function refuseCrossSite(request: FastifyRequest): void {
 }
 
 /** The headers of an archive answer and of its check. */
-function archiveHeaders(
-  length: number,
-  part: number | null,
-  next: string | null,
-  checkedPart: string | null = null,
-): [string, string][] {
-  const name = part === null ? archiveName : `notes-part-${part}.zip`;
+function archiveHeaders({
+  workspace,
+  length,
+  part,
+  next,
+  checkedPart,
+}: {
+  readonly workspace: string;
+  readonly length: number;
+  readonly part: number | null;
+  readonly next: string | null;
+  readonly checkedPart: string | null;
+}): [string, string][] {
   return [
     [
       'content-disposition',
       exportDisposition({
-        path: name,
+        path: archiveName(workspace, part),
         mediaType: archiveMediaType,
-        fallback: archiveName,
+        fallback: archiveFallback,
       }),
     ],
     ['content-length', String(length)],
@@ -369,7 +381,7 @@ export function createExportHandlers(
     const workspaceId = readText(request.params, 'workspaceId');
     signal.throwIfAborted();
     lease.assertHeld();
-    unwrapDomain(
+    const workspace = unwrapDomain(
       await attachments.permitArchiveRead(actor, workspaceId, signal, lease),
     );
     const areas = readableAreas(request);
@@ -491,6 +503,7 @@ export function createExportHandlers(
         );
       }
       return {
+        workspace,
         length: archiveLength(entries) + size,
         part: part?.number ?? null,
         checkedPart,
@@ -593,12 +606,7 @@ export function createExportHandlers(
       await closeAndRelease(plan.close, lease);
       return {
         ...noContent(200),
-        headers: archiveHeaders(
-          plan.length,
-          plan.part,
-          plan.next,
-          plan.checkedPart,
-        ),
+        headers: archiveHeaders(plan),
       };
     },
 
@@ -639,7 +647,7 @@ export function createExportHandlers(
         status: 200,
         mediaType: archiveMediaType,
         body,
-        headers: archiveHeaders(plan.length, plan.part, plan.next),
+        headers: archiveHeaders({ ...plan, checkedPart: null }),
       };
     },
   };

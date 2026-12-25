@@ -103,23 +103,28 @@ export function addedContent(
   note: { readonly text: string; readonly epoch: number },
   offset: number,
   added: string,
-): ContentRef {
+): Result<ContentRef> {
   const text = putIn(note.text, added, offset);
   const written =
     document &&
     service.editRanges(document, [{ offset, length: 0, text: added }]);
+  // The usual way needs at least the same work, so it is no help here.
+  if (written?.ok === false && written.error.code === 'document_too_complex')
+    return written;
   // A refused edit goes the usual way, which gives the refusal its words.
   if (document === undefined || !written?.ok || written.value.text !== text)
-    return workspaceText(text, note.epoch);
+    return ok(workspaceText(text, note.epoch));
   const update = service.delta(
     written.value.bytes,
     service.stateVector(document),
   );
-  return markdownContent({
-    work: { kind: 'update', update },
-    epoch: note.epoch,
-    observed: null,
-  });
+  return ok(
+    markdownContent({
+      work: { kind: 'update', update },
+      epoch: note.epoch,
+      observed: null,
+    }),
+  );
 }
 
 /** The text of a live note, with the version that holds it. */
@@ -267,12 +272,20 @@ export async function appendText(
       if ('file' in note) {
         const { fileId, path } = note.file;
         const document = (await tx.documents([fileId])).get(fileId)?.bytes;
+        const content = addedContent(
+          store.documents,
+          document,
+          note,
+          offset,
+          added,
+        );
+        if (!content.ok) return content;
         changeset = updateFileChangeset({
           ...shared,
           fileId,
           expectedHead: note.head,
           path,
-          content: addedContent(store.documents, document, note, offset, added),
+          content: content.value,
           deleted: false,
         });
       } else {
@@ -281,13 +294,7 @@ export async function appendText(
           ...shared,
           fileId: target.newFileId,
           path: note.path,
-          content: addedContent(
-            store.documents,
-            undefined,
-            { text: note.text, epoch: 1 },
-            offset,
-            added,
-          ),
+          content: workspaceText(putIn(note.text, added, offset), 1),
         });
       }
       return acceptWithDocuments(store.documents, tx, actor, changeset, digest);

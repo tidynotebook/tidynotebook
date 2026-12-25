@@ -31,6 +31,9 @@ export function createLiveNoteJoin(
     get joined() {
       return joined;
     },
+    get retired() {
+      return retired;
+    },
     markJoined: () => {
       joined = true;
     },

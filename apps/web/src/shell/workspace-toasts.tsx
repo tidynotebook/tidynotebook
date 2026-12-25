@@ -6,6 +6,7 @@ import {
   onSecondDayNotes,
   storedSecondDayNotes,
 } from '../lib/second-day-record.ts';
+import { useReturnedNotes } from './use-returned-notes.ts';
 import { useWorkspaceRoleChange } from './workspace-role-change.ts';
 
 const Toasts = lazy(async () => ({
@@ -22,11 +23,18 @@ export function WorkspaceToasts({
   const joined =
     state !== null && typeof state === 'object' && 'joinedWorkspace' in state;
   const changed = useWorkspaceRoleChange(workspaceId);
+  const returned = useReturnedNotes(workspaceId);
   const accountId = useSession().account?.accountId ?? '';
   const dayNotes = useSyncExternalStore(onSecondDayNotes, () =>
     storedSecondDayNotes(accountId, workspaceId),
   );
-  if (!joined && !changed.visible && recoveryNotice == null && dayNotes === '')
+  if (
+    !joined &&
+    !changed.visible &&
+    recoveryNotice == null &&
+    returned.count === 0 &&
+    dayNotes === ''
+  )
     return null;
   return (
     <Suspense>
@@ -34,6 +42,7 @@ export function WorkspaceToasts({
         workspaceId={workspaceId}
         dayNotes={dayNotes}
         dismissRoleChange={changed.visible ? changed.dismiss : undefined}
+        returned={returned}
       />
     </Suspense>
   );

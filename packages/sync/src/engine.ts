@@ -34,6 +34,7 @@
 import { base64, bytesOfBase64 } from './bytes.ts';
 import { documentWorkOf } from './document-work.ts';
 import {
+  checkVersions,
   commitChangeset,
   getAccount,
   getChanges,
@@ -60,6 +61,7 @@ import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
+import { readServedProtocol } from './served-protocol.ts';
 import {
   SyncFailedError,
   type PushOutcome,
@@ -83,11 +85,7 @@ import {
   pullPages,
   type SnapshotNetwork,
 } from './snapshot.ts';
-import {
-  protocolFit,
-  servedProtocolOfProblem,
-  type ProtocolFit,
-} from './protocol.ts';
+import { type ProtocolFit } from './protocol.ts';
 import { pushChanges } from './push.ts';
 import { createTaskSender, type TaskSender } from './task-queue.ts';
 import { toProblem } from './problem.ts';
@@ -168,6 +166,8 @@ export type ProtocolNetwork = {
     ServiceOutcome<{
       readonly versions: readonly number[];
       readonly snapshotRevisionBatches?: boolean;
+      readonly cursorMarks?: boolean;
+      readonly versionChecks?: boolean;
     }>
   >;
 };
@@ -215,6 +215,11 @@ export type EngineOptions = {
   readonly watchReturn?: SyncContext['watchReturn'];
   /** Loads what the app knows about the notes of a day. */
   readonly dayNotes?: SyncContext['dayNotes'];
+  /**
+   * Whether the engine finds out that the server went back to an earlier state
+   * and lost accepted work. The device then sends that work again.
+   */
+  readonly followsHistory?: boolean;
 };
 
 /** Whether this tab may send now, and what the end of a run gives back. */
@@ -299,8 +304,9 @@ export function createSyncEngine(
   let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
+  const history = { isUnchecked: true };
   const report = (notice: SyncNotice): void => {
-    if (notice.kind === 'retry') connectionPending = true;
+    if (notice.kind === 'retry') connectionPending = history.isUnchecked = true;
     announce(notice);
   };
   const environment: Omit<SyncContext, 'signal'> = {
@@ -309,6 +315,7 @@ export function createSyncEngine(
     clock,
     id: newId,
     announce: report,
+    history: options.followsHistory === true ? history : undefined,
     watchResponse: observeResponseProgress,
     watchReturn: options.watchReturn,
     dayNotes: options.dayNotes,
@@ -333,37 +340,6 @@ export function createSyncEngine(
       if (signal.aborted) throw error;
       return 'deferred';
     }
-  }
-
-  /**
-   * Reads how this client stands against the server, or `null` when the read
-   * failed in transport and a later cycle asks again.
-   *
-   * A failure that names no legacy server is not a protocol answer, so it
-   * stops the cycle as an unexpected answer and sends nothing.
-   */
-  async function readProtocolFit(
-    ctx: SyncContext,
-  ): Promise<{ fit: ProtocolFit; snapshotRevisionBatches: boolean } | null> {
-    const outcome = await readWithRetry(ctx, (signal) =>
-      operations.syncProtocol(signal),
-    );
-    if (outcome === null) return null;
-    if (outcome.ok)
-      return {
-        fit: protocolFit(syncProtocolVersion, {
-          kind: 'served',
-          versions: outcome.value.versions,
-        }),
-        snapshotRevisionBatches: outcome.value.snapshotRevisionBatches === true,
-      };
-    const served = servedProtocolOfProblem(outcome.problem);
-    if (served === null)
-      throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
-    return {
-      fit: protocolFit(syncProtocolVersion, served),
-      snapshotRevisionBatches: false,
-    };
   }
 
   /** Waits out a delay; returns `false` when the run stopped meanwhile. */
@@ -507,7 +483,7 @@ export function createSyncEngine(
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readProtocolFit(ctx).then(
+          const protocolRead = readServedProtocol(operations, ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -531,12 +507,12 @@ export function createSyncEngine(
           noteSession('ok');
           const protocol = await protocolRead;
           if (!protocol.read) throw protocol.error;
-          const readProtocol = protocol.fit;
-          if (readProtocol === null) {
+          const served = protocol.fit;
+          if (served === null) {
             if (!(await retryRest(signal))) return;
             continue;
           }
-          const { fit, snapshotRevisionBatches } = readProtocol;
+          const { fit, reads } = served;
           noteFit(fit);
           if (fit !== 'compatible') {
             if (!(await rest(interval(), signal))) return;
@@ -546,13 +522,11 @@ export function createSyncEngine(
           // before it decides what to do with the refused mutation.
           const network: SnapshotNetwork = {
             ...operations,
-            changes: (cursor, attempt, limit) => {
+            changes: (cursor, attempt, limit, mark) => {
               wakesAtRead = wakes;
-              return operations.changes(cursor, attempt, limit);
+              return operations.changes(cursor, attempt, limit, mark);
             },
-            revisionBatch: snapshotRevisionBatches
-              ? operations.revisionBatch
-              : undefined,
+            ...reads,
           };
           const pull = (): Promise<PushOutcome> =>
             pullAll(local, accountId, workspaceId, network, ctx);
@@ -748,6 +722,7 @@ function createOperations(
           token: sent.data.token,
           cursor: sent.data.cursor,
           itemCount: sent.data.itemCount,
+          mark: sent.data.cursorMark,
         },
       };
     },
@@ -826,15 +801,12 @@ function createOperations(
         })),
       };
     },
-    async changes(cursor, signal, limit) {
+    checkVersions: versionChecks(workspaceId, extraHeaders),
+    async changes(cursor, signal, limit, mark) {
       const sent = await getChanges({
         headers: extraHeaders(),
         path: { workspaceId },
-        // Earlier version 1 servers accept only the cursor parameter.
-        query:
-          syncProtocolVersion >= 2
-            ? { cursor, version: syncProtocolVersion, limit }
-            : { cursor },
+        query: feedQuery(cursor, limit, mark),
         signal,
       });
       if (sent.error !== undefined || sent.data === undefined)
@@ -881,6 +853,7 @@ function createOperations(
             };
           }),
           nextCursor: sent.data.nextCursor,
+          nextMark: sent.data.nextCursorMark,
         },
       };
     },
@@ -893,10 +866,7 @@ function createOperations(
         };
       return {
         ok: true as const,
-        value: {
-          versions: sent.data.versions,
-          snapshotRevisionBatches: sent.data.snapshotRevisionBatches === true,
-        },
+        value: sent.data,
       };
     },
     async verifySession(signal: AbortSignal) {
@@ -910,6 +880,34 @@ function createOperations(
     },
   };
 }
+
+const versionChecks =
+  (
+    workspaceId: string,
+    headers: () => Record<string, string>,
+  ): NonNullable<SnapshotNetwork['checkVersions']> =>
+  async (versions, signal) => {
+    const sent = await checkVersions({
+      headers: headers(),
+      path: { workspaceId },
+      body: { versions: [...versions] },
+      signal,
+    });
+    return sent.error !== undefined || sent.data === undefined
+      ? { ok: false, problem: toProblem(sent.error, sent.response) }
+      : { ok: true, value: sent.data.states };
+  };
+
+/** Earlier version 1 servers accept only the cursor parameter. */
+const feedQuery = (cursor: string, limit: number, mark: string | undefined) =>
+  syncProtocolVersion >= 2
+    ? {
+        cursor,
+        version: syncProtocolVersion,
+        limit,
+        ...(mark !== undefined && { cursorMark: mark }),
+      }
+    : { cursor };
 
 /** The domain shape of one accepted changeset that the server answered. */
 function toAccepted(data: GeneratedAccepted): AcceptedChangeset {

@@ -33,6 +33,7 @@ import {
   type NoticeCoordinator,
   type Schedule,
 } from '@tidynotebook/sync';
+import { noteReturn } from '../lib/returned-notes.ts';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;
@@ -205,8 +206,11 @@ function tableChanged(
 
 const secondDayNotes = () => import('../lib/second-day-notes.ts');
 
-/** Creates an engine that knows the daily notes of the member, and keeps what
- * it did with a second note of a day until the person reads it. */
+/**
+ * Creates an engine that knows the daily notes of the member. It keeps what it
+ * did with a second note of a day, and the number of notes that go to the
+ * server again, for the messages of the shell.
+ */
 const createTabEngine: typeof createSyncEngine = (
   store,
   accountId,
@@ -218,6 +222,8 @@ const createTabEngine: typeof createSyncEngine = (
     dayNotes: async () =>
       (await secondDayNotes()).dayNotesOf(store, accountId, workspaceId),
     announce: (notice) => {
+      if (notice.kind === 'work-returns')
+        noteReturn({ accountId, workspaceId }, notice.count);
       if (notice.kind === 'second-day-note')
         void secondDayNotes().then(({ keepSecondDayNote }) =>
           keepSecondDayNote(accountId, workspaceId, notice),

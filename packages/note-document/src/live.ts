@@ -7,6 +7,7 @@ import {
   writeUpdate,
 } from 'y-protocols/sync';
 import * as Y from 'yjs';
+import { rangesCovered } from './deleted-ranges.ts';
 
 export type NoteSync = {
   readonly kind: 'vector' | 'state' | 'update';
@@ -62,19 +63,9 @@ export function updateActors(
     previousObserved === undefined
       ? null
       : Y.decodeSnapshot(previousObserved).ds.clients;
-  const deletes = [...decoded.ds.clients].some(([client, ranges]) => {
-    const seen = previous?.get(client) ?? [];
-    return ranges.some((range) => {
-      let next = range.clock;
-      const end = next + range.len;
-      for (const prior of seen) {
-        if (prior.clock > next) return true;
-        next = Math.max(next, prior.clock + prior.len);
-        if (next >= end) return false;
-      }
-      return next < end;
-    });
-  });
+  const deletes = [...decoded.ds.clients].some(
+    ([client, ranges]) => !rangesCovered(ranges, previous?.get(client) ?? []),
+  );
   return {
     clientIds: [
       ...new Set(

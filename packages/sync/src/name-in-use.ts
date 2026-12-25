@@ -211,7 +211,7 @@ async function dropEmptyDay(
  * refused the request as a whole and holds nothing of the note, so its saves
  * take the name in place, and no version of a rename follows them.
  *
- * `renamed` means that the saves can go again. `held` means that this device
+ * `changed` means that the saves can go again. `held` means that this device
  * gave the other note another name or moved it to Trash, so the name is free
  * after that save. `refused` means that the person must choose a name.
  */
@@ -219,7 +219,7 @@ export async function giveFreeNames(
   queue: NamingQueue,
   saves: readonly QueueEntry[],
   problem: Problem,
-): Promise<Exclude<PushOutcome, 'done'> | 'renamed' | 'refused'> {
+): Promise<Exclude<PushOutcome, 'done'> | 'changed' | 'refused'> {
   const { local, accountId, workspaceId, ctx, failures, pull } = queue;
   if (problem.code !== 'path_conflict') return 'refused';
   const refused = renamable(queue, saves, problem);
@@ -280,5 +280,5 @@ export async function giveFreeNames(
   if (!isRenamed) return 'refused';
   // The refused request is not stored, so its first save is free again.
   await local.reparentQueueEntry(accountId, first.input.mutationId, {});
-  return 'renamed';
+  return 'changed';
 }

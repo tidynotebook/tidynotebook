@@ -171,6 +171,18 @@ function snapshotOnDemand(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await load()).activateSnapshot(...args);
     },
+    async savesToCheck(...args) {
+      return (await load()).savesToCheck(...args);
+    },
+    async versionsToCheck(...args) {
+      return (await load()).versionsToCheck(...args);
+    },
+    async followServedHead(...args) {
+      return (await load()).followServedHead(...args);
+    },
+    async readCursorMark(...args) {
+      return (await load()).readCursorMark(...args);
+    },
     async readCursor(...args) {
       return (await load()).readCursor(...args);
     },

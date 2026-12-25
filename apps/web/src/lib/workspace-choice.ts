@@ -200,3 +200,18 @@ export function parseCachedWorkspaces(
   }
   return parsed;
 }
+
+/**
+ * Whether an account has another workspace, so that it can leave this one. An
+ * owner deletes it, and then needs another one to write in, as the server does.
+ */
+export function canRemoveWorkspace(
+  workspaces: readonly Pick<Workspace, 'workspaceId' | 'role'>[],
+  { workspaceId, role }: Pick<Workspace, 'workspaceId' | 'role'>,
+): boolean {
+  return workspaces.some(
+    (other) =>
+      other.workspaceId !== workspaceId &&
+      (role !== 'owner' || other.role !== 'viewer'),
+  );
+}

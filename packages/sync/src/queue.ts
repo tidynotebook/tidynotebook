@@ -147,6 +147,11 @@ export type SyncNotice =
     }
   | { readonly kind: 'snapshot-restart'; readonly reason: string }
   | { readonly kind: 'snapshot-activated'; readonly count: number }
+  /**
+   * The server lost accepted work of `count` notes, for example after a restore
+   * from a backup. This device holds that work and sends it again.
+   */
+  | { readonly kind: 'work-returns'; readonly count: number }
   | { readonly kind: 'changes-applied'; readonly count: number }
   /**
    * A read of the feed came back empty, so this device holds every change
@@ -225,6 +230,12 @@ export type SyncContext = {
   readonly announce: (notice: SyncNotice) => void;
   /** Loads what the app knows about the notes of a day. */
   readonly dayNotes?: (() => Promise<DayNotes>) | undefined;
+  /**
+   * Present when the engine follows a server that can go back to an earlier
+   * state. `isUnchecked` stays until one pull asked for the accepted saves that
+   * the feed did not bring, and read the feed to its end.
+   */
+  readonly history?: { isUnchecked: boolean } | undefined;
 };
 
 /**
@@ -235,8 +246,11 @@ export type SyncContext = {
 export type PushOutcome =
   'done' | 'held' | 'deferred' | 'paused' | 'access-lost';
 
-/** `renamed` means that refused notes have a free name now and can go again. */
-type Submitted = PushOutcome | 'renamed';
+/**
+ * `changed` means that refused saves have a free name or another place now and
+ * can go again.
+ */
+type Submitted = PushOutcome | 'changed';
 
 /**
  * Brings the local accepted state up to date.
@@ -434,6 +448,26 @@ async function keepAsRecoveredNote(
 }
 
 /**
+ * What a read of the server did to a refused save. A restored server makes the
+ * device put its waiting saves on the state that the server has now, and such
+ * a save goes again.
+ */
+async function savedAfterPull(
+  local: LocalStore,
+  accountId: string,
+  workspaceId: string,
+  { input }: QueueEntry,
+  { history }: SyncContext,
+): Promise<'same' | 'done' | 'changed'> {
+  if (history === undefined) return 'same';
+  const now = (await local.pending(accountId, workspaceId)).find(
+    (entry) => entry.input.mutationId === input.mutationId,
+  );
+  if (now === undefined) return 'done';
+  return now.digest === null ? 'changed' : 'same';
+}
+
+/**
  * Recovers one queued mutation that the server refused with a stale head.
  *
  * The accepted state is read again first, because a refused precondition
@@ -466,6 +500,8 @@ async function recoverStaleHead(
 ): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
+  const after = await savedAfterPull(local, accountId, workspaceId, entry, ctx);
+  if (after !== 'same') return after;
   const files = refusedFiles(entry, problem);
   const tips = new Map<string, boolean>();
   for (const revision of entry.input.revisions)
@@ -670,7 +706,7 @@ export async function pushQueue(
             failures,
           );
     if (sent === 'done') break;
-    if (sent === 'renamed') {
+    if (sent === 'changed') {
       if (failures.tried.size > 0) pushed = 'held';
       continue;
     }
@@ -692,7 +728,7 @@ export async function pushQueue(
       entry,
       failures,
     );
-    if (sent === 'renamed') failures.tried.delete(entry.input.mutationId);
+    if (sent === 'changed') failures.tried.delete(entry.input.mutationId);
     else if (sent === 'held') pushed = 'held';
     else if (sent !== 'done') return sent;
   }
@@ -827,6 +863,47 @@ async function submitBatch(
 }
 
 /**
+ * Recovers one save that the server refused for the versions or the words that
+ * it names. `refused` means that the refusal stands.
+ */
+async function recoverGraph(
+  queue: Parameters<typeof settleSentBatches>[0],
+  pull: PullChanges,
+  entry: QueueEntry,
+  code: string,
+): Promise<Submitted | 'refused'> {
+  const { local, accountId, workspaceId, ctx, failures } = queue;
+  // The work builds on words that the server does not have. After a restore of
+  // the server, the read below puts the save on the words that it has.
+  const lacksWords =
+    ctx.history !== undefined && code === 'document_dependency_missing';
+  // The server refuses a revision that it holds already. A batch that it stored
+  // late can hold this one, and so can a request whose answer is lost.
+  if (code !== 'invalid_graph' && !lacksWords) return 'refused';
+  const after = lacksWords ? 'waits' : await settleSentBatches(queue, entry);
+  if (after === 'gone') return 'done';
+  const pulled = await pull();
+  if (pulled !== 'done') return pulled;
+  const read = await savedAfterPull(local, accountId, workspaceId, entry, ctx);
+  if (read !== 'same') return read;
+  if (lacksWords) return 'refused';
+  if (await settleByFeed(queue, entry)) return 'done';
+  // An editor can save on a lost version while the device follows the server.
+  if (
+    ctx.history !== undefined &&
+    (await local.followServedHead(
+      accountId,
+      workspaceId,
+      entry.input.mutationId,
+    ))
+  )
+    return 'changed';
+  return after === 'waits'
+    ? 'refused'
+    : keepFailed(local, accountId, ctx, entry, failures, after);
+}
+
+/**
  * Submits one entry under its own identity and acknowledges it exactly.
  *
  * An entry that already froze its digest is retried with the same body, so a
@@ -890,17 +967,8 @@ async function submitSingle(
     if (settled !== 'absent')
       return keepFailed(local, accountId, ctx, entry, failures, settled);
   }
-  // The server refuses a revision that it holds already. A batch that it stored
-  // late can hold this one, and so can a request whose answer is lost.
-  if (outcome.problem.code === 'invalid_graph') {
-    const after = await settleSentBatches(queue, entry);
-    if (after === 'gone') return 'done';
-    const pulled = await pull();
-    if (pulled !== 'done') return pulled;
-    if (await settleByFeed(queue, entry)) return 'done';
-    if (after !== 'waits')
-      return keepFailed(local, accountId, ctx, entry, failures, after);
-  }
+  const reread = await recoverGraph(queue, pull, entry, outcome.problem.code);
+  if (reread !== 'refused') return reread;
   // A purged file is gone on the server for good, so its queued mutation can
   // never apply. The store forgets the file, and it keeps the words that only
   // this device holds as one kept text, unless the person deleted the file here.
