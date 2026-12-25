@@ -60,8 +60,8 @@ function fakeStore(files: readonly FileRecord[]): WorkspaceStore & {
   const readOnly: boolean[] = [];
   const transaction = (actor: Actor): WorkspaceTransaction => ({
     readOnlyFolders: () => Promise.resolve([]),
-    addReadOnlyFolder: () => Promise.resolve(),
-    removeReadOnlyFolder: () => Promise.resolve(),
+    addReadOnlyFolders: () => Promise.resolve(),
+    removeReadOnlyFolders: () => Promise.resolve(),
     filesBelow: () => Promise.resolve(new Map()),
     tasks: () => {
       throw new Error('Unexpected task access.');

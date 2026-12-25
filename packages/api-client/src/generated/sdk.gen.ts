@@ -2373,7 +2373,7 @@ export const listReadOnlyFolders = <ThrowOnError extends boolean = false>(option
 /**
  * Mark a folder that apps can only read.
  *
- * Marks one folder and gives all marks after the change. A folder that has a mark keeps it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.
+ * Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.
  */
 export const addReadOnlyFolder = <ThrowOnError extends boolean = false>(options: Options<AddReadOnlyFolderData, ThrowOnError>): RequestResult<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError> => (options.client ?? client).post<AddReadOnlyFolderResponses, AddReadOnlyFolderErrors, ThrowOnError>({
     security: [{

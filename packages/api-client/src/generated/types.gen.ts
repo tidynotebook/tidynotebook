@@ -3216,7 +3216,7 @@ export type ReadOnlyFolder = {
      */
     path: string;
     /**
-     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder.
+     * The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed.
      */
     movedFrom: string | null;
 };
@@ -14945,7 +14945,7 @@ export type AddReadOnlyFolderErrors = {
      */
     404: ProblemDetails;
     /**
-     * The workspace has 100 marked folders. The code is read_only_folder_limit.
+     * People marked 100 or more folders in the workspace. The code is read_only_folder_limit.
      */
     409: ProblemDetails;
     /**

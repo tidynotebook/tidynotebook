@@ -8252,7 +8252,7 @@
       "post": {
         "operationId": "addReadOnlyFolder",
         "summary": "Mark a folder that apps can only read.",
-        "description": "Marks one folder and gives all marks after the change. A folder that has a mark keeps it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
+        "description": "Marks one folder and gives all marks after the change. A folder that a person marked keeps its mark. When notes move from a marked folder to a new one, the new folder gets a mark too, and the old folder keeps its mark until a person removes it. Each member who can write notes may do this, but only in the application, so an API key and a connected app are refused.",
         "tags": [
           "workspaces"
         ],
@@ -12504,7 +12504,7 @@
         }
       },
       "ReadOnlyFolderLimit": {
-        "description": "The workspace has 100 marked folders. The code is read_only_folder_limit.",
+        "description": "People marked 100 or more folders in the workspace. The code is read_only_folder_limit.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -20844,7 +20844,7 @@
               "null"
             ],
             "maxLength": 1024,
-            "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder."
+            "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
           }
         }
       },

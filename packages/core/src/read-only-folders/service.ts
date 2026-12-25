@@ -13,8 +13,8 @@ import { permitRead } from '../files/permit.ts';
 import type { WorkspaceStore, WorkspaceTransaction } from '../files/ports.ts';
 import {
   dropMark,
-  maxReadOnlyFolders,
   readOnlyFor,
+  setMark,
   type ReadOnlyFolder,
 } from '../files/read-only.ts';
 
@@ -54,22 +54,16 @@ function changeMarks(
   );
 }
 
-/** Marks a folder, or changes nothing when it has a mark. */
+/** Marks a folder, or changes nothing when a person already marked it. */
 export function addReadOnlyFolder(
   store: WorkspaceStore,
   actor: Actor,
   workspaceId: string,
   path: string,
 ): Promise<Result<readonly ReadOnlyFolder[]>> {
-  return changeMarks(store, actor, workspaceId, async (tx) => {
-    if (!isStoredFolderPath(path)) return fail('invalid_path');
-    const marks = await tx.readOnlyFolders();
-    if (marks.some((mark) => mark.path === path)) return ok(undefined);
-    const set = marks.filter(({ movedFrom }) => movedFrom === null);
-    if (set.length >= maxReadOnlyFolders) return fail('read_only_folder_limit');
-    await tx.addReadOnlyFolder({ path, movedFrom: null });
-    return ok(undefined);
-  });
+  return changeMarks(store, actor, workspaceId, async (tx) =>
+    isStoredFolderPath(path) ? setMark(tx, path) : fail('invalid_path'),
+  );
 }
 
 /** Removes the mark of a folder, or changes nothing when it has none. */

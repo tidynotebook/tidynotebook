@@ -3574,7 +3574,7 @@ export const sharedDefinitions: JsonSchema = {
         "null"
       ],
       "maxLength": 1024,
-      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or renamed the folder."
+      "description": "The marked folder that a note left when the mark followed it here, or null when a person set the mark or removed the one that it followed."
     },
     "Shared230": {
       "type": "integer",

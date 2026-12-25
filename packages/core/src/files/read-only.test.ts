@@ -5,9 +5,11 @@ import { verifyActor, type Actor } from '../identity/actor.ts';
 import type { HeadState } from './ports.ts';
 import {
   changedPaths,
+  dropMark,
   guardReadOnlyFolders,
   readOnlyFolderIn,
   readOnlyFor,
+  setMark,
   type ReadOnlyFolder,
   type ReadOnlyFolderRepository,
 } from './read-only.ts';
@@ -59,13 +61,14 @@ class Folders implements ReadOnlyFolderRepository {
     return Promise.resolve([...this.#marks.values()]);
   }
 
-  addReadOnlyFolder(folder: ReadOnlyFolder) {
-    this.#marks.set(folder.path, folder);
+  addReadOnlyFolders(folders: readonly ReadOnlyFolder[]) {
+    for (const folder of folders)
+      if (!this.#marks.has(folder.path)) this.#marks.set(folder.path, folder);
     return Promise.resolve();
   }
 
-  removeReadOnlyFolder(path: string) {
-    this.#marks.delete(path);
+  removeReadOnlyFolders(paths: readonly string[]) {
+    for (const path of paths) this.#marks.delete(path);
     return Promise.resolve();
   }
 
@@ -183,13 +186,13 @@ void test('one protected file refuses the changeset of an app', async () => {
   assert.equal(await folders.change(app, { 'b.md': 'c.md' }), undefined);
 });
 
-void test('the mark follows a renamed folder', async () => {
+void test('the mark follows a renamed folder, and the old name keeps it', async () => {
   const folders = new Folders(['Work'], ['Work/a.md', 'Work/deep/b.md']);
   await folders.change(person, {
     'Work/a.md': 'Job/a.md',
     'Work/deep/b.md': 'Job/deep/b.md',
   });
-  assert.deepEqual(folders.marked, ['Job']);
+  assert.deepEqual(folders.origins, { Work: null, Job: 'Work' });
 });
 
 void test('both folders have the mark between the parts of a rename', async () => {
@@ -207,7 +210,7 @@ void test('both folders have the mark between the parts of a rename', async () =
     'read_only_folder',
   );
   await folders.change(person, { 'Work/c.md': 'Job/c.md' });
-  assert.deepEqual(folders.marked, ['Job']);
+  assert.deepEqual(folders.marked, ['Job', 'Work']);
 });
 
 void test('the mark follows two renames in a row', async () => {
@@ -217,7 +220,7 @@ void test('the mark follows two renames in a row', async () => {
       'Work/a.md': `${name}/a.md`,
       'Work/b.md': `${name}/b.md`,
     });
-  assert.deepEqual(folders.marked, ['Office']);
+  assert.deepEqual(folders.marked, ['Office', 'Work']);
 });
 
 void test('the marks in a folder follow the rename of the folder above', async () => {
@@ -230,7 +233,12 @@ void test('the marks in a folder follow the rename of the folder above', async (
     'Work/private/b.md': 'Job/private/b.md',
     'Work/c.md': 'Job/c.md',
   });
-  assert.deepEqual(folders.marked, ['Job', 'Job/private']);
+  assert.deepEqual(folders.marked, [
+    'Job',
+    'Job/private',
+    'Work',
+    'Work/private',
+  ]);
 });
 
 void test('one note that goes to a new folder marks it and leaves the old mark', async () => {
@@ -310,7 +318,7 @@ void test('renames of a folder above do not collect marks', async () => {
       );
     const held = folders.marked;
     assert.ok(names.every((name) => held.includes(`S/${name}`)));
-    assert.ok(held.length <= 60, `${notes.join()}: ${String(held.length)}`);
+    assert.equal(held.length, 60, notes.join());
   }
 });
 
@@ -330,15 +338,92 @@ void test('a mark that followed a note stays while a note is in Trash', async ()
   assert.ok(folders.marked.includes('Job'));
 });
 
-void test('the mark of a renamed folder is as if a person set it', async () => {
-  const folders = new Folders(
-    ['Work'],
-    ['Work/a.md', 'Work/b.md', 'Work/c.md'],
+void test('notes that leave one by one do not open the folder that a person marked', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Work/b.md']);
+  await folders.change(person, { 'Work/a.md': 'Archive/a.md' });
+  await folders.change(person, { 'Work/b.md': 'Archive/b.md' });
+  assert.deepEqual(folders.marked, ['Archive', 'Work']);
+  assert.equal(
+    await folders.change(app, { new: 'Work/c.md' }),
+    'read_only_folder',
   );
-  await folders.change(person, { 'Work/c.md': 'Side/c.md' });
-  await folders.change(person, {
-    'Work/a.md': 'Job/a.md',
-    'Work/b.md': 'Job/b.md',
-  });
-  assert.deepEqual(folders.origins, { Job: null, Side: null });
+});
+
+void test('a person takes over a mark that followed a note', async () => {
+  const folders = new Folders(['Work'], ['Work/a.md', 'Shared/b.md']);
+  await folders.change(person, { 'Work/a.md': 'Job/a.md' });
+  assert.ok((await setMark(folders, 'Job')).ok);
+  assert.deepEqual(folders.origins, { Work: null, Job: null });
+  await folders.change(person, { 'Work/a.md': 'Shared/a.md' });
+  assert.deepEqual(folders.marked, ['Job', 'Work']);
+});
+
+void test('the limit holds for a person who takes over a mark', async () => {
+  const names = Array.from({ length: 100 }, (_, n) => `f${String(n)}`);
+  const folders = new Folders(names, ['f0/a.md']);
+  await folders.change(person, { 'f0/a.md': 'Job/a.md' });
+  const refused = await setMark(folders, 'Job');
+  assert.equal(
+    refused.ok ? undefined : refused.error.code,
+    'read_only_folder_limit',
+  );
+  assert.equal(folders.origins['Job'], 'f0');
+  await dropMark(folders, 'f1');
+  assert.ok((await setMark(folders, 'Job')).ok);
+});
+
+/** Numbers that look random and are the same in each run. */
+function numbersFrom(seed: number): (below: number) => number {
+  let state = seed;
+  return (below) => {
+    state = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
+    return (state >>> 8) % below;
+  };
+}
+
+void test('a folder that a person marked is not open to an app before a person removes the mark', async () => {
+  const places = ['', 'A/', 'B/', 'A/x/', 'B/x/', 'C/', 'D/x/'];
+  const names = ['A', 'B', 'A/x', 'B/x', 'C', 'D', 'D/x'];
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const next = numbersFrom(seed);
+    const pick = <T>(all: readonly T[]): T => {
+      const one = all[next(all.length)];
+      if (one === undefined) throw new Error('nothing to pick');
+      return one;
+    };
+    const files = Array.from({ length: 6 }, (_, n) => ({
+      id: `${pick(places)}${String(n)}.md`,
+      name: `${String(n)}.md`,
+    }));
+    const folders = new Folders(
+      [],
+      files.map(({ id }) => id),
+    );
+    const byPerson = new Set<string>();
+    for (let step = 0; step < 25; step += 1) {
+      const folder = pick(names);
+      const action = next(8);
+      if (action < 2) {
+        assert.ok((await setMark(folders, folder)).ok);
+        byPerson.add(folder);
+      } else if (action === 2) {
+        await dropMark(folders, folder);
+        byPerson.delete(folder);
+      } else {
+        const to = pick(places);
+        const some = files.filter(() => next(3) > 0);
+        const moves = some.map(({ id, name }): [string, string | null] => [
+          id,
+          action === 3 ? null : `${to}${name}`,
+        ]);
+        await folders.change(person, Object.fromEntries(moves));
+      }
+      for (const marked of byPerson)
+        assert.equal(
+          await folders.change(app, { new: `${marked}/new.md` }),
+          'read_only_folder',
+          `seed ${String(seed)}, step ${String(step)}, folder ${marked}`,
+        );
+    }
+  }
 });
