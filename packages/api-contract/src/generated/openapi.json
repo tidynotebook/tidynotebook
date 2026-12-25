@@ -13129,7 +13129,7 @@
         }
       },
       "Conflict": {
-        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
+        "description": "The change cannot be accepted next to the state that the workspace holds. The code names the reason: path_conflict for a path that another live file occupies, and mutation_reused for a mutation identity that was already used for another operation. A save of a note adds epoch_mismatch, which means that the note holds another generation of its document, so the device reads the current document before it saves again, and in_trash, which means that the note is in Trash and takes no new text until it is restored. The rename of a tag adds tag_rename_open, tag_rename_limit, tag_rename_newer and tags_unread.",
         "content": {
           "application/problem+json": {
             "schema": {
