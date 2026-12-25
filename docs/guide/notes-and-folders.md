@@ -35,7 +35,9 @@ instead.
 3. Drag your notes onto the folder.
 
 You can also use the menu of the note. Point at the note in the sidebar, select
-the button with three dots, and then select **Move to folder**.
+the button with three dots, and then select **Move to folder**. When you have
+more than eight folders, the last three folders that you moved something to show
+at the top, under **Recent**.
 
 An empty folder shows only on the device where you made it. When you put a
 note in it, it shows on all your devices.
