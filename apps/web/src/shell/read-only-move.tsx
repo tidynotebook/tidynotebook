@@ -21,9 +21,8 @@ import { noteMovesKey } from './note-moves-key.ts';
 // A part that did not load must not close the screen. The moves are kept, so
 // the next start of the app sends them.
 const nothing = () => ({ default: () => null });
-const noteMovePart = () => import('./note-move-messages.tsx');
 const NoteMoveMessages = lazy(() =>
-  noteMovePart().then(
+  import('./note-move-messages.tsx').then(
     (part) => ({ default: part.NoteMoveMessages }),
     nothing,
   ),
@@ -82,7 +81,7 @@ export function ReadOnlyMoves({
       }
       const before =
         signal.kind === 'notes-moved' ? started.get(signal.moves) : undefined;
-      void noteMovePart()
+      void import('./note-moves-kept.ts')
         .then(({ keepMove }) => {
           if (keepMove(accountId, signal, before))
             setNoteMoves((count) => count + 1);
