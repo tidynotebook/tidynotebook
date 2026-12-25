@@ -14,9 +14,16 @@ import {
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import { Button, Notice } from '@tidynotebook/ui';
+import { Button, Notice, Toast } from '@tidynotebook/ui';
 import { describeStorageFailure } from '../pwa/lifecycle.ts';
 import {
+  pageInput,
+  usableDuringUpdate,
+  watchTypedFields,
+  type PageInput,
+} from '../pwa/input-hold.ts';
+import {
+  closedTimeoutMs,
   closeForUpdate,
   currentUpdateRegistration,
   holdTabLock,
@@ -24,6 +31,7 @@ import {
   postUpdateMessage,
   runUpdate,
   UpdateFailedError,
+  updateFailureMessage,
   type TabLock,
 } from '../pwa/update.ts';
 import { startBrowserUpdateCheck } from '../pwa/update-check.ts';
@@ -90,6 +98,34 @@ function useWaitingUpdate(): boolean {
 const keptOpenMessage =
   'This tab could not store its text, so it stays open. Copy your text, then close the tab.';
 
+const reload = (): void => {
+  window.location.reload();
+};
+
+/** The page input for one update, which also states that the page is held. */
+function inputWith(setHeld: (held: boolean) => void): PageInput {
+  const input = pageInput();
+  return {
+    openWords: input.openWords,
+    hold: () => {
+      setHeld(true);
+      return input.hold();
+    },
+    release: () => {
+      setHeld(false);
+      input.release();
+    },
+  };
+}
+
+const reloadButton = (
+  <span {...usableDuringUpdate}>
+    <Button variant="secondary" size="compact" onClick={reload}>
+      Reload
+    </Button>
+  </span>
+);
+
 /**
  * Offers the waiting version, and closes this tab for an update of another.
  *
@@ -101,6 +137,9 @@ const keptOpenMessage =
  *
  * Every tab also listens for the update of another tab. It stores its text,
  * stops, closes its database, and then reloads when that update ends.
+ *
+ * A page that takes no input for an update says so in a toast, because the
+ * notice stands in the page that is held.
  */
 export function UpdateNotice({
   store,
@@ -120,9 +159,12 @@ export function UpdateNotice({
   const [problem, setProblem] = useState<string | null>(null);
   const [mustReload, setMustReload] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [closed, setClosed] = useState(false);
   const tabLock = useRef<TabLock | null>(null);
   const closedRef = useRef(false);
+  const settledRef = useRef(false);
   // The listener below lives as long as the tab, so it reads the current
   // callbacks through a ref instead of subscribing again on every render.
   const effects = useRef({ store, onFlushDrafts, onStopQueue });
@@ -137,26 +179,38 @@ export function UpdateNotice({
     };
   }, [store, ownerId]);
 
+  useEffect(watchTypedFields, []);
+
   useEffect(
     () =>
       listenForUpdates(ownerId, (message) => {
         if (message.type === 'NOTESAPP_UPDATE_SETTLED') {
-          if (closedRef.current) window.location.reload();
+          settledRef.current = true;
+          if (closedRef.current) reload();
           return;
         }
+        if (closedRef.current) return;
+        settledRef.current = false;
         const current = effects.current;
         void closeForUpdate({
+          input: inputWith(setClosing),
           flushDrafts: current.onFlushDrafts,
           stopQueue: current.onStopQueue,
           closeStore: () => current.store?.close() ?? Promise.resolve(),
           leave: () => tabLock.current?.leave(),
         }).then((outcome) => {
-          if (outcome === 'kept') {
-            setProblem(keptOpenMessage);
+          if (outcome !== 'closed') {
+            setProblem(
+              outcome === 'kept'
+                ? keptOpenMessage
+                : updateFailureMessage(outcome),
+            );
             return;
           }
           closedRef.current = true;
           setClosed(true);
+          if (settledRef.current) reload();
+          else setTimeout(reload, closedTimeoutMs);
         });
       }),
     [ownerId],
@@ -169,6 +223,7 @@ export function UpdateNotice({
       try {
         await runUpdate({
           registration: await currentUpdateRegistration(),
+          input: inputWith(setHeld),
           flushDrafts: onFlushDrafts,
           stopQueue: onStopQueue,
           closeStore: () => store?.close() ?? Promise.resolve(),
@@ -176,9 +231,7 @@ export function UpdateNotice({
           post: (message) => {
             postUpdateMessage(ownerId, message);
           },
-          reload: () => {
-            window.location.reload();
-          },
+          reload,
         });
       } catch (failure: unknown) {
         setBusy(false);
@@ -194,51 +247,48 @@ export function UpdateNotice({
     })();
   }, [store, ownerId, onFlushDrafts, onStopQueue]);
 
-  const reload = useCallback((): void => {
-    window.location.reload();
-  }, []);
-
-  if (closed)
-    return (
-      <Notice
-        tone="info"
-        message={`${productNameUnbroken} updates in another tab. This tab reloads when the update is done.`}
-      >
-        <Button variant="secondary" size="compact" onClick={reload}>
-          Reload
-        </Button>
-      </Notice>
-    );
-  if (mustReload && problem !== null)
-    return (
-      <Notice tone="problem" message={problem}>
-        <Button variant="secondary" size="compact" onClick={reload}>
-          Reload
-        </Button>
-      </Notice>
-    );
+  const toast = closing ? (
+    <Toast
+      message={`${productNameUnbroken} updates in another tab. This tab reloads when the update is done.`}
+    >
+      {closed && reloadButton}
+    </Toast>
+  ) : held && mustReload && problem !== null ? (
+    <Toast message={problem}>{reloadButton}</Toast>
+  ) : held ? (
+    <Toast
+      message={`${productNameUnbroken} updates now. You can type again in a moment.`}
+    />
+  ) : null;
+  const shown = mustReload ? null : problem;
   if (!waiting && !required)
-    return problem === null ? null : (
-      <Notice tone="problem" message={problem} />
+    return (
+      <>
+        {shown !== null && <Notice tone="problem" message={shown} />}
+        {toast}
+      </>
     );
   return (
-    <Notice
-      tone={problem === null ? 'info' : 'problem'}
-      message={
-        problem ??
-        (required
-          ? `A new version of ${productNameUnbroken} is needed to save to the server.`
-          : `A new version of ${productNameUnbroken} is ready.`)
-      }
-    >
-      <Button
-        variant="primary"
-        size="compact"
-        disabled={busy}
-        onClick={install}
+    <>
+      <Notice
+        tone={shown === null ? 'info' : 'problem'}
+        message={
+          shown ??
+          (required
+            ? `A new version of ${productNameUnbroken} is needed to save to the server.`
+            : `A new version of ${productNameUnbroken} is ready.`)
+        }
       >
-        {busy ? 'Updating' : 'Update now'}
-      </Button>
-    </Notice>
+        <Button
+          variant="primary"
+          size="compact"
+          disabled={busy}
+          onClick={install}
+        >
+          {busy ? 'Updating' : 'Update now'}
+        </Button>
+      </Notice>
+      {toast}
+    </>
   );
 }
