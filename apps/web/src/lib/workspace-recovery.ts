@@ -11,7 +11,15 @@ export type WorkspaceRecoveryNotice = {
 };
 
 const pending = new Map<string, Promise<WorkspaceRecoveryNotice | null>>();
+/** The workspaces that the person left in this tab. */
+const left = new Set<string>();
 const flushes = new Map<string, Set<() => Promise<void>>>();
+
+/** Notes that the person leaves a workspace. The result takes it back. */
+export function noteLeaving(workspaceId: string): () => void {
+  left.add(workspaceId);
+  return () => left.delete(workspaceId);
+}
 
 export function registerAccessFlush(
   workspaceId: string,
@@ -32,7 +40,10 @@ async function recoveryId(value: string): Promise<string> {
 }
 
 export function recoverWorkspaceAccess(
-  store: LocalStore,
+  store: Pick<
+    LocalStore,
+    'workspaceAccessCopies' | 'clearWorkspaceAccess' | 'listHeldPaths'
+  >,
   accountId: string,
   old: Workspace,
   remaining: readonly Workspace[],
@@ -52,7 +63,9 @@ export function recoverWorkspaceAccess(
       remaining.find((space) => space.personal && space.role !== 'viewer') ??
       remaining.find((space) => space.role !== 'viewer');
     const accessNotice = removed
-      ? `You no longer have access to ${old.name}.`
+      ? left.delete(old.workspaceId)
+        ? `You left ${old.name}.`
+        : `You no longer have access to ${old.name}.`
       : null;
     let notice: WorkspaceRecoveryNotice | null =
       accessNotice === null ? null : { message: accessNotice };

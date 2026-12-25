@@ -337,7 +337,7 @@ function TrashList({
           <EmptyState
             icon={emptyStateIcon(trashPageGlyph)}
             title="The trash is empty"
-            description="Notes and tasks stay here until you restore them or delete them for good."
+            description="Notes and tasks stay here until you restore them or delete them permanently."
           />
         ) : null
       }

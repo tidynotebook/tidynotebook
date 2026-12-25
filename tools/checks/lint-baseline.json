@@ -461,7 +461,7 @@
       "rule": "complexity",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 33
+      "size": 30
     },
     {
       "rule": "complexity",
@@ -473,13 +473,13 @@
       "rule": "max-lines",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "File",
-      "size": 949
+      "size": 944
     },
     {
       "rule": "max-lines-per-function",
       "file": "apps/web/src/features/accounts/workspace-members.tsx",
       "match": "function `InvitePeople`",
-      "size": 226
+      "size": 220
     },
     {
       "rule": "max-lines-per-function",
@@ -769,7 +769,7 @@
       "rule": "max-lines-per-function",
       "file": "apps/web/src/shell/workspaces.tsx",
       "match": "function `WorkspaceSwitcher`",
-      "size": 197
+      "size": 194
     },
     {
       "rule": "max-lines-per-function",
