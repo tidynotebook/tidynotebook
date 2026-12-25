@@ -46,6 +46,7 @@ export async function applyMoves(
   tellMove({ kind: 'notes-start', workspaceId, moves });
   try {
     await store.moveFiles(accountId, workspaceId, moves);
+    tellMove({ kind: 'notes-moved', workspaceId, moves });
     return null;
   } catch (failure: unknown) {
     return moveFailureMessage(moves, failure);

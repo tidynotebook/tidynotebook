@@ -137,9 +137,13 @@ note there. You can change everything as before.
   Your own script with an API key is refused too.
 - If you rename or move the folder in the app, the setting goes with it. The old
   name stays read-only too while a note of the folder is in **Trash**.
-- If you move one note from the folder into a new folder, the new folder is
-  read-only too, and a message tells you. Select **Undo** if agents can change
-  the new folder.
+- If you move a note from the folder, or from a folder below it, into a new
+  folder, the new folder is read-only too, and a message tells you. Select
+  **Undo** to let agents change the new folder.
+- If you move a note into a folder that already holds notes, or out of all
+  folders, agents can change the note. A message tells you.
+- The message comes when the server has the move. If you move a note offline, it
+  comes after the connection is back.
 - The app needs a connection to give the setting to the new name. Until then,
   agents can change notes under the new name. If you close the app before that,
   it continues the next time that you open the workspace on the same device. If
@@ -159,8 +163,8 @@ note there. You can change everything as before.
   another note.
 
 To see all read-only folders of a workspace, open **Settings**, then **API keys
-and apps**, and look below **Read-only folders**. Select **Remove** to let agents
-change the notes of a folder again.
+and apps**, and look below **Read-only folders**. To let agents change the notes
+of a folder again, select **Remove** and then **Remove** in the question.
 
 ## See what an agent changed
 

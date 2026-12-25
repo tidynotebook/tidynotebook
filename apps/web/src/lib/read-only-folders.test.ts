@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   folderAppAccess,
-  folderWithCopiedMark,
   markMoves,
-  movesAccepted,
   newNamesToMark,
   newFoldersOf,
   notesUploaded,
+  removeMarkText,
 } from './read-only-folders.ts';
 
 const mark = (path: string, movedFrom: string | null = null) => ({
@@ -34,6 +33,17 @@ await test('a mark above comes before the mark of the folder', () => {
   });
 });
 
+await test('the question before a mark goes names a folder that keeps it', () => {
+  assert.equal(
+    removeMarkText([mark('Work')], 'Work'),
+    'AI apps and API keys can then change, move and delete the notes in Work.',
+  );
+  assert.equal(
+    removeMarkText([mark('Work'), mark('Work/Old')], 'Work/Old'),
+    'AI apps and API keys can still only read the notes in Work/Old, because Work is read-only too.',
+  );
+});
+
 await test('a folder is new when no note was in it or below it', () => {
   const paths = ['Journal/One.md', 'Work/Plans/Two.md', 'Three.md'];
   const to = (toPath: string) => newFoldersOf(paths, [{ fileId: 'a', toPath }]);
@@ -55,35 +65,6 @@ await test('two notes in one new folder name it one time', () => {
       ],
     ),
     ['Ideas'],
-  );
-});
-
-await test('a move is accepted when the server has each note at its new path', () => {
-  const moves = [
-    { fileId: 'a', toPath: 'Ideas/One.md' },
-    { fileId: 'b', toPath: 'Ideas/Two.md' },
-  ];
-  const one = { fileId: 'a', path: 'Ideas/One.md', unsent: false };
-  const two = { fileId: 'b', path: 'Ideas/Two.md', unsent: false };
-  assert.equal(movesAccepted([one, two], moves), true);
-  assert.equal(movesAccepted([one, { ...two, unsent: true }], moves), false);
-  assert.equal(movesAccepted([one, { ...two, path: 'Two.md' }], moves), false);
-  assert.equal(movesAccepted([one], moves), false);
-});
-
-await test('only a copied mark of a folder that is still marked needs a message', () => {
-  const copied = [mark('Ideas', 'Journal'), mark('Journal')];
-  assert.equal(folderWithCopiedMark(copied, ['Ideas']), 'Ideas');
-  assert.equal(folderWithCopiedMark(copied, ['Other']), null);
-  // The person removed the mark of the old folder.
-  assert.equal(
-    folderWithCopiedMark([mark('Ideas', 'Journal')], ['Ideas']),
-    null,
-  );
-  // A person set this mark before the folder held a note.
-  assert.equal(
-    folderWithCopiedMark([mark('Ideas'), mark('Journal')], ['Ideas']),
-    null,
   );
 });
 

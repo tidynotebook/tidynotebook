@@ -12,8 +12,8 @@
  * notes, so no note is without a mark between two changesets.
  *
  * The server cannot tell a rename from notes that a person moves to another
- * folder, so the old folder keeps its mark. Only a person removes a mark that a
- * person set.
+ * folder, so the old folder keeps its mark, and each folder that held no note
+ * before gets one. Only a person removes a mark that a person set.
  */
 import { actsAsApp, type Actor } from '../identity/actor.ts';
 import { fail, ok, type Result } from './model.ts';
@@ -116,12 +116,42 @@ export function changedPaths(
   return [...paths].map(([fileId, all]) => ({ fileId, paths: all }));
 }
 
+/** The new path of a note that leaves a marked folder. */
+type NewPlace = {
+  readonly path: string;
+  /** The folders that can take the mark, the highest one first. */
+  readonly folders: readonly string[];
+};
+
 /** A marked folder that notes leave, and where they go. */
 type Departure = {
   readonly from: ReadOnlyFolder;
-  /** Each folder that took the place of the marked one in a new path. */
-  readonly to: ReadonlySet<string>;
+  readonly to: readonly NewPlace[];
 };
+
+/**
+ * The folders of a new path that can be the new name of a folder that held the
+ * note, the highest one first.
+ *
+ * The last folders that have the same names in both paths moved with the note.
+ * The folder above them has the new name, and the next notes of a rename arrive
+ * there. The name of the marked folder is not one of the same names.
+ */
+function newNames(
+  marked: string,
+  oldPath: string,
+  newPath: string,
+): readonly string[] {
+  const below = oldPath.split('/').slice(marked.split('/').length, -1);
+  const folders = newPath.split('/').slice(0, -1);
+  let same = 0;
+  while (same < below.length && below.at(-1 - same) === folders.at(-1 - same))
+    same += 1;
+  const first = Math.max(folders.length - same, 1);
+  return folders
+    .map((_, index) => folders.slice(0, index + 1).join('/'))
+    .slice(first - 1);
+}
 
 function departures(
   marks: readonly ReadOnlyFolder[],
@@ -130,18 +160,14 @@ function departures(
 ): readonly Departure[] {
   const tips = new Map(revisions.map((tip) => [tip.fileId, tip]));
   return marks.flatMap((from) => {
-    const to = new Set<string>();
-    let left = false;
+    const to: NewPlace[] = [];
     for (const [fileId, { path, deleted }] of tips) {
       const old = heads.get(fileId)?.path;
       if (old === undefined || !isBelow(from.path, old)) continue;
       if (deleted || isBelow(from.path, path)) continue;
-      left = true;
-      const tail = old.slice(from.path.length);
-      const folder = path.endsWith(tail) ? path.slice(0, -tail.length) : '';
-      if (folder !== '') to.add(folder);
+      to.push({ path, folders: newNames(from.path, old, path) });
     }
-    return left ? [{ from, to }] : [];
+    return to.length > 0 ? [{ from, to }] : [];
   });
 }
 
@@ -185,20 +211,33 @@ export async function guardReadOnlyFolders(
   const followed = leaving.filter(({ from }) => from.movedFrom !== null);
   const before = await tx.filesBelow([
     ...new Set([
-      ...leaving.flatMap(({ to }) => [...to]).filter((path) => !held.has(path)),
+      ...leaving
+        .flatMap(({ to }) => to.flatMap(({ folders }) => folders))
+        .filter((path) => !held.has(path)),
       ...followed.map(({ from }) => from.path),
     ]),
   ]);
 
   const added: ReadOnlyFolder[] = [];
-  for (const { from, to } of leaving)
-    for (const path of to) {
-      if (held.has(path) || before.get(path)?.live !== 0) continue;
-      held.add(path);
-      added.push({ path, movedFrom: from.movedFrom ?? from.path });
+  for (const { from, to } of leaving) {
+    const origin = from.movedFrom ?? from.path;
+    for (const { path, folders } of to) {
+      if (held.has(origin) && isBelow(origin, path)) continue;
+      const taken = folders.find(
+        (folder) => held.has(folder) || before.get(folder)?.live === 0,
+      );
+      if (taken === undefined || held.has(taken)) continue;
+      held.add(taken);
+      added.push({ path: taken, movedFrom: origin });
     }
+  }
   // No person set a mark that followed a note, so it goes with the last file.
+  // It stays when a file goes to a place with no mark: the application compares
+  // the two places to tell the person that apps can change the file now.
   const emptied = followed
+    .filter(({ to }) =>
+      to.every(({ path }) => [...held].some((folder) => isBelow(folder, path))),
+    )
     .map(({ from }) => from.path)
     .filter(
       (path) =>

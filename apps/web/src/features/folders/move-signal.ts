@@ -7,10 +7,14 @@
 import type { PathMove } from '../../lib/folder-moves.ts';
 import type { FolderMove } from '../../lib/read-only-folders.ts';
 
-export type MoveSignal = { readonly workspaceId: string } & (
-  | { readonly kind: 'notes-start'; readonly moves: readonly PathMove[] }
-  | { readonly kind: 'folder-moved'; readonly folder: FolderMove }
-);
+export type MoveSignal = { readonly workspaceId: string } &
+  /** The notes still have their former paths, and the move can fail. */
+  (
+    | { readonly kind: 'notes-start'; readonly moves: readonly PathMove[] }
+    /** The same moves, which this device has now. */
+    | { readonly kind: 'notes-moved'; readonly moves: readonly PathMove[] }
+    | { readonly kind: 'folder-moved'; readonly folder: FolderMove }
+  );
 
 const listeners = new Set<(signal: MoveSignal) => void>();
 
