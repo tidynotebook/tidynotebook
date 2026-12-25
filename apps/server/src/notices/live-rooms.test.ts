@@ -8,6 +8,7 @@ import type { CollaborationStore } from '@tidynotebook/core';
 import {
   createDocumentService,
   decodeNoteSync,
+  encodeNoteAwareness,
   encodeNoteSync,
   updateActors,
 } from '@tidynotebook/storage-server';
@@ -121,6 +122,13 @@ function openRooms(options: { readonly liveLoad?: number } = {}) {
           clientId,
           roomId: accountId,
         }),
+      show: (clientId: number) =>
+        rooms.handle(connection, 'sendNoteAwareness', {
+          roomId: accountId,
+          payload: Buffer.from(
+            encodeNoteAwareness([{ clientId, clock: 1, state: {} }]),
+          ).toString('base64'),
+        }),
       write: (update: Uint8Array) =>
         rooms.handle(connection, 'sendNoteSync', {
           roomId: accountId,
@@ -194,6 +202,20 @@ await test('a connection that ends while it joins leaves no member', async () =>
   const back = connect();
   await back.join();
   assert.deepEqual(back.sent, ['noteJoined']);
+});
+
+await test('each join of a page gets the cursors of the others', async () => {
+  const { connect } = openRooms();
+  const other = connect('other');
+  await other.join(8);
+  await other.show(8);
+  const page = connect();
+  await page.join();
+  assert.deepEqual(page.sent, ['noteJoined', 'noteAwareness']);
+  // A page that had no connection for a moment joins on the same socket.
+  await page.join();
+  assert.deepEqual(page.sent.slice(2), ['noteJoined', 'noteAwareness']);
+  assert.deepEqual(other.sent, ['noteJoined']);
 });
 
 await test('a join that ends in a room with members leaves only them', async () => {

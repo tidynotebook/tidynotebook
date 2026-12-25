@@ -21,6 +21,7 @@ import {
   pendingUpdatesPassBound,
   readDocumentRow,
   readStoredDocumentRow,
+  refuseMissing,
   refuseOtherGeneration,
   writeDocumentRow,
   writeVersionedRow,
@@ -517,7 +518,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
                   key,
                   frozen.text,
                   noteExists,
-                  source.epoch,
+                  source,
                 )
               : await foldTextIntoDocument(
                   tables,
@@ -731,13 +732,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           [tables.documents, tables.documentUpdates, tables.acceptedFiles],
           async (): Promise<void> => {
             const row = await readStoredDocumentRow(tables, key);
-            // The document left this device, for example at a sign-out in
-            // another tab, and a key must not bring it back.
-            if (row === null)
-              throw new LocalStorageError(
-                'stale',
-                'this device does not hold the document of this note',
-              );
+            refuseMissing(row);
             // Work that builds on another generation would name items that
             // the stored document lacks, and every read of the note would
             // meet it.
@@ -763,6 +758,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
       epoch: number,
       update: Uint8Array,
       isOwn = false,
+      wasStored = false,
     ): Promise<NoteDocument> {
       const key = { serverOrigin, accountId, workspaceId, fileId };
       const merged = await guard('writing the document of a note', () =>
@@ -772,6 +768,7 @@ export function createVersionsSlice(ctx: LocalStoreContext): VersionsSlice {
           // A peer can write against our live text before a checkpoint folds it.
           async () => {
             const row = await readDocumentRow(tables, key);
+            if (wasStored) refuseMissing(row);
             return mergeWork(key, epoch, update, row, isOwn);
           },
         ),

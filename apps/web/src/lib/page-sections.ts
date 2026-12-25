@@ -30,7 +30,6 @@ export const settingsSections = [
   { key: 'members', id: 'members-heading', title: 'Members' },
   { key: 'daily-notes', id: 'daily-notes-heading', title: 'Daily notes' },
   { key: 'templates', id: 'templates-heading', title: 'Templates' },
-  { key: 'offline', id: 'offline-heading', title: 'Offline' },
   { key: 'export', id: 'export-heading', title: 'Export' },
   { key: 'import', id: 'import-heading', title: 'Import' },
   { key: 'profile', id: 'profile-heading', title: 'Profile' },
@@ -81,7 +80,7 @@ export const settingsGroups: readonly {
   },
   { title: 'Writing', keys: ['spelling'] },
   { title: 'Workspace', keys: ['members', 'daily-notes', 'templates'] },
-  { title: 'Data', keys: ['offline', 'export', 'import'] },
+  { title: 'Data', keys: ['export', 'import'] },
   {
     title: 'Account',
     keys: [
