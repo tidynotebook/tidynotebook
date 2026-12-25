@@ -1,5 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { PublicationScope } from '@tidynotebook/core';
+import { deferredDialog } from '@tidynotebook/ui';
+import { ExportFolderDialog } from '../features/export/export-folder-dialog-entry.tsx';
 import {
   MoveItemsDialog,
   NewFolderDialog,
@@ -22,9 +24,12 @@ const StartNoteDialog = lazy(async () => ({
   default: (await import('./start-note-dialog.tsx')).StartNoteDialog,
 }));
 
-const RenameSearchDialog = lazy(async () => ({
-  default: (await import('./rename-search-dialog.tsx')).RenameSearchDialog,
-}));
+const RenameSearchDialog = deferredDialog(
+  async () => ({
+    default: (await import('./rename-search-dialog.tsx')).RenameSearchDialog,
+  }),
+  'Rename the saved search',
+);
 
 /**
  * The one dialog that the frame shows.
@@ -42,7 +47,10 @@ export type FrameDialog =
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
   | { readonly kind: 'rename-search'; readonly search: SavedSearch }
-  | { readonly kind: 'app-access'; readonly folder: string }
+  | {
+      readonly kind: 'app-access' | 'export-folder';
+      readonly folder: string;
+    }
   | {
       readonly kind: 'import';
       /** The folder that receives the files. */
@@ -56,6 +64,37 @@ export type FrameDialog =
       /** Gives the focus back to the tree, when the tree asked. */
       readonly returnFocus?: () => void;
     };
+
+/** The dialog of one folder of the tree. */
+function FolderDialog({
+  frame,
+}: {
+  readonly frame: ShellFrameModel;
+}): ReactNode {
+  const { workspaceId, dialog, closeDialog } = frame;
+  if (dialog?.kind === 'app-access')
+    return (
+      <ReadOnlyFolderDialog
+        open
+        onClose={() => closeDialog('app-access')}
+        workspaceId={workspaceId}
+        folder={dialog.folder}
+      />
+    );
+  if (dialog?.kind === 'export-folder')
+    return (
+      <ExportFolderDialog
+        open
+        onClose={() => closeDialog('export-folder')}
+        store={frame.store}
+        accountId={frame.accountId}
+        workspaceId={workspaceId}
+        folder={dialog.folder}
+        notes={frame.files.notes}
+      />
+    );
+  return null;
+}
 
 export function FrameDialogs({
   frame,
@@ -127,12 +166,11 @@ export function FrameDialogs({
         </Suspense>
       )}
       {dialog?.kind === 'rename-search' && (
-        <Suspense fallback={null}>
-          <RenameSearchDialog
-            search={dialog.search}
-            onClose={() => closeDialog('rename-search')}
-          />
-        </Suspense>
+        <RenameSearchDialog
+          open
+          search={dialog.search}
+          onClose={() => closeDialog('rename-search')}
+        />
       )}
       {dialog?.kind === 'publish' && (
         <Suspense fallback={null}>
@@ -145,14 +183,7 @@ export function FrameDialogs({
           />
         </Suspense>
       )}
-      {dialog?.kind === 'app-access' && (
-        <ReadOnlyFolderDialog
-          open
-          onClose={() => closeDialog('app-access')}
-          workspaceId={workspaceId}
-          folder={dialog.folder}
-        />
-      )}
+      <FolderDialog frame={frame} />
       {dialog?.kind === 'move' && frame.accountId !== null && (
         <MoveItemsDialog
           open

@@ -18,7 +18,7 @@ server possibly cannot send email.
 
 ## An invite does not work
 
-If you see **This invite no longer works**, the invite is too old, someone
+If you see **This invitation no longer works**, the invite is too old, someone
 stopped it, or you already used it. Ask the person who invited you to send a new
 one.
 

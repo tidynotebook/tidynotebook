@@ -169,8 +169,10 @@ and the comments of the note, or the address of another note. A picture of
 another website is a link. A diagram shows its source. The file takes 15 MB of
 pictures, and a message tells you when a picture is not in the file.
 
-A picture keeps the data that the camera wrote in it, which can include the
-place where you took it. This is true for each export, and for a shared file.
+A camera writes data in a picture, such as the place, the date and its own name.
+The HTML file, a shared file and a note printed with **Print note** do not have
+this data. The print command of the browser can keep it. The zip file of an
+export is your own copy, so its pictures keep it.
 
 ## Share a note with another app
 
@@ -181,6 +183,21 @@ Open the note, select **Note actions**, and then select **Share…**. Select
 You see **Share…** only if your browser has a share window. Most phones have
 one. To give a person a link in place of a copy, [publish the
 note](published-links.md).
+
+## Export one folder
+
+In the sidebar, open the menu of the folder and select **Export as ZIP**. Keep
+the window open until your browser saves the file.
+
+The zip file has the notes of the folder and of the folders in it, and the
+pictures that these notes show. The notes keep their place, so the links between
+them work after you unpack the file. A link to a note in a different folder does
+not open. To-dos with a date or a reminder are not in this file. For these,
+export all your notes.
+
+If a note or a picture does not load, the app tells you before you save the file.
+A folder can have up to 250 MB. An import of the zip file puts the notes and the
+pictures back in the same folders.
 
 ## Export all your notes
 

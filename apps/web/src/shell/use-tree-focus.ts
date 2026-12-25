@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { focusRingShows, showFocusRing } from '@tidynotebook/ui';
 import { placeAfterChange } from '../lib/tree-navigation.ts';
 
 /** The focus of the tree, which stays in it when a row leaves. */
@@ -8,6 +9,7 @@ export function useTreeFocus({
   elements,
   reveal,
   focusKey,
+  openKey,
   place,
 }: {
   readonly order: readonly string[];
@@ -16,12 +18,16 @@ export function useTreeFocus({
   readonly reveal: (index: number) => void;
   /** The row that had the focus last. */
   readonly focusKey: string | null;
+  /** The row of the open note. */
+  readonly openKey: string | null;
   readonly place: (key: string | null) => void;
 }) {
   const waiting = useRef<{
     readonly key: string;
     /** The tree is scrolled to the place of the row already. */
     readonly revealed: boolean;
+    /** The focus ring showed before, so it shows on this row also. */
+    readonly ring: boolean;
   } | null>(null);
   // The row element that has the focus, so the commit that removes it knows
   // that the focus fell to the page with it, and the order of the rows that
@@ -35,24 +41,26 @@ export function useTreeFocus({
   // window and not at its place, so a scroll to the element would go back.
   useLayoutEffect(() => {
     if (waiting.current === null) return;
-    const { key, revealed } = waiting.current;
+    const { key, revealed, ring } = waiting.current;
     const element = elements.current.get(key);
     if (element === undefined) return;
     waiting.current = null;
     element.focus({ preventScroll: revealed });
+    if (ring) showFocusRing();
   });
 
   /** Moves the focus to one row, and brings it into the window first. */
-  function focusRow(key: string): void {
+  function focusRow(key: string, ring = false): void {
     place(key);
     const element = elements.current.get(key);
     if (element !== undefined) {
       element.focus();
+      if (ring) showFocusRing();
       return;
     }
     const index = indexByKey.get(key);
     if (index === undefined) return;
-    waiting.current = { key, revealed: true };
+    waiting.current = { key, revealed: true, ring };
     reveal(index);
   }
 
@@ -78,8 +86,21 @@ export function useTreeFocus({
       key: focusKey,
       focusFell,
     });
-    if (next.focus && next.key !== null) focusRow(next.key);
+    if (next.focus && next.key !== null) focusRow(next.key, focusRingShows());
     else if (next.key !== focusKey) place(next.key);
+  });
+
+  // The place of the tree goes along when the search or the Back button opens
+  // another note, so the keys do not act on the note that left the screen.
+  const followed = useRef(openKey);
+  useLayoutEffect(() => {
+    const left = followed.current;
+    if (openKey === null || openKey === left || !indexByKey.has(openKey))
+      return;
+    followed.current = openKey;
+    if (focusKey === null || focusKey !== left) return;
+    if (focused.current === null) place(openKey);
+    else focusRow(openKey);
   });
 
   // A dialog that the tree opened, such as Move to folder, can take away the
@@ -90,10 +111,10 @@ export function useTreeFocus({
     if (focusKey !== null) focusRow(focusKey);
   };
   return {
-    focusRow,
+    focusRow: (key: string): void => focusRow(key),
     /** Gives the focus to a row that the next render shows. */
     focusWhenShown: (key: string): void => {
-      waiting.current = { key, revealed: false };
+      waiting.current = { key, revealed: false, ring: false };
       focusRow(key);
     },
     returnFocus: useCallback((): void => takeBack.current(), []),

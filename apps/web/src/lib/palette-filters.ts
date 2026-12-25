@@ -72,15 +72,15 @@ function foldersOf(notes: readonly PaletteNote[]): readonly Value[] {
 }
 
 const contentDetails = {
-  task: 'Notes with a to-do',
+  task: 'Notes with a checkbox',
   link: 'Notes with a link',
   image: 'Notes with an image',
   tag: 'Notes with a tag',
 } as const;
 
 const stateDetails = {
-  todo: 'Notes with an open to-do',
-  done: 'Notes whose to-dos are all done',
+  todo: 'Notes with an open checkbox',
+  done: 'Notes with all checkboxes checked',
 } as const;
 
 function daysOf(name: 'before' | 'after', now: number): readonly Value[] {
@@ -242,10 +242,14 @@ export const filterPick: PalettePick = {
     choices: [
       { id: 'in:', label: 'Notes in a folder', detail: 'in:' },
       { id: 'tag:', label: 'Notes with a tag', detail: 'tag:' },
-      { id: 'is:', label: 'Notes with open or finished to-dos', detail: 'is:' },
+      {
+        id: 'is:',
+        label: 'Notes with open or checked checkboxes',
+        detail: 'is:',
+      },
       {
         id: 'has:',
-        label: 'Notes with a to-do, a link or an image',
+        label: 'Notes with a checkbox, a link or an image',
         detail: 'has:',
       },
       { id: 'after:', label: 'Notes changed since a day', detail: 'after:' },
