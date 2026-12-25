@@ -72,8 +72,12 @@ use these actions in the search.
 
 A fold changes only what you see on this device. The text of the note stays the
 same, and a print, a copy and a published page have all of it. A section opens by
-itself when a search result, your cursor or a change goes into it. All sections
-are open again when you open the note the next time.
+itself when a search result, your cursor or your own change goes into it. When
+another person or an app changes the hidden text, the section stays closed.
+
+When you delete a selection that has a closed section in it, the section only
+opens. Delete again to remove it. If you select the whole note, one time is
+sufficient. All sections are open again when you open the note the next time.
 
 ## Add a picture
 

@@ -4,9 +4,13 @@
  *
  * A fold is a view on this device. It never changes the text, so a copy, a
  * print and a published page have all of it. A fold opens by itself when a
- * selection, a search result or a change of any person goes into it.
+ * selection, a search result or a change of this person goes into it.
  */
-import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
+import {
+  ensureSyntaxTree,
+  syntaxTree,
+  syntaxTreeAvailable,
+} from '@codemirror/language';
 import {
   EditorSelection,
   EditorState,
@@ -29,6 +33,7 @@ import {
 } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { focusOutline } from '@tidynotebook/ui';
+import { isRemoteTransaction } from './document-binding.ts';
 import { headingLevel } from './heading-text.ts';
 import type { PreviewRange } from './live-preview/canvas.ts';
 
@@ -54,7 +59,9 @@ class FoldMark extends WidgetType {
       event.preventDefault();
     });
     mark.addEventListener('click', () => {
+      const hasFocus = mark.ownerDocument.activeElement === mark;
       showHiddenText(view, view.posAtDOM(mark) + 1);
+      if (hasFocus) view.focus();
     });
     return mark;
   }
@@ -64,75 +71,147 @@ class FoldMark extends WidgetType {
   }
 }
 
-const folded = Decoration.replace({ widget: new FoldMark() });
+/** The hidden text of a section, and the level of its heading. */
+export type FoldedSection = PreviewRange & { readonly level: number };
 
-const fold = StateEffect.define<readonly PreviewRange[]>();
+/** One decoration for each level, so a fold knows the level of its heading. */
+const folded = [1, 2, 3, 4, 5, 6].map(() =>
+  Decoration.replace({ widget: new FoldMark() }),
+);
+
+const fold = StateEffect.define<readonly FoldedSection[]>();
 const unfold = StateEffect.define<(range: PreviewRange) => boolean>();
 
-/** The folds that `keep` accepts. */
-function withFolds(
-  folds: DecorationSet,
-  keep: (range: PreviewRange) => boolean,
-): DecorationSet {
-  return folds.update({ filter: (from, to) => keep({ from, to }) });
+/** Whether a fold hides the place. The end of its heading is in view. */
+const hides = ({ from, to }: PreviewRange, position: number): boolean =>
+  position > from && position <= to;
+
+function foldsIn(folds: DecorationSet): readonly FoldedSection[] {
+  const found: FoldedSection[] = [];
+  for (const cursor = folds.iter(); cursor.value !== null; cursor.next())
+    found.push({
+      from: cursor.from,
+      to: cursor.to,
+      level: folded.indexOf(cursor.value) + 1,
+    });
+  return found.sort((a, b) => a.from - b.from);
+}
+
+function foldSet(folds: readonly FoldedSection[]): DecorationSet {
+  return Decoration.set(
+    folds.flatMap(
+      ({ from, to, level }) => folded[level - 1]?.range(from, to) ?? [],
+    ),
+    true,
+  );
 }
 
 const headingLine = /^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$)/;
 
 /**
- * The folds after a change. Each change that touches the hidden text or its
- * edges opens the fold, except more words at the end of the heading.
+ * One fold after a change, or nothing when the change opens it.
+ *
+ * A change of this person that touches the hidden text or its edges opens the
+ * fold, except more words at the end of the heading. A change of another person
+ * inside the hidden text keeps it closed, so a person can close a section while
+ * somebody works in it. The fold then hides the new text of the section too.
  */
-function afterChange(
-  folds: DecorationSet,
-  { changes, newDoc }: Transaction,
-): DecorationSet {
-  let open = folds;
+function foldAfter(
+  section: FoldedSection,
+  transaction: Transaction,
+): readonly FoldedSection[] {
+  const { changes, newDoc, state } = transaction;
+  const isRemote = isRemoteTransaction(transaction);
+  let opens = false;
+  let isTouched = false;
   changes.iterChangedRanges((from, to, newFrom, newTo) => {
-    open = withFolds(open, (range) => {
-      if (to < range.from || from > range.to) return true;
-      return to === range.from && newDoc.lineAt(newFrom).to >= newTo;
-    });
+    if (to < section.from || from > section.to) return;
+    if (to === section.from && newDoc.lineAt(newFrom).to >= newTo) return;
+    isTouched = true;
+    opens ||= !isRemote || from <= section.from || to > section.to;
   });
-  return withFolds(open.map(changes), ({ from }) =>
-    headingLine.test(newDoc.lineAt(from).text),
-  );
+  if (opens) return [];
+  const from = newDoc.lineAt(changes.mapPos(section.from, -1)).to;
+  let to = changes.mapPos(section.to, isTouched ? 1 : -1);
+  if (isTouched) {
+    const below = syntaxTreeAvailable(state, to)
+      ? sectionOnLine(state, from)
+      : null;
+    if (below === null) return [];
+    to = Math.min(to, below.to);
+  }
+  return to > from ? [{ ...section, from, to }] : [];
+}
+
+/** Whether the line of a fold is a heading of the same level as before. */
+function isHeadingStill(
+  state: EditorState,
+  { from, level }: FoldedSection,
+): boolean {
+  if (!syntaxTreeAvailable(state, from))
+    return headingLine.test(state.doc.lineAt(from).text);
+  const heading = headingOnLine(state, from);
+  return heading !== null && headingLevel(heading.name) === level;
 }
 
 const headingFolds = StateField.define<DecorationSet>({
   create: () => Decoration.none,
-  update(folds, transaction) {
-    let next = folds;
-    if (transaction.docChanged) next = afterChange(next, transaction);
-    for (const effect of transaction.effects)
-      if (effect.is(unfold)) next = withFolds(next, (at) => !effect.value(at));
-      else if (effect.is(fold))
-        next = next.update({
-          add: effect.value.map(({ from, to }) => folded.range(from, to)),
-          sort: true,
-        });
-    if (transaction.selection === undefined || next.size === 0) return next;
+  update(value, transaction) {
+    const { docChanged, effects, selection, startState, state } = transaction;
+    const isParsed =
+      value.size > 0 && syntaxTree(state) !== syntaxTree(startState);
+    if (
+      !docChanged &&
+      !isParsed &&
+      selection === undefined &&
+      !effects.some((effect) => effect.is(fold) || effect.is(unfold))
+    )
+      return value;
+    const old = foldsIn(value);
+    let folds = docChanged
+      ? old.flatMap((section) => foldAfter(section, transaction))
+      : old;
+    for (const effect of effects)
+      if (effect.is(unfold)) folds = folds.filter((at) => !effect.value(at));
+      else if (effect.is(fold)) folds = [...folds, ...effect.value];
+    if (docChanged || isParsed)
+      folds = folds.filter((section) => isHeadingStill(state, section));
     // A selection from before a fold to after it keeps the fold closed, and it
     // has all the hidden text.
-    const ends = transaction.selection.ranges.flatMap((range) => [
+    const ends = (selection?.ranges ?? []).flatMap((range) => [
       range.anchor,
       range.head,
     ]);
-    return withFolds(
-      next,
+    folds = folds.filter(
       ({ from, to }) => !ends.some((end) => end > from && end < to),
     );
+    return !docChanged &&
+      folds.length === old.length &&
+      folds.every((section, index) => section === old[index])
+      ? value
+      : foldSet(folds);
   },
   provide: (field) => EditorView.decorations.from(field),
 });
 
 /** The folds of a note, from its start to its end. */
-export function foldsOf(state: EditorState): readonly PreviewRange[] {
-  const found: PreviewRange[] = [];
-  state
-    .field(headingFolds, false)
-    ?.between(0, state.doc.length, (from, to) => void found.push({ from, to }));
-  return found.sort((a, b) => a.from - b.from);
+export function foldsOf(state: EditorState): readonly FoldedSection[] {
+  return foldsIn(state.field(headingFolds, false) ?? Decoration.none);
+}
+
+/**
+ * The position that a person sees at a place of the pointer. The room after a
+ * folded heading belongs to the last hidden line, and here it is the heading.
+ */
+export function shownPosition(state: EditorState, position: number): number {
+  return (
+    foldsOf(state).find((section) => hides(section, position))?.from ?? position
+  );
+}
+
+/** Whether a fold hides a position. */
+export function isHidden(state: EditorState, position: number): boolean {
+  return shownPosition(state, position) !== position;
 }
 
 /**
@@ -184,11 +263,11 @@ const endOfFoldedHeading = EditorState.transactionFilter.of((transaction) => {
 });
 
 /**
- * A deletion or new words in place of a selection do not take a section that
- * nobody sees. The first try only opens the sections in the selection, and the
- * next one does the change. The whole note is an exception, but a note that is
- * one closed section is not: there, a selection of the heading line is the same
- * as a selection of the note.
+ * A deletion or new words do not take a closed section that nobody sees, with a
+ * selection or with a key such as "delete to the end of the line". The first try
+ * only opens the sections, and the next one does the change. A selection of the
+ * whole note is an exception, but not in a note that is one closed section:
+ * there, a selection of the heading line is the same as one of the note.
  *
  * An input method is also an exception. A browser does not let a page cancel
  * its text, and a change that is refused in the middle of it can lose letters.
@@ -202,28 +281,21 @@ const openBeforeDeletion = EditorState.transactionFilter.of((transaction) => {
   )
     return transaction;
   const { doc, selection } = startState;
-  const selected = foldsOf(startState).filter(({ from, to }) =>
-    selection.ranges.some(
-      (range) =>
-        range.from <= from &&
-        range.to >= to &&
-        !(
-          range.from === 0 &&
-          range.to === doc.length &&
-          !(to === doc.length && doc.lineAt(from).from === 0)
-        ),
-    ),
-  );
-  let lost = false;
+  const { main } = selection;
+  const isWhole = main.from === 0 && main.to === doc.length;
+  const lost: number[] = [];
+  const folds = foldsOf(startState);
   changes.iterChanges((start, end) => {
-    lost ||= selected.some(({ from, to }) => start <= from && end >= to);
+    for (const { from, to } of folds)
+      if (
+        start <= from &&
+        end >= to &&
+        !(isWhole && !(to === doc.length && doc.lineAt(from).from === 0))
+      )
+        lost.push(from);
   });
-  return lost
-    ? {
-        effects: unfold.of((range) =>
-          selected.some(({ from }) => from === range.from),
-        ),
-      }
+  return lost.length > 0
+    ? { effects: unfold.of(({ from }) => lost.includes(from)) }
     : transaction;
 });
 
@@ -231,7 +303,7 @@ const openBeforeDeletion = EditorState.transactionFilter.of((transaction) => {
 function sectionBelow(
   state: EditorState,
   heading: SyntaxNode,
-): PreviewRange | null {
+): FoldedSection | null {
   const level = headingLevel(heading.name);
   let last = heading;
   for (
@@ -244,16 +316,16 @@ function sectionBelow(
   const from = state.doc.lineAt(heading.to).to;
   const end = state.doc.lineAt(last.to);
   const to = end.from === last.to ? last.to - 1 : end.to;
-  return to > from ? { from, to } : null;
+  return to > from ? { from, to, level } : null;
 }
 
 /** The sections of a note, each with its heading. */
 function sections(
   state: EditorState,
-): readonly (PreviewRange & { readonly heading: number })[] {
+): readonly (FoldedSection & { readonly heading: number })[] {
   const tree =
     ensureSyntaxTree(state, state.doc.length, parseBudget) ?? syntaxTree(state);
-  const found: (PreviewRange & { heading: number })[] = [];
+  const found: (FoldedSection & { heading: number })[] = [];
   tree.iterate({
     enter: ({ name, node }) => {
       if (name === 'Document') return true;
@@ -266,21 +338,29 @@ function sections(
   return found;
 }
 
+function headingOnLine(
+  state: EditorState,
+  position: number,
+): SyntaxNode | null {
+  const line = state.doc.lineAt(position);
+  let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1);
+  while (node !== null && headingLevel(node.name) === 0) node = node.parent;
+  return node?.parent?.name === 'Document' ? node : null;
+}
+
 /** The section whose heading is on the line of a position, or null. */
 export function sectionOnLine(
   state: EditorState,
   position: number,
-): PreviewRange | null {
-  const line = state.doc.lineAt(position);
-  let node: SyntaxNode | null = syntaxTree(state).resolveInner(line.to, -1);
-  while (node !== null && headingLevel(node.name) === 0) node = node.parent;
-  return node?.parent?.name === 'Document' ? sectionBelow(state, node) : null;
+): FoldedSection | null {
+  const heading = headingOnLine(state, position);
+  return heading === null ? null : sectionBelow(state, heading);
 }
 
 /** Folds sections, and moves a caret out of the text that they hide. */
 function foldSpec(
   state: EditorState,
-  ranges: readonly PreviewRange[],
+  ranges: readonly FoldedSection[],
 ): TransactionSpec | null {
   const old = foldsOf(state);
   const added = ranges.filter(
@@ -333,8 +413,7 @@ export function openFoldSpec(
   state: EditorState,
   position: number,
 ): TransactionSpec | null {
-  const covers = ({ from, to }: PreviewRange): boolean =>
-    position > from && position <= to;
+  const covers = (range: PreviewRange): boolean => hides(range, position);
   return foldsOf(state).some(covers) ? { effects: unfold.of(covers) } : null;
 }
 
@@ -410,7 +489,7 @@ const foldTheme = EditorView.baseTheme({
 /** A print from the menu of the browser has the whole note. */
 const openForPrint = ViewPlugin.define((view) => {
   const window = view.dom.ownerDocument.defaultView;
-  let closed: { doc: Text; folds: readonly PreviewRange[] } | null = null;
+  let closed: { doc: Text; folds: readonly FoldedSection[] } | null = null;
   const open = (): void => {
     const folds = foldsOf(view.state);
     if (folds.length === 0) return;

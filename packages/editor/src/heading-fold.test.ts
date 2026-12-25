@@ -10,10 +10,13 @@ import {
   foldActionSpec,
   foldedSections,
   foldsOf,
+  isHidden,
   openFoldSpec,
   sectionOnLine,
+  shownPosition,
   type FoldAction,
 } from './heading-fold.ts';
+import { ySyncAnnotation } from 'y-codemirror.next';
 import { noteMarkdown, parsedWhole } from './language.ts';
 
 const note = [
@@ -127,7 +130,7 @@ await test('only the folds over a place open', () => {
   assert.ok(shown(changed(all, place)).includes('Rake'));
 });
 
-await test('a change in the hidden text opens it, from each person', () => {
+await test('an own change in the hidden text opens it', () => {
   const at = note.indexOf('Herbs');
   for (const changes of [
     { from: at, insert: 'New ' },
@@ -242,4 +245,103 @@ await test('a selection of the whole note has all the text', () => {
   });
   assert.equal(first.doc.toString(), one);
   assert.deepEqual(foldsOf(first), []);
+});
+
+/** A change that comes from another person. */
+const remote = (
+  state: EditorState,
+  changes: TransactionSpec['changes'],
+): EditorState =>
+  changed(state, {
+    ...(changes === undefined ? {} : { changes }),
+    annotations: ySyncAnnotation.of(null),
+  });
+
+await test('a change of another person in the hidden text keeps it closed', () => {
+  const herbs = note.indexOf('Herbs');
+  const end = note.indexOf('Shade') + 5;
+  for (const changes of [
+    { from: herbs, insert: 'New ' },
+    { from: herbs, to: herbs + 5 },
+    { from: end, insert: '!' },
+    { from: end, insert: '\n\nMore\n\n#### Low\nText' },
+    { from: note.indexOf('### North'), to: end },
+  ]) {
+    const next = remote(beds(), changes);
+    assert.equal(shown(next).replace(/\n{3,}/, '\n\n'), bedsFolded);
+    assert.equal(foldsOf(next).length, 1);
+  }
+});
+
+await test('a new section of another person below a closed one is in view', () => {
+  const end = note.indexOf('Shade') + 5;
+  const next = remote(beds(), { from: end, insert: '\n\n## New\nText' });
+  assert.equal(shown(next), bedsFolded.replace('…', '…\n\n## New\nText'));
+});
+
+await test('a change of another person at the edge or of the heading opens it', () => {
+  const start = note.indexOf('## Beds');
+  const line = start + '## Beds'.length;
+  const end = note.indexOf('Shade') + 5;
+  for (const changes of [
+    { from: line, insert: '\nNew' },
+    { from: line, to: line + 3 },
+    { from: end - 2, to: end + 1 },
+    { from: start, to: start + 1 },
+    { from: start, to: end },
+    { from: line + 1, to: end + 2 },
+  ])
+    assert.deepEqual(foldsOf(remote(beds(), changes)), []);
+});
+
+await test('a fold opens when its line is no heading of the same level', () => {
+  const start = note.indexOf('## Beds');
+  for (const changes of [
+    { from: start, insert: '#' },
+    { from: start, to: start + 1 },
+    { from: 0, insert: '```\n' },
+    { from: 0, insert: '<!--\n' },
+  ])
+    assert.deepEqual(foldsOf(changed(beds(), { changes })), []);
+  const two = 'Title\n===\nText';
+  const line = { changes: { from: 5, insert: '\n' } };
+  assert.deepEqual(foldsOf(changed(run(stateOf(two), 'all'), line)), []);
+  const rule = 'Title\n---\nText\n\n---\n';
+  assert.deepEqual(
+    foldsOf(
+      changed(run(stateOf(`A\n\n${rule}`), 'all'), {
+        changes: { from: 0, to: 3, insert: '---\n' },
+      }),
+    ),
+    [],
+  );
+});
+
+await test('a key that deletes past the mark opens the section first', () => {
+  const line = note.indexOf('## Beds') + '## Beds'.length;
+  const [range] = foldsOf(beds());
+  assert.ok(range);
+  for (const from of [line, line - 3]) {
+    const spec = {
+      changes: { from, to: range.to },
+      userEvent: 'delete.forward',
+    };
+    const first = changed(
+      changed(beds(), { selection: { anchor: from } }),
+      spec,
+    );
+    assert.equal(first.doc.toString(), note);
+    assert.deepEqual(foldsOf(first), []);
+  }
+});
+
+await test('the room after the mark belongs to the heading', () => {
+  const state = beds();
+  const [range] = foldsOf(state);
+  assert.ok(range);
+  assert.equal(shownPosition(state, range.to), range.from);
+  assert.equal(shownPosition(state, range.from), range.from);
+  assert.equal(shownPosition(state, range.to + 1), range.to + 1);
+  assert.equal(isHidden(state, note.indexOf('Herbs')), true);
+  assert.equal(isHidden(state, range.from), false);
 });

@@ -10,7 +10,12 @@ import type { Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { chevronDownParts, glyph } from '@tidynotebook/ui';
 import { gripPointerQuery } from './editor-theme.ts';
-import { foldsOf, sectionOnLine, toggleFoldOnLine } from './heading-fold.ts';
+import {
+  foldsOf,
+  sectionOnLine,
+  shownPosition,
+  toggleFoldOnLine,
+} from './heading-fold.ts';
 
 /** The names of the button. */
 export const foldControlLabels = {
@@ -74,8 +79,11 @@ class FoldControl {
       event.pointerType === 'touch'
         ? null
         : this.view.posAtCoords({ x: event.clientX, y: event.clientY });
+    const { state } = this.view;
     const line =
-      position === null ? null : this.view.state.doc.lineAt(position).from;
+      position === null
+        ? null
+        : state.doc.lineAt(shownPosition(state, position)).from;
     if (line === this.hovered) return;
     this.hovered = line;
     this.schedule();
