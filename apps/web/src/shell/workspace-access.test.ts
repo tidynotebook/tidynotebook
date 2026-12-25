@@ -85,11 +85,14 @@ function openShared() {
   };
 }
 
-await test('a link to a workspace without access says so after the server answered', () => {
+await test('a link to a workspace without access says so after the server answered', async () => {
   const { list, text, link, close } = openShared();
   list('own');
   assert.doesNotMatch(text(), /You cannot open this workspace/);
   list('own');
+  await act(async () => {
+    await import('./no-workspace-access.tsx');
+  });
   assert.match(text(), /You cannot open this workspace/);
   assert.match(document.title, /^You cannot open this workspace/);
   assert.equal(link(), '/w/own');

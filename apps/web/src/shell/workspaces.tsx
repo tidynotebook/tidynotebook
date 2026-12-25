@@ -5,7 +5,6 @@ import {
 } from '@tidynotebook/api-client';
 import {
   Button,
-  buttonClassName,
   CheckIcon,
   ChevronsUpDownIcon,
   MailIcon,
@@ -36,8 +35,8 @@ import {
  * The rules of which workspace opens live in `lib/workspace-choice.ts`. The
  * state and the browser storage live in `app.tsx`. This module is the screen.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { deleteGlyph } from '../lib/delete-label.ts';
 import { useSession } from '../app/session.ts';
@@ -49,10 +48,13 @@ import {
 } from '../lib/daily-note.ts';
 import { addressInWorkspace, isMemberOf } from '../lib/workspace-choice.ts';
 import { actionIcon } from './action-icons.tsx';
-import { useDocumentTitle } from './document-title.ts';
 import { useOpenSettings } from './open-settings.ts';
 import { StartupScreen } from './startup-screen.ts';
 import { WorkspaceMark } from './workspace-mark.tsx';
+
+const NoWorkspaceAccess = lazy(async () => ({
+  default: (await import('./no-workspace-access.tsx')).NoWorkspaceAccess,
+}));
 
 /**
  * The number of workspaces from which the switcher shows a search field.
@@ -138,34 +140,6 @@ function WorkspaceStatus({
 }
 
 /**
- * The answer to the address of a workspace that the account does not hold.
- *
- * One text covers a workspace of other people, a deleted one and one that
- * never was, so the page does not tell a stranger which workspaces exist.
- */
-function NoWorkspaceAccess({ home }: { readonly home: string }): ReactNode {
-  const email = useSession().account?.email;
-  const title = 'You cannot open this workspace';
-  useDocumentTitle(title);
-  return (
-    <StartupScreen
-      problem={{
-        title,
-        description: `${email ? `You are signed in as ${email}. ` : ''}Ask the person who sent you the link for an invitation, or sign in with another account.`,
-        actions: (
-          <Link
-            className={buttonClassName({ variant: 'primary' })}
-            to={`/w/${home}`}
-          >
-            Go to my notes
-          </Link>
-        ),
-      }}
-    />
-  );
-}
-
-/**
  * Opens the workspace that the address names, when the account holds it.
  *
  * The address is the one thing that says which workspace is open, and this is
@@ -226,7 +200,9 @@ export function RequireCurrentWorkspace({
       return opened === workspaceId ? (
         <Navigate to={`/w/${state.workspaceId}`} replace />
       ) : (
-        <NoWorkspaceAccess home={state.workspaceId} />
+        <Suspense fallback={<StartupScreen />}>
+          <NoWorkspaceAccess home={state.workspaceId} />
+        </Suspense>
       );
     if (state.failure !== null)
       return <WorkspaceStatus message={state.failure} onRetry={reload} />;
