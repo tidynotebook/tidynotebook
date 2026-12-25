@@ -1,0 +1,65 @@
+/**
+ * New text in place of a selection of more lines or of more table cells.
+ *
+ * The browser writes the text into the page first, and CodeMirror reads the
+ * result back. Over the edge of a line or a cell, browsers also change text
+ * that is not selected: Chromium moves the rest of a table into one cell, and
+ * Firefox takes the line break after the selection. The new text is known from
+ * the event before the change, so it replaces the selection and nothing else.
+ */
+import {
+  Transaction,
+  type EditorState,
+  type Extension,
+  type TransactionSpec,
+} from '@codemirror/state';
+import { EditorView, ViewPlugin } from '@codemirror/view';
+
+/** The text that the browser is about to write, or null for another edit. */
+const writtenText = ViewPlugin.define(
+  (): { text: string | null } => ({ text: null }),
+  {
+    eventObservers: {
+      beforeinput({ inputType, data }) {
+        const writes =
+          inputType === 'insertText' || inputType === 'insertCompositionText';
+        this.text = writes ? data : null;
+      },
+    },
+  },
+);
+
+/**
+ * The selection replaced by the text, when the change that the page shows goes
+ * past the selection. Null when the change can stay as it is.
+ */
+export function selectionInput(
+  state: EditorState,
+  change: { readonly from: number; readonly to: number },
+  text: string | null,
+): TransactionSpec | null {
+  const { main } = state.selection;
+  if (text === null || main.empty) return null;
+  if (change.from >= main.from && change.to <= main.to) return null;
+  // An input method can also write a full word again around a selection in it.
+  if (!/[\n|]/.test(state.sliceDoc(main.from, main.to))) return null;
+  return state.replaceSelection(text);
+}
+
+export const selectionInputs: Extension = [
+  writtenText,
+  EditorView.inputHandler.of((view, from, to, _text, insert) => {
+    const { state } = view;
+    const text = view.plugin(writtenText)?.text ?? null;
+    const spec = selectionInput(state, { from, to }, text);
+    if (spec === null || state.readOnly) return false;
+    const userEvent = insert().annotation(Transaction.userEvent);
+    // Later steps of an input method replace its own text, not the selection.
+    if (userEvent === 'input.type.compose') return false;
+    view.dispatch(spec, {
+      userEvent: userEvent ?? 'input.type',
+      scrollIntoView: true,
+    });
+    return true;
+  }),
+];
