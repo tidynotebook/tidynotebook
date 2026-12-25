@@ -1,25 +1,23 @@
 /**
- * The steps of the open task, each with an ID that stays while the task is
- * open. A change of this person is an operation on an ID, so it knows its line
- * and compares no words. Only a description that no operation here wrote is
- * matched with the one before it. The IDs stay in the memory of this page.
+ * The list of steps in the details of a task: what the screen shows, the words
+ * that are not saved, and the saves. Each save waits for the one before it.
  *
- * An ID belongs to the words of this person. When another device changed a step
- * that this person types in, the typed words get their own line and keep the
- * ID, and the step of the other person gets a new one.
+ * Typed words are a draft until their save ends. A save that fails keeps the
+ * draft, and the next one tries it again. `task-step-ids.ts` says which step a
+ * change goes to.
  */
 import {
-  addSteps,
-  checkStep,
+  createStepIds,
+  stepOf,
+  type KnownDescription,
+  type SeenStep,
+} from '../../lib/task-step-ids.ts';
+import {
   descriptionBlocks,
-  stepBeside,
   stepWords,
-  taskSteps,
-  wordsOfStep,
-  type LineChange,
   type StepChange,
+  type TaskStep,
 } from '../../lib/task-steps.ts';
-import { matchSteps } from '../../lib/task-step-match.ts';
 
 /**
  * Saves a change of the description, and states its message, or the message
@@ -50,10 +48,6 @@ export type StepListBlock =
       readonly steps: readonly StepRow[];
     };
 
-/** The ID of the step on each line. */
-type Ids = readonly (number | undefined)[];
-type Known = { readonly description: string; readonly ids: Ids };
-type Seen = { readonly text: string; readonly done: boolean };
 /** The step that the person started from. The later drafts of it share this. */
 type Start = {
   /** Null after this person removed the step. */
@@ -70,78 +64,59 @@ type Draft = {
   saving?: Promise<Outcome> | undefined;
 };
 
-const changedStep = (words: string | null) =>
-  `${words ? `The step "${words}"` : 'A step with no words'} changed or is gone`;
-
 export type StepList = ReturnType<typeof createStepList>;
 
-export function createStepList(first: string) {
-  let nextId = 0;
-  let nextList = 0;
-  let save: ChangeDescription | undefined;
-  const known = new Map<string, Ids>();
-  /** The list on the screen that each step is in, so a list keeps its place. */
-  const lists = new Map<number, number>();
-  const drafts = new Map<number, Draft>();
-  const starts = new Map<number, Start>();
-  const presses = new Map<number, { done: boolean; count: number }>();
-  /** The steps that this person saved and the page does not show yet. */
-  const saved = new Map<number, Seen>();
-  let newest: Known = { description: '', ids: [] };
-  /** All IDs in their order, also of the steps that went away. */
-  let order: readonly number[] = [];
-  let shown = newest;
-  /** How many descriptions of other devices came. */
-  let arrivals = 0;
-  /** How many presses of a pointer keep the rows. */
-  let holds = 0;
-  let next: string | undefined;
-  /** The last message, until this person starts another action. */
-  let told: string | undefined;
+/** Runs each work after the one before it. */
+function createTurns() {
   let last: Promise<unknown> = Promise.resolve();
   let pending = 0;
-  let view: readonly StepListBlock[] = [];
-  const listeners = new Set<() => void>();
+  return {
+    isBusy: () => pending > 0,
+    inTurn<Result>(this: void, work: () => Promise<Result>): Promise<Result> {
+      pending += 1;
+      const result = last.then(work).finally(() => {
+        pending -= 1;
+      });
+      last = result.catch(() => undefined);
+      return result;
+    },
+  };
+}
 
-  function idsOf(description: string): Ids {
-    const found = known.get(description);
-    if (found) return found;
-    const before = taskSteps(newest.description);
-    const places = matchSteps(newest.description, description);
-    const kept = new Map(
-      [...places].map(([from, to]) => [
-        to,
-        newest.ids[before[from]?.line ?? -1],
-      ]),
-    );
-    const ids: (number | undefined)[] = [];
-    for (const [index, { line }] of taskSteps(description).entries())
-      ids[line] = kept.get(index) ?? nextId++;
-    known.set(description, ids);
-    return ids;
-  }
+/** Quick presses of one box: each one turns the result of the press before it. */
+function createPresses() {
+  const presses = new Map<number, { done: boolean; count: number }>();
+  return {
+    start(id: number, seen: boolean) {
+      const last = presses.get(id) ?? { done: seen, count: 0 };
+      const done = !last.done;
+      presses.set(id, { done, count: last.count + 1 });
+      return done;
+    },
+    end(id: number) {
+      const last = presses.get(id);
+      if (last && last.count > 1)
+        presses.set(id, { ...last, count: last.count - 1 });
+      else presses.delete(id);
+    },
+  };
+}
 
-  /** Takes a description as the newest one, and keeps the place of old IDs. */
-  function take(description: string) {
-    newest = { description, ids: idsOf(description) };
-    const now = newest.ids.filter((id) => id !== undefined);
-    const present = new Set(now);
-    for (const [index, id] of order.entries())
-      if (!present.has(id))
-        now.splice(now.indexOf(order[index - 1] ?? -1) + 1, 0, id);
-    order = now;
-  }
-
-  function render() {
+/** The blocks on the screen. A list keeps its key while it has one of its steps. */
+function createBlocks() {
+  let nextList = 0;
+  const lists = new Map<number, number>();
+  return (
+    { description, ids }: KnownDescription,
+    rowOf: (id: number, step: TaskStep) => StepRow,
+  ): readonly StepListBlock[] => {
     const used = new Set<number>();
-    view = descriptionBlocks(shown.description).map((block, index) => {
+    return descriptionBlocks(description).map((block, index) => {
       if (block.kind === 'text')
         return { kind: 'text', key: `text ${index}`, text: block.text };
-      const steps = block.steps.map((step) => {
-        const id = shown.ids[step.line] ?? -1;
-        const { text, done } = saved.get(id) ?? step;
-        return { id, text, done, typed: drafts.get(id)?.words };
-      });
+      const steps = block.steps.map((step) =>
+        rowOf(ids[step.line] ?? -1, step),
+      );
       const list =
         steps
           .map(({ id }) => lists.get(id))
@@ -151,6 +126,36 @@ export function createStepList(first: string) {
       for (const { id } of steps) lists.set(id, list);
       return { kind: 'steps', key: `steps ${list}`, steps };
     });
+  };
+}
+
+export function createStepList(first: string) {
+  const ids = createStepIds();
+  let save: ChangeDescription | undefined;
+  const drafts = new Map<number, Draft>();
+  const starts = new Map<number, Start>();
+  const presses = createPresses();
+  /** The steps that this person saved and the page does not show yet. */
+  const saved = new Map<number, SeenStep>();
+  let shown = ids.newest();
+  /** How many descriptions of other devices came. */
+  let arrivals = 0;
+  /** How many presses of a pointer keep the rows. */
+  let holds = 0;
+  let next: string | undefined;
+  /** The last message, until this person starts another action. */
+  let told: string | undefined;
+  const blocksOf = createBlocks();
+  const { inTurn, isBusy } = createTurns();
+  let view: readonly StepListBlock[] = [];
+  const listeners = new Set<() => void>();
+
+  function render() {
+    view = blocksOf(shown, (id, step) => ({
+      id,
+      ...(saved.get(id) ?? { text: step.text, done: step.done }),
+      typed: drafts.get(id)?.words,
+    }));
     for (const listener of listeners) listener();
   }
 
@@ -159,38 +164,25 @@ export function createStepList(first: string) {
       next = description;
       return;
     }
-    const isNew = !known.has(description);
+    const isNew = !ids.has(description);
     if (isNew) arrivals += 1;
     // An older description of this person can come during a later change.
-    if (isNew || !pending) take(description);
-    shown = { description, ids: idsOf(description) };
-    if (isNew || !pending || description === newest.description) saved.clear();
+    if (isNew || !isBusy()) ids.take(description);
+    shown = ids.of(description);
+    if (isNew || !isBusy() || description === ids.newest().description)
+      saved.clear();
     render();
   }
 
-  const seenNow = (id: number): Seen | undefined => {
-    const line = shown.ids.indexOf(id);
-    return (
-      saved.get(id) ??
-      taskSteps(shown.description).find((step) => step.line === line)
-    );
-  };
-
-  function inTurn<Result>(work: () => Promise<Result>): Promise<Result> {
-    pending += 1;
-    const result = last.then(work).finally(() => {
-      pending -= 1;
-    });
-    last = result.catch(() => undefined);
-    return result;
-  }
+  const seenNow = (id: number): SeenStep | undefined =>
+    saved.get(id) ?? stepOf(shown, id);
 
   /**
    * Runs one operation on the newest description. Answers null after a failure.
    * The page can ask for the change of one description more than one time.
    */
   async function run(
-    operation: (before: Known) => Known & { message?: string | undefined },
+    operation: Parameters<typeof ids.apply>[0],
     words?: string,
     id?: number,
   ): Promise<Outcome> {
@@ -199,12 +191,8 @@ export function createStepList(first: string) {
     const result = await save?.(
       (description) => {
         arrived = arrivals;
-        const done = results.get(description);
-        if (done) return done;
-        const changed = operation({ description, ids: idsOf(description) });
-        known.set(changed.description, changed.ids);
-        const { message } = changed;
-        const change = { description: changed.description, message };
+        const change =
+          results.get(description) ?? ids.apply(operation, description);
         results.set(description, change);
         return change;
       },
@@ -214,84 +202,12 @@ export function createStepList(first: string) {
     told = result.message ?? told;
     // A description that came during the save already has this change.
     if (arrived !== arrivals) return result;
-    take(result.description);
+    ids.take(result.description);
     if (shown.description === result.description) saved.clear();
     else if (id !== undefined)
-      saved.set(id, stepOf(newest, id) ?? { text: '', done: false });
+      saved.set(id, stepOf(ids.newest(), id) ?? { text: '', done: false });
     return result;
   }
-
-  /** Puts the change of some lines in the description and in the IDs. */
-  function splice(
-    { ids }: Known,
-    { description, at, removed, added }: LineChange,
-    id = () => nextId++,
-  ): Known {
-    const lines = [...ids];
-    lines.length = Math.max(lines.length, at + removed);
-    const steps = new Set(taskSteps(description).map(({ line }) => line));
-    const placed = Array.from({ length: added }, (_, index) =>
-      steps.has(at + index) ? id() : undefined,
-    );
-    return { description, ids: lines.toSpliced(at, removed, ...placed) };
-  }
-
-  const stepOf = ({ description, ids }: Known, id: number) => {
-    const line = ids.indexOf(id);
-    return line < 0
-      ? undefined
-      : taskSteps(description).find((step) => step.line === line);
-  };
-
-  /** The nearest step before this ID that is still there. */
-  function stepBefore(before: Known, id: number) {
-    for (let at = order.indexOf(id) - 1; at >= 0; at -= 1) {
-      const step = stepOf(before, order[at] ?? -1);
-      if (step) return step;
-    }
-    return undefined;
-  }
-
-  const setWords =
-    (id: number, { words, start: { text: seen, done } }: Draft) =>
-    (before: Known): Known & { message?: string | undefined } => {
-      const { description } = before;
-      const text = stepWords(words);
-      const step = stepOf(before, id);
-      if (step && step.text === seen)
-        return splice(before, wordsOfStep(description, step, text), () => id);
-      if (step?.text === text) return before;
-      const changed = changedStep(seen);
-      if (!text)
-        return {
-          ...before,
-          message: step && `${changed}, so it was not removed.`,
-        };
-      const near = step ?? stepBefore(before, id);
-      const other = {
-        description,
-        ids: before.ids.map((known) => (known === id ? nextId++ : known)),
-      };
-      return {
-        ...splice(other, stepBeside(description, near, text, done), () => id),
-        message:
-          seen === null
-            ? undefined
-            : `${changed}. Your words are now a new step: "${text}"`,
-      };
-    };
-
-  const setDone =
-    (id: number, { text, done }: Seen) =>
-    (before: Known): Known & { message?: string | undefined } => {
-      const step = stepOf(before, id);
-      return step?.text === text
-        ? { ...before, description: checkStep(before.description, step, done) }
-        : {
-            ...before,
-            message: `${changedStep(text)}, so nothing was saved.`,
-          };
-    };
 
   const forgetStart = (id: number) => {
     if (!drafts.has(id) && !starts.get(id)?.saves) starts.delete(id);
@@ -307,7 +223,9 @@ export function createStepList(first: string) {
     draft.saving = inTurn(async () => {
       const text = stepWords(words);
       const result =
-        text === start.text ? {} : await run(setWords(id, draft), words, id);
+        text === start.text
+          ? {}
+          : await run(ids.words(id, words, start), words, id);
       start.saves -= 1;
       draft.saving = undefined;
       if (result) {
@@ -325,7 +243,7 @@ export function createStepList(first: string) {
   show(first);
   return {
     view: () => view,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
@@ -367,32 +285,19 @@ export function createStepList(first: string) {
       const draft = drafts.get(id);
       const seen = seenNow(id);
       const text = draft ? stepWords(draft.words) : (seen?.text ?? '');
-      const press = presses.get(id) ?? {
-        done: !!(seen ?? draft?.start)?.done,
-        count: 0,
-      };
-      const done = !press.done;
-      presses.set(id, { done, count: press.count + 1 });
+      const done = presses.start(id, !!(seen ?? draft?.start)?.done);
       const isRemoved = draft && !text && draft.start.text !== '';
       const words = leave(id);
       return inTurn(async () => {
         const saved = await words;
         if (saved && !isRemoved)
-          await run(setDone(id, { text, done }), undefined, id);
-        const { count = 1, done: last = done } = presses.get(id) ?? {};
-        if (count > 1) presses.set(id, { done: last, count: count - 1 });
-        else presses.delete(id);
+          await run(ids.done(id, { text, done }), undefined, id);
+        presses.end(id);
         render();
       });
     },
     /** Adds a step for each line. Answers false after a failure. */
     add: (text: string) =>
-      inTurn(
-        async () =>
-          !!(await run(
-            (before) => splice(before, addSteps(before.description, text)),
-            text,
-          )),
-      ),
+      inTurn(async () => !!(await run(ids.add(text), text))),
   };
 }
