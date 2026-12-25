@@ -4,6 +4,7 @@ import type { Workspace } from '@tidynotebook/api-client';
 import { usePhonePicker } from '@tidynotebook/ui';
 import { useSession } from '../app/session.ts';
 import { useTheme } from '../app/theme.ts';
+import { useDailyNeighbours } from '../features/daily-notes/use-daily-neighbours.ts';
 import { useNoteActions } from '../features/editor/note-actions-context.ts';
 import { useTemplates } from '../features/templates/templates-context.ts';
 import { themeChoices } from '../lib/theme-choice.ts';
@@ -34,6 +35,7 @@ export function usePaletteFrame(
   const { holds } = useFavourites();
   const favourite =
     note !== null && holds([{ kind: 'note', fileId: note.fileId }]);
+  const { previous, next } = useDailyNeighbours(note?.fileId ?? null);
   const phone = usePhonePicker();
   const administrator = account?.installationRole === 'administrator';
   const commands = useRef(newest);
@@ -52,6 +54,7 @@ export function usePaletteFrame(
       themeIcon: themeChoices[choice].icon,
       note,
       favourite,
+      days: { previous, next },
       otherWorkspaces: workspaces.filter(
         (entry) => entry.workspaceId !== workspaceId,
       ),
@@ -70,6 +73,8 @@ export function usePaletteFrame(
       choice,
       note,
       favourite,
+      previous,
+      next,
       workspaces,
       templates,
       notes,

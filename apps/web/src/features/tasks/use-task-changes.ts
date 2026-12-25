@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Task } from '@tidynotebook/core';
+import type { StepChange } from '../../lib/task-steps.ts';
 import type { InTurn, TaskChangePorts } from './task-change-steps.ts';
 import type { createTaskChanges } from './task-changes.ts';
 import type { TaskDatePicker } from './task-date-picker.tsx';
@@ -62,6 +63,16 @@ export function useTaskChanges(ports: TaskChangePorts) {
       run((changes) => changes.reschedule(tasks, date)),
     prioritize: (tasks: readonly Task[], priority: Task['priority']) =>
       run((changes) => changes.prioritize(tasks, priority)),
+    /** Changes the description. Answers the reason after a failure. */
+    async describe(task: Task, change: (description: string) => StepChange) {
+      const result: { saved: StepChange | string } = {
+        saved: 'The change could not be saved on this device.',
+      };
+      await run(async (changes) => {
+        result.saved = await changes.describe(task, change);
+      });
+      return result.saved;
+    },
     complete: (
       tasks: readonly Task[],
       closed: (tasks: readonly Task[]) => void,

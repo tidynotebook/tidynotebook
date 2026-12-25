@@ -1,4 +1,5 @@
 import { PublishDialog } from '../publishing/publish-dialog-entry.tsx';
+import { ShareNoteDialog } from '../share-note/share-note-dialog-entry.tsx';
 import { MoveItemsDialog } from '../folders/folders.tsx';
 /**
  * The actions of the note route, in the frame header.
@@ -27,6 +28,7 @@ import {
 } from '@tidynotebook/ui';
 import { SaveProblemControl } from './save-problem.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
+import { useDailyNeighbours } from '../daily-notes/use-daily-neighbours.ts';
 import { actionIcon } from '../../shell/action-icons.tsx';
 import { useFavourites } from '../../shell/favourites-context.ts';
 import { HeaderActions } from '../../shell/header-slot.tsx';
@@ -56,7 +58,9 @@ export type NoteHeaderActionsProps = {
   readonly onDuplicate: () => void;
   readonly onAttachImage: () => void;
   readonly onExport: () => void;
+  readonly onExportHtml: () => void;
   readonly onPrint: () => void;
+  readonly onShare: (() => void) | null;
   readonly onPublish: (() => void) | undefined;
   readonly onDelete: () => void;
 };
@@ -90,19 +94,28 @@ export function NoteHeaderActions({
   onDuplicate,
   onAttachImage,
   onExport,
+  onExportHtml,
   onPrint,
+  onShare,
   onPublish,
   onDelete,
 }: NoteHeaderActionsProps): ReactNode {
   const navigate = useNavigate();
   const favourites = useFavourites();
+  const days = useDailyNeighbours(fileId);
+  const openNote = (id: string | null) => {
+    if (id !== null) void navigate(`/w/${workspaceId}/notes/${id}`);
+  };
   const favourite = [{ kind: 'note', fileId }] as const;
 
   const run: Readonly<Partial<Record<NoteMenuAction, () => void>>> = {
+    'previous-day': () => openNote(days.previous),
+    'next-day': () => openNote(days.next),
     history: () => {
       void navigate(`/w/${workspaceId}/notes/${fileId}/history`);
     },
     favourite: () => favourites.toggle(favourite),
+    share: () => onShare?.(),
     publish: () => onPublish?.(),
     rename: onRename,
     move: () => onMoveToFolder?.(),
@@ -111,6 +124,7 @@ export function NoteHeaderActions({
     'copy-markdown': onCopyText,
     'attach-image': onAttachImage,
     export: onExport,
+    'export-html': onExportHtml,
     print: onPrint,
     'move-to-trash': onDelete,
   };
@@ -118,13 +132,20 @@ export function NoteHeaderActions({
   const items: MenuItem[] = noteMenuRows({
     canMove: onMoveToFolder !== undefined,
     canPublish: onPublish !== undefined,
+    canShare: onShare !== null,
     favourite: favourites.holds(favourite),
+    hasPreviousDay: days.previous !== null,
+    hasNextDay: days.next !== null,
   }).flatMap((row) => {
     if (
       (readOnly || updating) &&
+      row.id !== 'previous-day' &&
+      row.id !== 'next-day' &&
       row.id !== 'history' &&
       row.id !== 'favourite' &&
       row.id !== 'export' &&
+      row.id !== 'export-html' &&
+      row.id !== 'share' &&
       row.id !== 'print' &&
       row.id !== 'copy-link' &&
       row.id !== 'copy-markdown'
@@ -139,6 +160,7 @@ export function NoteHeaderActions({
             icon: actionIcon(row.icon),
             onIntent: () => {
               if (row.id === 'publish') void PublishDialog.preload();
+              if (row.id === 'share') void ShareNoteDialog.preload();
               if (row.id === 'move') void MoveItemsDialog.preload();
               if (row.id === 'history')
                 void import('../history/history.tsx').catch(() => {});

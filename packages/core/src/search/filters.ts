@@ -232,6 +232,28 @@ export function readFilters(
   return { text: words.join(' '), filters, open };
 }
 
+/**
+ * A query with other names in its `tag:` filters. `rename` gives the new name
+ * of a tag, or `null` for a tag that stays. Each other character stays.
+ */
+export function renameTagFilters(
+  query: string,
+  rename: (name: string) => string | null,
+): string {
+  let done = 0;
+  let renamed = '';
+  for (const { from, name, value } of runsOf(query)) {
+    if (name !== 'tag') continue;
+    const tag = value.replace(/^#/, '');
+    const next = tag === '' ? null : rename(tag);
+    if (next === null) continue;
+    const at = query.indexOf(tag, query.indexOf(':', from) + 1);
+    renamed += query.slice(done, at) + next;
+    done = at + tag.length;
+  }
+  return renamed + query.slice(done);
+}
+
 /** The filter that a person types at the end of a query, or `null`. */
 export function filterBeingTyped(query: string):
   | (OpenFilter & {

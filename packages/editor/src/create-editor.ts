@@ -47,8 +47,9 @@ import { focusMode, inFocusMode } from './focus-mode.ts';
 import {
   closeSectionsSpec,
   foldMemory,
-  type FoldMemory,
+  type NoteMemory,
 } from './fold-memory.ts';
+import { openingPlace, placeMemory } from './place-memory.ts';
 import { gatedMarkdown } from './grammar-gate.ts';
 import { isHidden } from './heading-fold.ts';
 import { noteMarkdownExtensions } from './language.ts';
@@ -160,7 +161,12 @@ export type CreateEditorOptions = {
    * The sections that were closed the last time. The editor starts with them
    * closed. When absent, a note opens with all its sections open.
    */
-  readonly folds?: FoldMemory | undefined;
+  readonly folds?: NoteMemory | undefined;
+  /**
+   * The place where the person was the last time. When absent, a note opens at
+   * its start.
+   */
+  readonly place?: NoteMemory | undefined;
 };
 
 /** Re-resolution of a link target for keyboard activation. */
@@ -178,8 +184,13 @@ const richCompartment = new Compartment();
 /** The access compartment, so a loaded role can unlock the same editor. */
 const readOnlyCompartment = new Compartment();
 
+/** The line an empty note shows until the person types. */
+export const emptyNoteHint =
+  'Start writing. Type / to add a block, or [[ to link a note.';
+
 function noteAccessExtensions(readOnly: boolean): Extension {
   return [
+    readOnly ? [] : placeholder(emptyNoteHint),
     EditorState.readOnly.of(readOnly),
     EditorView.editable.of(!readOnly),
     EditorView.contentAttributes.of(
@@ -223,9 +234,6 @@ export function livePreviewExtensions(
     EditorView.lineWrapping,
   ];
 }
-
-/** The line an empty note shows until the person types. */
-export const emptyNoteHint = 'Start writing. Markdown works here.';
 
 /**
  * Creates the live Markdown editor inside `parent`.
@@ -284,7 +292,6 @@ export function createEditor(
       // both answer the same key.
       ...(bound === undefined ? [history()] : [bound.extension]),
       livePreviewExtensions(options.rich ?? {}, withinParseLimits(initialText)),
-      placeholder(emptyNoteHint),
       themeCompartment.of(editorTheme(options.theme ?? 'dark')),
       textMetrics(),
       ...(options.onLinkPreview === undefined
@@ -295,6 +302,7 @@ export function createEditor(
       noteTags(options.tags),
       editorCommands(),
       ...(options.folds === undefined ? [] : [foldMemory(options.folds)]),
+      ...(options.place === undefined ? [] : [placeMemory(options.place)]),
       ...(options.slashMenu === undefined
         ? []
         : [slashMenu(options.slashMenu)]),
@@ -376,8 +384,13 @@ export function createEditor(
   });
 
   const closing = closeSectionsSpec(opened, options.folds?.read() ?? []);
-  const state = closing === null ? opened : opened.update(closing).state;
-  const view = new EditorView({ state, parent });
+  const folded = closing === null ? opened : opened.update(closing).state;
+  const { selection, ...scroll } = openingPlace(
+    folded,
+    options.place?.read() ?? [],
+  );
+  const state = selection === null ? folded : folded.update(selection).state;
+  const view = new EditorView({ state, parent, ...scroll });
   view.dom.setAttribute('data-notesapp-theme', options.theme ?? 'dark');
   sentContext = formatContextOf(state);
   options.onFormatContext?.(sentContext);

@@ -62,6 +62,7 @@ export async function openStores({
     createDocumentService(),
     {
       reportNoteFault: () => log.emit('maintenance.failed', { job: 'notes' }),
+      reportSearchStop: () => log.emit('search.stopped', {}),
     },
   );
   opened.push(() => content.close());

@@ -23,7 +23,7 @@ docker compose -p tidynotebook-two up -d
 ## Without Compose
 
 The image runs on any platform for containers. You need a PostgreSQL
-database. The usual install uses PostgreSQL 18.
+database, version 16 or newer. The usual install uses PostgreSQL 18.
 The image has these commands:
 
 - **`migrate`** updates the database and stops.

@@ -237,7 +237,7 @@ function lineRange(
  * A label matches without regard to case and to the shape of its white space,
  * so both sides of the comparison pass through here.
  */
-function referenceKey(label: string): string {
+export function referenceKey(label: string): string {
   return label.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 

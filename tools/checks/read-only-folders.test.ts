@@ -15,13 +15,16 @@ import {
 } from '../../packages/api-contract/src/index.ts';
 import {
   addReadOnlyFolder,
+  appendText,
   createWorkspace,
+  defaultDailyNoteSettings,
   deleteWorkspace,
   permitNewPaths,
   purgeFiles,
   restoreFile,
   startTagRename,
   stepTagRename,
+  updateDailyNoteSettings,
   verifyActor,
   type Actor,
 } from '../../packages/core/src/index.ts';
@@ -121,6 +124,30 @@ const create: Attempt = async ({ store, app, workspaceId }) => {
   }
 };
 
+const append =
+  (
+    target: (place: Place) => Parameters<typeof appendText>[2]['target'],
+  ): Attempt =>
+  async (place) =>
+    refusalOf(
+      await appendText(
+        place.store,
+        place.app,
+        {
+          workspaceId: place.workspaceId,
+          target: target(place),
+          text: 'More',
+          revisionId: randomUUID(),
+          ids: {
+            mutationId: randomUUID(),
+            deviceId: randomUUID(),
+            clientTime: new Date().toISOString(),
+          },
+        },
+        'append',
+      ),
+    );
+
 /** Each operation that an app can use to change, move or open a file. */
 const checked = {
   commitChangeset: {
@@ -144,6 +171,22 @@ const checked = {
   },
   createFile: { 'makes a note': create },
   updateFile: { 'changes a note': change('inside', { text: 'Two' }) },
+  appendToNote: {
+    'adds lines to a note': append(({ inside: { fileId } }) => ({ fileId })),
+  },
+  appendToDailyNote: {
+    'makes the daily note': async (place) => {
+      const { store, app, workspaceId } = place;
+      const settings = { ...defaultDailyNoteSettings, folder: 'Work' };
+      valueOf(await updateDailyNoteSettings(store, app, workspaceId, settings));
+      return append(() => ({
+        date: { year: 2030, month: 1, day: 31 },
+        instant: new Date(),
+        timeZone: 'UTC',
+        newFileId: randomUUID(),
+      }))(place);
+    },
+  },
   deleteFile: { 'moves a note to Trash': change('inside', 'delete') },
   restoreFile: {
     'brings a note back': async ({ store, app, workspaceId, gone }) =>

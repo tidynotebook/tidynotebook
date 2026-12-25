@@ -23,6 +23,7 @@ const frame: PaletteFrame = {
   themeIcon: 'theme-system',
   note: null,
   favourite: false,
+  days: { previous: null, next: null },
   otherWorkspaces: [],
   templates: { status: 'loading' },
   notes: { notes: [], loading: false, complete: true },
@@ -58,6 +59,8 @@ const note: NoteScreenActions = {
   makeTask: null,
   attachImage: null,
   exportMarkdown: null,
+  exportHtml: () => {},
+  share: null,
   printNote: () => {},
   copyMarkdown: null,
   publish: null,
@@ -113,6 +116,7 @@ await test('a note gives only the actions that it offers', () => {
       'history',
       'favourite-note',
       'heading-link',
+      'export-note-html',
       'print-note',
     ],
   );
@@ -120,6 +124,21 @@ await test('a note gives only the actions that it offers', () => {
     idsOf({ note: { ...note, publish: () => {} } }).includes('publish-note'),
     true,
   );
+});
+
+await test('a daily note opens the daily notes around it', () => {
+  const run = (days: PaletteFrame['days']) => {
+    calls.length = 0;
+    for (const { id, run } of paletteActions({ ...frame, note, days }))
+      if (id === 'previous-day' || id === 'next-day') run?.();
+    return [...calls];
+  };
+  assert.deepEqual(run({ previous: 'a', next: 'b' }), [
+    'go /w/w/notes/a',
+    'go /w/w/notes/b',
+  ]);
+  assert.deepEqual(run({ previous: 'a', next: null }), ['go /w/w/notes/a']);
+  assert.deepEqual(run({ previous: null, next: null }), []);
 });
 
 await test('an action runs the command that the frame has at that moment', () => {

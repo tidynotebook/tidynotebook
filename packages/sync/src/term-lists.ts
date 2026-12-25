@@ -1,42 +1,12 @@
 /** The lists of a search index: for each word, the notes that hold it. */
-import { typingErrors } from './typing-errors.ts';
-
-/** The notes that hold one term, as places in the list of entries. */
-export type Postings = {
-  readonly names: number[];
-  /** 1 for the name itself and 0 for a folder. */
-  readonly inTitle: number[];
-  readonly bodies: number[];
-  /** How often the text holds the term. A negative count is in a heading. */
-  readonly counts: number[];
-};
-
-/** The notes of one word that a query can mean, and how sure the word is. */
-export type Meaning = {
-  readonly postings: Postings;
-  readonly weight: number;
-};
-
-const insideWeight = 0.45;
-const twoLettersWeight = 0.002;
-const oneErrorWeight = 0.2;
-const twoErrorsWeight = 0.12;
-
-/** A word that this many notes hold is read as it was typed. */
-const enoughNotes = 3;
-
-/**
- * What a word counts inside another word, or 0 when it is too short.
- *
- * Two Latin letters are inside a large part of all words, so such a note
- * comes after the notes with a word that starts so. One Hangul syllable
- * already has a meaning, and Korean joins words with no space.
- */
-function insideWeightOf(term: string): number {
-  if (/\p{Script=Hangul}/u.test(term)) return insideWeight;
-  if (term.length < 2) return 0;
-  return /^[a-z]{2}$/.test(term) ? twoLettersWeight : insideWeight;
-}
+import {
+  enoughNotes,
+  mistypedWords,
+  wordWeights,
+  type Meaning,
+  type Postings,
+  type WordLists,
+} from '@tidynotebook/core';
 
 /**
  * A copy of a word that shares no memory with the text it was cut from. The
@@ -44,7 +14,7 @@ function insideWeightOf(term: string): number {
  */
 const ownCopy = (word: string): string => Array.from(word).join('');
 
-export type TermLists = {
+export type TermLists = Pick<WordLists, 'meanings'> & {
   readonly addName: (
     place: number,
     title: ReadonlySet<string>,
@@ -55,11 +25,6 @@ export type TermLists = {
     place: number,
     counts: ReadonlyMap<string, number>,
   ) => void;
-  /**
-   * The words that one word of a query can mean. With `whole`, only the word
-   * itself.
-   */
-  readonly meanings: (term: string, whole: boolean) => readonly Meaning[];
   /** Removes the name of one place from the lists of its terms. */
   readonly removeName: (place: number, terms: Iterable<string>) => void;
   /** Removes the text of one place from the lists of its terms. */
@@ -124,27 +89,18 @@ export function createTermLists(): TermLists {
       const same = terms.get(term);
       if (same !== undefined) found.push({ postings: same, weight: 1 });
       if (whole) return found;
-      const inside = insideWeightOf(term);
+      const weightOf = wordWeights(term);
       for (const [word, postings] of terms) {
         if (word.length <= term.length) continue;
-        if (word.startsWith(term))
-          found.push({
-            postings,
-            weight: 0.6 + (0.3 * term.length) / word.length,
-          });
-        else if (inside > 0 && word.includes(term))
-          found.push({ postings, weight: inside });
+        const weight = weightOf(word);
+        if (weight > 0) found.push({ postings, weight });
       }
       let notes = 0;
       for (const { postings } of found) notes += notesOf(postings);
       if (notes >= enoughNotes) return found;
-      for (const { word, edits } of typingErrors(term, terms.keys())) {
+      for (const { word, weight } of mistypedWords(term, terms.keys())) {
         const postings = terms.get(word);
-        if (postings !== undefined)
-          found.push({
-            postings,
-            weight: edits === 1 ? oneErrorWeight : twoErrorsWeight,
-          });
+        if (postings !== undefined) found.push({ postings, weight });
       }
       return found;
     },

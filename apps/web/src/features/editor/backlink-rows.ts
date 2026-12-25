@@ -105,7 +105,7 @@ export function backlinksEmptyMessage(
   online: boolean,
 ): string {
   if (!partial)
-    return 'No notes link here. Add a link to this note from another note.';
+    return 'No notes link here. To add a link, type [[ in another note and select this one.';
   return online
     ? 'This device finds no link to this note. The server did not answer.'
     : 'This device finds no link to this note. The full list needs a connection.';

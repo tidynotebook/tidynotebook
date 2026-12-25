@@ -104,6 +104,8 @@ export function PaletteField({
       )}
       <input
         ref={inputRef}
+        // The dialog gives the focus one frame later, and a key can come first.
+        autoFocus
         type="text"
         className={`${bareFieldClassName()} ${commandLayoutClasses.field}`}
         value={query}

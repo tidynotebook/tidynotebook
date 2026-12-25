@@ -73,16 +73,21 @@ export function linkedHeadings(source: string, root: Root) {
 
 export const headingLinkPrefix = '#heading-';
 
+/** A hash of 32 bits, to know a text again without its words. */
+export function shortHash(text: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++)
+    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
+  return (hash >>> 0).toString(36);
+}
+
 function headingKey(heading: LinkedHeading): string {
   const text = heading.text
     .normalize('NFKC')
     .toLowerCase()
     .replace(/[\p{P}\p{Z}\s]+/gu, ' ')
     .trim();
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index++)
-    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
-  return String(heading.level) + '-' + (hash >>> 0).toString(36);
+  return String(heading.level) + '-' + shortHash(text);
 }
 
 /** The fragment of each heading of one note, in the order of the note. */

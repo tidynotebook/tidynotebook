@@ -12,6 +12,8 @@
 import {
   countTerms,
   defaultSearchLimit,
+  excerptOf,
+  excerptsOf,
   folderTerms,
   foldText,
   indexTerms,
@@ -19,10 +21,13 @@ import {
   nameWords,
   noteTitle,
   queryParts,
+  rankMatches,
   readFilters,
   wordsOf,
+  type NoteExcerpts,
   type NoteSignals,
   type QueryPart,
+  type RankedNote,
   type SearchHit,
 } from '@tidynotebook/core';
 import {
@@ -32,9 +37,7 @@ import {
   type Tag,
 } from '@tidynotebook/markdown';
 import { filterTest, noContents } from './note-filters.ts';
-import { rankMatches, type RankedNote } from './note-ranking.ts';
 import { relatedNotes, type RelatedNote } from './note-related.ts';
-import { excerptOf, excerptsOf, type NoteExcerpts } from './search-excerpt.ts';
 import { tagList, type TagNotes } from './tag-list.ts';
 import { createTermLists, type TermLists } from './term-lists.ts';
 

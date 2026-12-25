@@ -14,7 +14,8 @@ box, a formula, a diagram, a divider, a footnote, a link to a note, the properti
 and the date. Your last choices stand at the top.
 
 Type more letters to find something faster. For example, `/python` makes a block
-for Python code, and `/template` shows your templates.
+for Python code, and `/template` shows your templates, or helps you to
+make the first one.
 
 If you like to type the marks, these are the most common ones:
 
@@ -39,7 +40,7 @@ To move a block without cut and paste, press <kbd>Alt + Up</kbd> or
 - In a paragraph or in code, the line moves.
 - A quote, a picture or a selection of more blocks moves as one piece.
 
-To copy, duplicate or delete a block, put the cursor in it and press
+To copy, duplicate, move or delete a block, put the cursor in it and press
 <kbd>Ctrl + P</kbd>, or <kbd>Cmd + P</kbd> on a Mac. On a phone, select
 **Search**. Then type `block`, `item` or `section`:
 
@@ -49,6 +50,10 @@ To copy, duplicate or delete a block, put the cursor in it and press
 - After you delete, select **Undo** in the message to get the text back.
 - If a section is closed, **Delete section** only opens it. Delete again to remove
   it.
+- **Move section to a new note** makes a note in the same folder, with the section
+  in it, and leaves a link in its place. It also works without a connection. The note takes its name from the
+  heading or from the first words. If you select **Undo**, the text comes back
+  and the new note stays.
 - A table has its own menu for its rows and columns.
 
 ## Work with lists
@@ -148,6 +153,10 @@ You can also copy cells from a spreadsheet and paste them into a table.
 If you know Markdown, you can type the table with its `|` marks. The marks stay
 on the screen while you write. When you leave the table, the app shows it as a
 table.
+
+If two people change the columns at the same time, the table can become plain
+text. Put the cursor in it, press <kbd>Cmd</kbd> or <kbd>Ctrl</kbd> +
+<kbd>P</kbd> and choose **Repair this table**.
 
 ## Add code
 

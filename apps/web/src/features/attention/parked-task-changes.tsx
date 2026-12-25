@@ -10,6 +10,7 @@ import {
   Stack,
 } from '@tidynotebook/ui';
 import { currentTasks } from '../tasks/current-tasks.ts';
+import { useTaskDirectory } from '../tasks/task-directory.ts';
 import { applyTaskAgain } from './apply-task-again.ts';
 import { taskChangeWords, waitingChanges } from './task-change-words.ts';
 
@@ -34,6 +35,7 @@ export function ParkedTaskChanges({
   readonly tasks: readonly TaskQueueEntry[];
   readonly act: (run: () => Promise<string>, action: string) => void;
 }): ReactNode {
+  const members = useTaskDirectory().get(workspaceId) ?? [];
   const [around, setAround] = useState<Around | null>(null);
   useEffect(() => {
     let isOpen = true;
@@ -71,6 +73,7 @@ export function ParkedTaskChanges({
             entry,
             'taskId' in command ? around?.names.get(command.taskId) : undefined,
             waitingChanges(entry, around?.queue ?? []),
+            members,
           );
           return (
             <li key={mutationId}>

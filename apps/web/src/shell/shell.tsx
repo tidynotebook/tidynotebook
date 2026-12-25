@@ -28,6 +28,7 @@ import { FrameHeader } from './frame-header.tsx';
 import { HeaderSlotProvider } from './header-slot.tsx';
 import { ReadOnlyMoves } from './read-only-move.tsx';
 import { SettingsModalHost } from './settings-modal.tsx';
+import { PaletteStepContext } from './palette-step-context.ts';
 import { SidePanel } from './side-panel-view.tsx';
 import { Sidebar } from './sidebar.tsx';
 import { skipToContent } from './skip-to-content.ts';
@@ -175,7 +176,9 @@ function ShellFrame({
             */}
             <PageBackProvider value={<BackLink />}>
               <FrameSideTarget.Provider value={side.context}>
-                <Outlet />
+                <PaletteStepContext.Provider value={frame.openStep}>
+                  <Outlet />
+                </PaletteStepContext.Provider>
               </FrameSideTarget.Provider>
             </PageBackProvider>
           </ApplicationContent>
@@ -185,6 +188,7 @@ function ShellFrame({
           {palette.View && (
             <palette.View
               open={palette.open}
+              step={palette.step}
               onOpenChange={palette.setOpen}
               notes={frame.files.notes}
               store={frame.store}

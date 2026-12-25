@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterBeingTyped, inFolder, readFilters } from './filters.ts';
+import {
+  filterBeingTyped,
+  inFolder,
+  readFilters,
+  renameTagFilters,
+} from './filters.ts';
 
 const now = new Date(2026, 11, 25, 9, 30).getTime();
 const read = (query: string) => readFilters(query, now);
@@ -146,4 +151,19 @@ await test('a slash before a folder means the top level', () => {
   assert.equal(inFolder('archive/projects/a.md', '/projects'), false);
   assert.equal(inFolder('archive/projects/a.md', '/archive/projects'), true);
   assert.deepEqual(read('in:/').filters, []);
+});
+
+await test('a new tag name changes the tag filters and no other character', () => {
+  const changed = (query: string) =>
+    renameTagFilters(query, (name) => (name === 'tag' ? 'idea' : null));
+  assert.equal(
+    changed('tag:tag  tag "tag:tag" in:tag'),
+    'tag:idea  tag "tag:tag" in:tag',
+  );
+  assert.equal(changed('-tag:#tag TAG:"tag" x'), '-tag:#idea TAG:"idea" x');
+  assert.equal(
+    changed('tag:\u201ctag\u201d tag:tags tag:'),
+    'tag:\u201cidea\u201d tag:tags tag:',
+  );
+  assert.equal(changed('tag:tag tag:tag'), 'tag:idea tag:idea');
 });

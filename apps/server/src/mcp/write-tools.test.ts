@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { createDocumentService } from '@tidynotebook/storage-server';
-import { createMcpTools, type ContractCall } from './registry.ts';
+import { insertLines } from '@tidynotebook/core';
+import { sectionEnd } from '../routes/append.ts';
+import {
+  createMcpTools,
+  type ContractAnswer,
+  type ContractCall,
+} from './registry.ts';
 import { record, maxToolResultBytes } from './read-support.ts';
 import { toolMutationId } from './mutation-id.ts';
 
@@ -364,6 +370,32 @@ function noteHead(sourceText: string, revisionId: string = version) {
     },
   };
 }
+/** What the append operation answers for a note, and the text that it saves. */
+function appended(
+  body: unknown,
+  sourceText: string,
+  parent: string,
+): { readonly answer: ContractAnswer; readonly text: string } {
+  const lines = record(body);
+  const find = sectionEnd(body).sectionEnd;
+  const offset = find === undefined ? sourceText.length : find(sourceText);
+  if (offset === null)
+    return {
+      answer: { status: 422, body: { code: 'heading_not_found' } },
+      text: sourceText,
+    };
+  const revision = {
+    fileId,
+    path: 'Note.md',
+    deleted: false,
+    revisionId: lines.revisionId,
+    parents: [parent],
+  };
+  return {
+    answer: { status: 200, body: { revision } },
+    text: insertLines(sourceText, textField(lines, 'text'), offset),
+  };
+}
 async function incremental(
   name: string,
   input: Record<string, unknown>,
@@ -382,6 +414,13 @@ async function incremental(
           return { status: 200, body: { status: 'absent' } };
         if (id === 'getRevision') return { status: 404, body: {} };
         if (id === 'getFile') return { status: 200, body: current };
+        if (id === 'appendToNote') {
+          assert.deepEqual(request?.params, { workspaceId, fileId });
+          assert.equal(record(request?.body).deviceId, 'mcp');
+          const done = appended(request?.body, sourceText, version);
+          saved = done.text;
+          return done.answer;
+        }
         assert.equal(id, 'commitChangeset');
         assert.deepEqual(request?.params, { workspaceId });
         assert.equal(request?.expectedVersion, undefined);
@@ -509,7 +548,7 @@ await test('append uses both line break rules, empty notes and parser-resolved s
     [
       'A\n===\nbody\n\nB\n===\n',
       { heading: 'A\n===', text: 'new' },
-      'A\n===\nbody\n\nnew\nB\n===\n',
+      'A\n===\nbody\n\nnew\n\nB\n===\n',
     ],
     [
       '# A\r\nbody\r\n# B',
@@ -524,11 +563,7 @@ await test('append uses both line break rules, empty notes and parser-resolved s
     );
     assert.equal(answer.isError, undefined, JSON.stringify(answer));
     assert.equal(saved, expected);
-    assert.deepEqual(calls, [
-      'getMutationReceipt',
-      'getFile',
-      'commitChangeset',
-    ]);
+    assert.deepEqual(calls, ['getMutationReceipt', 'appendToNote']);
     assert.equal(record(answer.structuredContent).headMoved, false);
   }
 });
@@ -544,8 +579,10 @@ await test('missing or repeated parser headings refuse after a second receipt ch
       sourceText,
     );
     assert.equal(answer.isError, true);
+    assert.match(JSON.stringify(answer.content), /heading/);
     assert.deepEqual(calls, [
       'getMutationReceipt',
+      'appendToNote',
       'getFile',
       'getMutationReceipt',
     ]);
@@ -786,6 +823,19 @@ function savingNote(sourceText: string) {
         : { status: 200, body: { serverTime } };
     }
     if (id === 'getFile') return { status: 200, body: current };
+    if (id === 'appendToNote') {
+      const { mutationId, revisionId } = record(request?.body);
+      assert.ok(typeof revisionId === 'string');
+      assert.ok(!versions.has(revisionId), 'a revision ID is used only once');
+      const { answer, text } = appended(
+        request?.body,
+        current.head.text,
+        current.head.revisionId,
+      );
+      receipts.add(mutationId);
+      save(text, revisionId);
+      return answer;
+    }
     assert.equal(id, 'commitChangeset');
     const { mutationId, revisions } = record(request?.body);
     assert.ok(Array.isArray(revisions));
@@ -954,7 +1004,7 @@ await test('concurrent receipt wins over note-state refusal but never authorizat
               body: { status: probes === 1 ? 'absent' : 'other_request' },
             };
           }
-          assert.equal(id, 'getFile');
+          assert.equal(id, 'appendToNote');
           return { status, body: {} };
         },
       },
@@ -999,8 +1049,12 @@ await test('commit conflicts use their code, retry one epoch, and report stale i
   ]) {
     let commits = 0;
     let reads = 0;
-    const answer = await tool('append_to_note').run(
-      { ...existing, version: randomUUID(), text: 'new' },
+    const answer = await tool('patch_note').run(
+      {
+        ...existing,
+        version: randomUUID(),
+        changes: [{ operation: 'insert_at_end', text: 'new' }],
+      },
       {
         grantId,
         call: async (id) => {
@@ -1040,6 +1094,95 @@ await test('commit conflicts use their code, retry one epoch, and report stale i
       assert.equal(record(answer.structuredContent).headMoved, true);
     } else assert.equal(answer.isError, true);
   }
+});
+
+await test('an append reports a used request, a refusal, and a note that moved on', async () => {
+  for (const [result, wanted] of [
+    [{ status: 409, body: { code: 'mutation_reused' } }, /earlier attempt/],
+    [{ status: 403, body: { code: 'read_only_folder' } }, /only read this/],
+    [{ status: 409, body: { code: 'path_conflict' } }, /already uses/],
+    [{ status: 413, body: {} }, /too large/],
+    [{ status: 422, body: {} }, /not valid/],
+    [appended({ text: 'new' }, 'old', randomUUID()).answer, /"headMoved":true/],
+    [appended({ text: 'new' }, 'old', version).answer, /"headMoved":false/],
+  ] as const) {
+    const answer = await tool('append_to_note').run(
+      { ...existing, text: 'new' },
+      {
+        grantId,
+        call: async (id, request) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          assert.equal(id, 'appendToNote');
+          if (result.status !== 200) return result;
+          const { revision } = record(result.body);
+          const { revisionId } = record(request?.body);
+          return {
+            status: 200,
+            body: { revision: { ...record(revision), revisionId } },
+          };
+        },
+      },
+    );
+    assert.match(
+      JSON.stringify(answer.structuredContent ?? answer.content),
+      wanted,
+    );
+  }
+});
+await test('an append to a daily note sends its date and explains a refused one', async () => {
+  const settings = {
+    folder: 'Daily notes',
+    format: 'YYYY-MM-DD',
+    templateFileId: null,
+  };
+  const run = async (
+    daily: Record<string, unknown>,
+    more: Record<string, unknown>,
+    result: ContractAnswer,
+  ) => {
+    const sent: unknown[] = [];
+    const answer = await tool('append_to_note').run(
+      { workspaceId, daily, requestId: randomUUID(), text: 'x', ...more },
+      {
+        grantId,
+        call: async (id, request) => {
+          if (id === 'getMutationReceipt')
+            return { status: 200, body: { status: 'absent' } };
+          if (id === 'getDailyNoteSettings')
+            return { status: 200, body: settings };
+          if (id === 'listFiles') return { status: 200, body: { files: [] } };
+          assert.equal(id, 'appendToDailyNote');
+          assert.deepEqual(request?.params, { workspaceId });
+          const { date, timeZone, text } = record(request?.body);
+          sent.push({ date, timeZone, text });
+          return result;
+        },
+      },
+    );
+    return { sent, words: JSON.stringify(answer) };
+  };
+  const zoned = { date: '2030-01-31', timeZone: 'Asia/Kolkata' };
+  const { answer } = appended(
+    { text: 'x', revisionId: randomUUID() },
+    '',
+    version,
+  );
+  const saved = await run(zoned, {}, answer);
+  assert.deepEqual(saved.sent, [{ ...zoned, text: 'x' }]);
+  assert.match(saved.words, /"changed":true/);
+  const zone = await run(
+    { timeZone: 'Mars/One' },
+    {},
+    { status: 400, body: {} },
+  );
+  assert.match(zone.words, /IANA time zone/);
+  const heading = await run(
+    { timeZone: 'UTC' },
+    { heading: '## Log' },
+    { status: 422, body: { code: 'heading_not_found' } },
+  );
+  assert.match(heading.words, /The note has no headings/);
 });
 
 await test('a section append recognizes CR-only heading boundaries', async () => {
@@ -1095,11 +1238,7 @@ await test('section boundaries preserve BOM, original line endings and heading l
             );
             assert.equal(answer.isError, undefined, JSON.stringify(answer));
             assert.equal(saved, expected);
-            assert.deepEqual(calls, [
-              'getMutationReceipt',
-              'getFile',
-              'commitChangeset',
-            ]);
+            assert.deepEqual(calls, ['getMutationReceipt', 'appendToNote']);
           }
           const adjacent = `${bom}# A${ending}# B`;
           const { answer, saved } = await incremental(

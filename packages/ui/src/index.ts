@@ -110,6 +110,7 @@ export {
 } from './control-classes.ts';
 export {
   taskRowEditClassNames,
+  taskStepClassNames,
   taskTitleMatchClasses,
 } from './task-row-classes.ts';
 export { controlStripClassName, tabClassName } from './strip-classes.ts';
@@ -268,6 +269,7 @@ export {
   CopyIcon,
   DownloadIcon,
   PrintIcon,
+  ShareIcon,
   ExpandAllIcon,
   MailIcon,
   FileTextIcon,
@@ -347,7 +349,7 @@ export { Segment, SegmentedControl, Switch } from './choice-controls.tsx';
 
 export { FieldPopover } from './field-popover.tsx';
 
-export { isTouchInput } from './input-focus.ts';
+export { isTouchInput, typeInFocusedField } from './input-focus.ts';
 
 export { textRoleClasses } from './typography.ts';
 
@@ -475,3 +477,4 @@ export {
 
 export { frameEdgeHover } from './motion.ts';
 export { Picker } from './picker.tsx';
+export { noteElementLook, noteFileLook } from './note-file-classes.ts';

@@ -114,16 +114,175 @@ some storage, and send the step again.
 If you get **401**, the key is wrong or too old. If you get **403**, your role in
 the workspace does not permit this.
 
-## Add notes from a program
+## Add a line to a note
 
-To add notes as plain Markdown, import a zip file. The commands below use the
-variables from the steps above.
+One request adds a line to your daily note of today:
 
-1. Make the zip file:
+```bash
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"text":"- Buy milk"}' "$WORKSPACE/daily-note/append"
+```
+
+If the note is not there yet, the request makes it. It uses the folder, the name
+and the template of your [daily notes](daily-notes.md). You do not need to read
+the note first, so an app on your phone that can send a web request can do this
+too.
+
+To add the line to another note, use the `fileId` of that note:
+
+```bash
+curl --fail-with-body -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"text":"- Buy milk","heading":"## Shopping"}' \
+  "$WORKSPACE/files/your-file-id/append"
+```
+
+Only `text` is necessary. These fields work in both requests:
+
+- **`heading`** puts the line at the end of one section. Write the complete line
+  of the heading. If the note does not have this heading one time, nothing is
+  saved. For a heading that is there more than one time, add its number as
+  `headingOccurrence`.
+- **`mutationId`** is a new UUID that you make. If you get no answer, send the
+  same request again. The server then adds the line only one time.
+
+These fields are only for the daily note:
+
+- **`date`** is another day, such as `2030-01-31`.
+- **`timeZone`** decides which day is today, such as `Asia/Kolkata`. If you leave
+  it out, the server uses the time zone of your account, and UTC if your account
+  has none.
+
+A line goes after all that the note has at that moment. If two programs add a
+line at the same time, the note keeps both, also when the first one makes the
+daily note. If the folder is read-only for apps, you get the error **403** with
+the code `read_only_folder`, and nothing is saved.
+
+Each request makes a version in the history of the note, with your name. Each
+version uses storage for the whole text of the note, so a program that writes
+often needs short notes. Use the daily note, or a new note for each week. When a
+note has 1 MB of text, you get the error **422** with the code
+`unrenderable_note`, and nothing is saved.
+
+## Add and change notes
+
+A program sends a note as plain Markdown. This Python program adds a note,
+changes it, makes a to-do, and moves the note to Trash. It needs no packages.
+Save it as `notes.py`, and run it with `python3 notes.py`:
+
+```python
+import json
+import os
+import urllib.error
+import urllib.request
+import uuid
+
+API = "https://app.tidynotebook.com/api"
+KEY = os.environ["TIDY_NOTEBOOK_API_KEY"]
+
+
+class Refused(Exception):
+    def __init__(self, problem):
+        super().__init__(f"{problem['code']}: {problem.get('detail')}")
+        self.code = problem["code"]
+
+
+def call(method, path, body=None, version=None):
+    headers = {"Authorization": f"Bearer {KEY}", "User-Agent": "notes.py"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(body).encode()
+    if version is not None:
+        headers["If-Match"] = f'"{version}"'
+    request = urllib.request.Request(API + path, body, headers, method=method)
+    try:
+        with urllib.request.urlopen(request) as answer:
+            return json.load(answer)
+    except urllib.error.HTTPError as error:
+        raise Refused(json.load(error)) from None
+
+
+def new_id():
+    return str(uuid.uuid4())
+
+
+def change():
+    return {"mutationId": new_id(), "revisionId": new_id(), "deviceId": "notes.py"}
+
+
+workspace_id = call("GET", "/workspaces")["workspaces"][0]["workspaceId"]
+workspace = f"/workspaces/{workspace_id}"
+
+# Add a note.
+file_id = new_id()
+note = f"{workspace}/files/{file_id}"
+call(
+    "POST",
+    f"{workspace}/files",
+    {**change(), "fileId": file_id, "path": "Ideas/My idea.md", "text": "# My idea\n"},
+)
+
+# Read the note, and add a line at the end. If somebody changed the note in
+# the meantime, read it again and repeat the change.
+while True:
+    file = call("GET", f"{note}?content=text")
+    text = file["head"]["text"] + "\nA new line.\n"
+    try:
+        call("PUT", note, {**change(), "text": text}, version=file["headRevisionId"])
+        break
+    except Refused as refused:
+        if refused.code != "stale_head":
+            raise
+
+# Make a to-do.
+call(
+    "POST",
+    f"{workspace}/tasks",
+    {
+        "mutationId": new_id(),
+        "deviceId": "notes.py",
+        "id": new_id(),
+        "occurrenceId": new_id(),
+        "position": "z",
+        "title": "Read my idea again",
+        "due": {"date": "2030-01-31"},
+    },
+)
+
+# Move the note to Trash.
+file = call("GET", f"{note}?content=text")
+call("DELETE", note, change(), version=file["headRevisionId"])
+```
+
+- **To change a note,** send its whole new text. The server compares it with the
+  version in `If-Match` and saves only the parts that differ. Thus, words that
+  another device wrote offline stay in the note.
+- **If somebody changed the note after you read it,** you get the error **412**
+  with the code `stale_head`, and nothing is saved. Read the note again and
+  repeat your change, as the program does.
+- **If you get no answer,** send exactly the same request again, with the same
+  `mutationId` and `If-Match`. The server saves the change only one time.
+- **To rename or move a note,** send `path` in place of `text`.
+- **Do not write a large note again and again.** A note keeps each change in its
+  history. For example, a table of 300 rows that changes completely adds about
+  19 KB each time. After about 430 such changes the note is full, and then
+  people cannot write in it. [Add only the new lines](#add-a-line-to-a-note),
+  or make a new note for each day or each run.
+- **A note can have 1 MB of text.** This is 1,048,576 bytes, and a letter such as
+  `é` has 2 bytes. A complete request can also have 1,048,576 bytes, so the
+  largest text is a little smaller. The owner of a server can
+  [change the limit of a request](configuration.md#requests).
+- **If a folder is read-only for AI apps,** a program cannot change its notes. You
+  get the error **403** with the code `read_only_folder`.
+
+## Add many notes
+
+To add many notes at the same time, import a zip file. The commands below use
+the variables from [Try the key](#try-the-key).
+
+1. Make a zip file of a folder with notes:
 
    ```bash
-   echo "# My idea" > "My idea.md"
-   zip notes.zip "My idea.md"
+   zip -r notes.zip "My notes"
    ```
 
 2. Tell the server the size of the file:
@@ -150,18 +309,13 @@ variables from the steps above.
      -X POST "$IMPORT/complete"
    ```
 
-   The answer tells you how many notes came in. The note is now in the app.
+   The answer tells you how many notes came in. The notes are now in the app.
 
 The answer in step 2 also has `partBytes`. If your zip file is larger than that,
 cut it into parts of that size and send them as `parts/1`, `parts/2` and so on.
 
 An import only adds notes. If a note with the same name is already in that
 folder, the import stops.
-
-**To change a note that you have,** a program cannot send plain Markdown. The
-request `commitChangeset` needs an encoded update of the document, the same as
-the app sends. It is easier to [connect through MCP](mcp.md), where the tools
-`edit_note` and `append_to_note` take plain text.
 
 ## Stop a key
 
@@ -192,6 +346,9 @@ that you can send. These rules apply to all of them:
     `stale_revision` and changes nothing.
   - A completion uses `occurrenceId`, and it accepts an old `seenRevision`. If
     that occurrence is not open now, the result is `unchanged`.
+  - A completion that moves a to-do to its next date opens its steps again. This
+    counts as a change of `description`. So use the `revision` of the answer for
+    your next edit.
 - **New changes:** `listWorkspaceChanges` gives you what changed since your last
   request. Keep its cursor. A cursor stops after 90 days, and then you get the
   error `410`.
