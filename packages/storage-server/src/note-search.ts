@@ -276,7 +276,8 @@ function excerptPattern(part: QueryPart, words: readonly AskedWord[]): string {
  *
  * The database cuts a long body into pieces, and gives the pieces around the
  * first one with the most parts of the query. So the server reads a short text
- * for each note, and a long note does not hold up the other requests.
+ * for each note, and a long note does not hold up the other requests. Of a very
+ * long body it only looks in the chunks that hold the most parts.
  */
 async function hitsOf(
   client: pg.PoolClient,
@@ -296,9 +297,19 @@ async function hitsOf(
                   cut.piece[1] || lead(cut.piece[1], 1, '') over (order by cut.at) as seen
            from regexp_matches(s.body, '.{1,120}', 'g')
              with ordinality as cut(piece, at)
+         ), chunks as (
+           select pieces.at / 16 as at
+           from pieces
+           group by 1
+           order by (
+             select count(*) from unnest($3::text[]) as asked(pattern)
+             where string_agg(pieces.piece, '' order by pieces.at)
+               ~ (asked.pattern collate "C")
+           ) desc, 1
+           limit 8
          ), best as (
            select pieces.at
-           from pieces
+           from pieces join chunks on chunks.at = pieces.at / 16
            order by (
              select sum(case
                when pieces.seen !~ (asked.pattern collate "C") then 0
