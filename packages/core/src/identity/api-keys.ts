@@ -1,4 +1,5 @@
 /** Personal credentials use the account transaction and current rights. */
+import { withoutHiddenCharacters } from './connected-apps.ts';
 import { fail, ok, type Result } from '../files/model.ts';
 import type { Actor } from './actor.ts';
 import type { WorkspaceAdminStore } from '../workspaces/ports.ts';
@@ -32,7 +33,7 @@ export function apiKeyNameProblem(name: string): string | null {
   if (
     name !== name.trim() ||
     !name.isWellFormed() ||
-    /[\p{Cc}\p{Cf}\u2028\u2029]/u.test(name)
+    name !== withoutHiddenCharacters(name)
   )
     return 'Use a name with no space at either end or hidden characters.';
   return null;
