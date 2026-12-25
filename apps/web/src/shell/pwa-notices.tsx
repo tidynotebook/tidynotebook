@@ -247,44 +247,48 @@ export function UpdateNotice({
     })();
   }, [store, ownerId, onFlushDrafts, onStopQueue]);
 
-  if (closing)
-    return (
-      <Toast
-        message={`${productNameUnbroken} updates in another tab. This tab reloads when the update is done.`}
-      >
-        {closed && reloadButton}
-      </Toast>
-    );
-  if (held)
-    return mustReload && problem !== null ? (
-      <Toast message={problem}>{reloadButton}</Toast>
-    ) : (
-      <Toast
-        message={`${productNameUnbroken} updates now. You can type again in a moment.`}
-      />
-    );
+  const toast = closing ? (
+    <Toast
+      message={`${productNameUnbroken} updates in another tab. This tab reloads when the update is done.`}
+    >
+      {closed && reloadButton}
+    </Toast>
+  ) : held && mustReload && problem !== null ? (
+    <Toast message={problem}>{reloadButton}</Toast>
+  ) : held ? (
+    <Toast
+      message={`${productNameUnbroken} updates now. You can type again in a moment.`}
+    />
+  ) : null;
+  const shown = mustReload ? null : problem;
   if (!waiting && !required)
-    return problem === null ? null : (
-      <Notice tone="problem" message={problem} />
+    return (
+      <>
+        {shown !== null && <Notice tone="problem" message={shown} />}
+        {toast}
+      </>
     );
   return (
-    <Notice
-      tone={problem === null ? 'info' : 'problem'}
-      message={
-        problem ??
-        (required
-          ? `A new version of ${productNameUnbroken} is needed to save to the server.`
-          : `A new version of ${productNameUnbroken} is ready.`)
-      }
-    >
-      <Button
-        variant="primary"
-        size="compact"
-        disabled={busy}
-        onClick={install}
+    <>
+      <Notice
+        tone={shown === null ? 'info' : 'problem'}
+        message={
+          shown ??
+          (required
+            ? `A new version of ${productNameUnbroken} is needed to save to the server.`
+            : `A new version of ${productNameUnbroken} is ready.`)
+        }
       >
-        {busy ? 'Updating' : 'Update now'}
-      </Button>
-    </Notice>
+        <Button
+          variant="primary"
+          size="compact"
+          disabled={busy}
+          onClick={install}
+        >
+          {busy ? 'Updating' : 'Update now'}
+        </Button>
+      </Notice>
+      {toast}
+    </>
   );
 }
