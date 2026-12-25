@@ -4,8 +4,11 @@
  * The browser writes the text into the page first, and CodeMirror reads the
  * result back. Over the edge of a line or a cell, browsers also change text
  * that is not selected: Chromium moves the rest of a table into one cell, and
- * Firefox takes the line break after the selection. The new text is known from
- * the event before the change, so it replaces the selection and nothing else.
+ * Firefox takes the line break after the selection. When a selection starts at a
+ * table, Chromium and WebKit write beside the hidden mark of its first cell. The
+ * mark then stays, or the new text stays selected and the next letter replaces
+ * it. The new text is known from the event before the change, so it replaces the
+ * selection and nothing else.
  */
 import {
   Transaction,
@@ -55,7 +58,8 @@ const writtenText = ViewPlugin.define(
 
 /**
  * The selection replaced by the text, when the change that the page shows goes
- * past the selection. Null when the change can stay as it is.
+ * past the selection or the selection has a mark of a table. Null when the
+ * change can stay as it is.
  */
 export function selectionInput(
   state: EditorState,
@@ -64,9 +68,11 @@ export function selectionInput(
 ): TransactionSpec | null {
   const { main } = state.selection;
   if (text === null || main.empty) return null;
+  const selected = state.sliceDoc(main.from, main.to);
+  if (selected.includes('|')) return state.replaceSelection(text);
   if (change.from >= main.from && change.to <= main.to) return null;
   // An input method can also write a full word again around a selection in it.
-  if (!/[\n|]/.test(state.sliceDoc(main.from, main.to))) return null;
+  if (!selected.includes('\n')) return null;
   return state.replaceSelection(text);
 }
 

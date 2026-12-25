@@ -57,6 +57,39 @@ await test('text in place of cells changes no other cell', () => {
   );
 });
 
+await test('text in place of a full table keeps no mark and is not selected', () => {
+  const replaced = (
+    doc: string,
+    selection: readonly [anchor: number, head: number],
+  ): string => {
+    const state = parsedWhole(
+      EditorState.create({
+        doc,
+        selection: { anchor: selection[0], head: selection[1] },
+        extensions: [noteMarkdown({ headless: true }), tableGridEditing()],
+      }),
+    );
+    const { from, to } = state.selection.main;
+    const spec = selectionInput(state, { from, to }, 'N');
+    assert.ok(spec);
+    const next = state.update(spec, { userEvent: 'input.type' }).state;
+    const { head, empty } = next.selection.main;
+    assert.ok(empty);
+    return `${next.sliceDoc(0, head)}‸${next.sliceDoc(head)}`;
+  };
+  const between = `one\n\n${table}\n\ntwo`;
+  const start = between.indexOf('|');
+  assert.equal(replaced(table, [0, table.length]), 'N‸');
+  assert.equal(replaced(table, [table.length, 0]), 'N‸');
+  assert.equal(replaced(`${table}\n\ntwo`, [0, table.length + 5]), 'N‸');
+  assert.equal(
+    replaced(between, [start, start + table.length]),
+    'one\n\nN‸\n\ntwo',
+  );
+  assert.equal(replaced(between, [start, between.length]), 'one\n\nN‸');
+  assert.equal(replaced(between, [1, start + table.length]), 'oN‸\n\ntwo');
+});
+
 await test('an input method starts in the first cell of a cleared selection', () => {
   const started = (from: string, to: string): string | null => {
     const state = parsedWhole(
