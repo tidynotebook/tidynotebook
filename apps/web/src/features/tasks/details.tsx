@@ -33,6 +33,8 @@ import { useReminderReach } from '../../pwa/channel-attention.ts';
 import { SetupHint } from '../setup-hints/setup-hint.tsx';
 import { reminderChannelsGuide } from '../setup-hints/reminder-channels-guide.ts';
 import { useSession } from '../../app/session.ts';
+import { KeyHint } from '../../shell/key-hint.tsx';
+import { sidePanelKeys } from '../../shell/frame-keys.ts';
 import { writableRepeat } from './input.ts';
 import { taskPath } from './task-path.ts';
 import { taskPanelFieldId } from './task-panel-field.ts';
@@ -71,7 +73,9 @@ export function TaskDetailsEmpty({ overlay }: { overlay: boolean }) {
             and source link.
           </p>
         </Stack>
-        <p>Cmd or Ctrl + Shift + \ shows or hides this panel.</p>
+        <p className="coarse:hidden">
+          <KeyHint keys={sidePanelKeys} /> shows or hides this panel.
+        </p>
       </Stack>
     </Stack>
   );

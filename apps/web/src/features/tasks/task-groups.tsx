@@ -138,6 +138,7 @@ export function TaskGroups({
             {group && (
               <TaskRowMotion heading phase={headingMotion(rows.map(motionOf))}>
                 <SectionHeading
+                  level={2}
                   divider
                   label={
                     /^\d{4}-\d{2}-\d{2}$/.test(group)
