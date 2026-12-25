@@ -6,6 +6,7 @@ import {
   taskKey,
   tasksDuringCompletion,
 } from './completion-feedback.ts';
+import { newestFirst } from './completion-order.ts';
 import { createTaskCommands } from './task-commands.ts';
 import { rowMotion } from './task-list-rows.ts';
 import { useTaskCompletion } from './use-task-completion.ts';
@@ -51,7 +52,7 @@ export function useNoteCompletion(
     task.state === 'completed'
       ? view.completions
           .filter((item) => item.taskId === task.id)
-          .sort((a, b) => b.completedAt.localeCompare(a.completedAt))[0]
+          .sort(newestFirst)[0]
       : undefined;
   return {
     feedback,

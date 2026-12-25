@@ -4,6 +4,7 @@ import {
   imageUploadInterruption,
   imageUploadTooLarge,
   imageUploadFailure,
+  isImageRefusal,
 } from './image-upload-feedback.ts';
 import { problemSentence } from './problem-text.ts';
 
@@ -21,7 +22,7 @@ await test('an unreadable or mismatched image states how to make a new file', ()
   );
 });
 
-await test('a shared size or timeout code asks for a smaller image without claiming size', () => {
+await test('a size code of the server asks for a smaller image without claiming size', () => {
   assert.equal(
     imageUploadFailure({ code: 'payload_too_large' }),
     'The image cannot be added. Use a smaller image.',
@@ -55,7 +56,22 @@ await test('quota, session, limit and connection failures keep their safe messag
       problemSentence(value.code, value.status, value.limit),
     );
   }
-  assert.equal(imageUploadFailure(undefined), problemSentence(null, null));
+  for (const lost of [undefined, { code: 'transport_failed', status: 0 }])
+    assert.equal(
+      imageUploadFailure(lost),
+      'The server could not be reached. Check the connection and try again.',
+    );
+});
+
+await test('a busy server and a lost right have their own cause', () => {
+  assert.equal(
+    imageUploadFailure({ code: 'storage_unavailable', status: 503 }),
+    'The server is busy. Try again.',
+  );
+  assert.equal(
+    imageUploadFailure({ code: 'forbidden', status: 403 }),
+    'You cannot add images to this workspace now.',
+  );
 });
 
 await test('engine, path and secret text in details or errors never becomes copy', () => {
@@ -85,4 +101,14 @@ await test('an object prototype name is an unknown cause with fixed fallback tex
       'The server refused the request. Try again.',
     );
   }
+});
+
+await test('only an answer that stays the same ends the tries', () => {
+  const refuses = (code: string) => isImageRefusal({ code, status: 422 });
+  assert.equal(refuses('invalid_content'), true);
+  assert.equal(refuses('unsupported_media_type'), true);
+  assert.equal(refuses('payload_too_large'), true);
+  assert.equal(refuses('forbidden'), false);
+  assert.equal(refuses('storage_unavailable'), false);
+  assert.equal(refuses('rate_limited'), false);
 });

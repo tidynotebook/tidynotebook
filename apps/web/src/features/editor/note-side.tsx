@@ -13,14 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { LocalStore } from '@tidynotebook/sync';
-import {
-  Button,
-  CollapsibleSection,
-  FrameSide,
-  Inset,
-  Panel,
-  Stack,
-} from '@tidynotebook/ui';
+import { CollapsibleSection, FrameSide, Inset, Panel } from '@tidynotebook/ui';
 import { OutlinePanel } from './outline.tsx';
 import { Backlinks } from './backlinks.tsx';
 import { NoteWordCount } from './note-word-count.tsx';
@@ -36,31 +29,23 @@ const RelatedNotes = lazy(async () => ({
 /** The account that asked for related notes last in this session. */
 let relatedWantedBy: string | null = null;
 
-/** A button at the end of the links, and the related notes after a press. */
+/** The related notes, which load only after a press. */
 function RelatedPlace(props: ComponentProps<typeof RelatedNotes>): ReactNode {
   const [open, setOpen] = useState(relatedWantedBy === props.accountId);
   return (
-    <Stack gap={2}>
-      <span>
-        <Button
-          variant="ghost"
-          size="compact"
-          textEdge="start"
-          ariaExpanded={open}
-          onClick={() => {
-            relatedWantedBy = open ? null : props.accountId;
-            setOpen(!open);
-          }}
-        >
-          Related notes
-        </Button>
-      </span>
-      {open ? (
-        <Suspense fallback={null}>
-          <RelatedNotes {...props} />
-        </Suspense>
-      ) : null}
-    </Stack>
+    <CollapsibleSection
+      id="notes-related"
+      title="Related notes"
+      open={open}
+      onToggle={(next) => {
+        relatedWantedBy = next ? props.accountId : null;
+        setOpen(next);
+      }}
+    >
+      <Suspense fallback={null}>
+        <RelatedNotes {...props} />
+      </Suspense>
+    </CollapsibleSection>
   );
 }
 
@@ -128,13 +113,13 @@ export function NoteSide({
               workspaceId={workspaceId}
               fileId={fileId}
             />
-            <RelatedPlace
-              store={store}
-              accountId={accountId}
-              workspaceId={workspaceId}
-              fileId={fileId}
-            />
           </CollapsibleSection>
+          <RelatedPlace
+            store={store}
+            accountId={accountId}
+            workspaceId={workspaceId}
+            fileId={fileId}
+          />
         </Inset>
       </Panel>
     </FrameSide>
