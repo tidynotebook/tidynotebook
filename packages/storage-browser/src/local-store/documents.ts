@@ -435,18 +435,15 @@ export async function writeSnapshotDocuments(
       const sameGeneration = current?.epoch === row.epoch ? current : null;
       let bytes = row.bytes;
       let rejoined: DocumentRow | null = null;
-      if (
-        sameGeneration !== null &&
-        (lostFiles.has(row.fileId) ||
-          !stateVectorCovers(row.appliedVector, sameGeneration.appliedVector))
-      ) {
+      if (sameGeneration !== null && lostFiles.has(row.fileId)) {
         const { row: joined, isLost } = joinLostWork(row, sameGeneration);
         if (isLost) lost.add(row.fileId);
         rejoined = joined;
         bytes = rejoined.bytes;
       } else if (
         sameGeneration !== null &&
-        !bytesEqual(bytes, sameGeneration.bytes)
+        !bytesEqual(bytes, sameGeneration.bytes) &&
+        stateVectorCovers(row.appliedVector, sameGeneration.appliedVector)
       ) {
         // Pending keys can depend on local work that another tab already folded.
         const delta = encodeDocumentDelta(

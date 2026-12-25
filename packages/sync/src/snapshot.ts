@@ -22,7 +22,10 @@ import {
   syncDefaultLimit,
   syncMaxLimit,
   syncProtocolVersion,
+  versionCheckLimit,
+  type FileVersion,
   type FrozenTaskItem,
+  type VersionState,
 } from '@tidynotebook/core';
 import { routeNotFoundCode } from './protocol.ts';
 import { bytesOfBase64 } from './bytes.ts';
@@ -32,6 +35,7 @@ import {
   type LocalFileKind,
   type LocalStore,
   type RemoteChange,
+  type SnapshotFacts,
   type SnapshotFile,
   type SnapshotRevision,
 } from './local-port.ts';
@@ -122,8 +126,16 @@ export type SnapshotNetwork = {
       readonly nextMark?: string | undefined;
     }>
   >;
-  /** Whether the server compares the mark of a cursor with its history. */
-  readonly comparesMarks?: boolean;
+  /**
+   * Asks which versions the server has. Present only when the engine follows
+   * the history of a server that can go back to an earlier state.
+   */
+  checkVersions?:
+    | ((
+        versions: readonly FileVersion[],
+        signal: AbortSignal,
+      ) => Promise<ServiceOutcome<readonly VersionState[]>>)
+    | undefined;
 };
 
 /** How one pull run ended. `deferred` means transport failed; retry later. */
@@ -227,13 +239,15 @@ export async function pullPages(
 ): Promise<{ readonly outcome: PullOutcome; readonly more: boolean }> {
   const taskAnswers = await readTaskAnswers(local, accountId, workspaceId, ctx);
   const feed: FeedReads = { limit: syncDefaultLimit };
-  const hasLostSave = await receiptCheck(
-    local,
-    accountId,
-    workspaceId,
-    net,
-    ctx,
-  );
+  if (ctx.history?.isUnchecked && net.checkVersions !== undefined) {
+    const lost = await readLostRevisions(
+      await local.savesToCheck(accountId, workspaceId),
+      net.checkVersions,
+      ctx,
+    );
+    if (typeof lost === 'string') return { outcome: lost, more: false };
+    if (lost.size > 0) feed.restore = 'waits';
+  }
   for (let page = 0; page < maxPages; page += 1) {
     const read = await pullPage(
       local,
@@ -247,37 +261,14 @@ export async function pullPages(
     );
     if (read.outcome !== 'done') return { outcome: read.outcome, more: false };
     if (!read.more) {
-      if (feed.restore !== undefined || !(await hasLostSave()))
-        return { outcome: 'done', more: false };
-      feed.restore = 'waits';
+      if (ctx.history !== undefined) ctx.history.isUnchecked = false;
+      return { outcome: 'done', more: false };
     }
     // A save that waits goes first: the turn ends between two pages, and
     // the next pass pushes before it reads on.
     if (await saveWaits()) return { outcome: 'done', more: true };
   }
   return { outcome: 'done', more: true };
-}
-
-/**
- * Answers how to ask, at the end of the feed, whether the server lost a save
- * that it accepted. Only a stop of the app or of the connection can come
- * between the answer to a save and the read that brings it.
- */
-async function receiptCheck(
-  local: LocalStore,
-  accountId: string,
-  workspaceId: string,
-  net: SnapshotNetwork,
-  ctx: SyncContext,
-): Promise<() => Promise<boolean>> {
-  if (!ctx.checksReceipts || !net.comparesMarks)
-    return () => Promise.resolve(false);
-  const startedAt = new Date((ctx.clock ?? Date.now)()).toISOString();
-  const since = await local.readCursor(accountId, workspaceId);
-  return () =>
-    since === null
-      ? Promise.resolve(false)
-      : local.holdsLostSave(accountId, workspaceId, since, startedAt);
 }
 
 /**
@@ -644,59 +635,53 @@ async function activate(
   },
 ): Promise<FreshSnapshot> {
   const { started, files, taskAnswers, baseCursor, isReplaced } = snapshot;
-  const isRestored =
-    isReplaced ||
-    (baseCursor !== null && BigInt(baseCursor) > BigInt(started.cursor));
-  const lostRevisions =
-    baseCursor === null
-      ? new Set<string>()
-      : await readLostRevisions(
-          await local.revisionsToAsk(accountId, workspaceId, files, isRestored),
-          net,
-          ctx,
-        );
-  if (typeof lostRevisions === 'string') return { status: lostRevisions };
+  let facts: SnapshotFacts = {};
+  if (net.checkVersions !== undefined) {
+    const lostRevisions = await readLostRevisions(
+      await local.versionsToCheck(accountId, workspaceId, files),
+      net.checkVersions,
+      ctx,
+    );
+    if (typeof lostRevisions === 'string') return { status: lostRevisions };
+    const isRestored =
+      isReplaced ||
+      lostRevisions.size > 0 ||
+      (baseCursor !== null && BigInt(baseCursor) > BigInt(started.cursor));
+    facts = { mark: started.mark, isRestored, lostRevisions };
+  }
   const sentBack = await orRestart(
-    local.activateSnapshot(started.token, taskAnswers, {
-      mark: started.mark,
-      isRestored,
-      lostRevisions,
-    }),
+    local.activateSnapshot(started.token, taskAnswers, facts),
   );
   ctx.announce({ kind: 'snapshot-activated', count: files.length });
   if (sentBack > 0) ctx.announce({ kind: 'work-returns', count: sentBack });
   return { status: 'ready', cursor: started.cursor };
 }
 
-/** Asks the server for each revision, and answers those that it does not know. */
+/** Asks the server for the versions, and answers those that it lost. */
 async function readLostRevisions(
-  revisionIds: readonly string[],
-  net: SnapshotNetwork,
+  versions: readonly FileVersion[],
+  check: NonNullable<SnapshotNetwork['checkVersions']>,
   ctx: SyncContext,
 ): Promise<ReadonlySet<string> | 'deferred' | 'paused' | 'access-lost'> {
   const lost = new Set<string>();
-  const waiting = [...revisionIds];
-  let stop: 'deferred' | 'paused' | 'access-lost' | null = null;
-  const reader = async (): Promise<void> => {
-    for (;;) {
-      const revisionId = waiting.shift();
-      if (revisionId === undefined || stop !== null) return;
-      const read = await readWithRetry(ctx, (signal) =>
-        net.revision(revisionId, signal),
-      );
-      if (read === null) stop = 'deferred';
-      else if (!read.ok) {
-        const { status, code } = read.problem;
-        if (status === 401) stop = 'paused';
-        else if (status === 403) stop = 'access-lost';
-        else if (status === 404) lost.add(revisionId);
-        // The server deleted this one for good, so it did not lose it.
-        else if (status !== 410) throw new SyncFailedError(code, status);
-      }
+  for (let start = 0; start < versions.length; start += versionCheckLimit) {
+    const asked = versions.slice(start, start + versionCheckLimit);
+    const read = await readWithRetry(ctx, (signal) => check(asked, signal));
+    if (read === null) return 'deferred';
+    if (!read.ok) {
+      const { status, code } = read.problem;
+      if (status === 401) return 'paused';
+      // A request can reach an older replica during a rolling update.
+      if (code === routeNotFoundCode) return 'deferred';
+      if (status === 403 || status === 404) return 'access-lost';
+      throw new SyncFailedError(code, status);
     }
-  };
-  await Promise.all(Array.from({ length: snapshotFetchConcurrency }, reader));
-  return stop ?? lost;
+    if (read.value.length !== asked.length)
+      throw new SyncFailedError('snapshot_failed', 0);
+    for (const [index, { revisionId }] of asked.entries())
+      if (read.value[index] === 'unknown') lost.add(revisionId);
+  }
+  return lost;
 }
 
 /**
@@ -764,7 +749,8 @@ async function readFeed(
     readWithRetry(ctx, (signal) =>
       net.changes(cursor, signal, feed.limit, mark),
     );
-  if (net.comparesMarks !== true || feed.refusesMarks === true) return read();
+  if (net.checkVersions === undefined || feed.refusesMarks === true)
+    return read();
   const mark = await local.readCursorMark(accountId, workspaceId);
   const fed = await read(mark ?? 'none');
   // A request can reach an older replica during a rolling update.

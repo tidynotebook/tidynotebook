@@ -43,8 +43,8 @@ export type SnapshotSlice = Pick<
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
-  | 'holdsLostSave'
-  | 'revisionsToAsk'
+  | 'savesToCheck'
+  | 'versionsToCheck'
   | 'readCursor'
   | 'readCursorMark'
   | 'applyRemoteChanges'
@@ -133,11 +133,11 @@ export function createSnapshotSlice(ctx: LocalStoreContext): SnapshotSlice {
     async activateSnapshot(...args) {
       return (await download()).activateSnapshot(...args);
     },
-    async holdsLostSave(...args) {
-      return (await download()).holdsLostSave(...args);
+    async savesToCheck(...args) {
+      return (await download()).savesToCheck(...args);
     },
-    async revisionsToAsk(...args) {
-      return (await download()).revisionsToAsk(...args);
+    async versionsToCheck(...args) {
+      return (await download()).versionsToCheck(...args);
     },
 
     async cacheServerNote(

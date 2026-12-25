@@ -85,10 +85,6 @@ place of `docker compose` here too.
    the new server has another address, first change `TIDYNOTEBOOK_ORIGIN` in
    `.env`.
 
-After a server is restored from a backup, devices keep their newer words. The app
-sends them to the server again when it connects, and each note that goes back gets
-a new version in its history.
-
 ## Test a backup
 
 A backup is safe only when you know that you can restore it. You can do a test on

@@ -13,7 +13,7 @@ import {
   readDocumentText,
   startDocument,
 } from '@tidynotebook/note-document';
-import type { RevisionInput } from '@tidynotebook/core';
+import type { FileVersion, RevisionInput } from '@tidynotebook/core';
 import type { SnapshotFacts, SnapshotFile } from '@tidynotebook/sync';
 import {
   guard,
@@ -27,12 +27,12 @@ import {
 import {
   validateAcceptedFile,
   validateCheckpoint,
+  validateCursor,
   validateReceipt,
 } from '../migrations.ts';
 import { discardSave } from './discarded-work.ts';
 import {
   readDocumentRow,
-  readStoredDocumentRow,
   writeDocumentRow,
   type DocumentKey,
 } from './documents.ts';
@@ -41,7 +41,6 @@ import {
   draftBase,
   draftsOfFile,
   moveOffRemoved,
-  storedCursor,
   type LocalStoreContext,
 } from './shared.ts';
 
@@ -51,13 +50,12 @@ const inNote = '[serverOrigin+accountId+workspaceId+fileId]';
 const isLostNote = (file: FileRow): boolean =>
   file.acceptedHeadRevisionId === null && file.localHeadRevisionId === null;
 
-export function revisionsToAsk(
+export function versionsToCheck(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
   served: readonly SnapshotFile[],
-  isRestored: boolean,
-): Promise<readonly string[]> {
+): Promise<readonly FileVersion[]> {
   const { serverOrigin, db, tables } = ctx;
   const servedIds = new Set(served.map(({ fileId }) => fileId));
   const heads = new Set(served.map(({ revisionId }) => revisionId));
@@ -75,12 +73,12 @@ export function revisionsToAsk(
         .toArray();
       return files.flatMap((stored) => {
         const file = validateAcceptedFile(stored);
-        const head = file.acceptedHeadRevisionId;
-        if (head === null || heads.has(head) || file.kind !== 'note') return [];
-        const isAsked = servedIds.has(file.fileId)
-          ? isRestored
-          : !file.deleted || waiting.has(file.fileId);
-        return isAsked ? [head] : [];
+        const { fileId, acceptedHeadRevisionId: revisionId } = file;
+        if (revisionId === null || heads.has(revisionId)) return [];
+        // A note in Trash on both sides has nothing to send.
+        const isLive =
+          !file.deleted || servedIds.has(fileId) || waiting.has(fileId);
+        return file.kind === 'note' && isLive ? [{ fileId, revisionId }] : [];
       });
     }),
   );
@@ -100,45 +98,38 @@ async function receiptsOf(
   return stored.map((row) => validateReceipt(row));
 }
 
-export function holdsLostSave(
+export function savesToCheck(
   ctx: LocalStoreContext,
   accountId: string,
   workspaceId: string,
-  since: string,
-  readStartedAt: string,
-): Promise<boolean> {
+): Promise<readonly FileVersion[]> {
   const { serverOrigin, db, tables } = ctx;
-  return guard('comparing the receipts with the feed', () =>
+  return guard('finding the saves that the feed did not bring', () =>
     db.transaction(
       'r',
-      [tables.receipts, tables.cursors, tables.checkpoints, tables.documents],
+      [tables.receipts, tables.cursors, tables.checkpoints],
       async () => {
-        const readTo = await storedCursor(ctx, accountId, workspaceId);
-        if (readTo === null) return false;
+        const cursor: unknown = await tables.cursors.get([
+          serverOrigin,
+          accountId,
+          workspaceId,
+        ]);
+        if (cursor === undefined) return [];
+        const { currentAt } = validateCursor(cursor);
+        const saves: FileVersion[] = [];
         for (const receipt of await receiptsOf(ctx, accountId, workspaceId)) {
-          if (
-            BigInt(receipt.cursor) <= BigInt(since) ||
-            receipt.acknowledgedAt >= readStartedAt
-          )
+          if (currentAt !== undefined && receipt.acknowledgedAt < currentAt)
             continue;
-          if (BigInt(receipt.cursor) > BigInt(readTo)) return true;
-          // The server can give the position of a lost version to another one.
-          // The feed then passes it and never brings the accepted work.
           const versions: unknown[] = await tables.checkpoints
             .where('[serverOrigin+accountId+workspaceId+mutationId]')
             .equals([serverOrigin, accountId, workspaceId, receipt.mutationId])
             .toArray();
           for (const stored of versions) {
-            const row = await readStoredDocumentRow(tables, {
-              serverOrigin,
-              accountId,
-              workspaceId,
-              fileId: validateCheckpoint(stored).fileId,
-            });
-            if ((row?.acknowledgedVector ?? null) !== null) return true;
+            const { fileId, revisionId } = validateCheckpoint(stored);
+            saves.push({ fileId, revisionId });
           }
         }
-        return false;
+        return saves;
       },
     ),
   );
@@ -313,12 +304,14 @@ async function keepLostNote(
 
 /**
  * The row of a note as if the device had always followed the state that the
- * server has now. A name that is newer than that state stays in a draft.
+ * server has now. A name that is newer than that state stays in a draft, unless
+ * another note has it now.
  */
 async function followServed(
   ctx: LocalStoreContext,
   file: FileRow,
   served: ServedNote,
+  isNameFree: boolean,
 ): Promise<{ readonly file: FileRow; readonly keepsName: boolean }> {
   const { serverOrigin, accountId, workspaceId, fileId } = file;
   const key: DocumentKey = { serverOrigin, accountId, workspaceId, fileId };
@@ -331,6 +324,7 @@ async function followServed(
     !waits &&
     !file.deleted &&
     file.path !== served.path &&
+    isNameFree &&
     served.serverTime !== null &&
     Date.parse(served.serverTime) < Date.parse(file.updatedAt);
   if (keepsName) {
@@ -382,6 +376,11 @@ export async function keepLostWork(
 ): Promise<{ readonly kept: ReadonlySet<string>; readonly count: number }> {
   const back = new Set(lostDocuments);
   const kept = new Set<string>();
+  const holders = new Map(
+    [...served.values()].map((item) => [item.path.toLowerCase(), item.fileId]),
+  );
+  const isFree = (path: string, fileId: string): boolean =>
+    (holders.get(path.toLowerCase()) ?? fileId) === fileId;
   for (const [fileId, file] of files)
     if (isLostNote(file) && !served.has(fileId)) kept.add(fileId);
   for (const fileId of lostFiles) {
@@ -393,7 +392,12 @@ export async function keepLostWork(
       kept.add(fileId);
       back.add(fileId);
     } else {
-      const followed = await followServed(ctx, file, item);
+      const followed = await followServed(
+        ctx,
+        file,
+        item,
+        isFree(file.path, fileId),
+      );
       files.set(fileId, followed.file);
       if (followed.keepsName) back.add(fileId);
     }

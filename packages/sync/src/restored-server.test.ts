@@ -1,7 +1,12 @@
 /** Checks how the engine finds out that its server lost accepted work. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { syncProtocolVersion, type ChangesetInput } from '@tidynotebook/core';
+import {
+  syncProtocolVersion,
+  type ChangesetInput,
+  type FileVersion,
+  type VersionState,
+} from '@tidynotebook/core';
 import { FakeStore } from '../test-data/fake-store.ts';
 import { createSyncEngine, type EngineOperations } from './engine.ts';
 import type { CommitResult, SyncContext, SyncNotice } from './queue.ts';
@@ -32,12 +37,20 @@ const emptyPage = (nextCursor: string, nextMark?: string): Changes => ({
 function serverAt(
   at: string,
   changes: (cursor: string, mark: string | undefined) => Changes,
-  known: readonly string[] = [],
+  states: Readonly<Record<string, VersionState>> = {},
 ) {
   const asked: (string | undefined)[] = [];
-  const revisions: string[] = [];
+  const checked: string[] = [];
   const network: SnapshotNetwork = {
-    comparesMarks: true,
+    checkVersions: (versions) => {
+      checked.push(...versions.map(({ revisionId }) => revisionId));
+      return Promise.resolve({
+        ok: true,
+        value: versions.map(
+          ({ revisionId }) => states[revisionId] ?? 'unknown',
+        ),
+      });
+    },
     start: () =>
       Promise.resolve({
         ok: true,
@@ -48,34 +61,13 @@ function serverAt(
         ok: true,
         value: { token, cursor: at, items: [], nextPosition: null },
       }),
-    revision: (revisionId) => {
-      revisions.push(revisionId);
-      return Promise.resolve(
-        known.includes(revisionId)
-          ? {
-              ok: true as const,
-              value: {
-                fileId: 'file',
-                revisionId,
-                path: 'a.md',
-                fileKind: 'note' as const,
-                deleted: false,
-                digest: 'digest',
-                text: '',
-                document: null,
-                epoch: null,
-                serverTime: null,
-              },
-            }
-          : refused(404, 'not_found'),
-      );
-    },
+    revision: () => Promise.reject(new Error('unexpected revision')),
     changes: (cursor, _signal, _limit, mark) => {
       asked.push(mark);
       return Promise.resolve(changes(cursor, mark));
     },
   };
-  return { network, asked, revisions };
+  return { network, asked, checked };
 }
 
 function contextOf(facts: Partial<SyncContext> = {}) {
@@ -94,6 +86,9 @@ function contextOf(facts: Partial<SyncContext> = {}) {
   };
   return { ctx, notices, delays };
 }
+
+const versionsOf = (...revisionIds: string[]): FileVersion[] =>
+  revisionIds.map((revisionId) => ({ fileId: 'note', revisionId }));
 
 function storeAt(cursor: string): FakeStore {
   const store = new FakeStore();
@@ -127,21 +122,20 @@ await test('an older server that refuses the mark is read without it', async () 
 await test('a replaced history gives a snapshot after a random wait', async () => {
   const store = storeAt('9');
   store.marks.set(key, '1-old');
-  store.toAsk = ['lost', 'known'];
+  store.toCheck = versionsOf('lost', 'known', 'purged');
   store.sentBack = 1;
-  const { network, revisions } = serverAt(
+  const { network, checked } = serverAt(
     '12',
     (cursor, mark) =>
       mark === '1-old'
         ? refused(410, 'history_replaced')
         : emptyPage(cursor, mark),
-    ['known'],
+    { known: 'known', purged: 'purged' },
   );
   const { ctx, notices, delays } = contextOf();
   assert.equal(await pullNew(store, ...place, network, ctx), 'done');
   assert.deepEqual(delays, [restoreSpreadMs / 2]);
-  assert.deepEqual(store.askedRestored, [true]);
-  assert.deepEqual(revisions, ['lost', 'known']);
+  assert.deepEqual(checked, ['lost', 'known', 'purged']);
   assert.deepEqual(store.snapshotFacts, [
     { mark: '1-12', isRestored: true, lostRevisions: new Set(['lost']) },
   ]);
@@ -163,18 +157,86 @@ await test('a snapshot before the stored position says that the server went back
   assert.deepEqual(delays, []);
 });
 
-await test('an accepted save that the feed never brings gives one snapshot', async () => {
+await test('a lost version shows that the server went back, also after its feed went on', async () => {
+  const store = storeAt('9');
+  store.toCheck = versionsOf('lost');
+  const { network } = serverAt('20', (cursor) =>
+    cursor === '9' ? refused(410, 'snapshot_required') : emptyPage(cursor),
+  );
+  await pullNew(store, ...place, network, contextOf().ctx);
+  assert.equal(store.snapshotFacts[0]?.isRestored, true);
+});
+
+await test('many versions go in several questions', async () => {
+  const store = storeAt('9');
+  store.toCheck = versionsOf(
+    ...Array.from({ length: 450 }, (_, index) => `version-${String(index)}`),
+  );
+  const { network, checked } = serverAt('9', (cursor) =>
+    cursor === '9' && store.snapshotFacts.length === 0
+      ? refused(410, 'snapshot_required')
+      : emptyPage(cursor),
+  );
+  const sizes: number[] = [];
+  const check = network.checkVersions;
+  assert.ok(check);
+  network.checkVersions = (versions, signal) => {
+    sizes.push(versions.length);
+    return check(versions, signal);
+  };
+  await pullNew(store, ...place, network, contextOf().ctx);
+  assert.deepEqual(sizes, [200, 200, 50]);
+  assert.equal(store.snapshotFacts[0]?.lostRevisions?.size, checked.length);
+});
+
+await test('an accepted save that the server lost gives one snapshot', async () => {
   const store = storeAt('5');
-  store.lostSave = true;
+  store.savesOnWay = versionsOf('lost');
   const { network } = serverAt('5', (cursor) => emptyPage(cursor));
-  const checked = contextOf({ checksReceipts: true });
-  const read = await pullPages(store, ...place, network, checked.ctx);
+  const { ctx } = contextOf({ history: { isUnchecked: true } });
+  const read = await pullPages(store, ...place, network, ctx);
   assert.deepEqual(read, { outcome: 'done', more: false });
   assert.equal(store.snapshotFacts.length, 1);
   assert.equal(store.snapshotFacts[0]?.isRestored, true);
+});
 
-  await pullPages(store, ...place, network, contextOf().ctx);
-  assert.equal(store.snapshotFacts.length, 1);
+for (const state of ['known', 'purged'] as const)
+  await test(`an accepted save that is ${state} gives no snapshot`, async () => {
+    const store = storeAt('5');
+    store.savesOnWay = versionsOf('save');
+    const { network, checked } = serverAt('5', (cursor) => emptyPage(cursor), {
+      save: state,
+    });
+    const read = await pullPages(
+      store,
+      ...place,
+      network,
+      contextOf({ history: { isUnchecked: true } }).ctx,
+    );
+    assert.deepEqual(read, { outcome: 'done', more: false });
+    assert.deepEqual(checked, ['save']);
+    assert.equal(store.snapshotFacts.length, 0);
+  });
+
+await test('a question with no answer keeps the feed where it is', async () => {
+  for (const [problem, outcome] of [
+    [refused(401, 'unauthorized'), 'paused'],
+    [refused(403, 'forbidden'), 'access-lost'],
+    [refused(404, 'route_not_found'), 'deferred'],
+  ] as const) {
+    const store = storeAt('5');
+    store.savesOnWay = versionsOf('save');
+    const { network, asked } = serverAt('5', (cursor) => emptyPage(cursor));
+    network.checkVersions = () => Promise.resolve(problem);
+    const read = await pullPages(
+      store,
+      ...place,
+      network,
+      contextOf({ history: { isUnchecked: true } }).ctx,
+    );
+    assert.deepEqual(read, { outcome, more: false });
+    assert.deepEqual(asked, []);
+  }
 });
 
 /** A page with one change, as other devices send their work back too. */
@@ -191,7 +253,7 @@ await test('one restore gives one snapshot, also when the feed goes on', async (
   for (const lostSave of [false, true]) {
     const store = storeAt('9');
     store.marks.set(key, '1-old');
-    store.lostSave = lostSave;
+    if (lostSave) store.savesOnWay = versionsOf('lost');
     const { network } = serverAt('12', (cursor, mark) => {
       if (mark === '1-old' && !lostSave)
         return refused(410, 'history_replaced');
@@ -199,7 +261,7 @@ await test('one restore gives one snapshot, also when the feed goes on', async (
         ? pageAfter(cursor)
         : emptyPage(cursor, mark);
     });
-    const { ctx } = contextOf({ checksReceipts: true });
+    const { ctx } = contextOf({ history: { isUnchecked: true } });
     const read = await pullPages(store, ...place, network, ctx);
     assert.deepEqual(read, { outcome: 'done', more: false });
     assert.equal(store.cursors.get(key), '15');
@@ -267,7 +329,7 @@ for (const [status, code] of [
             },
       );
     };
-    const { ctx, notices } = contextOf();
+    const { ctx, notices } = contextOf({ history: { isUnchecked: false } });
     const outcome = await pushQueue(
       store,
       ...place,
@@ -290,14 +352,24 @@ for (const [status, code] of [
     );
   });
 
-await test('the engine sends no mark until both sides use marks', async () => {
-  for (const [followsHistory, cursorMarks, mark] of [
-    [true, true, 'none'],
-    [true, false, undefined],
-    [false, true, undefined],
+await test('the engine asks nothing until both sides follow the history', async () => {
+  for (const [followsHistory, cursorMarks, versionChecks, mark] of [
+    [true, true, true, 'none'],
+    [true, false, true, undefined],
+    [true, true, false, undefined],
+    [false, true, true, undefined],
   ] as const) {
     const store = storeAt('5');
-    const { network, asked } = serverAt('5', (cursor) => emptyPage(cursor));
+    store.savesOnWay = versionsOf('save');
+    store.toCheck = versionsOf('version');
+    const { network, asked, checked } = serverAt(
+      '5',
+      (cursor) =>
+        store.snapshotFacts.length === 0
+          ? refused(410, 'snapshot_required')
+          : emptyPage(cursor),
+      { save: 'known', version: 'known' },
+    );
     const operations: EngineOperations = {
       ...network,
       prepareCommit: () => Promise.reject(new Error('unexpected')),
@@ -308,7 +380,11 @@ await test('the engine sends no mark until both sides use marks', async () => {
       syncProtocol: () =>
         Promise.resolve({
           ok: true,
-          value: { versions: [syncProtocolVersion], cursorMarks },
+          value: {
+            versions: [syncProtocolVersion],
+            cursorMarks,
+            versionChecks,
+          },
         }),
     };
     const { promise: isCurrent, resolve } = Promise.withResolvers<void>();
@@ -323,6 +399,14 @@ await test('the engine sends no mark until both sides use marks', async () => {
     await isCurrent;
     engine.stop();
     await running;
-    assert.deepEqual(asked, [mark]);
+    const follows = mark !== undefined;
+    assert.deepEqual(asked, follows ? ['none', '1-5'] : [mark, mark]);
+    assert.deepEqual(checked, follows ? ['save', 'version'] : []);
+    assert.deepEqual(
+      store.snapshotFacts,
+      follows
+        ? [{ mark: '1-5', isRestored: false, lostRevisions: new Set() }]
+        : [{}],
+    );
   }
 });

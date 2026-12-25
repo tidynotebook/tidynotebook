@@ -5,14 +5,16 @@ import { act, createElement, type ReactNode } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import type { TabNotices } from '../pwa/notices.ts';
 import { NoticesContext } from './sync-context.ts';
-import { useWaitingWords } from './waiting-words.ts';
+import { noteReturn, returnedWordsWait } from '../lib/returned-notes.ts';
+import { savesWaitingWords, useWaitingWords } from './waiting-words.ts';
 import { WorkspaceContext, type WorkspaceState } from './workspace-context.ts';
 
-const page = new Window();
+const page = new Window({ url: 'https://notes.example.test' });
 for (const [name, value] of Object.entries({
   window: page,
   document: page.document,
   navigator: page.navigator,
+  Event: page.Event,
   IS_REACT_ACT_ENVIRONMENT: true,
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true });
@@ -72,6 +74,16 @@ async function openTab(
     }, engine.signal);
     return null;
   }
+  const background = savesWaitingWords(
+    store,
+    { accountId: 'me', workspaceId: 'area' },
+    {
+      gate: notices.gate,
+      mayWrite: () => true,
+      signal: engine.signal,
+      isOpen: false,
+    },
+  )(() => {});
   const root = createRoot(document.createElement('div'));
   t.after(() => act(async () => root.unmount()));
   const none = (): void => {};
@@ -120,7 +132,21 @@ async function openTab(
       await jobEnded;
       await settled();
     },
-    returns: () => announce({ kind: 'work-returns', count: 1 }),
+    returns: () => {
+      noteReturn({ accountId: 'me', workspaceId: 'area' }, 1);
+      announce({ kind: 'work-returns', count: 1 });
+    },
+    /** One round of the engine of a workspace that is not open. */
+    inBackground: async (...kinds: ('returns' | 'current')[]) => {
+      for (const kind of kinds)
+        if (kind === 'current') background({ kind });
+        else {
+          noteReturn({ accountId: 'me', workspaceId: 'area' }, 1);
+          background({ kind: 'work-returns', count: 1 });
+        }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return asked;
+    },
     /** Runs `event` while the job waits for the right to send. */
     during: (event: () => void) => {
       whileHeld = event;
@@ -146,6 +172,29 @@ await test('work that the server lost starts one more job', async (t) => {
   assert.deepEqual(tab.counts(), [3, 2]);
   await tab.current();
   assert.deepEqual(tab.counts(), [4, 2]);
+  assert.equal(
+    returnedWordsWait({ accountId: 'me', workspaceId: 'area' }),
+    false,
+  );
+});
+
+await test('a workspace that is not open sends only the words that a server lost', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: true });
+  assert.equal(await tab.inBackground('current', 'current'), 0);
+  assert.equal(await tab.inBackground('returns', 'current'), 1);
+  assert.equal(await tab.inBackground('current'), 1);
+});
+
+await test('returned words wait for a tab that has the right to send', async (t) => {
+  const tab = await openTab(t, { role: 'owner', holds: false });
+  assert.equal(await tab.inBackground('returns', 'current'), 0);
+  assert.equal(
+    returnedWordsWait({ accountId: 'me', workspaceId: 'area' }),
+    true,
+  );
+  // The next engine finds them, also when nothing tells of a loss again.
+  const next = await openTab(t, { role: 'owner', holds: true });
+  assert.equal(await next.inBackground('current'), 1);
 });
 
 for (const role of ['viewer', null] as const)

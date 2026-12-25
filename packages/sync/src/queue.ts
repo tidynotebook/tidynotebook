@@ -206,8 +206,12 @@ export type SyncContext = {
    * note does. Such a note never takes another name by itself.
    */
   readonly keepsName?: ((path: string) => boolean) | undefined;
-  /** Whether a pull compares the accepted saves with the feed at its end. */
-  readonly checksReceipts?: boolean;
+  /**
+   * Present when the engine follows a server that can go back to an earlier
+   * state. `isUnchecked` stays until one pull asked for the accepted saves that
+   * the feed did not bring, and read the feed to its end.
+   */
+  readonly history?: { isUnchecked: boolean } | undefined;
 };
 
 /**
@@ -429,7 +433,9 @@ async function savedAfterPull(
   accountId: string,
   workspaceId: string,
   { input }: QueueEntry,
+  { history }: SyncContext,
 ): Promise<'same' | 'done' | 'changed'> {
+  if (history === undefined) return 'same';
   const now = (await local.pending(accountId, workspaceId)).find(
     (entry) => entry.input.mutationId === input.mutationId,
   );
@@ -470,7 +476,7 @@ async function recoverStaleHead(
 ): Promise<Submitted> {
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
-  const after = await savedAfterPull(local, accountId, workspaceId, entry);
+  const after = await savedAfterPull(local, accountId, workspaceId, entry, ctx);
   if (after !== 'same') return after;
   const files = refusedFiles(entry, problem);
   const tips = new Map<string, boolean>();
@@ -844,7 +850,8 @@ async function recoverGraph(
   const { local, accountId, workspaceId, ctx, failures } = queue;
   // The work builds on words that the server does not have. After a restore of
   // the server, the read below puts the save on the words that it has.
-  const lacksWords = code === 'document_dependency_missing';
+  const lacksWords =
+    ctx.history !== undefined && code === 'document_dependency_missing';
   // The server refuses a revision that it holds already. A batch that it stored
   // late can hold this one, and so can a request whose answer is lost.
   if (code !== 'invalid_graph' && !lacksWords) return 'refused';
@@ -852,7 +859,7 @@ async function recoverGraph(
   if (after === 'gone') return 'done';
   const pulled = await pull();
   if (pulled !== 'done') return pulled;
-  const read = await savedAfterPull(local, accountId, workspaceId, entry);
+  const read = await savedAfterPull(local, accountId, workspaceId, entry, ctx);
   if (read !== 'same') return read;
   if (lacksWords) return 'refused';
   if (await settleByFeed(queue, entry)) return 'done';

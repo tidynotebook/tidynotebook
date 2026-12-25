@@ -43,6 +43,7 @@ async function writeVersion(
   store: WordsStore,
   { accountId, workspaceId }: WordsPlace,
   fileId: string,
+  isReturn: boolean,
 ): Promise<boolean> {
   const note = await store.readCachedNote(accountId, workspaceId, fileId);
   if (
@@ -60,7 +61,7 @@ async function writeVersion(
   if (words?.sendsAtStart !== true) return false;
   // The server lost a note with no base. Another device can have sent it with
   // this name, and the send then gives it a free one.
-  if (note.baseRevisionId !== null) {
+  if (!isReturn || note.baseRevisionId !== null) {
     const names = await store.listHeldPaths(accountId, workspaceId);
     if (duplicateNameProblem(note.path, names, fileId) !== null) return false;
   }
@@ -85,23 +86,25 @@ async function writeVersion(
 
 /**
  * Puts the waiting words of the closed notes in the queue, one note after the
- * other. `mayWrite` is asked before each note. Answers whether the limit of one
- * run left notes for the next one.
+ * other. `mayWrite` is asked before each note. `isReturn` means that a server
+ * lost the words. The answer is `more` when the limit of one run left notes for
+ * the next one, and `stopped` when `mayWrite` refused.
  */
 export async function writeWaitingWords(
   store: WordsStore,
   place: WordsPlace,
   mayWrite: () => Promise<boolean>,
-): Promise<boolean> {
+  isReturn = false,
+): Promise<'done' | 'more' | 'stopped'> {
   const notes = await store.waitingWords(place.accountId, place.workspaceId);
   let versions = 0;
   for (const { fileId, sendsAtStart } of notes) {
     if (!sendsAtStart) continue;
-    if (versions >= versionLimit) return true;
-    if (!(await mayWrite())) return false;
+    if (versions >= versionLimit) return 'more';
+    if (!(await mayWrite())) return 'stopped';
     await whileNoteIsClosed(fileId, async () => {
       try {
-        if (await writeVersion(store, place, fileId)) versions += 1;
+        if (await writeVersion(store, place, fileId, isReturn)) versions += 1;
       } catch (failure: unknown) {
         // The note changed under the version. The other notes can still go.
         if (!isLocalStorageError(failure) || failure.kind !== 'stale')
@@ -109,5 +112,5 @@ export async function writeWaitingWords(
       }
     });
   }
-  return false;
+  return 'done';
 }

@@ -33,6 +33,8 @@ type ServerState = {
   readonly cursor: number;
   readonly notes: ReadonlyMap<string, ServerNote>;
   readonly known: ReadonlySet<string>;
+  /** The notes that somebody deleted for good. */
+  readonly purged?: ReadonlySet<string>;
 };
 
 class Server {
@@ -111,15 +113,25 @@ class Server {
   }
 }
 
-async function openDevice(t: TestContext): Promise<LocalStore> {
+async function openDevice(
+  t: TestContext,
+  now = () => Date.UTC(2026, 9, 3, 13),
+): Promise<LocalStore> {
   const store = await openLocalStore('https://notes.example.test', {
     indexedDB: new IDBFactory(),
     IDBKeyRange,
-    now: () => Date.UTC(2026, 9, 3, 13),
+    now,
   });
   t.after(() => store.close());
   return store;
 }
+
+/** What the server answers with `unknown` when a device asks for a version. */
+const isLost = (
+  { known, purged }: ServerState,
+  fileId: string,
+  revisionId: string,
+): boolean => !known.has(revisionId) && purged?.has(fileId) !== true;
 
 /** Reads a snapshot as the engine does. Answers the notes that it sends back. */
 async function takeSnapshot(
@@ -169,8 +181,12 @@ async function takeSnapshot(
       })),
     ),
   );
-  const asked = await store.revisionsToAsk(...place, served, isRestored);
-  const lostRevisions = new Set(asked.filter((id) => !state.known.has(id)));
+  const lostRevisions = new Set(
+    (await store.versionsToCheck(...place, served)).flatMap(
+      ({ fileId, revisionId }) =>
+        isLost(state, fileId, revisionId) ? [revisionId] : [],
+    ),
+  );
   return store.activateSnapshot(token, [], { isRestored, lostRevisions });
 }
 
@@ -254,10 +270,10 @@ async function sendWords(store: LocalStore, server: Server): Promise<number> {
 }
 
 /** A note that server and device hold as `Old`. */
-async function synced(t: TestContext) {
+async function synced(t: TestContext, now?: () => number) {
   const server = new Server();
   server.write('note', 'Old\n');
-  const store = await openDevice(t);
+  const store = await openDevice(t, now);
   await takeSnapshot(store, server);
   return { server, store, backup: server.state };
 }
@@ -432,21 +448,83 @@ await test('a snapshot of a server that lost nothing sends nothing', async (t) =
   assert.equal(await sendWords(store, server), 0);
 });
 
-await test('a device finds an accepted save that the server lost before it was read', async (t) => {
-  const { server, store, backup } = await synced(t);
-  const since = await store.readCursor(...place);
-  assert.ok(since);
-  const holds = (at: string) => store.holdsLostSave(...place, since, at);
-  const later = '2026-10-03T14:00:00.000Z';
-  assert.equal(await holds(later), false);
+await test('a device asks for each accepted save that the feed did not bring', async (t) => {
+  let now = Date.UTC(2026, 9, 3, 13);
+  const { server, store, backup } = await synced(t, () => now);
+  const cursor = await store.readCursor(...place);
+  assert.ok(cursor);
+  const readToEnd = (at: number) =>
+    store.applyRemoteChanges(
+      ...place,
+      [],
+      cursor,
+      cursor,
+      undefined,
+      [],
+      new Date(at).toISOString(),
+    );
+  await readToEnd(now);
+  assert.deepEqual(await store.savesToCheck(...place), []);
+  now += 60_000;
   await type(store, 'note', 'Old\nNew\n');
   await push(store, server);
-  assert.equal(await holds('2026-10-03T12:59:00.000Z'), false);
-  assert.equal(await holds(later), true);
+  const saves = await store.savesToCheck(...place);
+  assert.deepEqual(
+    saves.map(({ fileId, revisionId }) => [
+      fileId,
+      server.state.known.has(revisionId),
+    ]),
+    [['note', true]],
+  );
+  // A read that started before the answer can miss the save.
+  await readToEnd(now - 1);
+  assert.deepEqual(await store.savesToCheck(...place), saves);
+  await readToEnd(now + 1);
+  assert.deepEqual(await store.savesToCheck(...place), []);
 
   server.state = backup;
   assert.equal(await takeSnapshot(store, server, true), 1);
-  assert.equal(await holds(later), false);
+});
+
+await test('a note that was deleted for good goes away', async (t) => {
+  const { server, store } = await synced(t);
+  server.state = {
+    cursor: 9,
+    notes: new Map(),
+    known: new Set(),
+    purged: new Set(['note']),
+  };
+  assert.equal(await takeSnapshot(store, server), 0);
+  assert.equal(await textHere(store, 'note'), null);
+  assert.equal(await sendWords(store, server), 0);
+});
+
+await test('a note that the person opens during the first snapshot is not lost', async (t) => {
+  const { server, store } = await synced(t);
+  const early = server.state;
+  server.write('note', 'Old\nNew\n');
+  await takeSnapshot(store, server);
+  // The older snapshot of the first start comes to its end after the open.
+  server.state = { ...early, known: server.state.known };
+  assert.equal(await takeSnapshot(store, server), 0);
+  assert.equal(await sendWords(store, server), 0);
+});
+
+await test('lost words go out when another note took their lost name', async (t) => {
+  const { server, store, backup } = await synced(t);
+  await type(store, 'note', 'Old\nNew\n');
+  await push(store, server);
+  await store.moveFiles(...place, [{ fileId: 'note', toPath: 'Plan.md' }]);
+  await push(store, server);
+  await takeSnapshot(store, server);
+
+  server.state = backup;
+  server.write('other', 'Other\n', 'plan.md');
+  assert.equal(await takeSnapshot(store, server), 1);
+  assert.equal((await store.readCachedNote(...place, 'note'))?.path, 'note.md');
+  await sendWords(store, server);
+  assert.equal(server.text('note'), 'Old\nNew\n');
+  assert.equal(server.state.notes.get('note')?.path, 'note.md');
 });
 
 await test('a false alarm keeps every note as it is', async (t) => {

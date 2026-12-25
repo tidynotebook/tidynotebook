@@ -1,7 +1,8 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useSession } from '../app/session.ts';
 import { useMayWrite } from '../app/waiting-words.ts';
 import {
+  claimReturnedNotes,
   forgetReturnedNotes,
   onReturnedNotes,
   returnedNotes,
@@ -14,11 +15,23 @@ export function useReturnedNotes(workspaceId: string): {
 } {
   const accountId = useSession().account?.accountId ?? null;
   const mayWrite = useMayWrite(workspaceId);
+  const place = useMemo(
+    () => (accountId === null || !mayWrite ? null : { accountId, workspaceId }),
+    [accountId, mayWrite, workspaceId],
+  );
+  useEffect(() => {
+    if (place === null) return;
+    const claim = (): void => {
+      if (document.visibilityState === 'visible') claimReturnedNotes(place);
+    };
+    claim();
+    return onReturnedNotes(claim);
+  }, [place]);
   const count = useSyncExternalStore(onReturnedNotes, () =>
-    accountId === null || !mayWrite ? 0 : returnedNotes(accountId, workspaceId),
+    place === null ? 0 : returnedNotes(place),
   );
   const dismiss = useCallback(() => {
-    if (accountId !== null) forgetReturnedNotes(accountId, workspaceId);
-  }, [accountId, workspaceId]);
+    if (place !== null) forgetReturnedNotes(place);
+  }, [place]);
   return { count, dismiss };
 }

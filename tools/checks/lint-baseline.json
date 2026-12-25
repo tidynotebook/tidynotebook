@@ -1075,19 +1075,19 @@
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "async function `loop`",
-      "size": 171
+      "size": 170
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createOperations`",
-      "size": 224
+      "size": 221
     },
     {
       "rule": "max-lines-per-function",
       "file": "packages/sync/src/engine.ts",
       "match": "function `createSyncEngine`",
-      "size": 303
+      "size": 302
     },
     {
       "rule": "max-lines-per-function",

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useRef } from 'react';
 import type { LocalStore, SyncNotice } from '@tidynotebook/sync';
 import { askNoteFate, forgetDeletedNotes } from '../lib/deleted-notes.ts';
+import { endReturnedWords, returnedWordsWait } from '../lib/returned-notes.ts';
 import { saveWaitingWords } from '../lib/waiting-words.ts';
 import type { WordsPlace } from '../lib/write-waiting-words.ts';
 import type { TabNotices } from '../pwa/notices.ts';
@@ -15,12 +16,12 @@ export function useMayWrite(workspaceId: string | null): boolean {
 }
 
 /**
- * Saves the words that have no version. An earlier page can leave such words,
- * and a server that lost accepted work leaves more of them. The engine tells
- * when: it sends the queue and reads the whole feed first, and only the tab
- * that holds the lease runs a pass. The words go in groups, and the next group
- * waits until the engine sent the one before it. An open workspace then forgets
- * the notes that were deleted for good, one time for each engine.
+ * Saves the words that have no version. The engine tells when: it sends the
+ * queue and reads the whole feed first, and only the tab that holds the lease
+ * runs a pass. An open workspace saves what an earlier page left, and forgets
+ * the notes that were deleted for good, one time for each engine. The words that
+ * a server lost go from each workspace. They go in groups, and the next group
+ * waits until the engine sent the one before it.
  */
 export function savesWaitingWords(
   store: LocalStore,
@@ -35,19 +36,22 @@ export function savesWaitingWords(
   const { gate, mayWrite, signal } = options;
   const mayRun = async (): Promise<boolean> =>
     !signal.aborted && (await gate.hold()) && !signal.aborted;
-  let wordsWait = true;
+  let wordsWait = options.isOpen || returnedWordsWait(place);
   let runs = false;
   let isTidy = !options.isOpen;
   const run = async (): Promise<void> => {
     runs = true;
     wordsWait = false;
     // Work that fails here stays as it is, and the next start tries again.
-    const hasMore = await saveWaitingWords(
+    const isReturn = returnedWordsWait(place);
+    const end = await saveWaitingWords(
       store,
       place,
       async () => mayWrite() && (await mayRun()) && mayWrite(),
-    ).catch(() => false);
-    if (hasMore) wordsWait = true;
+      isReturn,
+    ).catch(() => 'stopped' as const);
+    if (isReturn && end === 'more') wordsWait = true;
+    if (isReturn && end === 'done') endReturnedWords(place);
     runs = false;
     if (isTidy) return;
     isTidy = true;

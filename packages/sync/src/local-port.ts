@@ -18,6 +18,7 @@
 import type {
   AcceptedChangeset,
   ChangesetInput,
+  FileVersion,
   NoteRefusal,
   FrozenTaskItem,
   TaskFeedRecord,
@@ -1739,29 +1740,25 @@ export type LocalStore = {
   ): Promise<number>;
 
   /**
-   * The accepted revisions of this device that say, when the server does not
-   * know them, that the server lost work. `served` names the files of the
-   * snapshot. The revision of each live note that the snapshot leaves out is
-   * one. With `isRestored`, so is each head that the snapshot does not name.
+   * The accepted versions of the notes of this device that a snapshot does not
+   * name. The server lost the ones that it does not know. `served` names the
+   * files of the snapshot.
    */
-  revisionsToAsk(
+  versionsToCheck(
     accountId: string,
     workspaceId: string,
     served: readonly SnapshotFile[],
-    isRestored: boolean,
-  ): Promise<readonly string[]>;
+  ): Promise<readonly FileVersion[]>;
 
   /**
-   * Whether the server lost a save that it accepted after the position
-   * `since`. The caller read the feed to its end, and that read started at
-   * `readStartedAt`, so the feed had to bring each earlier accepted save.
+   * The versions that the server accepted after this device last held every
+   * change. The feed did not bring them yet, so the mark of the cursor says
+   * nothing about them.
    */
-  holdsLostSave(
+  savesToCheck(
     accountId: string,
     workspaceId: string,
-    since: string,
-    readStartedAt: string,
-  ): Promise<boolean>;
+  ): Promise<readonly FileVersion[]>;
 
   /** The mark of the stored cursor, or `null`. */
   readCursorMark(

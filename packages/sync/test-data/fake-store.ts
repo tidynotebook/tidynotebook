@@ -1,5 +1,5 @@
 /** An in-memory `LocalStore` for the tests of the sync engine. */
-import type { AcceptedChangeset } from '@tidynotebook/core';
+import type { AcceptedChangeset, FileVersion } from '@tidynotebook/core';
 import type { FailedTries } from '../src/failed-tries.ts';
 import {
   LocalStorageError,
@@ -104,11 +104,10 @@ export class FakeStore implements LocalStore {
   readonly marks = new Map<string, string>();
   /** What the reads of each activated snapshot told. */
   readonly snapshotFacts: SnapshotFacts[] = [];
-  /** Whether each question for the revisions named a restored server. */
-  readonly askedRestored: boolean[] = [];
-  toAsk: readonly string[] = [];
+  /** The accepted versions that the store asks the server for. */
+  toCheck: readonly FileVersion[] = [];
+  savesOnWay: readonly FileVersion[] = [];
   sentBack = 0;
-  lostSave = false;
 
   readCursorMark(account: string, workspace: string): Promise<string | null> {
     return Promise.resolve(
@@ -116,18 +115,12 @@ export class FakeStore implements LocalStore {
     );
   }
 
-  revisionsToAsk(
-    _account: string,
-    _workspace: string,
-    _served: readonly SnapshotFile[],
-    isRestored: boolean,
-  ): Promise<readonly string[]> {
-    this.askedRestored.push(isRestored);
-    return Promise.resolve(this.toAsk);
+  versionsToCheck(): Promise<readonly FileVersion[]> {
+    return Promise.resolve(this.toCheck);
   }
 
-  holdsLostSave(): Promise<boolean> {
-    return Promise.resolve(this.lostSave);
+  savesToCheck(): Promise<readonly FileVersion[]> {
+    return Promise.resolve(this.savesOnWay);
   }
 
   private keepMark(key: string, mark: string | undefined): void {

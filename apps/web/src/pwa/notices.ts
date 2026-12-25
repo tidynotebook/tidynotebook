@@ -35,7 +35,7 @@ import {
 } from '@tidynotebook/sync';
 import { isDailyNotePath } from '../lib/daily-note-settings.ts';
 import { readKeptSetting } from '../lib/member-settings.ts';
-import { addReturnedNotes } from '../lib/returned-notes.ts';
+import { noteReturn } from '../lib/returned-notes.ts';
 
 type CreateTabNoticeStream =
   typeof import('./notice-stream.ts').createTabNoticeStream;
@@ -220,7 +220,7 @@ const createTabEngine: typeof createSyncEngine = (
     ...options,
     announce: (notice) => {
       if (notice.kind === 'work-returns')
-        addReturnedNotes(accountId, workspaceId, notice.count);
+        noteReturn({ accountId, workspaceId }, notice.count);
       options?.announce?.(notice);
     },
     keepsName: (path) =>

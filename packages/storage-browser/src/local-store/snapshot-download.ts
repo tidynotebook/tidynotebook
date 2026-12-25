@@ -26,10 +26,10 @@ import { writeSnapshotDocuments } from './documents.ts';
 import { createRemoteHeads, workspaceChangeFile } from './remote-heads.ts';
 import {
   dropLostReceipts,
-  holdsLostSave,
+  savesToCheck,
   keepLostWork,
   lostFilesOf,
-  revisionsToAsk,
+  versionsToCheck,
 } from './restored-server.ts';
 import {
   bodyOfDigest,
@@ -105,8 +105,8 @@ export function createSnapshotDownload(
   | 'storeSnapshotRevision'
   | 'storeSnapshotRevisions'
   | 'activateSnapshot'
-  | 'holdsLostSave'
-  | 'revisionsToAsk'
+  | 'savesToCheck'
+  | 'versionsToCheck'
 > {
   const { serverOrigin, db, tables, nowIso, publish } = ctx;
   const {
@@ -123,8 +123,8 @@ export function createSnapshotDownload(
     storeSnapshotRevisions: (accountId, workspaceId, revisions) =>
       storeSnapshotRevisions(ctx, accountId, workspaceId, revisions),
 
-    holdsLostSave: (...args) => holdsLostSave(ctx, ...args),
-    revisionsToAsk: (...args) => revisionsToAsk(ctx, ...args),
+    savesToCheck: (...args) => savesToCheck(ctx, ...args),
+    versionsToCheck: (...args) => versionsToCheck(ctx, ...args),
 
     async activateSnapshot(token, taskAnswers = [], facts = {}) {
       const activated = await guard('activating a snapshot', () =>

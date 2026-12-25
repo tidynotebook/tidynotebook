@@ -34,6 +34,7 @@
 import { base64, bytesOfBase64 } from './bytes.ts';
 import { documentWorkOf } from './document-work.ts';
 import {
+  checkVersions,
   commitChangeset,
   getAccount,
   getChanges,
@@ -60,6 +61,7 @@ import { transportFailedCode } from './failure-codes.ts';
 import { acquireWorkerLease, releaseWorkerLease } from './lease.ts';
 import { saveWaits, waitingWork } from './waiting-work.ts';
 import { isLocalStorageError } from './local-port.ts';
+import { readServedProtocol } from './served-protocol.ts';
 import {
   SyncFailedError,
   type PushOutcome,
@@ -83,11 +85,7 @@ import {
   pullPages,
   type SnapshotNetwork,
 } from './snapshot.ts';
-import {
-  protocolFit,
-  servedProtocolOfProblem,
-  type ProtocolFit,
-} from './protocol.ts';
+import { type ProtocolFit } from './protocol.ts';
 import { pushChanges } from './push.ts';
 import { createTaskSender, type TaskSender } from './task-queue.ts';
 import { toProblem } from './problem.ts';
@@ -169,6 +167,7 @@ export type ProtocolNetwork = {
       readonly versions: readonly number[];
       readonly snapshotRevisionBatches?: boolean;
       readonly cursorMarks?: boolean;
+      readonly versionChecks?: boolean;
     }>
   >;
 };
@@ -305,8 +304,9 @@ export function createSyncEngine(
   let wakesAtRead = -1;
   let wake: (() => void) | null = null;
   let connectionPending = true;
+  const history = { isUnchecked: true };
   const report = (notice: SyncNotice): void => {
-    if (notice.kind === 'retry') connectionPending = true;
+    if (notice.kind === 'retry') connectionPending = history.isUnchecked = true;
     announce(notice);
   };
   const environment: Omit<SyncContext, 'signal'> = {
@@ -315,6 +315,7 @@ export function createSyncEngine(
     clock,
     id: newId,
     announce: report,
+    history: options.followsHistory === true ? history : undefined,
     watchResponse: observeResponseProgress,
     watchReturn: options.watchReturn,
     keepsName: options.keepsName,
@@ -340,9 +341,6 @@ export function createSyncEngine(
       return 'deferred';
     }
   }
-
-  const readProtocol = (ctx: SyncContext): Promise<ServedProtocol | null> =>
-    readServedProtocol(operations, ctx, options.followsHistory === true);
 
   /** Waits out a delay; returns `false` when the run stopped meanwhile. */
   async function rest(ms: number, signal: AbortSignal): Promise<boolean> {
@@ -480,13 +478,12 @@ export function createSyncEngine(
             owner: ownerId,
             ...environment,
             signal: pass.signal,
-            checksReceipts: connectionPending,
           };
           // The session and the protocol are read at the same time, which
           // saves one round trip before a save. Nothing is sent before both
           // answered, so a session of another account and a client that does
           // not fit still send nothing.
-          const protocolRead = readProtocol(ctx).then(
+          const protocolRead = readServedProtocol(operations, ctx).then(
             (fit) => ({ read: true as const, fit }),
             (error: unknown) => ({ read: false as const, error }),
           );
@@ -652,50 +649,6 @@ export function createSyncEngine(
   };
 }
 
-/** How this client stands against the server, and what a pass uses of it. */
-type ServedProtocol = {
-  readonly fit: ProtocolFit;
-  readonly reads: Pick<SnapshotNetwork, 'comparesMarks' | 'revisionBatch'>;
-};
-
-/**
- * Reads the protocol of the server, or `null` when the read failed in transport
- * and a later cycle asks again.
- *
- * A failure that names no legacy server is not a protocol answer, so it
- * stops the cycle as an unexpected answer and sends nothing.
- */
-async function readServedProtocol(
-  operations: EngineOperations,
-  ctx: SyncContext,
-  followsHistory: boolean,
-): Promise<ServedProtocol | null> {
-  const outcome = await readWithRetry(ctx, (signal) =>
-    operations.syncProtocol(signal),
-  );
-  if (outcome === null) return null;
-  if (outcome.ok) {
-    const { versions, snapshotRevisionBatches, cursorMarks } = outcome.value;
-    return {
-      fit: protocolFit(syncProtocolVersion, { kind: 'served', versions }),
-      reads: {
-        comparesMarks: followsHistory && cursorMarks === true,
-        revisionBatch:
-          snapshotRevisionBatches === true
-            ? operations.revisionBatch
-            : undefined,
-      },
-    };
-  }
-  const served = servedProtocolOfProblem(outcome.problem);
-  if (served === null)
-    throw new SyncFailedError(outcome.problem.code, outcome.problem.status);
-  return {
-    fit: protocolFit(syncProtocolVersion, served),
-    reads: { revisionBatch: undefined },
-  };
-}
-
 /**
  * Builds the default operations from the generated client.
  *
@@ -850,6 +803,7 @@ function createOperations(
         })),
       };
     },
+    checkVersions: versionChecks(workspaceId, extraHeaders),
     async changes(cursor, signal, limit, mark) {
       const sent = await getChanges({
         headers: extraHeaders(),
@@ -914,11 +868,7 @@ function createOperations(
         };
       return {
         ok: true as const,
-        value: {
-          versions: sent.data.versions,
-          snapshotRevisionBatches: sent.data.snapshotRevisionBatches === true,
-          cursorMarks: sent.data.cursorMarks === true,
-        },
+        value: sent.data,
       };
     },
     async verifySession(signal: AbortSignal) {
@@ -932,6 +882,23 @@ function createOperations(
     },
   };
 }
+
+const versionChecks =
+  (
+    workspaceId: string,
+    headers: () => Record<string, string>,
+  ): NonNullable<SnapshotNetwork['checkVersions']> =>
+  async (versions, signal) => {
+    const sent = await checkVersions({
+      headers: headers(),
+      path: { workspaceId },
+      body: { versions: [...versions] },
+      signal,
+    });
+    return sent.error !== undefined || sent.data === undefined
+      ? { ok: false, problem: toProblem(sent.error, sent.response) }
+      : { ok: true, value: sent.data.states };
+  };
 
 /** Earlier version 1 servers accept only the cursor parameter. */
 const feedQuery = (cursor: string, limit: number, mark: string | undefined) =>
