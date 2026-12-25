@@ -129,6 +129,29 @@ async function device(t: TestContext) {
     assert.equal(await tables.acceptedFiles.toCollection().modify(row), 1);
     db.close();
   };
+  /**
+   * Keeps `text` in a draft that the document lacks, and renames the note as an
+   * earlier version did it: the version of the new name has the text.
+   */
+  const renameEarlier = async (text: string): Promise<QueueEntry> => {
+    await store.saveDraft(draft(text));
+    const [entry] = await store.moveFiles(...place, [
+      { fileId: 'note', toPath: 'New.md' },
+    ]);
+    assert.ok(entry);
+    const { db, tables } = createDatabase(defaultDatabaseName, {
+      indexedDB,
+      IDBKeyRange,
+    });
+    await db.open();
+    const digest = await contentDigest(text);
+    assert.equal(await tables.checkpoints.toCollection().modify({ digest }), 1);
+    const content = await tables.contents.toCollection().first();
+    assert.ok(content);
+    await tables.contents.put({ ...content, digest, text });
+    db.close();
+    return entry;
+  };
   /** A full download that names no note, because the note is in Trash. */
   const leaveOut = async (cursor: string): Promise<void> => {
     read = Number(cursor);
@@ -162,6 +185,7 @@ async function device(t: TestContext) {
     feedAll,
     leaveOut,
     asEarlier,
+    renameEarlier,
     /** The note is in Trash here, nothing goes out, and the words are there. */
     assertWaits: async (text: string, from = store): Promise<void> => {
       const cached = await from.readCachedNote(...note);
@@ -769,6 +793,51 @@ await test('a save in Needs attention does not hold a note of Trash in the list'
   );
   await d.feed('restored', false);
   assert.equal((await d.store.readCachedNote(...note))?.text, 'Text a b');
+});
+
+for (const [name, follow] of [
+  [
+    'the answer and then the feed',
+    async (d, rename, id) => {
+      await d.store.acknowledge('me', [answer(rename, '9', false)]);
+      await d.feed(id, false, 'New.md');
+    },
+  ],
+  [
+    'the feed and then the answer',
+    async (d, rename, id) => {
+      await d.store.markSending('me', rename.input.mutationId, 'digest');
+      await d.feed(id, false, 'New.md');
+      await d.store.acknowledge('me', [answer(rename, '1', false)]);
+    },
+  ],
+] satisfies readonly [
+  string,
+  (
+    d: Awaited<ReturnType<typeof device>>,
+    rename: QueueEntry,
+    id: string,
+  ) => Promise<void>,
+][])
+  await test(`a new name of an earlier version keeps the words of a draft: ${name}`, async (t) => {
+    const d = await device(t);
+    const rename = await d.renameEarlier('Text mine');
+    await follow(d, rename, rename.input.revisions[0]?.id ?? '');
+    assert.equal((await d.store.readCachedNote(...note))?.text, 'Text mine');
+    const draft = await d.store.readDraft(...place, 'copy');
+    assert.equal(draft?.text, 'Text mine');
+  });
+
+await test('a new name of an earlier version keeps the words of a draft in Trash', async (t) => {
+  const d = await device(t);
+  const rename = await d.renameEarlier('Text mine');
+  await d.feed('trash', true);
+  await d.store.acknowledge('me', [answer(rename, '9', true)]);
+  assert.equal((await d.store.readCachedNote(...note))?.deleted, true);
+  assert.deepEqual(
+    (await d.store.recover(...place)).map(({ text }) => text),
+    ['Text mine'],
+  );
 });
 
 await test('a read of the feed does not fail when the look for notes of Trash fails', async (t) => {

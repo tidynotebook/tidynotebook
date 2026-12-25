@@ -33,6 +33,7 @@ import { discardSave } from './discarded-work.ts';
 import {
   coverageAfter,
   keepAcknowledged,
+  isDraftUnproven,
   readStoredDocumentRow,
   type DocumentKey,
 } from './documents.ts';
@@ -309,7 +310,7 @@ const settleDrafts = async (
   )
     await dropDeletedDrafts(ctx, accountId, workspaceId, fileId);
   if (isRead && before?.localHeadRevisionId === revisionId) {
-    await dropSavedDrafts(ctx, checkpoint);
+    await dropSavedDrafts(ctx, checkpoint, isDraftUnproven(ctx.tables));
     // A draft that only carried the name of the save takes the one of the server.
     for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
       if (draft.path === checkpoint.path && draft.path !== after.path)

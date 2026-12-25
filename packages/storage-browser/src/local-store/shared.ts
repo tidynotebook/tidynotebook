@@ -606,6 +606,7 @@ export const dropDeletedDrafts = async (
 export const dropSavedDrafts = async (
   ctx: LocalStoreContext,
   { accountId, workspaceId, fileId, ...version }: CheckpointRow,
+  isUnproven: (draft: DraftRow) => Promise<boolean>,
 ): Promise<void> => {
   for (const draft of await draftsOfFile(ctx, accountId, workspaceId, fileId))
     if (
@@ -613,7 +614,8 @@ export const dropSavedDrafts = async (
       draft.path === version.path &&
       draft.deleted === version.deleted &&
       (draft.deleted ||
-        (await Dexie.waitFor(contentDigest(draft.text))) === version.digest)
+        (await Dexie.waitFor(contentDigest(draft.text))) === version.digest) &&
+      !(await isUnproven(draft))
     )
       await ctx.tables.drafts.delete([
         ctx.serverOrigin,
