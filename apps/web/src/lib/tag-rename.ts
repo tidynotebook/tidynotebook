@@ -32,6 +32,8 @@ const reasons: Readonly<Record<TagRenameReason, string>> = {
   changed:
     'This note changed after the rename, so the app cannot put the old tag back.',
   busy: 'Somebody changed this note at the same time.',
+  'read-only':
+    'An app did this rename, and apps can only read the folder of this note.',
   refused: 'The workspace did not accept the changed note.',
 };
 
