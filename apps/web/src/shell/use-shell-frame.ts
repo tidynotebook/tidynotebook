@@ -118,10 +118,17 @@ export function useShellFrame(workspaceId: string) {
   const openSettings = useOpenSettings();
   const signOut = useSignOut(workspaceId);
   const portal = useOpenPortal();
-  const palette = useOnDemandView(loadCommandPalette, workspaceId, () =>
-    track('ui.view_changed', { view: 'search' }),
+  const palette = useOnDemandView(
+    loadCommandPalette,
+    workspaceId,
+    'Search notes, tasks, and actions',
+    () => track('ui.view_changed', { view: 'search' }),
   );
-  const shortcuts = useOnDemandView(loadShortcutsDialog, workspaceId);
+  const shortcuts = useOnDemandView(
+    loadShortcutsDialog,
+    workspaceId,
+    'Search shortcuts',
+  );
   const [dialog, openDialog] = useState<FrameDialog | null>(null);
 
   const geometry = useFrameSize(page === 'note');
