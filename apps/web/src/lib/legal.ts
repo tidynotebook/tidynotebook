@@ -5,7 +5,7 @@
  * versions, or nothing. A consent names exactly those versions, so a page
  * that showed an older version cannot accept a newer one.
  */
-import type { Account, LegalDocuments } from '@tidynotebook/api-client';
+import type { LegalDocuments } from '@tidynotebook/api-client';
 
 /** The consent to the documents that a page showed. */
 export function consentTo(documents: LegalDocuments): {
@@ -16,18 +16,6 @@ export function consentTo(documents: LegalDocuments): {
     termsVersion: documents.terms.version,
     privacyVersion: documents.privacy.version,
   };
-}
-
-/**
- * Whether the application waits for consent before it opens.
- *
- * An account that a browser kept from before this rule has no member for it,
- * and the next read of the account answers it.
- */
-export function waitsForConsent(
-  account: Pick<Account, 'consentRequired'>,
-): boolean {
-  return account.consentRequired === true;
 }
 
 /**

@@ -8,7 +8,8 @@
 import { productName } from '@tidynotebook/core';
 import type { SignInWithProviderData } from '@tidynotebook/api-client';
 import { queryValue } from './address-query.ts';
-import { oauthInvalidMessage, oauthSignInRoute } from './oauth-entry.ts';
+import { oauthInvalidMessage } from './oauth-entry.ts';
+import { oauthSignInRoute } from './oauth-routes.ts';
 import { signInRoute } from './sign-in-return.ts';
 import { withSignUpRef } from './sign-up-ref.ts';
 

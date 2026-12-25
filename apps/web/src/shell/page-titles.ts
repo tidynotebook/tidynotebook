@@ -1,11 +1,11 @@
 import { publishedLinksTitle } from '../features/publishing/published-links-title.ts';
-import { accountsTitle } from '../lib/accounts.ts';
-import { appChangesTitle } from '../lib/connected-apps.ts';
+import { accountsTitle } from '../lib/account-routes.ts';
+import { appChangesTitle } from '../lib/app-changes-title.ts';
 import type { PageTitles } from '../lib/breadcrumb.ts';
 import { attentionTitle } from '../lib/save-status-words.ts';
 import { shareTitle } from '../pwa/app-entries.ts';
 import { settingsTitle } from '../lib/settings-address.ts';
-import { searchTitle } from '../lib/search-address.ts';
+import { searchTitle } from '../lib/search-title.ts';
 import { tagsTitle } from '../lib/tags-title.ts';
 import { notFoundTitle } from './not-found-title.ts';
 

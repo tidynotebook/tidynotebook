@@ -5,8 +5,8 @@ import {
   consentTo,
   legalLinks,
   openAfterConsent,
-  waitsForConsent,
 } from './legal.ts';
+import { waitsForConsent } from './legal-wait.ts';
 
 await test('a consent names the versions that the page showed', () => {
   assert.deepEqual(

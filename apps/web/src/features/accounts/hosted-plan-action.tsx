@@ -1,4 +1,4 @@
-import { type HostedPlanAction } from '@tidynotebook/api-client';
+import type { HostedPlanAction } from '@tidynotebook/api-client';
 import {
   Button,
   Card,
@@ -8,12 +8,9 @@ import {
   SectionHeading,
   Stack,
 } from '@tidynotebook/ui';
-import { type ReactNode } from 'react';
-import {
-  planActionPath,
-  priceUsd,
-  proPlanAction,
-} from '../../lib/hosted-plan.ts';
+import type { ReactNode } from 'react';
+import { planActionPath } from '../../lib/hosted-plan.ts';
+import { priceUsd, proPlanAction } from '../../lib/plan-billing.ts';
 import { useOpenPortal } from './open-portal.ts';
 import { useHostedPlan } from './use-hosted-plan.ts';
 

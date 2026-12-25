@@ -3,19 +3,21 @@ import test from 'node:test';
 import { defaultTemplateSettings, fillTemplate } from '@tidynotebook/core';
 import { memberSettingsKey } from './member-settings.ts';
 import {
-  formatCachedTemplateSettings,
-  parseCachedTemplateSettings,
   templateChoices,
   templateContextAt,
   templateCountLine,
-  templateFolderSentences,
   templateFolderToStore,
   templatePalettePick,
   templateProblems,
-  templateSettingsName,
-  templateSettingsProblem,
   timeOfInstant,
 } from './templates.ts';
+import {
+  formatCachedTemplateSettings,
+  parseCachedTemplateSettings,
+  templateFolderSentences,
+  templateSettingsName,
+  templateSettingsProblem,
+} from './template-settings.ts';
 
 const notes = [
   { fileId: 'g', path: 'Templates/Groceries.md' },
