@@ -103,6 +103,15 @@ export function noteOrderLabel(order: NoteOrder): {
   return { label, hint, group: field };
 }
 
+/** The time of a note that the order compares, or `null` for the name. */
+export function orderedTime(
+  order: NoteOrder,
+): 'createdAt' | 'updatedAt' | null {
+  const { field } = noteOrderRules[order];
+  if (field === 'name') return null;
+  return field === 'created' ? 'createdAt' : 'updatedAt';
+}
+
 /** Tells whether a value is one of the orders. */
 function isNoteOrder(value: unknown): value is NoteOrder {
   return noteOrders.some((order) => order === value);

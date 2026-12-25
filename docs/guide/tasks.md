@@ -19,6 +19,22 @@ from `p1`, the highest, to `p4`.
 is due today, unless you type another date. **Inbox** shows to-dos without a
 date, and **Upcoming** shows later dates.
 
+## Plan your week
+
+**Upcoming** shows a week above the to-dos, with the number of to-dos on each
+day. Use the arrows to go to a later week. With **Show tasks from all workspaces**
+on, today has no number.
+
+- **Go to a day:** select it. If the day has no to-dos, the app opens a new one
+  for that day.
+- **Move a to-do to a day:** on a computer, drag it to the day in the week or in
+  the list. On a phone, open its menu, choose **Select**, and then select the day.
+- **Move more than one:** select them first. Then drag one of them, or select the
+  day.
+
+The time of each to-do stays. Select **Undo** in the message to take the move
+back.
+
 ## Finish, change or remove it
 
 - **Finish:** select the check box. If the to-do repeats, it moves to its next
@@ -37,6 +53,19 @@ each of these changes, select **Undo** in the message to take the change back.
 With the keyboard, use the arrow keys to go to a to-do. Then press <kbd>T</kbd>
 to reschedule it, <kbd>1</kbd> to <kbd>4</kbd> to set its priority, or
 <kbd>Delete</kbd> to move it to Trash.
+
+To change more than one to-do at once, open the menu of a to-do and choose
+**Select**. Then select each other to-do, and use the buttons at the top of the
+list: complete, reschedule, set the priority or move to Trash. One **Undo** takes
+the change back for all of them. On a computer, you can also:
+
+- hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) and select each to-do;
+- hold <kbd>Shift</kbd> and select a to-do, to take all the to-dos up to it;
+- press <kbd>X</kbd> for one to-do, <kbd>Shift</kbd> with an arrow key for the
+  next ones, or <kbd>Ctrl + A</kbd> (<kbd>Cmd + A</kbd> on a Mac) for all.
+
+The keys above then change all the selected to-dos. Press <kbd>Escape</kbd> to
+clear the selection.
 
 If you finish a to-do by mistake, open **Completed** and select its check box
 again.

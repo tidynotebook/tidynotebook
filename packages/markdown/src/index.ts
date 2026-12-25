@@ -49,6 +49,7 @@ export {
   extractTags,
   readTag,
   renameTag,
+  restOfTag,
   scanTags,
   tagBeingTyped,
   tagKey,
@@ -182,6 +183,12 @@ export {
   utf8Bytes,
 } from './archive-layout.ts';
 export { headingSlug } from './heading-slug.ts';
+export type { LinkedHeading } from './heading-link.ts';
+export {
+  headingLinkPrefix,
+  headingLinks,
+  linkedHeadings,
+} from './heading-link.ts';
 
 /** Loads the converter from HTML, whose libraries only an import needs. */
 export const loadHtmlConverter = () => import('./from-html.ts');

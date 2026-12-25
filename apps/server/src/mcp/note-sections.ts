@@ -1,4 +1,11 @@
-import { parseMarkdown, MarkdownLimitError } from '@tidynotebook/markdown';
+import {
+  headingLinkPrefix,
+  headingLinks,
+  headingSlug,
+  linkedHeadings,
+  parseMarkdown,
+  MarkdownLimitError,
+} from '@tidynotebook/markdown';
 import { headingName, hintList } from './note-hints.ts';
 import { ToolFailure } from './read-support.ts';
 
@@ -66,6 +73,19 @@ type Heading = {
   readonly line: string;
 };
 
+/** The start of the line of a position, after a leading BOM. */
+function lineStart(source: string, position: number): number {
+  let start = position;
+  const first = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (
+    start > first &&
+    source[start - 1] !== '\n' &&
+    source[start - 1] !== '\r'
+  )
+    start -= 1;
+  return start;
+}
+
 function headingsOf(
   source: string,
   root: MarkdownNode,
@@ -77,18 +97,12 @@ function headingsOf(
   function addHeading(node: MarkdownNode) {
     if (node.type !== 'heading' || node.depth === undefined) return;
     const { start, end } = bounds(node, bomUnits);
-    let lineStart = start;
-    while (
-      lineStart > bomUnits &&
-      source[lineStart - 1] !== '\n' &&
-      source[lineStart - 1] !== '\r'
-    )
-      lineStart -= 1;
+    const from = lineStart(source, start);
     headings.push({
-      start: lineStart,
+      start: from,
       end,
       depth: node.depth,
-      line: source.slice(lineStart, end),
+      line: source.slice(from, end),
     });
   }
   if (includeNested) visit(root, addHeading);
@@ -154,6 +168,43 @@ function sectionFinder(
   };
 }
 
+type OutlineEntry = {
+  readonly start: number;
+  readonly heading: string;
+  readonly headingOccurrence?: number;
+  readonly characters: number;
+};
+
+/** Each heading as a section read needs it, with the length of its section. */
+function outlineOf(
+  source: string,
+  headings: readonly Heading[],
+): readonly OutlineEntry[] {
+  const total = new Map<string, number>();
+  for (const { line } of headings) total.set(line, (total.get(line) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  // The start of the next section for each depth that can end a section.
+  const next: number[] = Array.from({ length: 7 }, () => source.length);
+  const ends = headings
+    .toReversed()
+    .map(({ start, depth }) => {
+      const end = next[depth] ?? source.length;
+      next.fill(start, depth);
+      return end;
+    })
+    .reverse();
+  return headings.map(({ line, start }, index) => {
+    const occurrence = (seen.get(line) ?? 0) + 1;
+    seen.set(line, occurrence);
+    return {
+      start,
+      heading: line,
+      ...(total.get(line) === 1 ? {} : { headingOccurrence: occurrence }),
+      characters: (ends[index] ?? source.length) - start,
+    };
+  });
+}
+
 export function noteSection(
   source: string,
   heading: string,
@@ -214,16 +265,57 @@ function selectTableRow(
   return match;
 }
 
+/** Finds the heading of a link that the app copied, or of its slug. */
+function linkedSection(
+  source: string,
+  root: ReturnType<typeof markdown>,
+  fragment: string,
+) {
+  const headings = linkedHeadings(source, root);
+  const name = slugOf(fragment.slice(1));
+  const matches = fragment.startsWith(headingLinkPrefix)
+    ? headingLinks(headings)
+        .filter((entry) => entry.fragment === fragment)
+        .map(({ heading }) => heading)
+    : headings.filter(({ slug }) => name !== '' && oneDash(slug) === name);
+  const [match] = matches;
+  if (match === undefined || matches.length > 1) return null;
+  const bomUnits = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+  const start = lineStart(source, match.start + bomUnits);
+  const next = headingsOf(source, root, false).find(
+    (item) => item.start > start && item.depth <= match.level,
+  );
+  return { start, end: next?.start ?? source.length };
+}
+
+const oneDash = (slug: string): string => slug.replace(/-+/g, '-');
+
+/** The slug of an address fragment, which can have letters with accents. */
+function slugOf(fragment: string): string {
+  try {
+    return oneDash(headingSlug(decodeURIComponent(fragment)));
+  } catch {
+    return oneDash(headingSlug(fragment));
+  }
+}
+
 /** Reads the note once for all changes of one call. */
 export function noteSelections(source: string) {
-  let root: MarkdownNode | undefined;
+  let root: ReturnType<typeof markdown> | undefined;
   let find: ReturnType<typeof sectionFinder> | undefined;
   let tableRows: readonly Row[] | undefined;
   const parsed = () => (root ??= markdown(source));
   const section = (heading: string, occurrence?: number) =>
     (find ??= sectionFinder(source, parsed()))(heading, occurrence);
+  let entries: ReturnType<typeof outlineOf> | undefined;
+  const outline = () =>
+    (entries ??= outlineOf(source, headingsOf(source, parsed(), false)));
   return {
     section,
+    outline,
+    /** The section of an address fragment, or null when no single one matches. */
+    fragment: (fragment: string) =>
+      linkedSection(source, parsed(), `#${fragment}`),
     tableRow: (firstCell: string, heading?: string, occurrence?: number) =>
       selectTableRow(
         (tableRows ??= rowsOf(source, parsed())),

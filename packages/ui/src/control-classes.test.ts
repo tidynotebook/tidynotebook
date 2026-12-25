@@ -20,6 +20,7 @@ import {
   buttonClassName,
   calendarDayClassName,
   calendarNoteMarkClassName,
+  weekDayClassName,
   checkboxClassNames,
   compactButtonVisualClassName,
   controlStripClassName,
@@ -205,6 +206,9 @@ const recipes: readonly (readonly [string, string])[] = [
     'calendar day of another month',
     calendarDayClassName({ selected: false, today: false, inMonth: false }),
   ],
+  ['week day', weekDayClassName({ today: false, over: false })],
+  ['week day of today', weekDayClassName({ today: true, over: false })],
+  ['week day under a drag', weekDayClassName({ today: false, over: true })],
 ];
 
 /** A filter utility that makes a colour out of another colour. */
