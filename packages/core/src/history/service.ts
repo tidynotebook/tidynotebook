@@ -19,6 +19,7 @@ import {
 } from '../files/model.ts';
 import { normalizePath, type PathKind } from '../files/path.ts';
 import { stableRead } from '../files/permit.ts';
+import { missingFile } from '../files/read.ts';
 import type { HistoryPage, WorkspaceStore } from '../files/ports.ts';
 
 /** Default limit for history queries. */
@@ -57,11 +58,8 @@ export async function listHistory(
       const permitted = authorize(actor, workspaceId, role, 'history');
       if (!permitted.ok) return fail('forbidden');
 
-      const purged = await tx.purgedFiles([fileId]);
-      if (purged.length > 0) return fail('purged', [fileId]);
-
       const file = await tx.file(fileId);
-      if (file === null) return fail('not_found', [fileId]);
+      if (file === null) return missingFile(tx, fileId);
 
       const limit = historyLimit(options?.limit);
       const page = await tx.listHistory(fileId, {

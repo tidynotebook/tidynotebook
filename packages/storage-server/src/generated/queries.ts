@@ -68,10 +68,6 @@ export type Queries = {
     values: readonly [string | null, string | null, string | null, string | number | bigint | null];
     row: { id: string; fileId: string; path: string; deleted: boolean; contentDigest: string; actorAccountId: string; clientTime: Date; serverTime: Date; message: string | null; restoredFrom: string | null; merged: boolean; linkUpdate: boolean; size: string; markdown: string | null; objectId: string | null; };
   };
-  "SELECT r.id, r.file_id AS \"fileId\", r.path, r.deleted,\n       r.content_digest AS digest, r.message, r.restored_from AS \"restoredFrom\",\n       r.client_time AS \"clientTime\", r.server_time AS \"serverTime\",\n       r.document_epoch AS epoch, r.merged, c.kind, c.size, c.markdown,\n       c.object_id AS \"objectId\", d.bytes AS document\n  FROM (SELECT $1::uuid AS workspace_id, $2::uuid AS id OFFSET 0) q\n  CROSS JOIN LATERAL (\n    SELECT r.workspace_id, r.id, r.file_id, r.path, r.deleted, r.content_digest,\n           r.message, r.restored_from, r.client_time, r.server_time,\n           r.document_epoch, r.merged\n      FROM revisions r\n     WHERE r.workspace_id = q.workspace_id AND r.id = q.id\n     LIMIT 1\n  ) r\n  CROSS JOIN LATERAL (\n    SELECT c.kind, c.size, c.markdown, c.object_id FROM contents c\n    WHERE c.workspace_id = r.workspace_id AND c.digest = r.content_digest\n    LIMIT 1\n  ) c\n  CROSS JOIN LATERAL (\n    SELECT f.head_revision_id FROM files f\n    WHERE f.workspace_id = r.workspace_id AND f.id = r.file_id\n    LIMIT 1\n  ) f\n  LEFT JOIN LATERAL (\n    SELECT d.bytes FROM note_documents d\n    WHERE d.workspace_id = r.workspace_id AND d.file_id = r.file_id\n      AND f.head_revision_id = r.id\n    LIMIT 1\n  ) d ON true": {
-    values: readonly [string | null, string | null];
-    row: { id: string | null; fileId: string | null; path: string | null; deleted: boolean | null; digest: string | null; message: string | null; restoredFrom: string | null; clientTime: Date | null; serverTime: Date | null; epoch: number | null; merged: boolean | null; kind: "markdown" | "attachment" | null; size: string | null; markdown: string | null; objectId: string | null; document: Buffer | null; };
-  };
   "SELECT request_digest, outcome FROM mutation_receipts WHERE workspace_id = $1 AND actor_account_id = $2 AND mutation_id = $3": {
     values: readonly [string | null, string | null, string | null];
     row: { request_digest: string; outcome: unknown; };
@@ -1172,8 +1168,8 @@ export type Queries = {
     values: readonly [string | null];
     row: { scope: string; version: string; keyMarker: string | null; uploadIdMarker: string | null; clientOrder: boolean; };
   };
-  "select set_config('notesapp.account_id', $1, true)": {
-    values: readonly [string | null];
+  "select set_config('notesapp.account_id', $1, true), set_config('notesapp.workspace_id', $2, true)": {
+    values: readonly [string | null, string | null];
     row: { set_config: string | null; };
   };
   "select set_config('notesapp.operator', 'on', true)": {

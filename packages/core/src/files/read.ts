@@ -20,6 +20,7 @@ import type {
   MutationReceipt,
   RevisionRecord,
   WorkspaceStore,
+  WorkspaceTransaction,
 } from './ports.ts';
 
 /** The largest page that one list call returns. */
@@ -99,6 +100,19 @@ export function listFiles(
 }
 
 /**
+ * Why the workspace holds no row for a file. A permanent deletion removes the
+ * row and leaves its marker in one step, so only a missing row needs the
+ * question.
+ */
+export async function missingFile(
+  tx: Pick<WorkspaceTransaction, 'purgedFiles'>,
+  fileId: string,
+): Promise<Result<never>> {
+  const purged = await tx.purgedFiles([fileId]);
+  return fail(purged.length > 0 ? 'purged' : 'not_found', [fileId]);
+}
+
+/**
  * One file and the content of its accepted head.
  *
  * A deleted file is reported as `not_found`: it holds no place in the file
@@ -117,14 +131,13 @@ export function readFile(
     async (tx) => {
       const permitted = await permitRead(tx, actor, workspaceId);
       if (!permitted.ok) return permitted;
-      const purged = await tx.purgedFiles([fileId]);
-      if (purged.length > 0) return fail('purged', [fileId]);
       const file = await tx.file(fileId);
-      if (file === null || file.deleted) return fail('not_found', [fileId]);
+      if (file === null) return missingFile(tx, fileId);
+      if (file.deleted) return fail('not_found', [fileId]);
       const head =
         file.headRevisionId === null
           ? null
-          : await tx.revision(file.headRevisionId);
+          : await tx.revision(file.headRevisionId, { isHead: true });
       return ok({ file, head });
     },
     stableRead,

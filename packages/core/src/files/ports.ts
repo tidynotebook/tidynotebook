@@ -410,8 +410,17 @@ export type WorkspaceTransaction = ReadOnlyFolderRepository & {
   saveFavorites(stored: StoredFavorites): Promise<void>;
   /** The folders among these that hold no live note. */
   foldersWithoutNote(paths: readonly string[]): Promise<readonly string[]>;
-  /** One revision of this workspace, or `null` when it holds no such one. */
-  revision(revisionId: string): Promise<RevisionRecord | null>;
+  /**
+   * One revision of this workspace, or `null` when it holds no such one.
+   *
+   * `isHead` states that `file` gave this revision as the head of its file. It
+   * makes the read cheaper. Only for a transaction whose reads all see one
+   * state.
+   */
+  revision(
+    revisionId: string,
+    options?: { readonly isHead: boolean },
+  ): Promise<RevisionRecord | null>;
 
   /** Reads a bounded, nonempty prefix in request order, or null after a purge. */
   snapshotRevisions(

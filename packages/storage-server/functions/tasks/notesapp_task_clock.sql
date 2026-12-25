@@ -1,7 +1,7 @@
 CREATE OR REPLACE FUNCTION public.notesapp_task_clock(p_workspace uuid, p_assignee uuid, p_creator uuid)
  RETURNS TABLE(zone text, automatic_minutes integer)
  LANGUAGE sql
- STABLE SECURITY DEFINER
+ STABLE SECURITY DEFINER ROWS 1
  SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
   SELECT coalesce(pref.time_zone, 'UTC'),

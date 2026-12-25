@@ -255,6 +255,23 @@ export async function readSnapshotPage(
   };
 }
 
+type SyncFeedRow = {
+  cursor: string;
+  entity_kind: string;
+  payload: TaskFeedRecord | null;
+  entity_id: string;
+  revision_id: string | null;
+  deleted: boolean;
+  path: string | null;
+  file_kind: string | null;
+  content_digest: string | null;
+  document_update: Buffer | null;
+  document_vector: Buffer | null;
+  document_epoch: number | null;
+  document_bytes: Buffer | null;
+  document_current_epoch: number | null;
+};
+
 /**
  * Reads the ordered change records after one cursor.
  *
@@ -311,26 +328,15 @@ export async function readSyncChanges(
   // accepted work of the revision beside its metadata. A note whose revision
   // holds no delta is a generation boundary, and the whole document of that
   // note answers it instead.
-  const rows = await client.query<{
-    cursor: string;
-    entity_kind: string;
-    payload: TaskFeedRecord | null;
-    entity_id: string;
-    revision_id: string | null;
-    deleted: boolean;
-    path: string | null;
-    file_kind: string | null;
-    content_digest: string | null;
-    document_update: Buffer | null;
-    document_vector: Buffer | null;
-    document_epoch: number | null;
-    document_bytes: Buffer | null;
-    document_current_epoch: number | null;
-  }>(syncFeed(visible), [
-    input.workspaceId,
-    input.afterCursor,
-    lastCursor ?? input.afterCursor,
-  ]);
+  // No commit after the cursor leaves nothing to read.
+  const { rows } =
+    lastCursor === null
+      ? { rows: [] }
+      : await client.query<SyncFeedRow>(syncFeed(visible), [
+          input.workspaceId,
+          input.afterCursor,
+          lastCursor,
+        ]);
   const window = await client.query<{
     last_cursor: string | null;
     oldest: string | null;
@@ -341,7 +347,7 @@ export async function readSyncChanges(
   );
   const cursor = cursorOf(window.rows[0]?.last_cursor);
   const oldestCursor = window.rows[0]?.oldest ?? null;
-  const changes: SyncChange[] = rows.rows.map((row) => {
+  const changes: SyncChange[] = rows.map((row) => {
     const at = BigInt(row.cursor).toString();
     if (row.payload !== null) return { ...row.payload, cursor: at };
     if (row.entity_kind === 'membership')

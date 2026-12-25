@@ -2,7 +2,8 @@
  * The unit of work of the workspace store.
  *
  * One call to `runTransaction` opens one database transaction. It sets the
- * actor identity for that transaction only, then locks the workspace row. The
+ * actor identity and names the workspace for that transaction only, then locks
+ * the workspace row. The
  * lock gives every write of one workspace a defined order, so the commit
  * ordered cursor cannot skip a transaction that commits late.
  *
@@ -37,6 +38,7 @@ import {
   untilNextStatement,
   type OpeningPart,
 } from '../pool.ts';
+import { transactionName } from '../transaction-identity.ts';
 import type { OpeningReads } from './context.ts';
 import {
   assertUuid,
@@ -143,7 +145,7 @@ export async function runTransaction<Built, T>(
         ...(options.workload === undefined
           ? []
           : [{ workload: options.workload }]),
-        `select set_config('notesapp.account_id', ${account}, true),
+        `select ${transactionName(account, scope)},
                 set_config('${deferHintsSetting}', 'on', true)`,
       ];
       // The workspace lock orders every write of one workspace, so the

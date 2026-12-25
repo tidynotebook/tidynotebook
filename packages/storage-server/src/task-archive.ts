@@ -16,6 +16,7 @@ import {
   restoreQueryWorkload,
   setQueryWorkload,
 } from './pool.ts';
+import { nameTransaction } from './transaction-identity.ts';
 import {
   operational,
   WorkspaceUnavailableError,
@@ -372,9 +373,7 @@ export async function openTaskArchive(
       );
     }
     originalTimeout = await setQueryWorkload(client, 'bulkRead', false);
-    await client.query("select set_config('notesapp.account_id', $1, true)", [
-      actor.accountId,
-    ]);
+    await client.query(nameTransaction, [actor.accountId, workspaceId]);
     // DECLARE can wait for relation locks, so register the backend first.
     // PostgreSQL disables statement_timeout before persisting the cursor at COMMIT.
     const activity = await query(
@@ -453,9 +452,7 @@ export async function openTaskArchive(
     await query('begin read only');
     let committed = false;
     try {
-      await query("select set_config('notesapp.account_id', $1, true)", [
-        actor.accountId,
-      ]);
+      await query(nameTransaction, [actor.accountId, workspaceId]);
       const visible = await query(
         'select 1 from public.workspaces where id = $1 and deleting_at is null',
         [workspaceId],
