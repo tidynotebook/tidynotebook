@@ -12,7 +12,10 @@ import {
   wikiLinkResolver,
 } from '@tidynotebook/markdown';
 import type { LocalFileSummary } from '@tidynotebook/sync';
-import { referenceLines } from '../editor/attachment-reader.ts';
+import {
+  pictureRevision,
+  referenceLines,
+} from '../editor/attachment-reader.ts';
 import { packBytes, writeZip, type PackedFile } from '../import/zip-writer.ts';
 
 const megabyte = 1_000_000;
@@ -185,20 +188,18 @@ export async function makeFolderZip(
 
   const wanted = new Map<string, { revision: string; updatedAt: string }>();
   let unknown = 0;
-  if (shownPaths.size + shownRevisions.size > 0) {
-    const byPath = new Map(pictureFiles.map((file) => [file.path, file]));
-    const byRevision = new Map(
-      pictureFiles.map((file) => [file.acceptedHeadRevisionId, file]),
-    );
-    for (const file of [
-      ...[...shownPaths].map((path) => byPath.get(path)),
-      ...[...shownRevisions].map((id) => byRevision.get(id)),
-    ]) {
-      const revision =
-        file?.localHeadRevisionId ?? file?.acceptedHeadRevisionId ?? null;
-      if (file === undefined || revision === null) unknown += 1;
-      else wanted.set(file.path, { revision, updatedAt: file.updatedAt });
-    }
+  for (const file of [
+    ...[...shownPaths].map((path) =>
+      pictureFiles.find((entry) => entry.path === path),
+    ),
+    ...[...shownRevisions].map((id) =>
+      pictureFiles.find((entry) => entry.acceptedHeadRevisionId === id),
+    ),
+  ]) {
+    const revision =
+      file === undefined ? null : pictureRevision(file.path, [file], new Map());
+    if (file === undefined || revision === null) unknown += 1;
+    else wanted.set(file.path, { revision, updatedAt: file.updatedAt });
   }
   const pictures = await packAll(
     'pictures',
