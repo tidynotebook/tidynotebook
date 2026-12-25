@@ -11,3 +11,10 @@ export const MoveItemsDialog = deferredDialog(
   }),
   'Move to folder',
 );
+export const ReadOnlyFolderDialog = deferredDialog(
+  async () => ({
+    default: (await import('./read-only-folder-dialog.tsx'))
+      .ReadOnlyFolderDialog,
+  }),
+  'Access for AI apps',
+);

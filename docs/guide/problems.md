@@ -127,7 +127,8 @@ An app can only read this folder.
 
 A person marked the folder. Connected apps and API keys, also in your own
 script, cannot change, move, delete, restore or publish its files. Nothing of
-the request was saved. A person can remove the mark in the application.
+the request was saved. A person can remove the mark in the application. See
+[Keep a folder read-only for agents](mcp.md#keep-a-folder-read-only-for-agents).
 
 ### `read_only_folder_limit`
 

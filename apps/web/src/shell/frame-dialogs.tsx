@@ -3,6 +3,7 @@ import type { PublicationScope } from '@tidynotebook/core';
 import {
   MoveItemsDialog,
   NewFolderDialog,
+  ReadOnlyFolderDialog,
 } from '../features/folders/folders.tsx';
 import { ImportDialog } from '../features/import/import-dialog-entry.tsx';
 import type { ImportInput } from '../features/import/sources.ts';
@@ -35,6 +36,7 @@ export type FrameDialog =
   /** `parent` is the folder that receives the new one. */
   | { readonly kind: 'new-folder'; readonly parent: string }
   | { readonly kind: 'publish'; readonly scope: PublicationScope }
+  | { readonly kind: 'app-access'; readonly folder: string }
   | {
       readonly kind: 'import';
       /** The folder that receives the files. */
@@ -128,6 +130,14 @@ export function FrameDialogs({
             notes={files.notes}
           />
         </Suspense>
+      )}
+      {dialog?.kind === 'app-access' && (
+        <ReadOnlyFolderDialog
+          open
+          onClose={() => closeDialog('app-access')}
+          workspaceId={workspaceId}
+          folder={dialog.folder}
+        />
       )}
       {dialog?.kind === 'move' && frame.accountId !== null && (
         <MoveItemsDialog

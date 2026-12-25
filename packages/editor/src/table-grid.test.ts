@@ -498,6 +498,16 @@ await test('the text under a table never joins it as a row', () => {
     edited(`${doc}‸`, { from: blank, to: blank, insert: 'x' }, 'input.type'),
     `${aligned}\n\nx‸\nOutro`,
   );
+  // The same on a blank line that has a space.
+  const spaced = `${aligned}\n \nOutro`;
+  assert.equal(
+    edited(
+      `${spaced}‸`,
+      { from: blank + 1, to: blank + 1, insert: 'x' },
+      'input.type',
+    ),
+    `${aligned}\n\n x‸\nOutro`,
+  );
   // A table with text right under it already is left as it stands.
   const joined = `${aligned}\nOutro`;
   assert.equal(
