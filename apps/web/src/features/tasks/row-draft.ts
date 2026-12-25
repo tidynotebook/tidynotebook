@@ -38,6 +38,35 @@ export type KeptRowDraft = {
   description: RefObject<DraftDescription | null>;
 };
 
+/** The description of a draft, which takes the changes of the side panel. */
+export function draftDescription(
+  { original, description }: Pick<RowDraft, 'original' | 'description'>,
+  change: (original: Task, description: string) => void,
+): DraftDescription {
+  const refuses = (changed: StepChange) =>
+    description !== original.description &&
+    !!changed.message &&
+    changed.description === description;
+  return {
+    key: original.workspaceId + original.id,
+    takes: (steps) => !refuses(steps(description)),
+    apply(steps) {
+      const changed = steps(description);
+      // The person changed the draft during the save. With its old base, a
+      // save of the editor finds the conflict.
+      if (!refuses(changed))
+        change(
+          {
+            ...original,
+            description: steps(original.description).description,
+          },
+          changed.description,
+        );
+      return changed.message;
+    },
+  };
+}
+
 /** Keeps the newest draft outside the editor, and lets the side panel change its steps. */
 export function useRowDraft(
   kept: KeptRowDraft | undefined,
@@ -49,30 +78,8 @@ export function useRowDraft(
   });
   useEffect(() => {
     if (!kept || !draft) return;
-    const { original, description } = draft;
     const target = kept.description;
-    target.current = {
-      key: original.workspaceId + original.id,
-      takes(steps) {
-        const changed = steps(description);
-        return (
-          description === original.description ||
-          !changed.message ||
-          changed.description !== description
-        );
-      },
-      apply(steps) {
-        const changed = steps(description);
-        change(
-          {
-            ...original,
-            description: steps(original.description).description,
-          },
-          changed.description,
-        );
-        return changed.message;
-      },
-    };
+    target.current = draftDescription(draft, change);
     return () => {
       target.current = null;
     };
