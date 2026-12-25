@@ -3,11 +3,10 @@
  * real rules of the server.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
-import { isDeepStrictEqual } from 'node:util';
 import {
   applyTaskCommand,
+  generateUUID,
   type Task,
   type TaskEditField,
 } from '@tidynotebook/core';
@@ -46,7 +45,7 @@ type Fields = Pick<
 const editOf = (fields: Fields) => ({
   kind: 'edit' as const,
   fields,
-  ...(fields.due !== undefined && { nextOccurrenceId: randomUUID() }),
+  ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
 });
 /** `stores` keeps the change and still answers with an error. */
 type Fault = 'fails' | 'stores';
@@ -795,7 +794,7 @@ async function randomDay(t: TestContext, seed: number, isWide = false) {
     const now = await app.seen();
     if (
       Object.entries(last.fields).some(
-        ([f, v]) => !isDeepStrictEqual(Reflect.get(now, f), v),
+        ([f, v]) => JSON.stringify(Reflect.get(now, f)) !== JSON.stringify(v),
       )
     )
       return;

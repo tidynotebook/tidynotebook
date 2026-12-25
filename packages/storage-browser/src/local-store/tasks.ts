@@ -17,8 +17,8 @@ import {
   followAnswer,
   knownFields,
   moveUndo,
-  queuedOn,
   taskWithChange,
+  waitingBehind,
   type TaskKey,
 } from './task-seen.ts';
 import type { TaskPartition } from './task-mirror.ts';
@@ -204,7 +204,10 @@ async function resolveRefused(
     isAssumed: true,
     known: knownFields(row, { revision, isChanged: false }),
   });
-  await followAnswer(tables, row, { revision, isChanged: false });
+  await followAnswer(tables, await waitingBehind(tables, row), row, {
+    revision,
+    isChanged: false,
+  });
 }
 
 const resolveInTurn = (
@@ -249,7 +252,7 @@ async function storeAnswer(
         }
       : null;
   // The later changes of an earlier version count this one until its answer.
-  await queuedOn(tables, row);
+  const waiting = await waitingBehind(tables, row);
   const known = knownFields(row, result);
   await tables.taskReceipts.put({
     serverOrigin: row.serverOrigin,
@@ -270,7 +273,7 @@ async function storeAnswer(
       ...('failed' in answer && answer.failed && { failed: answer.failed }),
     });
   } else if (accepted) await tables.taskQueue.put({ ...answered, accepted });
-  await followAnswer(tables, row, result);
+  await followAnswer(tables, waiting, row, result);
 }
 
 export function createTaskQueue(ctx: LocalStoreContext): TaskQueueStore {

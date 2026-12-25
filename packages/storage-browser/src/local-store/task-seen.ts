@@ -117,7 +117,7 @@ function withSeen(row: TaskQueueRow, seen: SeenFields): Promise<TaskQueueRow> {
  * open. It counted the waiting commands before one in the revision that it
  * named. Without them, that revision is one that this device had read.
  */
-export async function queuedOn(
+async function queuedOn(
   tables: Tables,
   row: TaskQueueRow,
 ): Promise<readonly TaskQueueRow[]> {
@@ -153,7 +153,8 @@ export async function queuedOn(
   return current;
 }
 
-const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
+/** The commands of the same task that wait behind one, in order. */
+export const waitingBehind = async (tables: Tables, row: TaskQueueRow) =>
   (await queuedOn(tables, row)).filter(
     ({ refusal, sequence }) => refusal === null && sequence > row.sequence,
   );
@@ -170,6 +171,7 @@ export async function asSeen(
 ): Promise<TaskQueueRow> {
   const { body } = row.command;
   if (!('seenRevision' in body)) return row;
+  if (comparedFields(row.command).length === 0) return { ...row, seen: {} };
   const queued = await queuedOn(tables, row);
   if (row.follows !== undefined) {
     // An undo is on top of its change, and gets the revision of that change.
@@ -235,12 +237,13 @@ export function knownFields(row: Seen, result: TaskResult | null): SeenFields {
 }
 
 /**
- * Gives the later commands of a task what follows from the answer to one.
+ * Gives the commands behind one of the same task what follows from its answer.
  * They were never sent, so each of them names again what the person saw. An
  * open tab with an earlier version of the app can have changed that.
  */
 export async function followAnswer(
   tables: Tables,
+  waiting: readonly TaskQueueRow[],
   row: TaskQueueRow,
   result: TaskResult | null,
 ): Promise<void> {
@@ -250,7 +253,7 @@ export async function followAnswer(
         (field) => !result.conflicts?.includes(field),
       )
     : [];
-  for (const later of await waitingBehind(tables, row)) {
+  for (const later of waiting) {
     const isShown = !later.unseen?.includes(row.mutationId);
     const seen = eachField(later, (field) => {
       const last = later.seen?.[field] ?? 1;

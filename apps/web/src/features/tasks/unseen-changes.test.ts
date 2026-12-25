@@ -4,10 +4,10 @@
  * other one that the person never saw.
  */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import {
   applyTaskCommand,
+  generateUUID,
   completeTask,
   completionFields,
   createTask,
@@ -241,7 +241,7 @@ const edit = (
 ): Command => ({
   kind: 'edit',
   fields,
-  ...(fields.due !== undefined && { nextOccurrenceId: randomUUID() }),
+  ...(fields.due !== undefined && { nextOccurrenceId: generateUUID() }),
 });
 const changes: Record<string, (value: string) => Command> = {
   title: (value) => edit({ title: value }),

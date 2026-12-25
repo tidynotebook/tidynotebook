@@ -877,13 +877,13 @@ for (const isStored of [false, true])
       left,
       isStored
         ? [
-            ['reopen', 3],
+            ['reopen', 4],
             ['later', 3],
-            ['other-reopen', 3],
+            ['other-reopen', 6],
           ]
         : [
             ['later', 3],
-            ['other-reopen', 3],
+            ['other-reopen', 6],
           ],
     );
   });
